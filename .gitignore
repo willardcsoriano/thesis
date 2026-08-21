@@ -1,4 +1,3 @@
-
 # OS / editor cruft
 .DS_Store
 Thumbs.db
@@ -157,6 +156,10 @@ instance/
 
 # Scrapy stuff:
 .scrapy
+
+# >>> pinned custom (kept verbatim across /gitignore refreshes — do not remove) >>>
+docs/session.md
+# <<< end pinned custom <<<
 
 # Sphinx documentation
 docs/_build/
