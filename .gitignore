@@ -159,6 +159,10 @@ instance/
 
 # >>> pinned custom (kept verbatim across /gitignore refreshes — do not remove) >>>
 docs/session.md
+# Session scratch: raw in-progress capture (todo/done/dependencies), feeds
+# into docs/session.md, decisions.md, setup.md once processed — not itself
+# authoritative, never committed
+session-scratch/
 # <<< end pinned custom <<<
 
 # Sphinx documentation
