@@ -21,7 +21,7 @@ This directory holds the **Thesis 1** course, the course following Research Meth
 
 ## Closing Thesis 1
 
-Thesis 1 was defended, and the post-defense revisions were merged in #100 and #102. The course grade is **C (Continuing)** until the panel's verdicts come in. Under Mapúa's grading system, a C is replaced by the final grade once the course is completed, and it must be completed within one academic year. Development continues on `main` in the meantime. The steps below are the same whatever the verdict is.
+Thesis 1 was defended, and the post-defense revisions were merged in #100 and #102. Thesis 1 is **passed** (as of 2026-11-28), and Thesis 2 and Thesis 3 are taken together in the following term. The steps below close it out and were still undone on that date.
 
 1. **Verdicts.** Wait until all three panelists have sent theirs. Record what each one asks for under `review/`, one file per round, quoting the text each finding refers to in `consolidated/text/`, as `review/2026-10-12-low-findings.md` does.
 2. **Revisions, if any.** Open an issue, branch, edit `consolidated/SynapseOS_Proposal_Chapters_1_to_3.html`, and rebuild with `SYNAPSE_CHROMIUM=/usr/bin/chromium tools/venv/bin/python tools/build_paper.py`. Commit the regenerated `consolidated/text/` with the HTML and merge through a PR.
