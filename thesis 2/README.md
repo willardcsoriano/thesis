@@ -31,5 +31,4 @@ In priority order. Row numbers refer to `docs/open-problems.md`.
 
 ## Still to find out
 
-- What Thesis 2 must deliver: the chapters, the defense format, and the deadlines. Ask the course professor once the Thesis 1 verdicts are in.
-- Whether the Thesis 1 grade of C affects enrollment in Thesis 2, and whether the final Thesis 1 grade is P/F or numeric. Mapúa's grading system lists P/F for thesis courses, but it is not confirmed for this program.
+- What Thesis 2 must deliver beyond its action plan: the chapters and the deadlines. The course's templates in `module 1/references/` set three mandatory deliverables: the action plan (AP1 cover page, AP2 activities, AP3 deliverables, completed and signed by the adviser) by week 4, a status report by week 7, and an end-of-term report by week 10, the last two in a format the course coordinator specifies. Thesis 3, taken in the same term (`thesis 3/`), ends in the final oral examination.
