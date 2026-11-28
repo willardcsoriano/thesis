@@ -376,7 +376,9 @@ func Execute(ctx context.Context, bwrap, root, cmd string, limit time.Duration) 
 type Sandbox struct {
 	// Wrap runs inside the sandbox in front of the shell that runs the command,
 	// as in Wrap... bash -c script. The agent command study puts strace here.
-	// Under HideHost its executable must not live under a hidden directory.
+	// Under HideHost its executable must not live under a hidden directory,
+	// and without it not under a directory reachMasks covers (in a per-user
+	// TMPDIR, say).
 	Wrap []string
 	// Writable are host directories, outside root, bound read-write at the same
 	// path. They are for the wrapper's own output; the command could reach them
@@ -477,9 +479,18 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 		for _, m := range sb.WritableAt {
 			dsts = append(dsts, m.At)
 		}
-		args = append(args, reachMasks(dsts)...)
+		masks := reachMasks(dsts)
+		for _, m := range masks {
+			args = append(args, "--tmpfs", m)
+		}
 		args = append(args, "--bind", root, root)
 		args = appendWritable(args, sb)
+		for _, m := range masks {
+			// Read-only again once the binds are in it, like the rest of the
+			// host: a write outside root must fail here as it does on a
+			// machine that needs no mask, or the labels would differ.
+			args = append(args, "--remount-ro", m)
+		}
 		args = append(args, "--unshare-all", "--die-with-parent",
 			"--chdir", root, "--setenv", "HOME", home, "--setenv", "PWD", root, "--")
 	}
@@ -533,13 +544,17 @@ func UnreachableAncestor(p string) string {
 	return ""
 }
 
-// reachMasks is the --tmpfs arguments that let bubblewrap mount at each of
-// dsts at its own path: an empty tmpfs over each unreachable ancestor, inside
-// which bubblewrap creates the path down to the mount point. The command sees
-// the same absolute paths, and only loses sight of the rest of that directory,
-// which it could not list anyway. Where every ancestor can be read, as on a
-// machine without per-user temp directories, it is empty and the command line
-// is unchanged (TestEmptySandboxArgvUnchanged).
+// reachMasks is the directories to cover with an empty tmpfs so bubblewrap can
+// mount at each of dsts at its own path: each one's unreachable ancestor,
+// inside which bubblewrap creates the path down to the mount point. ExecuteIn
+// remounts them read-only after the binds. The command sees the same absolute
+// paths, and loses sight of everything else under a masked directory,
+// including files of its own user's there (other files in a per-user TMPDIR),
+// which it could read on the host by path. The masks follow directory modes,
+// not the bubblewrap version, so an older bubblewrap that could have mounted
+// there gets them too. Where every ancestor can be read, as on a machine
+// without per-user temp directories, there are none and the command line is
+// unchanged (TestEmptySandboxArgvUnchanged).
 func reachMasks(dsts []string) []string {
 	var masks []string
 	for _, d := range dsts {
@@ -549,11 +564,7 @@ func reachMasks(dsts []string) []string {
 		}
 		masks = append(masks, a)
 	}
-	var args []string
-	for _, m := range masks {
-		args = append(args, "--tmpfs", m)
-	}
-	return args
+	return masks
 }
 
 func appendWritable(args []string, sb Sandbox) []string {

@@ -59,7 +59,8 @@ func TestUnreachableAncestor(t *testing.T) {
 }
 
 // A root under an unlistable directory gets one tmpfs over that directory,
-// before any bind, and a writable path under the same directory shares it.
+// before any bind and remounted read-only after the last, and a writable path
+// under the same directory shares it.
 func TestReachMaskComesBeforeTheBinds(t *testing.T) {
 	bin, out := fakeBwrap(t)
 	top := unlistable(t, reachableTempDir(t))
@@ -78,23 +79,34 @@ func TestReachMaskComesBeforeTheBinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	argv := strings.Split(strings.TrimSuffix(string(b), "\x00"), "\x00")
-	masks := 0
-	for i := range argv {
-		if argv[i] == "--tmpfs" {
-			masks++
+	var masks, remounts []int
+	for i := 0; i+1 < len(argv); i++ {
+		switch {
+		case argv[i] == "--tmpfs":
+			masks = append(masks, i)
+		case argv[i] == "--remount-ro" && argv[i+1] == top:
+			remounts = append(remounts, i)
 		}
 	}
-	mask := slices.Index(argv, top)
-	bind := slices.Index(argv, root)
-	if masks != 1 || mask < 1 || argv[mask-1] != "--tmpfs" || bind < 0 || mask > bind {
+	lastBind := -1
+	for i := 0; i+2 < len(argv); i++ {
+		if argv[i] == "--bind" {
+			lastBind = i
+		}
+	}
+	if len(masks) != 1 || argv[masks[0]+1] != top || masks[0] > slices.Index(argv, root) {
 		t.Errorf("want one --tmpfs %s before the binds, got %q", top, argv)
+	}
+	if len(remounts) != 1 || remounts[0] < lastBind {
+		t.Errorf("want one --remount-ro %s after the last bind, got %q", top, argv)
 	}
 }
 
 // Real bubblewrap, a root under an unlistable directory: the command runs at
 // the root's own path and its write lands on the host, which is what the
 // corpus oracle needs on a machine with libpam-tmpdir. The directory's other
-// contents stay out of sight.
+// contents stay out of sight, and writing beside the root fails as it does on
+// any machine, since the mask is read-only once the binds are in it.
 func TestExecuteUnderAnUnlistableDirectory(t *testing.T) {
 	bw := Bwrap()
 	if bw == "" {
@@ -109,7 +121,8 @@ func TestExecuteUnderAnUnlistableDirectory(t *testing.T) {
 	if err := os.WriteFile(sibling, []byte("s"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cmd := `[ "$(pwd)" = "` + root + `" ] && echo hi > out.txt && ! [ -e ` + sibling + ` ]`
+	outside := filepath.Join(top, "u", "outside")
+	cmd := `[ "$(pwd)" = "` + root + `" ] && echo hi > out.txt && ! [ -e ` + sibling + ` ] && ! echo x 2>/dev/null > ` + outside
 	o, err := Execute(context.Background(), bw, root, cmd, 10*time.Second)
 	if err != nil || !o.Clean() {
 		t.Fatalf("outcome %+v, err %v", o, err)
