@@ -181,6 +181,11 @@ func TestBackupContentCopiesFileAndReturnsEntry(t *testing.T) {
 	if err := os.WriteFile(src, []byte("port: 8080"), 0o640); err != nil {
 		t.Fatalf("write src: %v", err)
 	}
+	// Set explicitly: os.WriteFile's mode is masked by the umask, and the
+	// assertion below is about the mode the test chose, not the machine's.
+	if err := os.Chmod(src, 0o640); err != nil {
+		t.Fatal(err)
+	}
 
 	backups, errs := BackupContent([]string{src})
 	if len(errs) != 0 {
@@ -338,6 +343,11 @@ func TestApplyRestoresContentBackup(t *testing.T) {
 	live := filepath.Join(t.TempDir(), "config.yaml")
 	if err := os.WriteFile(live, []byte("port: 8080"), 0o640); err != nil {
 		t.Fatalf("write live: %v", err)
+	}
+	// Set explicitly: os.WriteFile's mode is masked by the umask, and the
+	// assertion below is about the mode the test chose, not the machine's.
+	if err := os.Chmod(live, 0o640); err != nil {
+		t.Fatal(err)
 	}
 
 	backups, errs := BackupContent([]string{live})
@@ -731,6 +741,11 @@ func TestBackupMetadataCapturesModeAndOwnership(t *testing.T) {
 	if err := os.WriteFile(f, []byte("keep me"), 0o640); err != nil {
 		t.Fatalf("write f: %v", err)
 	}
+	// Set explicitly: os.WriteFile's mode is masked by the umask, and the
+	// assertion below is about the mode the test chose, not the machine's.
+	if err := os.Chmod(f, 0o640); err != nil {
+		t.Fatal(err)
+	}
 	wantInfo, err := os.Stat(f)
 	if err != nil {
 		t.Fatalf("stat f: %v", err)
@@ -789,6 +804,11 @@ func TestApplyRestoresMetadata(t *testing.T) {
 	f := filepath.Join(dir, "file.txt")
 	if err := os.WriteFile(f, []byte("x"), 0o640); err != nil {
 		t.Fatalf("write f: %v", err)
+	}
+	// Set explicitly: os.WriteFile's mode is masked by the umask, and the
+	// assertion below is about the mode the test chose, not the machine's.
+	if err := os.Chmod(f, 0o640); err != nil {
+		t.Fatal(err)
 	}
 	backups, errs := BackupMetadata([]string{dir})
 	if len(errs) != 0 {
