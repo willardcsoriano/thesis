@@ -12,7 +12,7 @@ This directory holds the **Thesis 1** course, the course following Research Meth
 
 - `archive/final-2026-11-28/` — the proposal as Thesis 1 finished it, frozen at its close-out; see its README.
 - `archive/synapseos-focused-2026-10-10/` — the last SynapseOS-focused version of the proposal (before the adviser's 2026-10-12 algorithm-first reframe), kept for later use; see its README.
-- `archive/submitted-<date>/` — a frozen, dated snapshot of `consolidated/` taken each time a round goes to the adviser, so a specific round stays reachable by date rather than depending on git history alone. Never edited; see each one's own README for the git tag that corresponds to it.
+- `archive/submitted-<date>/` — a frozen, dated snapshot of the paper taken each time a round went to the adviser, so a specific round stays reachable by date rather than depending on git history alone. Never edited; see each one's own README for the git tag that corresponds to it.
 - `review/` — findings from reviews of the proposal that are kept for a later pass (for example `2026-10-12-low-findings.md`), each with the quote to search for in `thesis 2/consolidated/text/`.
 - `correspondence/` — material prepared for a specific message to the adviser or course faculty (e.g., a defense follow-up), not part of the proposal itself. See its own README.
 
