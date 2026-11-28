@@ -254,7 +254,7 @@ func TestFullDiskKeepsEventsWhole(t *testing.T) {
 	if bw == "" {
 		testenv.Unavailable(t, "bubblewrap unavailable")
 	}
-	dir := t.TempDir()
+	dir := mountableTempDir(t)
 	cmd := exec.Command(bw, "--dev-bind", "/", "/", "--size", "65536", "--tmpfs", dir, "--unshare-user", "--die-with-parent", "--",
 		os.Args[0], "-test.run=^TestFullDiskKeepsEventsWhole$", "-test.v")
 	cmd.Env = append(os.Environ(), "AGENTPROBE_FULL_DISK="+dir)
@@ -262,6 +262,33 @@ func TestFullDiskKeepsEventsWhole(t *testing.T) {
 	if err != nil || !strings.Contains(string(out), "FULL-DISK-CHECKED") {
 		t.Errorf("full-disk run: %v\n%s", err, out)
 	}
+}
+
+// mountableTempDir is a temporary directory bubblewrap can mount over, which
+// it cannot do below a directory it may not list (oracle.UnreachableAncestor),
+// such as libpam-tmpdir's /tmp/user above every per-user TMPDIR. There the
+// user's cache directory is used instead.
+func mountableTempDir(t *testing.T) string {
+	t.Helper()
+	if d := t.TempDir(); oracle.UnreachableAncestor(d) == "" {
+		return d
+	}
+	base, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(base, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	d, err := os.MkdirTemp(base, "agentprobe-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(d) })
+	if a := oracle.UnreachableAncestor(d); a != "" {
+		t.Fatalf("no mountable temporary directory: %s cannot be listed", a)
+	}
+	return d
 }
 
 func fullDiskHelper(t *testing.T, dir string) {
