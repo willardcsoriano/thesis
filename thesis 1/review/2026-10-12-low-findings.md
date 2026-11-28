@@ -1,6 +1,6 @@
 ## Overview
 
-This file holds the LOW-priority findings from the per-chapter review of the proposal on 2026-10-12, kept so they are not lost while the HIGH and MEDIUM findings were fixed first (pull request #83). Each finding is minor: a phrase that reads carelessly, a small inconsistency, or a claim that would be stronger with a source. None changes what the paper argues or reports. The quotes are what to search for in `thesis 1/consolidated/text/`; page numbers moved when the HIGH and MEDIUM fixes were made, so find each finding by its quote. Fix them in the HTML, rebuild, and tick them off here, or delete this file once all are done.
+This file holds the LOW-priority findings from the per-chapter review of the proposal on 2026-10-12, kept so they are not lost while the HIGH and MEDIUM findings were fixed first (pull request #83). Each finding is minor: a phrase that reads carelessly, a small inconsistency, or a claim that would be stronger with a source. None changes what the paper argues or reports. The quotes are what to search for in `thesis 2/consolidated/text/`; page numbers moved when the HIGH and MEDIUM fixes were made, so find each finding by its quote. Fix them in the HTML, rebuild, and tick them off here, or delete this file once all are done.
 
 ## Table of Contents
 

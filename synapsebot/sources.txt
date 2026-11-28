@@ -20,7 +20,7 @@ prototype/setup.md
 prototype/testing-plan.md
 docs/notes/groupmate-faq.md
 distro/README.md
-thesis 1/consolidated/SynapseOS_Proposal_Chapters_1_to_3.html | research-methods/consolidated/SynapseOS_Proposal_Chapters_1_to_3.html
+thesis 2/consolidated/SynapseOS_Proposal_Chapters_1_to_3.html | thesis 1/consolidated/SynapseOS_Proposal_Chapters_1_to_3.html
 thesis 1/defense/*.pptx
 thesis 1/defense/outline.md
 # Headline numbers of the pilot round the defense charts use. The matching
