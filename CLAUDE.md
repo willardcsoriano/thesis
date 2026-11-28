@@ -51,7 +51,7 @@ The docs record why a call was made and what was tried and rejected. They are no
 |---|---|---|---|
 | Dirty work | `prototype/` | Whatever it takes: iterate, break things, throw away | Cheapest: the compiler and the tests catch mistakes |
 | Soft documentation | `docs/` | Honest and current, not polished; decisions superseded in place | Medium: prose, but no build |
-| Finalized work | `thesis 1/consolidated/` | Publication standard: guideline formatting, verified ACM citations, a rebuilt PDF | Most expensive: every edit means a rebuild and a compliance re-check |
+| Finalized work | `thesis 2/consolidated/` | Publication standard: guideline formatting, verified ACM citations, a rebuilt PDF | Most expensive: every edit means a rebuild and a compliance re-check |
 
 Settle a thing in the cheapest tier that can settle it, and only then render it upward. Never fix the paper before fixing the doc it should have come from, and never write a doc for something the prototype has not shown to be true. When the paper and a doc disagree, the doc is right and the paper is stale. The paper is a living document, and updating it to match what the system now does is ordinary maintenance, never a reason to hold the prototype back. Dated snapshots in `thesis 1/archive/` and `research-methods/` are frozen records and are never edited.
 
@@ -69,4 +69,4 @@ Settle a thing in the cheapest tier that can settle it, and only then render it 
 - Corpus ground truth comes from `prototype/internal/oracle` (sandboxed execution), never from the analysis, and never from a human label.
 - `prototype/pilot/nl2bash_all.*` is GPL-3.0 and git-ignored. Only sampled commands are kept in the repository.
 - Write text that mentions privileged commands with the Write tool, not in a Bash heredoc, so the guard hook cannot misread it.
-- The paper's only source is `thesis 1/consolidated/SynapseOS_Proposal_Chapters_1_to_3.html`. `tools/build_paper.py` builds the PDF from it and writes a plain-text copy per chapter to `thesis 1/consolidated/text/` (`chapter-1.txt` and so on, each page headed by its printed page number). Read and review the paper from those text files, cite findings by printed page, and make every change in the HTML, then rebuild; never edit the text files or the PDF. Commit the regenerated text with the HTML so pull requests show the wording that changed.
+- The paper's only source is `thesis 2/consolidated/SynapseOS_Proposal_Chapters_1_to_3.html`. `tools/build_paper.py` builds the PDF from it and writes a plain-text copy per chapter to `thesis 2/consolidated/text/` (`chapter-1.txt` and so on, each page headed by its printed page number). Read and review the paper from those text files, cite findings by printed page, and make every change in the HTML, then rebuild; never edit the text files or the PDF. Commit the regenerated text with the HTML so pull requests show the wording that changed.
