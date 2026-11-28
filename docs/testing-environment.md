@@ -58,7 +58,7 @@ Full procedure, including the Cloud Firewall that mirrors UFW, is in `debian-ser
 
 ## Fast verification box
 
-A second, headless, short-lived VM for the slow verification runs: the gated test suite, `make composecheck` on several seeds, and the round-7 recovery check. They start thousands of short sandboxes, are CPU-bound, and are already sharded across every core (`pilot/parallel_rc.py` uses `os.cpu_count()`). The development laptop has 2 cores (4 threads, a 2015 Core i5-5350U) and shares them with everything else open on it.
+A second, headless, short-lived VM for the slow verification runs: the gated test suite, `make composecheck` on several seeds, and the round-7 recovery check. They start thousands of short sandboxes, are CPU-bound, and are already sharded across every core (`pilot/parallel_rc.py` uses `os.cpu_count()`). The development machine shares its cores with everything else running on it: the laptop had 2 (4 threads, a 2015 Core i5-5350U), and the dev VM that replaced it on 2026-10-31 has 8, shared with other projects' sessions.
 
 **What it is for.** Runs that need no credentials: the corpus, composition, and test verification. It never holds the Claude token, the Gemini login, a Hetzner API token, or any API key. Live agent-study runs stay on the researcher's machine.
 

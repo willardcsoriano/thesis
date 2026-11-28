@@ -177,7 +177,7 @@ How far the loop, not the model, can carry `qwen2.5-coder:1.5b` (Q4_K_M). All de
 
 1.5B now finishes every run by a brake rather than the step limit (90 stops on a repeat, 3 on a reversal, none at the limit) but is no more accurate: its gains and losses are within a few runs, and its conversations stay at a quarter right. 3B said done itself in 94 of 108 runs, so the brakes rarely touch it, and it gained 4 conversation turns. **The rounds differ in more than the brakes**, so the change cannot be credited to them alone: the box ran Ollama 0.40.11 against the laptop's 0.34.1 (`distro/hoard.sh --ollama` fetches the newest release, unpinned), and from this round the live layers run with the analysis on (`testing-plan.md`, Layer 7). An ablation on one box, with and without the brakes, is what would separate them.
 
-**Running a round.** Live Layer 7 and 9 runs go on a rented box, not the development laptop (4 shared threads: the same round took about 1.5 hours there). One command rents, runs, copies the results back and deletes the box (`testing-environment.md`, "Renting automatically"):
+**Running a round.** Live Layer 7 and 9 runs go on a rented box, never the development machine: on the laptop's 4 shared threads the same round took about 1.5 hours, and the dev VM that replaced it on 2026-10-31 is shared with other sessions, which would skew the timings. One command rents, runs, copies the results back and deletes the box (`testing-environment.md`, "Renting automatically"):
 
 ```sh
 bash tools/rent/rent.sh -- bash tools/layer-box/run.sh qwen2.5-coder:1.5b qwen2.5-coder:3b
