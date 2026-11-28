@@ -323,3 +323,8 @@ $RECYCLE.BIN/
 
 # Dependency hoard for the image build (large; rebuilt by distro/hoard.sh)
 distro/hoard/
+
+# Course files that carry other people's names (filled-in samples from other
+# groups, panel and dean names): kept beside their course folder, never in this
+# public repository.
+references-private/
