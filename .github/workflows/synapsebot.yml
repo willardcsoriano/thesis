@@ -7,7 +7,7 @@ on:
       - "prototype/*.md"
       - "distro/README.md"
       - "README.md"
-      - "research-methods/consolidated/**"
+      - "thesis 2/consolidated/**"
       - ".github/workflows/synapsebot.yml"
   pull_request:
     paths:
@@ -16,7 +16,7 @@ on:
       - "prototype/*.md"
       - "distro/README.md"
       - "README.md"
-      - "research-methods/consolidated/**"
+      - "thesis 2/consolidated/**"
       - ".github/workflows/synapsebot.yml"
 jobs:
   synapsebot:
