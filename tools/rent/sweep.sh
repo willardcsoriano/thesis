@@ -12,6 +12,11 @@
 # 30 minutes from a systemd user timer. A deletion stops the charge; a server
 # that is merely stopped is still billed.
 set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=tools/rent/context.sh
+. "$here/context.sh"
+HCLOUD_CONTEXT=$(rent_context) || exit 1
+export HCLOUD_CONTEXT
 max_hours=${RENT_MAX_HOURS:-4}
 all=0
 [ "${1:-}" = --all ] && all=1
