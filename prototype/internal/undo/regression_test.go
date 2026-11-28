@@ -235,6 +235,14 @@ func TestContentRestoreRestoresTheModeOfARecreatedFile(t *testing.T) {
 	if err := os.WriteFile(file, []byte("v1"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// os.WriteFile's mode is masked by the process umask, so the file is not
+	// necessarily 0644 on a machine whose umask clears more than 0o022 (the dev
+	// VM's is 0o007, which yields 0640). Set the mode the test is about
+	// explicitly, the same way the mutation below does, so the assertion tests
+	// the restore rather than the umask.
+	if err := os.Chmod(file, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	backups, errs := BackupContent([]string{file})
 	if len(errs) > 0 {
 		t.Fatal(errs)
