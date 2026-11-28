@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -470,7 +471,14 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 			return Outcome{}, err
 		}
 	} else {
-		args = []string{"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", root, root}
+		args = []string{"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"}
+		dsts := []string{root}
+		dsts = append(dsts, sb.Writable...)
+		for _, m := range sb.WritableAt {
+			dsts = append(dsts, m.At)
+		}
+		args = append(args, reachMasks(dsts)...)
+		args = append(args, "--bind", root, root)
 		args = appendWritable(args, sb)
 		args = append(args, "--unshare-all", "--die-with-parent",
 			"--chdir", root, "--setenv", "HOME", home, "--setenv", "PWD", root, "--")
@@ -497,6 +505,55 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 		return out, fmt.Errorf("running the sandbox: %w", err)
 	}
 	return out, nil
+}
+
+// UnreachableAncestor returns the shallowest directory above p that cannot be
+// opened for reading, or "" when there is none. bubblewrap (0.12.0 at least)
+// opens every directory above a mount point with O_RDONLY, so it cannot mount
+// at p at all: a directory one may pass through but not list stops it with
+// "Can't mkdir parents ... Permission denied". libpam-tmpdir's /tmp/user
+// (mode 0711), the parent of every per-user TMPDIR it sets, is one.
+func UnreachableAncestor(p string) string {
+	if !filepath.IsAbs(p) {
+		return ""
+	}
+	parts := strings.Split(strings.TrimPrefix(filepath.Clean(p), "/"), "/")
+	for i := 1; i < len(parts); i++ {
+		dir := "/" + strings.Join(parts[:i], "/")
+		f, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_DIRECTORY, 0)
+		if err == nil {
+			f.Close()
+			continue
+		}
+		if errors.Is(err, fs.ErrPermission) {
+			return dir
+		}
+		return "" // missing or not a directory: bubblewrap reports that itself
+	}
+	return ""
+}
+
+// reachMasks is the --tmpfs arguments that let bubblewrap mount at each of
+// dsts at its own path: an empty tmpfs over each unreachable ancestor, inside
+// which bubblewrap creates the path down to the mount point. The command sees
+// the same absolute paths, and only loses sight of the rest of that directory,
+// which it could not list anyway. Where every ancestor can be read, as on a
+// machine without per-user temp directories, it is empty and the command line
+// is unchanged (TestEmptySandboxArgvUnchanged).
+func reachMasks(dsts []string) []string {
+	var masks []string
+	for _, d := range dsts {
+		a := UnreachableAncestor(d)
+		if a == "" || slices.ContainsFunc(masks, func(m string) bool { return a == m || strings.HasPrefix(a, m+"/") }) {
+			continue
+		}
+		masks = append(masks, a)
+	}
+	var args []string
+	for _, m := range masks {
+		args = append(args, "--tmpfs", m)
+	}
+	return args
 }
 
 func appendWritable(args []string, sb Sandbox) []string {

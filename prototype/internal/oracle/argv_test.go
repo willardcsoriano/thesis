@@ -26,10 +26,37 @@ func fakeBwrap(t *testing.T) (bin, out string) {
 	return bin, out
 }
 
+// reachableTempDir is a temporary directory with no unlistable directory above
+// it, so the command lines recorded here are the ones such a machine produces.
+// Under libpam-tmpdir, t.TempDir() is not one (its parent /tmp/user is 0711), so
+// the user's cache directory is used instead; reach_test.go covers that case.
+func reachableTempDir(t *testing.T) string {
+	t.Helper()
+	if d := t.TempDir(); UnreachableAncestor(d) == "" {
+		return d
+	}
+	base, err := os.UserCacheDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(base, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	d, err := os.MkdirTemp(base, "oracle-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(d) })
+	if a := UnreachableAncestor(d); a != "" {
+		t.Fatalf("no reachable temporary directory: %s cannot be listed", a)
+	}
+	return d
+}
+
 func recordedArgv(t *testing.T, sb Sandbox, cmd string) (root string, argv []string) {
 	t.Helper()
 	bin, out := fakeBwrap(t)
-	root = t.TempDir()
+	root = reachableTempDir(t)
 	if _, err := ExecuteIn(context.Background(), bin, root, cmd, 5*time.Second, sb); err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +123,7 @@ func TestHideHostMountOrder(t *testing.T) {
 
 // TestWrapWritableArgvUnchanged pins Wrap and Writable without HideHost.
 func TestWrapWritableArgvUnchanged(t *testing.T) {
-	w := t.TempDir()
+	w := reachableTempDir(t)
 	root, got := recordedArgv(t, Sandbox{Wrap: []string{"/usr/bin/env", "-u", "X"}, Writable: []string{w}}, "rm -f a.txt")
 	want := []string{
 		"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", root, root,
