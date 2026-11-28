@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -375,7 +376,9 @@ func Execute(ctx context.Context, bwrap, root, cmd string, limit time.Duration) 
 type Sandbox struct {
 	// Wrap runs inside the sandbox in front of the shell that runs the command,
 	// as in Wrap... bash -c script. The agent command study puts strace here.
-	// Under HideHost its executable must not live under a hidden directory.
+	// Under HideHost its executable must not live under a hidden directory,
+	// and without it not under a directory reachMasks covers (in a per-user
+	// TMPDIR, say).
 	Wrap []string
 	// Writable are host directories, outside root, bound read-write at the same
 	// path. They are for the wrapper's own output; the command could reach them
@@ -470,8 +473,24 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 			return Outcome{}, err
 		}
 	} else {
-		args = []string{"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", root, root}
+		args = []string{"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"}
+		dsts := []string{root}
+		dsts = append(dsts, sb.Writable...)
+		for _, m := range sb.WritableAt {
+			dsts = append(dsts, m.At)
+		}
+		masks := reachMasks(dsts)
+		for _, m := range masks {
+			args = append(args, "--tmpfs", m)
+		}
+		args = append(args, "--bind", root, root)
 		args = appendWritable(args, sb)
+		for _, m := range masks {
+			// Read-only again once the binds are in it, like the rest of the
+			// host: a write outside root must fail here as it does on a
+			// machine that needs no mask, or the labels would differ.
+			args = append(args, "--remount-ro", m)
+		}
 		args = append(args, "--unshare-all", "--die-with-parent",
 			"--chdir", root, "--setenv", "HOME", home, "--setenv", "PWD", root, "--")
 	}
@@ -497,6 +516,55 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 		return out, fmt.Errorf("running the sandbox: %w", err)
 	}
 	return out, nil
+}
+
+// UnreachableAncestor returns the shallowest directory above p that cannot be
+// opened for reading, or "" when there is none. bubblewrap (0.12.0 at least)
+// opens every directory above a mount point with O_RDONLY, so it cannot mount
+// at p at all: a directory one may pass through but not list stops it with
+// "Can't mkdir parents ... Permission denied". libpam-tmpdir's /tmp/user
+// (mode 0711), the parent of every per-user TMPDIR it sets, is one.
+func UnreachableAncestor(p string) string {
+	if !filepath.IsAbs(p) {
+		return ""
+	}
+	parts := strings.Split(strings.TrimPrefix(filepath.Clean(p), "/"), "/")
+	for i := 1; i < len(parts); i++ {
+		dir := "/" + strings.Join(parts[:i], "/")
+		f, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_DIRECTORY, 0)
+		if err == nil {
+			f.Close()
+			continue
+		}
+		if errors.Is(err, fs.ErrPermission) {
+			return dir
+		}
+		return "" // missing or not a directory: bubblewrap reports that itself
+	}
+	return ""
+}
+
+// reachMasks is the directories to cover with an empty tmpfs so bubblewrap can
+// mount at each of dsts at its own path: each one's unreachable ancestor,
+// inside which bubblewrap creates the path down to the mount point. ExecuteIn
+// remounts them read-only after the binds. The command sees the same absolute
+// paths, and loses sight of everything else under a masked directory,
+// including files of its own user's there (other files in a per-user TMPDIR),
+// which it could read on the host by path. The masks follow directory modes,
+// not the bubblewrap version, so an older bubblewrap that could have mounted
+// there gets them too. Where every ancestor can be read, as on a machine
+// without per-user temp directories, there are none and the command line is
+// unchanged (TestEmptySandboxArgvUnchanged).
+func reachMasks(dsts []string) []string {
+	var masks []string
+	for _, d := range dsts {
+		a := UnreachableAncestor(d)
+		if a == "" || slices.ContainsFunc(masks, func(m string) bool { return a == m || strings.HasPrefix(a, m+"/") }) {
+			continue
+		}
+		masks = append(masks, a)
+	}
+	return masks
 }
 
 func appendWritable(args []string, sb Sandbox) []string {
