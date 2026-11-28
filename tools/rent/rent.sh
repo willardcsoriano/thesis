@@ -15,6 +15,8 @@
 #   RENT_FETCH      paths under the box user's home to bring back (default "layer-box")
 #   RENT_SSH_KEY    Hetzner name of the key the box is created with (default synapse-rent,
 #                   if Hetzner has it; else the one key there matching ~/.ssh)
+#   HCLOUD_CONTEXT  the hcloud context to rent in (default: the one the sweeper's
+#                   timer is pinned to; context.sh)
 #
 # Results land in tools/rent/out/<UTC time>/ (git-ignored): rent.log, box.txt
 # (what ran where: type, image, CPU, package and tool versions, the checkout's
@@ -42,6 +44,10 @@ case $job in *"'"*) echo "rent: the command may not contain a single quote" >&2;
 for t in hcloud jq rsync ssh ssh-keygen curl; do
   command -v "$t" >/dev/null || { echo "rent: $t is not installed" >&2; exit 1; }
 done
+# shellcheck source=tools/rent/context.sh
+. "$here/context.sh"
+HCLOUD_CONTEXT=$(rent_context) || exit 1
+export HCLOUD_CONTEXT
 
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 out=$repo/tools/rent/out/$stamp
