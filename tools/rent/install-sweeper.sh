@@ -14,6 +14,14 @@ if [ "${1:-}" = --remove ]; then
   exit 0
 fi
 hcloud_bin=$(command -v hcloud) || { echo "hcloud is not on PATH" >&2; exit 1; }
+# The timer is pinned to one hcloud context, the one given in HCLOUD_CONTEXT or
+# else the active one, so a session that later switches the active context, to
+# another project on a shared machine, cannot leave the rental project unswept.
+context=${HCLOUD_CONTEXT:-$("$hcloud_bin" context active 2>/dev/null || true)}
+[ -n "$context" ] || { echo "no hcloud context: set HCLOUD_CONTEXT to the rental project's" >&2; exit 1; }
+case $context in *[!A-Za-z0-9._-]*) echo "unexpected hcloud context name: $context" >&2; exit 1;; esac
+HCLOUD_CONTEXT=$context "$hcloud_bin" server list -o noheader >/dev/null ||
+  { echo "hcloud context $context cannot list servers" >&2; exit 1; }
 mkdir -p "$units"
 cat > "$units/synapse-rent-sweep.service" <<EOF
 [Unit]
@@ -22,6 +30,7 @@ Description=Delete rented SynapseOS test servers past their lifetime
 [Service]
 Type=oneshot
 Environment=PATH=$(dirname "$hcloud_bin"):/usr/local/bin:/usr/bin:/bin
+Environment=HCLOUD_CONTEXT=$context
 ExecStart=/usr/bin/env bash $here/sweep.sh
 EOF
 cat > "$units/synapse-rent-sweep.timer" <<EOF
@@ -39,3 +48,4 @@ EOF
 systemctl --user daemon-reload
 systemctl --user enable --now synapse-rent-sweep.timer
 systemctl --user list-timers synapse-rent-sweep.timer --no-pager
+echo "sweeping hcloud context $context"
