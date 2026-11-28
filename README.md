@@ -5,7 +5,7 @@
 - [Team](#team)
 - [Directory Structure](#directory-structure)
 - [Key References](#key-references)
-- [HTML → PDF Export](#html-pdf-export)
+- [HTML → PDF Export](#html--pdf-export)
 
 > Designing a Conversational Interface Layer for Personal Computing
 
@@ -23,11 +23,14 @@ Mapúa University – Makati
 ## Directory Structure
 
 ```
-├── thesis 1/                        # the current course — Thesis 1 (follows Research Methods)
+├── thesis 1/                        # Thesis 1 (follows Research Methods), passed; holds the paper until its close-out
 │   └── consolidated/
 │       ├── SynapseOS_Proposal_Chapters_1_to_3.html  # the sole living document for Chapters 1-3 — edit this
 │       └── SynapseOS_Proposal_Chapters_1_to_3.pdf   # exported from the HTML above, never hand-edited
-├── thesis 2/                        # reserved for the Thesis 2 course (follows Thesis 1)
+├── thesis 2/                        # the current course — Thesis 2, taken in the same term as Thesis 3
+│   └── module 1/references/         # the course's action-plan templates (AP1-AP3)
+├── thesis 3/                        # the current course — Thesis 3, the final defense
+│   └── lesson 1/, lesson 2/         # the course's forms; filled-in samples sit in git-ignored references-private/
 └── research-methods/                # historical record of that course — no longer edited
     ├── module 2/
     │   ├── references/
