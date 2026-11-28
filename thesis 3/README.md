@@ -1,6 +1,6 @@
 ## Overview
 
-This directory is for the **Thesis 3** course, the last of the thesis sequence, taken in the same term as Thesis 2 (`thesis 2/`). Thesis 3 ends in the final oral examination, and its files here are the forms that examination runs on, as the course supplied them. Most are blank templates and are kept in the repository. Two are filled-in approval sheets from other groups, carrying other students' and faculty members' names; they sit in `lesson 2/references-private/`, which `.gitignore` keeps out of this public repository on any machine. The paper itself still lives in `thesis 1/consolidated/` until it is moved (see "Closing Thesis 1" in `thesis 1/README.md`).
+This directory is for the **Thesis 3** course, the last of the thesis sequence, taken in the same term as Thesis 2 (`thesis 2/`). Thesis 3 ends in the final oral examination, and its files here are the forms that examination runs on, as the course supplied them. Most are blank templates and are kept in the repository. Two are filled-in approval sheets from other groups, carrying other students' and faculty members' names; they sit in `lesson 2/references-private/`, which `.gitignore` keeps out of this public repository on any machine. The paper itself lives in `thesis 2/consolidated/`.
 
 ## Table of Contents
 

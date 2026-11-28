@@ -16,7 +16,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
 from pagelabels import classify  # noqa: E402
 
-pdf = Path(sys.argv[1] if len(sys.argv) > 1 else TOOLS.parent / "thesis 1/consolidated/SynapseOS_Proposal_Chapters_1_to_3.pdf").resolve()
+pdf = Path(sys.argv[1] if len(sys.argv) > 1 else TOOLS.parent / "thesis 2/consolidated/SynapseOS_Proposal_Chapters_1_to_3.pdf").resolve()
 out = Path(sys.argv[2] if len(sys.argv) > 2 else pdf.parent / "text").resolve()
 
 labels = [c["label"] or "–" for c in classify(pdf)]
