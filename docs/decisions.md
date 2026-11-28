@@ -833,7 +833,7 @@ Each is enforced by a test in `undo_safety_test.go` or `consent_test.go`. The fu
 - **Two aids:** the step prompt lists the working folder's names, and a reply Ollama aborted for looping is retried once with `repeat_penalty` 1.2.
 - **Layer 9** (`testing-plan.md`) scores conversations turn by turn in one session, with eight development conversations and four held out, frozen by `pilot/layer9_heldout.sha256`.
 - **Live layers run with the analysis as shipped** (`strict`); before this they ran with it off through the package's `TestMain`.
-- **Live layers run on a rented box** (`tools/layer-box/run.sh`, about 7 minutes for two models on a cpx52), never the development laptop, and the box is deleted when the round ends.
+- **Live layers run on a rented box** (`tools/layer-box/run.sh`, about 7 minutes for two models on a cpx52), never the development machine (the laptop until 2026-10-31, the shared dev VM since), and the box is deleted when the round ends.
 
 **Result:** 1.5B no longer hits the step limit, but is no more accurate, and gets a quarter of conversations fully right. 3B said done itself in 94 of 108 runs and gets 20 of 24 conversations right. 3B stays the default; 1.5B is a best-effort option for weak machines.
 
