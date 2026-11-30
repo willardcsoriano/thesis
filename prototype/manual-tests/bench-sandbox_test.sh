@@ -51,7 +51,9 @@ if [ -z "${BENCH_SANDBOX_TEST_CONTAINED:-}" ]; then
     if [ -n "$h" ] && [ "$h" != / ]; then args+=(--tmpfs "$h"); fi
   done
   # Only this folder comes back, read-only: the bench's helper and this test.
-  args+=(--ro-bind "$HERE" "$HERE" --unshare-all --die-with-parent
+  # The host's TMPDIR can name a folder under the /tmp emptied above (a per-user
+  # one from libpam-tmpdir, say), where this test's own mktemp would fail.
+  args+=(--ro-bind "$HERE" "$HERE" --unshare-all --die-with-parent --unsetenv TMPDIR
     --setenv BENCH_SANDBOX_TEST_CONTAINED 1 --setenv HOME "$REALHOME")
   exec bwrap "${args[@]}" -- bash "$SELF"
 fi
