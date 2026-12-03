@@ -1,0 +1,16 @@
+name: Stale issues
+
+# Calls the shared stale-issues.yml in willardcsoriano/.github; the logic lives there.
+# Move the pin to adopt a newer release (see that repo's README).
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  stale:
+    permissions:
+      actions: write
+      issues: write
+    uses: willardcsoriano/.github/.github/workflows/stale-issues.yml@v1.2.0

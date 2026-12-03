@@ -1,0 +1,14 @@
+name: Lint review
+
+# Calls the shared lint-review.yml in willardcsoriano/.github; the logic lives there.
+# Move the pin to adopt a newer release (see that repo's README).
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  lint:
+    uses: willardcsoriano/.github/.github/workflows/lint-review.yml@v1.2.0
