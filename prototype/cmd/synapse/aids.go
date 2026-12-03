@@ -44,9 +44,15 @@ const (
 	// aidLiteral says so when the request is itself a shell command, which
 	// 3B otherwise sometimes rewrote into different steps.
 	aidLiteral = "literal"
+	// aidInplace says, beside a request that names a file, that changing the
+	// file means changing that file. Asked to put names.txt in alphabetical
+	// order or to clean up the duplicates in emails.txt, 3B and 7B printed
+	// the result or wrote it to a new file, leaving the named file as it was
+	// (held-out H2 and H4, 2026-10-27, now development data).
+	aidInplace = "inplace"
 )
 
-var allAids = []string{aidPeek, aidTools, aidRefs, aidLint, aidLiteral}
+var allAids = []string{aidPeek, aidTools, aidRefs, aidLint, aidLiteral, aidInplace}
 
 // parseAids reads SYNAPSE_AIDS: unset or "all" is every aid, "none" is no
 // aid, otherwise a comma-separated list of the aids to use.
@@ -529,6 +535,11 @@ func lintCommand(cmd, wd string) string {
 				add(note)
 			}
 		}
+		if s, ok := n.(*syntax.Stmt); ok {
+			if note := sameFileNote(s, wd); note != "" {
+				add(note)
+			}
+		}
 		return true
 	})
 	if len(notes) == 0 {
@@ -682,6 +693,83 @@ func inputRedirects(s *syntax.Stmt) []string {
 		}
 	}
 	return out
+}
+
+// sameFileNote: the shell opens "> file" before any command in the statement
+// starts, which empties the file, so a command that also reads it reads
+// nothing and leaves it empty. 3B wrote `sort names.txt > names.txt` to put a
+// file in order (held-out H2, 2026-10-27; ShellCheck's SC2094). Fires only
+// when the file exists and a command in the same statement or pipeline names
+// it, or reads it with "< file". echo and printf take words, not files, and a
+// statement holding anything built at run time is not judged.
+func sameFileNote(s *syntax.Stmt, wd string) string {
+	var calls []*syntax.CallExpr
+	var stmts []*syntax.Stmt
+	var walk func(s *syntax.Stmt) bool
+	walk = func(s *syntax.Stmt) bool {
+		stmts = append(stmts, s)
+		switch c := s.Cmd.(type) {
+		case *syntax.CallExpr:
+			calls = append(calls, c)
+			return true
+		case *syntax.BinaryCmd:
+			return c.Op == syntax.Pipe && walk(c.X) && walk(c.Y)
+		}
+		return false
+	}
+	if !walk(s) {
+		return ""
+	}
+	clean := func(p string) string { return filepath.Clean(p) }
+	read := map[string]bool{}
+	var written []string
+	for _, st := range stmts {
+		for _, r := range st.Redirs {
+			if r.Word == nil {
+				continue
+			}
+			v, ok := wordValue(r.Word)
+			if !ok {
+				continue
+			}
+			switch r.Op {
+			case syntax.RdrIn:
+				read[clean(v)] = true
+			case syntax.RdrOut, syntax.ClbOut, syntax.RdrAll:
+				written = append(written, v)
+			}
+		}
+	}
+	if len(written) == 0 {
+		return ""
+	}
+	for _, c := range calls {
+		words, ok := callWords(c)
+		if !ok {
+			return ""
+		}
+		switch filepath.Base(words[0]) {
+		case "echo", "printf", ":", "true":
+			continue
+		}
+		for _, w := range words[1:] {
+			read[clean(w)] = true
+		}
+	}
+	for _, w := range written {
+		if !read[clean(w)] {
+			continue
+		}
+		path := w
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(wd, w)
+		}
+		if fi, err := os.Stat(path); err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		return fmt.Sprintf("The shell empties %s before the command reads it, so %s would be left empty. To change %s in place, write to another file and move it over it (... > %s.tmp && mv %s.tmp %s), or use the program's own option where it has one (sort -o %s %s).", w, w, w, w, w, w, w, w)
+	}
+	return ""
 }
 
 // catFiles is the files a plain cat names, so what it pipes on is known.
@@ -1150,6 +1238,24 @@ func literalCommand(task string) bool {
 		return true
 	})
 	return ok && calls > 0
+}
+
+// inplaceNote is said beside a request, not itself a command, that names
+// files in dir; "" otherwise. It is conditional on what the request asks, so
+// a question about a file is still answered without changing it.
+func inplaceNote(task, dir string) string {
+	if literalCommand(task) {
+		return ""
+	}
+	files := namedFiles(task, dir)
+	if len(files) == 0 {
+		return ""
+	}
+	if len(files) > peekFiles {
+		files = files[:peekFiles]
+	}
+	names := strings.Join(files, " or ")
+	return "(If the request asks to change " + names + " (to put it in order, clean it up, or edit what it holds), change that file itself: write the result back into it, for example by writing to another file and moving that over it. Printing the result changes nothing, and a new file leaves it as it was. If the request only asks about the file, or asks for a new file, leave it unchanged.)"
 }
 
 // literalNote is said beside a request that is itself a command.

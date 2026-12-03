@@ -610,3 +610,62 @@ func TestRefsHoldsItToOneThing(t *testing.T) {
 		})
 	}
 }
+
+func TestLintSameFileOverwrite(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "names.txt"), "Pedro\nAna\n")
+	writeFile(t, filepath.Join(dir, "emails.txt"), "a@x\na@x\n")
+	os.MkdirAll(filepath.Join(dir, "sub"), 0o755)
+	writeFile(t, filepath.Join(dir, "sub", "n.txt"), "b\na\n")
+	for cmd, fires := range map[string]bool{
+		"sort names.txt > names.txt":                                   true,
+		"sort ./names.txt > names.txt":                                 true,
+		"sort -u emails.txt | uniq > emails.txt":                       true, // written by the pipe's last command
+		"uniq < emails.txt > emails.txt":                               true,
+		"sort names.txt >| names.txt":                                  true,
+		"cd sub && sort n.txt > n.txt":                                 false, // not judged: the cd moves the file out of wd
+		"sort sub/n.txt > sub/n.txt":                                   true,
+		"sort names.txt &> names.txt":                                  true,
+		"mkdir -p x && sort names.txt > names.txt":                     true, // the && part is its own statement
+		"sort -o names.txt names.txt":                                  false,
+		"sort names.txt > names.txt.tmp && mv names.txt.tmp names.txt": false,
+		"sort names.txt > sorted.txt":                                  false,
+		"sort names.txt >> names.txt":                                  false, // appends: not emptied
+		"echo names.txt > names.txt":                                   false, // echo prints the word, reads nothing
+		"sort new.txt > new.txt":                                       false, // no such file: nothing to lose
+		"sort $F > names.txt":                                          false, // built at run time: not judged
+		"sort sub > sub":                                               false, // a folder, not a file
+	} {
+		got := lintCommand(cmd, dir)
+		if fires != strings.Contains(got, "empties") {
+			t.Errorf("%s: lint = %q, want same-file note %v", cmd, got, fires)
+		}
+	}
+}
+
+func TestInplaceNote(t *testing.T) {
+	d := t.TempDir()
+	writeFile(t, filepath.Join(d, "names.txt"), "Pedro\nAna\n")
+	writeFile(t, filepath.Join(d, "emails.txt"), "a@x\n")
+	const marker = "change that file itself"
+	for task, want := range map[string]bool{
+		"put the names in names.txt in alphabetical order":                      true,
+		"some addresses in emails.txt are listed more than once, clean that up": true,
+		"how many lines are in names.txt":                                       true,  // conditional: it says to leave a file asked about unchanged
+		"sort -o names.txt names.txt":                                           false, // the request is a command
+		"put the names in order":                                                false, // no file named
+		"sort the lines of missing.txt":                                         false, // not in the folder
+	} {
+		t.Setenv("SYNAPSE_AIDS", "all")
+		if got := strings.Contains(buildStepPrompt(task, nil, "", d), marker); got != want {
+			t.Errorf("%q: note present = %v, want %v", task, got, want)
+		}
+		t.Setenv("SYNAPSE_AIDS", "none")
+		if strings.Contains(buildStepPrompt(task, nil, "", d), marker) {
+			t.Errorf("%q: note present with SYNAPSE_AIDS=none", task)
+		}
+	}
+	if n := inplaceNote("merge names.txt and emails.txt", d); !strings.Contains(n, "names.txt or emails.txt") {
+		t.Errorf("two named files: %q", n)
+	}
+}
