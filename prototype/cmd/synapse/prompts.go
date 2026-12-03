@@ -272,8 +272,14 @@ func proposeStep(ctx context.Context, client *ollama.Client, model, task string,
 	// Only a caller that supplies a sink — TUI mode — pays for streaming.
 	if tokenSink == nil {
 		resp, err := client.Generate(reqCtx, model, loopSystemPrompt, prompt, opts, stepFormat)
-		if loopedReply(err) {
+		if cut := err == nil && cutOff(resp) != nil; loopedReply(err) || cut {
+			first := resp
 			resp, err = client.Generate(reqCtx, model, loopSystemPrompt, prompt, withRepeatPenalty(opts), stepFormat)
+			// Both attempts share reqCtx; a retry that runs out of it after a
+			// cut-off reply reports the cut-off, the cause the person can act on.
+			if cut && err != nil {
+				return nil, "", cutOff(first)
+			}
 		}
 		if err != nil {
 			return nil, "", err
@@ -295,8 +301,14 @@ func proposeStep(ctx context.Context, client *ollama.Client, model, task string,
 		fmt.Fprint(tokenSink, tok)
 	}
 	resp, err := client.GenerateStream(reqCtx, model, loopSystemPrompt, prompt, opts, sink, stepFormat)
-	if loopedReply(err) {
+	if cut := err == nil && cutOff(resp) != nil; loopedReply(err) || cut {
+		first := resp
 		resp, err = client.GenerateStream(reqCtx, model, loopSystemPrompt, prompt, withRepeatPenalty(opts), sink, stepFormat)
+		// Both attempts share reqCtx; a retry that runs out of it after a
+		// cut-off reply reports the cut-off, the cause the person can act on.
+		if cut && err != nil {
+			return nil, "", cutOff(first)
+		}
 	}
 	if err != nil {
 		return nil, "", err
@@ -508,6 +520,11 @@ func buildStepPromptRefs(task string, history []loopStep, priorSession, cwd stri
 	if aidOn(aidLiteral) && literalCommand(task) {
 		b.WriteString("\n" + literalNote)
 	}
+	if aidOn(aidInplace) && cwd != "" {
+		if note := inplaceNote(task, cwd); note != "" {
+			b.WriteString("\n" + note)
+		}
+	}
 	if aidOn(aidRefs) {
 		if note := referenceNote(task, recent, named); note != "" {
 			b.WriteString("\n" + note)
@@ -573,7 +590,10 @@ func loopedReply(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "token repeat limit reached")
 }
 
-// withRepeatPenalty is opts for the one retry after a looped reply: a penalty
+// withRepeatPenalty is opts for the one retry after a looped reply, or one the
+// token cap cut off (a reply that long is a model going round in circles: 3B's
+// two cut-off replies on held-out K4, 2026-10-27, ended the turn, and the next
+// turn's "delete those" then had no list to refer to): a penalty
 // on repeated tokens (Ollama's repeat_penalty; 1.0 is off) to steer it out of
 // the loop. Only the retry gets it, because a command repeats tokens, such as
 // a path, legitimately.

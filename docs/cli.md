@@ -61,7 +61,7 @@ Environment:
   SYNAPSE_SESSION_LOG   study telemetry log path; requires SYNAPSE_PARTICIPANT
   SYNAPSE_PARTICIPANT   participant ID written into the study log
   SYNAPSE_TASK_ID       study task ID for the events that follow
-  SYNAPSE_AIDS          harness aids to use, for experiments: all, none, or a list of peek,tools,refs,lint,literal (default all)
+  SYNAPSE_AIDS          harness aids to use, for experiments: all, none, or a list of peek,tools,refs,lint,literal,inplace (default all)
 ```
 <!-- help:end -->
 
