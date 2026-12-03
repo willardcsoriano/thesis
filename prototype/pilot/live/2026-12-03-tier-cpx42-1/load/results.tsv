@@ -1,0 +1,4 @@
+model	size_gb	pull_s	load_s	prompt_tok_s	gen_tok_s	sample_runs	sample_ok	sample_capped	mean_run_s	full_runs	est_full_h	note
+qwen2.5-coder:3b	1.93	0	2.5	2299	40.6	12	11	0	3.2	324	0.3	estimate from 12 development runs
+qwen2.5-coder:7b	4.68	1	5.1	1011	19.4	12	11	0	5.4	324	0.5	estimate from 12 development runs
+qwen2.5-coder:14b	8.99	1	12.9	553	10.8	12	11	0	10.0	324	0.9	estimate from 12 development runs

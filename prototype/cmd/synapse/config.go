@@ -44,7 +44,7 @@ var envVars = []envVar{
 	{"SYNAPSE_SESSION_LOG", "", "study telemetry log path; requires SYNAPSE_PARTICIPANT", checkLogPath},
 	{"SYNAPSE_PARTICIPANT", "", "participant ID written into the study log", nil},
 	{"SYNAPSE_TASK_ID", "", "study task ID for the events that follow", nil},
-	{"SYNAPSE_AIDS", "all", "harness aids to use, for experiments: all, none, or a list of peek,tools,refs,lint,literal,inplace", checkAids},
+	{"SYNAPSE_AIDS", "all", "harness aids to use, for experiments: all, none, or a list of peek,tools,refs,lint,literal", checkAids},
 }
 
 // telemetryVars are the variables undo reads: it records its own event in

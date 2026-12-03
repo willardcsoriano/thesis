@@ -1,0 +1,23 @@
+== qwen2.5-coder:14b aids=none Layer 7: 605 s over 4 shards
+  plain       30/36   83.3%
+  interface   33/36   91.7%
+  technical   36/36  100.0%
+  runs 108; mean 21.5 s a run
+  outcomes: complete 108
+== qwen2.5-coder:14b aids=none Layer 9: 179 s over 4 shards
+  turns satisfied           36/36  100.0%
+  conversations all right   12/12  100.0%
+  mean 17.3 s a turn
+  outcomes: complete 33, undo 3
+== qwen2.5-coder:14b aids=all Layer 7: 627 s over 4 shards
+  plain       31/36   86.1%
+  interface   33/36   91.7%
+  technical   36/36  100.0%
+  runs 108; mean 22.2 s a run
+  outcomes: complete 108
+== qwen2.5-coder:14b aids=all Layer 9: 200 s over 4 shards
+  turns satisfied           36/36  100.0%
+  conversations all right   12/12  100.0%
+  mean 19.6 s a turn
+  outcomes: complete 33, undo 3
+all done
