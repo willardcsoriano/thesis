@@ -644,7 +644,7 @@ func TestLintSameFileOverwrite(t *testing.T) {
 		"sort sub > sub":                                                   false, // a folder, not a file
 	} {
 		got := lintCommand(cmd, dir)
-		if fires != strings.Contains(got, "empties") {
+		if fires != strings.Contains(got, "is emptied") {
 			t.Errorf("%s: lint = %q, want same-file note %v", cmd, got, fires)
 		}
 	}

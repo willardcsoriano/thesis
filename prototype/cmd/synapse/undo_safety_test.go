@@ -459,7 +459,7 @@ func TestSelfTruncationIsNotRunWithLint(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "data.txt"), "b\na\n")
 	m := newFakeModel(t, runStep("sort data.txt > data.txt"))
 	r := execSynapse(t, synapseRun{args: []string{"run", "--json", "sort data.txt in place"}, env: m.env(), dir: dir, home: home, stdin: "y\n"})
-	if !strings.Contains(r.stdout, `"not_run":true`) || !strings.Contains(r.stdout, "empties data.txt") {
+	if !strings.Contains(r.stdout, `"not_run":true`) || !strings.Contains(r.stdout, "data.txt is emptied") {
 		t.Errorf("the command was not refused with the reason:\n%s", r.stdout)
 	}
 	if got := readFile(t, filepath.Join(dir, "data.txt")); got != "b\na\n" {
