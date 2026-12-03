@@ -30,7 +30,9 @@ else
   # records, with this worktree's HEAD and index in place of the main one's.
   git ls-files -z -co --exclude-standard |
     rsync -a --from0 --files-from=- -e "$ssh_cmd" ./ "$dest"
-  rsync -a --exclude /worktrees/ --exclude /HEAD --exclude /index -e "$ssh_cmd" "$common/" "$dest.git/"
+  # Other sessions write to the shared repository (snapshots, fetches), so a
+  # file can vanish mid-copy (rsync status 24); what the box needs is there.
+  rsync -a --exclude /worktrees/ --exclude /HEAD --exclude /index -e "$ssh_cmd" "$common/" "$dest.git/" || [ $? -eq 24 ]
   rsync -a -e "$ssh_cmd" "$gitdir/HEAD" "$gitdir/index" "$dest.git/"
 fi
 echo "copied $(git rev-parse --short HEAD) plus working-tree changes to $dest"
