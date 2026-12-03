@@ -1,0 +1,13 @@
+checkout a691d58f3f2fdb66f8c35f8b876f106bd0bf8ce7+e3b0c44298fc
+server cpx52 in nbg1, image debian-13 (id 310554929)
+cpu AMD EPYC-Genoa Processor x 12
+memory 23464 MB
+kernel 6.12.118+deb13-cloud-amd64
+os Debian GNU/Linux 13 (trixie)
+go go1.25.0
+ollama pin 0.40.11
+pkg bash 5.2.37-2+b10
+pkg bubblewrap 0.12.0-1~deb13u1
+pkg coreutils 9.7-3
+pkg git 1:2.47.3-0+deb13u1
+pkg passt 0.0~git20250503.587980c-2+deb13u1
