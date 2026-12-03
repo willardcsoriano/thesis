@@ -188,3 +188,29 @@ func TestRunLoopDoesNotRetryACutOffReplyTwice(t *testing.T) {
 		t.Errorf("stderr does not say the reply was cut off:\n%s", errOut.String())
 	}
 }
+
+// A retry that runs out of time after a cut-off reply reports the cut-off,
+// not that the model could not be reached.
+func TestACutOffRetryThatTimesOutReportsTheCutOff(t *testing.T) {
+	t.Chdir(t.TempDir())
+	var n int
+	var mu sync.Mutex
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		n++
+		first := n == 1
+		mu.Unlock()
+		if first {
+			json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: `{"action":"run","command":"ls`, Done: true, DoneReason: "length"})
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+		io.WriteString(w, `{"error":"context deadline exceeded"}`)
+	}))
+	defer srv.Close()
+	var out, errOut bytes.Buffer
+	runLoop(context.Background(), ollama.New(srv.URL), "m", "say hi", neverConfirm(t), &out, &errOut, "")
+	if !strings.Contains(errOut.String(), "cut off") {
+		t.Errorf("stderr does not name the cut-off:\n%s", errOut.String())
+	}
+}
