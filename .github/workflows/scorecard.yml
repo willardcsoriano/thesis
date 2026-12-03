@@ -1,0 +1,19 @@
+name: Scorecard
+
+# Calls the shared scorecard-analysis.yml in willardcsoriano/.github; the logic lives there.
+# Move the pin to adopt a newer release (see that repo's README).
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * 2"
+permissions: read-all
+jobs:
+  scorecard:
+    permissions:
+      security-events: write
+      id-token: write
+      contents: read
+      actions: read
+    uses: willardcsoriano/.github/.github/workflows/scorecard-analysis.yml@v1.2.0
