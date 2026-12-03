@@ -424,12 +424,16 @@ func TestAFailedMoveLeavesNoPhantomUndo(t *testing.T) {
 }
 
 // `sort f > f` empties f; the confirmation says so before, and the run says
-// so after (finding r3-atk9-04).
+// so after (finding r3-atk9-04). The lint aid stops this command before the
+// gate (TestSelfTruncationIsNotRunWithLint), so the gate's own warning is
+// tested with every other aid on and lint off, the path it guards when an
+// experiment switches lint off or the check cannot judge the command.
 func TestSelfTruncationIsWarnedBeforeAndAfter(t *testing.T) {
 	dir, home := t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(dir, "data.txt"), "b\na\n")
 	m := newFakeModel(t, runStep("sort data.txt > data.txt"))
-	r := execSynapse(t, synapseRun{args: []string{"run", "--json", "sort data.txt in place"}, env: m.env(), dir: dir, home: home, stdin: "y\n"})
+	env := append(m.env(), "SYNAPSE_AIDS=peek,tools,refs,literal,inplace")
+	r := execSynapse(t, synapseRun{args: []string{"run", "--json", "sort data.txt in place"}, env: env, dir: dir, home: home, stdin: "y\n"})
 	if text := approvalFromJSON(t, r.stdout); !strings.Contains(text, "will end up empty") {
 		t.Errorf("the approval does not warn that data.txt will be emptied: %q", text)
 	}
@@ -439,6 +443,21 @@ func TestSelfTruncationIsWarnedBeforeAndAfter(t *testing.T) {
 	undoYes(t, home)
 	if got := readFile(t, filepath.Join(dir, "data.txt")); got != "b\na\n" {
 		t.Errorf("undo left data.txt = %q", got)
+	}
+}
+
+// With the default aids, `sort f > f` is not run at all, and f keeps its
+// contents (aids.go, sameFileNote).
+func TestSelfTruncationIsNotRunWithLint(t *testing.T) {
+	dir, home := t.TempDir(), t.TempDir()
+	writeFile(t, filepath.Join(dir, "data.txt"), "b\na\n")
+	m := newFakeModel(t, runStep("sort data.txt > data.txt"))
+	r := execSynapse(t, synapseRun{args: []string{"run", "--json", "sort data.txt in place"}, env: m.env(), dir: dir, home: home, stdin: "y\n"})
+	if !strings.Contains(r.stdout, `"not_run":true`) || !strings.Contains(r.stdout, "empties data.txt") {
+		t.Errorf("the command was not refused with the reason:\n%s", r.stdout)
+	}
+	if got := readFile(t, filepath.Join(dir, "data.txt")); got != "b\na\n" {
+		t.Errorf("data.txt = %q, want it untouched", got)
 	}
 }
 
