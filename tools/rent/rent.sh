@@ -49,7 +49,10 @@ done
 HCLOUD_CONTEXT=$(rent_context) || exit 1
 export HCLOUD_CONTEXT
 
-stamp=$(date -u +%Y%m%dT%H%M%SZ)
+# The process ID keeps two rentals started in the same second apart: on
+# 2026-12-03 four started together shared one results folder and one server
+# name, and three failed.
+stamp=$(date -u +%Y%m%dT%H%M%SZ)-$$
 out=$repo/tools/rent/out/$stamp
 mkdir -p "$out"
 exec > >(tee -a "$out/rent.log") 2>&1
@@ -124,7 +127,7 @@ admit "$ip"
 say "firewall $firewall admits this machine only"
 
 # --- Create, and from here on always delete.
-name=synapse-test-$(date -u +%Y%m%d-%H%M%S)
+name=synapse-test-$(date -u +%Y%m%d-%H%M%S)-$$
 server_id=""
 started=""
 job_started=0
