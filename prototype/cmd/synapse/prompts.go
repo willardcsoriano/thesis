@@ -520,11 +520,6 @@ func buildStepPromptRefs(task string, history []loopStep, priorSession, cwd stri
 	if aidOn(aidLiteral) && literalCommand(task) {
 		b.WriteString("\n" + literalNote)
 	}
-	if aidOn(aidInplace) && cwd != "" {
-		if note := inplaceNote(task, cwd); note != "" {
-			b.WriteString("\n" + note)
-		}
-	}
 	if aidOn(aidRefs) {
 		if note := referenceNote(task, recent, named); note != "" {
 			b.WriteString("\n" + note)

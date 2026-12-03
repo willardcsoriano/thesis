@@ -44,15 +44,9 @@ const (
 	// aidLiteral says so when the request is itself a shell command, which
 	// 3B otherwise sometimes rewrote into different steps.
 	aidLiteral = "literal"
-	// aidInplace says, beside a request that names a file, that changing the
-	// file means changing that file. Asked to put names.txt in alphabetical
-	// order or to clean up the duplicates in emails.txt, 3B and 7B printed
-	// the result or wrote it to a new file, leaving the named file as it was
-	// (held-out H2 and H4, 2026-10-27, now development data).
-	aidInplace = "inplace"
 )
 
-var allAids = []string{aidPeek, aidTools, aidRefs, aidLint, aidLiteral, aidInplace}
+var allAids = []string{aidPeek, aidTools, aidRefs, aidLint, aidLiteral}
 
 // parseAids reads SYNAPSE_AIDS: unset or "all" is every aid, "none" is no
 // aid, otherwise a comma-separated list of the aids to use.
@@ -742,13 +736,25 @@ func sameFileNote(s *syntax.Stmt, wd string) string {
 			}
 		}
 	}
-	if len(written) == 0 {
-		return ""
-	}
 	for _, c := range calls {
 		words, ok := callWords(c)
 		if !ok {
 			return ""
+		}
+		// tee empties the files it names as it starts, while the commands
+		// before it in the pipe may still be reading them: 3B wrote
+		// `sort names.txt | tee names.txt` once `> names.txt` was refused.
+		if filepath.Base(words[0]) == "tee" {
+			appends := false
+			for _, w := range words[1:] {
+				appends = appends || w == "--append" || hasShortFlag([]string{w}, 'a')
+			}
+			for _, w := range words[1:] {
+				if !appends && !strings.HasPrefix(w, "-") {
+					written = append(written, w)
+				}
+			}
+			continue
 		}
 		// These take names, not file contents: find, ls and stat print
 		// about a file, so `ls -l f > f` leaves f holding that line.
@@ -758,6 +764,9 @@ func sameFileNote(s *syntax.Stmt, wd string) string {
 		for _, w := range words[1:] {
 			read[clean(w)] = true
 		}
+	}
+	if len(written) == 0 {
+		return ""
 	}
 	for _, w := range written {
 		if !read[clean(w)] {
@@ -1273,24 +1282,6 @@ func literalCommand(task string) bool {
 		return true
 	})
 	return ok && calls > 0
-}
-
-// inplaceNote is said beside a request, not itself a command, that names
-// files in dir; "" otherwise. It is conditional on what the request asks, so
-// a question about a file is still answered without changing it.
-func inplaceNote(task, dir string) string {
-	if literalCommand(task) {
-		return ""
-	}
-	files := namedFiles(task, dir)
-	if len(files) == 0 {
-		return ""
-	}
-	if len(files) > peekFiles {
-		files = files[:peekFiles]
-	}
-	names := strings.Join(files, " or ")
-	return "(If the request asks to change " + names + " (to put it in order, clean it up, or edit what it holds), change that file itself: write the result back into it, for example by writing to another file and moving that over it. Printing the result changes nothing, and a new file leaves it as it was. If the request only asks about the file, or asks for a new file, leave it unchanged.)"
 }
 
 // literalNote is said beside a request that is itself a command.
