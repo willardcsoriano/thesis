@@ -240,6 +240,31 @@ Generation rate in tokens a second, idle / under load: 3B 17.1 / 16.5 on 2 cores
 - **The first 2-core run** (`tier-cpx22-1`) has no load half: `xvfb-run` needs `xauth`, which the box lacked; `tier-box/run.sh` now installs it.
 - The 16-core tier (`cpx62`) was not run: the project's shared-core limit (about 20, with the development server holding 8) left 12. A raise was approved on 2026-10-28.
 
+### Tier timing, repeated, and the 16-core tier (2026-12-03)
+
+Every tier ran again on two fresh boxes of its type, on one code version (`a691d58`), with `tools/tier-box/run.sh` as before: 12 Layer 7 development runs per model, idle and then under the desktop load. Seconds per run, idle / under load, each box's run separately; spread is the larger relative difference between the two December boxes. Kept in `prototype/pilot/live/2026-12-03-tier-*`, each with `box.txt` (CPU, memory, checkout).
+
+| Tier | Model | October (one box) | December, box 1 | December, box 2 | Spread |
+|---|---|---|---|---|---|
+| 2 cores (`cpx22`) | 0.5B | 4.2 / 4.1 | 3.8 / 4.1 | 3.8 / 4.6 | 12% |
+| | 1.5B | 7.2 / 6.5 | 5.3 / 6.2 | 6.0 / 6.2 | 13% |
+| | 3B | 10.9 / 12.0 | 8.6 / 10.9 | 9.6 / 11.7 | 12% |
+| 4 cores (`cpx32`) | 1.5B | 3.5 / 3.6 | 2.8 / 3.2 | 4.2 / 4.6 | 50% |
+| | 3B | 5.6 / 6.5 | 5.0 / 4.7 | 7.2 / 8.5 | 81% |
+| | 7B | 10.8 / 11.5 | 9.4 / 9.6 | 13.1 / 13.9 | 45% |
+| 8 cores (`cpx42`) | 3B | 3.6 / 4.6 | 3.0 / 3.2 | 3.0 / 3.2 | 0% |
+| | 7B | 6.6 / 7.4 | 4.8 / 5.4 | 5.2 / 5.4 | 8% |
+| | 14B | 11.7 / 13.8 | 8.7 / 10.0 | 9.4 / 9.9 | 8% |
+| 16 cores (`cpx62`) | 3B | | 2.1 / 2.4 | 2.6 / 2.7 | 24% |
+| | 7B | | 3.4 / 3.6 | 4.6 / 4.8 | 35% |
+| | 14B | | 5.7 / 6.1 | 7.6 / 8.2 | 34% |
+| | 32B | | 12.5 / 13.1 | 16.8 / 17.3 | 34% |
+
+- **The box matters more than the load.** Two boxes of one type, same code, differ by up to 81% (3B on 4 cores), while the desktop load adds at most 27% on one box (3B on 2 cores). A rented shared vCPU's speed depends on its host and its neighbours, so one box's timing is not the tier's: a cell is a range, and a difference between models or tiers smaller than the spread in this table is not established. October's single-run caution ("differences under about 10%") was too optimistic.
+- **What holds across every box:** 3B answers in under 12 s a request on every tier with the load, under 9 s from 4 cores, and about 3 s on 8 and 16; 7B needs 4 cores and takes 9–14 s there; 14B needs 8 cores and takes 9–10 s; 32B runs only on the 32 GB tier, at 12–17 s, with the desktop load open alongside (the load stayed up through every timed run).
+- **October against December** mixes two changes, the code (`f5301c3` against `a691d58`) and the box, so the December numbers being lower is not a speed-up either can be credited with.
+- October's CPU model was not kept; December's boxes report AMD EPYC-Genoa (`box.txt`).
+
 ### Finishing the comparison (#168, designed 2026-12-03 before any of it ran)
 
 Four parts, each on rented servers (`tools/rent/rent.sh`), all on one code version unless named.
