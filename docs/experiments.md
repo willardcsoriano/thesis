@@ -240,6 +240,15 @@ Generation rate in tokens a second, idle / under load: 3B 17.1 / 16.5 on 2 cores
 - **The first 2-core run** (`tier-cpx22-1`) has no load half: `xvfb-run` needs `xauth`, which the box lacked; `tier-box/run.sh` now installs it.
 - The 16-core tier (`cpx62`) was not run: the project's shared-core limit (about 20, with the development server holding 8) left 12. A raise was approved on 2026-10-28.
 
+### Finishing the comparison (#168, designed 2026-12-03 before any of it ran)
+
+Four parts, each on rented servers (`tools/rent/rent.sh`), all on one code version unless named.
+
+- **Timing repeats.** Every tier cell gets at least one more run on a fresh box of the same type: `cpx22` (0.5B, 1.5B, 3B), `cpx32` (1.5B, 3B, 7B), `cpx42` (3B, 7B, 14B). A fresh box rather than a rerun on the same one, since the spread that matters includes which host a shared vCPU lands on. Reported as the two runs side by side and the larger relative difference per cell.
+- **The 16-core tier.** `cpx62` twice, on two boxes, with 3B, 7B, 14B and 32B. `model-box` records a model that does not fit the free memory as such; 32B's 19.85 GB of weights should fit 32 GB with the load, which is not yet shown.
+- **The 14B ablation.** *Question:* does D52's rule, that an aid may not hurt any size, hold at 14B, the largest model the 16 GB tier holds? *Design:* 14B with `SYNAPSE_AIDS` `none` and `all` on Layers 7 and 9, on the same box and Ollama as the other sizes, in both the check round (development and first held-out sets) and the final round (development and second held-out sets). *Reading:* `all` below `none` by more than serving noise (about 2 runs in 108, D52) on the second held-out sets means an aid hurts 14B, and `compare_aids.py` names the tasks; within noise means the rule holds at 14B.
+- **Check round, then the final round.** The check round runs the fourth set of D52 (same-file lint, `inplace`, the cut-off retry) for 1.5B, 3B, 7B and 14B, `none` and `all`, on the development and first held-out sets, on a `cpx52` as A1–A5 did. All of it is development data: it shows the changes work where they were aimed and break nothing there, and nothing more. Then the final round, once: the same models and settings on the development sets plus the second held-out sets (Layer 7 N1–N12, Layer 9 Q1–Q4, frozen by `pilot/layer*_heldout2.sha256`), on a `cpx62`, with no change to the code between it and its report. Its held-out numbers are the comparison's accuracy result.
+
 ## Hardware for a one-day burst
 
 Checked live on 2026-10-22. Prices and stock change: recheck before renting (`drift.md`).
