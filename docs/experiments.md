@@ -235,10 +235,35 @@ These held-out misses have now been read, so the held-out set is spent for tunin
 
 Generation rate in tokens a second, idle / under load: 3B 17.1 / 16.5 on 2 cores, 33.7 / 31.6 on 4, 49.1 / 34.3 on 8; 7B 15.6 / 13.1 on 4 and 20.8 / 16.8 on 8; 14B 10.5 / 8.5 on 8. Kept in `prototype/pilot/live/2026-10-27-tier-*`, each with `results.tsv`, `preflight.txt` and the load's status line from before and after.
 
-- **Each cell is one run.** The 2-core tier ran twice idle: 3B took 10.3 s and 10.9 s a run, so differences under about 10% are not established, and where the load cell is faster than idle (0.5B and 1.5B on 2 cores) that is noise. Repeats are planned.
+- **Each cell is one run.** The 2-core tier ran twice idle: 3B took 10.3 s and 10.9 s a run, so differences under about 10% are not established, and where the load cell is faster than idle (0.5B and 1.5B on 2 cores) that is noise. The repeats (below, 2026-12-03) showed the spread between boxes is far larger.
 - **3B runs on every tier**, at about 6 s a request on the 4-core minimum with Chromium and an editor open, and about 12 s on 2 cores. 7B takes about 11 s on 4 cores.
 - **The first 2-core run** (`tier-cpx22-1`) has no load half: `xvfb-run` needs `xauth`, which the box lacked; `tier-box/run.sh` now installs it.
-- The 16-core tier (`cpx62`) was not run: the project's shared-core limit (about 20, with the development server holding 8) left 12. A raise was approved on 2026-10-28.
+- The 16-core tier (`cpx62`) was not run then: the project's shared-core limit left 12 cores. It ran after the raise (below, 2026-12-03).
+
+### Tier timing, repeated, and the 16-core tier (2026-12-03)
+
+Every tier ran again on two fresh boxes of its type, on one code version (`a691d58`), with `tools/tier-box/run.sh` as before: 12 Layer 7 development runs per model, idle and then under the desktop load. Seconds per run, idle / under load, each box's run separately; spread is the larger relative difference between the two December boxes. Kept in `prototype/pilot/live/2026-12-03-tier-*`, each with `box.txt` (CPU, memory, checkout).
+
+| Tier | Model | October (one box) | December, box 1 | December, box 2 | Spread |
+|---|---|---|---|---|---|
+| 2 cores (`cpx22`) | 0.5B | 4.2 / 4.1 | 3.8 / 4.1 | 3.8 / 4.6 | 12% |
+| | 1.5B | 7.2 / 6.5 | 5.3 / 6.2 | 6.0 / 6.2 | 13% |
+| | 3B | 10.9 / 12.0 | 8.6 / 10.9 | 9.6 / 11.7 | 12% |
+| 4 cores (`cpx32`) | 1.5B | 3.5 / 3.6 | 2.8 / 3.2 | 4.2 / 4.6 | 50% |
+| | 3B | 5.6 / 6.5 | 5.0 / 4.7 | 7.2 / 8.5 | 81% |
+| | 7B | 10.8 / 11.5 | 9.4 / 9.6 | 13.1 / 13.9 | 45% |
+| 8 cores (`cpx42`) | 3B | 3.6 / 4.6 | 3.0 / 3.2 | 3.0 / 3.2 | 0% |
+| | 7B | 6.6 / 7.4 | 4.8 / 5.4 | 5.2 / 5.4 | 8% |
+| | 14B | 11.7 / 13.8 | 8.7 / 10.0 | 9.4 / 9.9 | 8% |
+| 16 cores (`cpx62`) | 3B | | 2.1 / 2.4 | 2.6 / 2.7 | 24% |
+| | 7B | | 3.4 / 3.6 | 4.6 / 4.8 | 35% |
+| | 14B | | 5.7 / 6.1 | 7.6 / 8.2 | 34% |
+| | 32B | | 12.5 / 13.1 | 16.8 / 17.3 | 34% |
+
+- **The box matters more than the load.** Two boxes of one type, same code, differ by up to 81% (3B on 4 cores), while the desktop load adds at most 27% on one box (3B on 2 cores). A rented shared vCPU's speed depends on its host and its neighbours, so one box's timing is not the tier's: a cell is a range, and a difference between models or tiers smaller than the spread in this table is not established. October's single-run caution ("differences under about 10%") was too optimistic.
+- **What holds across every box:** 3B answers in under 12 s a request on every tier with the load, under 9 s from 4 cores, and about 3 s on 8 and 16; 7B needs 4 cores and takes 9–14 s there; 14B needs 8 cores and takes 9–10 s; 32B runs only on the 32 GB tier, at 12–17 s, with the desktop load open alongside (the load stayed up through every timed run).
+- **October against December** mixes two changes, the code (`f5301c3` against `a691d58`) and the box, so the December numbers being lower is not a speed-up either can be credited with.
+- October's CPU model was not kept; December's boxes report AMD EPYC-Genoa (`box.txt`).
 
 ### Finishing the comparison (#168, designed 2026-12-03 before any of it ran)
 
@@ -248,6 +273,25 @@ Four parts, each on rented servers (`tools/rent/rent.sh`), all on one code versi
 - **The 16-core tier.** `cpx62` twice, on two boxes, with 3B, 7B, 14B and 32B. `model-box` records a model that does not fit the free memory as such; 32B's 19.85 GB of weights should fit 32 GB with the load, which is not yet shown.
 - **The 14B ablation.** *Question:* does D52's rule, that an aid may not hurt any size, hold at 14B, the largest model the 16 GB tier holds? *Design:* 14B with `SYNAPSE_AIDS` `none` and `all` on Layers 7 and 9, on the same box and Ollama as the other sizes, in both the check round (development and first held-out sets) and the final round (development and second held-out sets). *Reading:* `all` below `none` by more than serving noise (about 2 runs in 108, D52) on the second held-out sets means an aid hurts 14B, and `compare_aids.py` names the tasks; within noise means the rule holds at 14B.
 - **Check round, then the final round.** The check round runs the fourth set of D52 (same-file lint, `inplace`, the cut-off retry) for 1.5B, 3B, 7B and 14B, `none` and `all`, on the development and first held-out sets, on a `cpx52` as A1–A5 did. All of it is development data: it shows the changes work where they were aimed and break nothing there, and nothing more. Then the final round, once: the same models and settings on the development sets plus the second held-out sets (Layer 7 N1–N12, Layer 9 Q1–Q4, frozen by `pilot/layer*_heldout2.sha256`), on a `cpx62`, with no change to the code between it and its report. Its held-out numbers are the comparison's accuracy result.
+- **Changed after the check round, before the final round (2026-12-03):** `inplace` was dropped, since it moved none of the runs it was aimed at, and the same-file check now also refuses `… | tee file`, which 3B wrote once `>` was refused (D52). No second check round: one change removes a prompt note and the other refuses one more command that provably empties its file. The final round's development sets show whether either broke something.
+
+### The final round (2026-12-03, run once)
+
+Layers 7 and 9 on the code at `fba61cd` (D52's fourth set, `inplace` dropped), on two rented `cpx62` (1.5B, 3B and 7B on one, 14B on the other), Ollama from the pin, three repeats per task, `SYNAPSE_AIDS` `none` and `all`. The development sets are development data; the second held-out sets (Layer 7 N1–N12, Layer 9 Q1–Q4, frozen by `pilot/layer*_heldout2.sha256`) had never been run or read before this round, and nothing was changed after it. Runs passed, `none` → `all`:
+
+| Model | Layer 7 development (of 108) | Layer 9 development (of 51 turns) | **Layer 7 held out (of 108)** | **Layer 9 held out (of 36 turns)** |
+|---|---|---|---|---|
+| 1.5B | 83 → 99 | 28 → 40 | 77 → 81 | 22 → 23 |
+| 3B | 93 → 105 | 48 → 47 | 88 → 88 | 30 → 36 |
+| 7B | 96 → 102 | 50 → 51 | 83 → 81 | 30 → 30 |
+| 14B | 99 → 103 | 48 → 51 | 99 → 100 | 36 → 36 |
+
+Held out, by tier with every aid on (plain / interface / technical, of 36 each): 1.5B 22 / 23 / 36; 3B 22 / 30 / 36; 7B 21 / 24 / 36; 14B 31 / 33 / 36. Whole conversations right, held out, with aids: 1.5B 7 of 12, 3B 12 of 12, 7B 9 of 12, 14B 12 of 12. Kept in `prototype/pilot/live/2026-12-03-final-*`.
+
+- **3B on data no fix saw:** every held-out conversation right with the aids (36 of 36 turns, against 30 without), and 88 of 108 Layer 7 runs either way. Every one of its Layer 7 misses is a plain or interface wording; the technical tier is 36 of 36. The misses: N4 ("how many different customers have ordered from me?", plain and interface), N10 ("throw away any log that's more than a week old", plain and interface), N2 and N3 plain (finding a receipt; closing the gaps in a list), N8 plain at 1 of 3. 3B is not bulletproof on plain requests: about 6 in 10 plain and 8 in 10 interface wordings succeed.
+- **The aids on held-out data:** they add 6 conversation turns for 3B, 4 Layer 7 runs and 1 turn for 1.5B, and 1 run for 14B; only 3B's conversation gain is beyond serving noise (about 2 runs in 108, D52). **They hurt 7B on one task:** N11 ("change the semicolons in prices.csv to commas"), plain and interface, went from 3 of 3 to 0 of 3: without aids 7B ran `sed -i 's/;/,/g' prices.csv`; with them it wrote the result to a new file and left `prices.csv` as it was, the in-place failure of H2 and H4. Which aid causes it is not known (`all` runs them together), and finding out on this set would be tuning on it. 7B's net is −2 of 108, within noise, but that one task moved by 6 runs.
+- **The 14B ablation:** the aids do not hurt 14B on held-out data (99 → 100, 36 → 36), so D52's rule holds at 14B.
+- **Development against held out:** 3B passes 105 of 108 development runs and 88 of 108 held out with the same code; the gap is what tuning on a set buys and is why only the held-out column is the result.
 
 ## Hardware for a one-day burst
 
@@ -261,7 +305,7 @@ Checked live on 2026-10-22. Prices and stock change: recheck before renting (`dr
 
 Sources: `hcloud server-type list` (the project's account), https://www.hetzner.com/dedicated-rootserver/matrix-gpu/, https://www.runpod.io/pricing, https://ollama.com/library/qwen2.5-coder/tags, https://ollama.com/library/qwen3-coder/tags, https://ollama.com/library/llama3.3/tags.
 
-Not verified: GPU stock at the hour of renting, and the RunPod prepaid-credit minimum for a new account. Core limits: until 2026-10-28 the project's shared-core limit was about 20, the development VM holding 8, so rentals ran in turn within 12 cores and the 16-core tier could not run; the dedicated-core limit refused a single 16-core `ccx43`. A raise was requested and approved on 2026-10-28 (Console, Limits, Request change); the Console's Limits page has the new figures.
+Not verified: GPU stock at the hour of renting, and the RunPod prepaid-credit minimum for a new account. Core limits: until 2026-10-28 the project's shared-core limit was about 20, the development VM holding 8, so rentals ran in turn within 12 cores and the 16-core tier could not run; the dedicated-core limit refused a single 16-core `ccx43`. A raise was requested and approved on 2026-10-28 (Console, Limits, Request change); the Console's Limits page has the new figures. After it, on 2026-12-03, 38 shared cores ran at once (`dev` and four rentals) without refusal; what refused a fifth rental was the project's limit of 5 primary IPs, one per server, so at most four boxes run beside `dev`.
 
 ## What one day can and cannot cover
 

@@ -1,0 +1,8 @@
+commit a691d58f3f2fdb66f8c35f8b876f106bd0bf8ce7
+date 2026-12-03T16:19:45Z
+cpus 16
+MemTotal: 31339 MB
+MemAvailable: 30206 MB
+disk free 573G in $HOME
+gpu none (no nvidia-smi)
+bubblewrap works
