@@ -10,21 +10,25 @@
     "esm-check": "rm -rf .esm-check && tsc --noEmit false --outDir .esm-check --rootDir . && node --input-type=module -e \"await import('./.esm-check/api/[[...path]].js'); console.log('api entry loads as plain Node ESM')\" && rm -rf .esm-check",
     "ci": "npm run index && npm run typecheck && npm test && npm run esm-check",
     "eval": "tsx eval/run.ts",
-    "deploy": "npm run ci && vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod"
+    "deploy": "npm run ci && npm exec --yes --package=vercel@68.5.0 -- sh -c 'vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod'"
+  },
+  "overrides": {
+    "standardwebhooks": {
+      "@stablelib/ed25519": "^2.1.1"
+    }
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.129.0",
-    "@hono/node-server": "^2.1.3",
-    "hono": "^4.13.11"
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23"
   },
   "devDependencies": {
-    "@types/node": "^26.6.3",
+    "@types/node": "^26.6.11",
     "fflate": "^0.8.3",
-    "node-html-parser": "^9.0.4",
+    "node-html-parser": "^9.0.10",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vercel": "^61.0.0",
-    "vitest": "^5.0.2"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": "24.x"
