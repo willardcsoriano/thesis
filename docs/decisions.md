@@ -896,6 +896,16 @@ The singular-"it" brake (`refs`) also came from the third measurement: after "mo
 
 **Results.** The measured runs (A1–A5), with the held-out results and the misses no aid answers, are in `experiments.md`, "Measuring the aids". On development data every size gains; held out, 7B gains on Layer 7 and 3B does not, so the aids stay (they help 3B where they were aimed and hurt no size beyond noise), and the next fixes are measured on the second held-out sets only.
 
+**Fourth set (2026-12-03), from A5's held-out misses.** Those tasks are development data now (`experiments.md`, "Measuring the aids"), so these are measured on the second held-out sets only:
+
+| Change | Miss | What it does |
+|---|---|---|
+| `lint`, same file | `sort names.txt > names.txt`, which empties the file before sort reads it (H2) | the command is not run; the model is told the shell empties the file first, and to write to another file and move it over, or use the program's own option (`sort -o`). Only when the file exists and a command in the same statement or pipeline names it or reads it with `<` |
+| `inplace` | asked to put a named file in order or to clean it up, 3B and 7B printed the result or wrote a new file and left the named one as it was (H2, H4) | a note beside a request that names files here, not itself a command: if it asks to change one, change that file itself; if it only asks about it, leave it. A new aid, so `none` → `all` measures it |
+| retry when cut off (not an aid) | a reply that ran past the 384-token cap ended the turn (K4 turn 1, 2 of 3), and the next turn's "delete those" then deleted every file | the reply gets the one retry with `repeat_penalty` 1.2 that a reply Ollama aborted for looping already got; a second cut-off still ends the step. Always on, like the looped-reply retry, so it changes `none` too |
+
+Left alone: "how many pictures do I have in here" counted every file (H8 plain), and H5 plain stopped after `mkdir -p photos` once in three. Both are the model's reading of the request, and a rule for either would name the task.
+
 ### D53 — The model comparison runs on rented CPU servers only, on one server family
 
 **Status:** Decided 2026-10-28 by the owner, after the measurements it describes had run; it amends D46.
