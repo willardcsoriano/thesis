@@ -8,6 +8,7 @@ SynapseBot is an internal web page the thesis team uses during the defense to an
 - [Layout](#layout)
 - [How an answer is made](#how-an-answer-is-made)
 - [Running it](#running-it)
+  - [Why Vercel, and why it builds here](#why-vercel-and-why-it-builds-here)
   - [First deployment](#first-deployment)
 - [Keeping it current](#keeping-it-current)
 - [Privacy and cost](#privacy-and-cost)
@@ -62,6 +63,8 @@ For local development, create `.env.local`, which is git-ignored, holding `ANTHR
 The first version ran on Cloudflare Workers. It moved to Vercel because Anthropic's firewall intermittently blocks requests from Cloudflare's shared egress IPs. That failure took down 30–50% of askwillard's requests before it moved to Vercel for the same reason.
 
 The corpus is built from files outside `synapsebot/`, and a Vercel build can't read outside its project's root directory. So `npm run deploy` builds here, with the whole repository present, and uploads the finished output (`vercel build`, then `vercel deploy --prebuilt`). Don't connect the Vercel project to the Git repository: a Git-triggered build would run without the thesis files.
+
+The Vercel CLI is not a dependency. `npm run deploy` fetches the version pinned in its script through `npm exec`. The CLI pins its own dependencies exactly, and in 68.5.0 several of those pins (`tar`, `undici`, `minimatch` and others) have published advisories that no newer CLI release fixed (checked 2026-12-03 by adding `vercel@68.5.0` as a devDependency and running `npm audit`). Keeping it out of `package-lock.json` keeps that code out of `npm ci` and CI. It still runs on the deploying machine, against this project only. To upgrade it, change the version in the `deploy` script, and move it back into `devDependencies` once `npm audit` is clean with it.
 
 ### First deployment
 
