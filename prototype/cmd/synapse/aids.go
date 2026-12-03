@@ -502,6 +502,8 @@ func lintCommand(cmd, wd string) string {
 		return ""
 	}
 	var notes []string
+	// After a cd, relative paths name files elsewhere: not judged.
+	sameFile := !changesFolder(f)
 	add := func(n string) {
 		for _, have := range notes {
 			if have == n {
@@ -535,7 +537,7 @@ func lintCommand(cmd, wd string) string {
 				add(note)
 			}
 		}
-		if s, ok := n.(*syntax.Stmt); ok {
+		if s, ok := n.(*syntax.Stmt); ok && sameFile {
 			if note := sameFileNote(s, wd); note != "" {
 				add(note)
 			}
@@ -748,8 +750,9 @@ func sameFileNote(s *syntax.Stmt, wd string) string {
 		if !ok {
 			return ""
 		}
-		switch filepath.Base(words[0]) {
-		case "echo", "printf", ":", "true":
+		// These take names, not file contents: find, ls and stat print
+		// about a file, so `ls -l f > f` leaves f holding that line.
+		if notReaders[filepath.Base(words[0])] {
 			continue
 		}
 		for _, w := range words[1:] {
@@ -767,9 +770,41 @@ func sameFileNote(s *syntax.Stmt, wd string) string {
 		if fi, err := os.Stat(path); err != nil || !fi.Mode().IsRegular() {
 			continue
 		}
-		return fmt.Sprintf("The shell empties %s before the command reads it, so %s would be left empty. To change %s in place, write to another file and move it over it (... > %s.tmp && mv %s.tmp %s), or use the program's own option where it has one (sort -o %s %s).", w, w, w, w, w, w, w, w)
+		q, tmp := shellQuote(w), shellQuote(w+".tmp")
+		return fmt.Sprintf("The shell empties %s before the command reads it, so %s would be left empty. To change %s in place, write to another file and move it over it (... > %s && mv %s %s), or use the program's own option where it has one (sort -o %s %s).", q, q, q, tmp, tmp, q, q, q)
 	}
 	return ""
+}
+
+// notReaders are programs whose arguments name files without reading them.
+var notReaders = map[string]bool{
+	"echo": true, "printf": true, ":": true, "true": true, "find": true, "ls": true,
+	"stat": true, "test": true, "[": true, "touch": true, "basename": true, "dirname": true,
+	"mkdir": true, "realpath": true, "readlink": true, "file": true,
+}
+
+// shellQuote is name as the shell would need it typed, unchanged when it
+// needs no quoting.
+func shellQuote(name string) string {
+	if q, err := syntax.Quote(name, syntax.LangBash); err == nil {
+		return q
+	}
+	return name
+}
+
+// changesFolder reports whether a command line changes folder (cd, pushd),
+// after which its relative paths no longer name files in the working folder.
+func changesFolder(f *syntax.File) bool {
+	found := false
+	syntax.Walk(f, func(n syntax.Node) bool {
+		if c, ok := n.(*syntax.CallExpr); ok && len(c.Args) > 0 {
+			if v, ok := wordValue(c.Args[0]); ok && (v == "cd" || v == "pushd") {
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
 }
 
 // catFiles is the files a plain cat names, so what it pipes on is known.

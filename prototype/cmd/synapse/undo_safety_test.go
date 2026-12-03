@@ -432,7 +432,13 @@ func TestSelfTruncationIsWarnedBeforeAndAfter(t *testing.T) {
 	dir, home := t.TempDir(), t.TempDir()
 	writeFile(t, filepath.Join(dir, "data.txt"), "b\na\n")
 	m := newFakeModel(t, runStep("sort data.txt > data.txt"))
-	env := append(m.env(), "SYNAPSE_AIDS=peek,tools,refs,literal,inplace")
+	var others []string
+	for _, a := range allAids {
+		if a != aidLint {
+			others = append(others, a)
+		}
+	}
+	env := append(m.env(), "SYNAPSE_AIDS="+strings.Join(others, ","))
 	r := execSynapse(t, synapseRun{args: []string{"run", "--json", "sort data.txt in place"}, env: env, dir: dir, home: home, stdin: "y\n"})
 	if text := approvalFromJSON(t, r.stdout); !strings.Contains(text, "will end up empty") {
 		t.Errorf("the approval does not warn that data.txt will be emptied: %q", text)

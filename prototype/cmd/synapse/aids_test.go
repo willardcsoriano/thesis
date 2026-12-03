@@ -623,7 +623,7 @@ func TestLintSameFileOverwrite(t *testing.T) {
 		"sort -u emails.txt | uniq > emails.txt":                       true, // written by the pipe's last command
 		"uniq < emails.txt > emails.txt":                               true,
 		"sort names.txt >| names.txt":                                  true,
-		"cd sub && sort n.txt > n.txt":                                 false, // not judged: the cd moves the file out of wd
+		"cd sub && sort n.txt > n.txt":                                 false, // after a cd, not judged
 		"sort sub/n.txt > sub/n.txt":                                   true,
 		"sort names.txt &> names.txt":                                  true,
 		"mkdir -p x && sort names.txt > names.txt":                     true, // the && part is its own statement
@@ -634,6 +634,9 @@ func TestLintSameFileOverwrite(t *testing.T) {
 		"echo names.txt > names.txt":                                   false, // echo prints the word, reads nothing
 		"sort new.txt > new.txt":                                       false, // no such file: nothing to lose
 		"sort $F > names.txt":                                          false, // built at run time: not judged
+		"cd sub && sort names.txt > names.txt":                         false, // names.txt here is not the one it sorts
+		"ls -l names.txt > names.txt":                                  false, // ls names the file, does not read it
+		"find . -name names.txt > names.txt":                           false,
 		"sort sub > sub":                                               false, // a folder, not a file
 	} {
 		got := lintCommand(cmd, dir)
@@ -667,5 +670,15 @@ func TestInplaceNote(t *testing.T) {
 	}
 	if n := inplaceNote("merge names.txt and emails.txt", d); !strings.Contains(n, "names.txt or emails.txt") {
 		t.Errorf("two named files: %q", n)
+	}
+}
+
+// The advice quotes a name the shell would split.
+func TestSameFileNoteQuotesNames(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "my names.txt"), "b\na\n")
+	got := lintCommand(`sort "my names.txt" > "my names.txt"`, dir)
+	if !strings.Contains(got, `mv 'my names.txt.tmp' 'my names.txt'`) {
+		t.Errorf("note = %q, want quoted names", got)
 	}
 }

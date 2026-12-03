@@ -272,8 +272,14 @@ func proposeStep(ctx context.Context, client *ollama.Client, model, task string,
 	// Only a caller that supplies a sink — TUI mode — pays for streaming.
 	if tokenSink == nil {
 		resp, err := client.Generate(reqCtx, model, loopSystemPrompt, prompt, opts, stepFormat)
-		if loopedReply(err) || err == nil && cutOff(resp) != nil {
+		if cut := err == nil && cutOff(resp) != nil; loopedReply(err) || cut {
+			first := resp
 			resp, err = client.Generate(reqCtx, model, loopSystemPrompt, prompt, withRepeatPenalty(opts), stepFormat)
+			// Both attempts share reqCtx; a retry that runs out of it after a
+			// cut-off reply reports the cut-off, the cause the person can act on.
+			if cut && err != nil {
+				return nil, "", cutOff(first)
+			}
 		}
 		if err != nil {
 			return nil, "", err
@@ -295,8 +301,14 @@ func proposeStep(ctx context.Context, client *ollama.Client, model, task string,
 		fmt.Fprint(tokenSink, tok)
 	}
 	resp, err := client.GenerateStream(reqCtx, model, loopSystemPrompt, prompt, opts, sink, stepFormat)
-	if loopedReply(err) || err == nil && cutOff(resp) != nil {
+	if cut := err == nil && cutOff(resp) != nil; loopedReply(err) || cut {
+		first := resp
 		resp, err = client.GenerateStream(reqCtx, model, loopSystemPrompt, prompt, withRepeatPenalty(opts), sink, stepFormat)
+		// Both attempts share reqCtx; a retry that runs out of it after a
+		// cut-off reply reports the cut-off, the cause the person can act on.
+		if cut && err != nil {
+			return nil, "", cutOff(first)
+		}
 	}
 	if err != nil {
 		return nil, "", err
