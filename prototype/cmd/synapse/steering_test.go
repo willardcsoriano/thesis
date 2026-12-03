@@ -123,3 +123,68 @@ func TestRunLoopDoesNotRetryALoopedReplyTwice(t *testing.T) {
 		t.Errorf("stderr does not carry the cause:\n%s", errOut.String())
 	}
 }
+
+// cutOffServer ends the first `cuts` step replies at the token cap, the way
+// Ollama reports it (done_reason "length"), then answers; it records each step
+// request's options.
+func cutOffServer(t *testing.T, cuts int, steps ...string) (*httptest.Server, func() []map[string]any) {
+	var mu sync.Mutex
+	var seen []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if bytes.Contains(body, []byte("You are reporting the outcome of a task")) {
+			json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: "ok", Done: true})
+			return
+		}
+		var req struct{ Options map[string]any }
+		json.Unmarshal(body, &req)
+		mu.Lock()
+		defer mu.Unlock()
+		seen = append(seen, req.Options)
+		if len(seen) <= cuts {
+			json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: `{"action":"run","command":"ls -la ls -la ls -la`, Done: true, DoneReason: "length", EvalCount: maxStepTokens})
+			return
+		}
+		if len(steps) == 0 {
+			t.Error("more steps asked for than scripted")
+			return
+		}
+		json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: steps[0], Done: true, DoneReason: "stop", EvalCount: 1})
+		steps = steps[1:]
+	}))
+	return srv, func() []map[string]any { mu.Lock(); defer mu.Unlock(); return seen }
+}
+
+// A reply the token cap cut off is retried once with the repeat penalty, and
+// the cut-off text is never run.
+func TestRunLoopRetriesACutOffReplyOnce(t *testing.T) {
+	t.Chdir(t.TempDir())
+	srv, seen := cutOffServer(t, 1, "echo hi", "DONE")
+	defer srv.Close()
+	var out, errOut bytes.Buffer
+	if code := runLoop(context.Background(), ollama.New(srv.URL), "m", "say hi", neverConfirm(t), &out, &errOut, ""); code != exitOK {
+		t.Fatalf("exit %d, want 0; stderr:\n%s", code, errOut.String())
+	}
+	reqs := seen()
+	if len(reqs) < 2 || reqs[0]["repeat_penalty"] != nil || reqs[1]["repeat_penalty"] != 1.2 {
+		t.Errorf("step requests' options = %v; want the retry, and only it, with repeat_penalty 1.2", reqs)
+	}
+	if strings.Contains(out.String(), "ls -la") {
+		t.Errorf("the cut-off reply reached the output:\n%s", out.String())
+	}
+}
+
+// Cut off twice: no third request, and the step fails saying the reply was cut off.
+func TestRunLoopDoesNotRetryACutOffReplyTwice(t *testing.T) {
+	t.Chdir(t.TempDir())
+	srv, seen := cutOffServer(t, 2)
+	defer srv.Close()
+	var out, errOut bytes.Buffer
+	code := runLoop(context.Background(), ollama.New(srv.URL), "m", "say hi", neverConfirm(t), &out, &errOut, "")
+	if code != exitModelUnavailable || len(seen()) != 2 {
+		t.Errorf("exit %d after %d requests, want %d after 2", code, len(seen()), exitModelUnavailable)
+	}
+	if !strings.Contains(errOut.String(), "cut off") {
+		t.Errorf("stderr does not say the reply was cut off:\n%s", errOut.String())
+	}
+}
