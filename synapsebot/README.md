@@ -8,6 +8,7 @@ SynapseBot is an internal web page the thesis team uses during the defense to an
 - [Layout](#layout)
 - [How an answer is made](#how-an-answer-is-made)
 - [Running it](#running-it)
+  - [Why Vercel, and why it builds here](#why-vercel-and-why-it-builds-here)
   - [First deployment](#first-deployment)
 - [Keeping it current](#keeping-it-current)
 - [Privacy and cost](#privacy-and-cost)
@@ -63,10 +64,12 @@ The first version ran on Cloudflare Workers. It moved to Vercel because Anthropi
 
 The corpus is built from files outside `synapsebot/`, and a Vercel build can't read outside its project's root directory. So `npm run deploy` builds here, with the whole repository present, and uploads the finished output (`vercel build`, then `vercel deploy --prebuilt`). Don't connect the Vercel project to the Git repository: a Git-triggered build would run without the thesis files.
 
+The Vercel CLI is not a dependency. `npm run deploy` fetches the version pinned in its script through `npm exec`. The CLI pins its own dependencies exactly, and in 68.5.0 several of those pins (`tar`, `undici`, `minimatch` and others) have published advisories that no newer CLI release fixed (checked 2026-12-03 by adding `vercel@68.5.0` as a devDependency and running `npm audit`). Keeping it out of `package-lock.json` keeps that code out of `npm ci` and CI. It still runs on the deploying machine, against this project only. To upgrade it, change the version in the `deploy` script, and move it back into `devDependencies` once `npm audit` is clean with it. The `overrides` entry for `@stablelib/ed25519` lifts a moderate advisory in a package `@anthropic-ai/sdk` pulls in through `standardwebhooks`, whose 2.x is ESM-only and loads under Node 24's `require()`; remove it once `standardwebhooks` depends on 2.x itself.
+
 ### First deployment
 
-1. Log in and link this directory to a new Vercel project: `npx vercel login`, then `npx vercel link` from `synapsebot/`. The link lives in `.vercel/`, which is git-ignored.
-2. Add the secrets to the project. Each command prompts for the value, so it never lands in shell history: `npx vercel env add ANTHROPIC_API_KEY production`, then `npx vercel env add ACCESS_CODE production`. Use a dedicated Anthropic API key in its own workspace, not askwillard's, so each app can be capped and revoked on its own.
+1. Log in and link this directory to a new Vercel project: `npx vercel@68.5.0 login`, then `npx vercel@68.5.0 link` from `synapsebot/`. The link lives in `.vercel/`, which is git-ignored.
+2. Add the secrets to the project. Each command prompts for the value, so it never lands in shell history: `npx vercel@68.5.0 env add ANTHROPIC_API_KEY production`, then `npx vercel@68.5.0 env add ACCESS_CODE production`. Use a dedicated Anthropic API key in its own workspace, not askwillard's, so each app can be capped and revoked on its own.
 3. `npm run deploy`. Vercel prints the production URL.
 4. In the Claude Console, set a monthly spend limit on that workspace. This is the hard cap on what a leaked access code can cost you.
 
