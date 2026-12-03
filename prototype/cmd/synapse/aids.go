@@ -780,7 +780,7 @@ func sameFileNote(s *syntax.Stmt, wd string) string {
 			continue
 		}
 		q, tmp := shellQuote(w), shellQuote(w+".tmp")
-		return fmt.Sprintf("The shell empties %s before the command reads it, so %s would be left empty. To change %s in place, write to another file and move it over it (... > %s && mv %s %s), or use the program's own option where it has one (sort -o %s %s).", q, q, q, tmp, tmp, q, q, q)
+		return fmt.Sprintf("%s is emptied before the command reads it, so %s would be left empty. To change %s in place, write to another file and move it over it (... > %s && mv %s %s), or use the program's own option where it has one (sort -o %s %s).", q, q, q, tmp, tmp, q, q, q)
 	}
 	return ""
 }
