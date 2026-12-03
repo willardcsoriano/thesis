@@ -23,7 +23,7 @@
     "node-html-parser": "^9.0.4",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vercel": "^61.0.0",
+    "vercel": "^68.5.0",
     "vitest": "^5.0.2"
   },
   "engines": {
