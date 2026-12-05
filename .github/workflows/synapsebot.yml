@@ -1,4 +1,6 @@
 name: synapsebot
+# The paths are everything synapsebot/sources.txt reads, so a change to any
+# of them reaches the deployed bot.
 on:
   push:
     paths:
@@ -8,6 +10,9 @@ on:
       - "distro/README.md"
       - "README.md"
       - "thesis 2/consolidated/**"
+      - "thesis 1/consolidated/**"
+      - "thesis 1/defense/**"
+      - "prototype/pilot/stats_round7.txt"
       - ".github/workflows/synapsebot.yml"
   pull_request:
     paths:
@@ -17,7 +22,12 @@ on:
       - "distro/README.md"
       - "README.md"
       - "thesis 2/consolidated/**"
+      - "thesis 1/consolidated/**"
+      - "thesis 1/defense/**"
+      - "prototype/pilot/stats_round7.txt"
       - ".github/workflows/synapsebot.yml"
+permissions:
+  contents: read
 jobs:
   synapsebot:
     runs-on: ubuntu-24.04
@@ -25,8 +35,8 @@ jobs:
       run:
         working-directory: synapsebot
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -36,3 +46,4 @@ jobs:
       # unit tests and the free retrieval eval, and loads the Vercel entry as
       # plain Node ESM. No API key, no model calls.
       - run: npm run ci
+
