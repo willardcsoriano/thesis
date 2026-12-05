@@ -55,7 +55,8 @@ Everything runs from this directory with Node 24.
 | `npm run ci` | Index, typecheck, run tests plus the retrieval eval, and check that the Vercel entry loads as plain Node ESM. No API calls |
 | `npm run dev` | Local server at http://localhost:8787. Needs `.env.local` (below) |
 | `npm run eval -- --yes` | Paid answer eval, about $0.02–0.03 per question; answers go to `eval/results/` |
-| `npm run deploy` | `npm run ci`, then build here and publish the result to Vercel |
+| `npm run deploy` | `npm run ci`, then `npm run deploy:vercel` |
+| `npm run deploy:vercel` | Build here and publish the result to Vercel, with the pinned CLI |
 
 For local development, create `.env.local`, which is git-ignored, holding `ANTHROPIC_API_KEY=...` and `ACCESS_CODE=...`. Never commit it.
 
@@ -76,7 +77,7 @@ The Vercel CLI is not a dependency. `npm run deploy` fetches the version pinned 
 
 ### Automatic deploys
 
-After the first deployment, the `deploy` job in `.github/workflows/synapsebot.yml` publishes the bot whenever a push to `main` changes anything it reads, once the bot's checks pass. It runs `npm run deploy`, the same command as a manual deploy, one run at a time. Each run is recorded in the repository's `production` environment (the Deployments page), against its commit.
+After the first deployment, the `deploy` job in `.github/workflows/synapsebot.yml` publishes the bot whenever a push to `main` changes anything it reads, once the bot's checks pass. It runs `npm run deploy:vercel`, the Vercel half of a manual deploy, so the token reaches only that step and not the tests. Runs on `main` go one at a time, in commit order. Each run is recorded in the repository's `production` environment (the Deployments page), against its commit.
 
 The `production` environment accepts deploys from `main` only and holds:
 
@@ -86,7 +87,7 @@ The `production` environment accepts deploys from `main` only and holds:
 | `VERCEL_ORG_ID` | variable | `orgId` from `synapsebot/.vercel/project.json` |
 | `VERCEL_PROJECT_ID` | variable | `projectId` from the same file |
 
-When the token expires, the `deploy` job fails at `vercel pull`. Create a new token in the Vercel dashboard (Account Settings, Tokens) and store it with `gh secret set VERCEL_TOKEN --env production`, which prompts for the value. A manual `npm run deploy` still works as a fallback.
+When the token expires, the `deploy` job fails at `vercel pull`. Create a new token in the Vercel dashboard (Account Settings, Tokens) and store it with `gh secret set VERCEL_TOKEN --env production`, which prompts for the value. Then retry from the Actions tab (synapsebot, Run workflow, on `main`). A manual `npm run deploy` still works as a fallback.
 
 To change the team passphrase, update `ACCESS_CODE` in the Vercel project settings (or `vercel env rm` then `add`) and redeploy. Existing visitors are asked for the new one on their next question.
 
