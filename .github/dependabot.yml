@@ -4,3 +4,19 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+  # Minor and patch updates arrive as one PR per ecosystem; a major update
+  # gets its own PR, since it may need code changes.
+  - package-ecosystem: npm
+    directory: "/synapsebot"
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: gomod
+    directory: "/prototype"
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
