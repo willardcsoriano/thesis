@@ -135,7 +135,12 @@ func namedEntries(task, dir string, dirs bool) []string {
 
 // peekSection shows the start of each text file the task names, so the model
 // sees the format (a header row, the delimiter, the exact words) before it
-// writes a command. Binary files are named, not shown.
+// writes a command. Binary files are named, not shown. The heading states
+// what the files hold now and gives no purpose: headed "so you can see its
+// format", the excerpt read as reference material, and 7B, asked to change
+// the semicolons in prices.csv to commas, wrote the result to a new file
+// instead of editing it (N11, 2026-12-03 and again with peek alone on
+// 2026-12-05; development data, #177).
 func peekSection(task, dir string) string {
 	files := namedFiles(task, dir)
 	if len(files) == 0 {
@@ -145,7 +150,7 @@ func peekSection(task, dir string) string {
 		files = files[:peekFiles]
 	}
 	var b strings.Builder
-	b.WriteString("The start of each file the request names, so you can see its format (it may be longer):\n")
+	b.WriteString("What each file the request names holds now, from its first line (it may be longer):\n")
 	for _, name := range files {
 		f, err := os.Open(filepath.Join(dir, name))
 		if err != nil {
