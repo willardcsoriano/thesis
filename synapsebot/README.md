@@ -10,6 +10,7 @@ SynapseBot is an internal web page the thesis team uses during the defense to an
 - [Running it](#running-it)
   - [Why Vercel, and why it builds here](#why-vercel-and-why-it-builds-here)
   - [First deployment](#first-deployment)
+  - [Automatic deploys](#automatic-deploys)
 - [Keeping it current](#keeping-it-current)
 - [Privacy and cost](#privacy-and-cost)
 - [Design direction](#design-direction)
@@ -64,7 +65,7 @@ The first version ran on Cloudflare Workers. It moved to Vercel because Anthropi
 
 The corpus is built from files outside `synapsebot/`, and a Vercel build can't read outside its project's root directory. So `npm run deploy` builds here, with the whole repository present, and uploads the finished output (`vercel build`, then `vercel deploy --prebuilt`). Don't connect the Vercel project to the Git repository: a Git-triggered build would run without the thesis files.
 
-The Vercel CLI is not a dependency. `npm run deploy` fetches the version pinned in its script through `npm exec`. The CLI pins its own dependencies exactly, and in 68.5.0 several of those pins (`tar`, `undici`, `minimatch` and others) have published advisories that no newer CLI release fixed (checked 2026-12-03 by adding `vercel@68.5.0` as a devDependency and running `npm audit`). Keeping it out of `package-lock.json` keeps that code out of `npm ci` and CI. It still runs on the deploying machine, against this project only. To upgrade it, change the version in the `deploy` script, and move it back into `devDependencies` once `npm audit` is clean with it. The `overrides` entry for `@stablelib/ed25519` lifts a moderate advisory in a package `@anthropic-ai/sdk` pulls in through `standardwebhooks`, whose 2.x is ESM-only and loads under Node 24's `require()`; remove it once `standardwebhooks` depends on 2.x itself.
+The Vercel CLI is not a dependency. `npm run deploy` fetches the version pinned in its script through `npm exec`. The CLI pins its own dependencies exactly, and in 68.5.0 several of those pins (`tar`, `undici`, `minimatch` and others) have published advisories that no newer CLI release fixed (checked 2026-12-03 by adding `vercel@68.5.0` as a devDependency and running `npm audit`). Keeping it out of `package-lock.json` keeps that code out of `npm ci` and the checks every PR runs. It still runs where a deploy runs (the `deploy` job, or your machine), against this project only. To upgrade it, change the version in the `deploy` script, and move it back into `devDependencies` once `npm audit` is clean with it. The `overrides` entry for `@stablelib/ed25519` lifts a moderate advisory in a package `@anthropic-ai/sdk` pulls in through `standardwebhooks`, whose 2.x is ESM-only and loads under Node 24's `require()`; remove it once `standardwebhooks` depends on 2.x itself.
 
 ### First deployment
 
@@ -73,11 +74,25 @@ The Vercel CLI is not a dependency. `npm run deploy` fetches the version pinned 
 3. `npm run deploy`. Vercel prints the production URL.
 4. In the Claude Console, set a monthly spend limit on that workspace. This is the hard cap on what a leaked access code can cost you.
 
+### Automatic deploys
+
+After the first deployment, the `deploy` job in `.github/workflows/synapsebot.yml` publishes the bot whenever a push to `main` changes anything it reads, once the bot's checks pass. It runs `npm run deploy`, the same command as a manual deploy, one run at a time. Each run is recorded in the repository's `production` environment (the Deployments page), against its commit.
+
+The `production` environment accepts deploys from `main` only and holds:
+
+| Name | Kind | Value |
+|---|---|---|
+| `VERCEL_TOKEN` | secret | a Vercel access token scoped to the bot's team, with an expiry |
+| `VERCEL_ORG_ID` | variable | `orgId` from `synapsebot/.vercel/project.json` |
+| `VERCEL_PROJECT_ID` | variable | `projectId` from the same file |
+
+When the token expires, the `deploy` job fails at `vercel pull`. Create a new token in the Vercel dashboard (Account Settings, Tokens) and store it with `gh secret set VERCEL_TOKEN --env production`, which prompts for the value. A manual `npm run deploy` still works as a fallback.
+
 To change the team passphrase, update `ACCESS_CODE` in the Vercel project settings (or `vercel env rm` then `add`) and redeploy. Existing visitors are asked for the new one on their next question.
 
 ## Keeping it current
 
-The bot answers from the commit it was last deployed at, and the page footer names that commit. After the docs change, run `npm run deploy` again. To make a new file readable, add it to `sources.txt` on purpose. The build fails if a file contains an email address, an API key, or a private key.
+The bot answers from the commit it was last deployed at, and the page footer names that commit. A merge that changes a file it reads redeploys it (Automatic deploys). To make a new file readable, add it to `sources.txt` on purpose, and add its path to the `paths` lists in `synapsebot.yml` so changes to it redeploy the bot. The build fails if a file contains an email address, an API key, or a private key.
 
 When the bot misses a question it should answer, add the question to `eval/questions.json` along with the file that answers it. `npm run ci` then checks retrieval for that question on every change.
 
