@@ -1,6 +1,6 @@
 name: synapsebot
-# The paths are everything synapsebot/sources.txt reads, so a change to any
-# of them reaches the deployed bot.
+# The paths cover everything synapsebot/sources.txt reads (and a little more),
+# so a change to any of them reaches the deployed bot.
 on:
   push:
     paths:
@@ -26,6 +26,13 @@ on:
       - "thesis 1/defense/**"
       - "prototype/pilot/stats_round7.txt"
       - ".github/workflows/synapsebot.yml"
+  # Retries a failed deploy from the Actions tab without a new commit.
+  workflow_dispatch:
+# Runs on one ref go one at a time, so main deploys in commit order; a newer
+# queued run replaces an older queued one.
+concurrency:
+  group: synapsebot-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -53,12 +60,9 @@ jobs:
   # environment's secret, the team and project IDs its variables.
   deploy:
     needs: synapsebot
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-24.04
     environment: production
-    concurrency:
-      group: synapsebot-production
-      cancel-in-progress: false
     defaults:
       run:
         working-directory: synapsebot
@@ -72,9 +76,10 @@ jobs:
           cache: npm
           cache-dependency-path: synapsebot/package-lock.json
       - run: npm ci
-      # The same command as a manual deploy (README, Deployment), with the
-      # Vercel CLI version pinned in it.
-      - run: npm run deploy
+      # The Vercel half of a manual deploy (README, Automatic deploys); the
+      # synapsebot job already ran the checks, and the token reaches only
+      # this step.
+      - run: npm run deploy:vercel
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
