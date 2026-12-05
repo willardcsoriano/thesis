@@ -10,7 +10,8 @@
     "esm-check": "rm -rf .esm-check && tsc --noEmit false --outDir .esm-check --rootDir . && node --input-type=module -e \"await import('./.esm-check/api/[[...path]].js'); console.log('api entry loads as plain Node ESM')\" && rm -rf .esm-check",
     "ci": "npm run index && npm run typecheck && npm test && npm run esm-check",
     "eval": "tsx eval/run.ts",
-    "deploy": "npm run ci && npm exec --yes --package=vercel@68.5.0 -- sh -c 'vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod'"
+    "deploy": "npm run ci && npm run deploy:vercel",
+    "deploy:vercel": "npm exec --yes --package=vercel@68.5.0 -- sh -c 'vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod'"
   },
   "overrides": {
     "standardwebhooks": {

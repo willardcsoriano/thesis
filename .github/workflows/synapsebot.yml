@@ -1,4 +1,6 @@
 name: synapsebot
+# The paths cover everything synapsebot/sources.txt reads (and a little more),
+# so a change to any of them reaches the deployed bot.
 on:
   push:
     paths:
@@ -8,6 +10,9 @@ on:
       - "distro/README.md"
       - "README.md"
       - "thesis 2/consolidated/**"
+      - "thesis 1/consolidated/**"
+      - "thesis 1/defense/**"
+      - "prototype/pilot/stats_round7.txt"
       - ".github/workflows/synapsebot.yml"
   pull_request:
     paths:
@@ -17,7 +22,19 @@ on:
       - "distro/README.md"
       - "README.md"
       - "thesis 2/consolidated/**"
+      - "thesis 1/consolidated/**"
+      - "thesis 1/defense/**"
+      - "prototype/pilot/stats_round7.txt"
       - ".github/workflows/synapsebot.yml"
+  # Retries a failed deploy from the Actions tab without a new commit.
+  workflow_dispatch:
+# Runs on one ref go one at a time, so main deploys in commit order; a newer
+# queued run replaces an older queued one.
+concurrency:
+  group: synapsebot-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
 jobs:
   synapsebot:
     runs-on: ubuntu-24.04
@@ -25,8 +42,8 @@ jobs:
       run:
         working-directory: synapsebot
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -36,3 +53,34 @@ jobs:
       # unit tests and the free retrieval eval, and loads the Vercel entry as
       # plain Node ESM. No API key, no model calls.
       - run: npm run ci
+
+  # Publishes the bot after its checks pass on main, so a docs change reaches
+  # it without a manual deploy. The production environment records each run
+  # against its commit and only main may deploy to it; VERCEL_TOKEN is that
+  # environment's secret, the team and project IDs its variables.
+  deploy:
+    needs: synapsebot
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    environment: production
+    defaults:
+      run:
+        working-directory: synapsebot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: synapsebot/package-lock.json
+      - run: npm ci
+      # The Vercel half of a manual deploy (README, Automatic deploys); the
+      # synapsebot job already ran the checks, and the token reaches only
+      # this step.
+      - run: npm run deploy:vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
