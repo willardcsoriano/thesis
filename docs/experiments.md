@@ -22,6 +22,10 @@ This is the register of every experiment the thesis runs or promises: what each 
   - [Harnessing the 1.5B model (2026-10-25)](#harnessing-the-15b-model-2026-10-25)
   - [Measuring the aids (runs A1–A5, 2026-10-26 and 27)](#measuring-the-aids-runs-a1a5-2026-10-26-and-27)
   - [Tier timing (2026-10-27)](#tier-timing-2026-10-27)
+  - [Tier timing, repeated, and the 16-core tier (2026-12-03)](#tier-timing-repeated-and-the-16-core-tier-2026-12-03)
+  - [Finishing the comparison (#168, designed 2026-12-03 before any of it ran)](#finishing-the-comparison-168-designed-2026-12-03-before-any-of-it-ran)
+  - [The final round (2026-12-03, run once)](#the-final-round-2026-12-03-run-once)
+  - [The aid that stops 7B editing in place (#177, designed 2026-12-05 before any of it ran)](#the-aid-that-stops-7b-editing-in-place-177-designed-2026-12-05-before-any-of-it-ran)
 - [Hardware for a one-day burst](#hardware-for-a-one-day-burst)
 - [What one day can and cannot cover](#what-one-day-can-and-cannot-cover)
 
@@ -292,6 +296,14 @@ Held out, by tier with every aid on (plain / interface / technical, of 36 each):
 - **The aids on held-out data:** they add 6 conversation turns for 3B, 4 Layer 7 runs and 1 turn for 1.5B, and 1 run for 14B; only 3B's conversation gain is beyond serving noise (about 2 runs in 108, D52). **They hurt 7B on one task:** N11 ("change the semicolons in prices.csv to commas"), plain and interface, went from 3 of 3 to 0 of 3: without aids 7B ran `sed -i 's/;/,/g' prices.csv`; with them it wrote the result to a new file and left `prices.csv` as it was, the in-place failure of H2 and H4. Which aid causes it is not known (`all` runs them together), and finding out on this set would be tuning on it. 7B's net is −2 of 108, within noise, but that one task moved by 6 runs.
 - **The 14B ablation:** the aids do not hurt 14B on held-out data (99 → 100, 36 → 36), so D52's rule holds at 14B.
 - **Development against held out:** 3B passes 105 of 108 development runs and 88 of 108 held out with the same code; the gap is what tuning on a set buys and is why only the held-out column is the result.
+
+### The aid that stops 7B editing in place (#177, designed 2026-12-05 before any of it ran)
+
+Open problem 50: with every aid on, 7B wrote N11's result to a new file instead of editing `prices.csv`. Since the final round read them, the second held-out sets are development data, like the first. The third held-out sets (Layer 7 T1–T12, Layer 9 R1–R4, frozen by `pilot/layer*_heldout3.sha256`) were written on 2026-12-05 by someone who had not read the aids or this problem, and are run once, in the final round below.
+
+- **Find the aid (development data).** *Question:* which aid makes 7B write a new file instead of editing in place? *Design:* 7B on Layer 7's development, first and second held-out sets, with `SYNAPSE_AIDS` `none`, each aid alone (`peek`, `tools`, `refs`, `lint`, `literal`) and `all`, three repeats, on one rented `cpx52`, raw logs kept. Layer 9 is left out: no conversation failed this way. *Reading:* the aid whose run alone loses N11 (and H2, H4) against `none` is the cause. If no single aid does, the cause is a combination, and pairs are run next.
+- **Fix, then check it (development data).** The fix goes in the aid named above. The check runs 1.5B, 3B, 7B and 14B, `none` and `all`, Layers 7 and 9, on the development and both spent held-out sets. It shows the fix works where it was aimed and breaks nothing there, and nothing more.
+- **Final round, once.** The same four sizes and settings on the development sets plus the third held-out sets, on two `cpx62`, with no change to the code between the run and its report. *Reading:* the fix holds if, on the third held-out sets, `all` is not below `none` for any size by more than serving noise (about 2 runs in 108, D52), and `compare_aids.py` shows no task that `all` loses outright. T7 and T8 edit a file in place, so they bear directly on it. If `all` falls below `none` beyond noise for any size, the fix is reported as failed and open problem 50 stays open with that evidence.
 
 ## Hardware for a one-day burst
 
