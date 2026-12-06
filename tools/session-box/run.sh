@@ -58,7 +58,7 @@ exec > >(tee -a "$out/run.log" 9>&-) 2>&1
 # Every check, in the order it runs; one never written counts as failed.
 expected=(setup a-greeter-and-login b-chat-window c-request-and-undo d-open-two-apps e-alt-tab
   f-close-wmctrl f-close-quit-key f-close-kill9 d2-apps-outlive-the-chat h-ollama-stopped h-model-missing
-  g-d20-fallback i-logout i-relogin-chat j-reboot j-session-after-reboot j-chat-after-reboot)
+  g-d20-fallback i-logout i-relogin-chat i-logout-saved i-relogin-saved-chat j-reboot j-session-after-reboot j-chat-after-reboot)
 
 say() { printf '%s %s\n' "$(date -u +%T)" "$*"; }
 now_ms() { local t=${EPOCHREALTIME//[.,]/}; echo $((t / 1000)); }
@@ -182,7 +182,12 @@ windows_of() { # CLASS, exactly, ignoring case
 }
 has_window() { windows_of "$1" | grep -q .; }
 window_listed() { clients | grep -qx "$1"; }
-window_gone() { ! window_listed "$1"; }
+# X can give a new window the XID a closed one had, so a window is known by its
+# XID and the PID that owns it (_NET_WM_PID): "0x1a00004:1234".
+wkey() { echo "$1:$(wpid "$1")"; }
+key_xid() { echo "${1%%:*}"; }
+key_listed() { local w=${1%%:*}; window_listed "$w" && [ "$(wpid "$w")" = "${1#*:}" ]; }
+key_gone() { ! key_listed "$1"; }
 describe_windows() {
   local w s=""
   for w in $(clients); do s+="$w $(wclass "$w") pid $(wpid "$w"); "; done
@@ -194,7 +199,8 @@ class_of_active() { local a; a=$(active) && [ "$a" != 0x0 ] && wclass "$a"; }
 chat_windows() { windows_of SynapseOS; }
 chat_one() { local -a w; mapfile -t w < <(chat_windows); [ ${#w[@]} -eq 1 ] && echo "${w[0]}"; }
 has_chat() { chat_windows | grep -q .; }
-new_chat_other_than() { chat_windows | grep -qvx "$1"; }
+chat_keys() { local w; for w in $(chat_windows); do wkey "$w"; done; }
+new_chat_other_than() { chat_keys | grep -qvxF "$1"; } # KEY
 tui_pid_of() { # WINDOW: the synapse tui process under the window's terminal
   local tp p
   tp=$(wpid "$1")
@@ -234,6 +240,7 @@ tel_field() { # SINCE TYPE FIELD: that field of each event of that type since li
   tel_since "$1" | jq -r --arg t "$2" --arg f "$3" 'select(.event_type == $t) | .[$f] // empty' 2>/dev/null
 }
 task_ended() { tel_field "$1" task_end outcome | grep -q .; }
+undo_recorded() { tel_field "$1" undo_invoked outcome | grep -q .; }
 tel_summary() { # SINCE
   local s
   s=$(tel_since "$1" | jq -r '[.event_type, (.command // .outcome // "")] | join(" ")' 2>/dev/null | paste -sd '|')
@@ -359,15 +366,16 @@ check_c() {
 
   n=$(tel_lines)
   chat_say "undo" || { detail="$made; no single chat window for the undo"; return 1; }
-  # Undo always shows its plan and asks; y is pressed until the log records the
-  # undo. While the undo is still working, a key press is ignored.
-  end=$((SECONDS + 90))
-  while [ "$SECONDS" -lt "$end" ] && ! tel_field "$n" undo_invoked outcome | grep -q .; do
-    sleep 2
-    activate "$(chat_one)" && xdotool key y
-  done
+  # Undo shows its plan and asks "apply this undo?". The study log records the
+  # undo only after the answer, and nothing records the prompt itself, so y is
+  # pressed once, after the plan has had time to appear: it is read from the
+  # journal on disk, with no model call. A y that arrives too early is ignored
+  # by the busy TUI, and then no undo is recorded and the check fails.
+  sleep 5
+  activate "$(chat_one)" && xdotool key y
+  wait_for 30 undo_recorded "$n"
   outcome=$(tel_field "$n" undo_invoked outcome | head -1)
-  if [ -e "$f" ]; then detail="$made; still there after undo (undo ${outcome:-not recorded within 90 s}); $(tel_summary "$n")"; return 1; fi
+  if [ -e "$f" ]; then detail="$made; still there after one y (undo ${outcome:-not recorded within 30 s}); $(tel_summary "$n")"; return 1; fi
   detail="$made; undo $outcome, gone"
   [ "$outcome" = applied ] || { detail+=" (the log says $outcome)"; return 1; }
 }
@@ -387,7 +395,7 @@ check_d() {
     local t0=$SECONDS appeared=""
     new_window() { windows_of "$cls" | grep -vxF "${before:-none}" | head -1 | grep .; }
     if wait_for 90 new_window; then
-      w=$(new_window)
+      w=$(wkey "$(new_window)")
       appeared="$cls window $w after $((SECONDS - t0)) s"
       d_wins+=("$w")
       d_launched[$w]=$SECONDS
@@ -414,7 +422,7 @@ e_started=()
 check_e() {
   local -a apps=()
   local w c note="" chat
-  for w in "${d_wins[@]}"; do window_listed "$w" && apps+=("$w"); done
+  for w in "${d_wins[@]}"; do key_listed "$w" && apps+=("$(key_xid "$w")"); done
   if [ ${#apps[@]} -lt 2 ]; then
     # d opened fewer than two by asking. Alt+Tab is the window manager's, so
     # the harness opens them itself to test it.
@@ -425,7 +433,7 @@ check_e() {
       before=$(windows_of "$cls")
       setsid -f "$c" > /dev/null 2>&1 < /dev/null
       new_window() { windows_of "$cls" | grep -vxF "${before:-none}" | head -1 | grep .; }
-      wait_for 30 new_window && { w=$(new_window); apps+=("$w"); e_started+=("$w"); }
+      wait_for 30 new_window && { w=$(new_window); apps+=("$w"); e_started+=("$(wkey "$w")"); }
     done
     note="the harness opened the apps (d opened fewer than two); "
     [ ${#apps[@]} -eq 2 ] || { detail="${note}could not open two apps: $(describe_windows)"; return 1; }
@@ -466,26 +474,27 @@ check_e() {
 
 # f. Closing the chat any way brings exactly one new one within 5 s.
 check_f() { # wmctrl | quit | kill9
-  local old p t0 ms
+  local old key p t0 ms
   settle_chat || { detail="not exactly one chat window to close: $(describe_windows)"; return 1; }
   old=$(chat_one)
-  p=$(tui_pid_of "$old") || { detail="no synapse tui under chat $old"; return 1; }
+  key=$(wkey "$old")
+  p=$(tui_pid_of "$old") || { detail="no synapse tui under chat $key"; return 1; }
   t0=$(now_ms)
   case $1 in
     wmctrl) wmctrl -i -c "$old" ;;
     quit) activate "$old" && xdotool key --clearmodifiers Escape ctrl+c ;; # Ctrl+C at an idle prompt quits the TUI
     kill9) kill -9 "$p" ;;
   esac
-  if ! wait_for 5 new_chat_other_than "$old"; then
-    detail="no new chat window within 5 s of closing $old ($1); old window $(window_listed "$old" && echo 'still there' || echo gone), tui $p $(alive "$p" && echo 'still running' || echo ended); $(describe_windows)"
+  if ! wait_for 5 new_chat_other_than "$key"; then
+    detail="no new chat window within 5 s of closing $key ($1); old window $(key_listed "$key" && echo 'still there' || echo gone), tui $p $(alive "$p" && echo 'still running' || echo ended); $(describe_windows)"
     return 1
   fi
   ms=$(($(now_ms) - t0))
   sleep 2 # a second restart, if the keeper made one, would show by now
   local -a ws
-  mapfile -t ws < <(chat_windows)
-  detail="$1: new chat ${ws[*]} after $ms ms; old $old $(window_listed "$old" && echo 'still listed' || echo gone)"
-  [ ${#ws[@]} -eq 1 ] && window_gone "$old"
+  mapfile -t ws < <(chat_keys)
+  detail="$1: new chat ${ws[*]} after $ms ms; old $key $(key_listed "$key" && echo 'still listed' || echo gone)"
+  [ ${#ws[@]} -eq 1 ] && key_gone "$key"
 }
 
 # d2. The apps d opened by asking outlive the step timeout and the chat's exits.
@@ -495,7 +504,7 @@ check_d2() {
   # stepExecutionTimeout (prototype/cmd/synapse/loop.go) is 120 s.
   [ $((SECONDS - first)) -ge 125 ] || sleep $((125 - (SECONDS - first)))
   for w in "${d_wins[@]}"; do
-    if window_listed "$w"; then s+="$w $(wclass "$w") still open after $((SECONDS - d_launched[$w])) s; "; else s+="$w gone; "; ok=0; fi
+    if key_listed "$w"; then s+="$w $(wclass "$(key_xid "$w")") still open after $((SECONDS - d_launched[$w])) s; "; else s+="$w gone; "; ok=0; fi
   done
   detail="${s}the chat was closed 3 times meanwhile (f)"
   [ "$ok" = 1 ]
@@ -503,7 +512,7 @@ check_d2() {
 
 close_apps() {
   local w
-  for w in "${d_wins[@]}" "${e_started[@]}"; do window_listed "$w" && wmctrl -i -c "$w"; done
+  for w in "${d_wins[@]}" "${e_started[@]}"; do key_listed "$w" && wmctrl -i -c "$(key_xid "$w")"; done
   sleep 2
 }
 
@@ -511,7 +520,15 @@ close_apps() {
 # (no restart loop, no black screen), and the CLI exits 6 (docs/cli.md: the
 # model backend could not be reached or did not answer) naming the cause.
 check_h() { # stopped | missing
-  local w p n code err why rc_out=$out/cli-$1
+  local rc
+  check_h_inner "$1"
+  rc=$?
+  # Restored however the check ended, so the later checks have a model.
+  restore_ollama || { rc=1; detail+="; Ollama or $model NOT restored"; }
+  return "$rc"
+}
+check_h_inner() {
+  local w key p n code err why outcome rc_out=$out/cli-$1
   if [ "$1" = stopped ]; then
     sudo systemctl stop ollama.service
     wait_for 15 bash -c "! curl -sf $url/api/version > /dev/null" || { detail="Ollama still answers after stopping it"; return 1; }
@@ -525,24 +542,37 @@ check_h() { # stopped | missing
   # A chat started now starts without the model: close the current one and
   # let the keeper bring one up.
   settle_chat || { detail="not exactly one chat window: $(describe_windows)"; return 1; }
-  w=$(chat_one)
-  wmctrl -i -c "$w"
-  wait_for 10 new_chat_other_than "$w" || { detail="no chat came back after closing it with Ollama $1: $(describe_windows)"; return 1; }
+  key=$(wkey "$(chat_one)")
+  wmctrl -i -c "$(key_xid "$key")"
+  wait_for 10 new_chat_other_than "$key" || { detail="no chat came back after closing it with Ollama $1: $(describe_windows)"; return 1; }
   sleep 1
   w=$(chat_one) || { detail="not exactly one chat window with Ollama $1: $(describe_windows)"; return 1; }
-  p=$(tui_pid_of "$w")
+  key=$(wkey "$w")
+  p=$(tui_pid_of "$w") || { detail="no synapse tui under chat $key with Ollama $1"; return 1; }
   n=$(tel_lines)
-  chat_say "list the files here"
-  wait_for 60 task_ended "$n"
-  sleep 15
-  local -a ws
-  mapfile -t ws < <(chat_windows)
+  chat_say "list the files here" || { detail="could not type into chat $key with Ollama $1: $(describe_windows)"; return 1; }
   local ok=1 s=""
-  if [ ${#ws[@]} -eq 1 ] && [ "${ws[0]}" = "$w" ] && alive "${p:-0}"; then
-    s="chat $w (tui $p) stayed up; the request ended $(tel_field "$n" task_end outcome | head -1)"
+  # The failure must show in the chat: the task ends, and the study log
+  # records it as a model failure (propose_error, exit 6 in docs/cli.md), not
+  # as a finished task.
+  if wait_for 60 task_ended "$n"; then
+    outcome=$(tel_field "$n" task_end outcome | head -1)
+    case $outcome in
+      propose_error | model_unavailable) s="the request ended $outcome in the chat" ;;
+      *) ok=0; s="the request ended '$outcome', not a model failure" ;;
+    esac
   else
     ok=0
-    s="the chat did not stay: before $w (tui ${p:-none}), now ${ws[*]:-none}; $(tel_summary "$n")"
+    s="no task_end in the study log within 60 s of the request"
+  fi
+  sleep 15
+  local -a ws
+  mapfile -t ws < <(chat_keys)
+  if [ ${#ws[@]} -eq 1 ] && [ "${ws[0]}" = "$key" ] && alive "$p"; then
+    s+="; chat $key (tui $p) stayed up"
+  else
+    ok=0
+    s+="; the chat did not stay: before $key (tui $p), now ${ws[*]:-none}; $(tel_summary "$n")"
   fi
   mkdir -p "$rc_out"
   (cd "$rc_out" && timeout 120 "$synapse" run "list the files here" < /dev/null > stdout 2> stderr)
@@ -554,7 +584,6 @@ check_h() { # stopped | missing
     ok=0
     s+="; synapse run exited $code (want 6, with '$why'): $err"
   fi
-  restore_ollama || { ok=0; s+="; Ollama or $model NOT restored"; }
   detail=$s
   [ "$ok" = 1 ]
 }
@@ -574,8 +603,14 @@ check_g() {
   sudo chmod 755 "$stub"
   if ! sudo mount --bind "$stub" "$synapse"; then detail="could not bind the stub over $synapse"; return 1; fi
   stub_mounted=1
+  local tp
   w=$(chat_one)
-  kill -9 "$(tui_pid_of "$w")"
+  if ! tp=$(tui_pid_of "$w"); then
+    detail="no synapse tui under chat $w to end: $(describe_windows)"
+    sudo umount "$synapse" && stub_mounted=0
+    return 1
+  fi
+  kill -9 "$tp"
   fallback_up() { has_window SynapseOS-fallback; }
   wait_for 90 fallback_up || problems+=("no SynapseOS-fallback window within 90 s")
   local n1 n2
@@ -593,30 +628,48 @@ check_g() {
   [ ${#problems[@]} -eq 0 ] || { detail="${problems[*]}; $detail"; return 1; }
 }
 
-# i. Logging out leaves nothing of the session's chat behind.
+# i. Logging out leaves nothing of the session behind: no process started in
+# its logind session (#180: a logout leaves nothing running). Only the old
+# session's processes are looked at, so a quick automatic re-login's new chat
+# is not counted. "fast" logs out without saving; "save" first turns on
+# xfce4-session's SaveOnExit, so the session is saved on the way out.
 old_sess_pid=""
-check_i() {
+save_stamp=$out/logout-save.stamp
+check_i() { # fast | save
   session_env || { detail="no session to log out of"; return 1; }
   old_sess_pid=$sess_pid
-  local old_id=$sess_id p cmd named=() others=()
-  xfce4-session-logout --logout --fast
-  wait_for 60 dead "$old_sess_pid" || { detail="xfce4-session $old_sess_pid still running 60 s after logout"; return 1; }
+  local old_id=$sess_id p cmd named=() others=() note=""
+  [ -n "$old_id" ] || { detail="xfce4-session $sess_pid has no XDG_SESSION_ID, so its processes cannot be told apart"; return 1; }
+  if [ "$1" = save ]; then
+    # The property xfce4-session 4.20 reads (its binary names /general/SaveOnExit,
+    # in the xfce4-session channel); -n creates it, since the shipped defaults
+    # do not set it.
+    xfconf-query -c xfce4-session -p /general/SaveOnExit -n -t bool -s true ||
+      { detail="could not set /general/SaveOnExit"; return 1; }
+    note="SaveOnExit $(xfconf-query -c xfce4-session -p /general/SaveOnExit); "
+    touch "$save_stamp"
+    xfce4-session-logout --logout
+  else
+    xfce4-session-logout --logout --fast
+  fi
+  wait_for 60 dead "$old_sess_pid" || { detail="${note}xfce4-session $old_sess_pid still running 60 s after logout"; return 1; }
   sleep 5
   for p in $(own_pids); do
+    [ "$(proc_env "$p" XDG_SESSION_ID)" = "$old_id" ] || continue
     cmd=$(proc_cmd "$p") || continue
     if [[ $cmd =~ synapseos-session|--class=SynapseOS|(^|/)synapse\ tui ]]; then
       named+=("$p:$cmd")
-    elif [ "$(proc_env "$p" XDG_SESSION_ID)" = "$old_id" ]; then
+    else
       others+=("$p:$(proc_comm "$p")")
     fi
   done
-  detail="logind session $old_id ended; left of it: ${others[*]:-nothing}"
-  [ ${#named[@]} -eq 0 ] || { detail="still running: ${named[*]}; $detail"; return 1; }
+  detail="${note}logind session $old_id ended; left of it: ${named[*]} ${others[*]:-nothing}"
+  [ ${#named[@]} -eq 0 ] && [ ${#others[@]} -eq 0 ]
 }
 
 # i, then: the next login brings the chat back. lightdm may show the greeter
 # after a logout rather than log in again; then restarting it does.
-check_i_relogin() {
+check_i_relogin() { # fast | save
   local how="lightdm logged in again by itself"
   if ! wait_for 30 session_other_than "${old_sess_pid:-0}"; then
     sudo systemctl restart display-manager.service
@@ -625,6 +678,27 @@ check_i_relogin() {
   check_chat_window 180
   local rc=$?
   detail="$how; $detail"
+  [ "$1" = save ] || return "$rc"
+  # A saved session restores its clients after the session's own start, so a
+  # chat terminal restored from the save would show up later than the
+  # keeper's: count again once it has had time to.
+  sleep 15
+  local -a ws
+  mapfile -t ws < <(chat_keys)
+  [ ${#ws[@]} -eq 1 ] || { rc=1; detail+="; ${#ws[@]} chat windows 15 s later: ${ws[*]}"; }
+  # The save itself, or the check proves nothing: xfce4-session writes it
+  # under ~/.cache/sessions/xfce4-session-<host>:<display>.
+  local saved
+  saved=$(find "$HOME/.cache/sessions" -maxdepth 1 -name 'xfce4-session-*' -newer "$save_stamp" 2>/dev/null | head -1)
+  if [ -z "$saved" ]; then
+    rc=1
+    detail+="; no session was saved at the logout (nothing new in ~/.cache/sessions)"
+  elif grep -q SynapseOS "$saved"; then
+    rc=1
+    detail+="; the saved session $saved names the SynapseOS chat"
+  else
+    detail+="; saved $saved, without the chat"
+  fi
   return "$rc"
 }
 
@@ -742,8 +816,10 @@ close_apps
 check h-ollama-stopped check_h stopped
 check h-model-missing check_h missing
 check g-d20-fallback check_g
-check i-logout check_i
-check i-relogin-chat check_i_relogin
+check i-logout check_i fast
+check i-relogin-chat check_i_relogin fast
+check i-logout-saved check_i save
+check i-relogin-saved-chat check_i_relogin save
 check j-reboot check_j
 # Reached only when the box did not reboot.
 finish
