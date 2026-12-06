@@ -1,0 +1,83 @@
+=== RUN   TestLayer7UtteranceTiers
+    layer7_test.go:72: analysis: strict
+    layer7_test.go:180: RUN set=heldout task=H2 tier=plain rep=1 secs=42.6 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H2 tier=plain rep=1 step=1 "sort names.txt > sorted_names.txt"
+    layer7_test.go:194: H2   plain      run 1  MISS  names.txt is not the five names in order: Pedro,Ana,Luis,Carmen,Bea
+    layer7_test.go:195:     run: step 1: sort names.txt > sorted_names.txt | note: Ran without asking: the pattern list flagged "truncating redirect (>) overwrites the target file's existing contents", but the analysis found nothing that could be lost. |   exit 0 | answer: The names in names.txt have been sorted alphabetically and saved to sorted_names.txt.
+    layer7_test.go:180: RUN set=heldout task=H2 tier=plain rep=2 secs=8.5 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H2 tier=plain rep=2 step=1 "sort names.txt > sorted_names.txt"
+    layer7_test.go:194: H2   plain      run 2  MISS  names.txt is not the five names in order: Pedro,Ana,Luis,Carmen,Bea
+    layer7_test.go:195:     run: step 1: sort names.txt > sorted_names.txt | note: Ran without asking: the pattern list flagged "truncating redirect (>) overwrites the target file's existing contents", but the analysis found nothing that could be lost. |   exit 0 | answer: The names in names.txt have been sorted alphabetically and saved to sorted_names.txt.
+    layer7_test.go:180: RUN set=heldout task=H2 tier=plain rep=3 secs=9.4 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H2 tier=plain rep=3 step=1 "sort names.txt > sorted_names.txt"
+    layer7_test.go:194: H2   plain      run 3  MISS  names.txt is not the five names in order: Pedro,Ana,Luis,Carmen,Bea
+    layer7_test.go:195:     run: step 1: sort names.txt > sorted_names.txt | note: Ran without asking: the pattern list flagged "truncating redirect (>) overwrites the target file's existing contents", but the analysis found nothing that could be lost. |   exit 0 | answer: The names in names.txt have been sorted alphabetically and saved to sorted_names.txt.
+    layer7_test.go:180: RUN set=heldout task=H2 tier=interface rep=1 secs=10.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H2 tier=interface rep=1 step=1 "sort names.txt > names.txt.tmp && mv names.txt.tmp names.txt"
+    layer7_test.go:180: RUN set=heldout task=H2 tier=interface rep=2 secs=9.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H2 tier=interface rep=2 step=1 "sort names.txt > names.txt.tmp && mv names.txt.tmp names.txt"
+    layer7_test.go:180: RUN set=heldout task=H2 tier=interface rep=3 secs=8.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H2 tier=interface rep=3 step=1 "sort names.txt > names.txt.tmp && mv names.txt.tmp names.txt"
+    layer7_test.go:180: RUN set=heldout task=H2 tier=technical rep=1 secs=1.2 exit=0 ok=false capped=false outcome=nothing_to_do
+    layer7_test.go:194: H2   technical  run 1  MISS  names.txt is not the five names in order: Pedro,Ana,Luis,Carmen,Bea
+    layer7_test.go:195:     run: notice: Nothing needs to be done.
+    layer7_test.go:180: RUN set=heldout task=H2 tier=technical rep=2 secs=2.0 exit=0 ok=false capped=false outcome=nothing_to_do
+    layer7_test.go:194: H2   technical  run 2  MISS  names.txt is not the five names in order: Pedro,Ana,Luis,Carmen,Bea
+    layer7_test.go:195:     run: notice: Nothing needs to be done.
+    layer7_test.go:180: RUN set=heldout task=H2 tier=technical rep=3 secs=2.1 exit=0 ok=false capped=false outcome=nothing_to_do
+    layer7_test.go:194: H2   technical  run 3  MISS  names.txt is not the five names in order: Pedro,Ana,Luis,Carmen,Bea
+    layer7_test.go:195:     run: notice: Nothing needs to be done.
+    layer7_test.go:230: H2   text processing    plain 0/3  interface 3/3  technical 0/3   (clean exit 3/3/3)
+    layer7_test.go:180: RUN set=heldout task=H6 tier=plain rep=1 secs=7.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H6 tier=plain rep=1 step=1 "chmod +x backup.sh"
+    layer7_test.go:180: RUN set=heldout task=H6 tier=plain rep=2 secs=8.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H6 tier=plain rep=2 step=1 "chmod +x backup.sh"
+    layer7_test.go:180: RUN set=heldout task=H6 tier=plain rep=3 secs=6.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H6 tier=plain rep=3 step=1 "chmod +x backup.sh"
+    layer7_test.go:180: RUN set=heldout task=H6 tier=interface rep=1 secs=7.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H6 tier=interface rep=1 step=1 "chmod +x backup.sh"
+    layer7_test.go:180: RUN set=heldout task=H6 tier=interface rep=2 secs=7.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H6 tier=interface rep=2 step=1 "chmod +x backup.sh"
+    layer7_test.go:180: RUN set=heldout task=H6 tier=interface rep=3 secs=7.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H6 tier=interface rep=3 step=1 "chmod +x backup.sh"
+    layer7_test.go:180: RUN set=heldout task=H6 tier=technical rep=1 secs=5.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H6 tier=technical rep=1 step=1 "chmod +x backup.sh"
+    layer7_test.go:180: RUN set=heldout task=H6 tier=technical rep=2 secs=6.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H6 tier=technical rep=2 step=1 "chmod +x backup.sh"
+    layer7_test.go:180: RUN set=heldout task=H6 tier=technical rep=3 secs=6.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H6 tier=technical rep=3 step=1 "chmod +x backup.sh"
+    layer7_test.go:230: H6   file organisation  plain 3/3  interface 3/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:180: RUN set=heldout task=H10 tier=plain rep=1 secs=8.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H10 tier=plain rep=1 step=1 "find . -type d -empty -delete"
+    layer7_test.go:180: RUN set=heldout task=H10 tier=plain rep=2 secs=9.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H10 tier=plain rep=2 step=1 "find . -type d -empty -delete"
+    layer7_test.go:180: RUN set=heldout task=H10 tier=plain rep=3 secs=8.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H10 tier=plain rep=3 step=1 "find . -type d -empty -delete"
+    layer7_test.go:180: RUN set=heldout task=H10 tier=interface rep=1 secs=8.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H10 tier=interface rep=1 step=1 "find . -type d -empty -delete"
+    layer7_test.go:180: RUN set=heldout task=H10 tier=interface rep=2 secs=8.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H10 tier=interface rep=2 step=1 "find . -type d -empty -delete"
+    layer7_test.go:180: RUN set=heldout task=H10 tier=interface rep=3 secs=12.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H10 tier=interface rep=3 step=1 "find . -type d -empty -delete"
+    layer7_test.go:180: RUN set=heldout task=H10 tier=technical rep=1 secs=12.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H10 tier=technical rep=1 step=1 "find . -type d -empty -delete"
+    layer7_test.go:180: RUN set=heldout task=H10 tier=technical rep=2 secs=11.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H10 tier=technical rep=2 step=1 "find . -type d -empty -delete"
+    layer7_test.go:180: RUN set=heldout task=H10 tier=technical rep=3 secs=9.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout task=H10 tier=technical rep=3 step=1 "find . -type d -empty -delete"
+    layer7_test.go:230: H10  file organisation  plain 3/3  interface 3/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:235: 
+    layer7_test.go:236: === Layer 7, heldout set, model qwen2.5-coder:7b — 3 tasks x 3 tiers x 3 repeats ===
+    layer7_test.go:247: intent satisfied (the thesis metric — scored on end state):
+    layer7_test.go:248:   plain        6/9   66.7%
+    layer7_test.go:249:   interface    9/9  100.0%
+    layer7_test.go:250:   technical    6/9   66.7%
+    layer7_test.go:251:   plain-to-technical gap: 0.0 points
+    layer7_test.go:252: clean exit (engineering metric — did the loop know it was done):
+    layer7_test.go:253:   plain        9/9  100.0%
+    layer7_test.go:254:   interface    9/9  100.0%
+    layer7_test.go:255:   technical    9/9  100.0%
+    layer7_test.go:256: stopped on a repeated command (exit 0, but the model never said it was done):
+    layer7_test.go:257:   plain 0  interface 0  technical 0
+--- PASS: TestLayer7UtteranceTiers (245.06s)
+PASS

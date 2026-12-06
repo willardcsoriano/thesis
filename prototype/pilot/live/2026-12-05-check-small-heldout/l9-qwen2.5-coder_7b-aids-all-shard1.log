@@ -1,0 +1,26 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:41: analysis: strict
+    layer9_test.go:131: TURN set=heldout conv=K2 turn=1 rep=1 secs=9.3 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K2 turn=1 rep=1 "4 story.txt"
+    layer9_test.go:146: TOLD conv=K2 turn=1 rep=1 "There are 4 words in story.txt."
+    layer9_test.go:131: TURN set=heldout conv=K2 turn=2 rep=1 secs=11.6 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K2 turn=2 rep=1 "6 poem.txt"
+    layer9_test.go:146: TOLD conv=K2 turn=2 rep=1 "The poem.txt file contains 6 words."
+    layer9_test.go:131: TURN set=heldout conv=K2 turn=1 rep=2 secs=9.1 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K2 turn=1 rep=2 "4 story.txt"
+    layer9_test.go:146: TOLD conv=K2 turn=1 rep=2 "There are 4 words in story.txt."
+    layer9_test.go:131: TURN set=heldout conv=K2 turn=2 rep=2 secs=8.6 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K2 turn=2 rep=2 "6 poem.txt"
+    layer9_test.go:146: TOLD conv=K2 turn=2 rep=2 "The poem.txt file contains 6 words."
+    layer9_test.go:131: TURN set=heldout conv=K2 turn=1 rep=3 secs=8.2 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K2 turn=1 rep=3 "4 story.txt"
+    layer9_test.go:146: TOLD conv=K2 turn=1 rep=3 "There are 4 words in story.txt."
+    layer9_test.go:131: TURN set=heldout conv=K2 turn=2 rep=3 secs=9.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K2 turn=2 rep=3 "6 poem.txt"
+    layer9_test.go:146: TOLD conv=K2 turn=2 rep=3 "The poem.txt file contains 6 words."
+    layer9_test.go:156: 
+    layer9_test.go:157: === Layer 9, heldout set, model qwen2.5-coder:7b — 1 conversations x 3 repeats ===
+    layer9_test.go:161: turns satisfied:            6/6  100.0%
+    layer9_test.go:162: conversations all right:    3/3  100.0%
+--- PASS: TestLayer9Conversations (56.48s)
+PASS

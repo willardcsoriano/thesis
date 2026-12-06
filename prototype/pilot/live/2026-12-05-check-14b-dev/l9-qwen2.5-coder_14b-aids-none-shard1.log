@@ -1,0 +1,41 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:41: analysis: strict
+    layer9_test.go:131: TURN set=development conv=C2 turn=1 rep=1 secs=15.6 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=1 "buy milk"
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=1 "The contents of notes.txt are \"buy milk.\""
+    layer9_test.go:131: TURN set=development conv=C2 turn=2 rep=1 secs=14.1 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=1 "dear sam"
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=1 "The content of draft.txt is \"dear sam\"."
+    layer9_test.go:131: TURN set=development conv=C2 turn=1 rep=2 secs=13.7 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=2 "buy milk"
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=2 "The contents of notes.txt are: buy milk."
+    layer9_test.go:131: TURN set=development conv=C2 turn=2 rep=2 secs=14.4 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=2 "dear sam"
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=2 "The content of draft.txt is \"dear sam\"."
+    layer9_test.go:131: TURN set=development conv=C2 turn=1 rep=3 secs=16.5 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=3 "buy milk"
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=3 "The contents of notes.txt are: buy milk."
+    layer9_test.go:131: TURN set=development conv=C2 turn=2 rep=3 secs=13.7 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=3 "dear sam"
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=3 "The content of draft.txt is \"dear sam\"."
+    layer9_test.go:131: TURN set=development conv=C6 turn=1 rep=1 secs=15.5 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=1 "2"
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=1 "This folder contains 2 files."
+    layer9_test.go:131: TURN set=development conv=C6 turn=2 rep=1 secs=18.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C6 turn=2 rep=1 "A copy of notes.txt called notes.bak has been created."
+    layer9_test.go:131: TURN set=development conv=C6 turn=1 rep=2 secs=15.3 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=2 "2"
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=2 "This folder contains 2 files."
+    layer9_test.go:131: TURN set=development conv=C6 turn=2 rep=2 secs=17.3 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C6 turn=2 rep=2 "A copy of notes.txt called notes.bak has been created."
+    layer9_test.go:131: TURN set=development conv=C6 turn=1 rep=3 secs=13.1 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=3 "2"
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=3 "This folder contains 2 files."
+    layer9_test.go:131: TURN set=development conv=C6 turn=2 rep=3 secs=15.0 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C6 turn=2 rep=3 "A copy of notes.txt called notes.bak has been created."
+    layer9_test.go:156: 
+    layer9_test.go:157: === Layer 9, development set, model qwen2.5-coder:14b — 2 conversations x 3 repeats ===
+    layer9_test.go:161: turns satisfied:           12/12  100.0%
+    layer9_test.go:162: conversations all right:    6/6  100.0%
+--- PASS: TestLayer9Conversations (183.25s)
+PASS

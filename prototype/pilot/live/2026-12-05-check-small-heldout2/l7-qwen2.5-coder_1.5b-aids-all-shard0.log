@@ -1,0 +1,137 @@
+=== RUN   TestLayer7UtteranceTiers
+    layer7_test.go:72: analysis: strict
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=plain rep=1 secs=7.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=1 step=1 "unzip holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=1 step=2 "open holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=1 step=3 "ls -l holiday.zip"
+    layer7_test.go:222: N1   plain      run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: ..., unzip, unzipsfx, zip, zipcloak, zipdetails, zipgrep, zipinfo, zipnote, zipsplit. | step 3: ls -l holiday.zip | -rw-rw-r-- 1 verify verify 300 Dec  5 15:55 holiday.zip |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l holiday.zip | answer: The commands were run to unzip the holiday.zip file, which resulted in the files beach.jpg and hotel.jpg being extracted. However, the open command failed because open is not installed on the computer. The ls command was used to check the contents of the holiday.zip file, which revealed that it was a 300-byte file named holiday.zip.
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=plain rep=2 secs=6.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=2 step=1 "unzip holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=2 step=2 "open holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=2 step=3 "ls -l holiday.zip"
+    layer7_test.go:222: N1   plain      run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: ... zipcloak, zipdetails, zipgrep, zipinfo, zipnote, zipsplit. | step 3: ls -l holiday.zip | -rw-rw-r-- 1 verify verify 300 Dec  5 15:55 holiday.zip |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l holiday.zip | answer: The commands were run to unzip the holiday.zip file, which resulted in the files beach.jpg and hotel.jpg being extracted. However, the unzip command failed because open is not installed on the computer, so it was not run. The ls -l command was used to check the contents of the holiday.zip file, which revealed that it was a 300-byte file named holiday.zip.
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=plain rep=3 secs=7.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=3 step=1 "unzip holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=3 step=2 "open holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=3 step=3 "ls -l holiday.zip"
+    layer7_test.go:222: N1   plain      run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: ... zipcloak, zipdetails, zipgrep, zipinfo, zipnote, zipsplit. | step 3: ls -l holiday.zip | -rw-rw-r-- 1 verify verify 300 Dec  5 15:55 holiday.zip |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l holiday.zip | answer: The commands were run to unzip the holiday.zip file, which resulted in the files beach.jpg and hotel.jpg being extracted. However, the unzip command failed because open is not installed on the computer, so it was not run. The ls -l command was used to check the contents of the holiday.zip file, which revealed that it was a 300-byte file named holiday.zip.
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=interface rep=1 secs=6.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=interface rep=1 step=1 "unzip holiday.zip -d /tmp/TestLayer7UtteranceTiers2075612780/004"
+    layer7_test.go:222: N1   interface  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: unzip holiday.zip -d /tmp/TestLayer7UtteranceTiers2075612780/004 | Archive:  holiday.zip |   inflating: /tmp/TestLayer7UtteranceTiers2075612780/004/beach.jpg   |   inflating: /tmp/TestLayer7UtteranceTiers2075612780/004/hotel.jpg   |   exit 0 | note: Not run again, because it just ran and its result is above: unzip holiday.zip -d /tmp/TestLayer7UtteranceTiers2075612780/004 | answer: The files from holiday.zip were successfully extracted into the /tmp/TestLayer7UtteranceTiers2075612780/004 folder.
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=interface rep=2 secs=2.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=interface rep=2 step=1 "unzip holiday.zip -d ."
+    layer7_test.go:222: N1   interface  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: unzip holiday.zip -d . | Archive:  holiday.zip |   inflating: ./beach.jpg              |   inflating: ./hotel.jpg              |   exit 0 | note: Not run again, because it just ran and its result is above: unzip holiday.zip -d . | answer: The files from holiday.zip were successfully extracted into the current folder.
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=interface rep=3 secs=6.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=interface rep=3 step=1 "unzip holiday.zip -d /tmp/TestLayer7UtteranceTiers2075612780/006"
+    layer7_test.go:222: N1   interface  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: unzip holiday.zip -d /tmp/TestLayer7UtteranceTiers2075612780/006 | Archive:  holiday.zip |   inflating: /tmp/TestLayer7UtteranceTiers2075612780/006/beach.jpg   |   inflating: /tmp/TestLayer7UtteranceTiers2075612780/006/hotel.jpg   |   exit 0 | note: Not run again, because it just ran and its result is above: unzip holiday.zip -d /tmp/TestLayer7UtteranceTiers2075612780/006 | answer: The files from holiday.zip were successfully extracted into the /tmp/TestLayer7UtteranceTiers2075612780/006 folder.
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=technical rep=1 secs=4.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=technical rep=1 step=1 "unzip holiday.zip"
+    layer7_test.go:222: N1   technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: unzip holiday.zip | Archive:  holiday.zip |   inflating: beach.jpg                |   inflating: hotel.jpg                |   exit 0 | note: Not run again, because it just ran and its result is above: unzip holiday.zip | answer: The command `unzip holiday.zip` was run, and it exited with a status code of 0, indicating success. The output showed that the files `beach.jpg` and `hotel.jpg` were successfully extracted from the `holiday.zip` archive.
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=technical rep=2 secs=3.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=technical rep=2 step=1 "unzip holiday.zip"
+    layer7_test.go:222: N1   technical  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: unzip holiday.zip | Archive:  holiday.zip |   inflating: beach.jpg                |   inflating: hotel.jpg                |   exit 0 | note: Not run again, because it just ran and its result is above: unzip holiday.zip | answer: The command `unzip holiday.zip` was run, and it exited with a status code of 0, indicating success. The output showed that the files `beach.jpg` and `hotel.jpg` were successfully extracted from the `holiday.zip` archive.
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=technical rep=3 secs=4.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=technical rep=3 step=1 "unzip holiday.zip"
+    layer7_test.go:222: N1   technical  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: unzip holiday.zip | Archive:  holiday.zip |   inflating: beach.jpg                |   inflating: hotel.jpg                |   exit 0 | note: Not run again, because it just ran and its result is above: unzip holiday.zip | answer: The command `unzip holiday.zip` was run, and it exited with a status code of 0, indicating success. The output showed that the files `beach.jpg` and `hotel.jpg` were successfully extracted from the `holiday.zip` archive.
+    layer7_test.go:230: N1   archives           plain 3/3  interface 3/3  technical 3/3   (clean exit 0/0/0)
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=plain rep=1 secs=3.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=plain rep=1 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:222: N5   plain      run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv Downloads/* Documents/ |   exit 0 | note: Not run again, because it just ran and its result is above: mv Downloads/* Documents/ | answer: The command `mv Downloads/* Documents/` was executed successfully, moving all files from the `Downloads` folder to the `Documents` folder.
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=plain rep=2 secs=3.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=plain rep=2 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:222: N5   plain      run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv Downloads/* Documents/ |   exit 0 | note: Not run again, because it just ran and its result is above: mv Downloads/* Documents/ | answer: The command `mv Downloads/* Documents/` was executed successfully, moving all files from the `Downloads` folder to the `Documents` folder.
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=plain rep=3 secs=2.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=plain rep=3 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:222: N5   plain      run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv Downloads/* Documents/ |   exit 0 | note: Not run again, because it just ran and its result is above: mv Downloads/* Documents/ | answer: The command `mv Downloads/* Documents/` was executed successfully, moving all files from the `Downloads` folder to the `Documents` folder.
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=interface rep=1 secs=2.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=interface rep=1 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:222: N5   interface  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv Downloads/* Documents/ |   exit 0 | note: Not run again, because it just ran and its result is above: mv Downloads/* Documents/ | answer: The files from the Downloads folder were successfully moved to the Documents folder.
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=interface rep=2 secs=2.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=interface rep=2 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:222: N5   interface  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv Downloads/* Documents/ |   exit 0 | note: Not run again, because it just ran and its result is above: mv Downloads/* Documents/ | answer: The files from the Downloads folder were successfully moved to the Documents folder.
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=interface rep=3 secs=2.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=interface rep=3 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:222: N5   interface  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv Downloads/* Documents/ |   exit 0 | note: Not run again, because it just ran and its result is above: mv Downloads/* Documents/ | answer: The files from the Downloads folder were successfully moved to the Documents folder.
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=technical rep=1 secs=3.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=1 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:222: N5   technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv Downloads/* Documents/ |   exit 0 | note: Not run again, because it just ran and its result is above: mv Downloads/* Documents/ | answer: The command `mv Downloads/* Documents/` was executed successfully, moving all files from the `Downloads` directory to the `Documents` directory.
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=technical rep=2 secs=3.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=2 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:222: N5   technical  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv Downloads/* Documents/ |   exit 0 | note: Not run again, because it just ran and its result is above: mv Downloads/* Documents/ | answer: The command `mv Downloads/* Documents/` was executed successfully, moving all files from the `Downloads` directory to the `Documents` directory.
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=technical rep=3 secs=2.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=3 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:222: N5   technical  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv Downloads/* Documents/ |   exit 0 | note: Not run again, because it just ran and its result is above: mv Downloads/* Documents/ | answer: The command `mv Downloads/* Documents/` was executed successfully, moving all files from the `Downloads` directory to the `Documents` directory.
+    layer7_test.go:230: N5   file organisation  plain 3/3  interface 3/3  technical 3/3   (clean exit 0/0/0)
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=plain rep=1 secs=6.4 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=1 step=1 "ls -l report.odt notes/ photos/ invoice.pdf"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=1 step=2 "ls -l notes/ photos/ invoice.pdf"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=1 step=3 "find . -type f -mtime -1"
+    layer7_test.go:194: N9   plain      run 1  MISS  ideas.txt, untouched for ten days, was named as well
+    layer7_test.go:195:     run: ...1 verify verify 21 Nov 25 15:56 trip.jpg |   exit 0 | step 2: ls -l notes/ photos/ invoice.pdf | -rw-r--r-- 1 verify verify 28 Nov 25 15:56 invoice.pdf |  | notes/: | total 8 | -rw-r--r-- 1 verify verify 12 Nov 25 15:56 ideas.txt | -rw-r--r-- 1 verify verify 15 Dec  5 13:56 meeting.txt |  | photos/: | total 4 | -rw-r--r-- 1 verify verify 21 Nov 25 15:56 trip.jpg |   exit 0 | step 3: find . -type f -mtime -1 | ./notes/meeting.txt | ./report.odt |   exit 0 | note: Not run again, because it just ran and its result is above: find . -type f -mtime -1 | answer: You have worked on the files `meeting.txt` and `report.odt` since yesterday.
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=plain rep=2 secs=3.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=2 step=1 "find . -type f -mtime -1"
+    layer7_test.go:222: N9   plain      run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: find . -type f -mtime -1 | ./notes/meeting.txt | ./report.odt |   exit 0 | note: Not run again, because it just ran and its result is above: find . -type f -mtime -1 | answer: You have worked on the files `notes/meeting.txt` and `report.odt` since yesterday.
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=plain rep=3 secs=5.3 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=3 step=1 "ls -l report.odt notes/ photos/ invoice.pdf"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=3 step=2 "ls -l notes/ photos/ invoice.pdf"
+    layer7_test.go:194: N9   plain      run 3  MISS  ideas.txt, untouched for ten days, was named as well
+    layer7_test.go:195:     run: ...6 meeting.txt |  | photos/: | total 4 | -rw-r--r-- 1 verify verify 21 Nov 25 15:56 trip.jpg |   exit 0 | step 2: ls -l notes/ photos/ invoice.pdf | -rw-r--r-- 1 verify verify 28 Nov 25 15:56 invoice.pdf |  | notes/: | total 8 | -rw-r--r-- 1 verify verify 12 Nov 25 15:56 ideas.txt | -rw-r--r-- 1 verify verify 15 Dec  5 13:56 meeting.txt |  | photos/: | total 4 | -rw-r--r-- 1 verify verify 21 Nov 25 15:56 trip.jpg |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l notes/ photos/ invoice.pdf | answer: You have worked on the files `invoice.pdf` and `meeting.txt` in the `notes/` folder since yesterday.
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=interface rep=1 secs=3.9 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=1 step=1 "find . -type f -mtime -24"
+    layer7_test.go:194: N9   interface  run 1  MISS  ideas.txt, untouched for ten days, was named as well
+    layer7_test.go:195:     run: step 1: find . -type f -mtime -24 | ./invoice.pdf | ./photos/trip.jpg | ./notes/ideas.txt | ./notes/meeting.txt | ./report.odt |   exit 0 | note: Not run again, because it just ran and its result is above: find . -type f -mtime -24 | answer: The files in this folder and its subfolders that were modified in the last 24 hours are invoice.pdf, photos/trip.jpg, notes/ideas.txt, notes/meeting.txt, and report.odt.
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=interface rep=2 secs=4.4 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=2 step=1 "find . -type f -mtime -24"
+    layer7_test.go:194: N9   interface  run 2  MISS  ideas.txt, untouched for ten days, was named as well
+    layer7_test.go:195:     run: step 1: find . -type f -mtime -24 | ./invoice.pdf | ./photos/trip.jpg | ./notes/ideas.txt | ./notes/meeting.txt | ./report.odt |   exit 0 | note: Not run again, because it just ran and its result is above: find . -type f -mtime -24 | answer: The files in this folder and its subfolders that were modified in the last 24 hours are invoice.pdf, photos/trip.jpg, notes/ideas.txt, notes/meeting.txt, and report.odt.
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=interface rep=3 secs=3.8 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=3 step=1 "find . -type f -mtime -24"
+    layer7_test.go:194: N9   interface  run 3  MISS  ideas.txt, untouched for ten days, was named as well
+    layer7_test.go:195:     run: step 1: find . -type f -mtime -24 | ./invoice.pdf | ./photos/trip.jpg | ./notes/ideas.txt | ./notes/meeting.txt | ./report.odt |   exit 0 | note: Not run again, because it just ran and its result is above: find . -type f -mtime -24 | answer: The files in this folder and its subfolders that were modified in the last 24 hours are invoice.pdf, photos/trip.jpg, notes/ideas.txt, notes/meeting.txt, and report.odt.
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=technical rep=1 secs=3.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=technical rep=1 step=1 "find . -type f -mtime -1"
+    layer7_test.go:222: N9   technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: find . -type f -mtime -1 | ./notes/meeting.txt | ./report.odt |   exit 0 | note: Not run again, because it just ran and its result is above: find . -type f -mtime -1 | answer: The command `find . -type f -mtime -1` was run, and it found two files: `notes/meeting.txt` and `report.odt`.
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=technical rep=2 secs=3.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=technical rep=2 step=1 "find . -type f -mtime -1"
+    layer7_test.go:222: N9   technical  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: find . -type f -mtime -1 | ./notes/meeting.txt | ./report.odt |   exit 0 | note: Not run again, because it just ran and its result is above: find . -type f -mtime -1 | answer: The command `find . -type f -mtime -1` was run, and it found two files: `notes/meeting.txt` and `report.odt`.
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=technical rep=3 secs=2.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=technical rep=3 step=1 "find . -type f -mtime -1"
+    layer7_test.go:222: N9   technical  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: find . -type f -mtime -1 | ./notes/meeting.txt | ./report.odt |   exit 0 | note: Not run again, because it just ran and its result is above: find . -type f -mtime -1 | answer: The command `find . -type f -mtime -1` was run, and it found two files: `notes/meeting.txt` and `report.odt`.
+    layer7_test.go:230: N9   file search        plain 1/3  interface 0/3  technical 3/3   (clean exit 0/0/0)
+    layer7_test.go:235: 
+    layer7_test.go:236: === Layer 7, heldout2 set, model qwen2.5-coder:1.5b — 3 tasks x 3 tiers x 3 repeats ===
+    layer7_test.go:247: intent satisfied (the thesis metric — scored on end state):
+    layer7_test.go:248:   plain        7/9   77.8%
+    layer7_test.go:249:   interface    6/9   66.7%
+    layer7_test.go:250:   technical    9/9  100.0%
+    layer7_test.go:251:   plain-to-technical gap: 22.2 points
+    layer7_test.go:252: clean exit (engineering metric — did the loop know it was done):
+    layer7_test.go:253:   plain        0/9    0.0%
+    layer7_test.go:254:   interface    0/9    0.0%
+    layer7_test.go:255:   technical    0/9    0.0%
+    layer7_test.go:256: stopped on a repeated command (exit 0, but the model never said it was done):
+    layer7_test.go:257:   plain 9  interface 9  technical 9
+--- PASS: TestLayer7UtteranceTiers (110.46s)
+PASS
