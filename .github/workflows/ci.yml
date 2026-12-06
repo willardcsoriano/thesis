@@ -2,6 +2,9 @@ name: ci
 on:
   push:
   pull_request:
+# Both jobs only read the checkout.
+permissions:
+  contents: read
 jobs:
   prototype:
     runs-on: ubuntu-24.04
