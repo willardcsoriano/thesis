@@ -529,19 +529,19 @@ shell, session manager, and application launcher remain available to the user, a
 the user’s request by translating it into shell commands run through the standard command-
 
 line toolchain. The Linux kernel, the core system utilities, and the existing ecosystem of
-Linux applications are not modified. In GUI mode the chat is the desktop: it is the first
-thing the user sees at login, it opens applications, files, and folders on request, and it sits
+Linux applications are not modified. The platform work also covers making the chat the
+desktop in GUI mode, the first thing the user sees at login, which opens applications, files,
 
-beside the applications it opens, one Alt+Tab away, as an ordinary window rather than one
-that takes over the screen. SynapseOS is delivered as a bootable Debian 13 image, built
+and folders on request and sits beside what it opens, one Alt+Tab away; and delivering
+SynapseOS as a bootable Debian 13 image, built and run without a network connection
 
-and run without a network connection and carrying the language models it chooses among
-by the machine’s memory and cores. The validation study, bounded by the duration of the
+and carrying the language models it chooses among by the machine’s memory and cores.
+The validation study, bounded by the duration of the thesis project, recruits participants
 
-thesis project, recruits participants from novice computer users to power users for cross-
-application desktop workflows that include shell operations, file management, and tasks
+from novice computer users to power users for cross-application desktop workflows that
+include shell operations, file management, and tasks representable in the OSWorld
 
-representable in the OSWorld benchmark task suite [50].
+benchmark task suite [50].
          The following limitations are acknowledged, those of the analysis first.
          First, what the analysis cannot determine, such as code run by an interpreter,
 

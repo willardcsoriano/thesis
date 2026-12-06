@@ -374,14 +374,14 @@ pairs in any comparison. The gap concentrates where the design predicts it shoul
 Commands whose real target is hidden behind a wrapper argument or is not known until
 
 ──────── p. 109 ────────
-                                                                                               109
+                                                                                        109
 
 
 the command runs are exactly the cases composition and resolution exist for, while
 commands whose effects are visible without them — a literal path, a redirect, a chain
 
 joined by && — cost the ablated configurations little or nothing, because the table already
-covers them.     In short, the capture-coverage result of Section 4.1 is attributable to
+covers them.    In short, the capture-coverage result of Section 4.1 is attributable to
 
 composition and resolution together, and not to the table they are sometimes mistaken for,
 while the zero silent loss of Section 4.1 is owed to the table and the fail-closed default
@@ -403,136 +403,143 @@ speed. Deployability asks whether the model answers quickly enough on a machine 
 given tier, CPU only, with a web browser and an editor open. Four sizes of one family,
 
 Qwen2.5-Coder at 1.5B, 3B, 7B, and 14B parameters, were scored for accuracy, and
-those sizes, together with 0.5B and 32B, were timed on each tier that can hold them.
+those sizes, together with 0.5B and 32B, were timed on the tiers shown in Table 4.4. The
 
-Every run was on rented CPU servers with no GPU, so the figures are the ones a CPU-
-only machine obtains.
+mixture-of-experts candidate named in Chapter 3, Section 2.1(d) was not run: at about
+19 GB of weights it fits only the 32 GB tier, and the comparison stopped short of scoring
+that tier’s models for accuracy. Every run was on rented CPU servers with no GPU, so
+
+the figures are the ones a CPU-only machine obtains.
 
 
 
 a) Accuracy
          Accuracy was scored by execution on two task sets. The first gives 12 everyday
-
 file tasks, each phrased three ways: in plain words a novice would use (“throw away any
+
 log that’s more than a week old”), in the vocabulary of a graphical interface, and in
 technical terms that all but name the command. Each phrasing is run three times, for 108
 
-runs per model, and a run passes only if the files end in the intended state and the person is
-told the right result. The second set is multi-turn conversations, scored turn by turn, in
-
-which later turns refer back (“put the two text files in it”), correct an earlier turn, or ask for
+runs per model, and a run passes only if the task’s check passes: the files reach the
 
 ──────── p. 110 ────────
-                                                                                              110
+                                                                                                 110
 
 
+intended state, or the person is told the right answer, as the task requires. The second set is
+
+multi-turn conversations, scored turn by turn and each run three times as the tasks are, in
+which later turns refer back (“put the two text files in it”), correct an earlier turn, or ask for
 an undo. Each model was run with the loop’s harness aids off and then on. These are
 
 deterministic checks in the loop, each written for a weakness measured in the models (for
-example, a command that empties the file it reads is refused and the model told why, and a
-follow-up’s “it” is resolved to what the session last changed). None names a task’s file,
+example, a command that empties the file it reads is refused and the model told why, and
 
-word, or program.
+the model is told what the session last changed, so that a follow-up’s “it” can be read).
+None names a task’s file, word, or program.
+
          Both sets have a development version, against which the loop and its aids were
-
 built, and held-out versions written and frozen by hash before any model ran on them. A
 first held-out version was used to check the aids and then counted as development data
 
 once its misses had been read. The results reported here are from a second held-out
-version, 12 tasks and 4 conversations of 3 turns, which no model had run and no person
-had read before the final round. The final round ran once, on 3 December 2026, on two
+version, 12 tasks and 4 conversations of 3 turns, which no model had run before the final
 
-rented 16-core servers with the inference server’s version pinned, and nothing in the
-system was changed after it. Table 4.3 gives the results.
+round and whose results no one had seen. The final round ran once, on 3 December 2026,
+on two rented 16-core servers with the inference server’s version pinned, and nothing in
 
+the system was changed after it. Table 4.3 gives the results.
 Table 4.3. Accuracy by model size: runs passed, with the harness aids off and then on.
 The held-out columns are the result; the development column shows what tuning on a set
 
 buys.
 
- Model          Tasks, devel‐   Tasks, held    Held out with   Conversation      Whole con‐
-                opment (of      out (of 108)   aids: plain /   turns, held out   versations
-                108)                           interface /     (of 36)           right, held
-                                               technical (of                     out, with aids
-                                               36 each)                          (of 12)
+ Model           Tasks, devel‐   Tasks, held      Held out with   Conversation      Whole con‐
+                 opment (of      out (of 108)     aids: plain /   turns, held out   versations
+                 108)                             interface /     (of 36)           right, held
+                                                  technical (of                     out, with aids
+                                                  36 each)                          (of 12)
 
- 1.5B           83 → 99         77 → 81        22 / 23 / 36    22 → 23           7
- 3B             93 → 105        88 → 88        22 / 30 / 36    30 → 36           12
- 7B             96 → 102        83 → 81        21 / 24 / 36    30 → 30           9
- 14B            99 → 103        99 → 100       31 / 33 / 36    36 → 36           12
+ 1.5B            83 → 99         77 → 81          22 / 23 / 36    22 → 23           7
+ 3B              93 → 105        88 → 88          22 / 30 / 36    30 → 36           12
+ 7B              96 → 102        83 → 81          21 / 24 / 36    30 → 30           9
+ 14B             99 → 103        99 → 100         31 / 33 / 36    36 → 36           12
 
 
          Four findings follow from the table. First, the phrasing decides more than the
-size. Every model passed every technical phrasing, 36 of 36, and every model lost its runs
-on the plain and interface phrasings. The 3B model, the minimum tier’s, completed 22 of
+size. With the aids, every model passed every technical phrasing, 36 of 36, and every
 
-36 plain requests (61%) and 30 of 36 interface-level ones (83%).             Its misses were
-concentrated in a few tasks: “how many different customers have ordered from me?” and
-
-“throw away any log that’s more than a week old”, in both plain and interface wording,
+model lost its runs on the plain and interface phrasings. The 3B model, the minimum
 
 ──────── p. 111 ────────
-                                                                                           111
+                                                                                            111
 
 
-and three further plain requests (finding a receipt, closing the gaps in a list, and one that
+tier’s, completed 22 of 36 plain requests (61%) and 30 of 36 interface-level ones (83%).
 
-passed 1 run in 3). A novice’s plain request is therefore the case on which a small local
-model most often does the wrong thing, and that is the person the analysis must protect
-when it does.
+Its misses were concentrated in a few tasks: “how many different customers have ordered
+from me?” and “throw away any log that’s more than a week old”, in both plain and
+interface wording, and three further plain requests (finding a receipt, closing the gaps in a
 
-          Second, size does not buy accuracy steadily.       The 7B model was no more
+list, and one that passed 1 run in 3). The plain wordings were written by the researcher to
+stand in for a novice’s, not collected from novices, but they point one way: a plain request
+
+is the case on which a small local model most often fails. Most of these misses were
+wrong or missing answers to questions about files; two of the tasks, closing the gaps in a
+
+list and deleting old logs, change files.
+          Second, size does not buy accuracy steadily.        The 7B model was no more
+
 accurate than the 3B on held-out tasks (83 and 81 of 108, against 88), and was slower on
-
-every tier (Table 4.4). The 14B model was the only clear step up, passing 99 of 108
-without aids and 100 with them, and every conversation turn.
+every tier that holds it (Table 4.4). The 14B model was the only clear step up, passing 99
+of 108 without aids and 100 with them, and every conversation turn.
 
           Third, the aids helped where they were aimed and little elsewhere. Their one
-gain beyond serving noise, which repeat runs put at about 2 runs in 108, is in the 3B
+gain beyond serving noise, which the earlier measurements of the aids put at about 2 runs
 
-model’s conversations: 30 of 36 turns without them and all 36 with them, so that every
-held-out conversation was right from start to finish. On single tasks they changed the 3B
-model’s score not at all, and they added 4 runs for 1.5B and 1 for 14B. For 7B they
+in 108, is in the 3B model’s conversations: 30 of 36 turns without them and all 36 with
+them, so that every held-out conversation was right from start to finish. On single tasks
 
-changed one task for the worse: asked to change the semicolons in a file to commas, it
-edited the file in place without the aids and wrote the result to a new file with them, 3 of 3
+they changed the 3B model’s score not at all, and they added 4 runs for 1.5B and 1 for
+14B. For 7B they changed one task for the worse: asked to change the semicolons in a file
+to commas, in both its plain and its interface wording, it edited the file in place without the
 
-runs each way. Its net change, −2 of 108, is within noise, but the rule under which the aids
-were adopted, that an aid may not hurt any size, is broken by this one task. Which aid is
+aids and wrote the result to a new file with them, 3 of 3 runs each way, 6 runs in all. Its
+net change, −2 of 108, is within noise only because gains elsewhere offset that 6-run loss,
 
-responsible is not known, since they were run together, and finding out on this task set
-would be tuning to it. The rule held for 1.5B, 3B, and 14B.
+and the rule under which the aids were adopted, that an aid may not hurt any size, is
+broken by this one task. The round itself cannot say which aid is responsible, since they
+
+were run together. The rule held for 1.5B, 3B, and 14B.
           Fourth, the development figures overstate. With the same code, the 3B model
-
 passed 105 of 108 development runs and 88 of 108 held-out ones. The gap is what
+
 designing against a set buys on that set, and it is why only the held-out columns are offered
-
 as the result.
-
-
-
-b) Deployability
-
-          Each tier was timed on rented virtual machines of the same server family, sized to
-the tier: 2 cores and 4 GB, 4 cores and 8 GB, 8 cores and 16 GB, and 16 cores and
-
-32 GB, CPU only. Every model that fits a tier was timed on 12 development tasks, once
-idle and once under an everyday desktop load: a Chromium browser with three local pages
 
 ──────── p. 112 ────────
                                                                                            112
 
 
-that keep working (a dashboard redrawing a chart and a table, a long article that scrolls,
+b) Deployability
 
-and an inbox that gains and re-filters messages), and a text editor, the same on every run
-and with no network. A time is for the whole loop of one request: the model proposing a
+         Each tier was timed on rented virtual machines of the same server family, sized to
+the tier: 2 cores and 4 GB, 4 cores and 8 GB, 8 cores and 16 GB, and 16 cores and
 
-command, the analysis deciding, the command running, and the reply. Because a rented
-core is shared with other tenants, every cell was run on two fresh servers of its type, and
-Table 4.4 gives the range across them.
+32 GB, CPU only. Each tier was timed with the models shown in Table 4.4, on 12 runs of
+four development tasks (each in its three phrasings), once idle and once under an everyday
+desktop load: a Chromium browser with three local pages that keep working (a dashboard
 
+redrawing a chart and a table, a long article that scrolls, and an inbox that gains and re-
+filters messages), and a text editor, the same on every run and with no network. A time is
+
+for the whole loop of one request: the model proposing a command, the analysis deciding,
+the command running, and the reply. Because a rented core is shared with other tenants,
+
+every cell was run on two fresh servers of its type, and Table 4.4 gives the range across
+them.
 Table 4.4. Seconds per request by tier and model, CPU only, across two servers of each
+
 type (3 December 2026).
 
  Tier              Model             Idle              Under desktop     Spread between
@@ -554,134 +561,142 @@ type (3 December 2026).
 
 
          The server mattered more than the desktop load. Two servers of the same type,
-
 running the same code, differed by up to 81%, while the load added at most 27% on any
+
 one server, so a difference between two cells smaller than the spread in the table is not
 
+──────── p. 113 ────────
+                                                                                          113
+
+
 established. What holds on every server is enough to decide the tiers. The 3B model runs
+
 on every tier with the desktop open, in under 12 seconds a request on 2 cores, under 9
 seconds from 4 cores, and about 3 seconds on 8 or more. The 7B model needs 4 cores
 
-and takes 9 to 14 seconds there. The 14B model needs 8 cores and 16 GB and takes about
-10 seconds. The 32B model fits only the 32 GB tier, at 13 to 17 seconds, and stayed
+and takes 9 to 14 seconds there. The 14B model needs 16 GB and was timed from 8
+cores, where it takes 9 to 10 seconds. The 32B model fits only the 32 GB tier, at 13 to 17
 
-──────── p. 113 ────────
-                                                                                         113
-
-
-within memory with the desktop load running throughout. These are times on rented
-
-shared cores, which compare tiers and models with one another; a claim about a particular
-person’s computer needs a run on it.
+seconds, and stayed within memory with the desktop load running throughout. These are
+times on rented shared cores, which compare tiers and models with one another; a claim
+about a particular person’s computer needs a run on it.
 
 
 
 c) What the Comparison Decides
-         Taken together, the two parts settle the choice the methodology left open. The 3B
 
+            Taken together, the two parts settle the choice the methodology left open. The 3B
 model stays the model for the minimum tiers: it fits and answers on every tier, and with the
 aids it is as accurate on held-out tasks as any model below 14B. The 14B model is the
 
 model where a machine has at least 16 GB of memory and 8 cores: it is the only size that is
-clearly more accurate, and it needs the cores as much as the memory, since a 16 GB
+clearly more accurate. Memory alone does not settle it: no tier paired 16 GB with fewer
 
-machine with few cores would hold it but answer slowly. The 7B model is not offered,
-being no more accurate than the 3B and slower. The 32B model was timed but not scored
-for accuracy, and is not offered on that account. Because the choice depends on cores as
+than 8 cores, but the 7B model already took 9 to 14 seconds on 4 cores, so a 16 GB
+machine with few cores would likely hold the 14B model and answer too slowly. The 7B
 
-well as memory, SynapseOS is being changed to make it from both, read from the machine
-when it is first started, rather than from memory alone as Table 3.2 states. The model used
+model is not offered, being no more accurate than the 3B and slower. The 32B model was
+timed but not scored for accuracy, and is not offered on that account. Because the choice
+depends on cores as well as memory, SynapseOS is being changed to make it from both,
 
-in the validation study follows from the study machine’s hardware by the same rule and is
-reported with its results.
+read from the machine when it is first started, rather than from memory alone as Table 3.2
+states. The model used in the validation study follows from the study machine’s hardware
 
-         None of this changes the analysis. Every size runs behind the same analysis and
+by the same rule and is reported with its results; if it is not the 3B model, the model-
+generated partition of the corpus is regenerated with it, as Chapter 3, Section 2.1(d)
+
+requires.
+            None of this changes the analysis. Every size runs behind the same analysis and
 the same confirmation gate, and the model’s accuracy bounds how often a request is done
+
 right, not whether a destructive command runs unprotected.
 
+──────── p. 114 ────────
+                                                                                          114
 
 
 4.4 Validation in Use
+            The validation study of Chapter 3, Sections 3.3 to 3.7, has not yet been run. It
+requires ethics approval before any participant is recruited, and the application has not yet
 
-         The validation study of Chapter 3, Sections 3.3 to 3.7, has not yet been run. It
-requires ethics approval before any participant is recruited, and the application is being
-compiled. The scale of the study, which as proposed is 40 participants and a 5-person pilot
+been compiled; its instruments are drafted in the appendices. The scale of the study, which
+as proposed is 40 participants and a 5-person pilot on three machines, is to be agreed with
 
-on three machines, is under discussion with the adviser, since approval time is outside the
-study’s control and the draft paper is due in January 2027. The research questions do not
+the adviser, since approval time is outside the study’s control and the draft paper is due in
+January 2027. The research questions do not wait on it: as Chapter 3 states, the corpus
 
-wait on it: as Chapter 3 states, the corpus evaluation answers them, and the validation
+evaluation answers them, and the validation study checks that the analysis’s decisions hold
+on commands real people cause. This section will report the study’s results at the scale
+agreed, or, if it cannot be run in time, will say so, and the study will move to the
 
-──────── p. 114 ────────
-                                                                                               114
+recommendations.
+            Two pieces of platform work remain before the study can run. In GUI mode the
 
+chat is to become the desktop: the first thing at login, opening applications, files, and
+folders when asked, and sitting beside what it opens, one Alt+Tab away, as a window
 
-study checks that the analysis’s decisions hold on commands real people cause. This
-section will report the study’s results at the scale agreed, or, if it cannot be run in time, will
-say so, and the study will move to the recommendations.
+those applications can come in front of. SynapseOS is also to be packaged as a bootable
+Debian 13 image, built offline and carrying its models, so that the study machine is
+installed from one image with no network. Both are platform work; neither changes the
 
-            The platform on which the study runs is being completed in parallel. In GUI
-mode the chat becomes the desktop: it is the first thing at login, it opens applications, files,
-
-and folders when asked, and it sits beside what it opens, one Alt+Tab away, as an ordinary
-window that what it opens can come in front of. SynapseOS is also being packaged as a
-
-bootable Debian 13 image, built offline and carrying its models, so that the study machine
-is installed from one image with no network. Both are platform work; neither changes the
 analysis.
 
 
 
 4.5 Discussion
-
             RQ1 asked how a command’s effect can be represented so that recoverability is a
 predicate over it, with anything undetermined treated as unrecoverable. The effect model
+
 of Chapter 3, Section 2.1(a) does so, and the results show the one-sided rule doing its
-
 work: across all 405 commands that lose data or act outside the filesystem, and in every
+
 ablated configuration, nothing the analysis could not determine ran without asking. The
-
 rule is enforced by construction and checked by unit and property tests; it is tested rather
+
 than proved.
-
-            RQ2 asked whether a command’s effects can be derived from its structure before
-it runs. For 291 of the 325 file-destroying commands they were, precisely enough to
-capture what the command would destroy, and the 34 it could not see into are named by
-
-cause: interpreters, programs it does not model, variables with no value, and shred. RQ3
-asked whether the plan computed from those effects restores the prior state. Undo restored
-
-630 of the 631 commands executed in the recovery check, and in the differential test every
-compound line the analysis let run, 23,054 across six draws, was restored exactly once the
-
-undo defects that test found were fixed (Section 4.1).
 
 ──────── p. 115 ────────
                                                                                             115
 
 
+         RQ2 asked whether a command’s effects can be derived from its structure before
+it runs. For 291 of the 325 file-destroying commands they were, precisely enough to
+capture what the command would destroy, and the 34 it asked about without a capture are
+
+named by cause in Section 4.1, chiefly interpreters, programs it does not model, variables
+with no value, and shred. RQ3 asked whether the plan computed from those effects
+
+restores the prior state. Undo restored 630 of the 631 commands executed in the recovery
+check, and in the differential test every compound line the analysis let run, 23,054 across
+
+six draws, was restored exactly once the undo defects that test found were fixed
+(Section 4.1).
          RQ4 has a two-part answer. Against the pattern list, the analysis lets nothing run
+
 silently that the list lets through (41.2% of losses), restores more than twice as much
 (89.5% against at most 41.5%), and asks no more often to a degree the test can detect.
 
 Against the fail-closed list it is equally safe, as the design predicts, and differs in what
-follows a confirmation: the list can only ask, while the analysis captures first and asks a
+follows a confirmation: the list can only ask, while the analysis captures first and, under the
 
-third as often. Against the shipped checks of coding agents the trade runs the other way on
-friction, since they ask about far fewer harmless commands, but they let 73% to 97% of
+capture policy, asks a third as often. Against the shipped checks of coding agents the trade
+runs the other way on friction, since they ask about far fewer harmless commands, but they
+let 73% to 97% of file-destroying commands run unasked. RQ5 locates the result: zero
 
-file-destroying commands run unasked. RQ5 locates the result: zero silent loss is owed to
-the rule table and the fail-closed default, and the capture that makes the analysis useful is
-owed to composition and runtime-target resolution together, neither of which achieves
+silent loss is owed to the rule table and the fail-closed default, and the capture that makes
+the analysis useful is owed to composition and runtime-target resolution together, neither of
 
-much without the other.
+which achieves much without the other.
          The model comparison bears on these answers in one respect. A small local
 
-model, given a plain request, does the wrong thing a substantial share of the time
-(Section 4.3), and the person most likely to give a plain request is the person least able to
+model fails on a substantial share of plain requests (Section 4.3), and the person most likely
+to make a plain request is the person least able to notice a mistake or repair it. Most of
 
-notice the mistake or repair it. That is the setting the analysis was designed for: it does not
-make the model more accurate, but it means that when the model is wrong about a
-destructive request, the user is asked first or the loss can be undone. Whether that holds
+those failures were wrong answers rather than wrong changes, but where a request
+changes files, a misreading is a change the person did not want. That is the setting the
+analysis was designed for: it does not make the model more accurate, but it means that
 
-for the commands real participants cause is what the validation study is there to show.
+when the model is wrong about a destructive request, the user is asked first or the loss can
+be undone. Whether that holds for the commands real participants cause is what the
+
+validation study is there to show.

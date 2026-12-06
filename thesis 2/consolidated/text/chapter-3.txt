@@ -225,7 +225,7 @@ hardware SynapseOS is built to run on, how its language model is sized to the ma
 and the larger machines used to develop and test it. It then fixes the machines on which
 
 ──────── p. 52 ────────
-                                                                                           52
+                                                                                          52
 
 
 the study itself runs. The user study is conducted across three dedicated machines — one
@@ -245,24 +245,24 @@ Table 3.1. Study evaluation machines
 
   Machine          Role             OS               Notes
 
-  SynapseOS        Condition        SynapseOS        GUI mode; fullscreen conversa‐
-  evaluation       A — all                           tional interface running within an
+  SynapseOS        Condition A      SynapseOS        GUI mode; fullscreen conversa‐
+  evaluation       — all                             tional interface running within an
   machine          participants                      XFCE (X11 session) desktop en‐
                                                      vironment; based on Debian 13
                                                      (Trixie); Ollama running locally
-                                                     the language model for the
-                                                     machine’s memory tier (Table
-                                                     3.2), the tier being fixed before
-                                                     the pilot study from the model
-                                                     comparison of Section 2.1(d); a
-                                                     participant-accessible fallback re‐
-                                                     turns to the underlying XFCE
-                                                     session if needed, logged and ex‐
-                                                     cluded from the primary analysis
+                                                     the language model chosen for
+                                                     the machine’s memory and cores
+                                                     by the model comparison of
+                                                     Section 2.1(d) (Chapter 4,
+                                                     Section 4.3); a participant-acces‐
+                                                     sible fallback returns to the un‐
+                                                     derlying XFCE session if
+                                                     needed, logged and excluded
+                                                     from the primary analysis
                                                      (Section 3.7)
 
-  Windows /        Condition        Windows 11       Standard consumer x86-64 hard‐
-  Linux dual-      B—               or Ubuntu        ware; Windows 11 and Ubuntu
+  Windows /        Condition B      Windows 11       Standard consumer x86-64 hard‐
+  Linux dual-      —                or Ubuntu        ware; Windows 11 and Ubuntu
   boot base‐       Windows-         24.04 LTS        installed on separate partitions;
   line machine     or Linux-        (GNOME),         standard user account per OS; no
                    primary          selected at      custom software. Facilitator
@@ -270,10 +270,9 @@ Table 3.1. Study evaluation machines
                                                      participant’s assignment before
                                                      the session begins.
 
-  macOS            Condition        macOS (cur‐      Apple Silicon hardware; standard
-  baseline         B—               rent release)    user account
-  machine          macOS-pri‐
-                   mary
+  macOS            Condition B      macOS (cur‐      Apple Silicon hardware; standard
+  baseline         — macOS-         rent release)    user account
+  machine          primary
                    participants
 
 
@@ -331,20 +330,18 @@ Linux system based on Debian 13 (Trixie).
 
 SynapseOS is built to run on the smallest machines a person is likely to own, but it is
 
-developed and tested on larger ones: a server with enough memory to run every model tier
-side by side, each in its own virtual machine sized as Table 3.2 describes and loaded with a
-
-web browser and everyday applications, so that tiers are compared under the load a person
+developed and tested on larger ones: rented CPU-only servers, one for each tier and sized
+as Table 3.2 describes, loaded with a web browser and everyday applications so that tiers
 
 ──────── p. 54 ────────
                                                                                           54
 
 
-would actually put on them; and disposable, snapshotted machines on which destructive
+are compared under the load a person would actually put on them; and disposable,
 
-commands can be run for real and the system restored. Nothing about this environment is
+snapshotted machines on which destructive commands can be run for real and the system
 
-a requirement for running SynapseOS.
+restored. Nothing about this environment is a requirement for running SynapseOS.
 
          SynapseOS offers three interface modes, all of them deliverables of this study.
 
@@ -1672,32 +1669,32 @@ study execution; no smaller alternative offered comparable shell-generation evid
 
 within the same CPU-only hardware budget [19]. Which larger model serves each larger
 
-tier is decided before the pilot study by a comparison on the development machine
+tier is decided before the pilot study by a comparison on rented CPU-only servers sized to
 
-described in the System Environment Specifications, scoring candidates on the same
+each tier, scoring candidates on the same natural-language requests by execution and
 
-natural-language requests by execution and timing them under everyday desktop load.
+timing them under everyday desktop load. Candidates include larger members of the same
 
-Candidates include larger members of the same family and mixture-of-experts models,
+family and mixture-of-experts models, whose memory footprint is set by their total
 
-whose memory footprint is set by their total parameters but which are expected to run on a
-CPU closer to the speed of their active parameters, a claim the comparison measures rather
+parameters but which are expected to run on a CPU closer to the speed of their active
+parameters, a claim for the comparison to measure rather than assume; such models fit only
 
-than assumes; such models fit only the larger tiers. The study machine’s tier, and with it
+the larger tiers. The study machine’s tier, and with it the model participants use, is fixed
 
-the model participants use, is fixed from that comparison. Chapter 4, Section 4.3 reports
+from that comparison. Chapter 4, Section 4.3 reports the comparison. If that model is not
 
-the comparison. If that model is not the minimum tier’s, the model-generated partition of
+the minimum tier’s, the model-generated partition of the corpus (Section 1.2(a)) is
 
-the corpus (Section 1.2(a)) is regenerated with it, so that the partition remains a sample of
+regenerated with it, so that the partition remains a sample of what participants’ model
 
-what participants’ model writes.
+writes.
 
 
 
 e) Execution Pipeline
 
-         The execution pipeline is where the analysis takes effect on the user’s system.
+          The execution pipeline is where the analysis takes effect on the user’s system.
 
 Once the intent parser produces a shell command, SynapseOS passes it through a
 
