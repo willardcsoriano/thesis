@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2317 # the checks and predicates are called through check and wait_for
+# shellcheck disable=SC2317,SC2329 # the checks and predicates are called through check and wait_for
 # The automated login test of the SynapseOS GUI session (issue #180), on a
 # rented Debian 13 box: it sets the box up to log in to the session by itself
 # (setup.sh), then checks what a person at the screen would see, from the real
