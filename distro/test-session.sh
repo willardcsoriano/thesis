@@ -11,6 +11,8 @@
 set -u
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 session_script=$here/synapseos-session
+# What xfce4-session would put in the environment of its session.
+test_sm=local/test:@/tmp/.ICE-unix/1,unix/test:/tmp/.ICE-unix/1
 fails=0
 
 work=$(mktemp -d)
@@ -33,7 +35,7 @@ exit "\$(cat "$d/logout")"
 EOF
   cat > "$d/bin/xfce4-terminal" <<EOF
 #!/usr/bin/env bash
-echo "\$\$ terminal \$PWD \$*" >> "$d/launches"; echo \$\$ >> "$d/pids"
+echo "\$\$ terminal \$PWD SM=\${SESSION_MANAGER-unset} \$*" >> "$d/launches"; echo \$\$ >> "$d/pids"
 case " \$* " in *" --class=SynapseOS-fallback "*) exec sleep 1000;; esac
 n=\$(grep -c ' terminal .*--class=SynapseOS ' "$d/launches")
 life=\$(sed -n "\${n}p" "$d/lives")
@@ -48,7 +50,7 @@ EOF
 # PATH pointing at the case's directory, and records its PID.
 start() {
   local d=$work/$1
-  (cd / && HOME=$d/home PATH=$d/bin:$PATH exec bash "$session_script") 2> "$d/stderr" &
+  (cd / && HOME=$d/home PATH=$d/bin:$PATH SESSION_MANAGER=$test_sm exec bash "$session_script") 2> "$d/stderr" &
   echo $! > "$d/script.pid"
 }
 
@@ -64,6 +66,11 @@ fallbacks_exactly() { [ "$(fallbacks "$1")" -eq "$2" ]; }
 alive() { kill -0 "$1" 2>/dev/null; }
 ended() { ! alive "$(cat "$work/$1/script.pid")"; }
 nothing_left() { [ -z "$(still_running "$1")" ]; }
+# no_script_left succeeds when no process runs the session script, the keeper
+# subshell included (its command line is the script's). ps and a fixed-string
+# match, not pgrep, whose pattern is a regular expression and the path is not.
+# shellcheck disable=SC2009
+no_script_left() { ! ps -eo args= | grep -qxF "bash $session_script"; }
 
 # wait_for SECONDS COMMAND... polls COMMAND every 0.1 s until it succeeds.
 wait_for() {
@@ -99,17 +106,20 @@ start open
 wait_for 5 chats_at_least open 1
 line=$(grep ' terminal ' "$work/open/launches" | head -1)
 check "chat starts with its own process, maximized, borderless, class SynapseOS" \
-  grep -q -- '--disable-server --maximize --hide-borders --title=SynapseOS --class=SynapseOS -x /usr/bin/synapse tui$' <<< "$line"
+  grep -q -- "--disable-server --maximize --hide-borders --title=SynapseOS --class=SynapseOS -x env SESSION_MANAGER=$test_sm /usr/bin/synapse tui\$" <<< "$line"
 check "chat starts in the home folder" grep -q " terminal $work/open/home " <<< "$line"
+check "the chat's terminal is kept out of session management" grep -q " SM=unset " <<< "$line"
 check "xfce4-session is started" grep -q ' session ' "$work/open/launches"
 
 # --- Logging out (xfce4-session exiting) ends the script with its status and
-# leaves nothing behind: the chat is closed and the keeper is gone.
+# leaves nothing behind: the chat is closed, and no copy of the script (the
+# keeper is a subshell of it) is still running.
 echo 0 > "$work/open/logout"
 finish open; status=$?
 check "the script ends when the session ends, with its status" test "$status" -eq 0
 wait_for 3 nothing_left open
 check "no chat or session process is left after logout" nothing_left open
+check "no keeper is left after logout" no_script_left
 
 setup status; echo 1000 > "$work/status/lives"; start status
 wait_for 5 chats_at_least status 1
@@ -157,6 +167,7 @@ wait_for 5 ended term
 check "TERM ends the script" ended term
 wait_for 3 nothing_left term
 check "TERM leaves no session or chat running" nothing_left term
+check "TERM leaves no keeper running" no_script_left
 
 if [ $fails -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "all passed"
