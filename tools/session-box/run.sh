@@ -201,7 +201,7 @@ chat_one() { local -a w; mapfile -t w < <(chat_windows); [ ${#w[@]} -eq 1 ] && e
 has_chat() { chat_windows | grep -q .; }
 # A window being destroyed can still be listed after its _NET_WM_PID is gone;
 # its key would look new, so windows without a PID are skipped.
-chat_keys() { local w; for w in $(chat_windows); do [ -n "$(wpid "$w")" ] && wkey "$w"; done; true; }
+chat_keys() { local w p; for w in $(chat_windows); do p=$(wpid "$w"); [ -n "$p" ] && echo "$w:$p"; done; true; }
 new_chat_other_than() { chat_keys | grep -qvxF "$1"; } # KEY
 tui_pid_of() { # WINDOW: the synapse tui process under the window's terminal
   local tp p
@@ -314,7 +314,7 @@ check_a() {
   [ ${#problems[@]} -eq 0 ] || { detail="${problems[*]}; $detail"; return 1; }
 }
 
-# b. Exactly one chat window, maximized or fullscreen, and active.
+# b. Exactly one chat window, maximized (not fullscreen), and active.
 check_chat_window() { # TIMEOUT
   if ! wait_for "$1" session_env; then detail="no session answered within $1 s"; return 1; fi
   if ! wait_for "$1" has_chat; then detail="no SynapseOS window within $1 s; windows: $(describe_windows)"; return 1; fi
@@ -327,7 +327,7 @@ check_chat_window() { # TIMEOUT
   act=$(active)
   # Maximized, as the session asks; fullscreen would put the chat in a layer
   # above the apps it opens.
-  if ! [[ $st == *_NET_WM_STATE_MAXIMIZED_VERT* && $st == *_NET_WM_STATE_MAXIMIZED_HORZ* ]]; then ok=0; fi
+  if ! [[ $st == *_NET_WM_STATE_MAXIMIZED_VERT* && $st == *_NET_WM_STATE_MAXIMIZED_HORZ* ]] || [[ $st == *_NET_WM_STATE_FULLSCREEN* ]]; then ok=0; fi
   [ "$act" = "$w" ] || ok=0
   detail="chat $w (tui pid $(tui_pid_of "$w" || echo none)); _NET_WM_STATE: ${st:-none}; active: $act ($(wclass "$act" 2>/dev/null))"
   [ "$ok" = 1 ]
@@ -632,17 +632,21 @@ check_g() {
   [ ${#problems[@]} -eq 0 ] || { detail="${problems[*]}; $detail"; return 1; }
 }
 
-# i. Logging out leaves nothing of the session behind: no process started in
-# its logind session (#180: a logout leaves nothing running). Only the old
-# session's processes are looked at, so a quick automatic re-login's new chat
+# i. Logging out leaves nothing of the session behind (#180): no process of
+# its logind session survives but the session helpers in session_helpers,
+# which D-Bus and XFCE leave on their own. Only the old session's processes
+# are looked at, so a quick automatic re-login's new chat
 # is not counted. "fast" logs out without saving; "save" first turns on
 # xfce4-session's SaveOnExit, so the session is saved on the way out.
 old_sess_pid=""
 save_stamp=$out/logout-save.stamp
+# Processes D-Bus and XFCE start for a session that may outlive it by design,
+# by /proc/PID/comm, which the kernel cuts at 15 characters.
+session_helpers="dbus-daemon at-spi-bus-laun at-spi2-registr xfconfd gvfsd gvfsd-fuse gvfsd-metadata gvfs-udisks2-vo" 
 check_i() { # fast | save
   session_env || { detail="no session to log out of"; return 1; }
   old_sess_pid=$sess_pid
-  local old_id=$sess_id p cmd named=() others=() note=""
+  local old_id=$sess_id p cmd named=() others=() helpers=() note=""
   [ -n "$old_id" ] || { detail="xfce4-session $sess_pid has no XDG_SESSION_ID, so its processes cannot be told apart"; return 1; }
   if [ "$1" = save ]; then
     # The property xfce4-session 4.20 reads (its binary names /general/SaveOnExit,
@@ -663,14 +667,17 @@ check_i() { # fast | save
     cmd=$(proc_cmd "$p") || continue
     if [[ $cmd =~ synapseos-session|--class=SynapseOS|(^|/)synapse\ tui ]]; then
       named+=("$p:$cmd")
+    elif [[ " $session_helpers " == *" $(proc_comm "$p") "* ]]; then
+      helpers+=("$p:$(proc_comm "$p")")
     else
       others+=("$p:$(proc_comm "$p")")
     fi
   done
-  # Only SynapseOS's own processes fail the check: XFCE's and D-Bus's own
-  # helpers that outlive a session are reported, not judged.
-  detail="${note}logind session $old_id ended; SynapseOS processes left: ${named[*]:-none}; other processes left: ${others[*]:-none}"
-  [ ${#named[@]} -eq 0 ]
+  # Anything else left fails the check, an app the chat opened included; a
+  # helper not yet in session_helpers fails it too, and is added once its
+  # survival is shown to be D-Bus's or XFCE's doing, not SynapseOS's.
+  detail="${note}logind session $old_id ended; SynapseOS processes left: ${named[*]:-none}; other processes left: ${others[*]:-none}; session helpers left (allowed): ${helpers[*]:-none}"
+  [ ${#named[@]} -eq 0 ] && [ ${#others[@]} -eq 0 ]
 }
 
 # i, then: the next login brings the chat back. lightdm may show the greeter
