@@ -394,7 +394,7 @@ Each of the four gaps needed a different mechanism, matched to what actually cha
 
 ### D27 — SynapseOS is an agentic layer *over* the existing desktop session, not a replacement for it
 
-**Status:** Decided 2026-09-12 (Session 31). Supersedes the framing carried by D19/D20 and by Chapter 1's scope, which described SynapseOS as replacing the desktop shell, session manager, and application launcher.
+**Status:** Decided 2026-09-12 (Session 31). Supersedes the framing carried by D19/D20 and by Chapter 1's scope, which described SynapseOS as replacing the desktop shell, session manager, and application launcher. **Revised 2026-12-06 (#180, #182):** the TUI is kept open *maximized*, not fullscreen, and reopened when closed. A fullscreen window sits in a layer above the apps the chat opens, and the chat now opens apps and sits beside them under Alt+Tab. The layering argument below is unchanged.
 
 The product is an agent the user can direct in natural language, running on top of an ordinary XFCE desktop that stays exactly where it is. The user still has their windows, their file manager, their browser. SynapseOS is the layer they talk to when they want the machine to *do* something — the same shape as an agentic coding assistant, generalised from a code repository to the whole machine.
 
