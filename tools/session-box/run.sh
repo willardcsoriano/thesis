@@ -642,7 +642,7 @@ old_sess_pid=""
 save_stamp=$out/logout-save.stamp
 # Processes D-Bus and XFCE start for a session that may outlive it by design,
 # by /proc/PID/comm, which the kernel cuts at 15 characters.
-session_helpers="dbus-daemon at-spi-bus-laun at-spi2-registr xfconfd gvfsd gvfsd-fuse gvfsd-metadata gvfs-udisks2-vo" 
+session_helpers="dbus-daemon dconf-service at-spi-bus-laun at-spi2-registr xfconfd gvfsd gvfsd-fuse gvfsd-metadata gvfsd-trash gvfsd-recent gvfs-udisks2-vo gvfs-mtp-volume gvfs-gphoto2-vo gvfs-afc-volume gvfs-goa-volume"
 check_i() { # fast | save
   session_env || { detail="no session to log out of"; return 1; }
   old_sess_pid=$sess_pid
