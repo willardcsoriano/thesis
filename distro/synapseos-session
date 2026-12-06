@@ -29,12 +29,14 @@ readonly max_quick_exits=5
 cd "$HOME" || exit 1
 
 # Asked to end (the display manager stopping, a shutdown), pass it on, so
-# neither the desktop nor the keeper outlives the session. Set before either
-# starts, so a TERM that arrives meanwhile is not lost.
-session='' keeper=''
-trap 'kill -TERM ${session:+"$session"} ${keeper:+"$keeper"} 2>/dev/null' TERM HUP INT
+# neither the desktop nor the keeper outlives the session. The trap is set
+# before either starts and records the request, so one that arrives while
+# they are being started stops them as soon as they exist.
+session='' keeper='' stopping=''
+trap 'stopping=1; kill -TERM ${session:+"$session"} ${keeper:+"$keeper"} 2>/dev/null' TERM HUP INT
 
 xfce4-session & session=$!
+[ -z "$stopping" ] || kill -TERM "$session" 2>/dev/null
 
 # The keeper: reopens the chat whenever it closes, for as long as the XFCE
 # session runs, and stops after max_quick_exits failed starts in a row. Each
@@ -62,20 +64,12 @@ xfce4-session & session=$!
     # The class and title are fixed so the window can be found (the panel
     # groups by class; tools/session-box finds the chat by it).
     #
-    # The terminal starts without SESSION_MANAGER, so it does not join XFCE's
-    # session management: a session saved at logout would otherwise restore
-    # the old chat at the next login beside the one this loop opens, and the
-    # session manager would close it at logout and this loop reopen it while
-    # the session ends. The TUI gets the variable back, so the apps it opens
-    # are managed as usual (asked to save their work at logout).
-    #
     # The scrollbar and menubar stay on deliberately: the TUI prints into the
     # terminal's own scrollback and never captures the mouse (D38), so the
     # scrollbar, wheel, click-drag selection and right-click Copy/Paste cover
     # the whole conversation. Only the window border is hidden.
-    env -u SESSION_MANAGER xfce4-terminal --disable-server --maximize --hide-borders \
-      --title=SynapseOS --class=SynapseOS \
-      -x env "SESSION_MANAGER=${SESSION_MANAGER-}" /usr/bin/synapse tui &
+    xfce4-terminal --disable-server --maximize --hide-borders \
+      --title=SynapseOS --class=SynapseOS -x /usr/bin/synapse tui &
     chat=$!
     wait "$chat"; status=$?
     chat=''
@@ -90,7 +84,7 @@ xfce4-session & session=$!
         # Say so in a window, so a chat that cannot start never leaves the
         # person looking at a desktop with no explanation.
         if kill -0 "$session" 2>/dev/null; then
-          env -u SESSION_MANAGER xfce4-terminal --disable-server --hold \
+          xfce4-terminal --disable-server --hold \
             --title="SynapseOS stopped" --class=SynapseOS-fallback \
             -x printf '%s\n' \
             "The SynapseOS chat closed $max_quick_exits times in a row, each time within $quick_exit_seconds seconds of opening, so it was not opened again." \
@@ -107,14 +101,19 @@ xfce4-session & session=$!
     sleep 1
   done
 } & keeper=$!
+[ -z "$stopping" ] || kill -TERM "$keeper" 2>/dev/null
 
-# A trapped signal ends a wait early, so wait again until the session has
-# really gone. The first wait is unconditional: a session that has already
-# exited still reports its status to it.
+# A trapped signal ends a wait early (status above 128), so wait again until
+# the session has really gone, and once more after: a session reaped while
+# the trap ran still reports its own status to that last wait.
 wait "$session"; status=$?
 while kill -0 "$session" 2>/dev/null; do
   wait "$session"; status=$?
 done
+if [ "$status" -gt 128 ]; then
+  wait "$session" 2>/dev/null; last=$?
+  [ "$last" -eq 127 ] || status=$last
+fi
 kill "$keeper" 2>/dev/null
 wait "$keeper" 2>/dev/null
 exit "$status"

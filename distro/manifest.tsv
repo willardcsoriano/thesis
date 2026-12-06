@@ -5,7 +5,6 @@ apt	coreutils	rm	yes	runtime: the file commands the analysis reasons about and u
 apt	coreutils	true	yes	runtime: what bubblewrap starts to prove namespaces work before resolution is sandboxed
 apt	strace	strace	yes	runtime: traces every resolver for sockets, so one that reads the network or a local service is refused, not read as finding nothing (internal/effects/nettrace.go); also agentprobe -strace (probe.Trace) and a corpus command
 apt	coreutils	sleep	yes	runtime: synapseos-session waits for the window manager before the first chat, and between reopenings
-apt	coreutils	env	yes	runtime: synapseos-session starts the chat's terminal without SESSION_MANAGER, so XFCE does not save and restore it
 apt	findutils	find	yes	runtime: find and xargs, the wrappers the analysis reasons about; the find resolver
 apt	git	git	yes	runtime: git clean -n, git diff --name-only and rev-parse resolvers; undo's git reset
 apt	rsync	rsync	yes	runtime: rsync -n resolver
