@@ -199,7 +199,9 @@ class_of_active() { local a; a=$(active) && [ "$a" != 0x0 ] && wclass "$a"; }
 chat_windows() { windows_of SynapseOS; }
 chat_one() { local -a w; mapfile -t w < <(chat_windows); [ ${#w[@]} -eq 1 ] && echo "${w[0]}"; }
 has_chat() { chat_windows | grep -q .; }
-chat_keys() { local w; for w in $(chat_windows); do wkey "$w"; done; }
+# A window being destroyed can still be listed after its _NET_WM_PID is gone;
+# its key would look new, so windows without a PID are skipped.
+chat_keys() { local w; for w in $(chat_windows); do [ -n "$(wpid "$w")" ] && wkey "$w"; done; true; }
 new_chat_other_than() { chat_keys | grep -qvxF "$1"; } # KEY
 tui_pid_of() { # WINDOW: the synapse tui process under the window's terminal
   local tp p
@@ -323,7 +325,9 @@ check_chat_window() { # TIMEOUT
   local w=${ws[0]} st act ok=1
   st=$(wstate "$w")
   act=$(active)
-  if ! { [[ $st == *_NET_WM_STATE_MAXIMIZED_VERT* && $st == *_NET_WM_STATE_MAXIMIZED_HORZ* ]] || [[ $st == *_NET_WM_STATE_FULLSCREEN* ]]; }; then ok=0; fi
+  # Maximized, as the session asks; fullscreen would put the chat in a layer
+  # above the apps it opens.
+  if ! [[ $st == *_NET_WM_STATE_MAXIMIZED_VERT* && $st == *_NET_WM_STATE_MAXIMIZED_HORZ* ]]; then ok=0; fi
   [ "$act" = "$w" ] || ok=0
   detail="chat $w (tui pid $(tui_pid_of "$w" || echo none)); _NET_WM_STATE: ${st:-none}; active: $act ($(wclass "$act" 2>/dev/null))"
   [ "$ok" = 1 ]
@@ -663,8 +667,10 @@ check_i() { # fast | save
       others+=("$p:$(proc_comm "$p")")
     fi
   done
-  detail="${note}logind session $old_id ended; left of it: ${named[*]} ${others[*]:-nothing}"
-  [ ${#named[@]} -eq 0 ] && [ ${#others[@]} -eq 0 ]
+  # Only SynapseOS's own processes fail the check: XFCE's and D-Bus's own
+  # helpers that outlive a session are reported, not judged.
+  detail="${note}logind session $old_id ended; SynapseOS processes left: ${named[*]:-none}; other processes left: ${others[*]:-none}"
+  [ ${#named[@]} -eq 0 ]
 }
 
 # i, then: the next login brings the chat back. lightdm may show the greeter
