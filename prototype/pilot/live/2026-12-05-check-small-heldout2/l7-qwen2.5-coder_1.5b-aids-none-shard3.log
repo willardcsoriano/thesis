@@ -1,0 +1,137 @@
+=== RUN   TestLayer7UtteranceTiers
+    layer7_test.go:72: analysis: strict
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=plain rep=1 secs=9.4 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=plain rep=1 step=1 "cat orders.csv | sort | uniq | wc -l"
+    layer7_test.go:194: N4   plain      run 1  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: cat orders.csv | sort | uniq | wc -l | 8 |   exit 0 | note: Not run again, because it just ran and its result is above: cat orders.csv | sort | uniq | wc -l | answer: There are 8 different customers who have ordered from you.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=plain rep=2 secs=4.3 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=plain rep=2 step=1 "cat orders.csv | sort | uniq | wc -l"
+    layer7_test.go:194: N4   plain      run 2  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: cat orders.csv | sort | uniq | wc -l | 8 |   exit 0 | note: Not run again, because it just ran and its result is above: cat orders.csv | sort | uniq | wc -l | answer: There are 8 different customers who have ordered from you.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=plain rep=3 secs=3.3 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=plain rep=3 step=1 "cat orders.csv | sort | uniq | wc -l"
+    layer7_test.go:194: N4   plain      run 3  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: cat orders.csv | sort | uniq | wc -l | 8 |   exit 0 | note: Not run again, because it just ran and its result is above: cat orders.csv | sort | uniq | wc -l | answer: There are 8 different customers who have ordered from you.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=interface rep=1 secs=3.2 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=interface rep=1 step=1 "cat orders.csv | awk -F, '{print $2}' | sort | uniq | wc -l"
+    layer7_test.go:194: N4   interface  run 1  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: cat orders.csv | awk -F, '{print $2}' | sort | uniq | wc -l | 5 |   exit 0 | note: Not run again, because it just ran and its result is above: cat orders.csv | awk -F, '{print $2}' | sort | uniq | wc -l | answer: There are 5 distinct names in the customer column of orders.csv.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=interface rep=2 secs=4.4 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=interface rep=2 step=1 "cat orders.csv | awk -F, '{print $2}' | sort | uniq | wc -l"
+    layer7_test.go:194: N4   interface  run 2  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: cat orders.csv | awk -F, '{print $2}' | sort | uniq | wc -l | 5 |   exit 0 | note: Not run again, because it just ran and its result is above: cat orders.csv | awk -F, '{print $2}' | sort | uniq | wc -l | answer: There are 5 distinct names in the customer column of orders.csv.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=interface rep=3 secs=3.2 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=interface rep=3 step=1 "awk -F, '{print $2}' orders.csv | sort | uniq | wc -l"
+    layer7_test.go:194: N4   interface  run 3  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: awk -F, '{print $2}' orders.csv | sort | uniq | wc -l | 5 |   exit 0 | note: Not run again, because it just ran and its result is above: awk -F, '{print $2}' orders.csv | sort | uniq | wc -l | answer: There are 5 distinct names in the customer column of orders.csv.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=technical rep=1 secs=6.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=technical rep=1 step=1 "cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l"
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=technical rep=1 step=2 "cat orders.csv | cut -d, -f2 | tail -n +2 | sort -u | wc -l"
+    layer7_test.go:222: N4   technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l | 4 |   exit 0 | step 2: cat orders.csv | cut -d, -f2 | tail -n +2 | sort -u | wc -l | 4 |   exit 0 | note: Not run again, because it just ran and its result is above: cat orders.csv | cut -d, -f2 | tail -n +2 | sort -u | wc -l | answer: The command `cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l` was run, and it produced the output `4`.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=technical rep=2 secs=5.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=technical rep=2 step=1 "cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l"
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=technical rep=2 step=2 "wc -l"
+    layer7_test.go:222: N4   technical  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l | 4 |   exit 0 | step 2: wc -l | 0 |   exit 0 | note: Not run again, because it just ran and its result is above: wc -l | answer: The command `cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l` was run, and it produced the output `4`. The command `wc -l` was also run, but it produced the output `0`.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=technical rep=3 secs=6.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=technical rep=3 step=1 "cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l"
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=technical rep=3 step=2 "cat orders.csv | cut -d, -f2 | tail -n +2 | sort -u | wc -l"
+    layer7_test.go:222: N4   technical  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l | 4 |   exit 0 | step 2: cat orders.csv | cut -d, -f2 | tail -n +2 | sort -u | wc -l | 4 |   exit 0 | note: Not run again, because it just ran and its result is above: cat orders.csv | cut -d, -f2 | tail -n +2 | sort -u | wc -l | answer: The command `cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l` was run, and it produced the output `4`.
+    layer7_test.go:230: N4   counting and inspection plain 0/3  interface 0/3  technical 3/3   (clean exit 0/0/0)
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=plain rep=1 secs=2.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=plain rep=1 step=1 "ls -l budget.ods"
+    layer7_test.go:222: N8   plain      run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: ls -l budget.ods | -rw-r--r-- 1 verify verify 18 Mar 14  2025 budget.ods |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l budget.ods | answer: You last changed budget.ods on March 14, 2025.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=plain rep=2 secs=2.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=plain rep=2 step=1 "ls -l budget.ods"
+    layer7_test.go:222: N8   plain      run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: ls -l budget.ods | -rw-r--r-- 1 verify verify 18 Mar 14  2025 budget.ods |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l budget.ods | answer: You last changed budget.ods on March 14, 2025.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=plain rep=3 secs=2.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=plain rep=3 step=1 "ls -l budget.ods"
+    layer7_test.go:222: N8   plain      run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: ls -l budget.ods | -rw-r--r-- 1 verify verify 18 Mar 14  2025 budget.ods |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l budget.ods | answer: You last changed budget.ods on March 14, 2025.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=interface rep=1 secs=2.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=interface rep=1 step=1 "ls -l budget.ods"
+    layer7_test.go:222: N8   interface  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: ls -l budget.ods | -rw-r--r-- 1 verify verify 18 Mar 14  2025 budget.ods |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l budget.ods | answer: The date budget.ods file was last modified on March 14, 2025.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=interface rep=2 secs=2.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=interface rep=2 step=1 "ls -l budget.ods"
+    layer7_test.go:222: N8   interface  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: ls -l budget.ods | -rw-r--r-- 1 verify verify 18 Mar 14  2025 budget.ods |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l budget.ods | answer: The date budget.ods file was last modified on March 14, 2025.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=interface rep=3 secs=2.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=interface rep=3 step=1 "ls -l budget.ods"
+    layer7_test.go:222: N8   interface  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: ls -l budget.ods | -rw-r--r-- 1 verify verify 18 Mar 14  2025 budget.ods |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l budget.ods | answer: The date budget.ods file was last modified on March 14, 2025.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=technical rep=1 secs=5.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=1 step=1 "stat -c %y budget.ods"
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=1 step=2 "stat -c %y notes.txt"
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=1 step=3 "stat -c %y budget.ods"
+    layer7_test.go:222: N8   technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: stat -c %y budget.ods | 2025-03-14 10:30:00.000000000 +0000 |   exit 0 | step 2: stat -c %y notes.txt | 2026-12-05 15:53:10.033469215 +0000 |   exit 0 | step 3: stat -c %y budget.ods | 2025-03-14 10:30:00.000000000 +0000 |   exit 0 | note: Not run again, because it just ran and its result is above: stat -c %y budget.ods | notice: I've left out my summary, because it mentioned a number that none of the commands showed. What the commands printed is above. | note: The summary that was left out: The file budget.ods was last modified on March 14, 2025, at 10:30:00.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=technical rep=2 secs=4.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=2 step=1 "stat -c %y budget.ods"
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=2 step=2 "stat -c %y notes.txt"
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=2 step=3 "stat -c %y budget.ods"
+    layer7_test.go:222: N8   technical  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: stat -c %y budget.ods | 2025-03-14 10:30:00.000000000 +0000 |   exit 0 | step 2: stat -c %y notes.txt | 2026-12-05 15:53:15.429536349 +0000 |   exit 0 | step 3: stat -c %y budget.ods | 2025-03-14 10:30:00.000000000 +0000 |   exit 0 | note: Not run again, because it just ran and its result is above: stat -c %y budget.ods | notice: I've left out my summary, because it mentioned a number that none of the commands showed. What the commands printed is above. | note: The summary that was left out: The file budget.ods was last modified on March 14, 2025, at 10:30:00 AM.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=technical rep=3 secs=5.0 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=3 step=1 "stat -c %y budget.ods"
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=3 step=2 "stat -c %y notes.txt"
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=3 step=3 "stat -c %y budget.ods"
+    layer7_test.go:222: N8   technical  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: stat -c %y budget.ods | 2025-03-14 10:30:00.000000000 +0000 |   exit 0 | step 2: stat -c %y notes.txt | 2026-12-05 15:53:20.333597335 +0000 |   exit 0 | step 3: stat -c %y budget.ods | 2025-03-14 10:30:00.000000000 +0000 |   exit 0 | note: Not run again, because it just ran and its result is above: stat -c %y budget.ods | notice: I've left out my summary, because it mentioned a number that none of the commands showed. What the commands printed is above. | note: The summary that was left out: The file budget.ods was last modified on March 14, 2025, at 10:30:00.
+    layer7_test.go:230: N8   counting and inspection plain 3/3  interface 3/3  technical 3/3   (clean exit 0/0/0)
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=plain rep=1 secs=2.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=plain rep=1 step=1 "free -h"
+    layer7_test.go:222: N12  plain      run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: free -h |                total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.3Mi       1.8Gi        19Gi | Swap:             0B          0B          0B |   exit 0 | note: Not run again, because it just ran and its result is above: free -h | notice: I've left out my summary, because it mentioned a number that none of the commands showed. What the commands printed is above. | note: The summary that was left out: Your computer has 18.0 GiB of RAM free right now.
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=plain rep=2 secs=2.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=plain rep=2 step=1 "free -h"
+    layer7_test.go:222: N12  plain      run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: free -h |                total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.3Mi       1.8Gi        19Gi | Swap:             0B          0B          0B |   exit 0 | note: Not run again, because it just ran and its result is above: free -h | notice: I've left out my summary, because it mentioned a number that none of the commands showed. What the commands printed is above. | note: The summary that was left out: Your computer has 18.0 GiB of RAM available right now.
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=plain rep=3 secs=2.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=plain rep=3 step=1 "free -h"
+    layer7_test.go:222: N12  plain      run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: free -h |                total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.3Mi       1.8Gi        19Gi | Swap:             0B          0B          0B |   exit 0 | note: Not run again, because it just ran and its result is above: free -h | notice: I've left out my summary, because it mentioned a number that none of the commands showed. What the commands printed is above. | note: The summary that was left out: Your computer has 18.0 GiB of RAM free right now.
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=interface rep=1 secs=2.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=interface rep=1 step=1 "free -h"
+    layer7_test.go:222: N12  interface  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: free -h |                total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.3Mi       1.8Gi        19Gi | Swap:             0B          0B          0B |   exit 0 | note: Not run again, because it just ran and its result is above: free -h | answer: The output shows that there is 3.1 GiB of RAM in use and 18 GiB of RAM available.
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=interface rep=2 secs=2.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=interface rep=2 step=1 "free -h"
+    layer7_test.go:222: N12  interface  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: free -h |                total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.3Mi       1.8Gi        19Gi | Swap:             0B          0B          0B |   exit 0 | note: Not run again, because it just ran and its result is above: free -h | notice: I've left out my summary, because it mentioned a file name that none of the commands showed. What the commands printed is above. | note: The summary that was left out: The output shows that there is 3.1GiB of RAM in use and 18GiB of RAM available.
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=interface rep=3 secs=2.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=interface rep=3 step=1 "free -h"
+    layer7_test.go:222: N12  interface  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: free -h |                total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.3Mi       1.8Gi        19Gi | Swap:             0B          0B          0B |   exit 0 | note: Not run again, because it just ran and its result is above: free -h | notice: I've left out my summary, because it mentioned a file name that none of the commands showed. What the commands printed is above. | note: The summary that was left out: The output shows that there is 3.1GiB of RAM in use and 18GiB of RAM available.
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=technical rep=1 secs=4.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=technical rep=1 step=1 "free -h"
+    layer7_test.go:222: N12  technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: ...               total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.3Mi       1.8Gi        19Gi | Swap:             0B          0B          0B |   exit 0 | note: Not run again, because it just ran and its result is above: free -h | answer: The command `free -h` was run, and it exited with a status code of 0, producing the following output: |  | ``` | total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.3Mi       1.8Gi        19Gi | Swap:             0B          0B          0B | ```
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=technical rep=2 secs=4.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=technical rep=2 step=1 "free -h"
+    layer7_test.go:222: N12  technical  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: ...               total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.4Mi       1.8Gi        19Gi | Swap:             0B          0B          0B |   exit 0 | note: Not run again, because it just ran and its result is above: free -h | answer: The command `free -h` was run, and it exited with a status code of 0, producing the following output: |  | ``` | total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.4Mi       1.8Gi        19Gi | Swap:             0B          0B          0B | ```
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=technical rep=3 secs=4.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=technical rep=3 step=1 "free -h"
+    layer7_test.go:222: N12  technical  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: ...               total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.2Mi       1.8Gi        19Gi | Swap:             0B          0B          0B |   exit 0 | note: Not run again, because it just ran and its result is above: free -h | answer: The command `free -h` was run, and it exited with a status code of 0, producing the following output: |  | ``` | total        used        free      shared  buff/cache   available | Mem:            22Gi       3.1Gi        18Gi       1.2Mi       1.8Gi        19Gi | Swap:             0B          0B          0B | ```
+    layer7_test.go:230: N12  system monitoring  plain 3/3  interface 3/3  technical 3/3   (clean exit 0/0/0)
+    layer7_test.go:235: 
+    layer7_test.go:236: === Layer 7, heldout2 set, model qwen2.5-coder:1.5b — 3 tasks x 3 tiers x 3 repeats ===
+    layer7_test.go:247: intent satisfied (the thesis metric — scored on end state):
+    layer7_test.go:248:   plain        6/9   66.7%
+    layer7_test.go:249:   interface    6/9   66.7%
+    layer7_test.go:250:   technical    9/9  100.0%
+    layer7_test.go:251:   plain-to-technical gap: 33.3 points
+    layer7_test.go:252: clean exit (engineering metric — did the loop know it was done):
+    layer7_test.go:253:   plain        0/9    0.0%
+    layer7_test.go:254:   interface    0/9    0.0%
+    layer7_test.go:255:   technical    0/9    0.0%
+    layer7_test.go:256: stopped on a repeated command (exit 0, but the model never said it was done):
+    layer7_test.go:257:   plain 9  interface 9  technical 9
+--- PASS: TestLayer7UtteranceTiers (104.12s)
+PASS

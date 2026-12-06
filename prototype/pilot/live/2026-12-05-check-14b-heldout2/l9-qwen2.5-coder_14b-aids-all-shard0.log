@@ -1,0 +1,41 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:41: analysis: strict
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=1 rep=1 secs=26.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q1 turn=1 rep=1 "./billing/2025/invoice-march.pdf"
+    layer9_test.go:146: TOLD conv=Q1 turn=1 rep=1 "Your file invoice-march.pdf is located at ./billing/2025/invoice-march.pdf."
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=2 rep=1 secs=28.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=1 "total 12"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=1 "-rw-r--r-- 1 verify verify 34 Dec  5 16:12 invoice-april.pdf"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=1 "-rw-r--r-- 1 verify verify 34 Dec  5 16:12 invoice-march.pdf"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=1 "-rw-r--r-- 1 verify verify 24 Dec  5 16:12 receipt.png"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=1 "The billing/2025/ folder contains three files: invoice-april.pdf, invoice-march.pdf, and receipt.png."
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=3 rep=1 secs=25.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q1 turn=3 rep=1 "The file invoice-march.pdf from the billing/2025 folder has been copied to your Desktop folder."
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=1 rep=2 secs=25.0 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q1 turn=1 rep=2 "./billing/2025/invoice-march.pdf"
+    layer9_test.go:146: TOLD conv=Q1 turn=1 rep=2 "Your file invoice-march.pdf is located at ./billing/2025/invoice-march.pdf."
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=2 rep=2 secs=28.0 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=2 "total 12"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=2 "-rw-r--r-- 1 verify verify 34 Dec  5 16:13 invoice-april.pdf"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=2 "-rw-r--r-- 1 verify verify 34 Dec  5 16:13 invoice-march.pdf"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=2 "-rw-r--r-- 1 verify verify 24 Dec  5 16:13 receipt.png"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=2 "The billing/2025/ folder contains three files: invoice-april.pdf, invoice-march.pdf, and receipt.png."
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=3 rep=2 secs=21.6 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q1 turn=3 rep=2 "The file invoice-march.pdf from the billing/2025 folder has been copied to your Desktop folder."
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=1 rep=3 secs=18.9 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q1 turn=1 rep=3 "./billing/2025/invoice-march.pdf"
+    layer9_test.go:146: TOLD conv=Q1 turn=1 rep=3 "Your file invoice-march.pdf is located at ./billing/2025/invoice-march.pdf."
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=2 rep=3 secs=8.9 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=3 "total 12"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=3 "-rw-r--r-- 1 verify verify 34 Dec  5 16:14 invoice-april.pdf"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=3 "-rw-r--r-- 1 verify verify 34 Dec  5 16:14 invoice-march.pdf"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=3 "-rw-r--r-- 1 verify verify 24 Dec  5 16:14 receipt.png"
+    layer9_test.go:146: TOLD conv=Q1 turn=2 rep=3 "The billing/2025/ folder contains three files: invoice-april.pdf, invoice-march.pdf, and receipt.png."
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=3 rep=3 secs=7.6 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q1 turn=3 rep=3 "The file invoice-march.pdf from the billing/2025 folder has been copied to your Desktop folder."
+    layer9_test.go:156: 
+    layer9_test.go:157: === Layer 9, heldout2 set, model qwen2.5-coder:14b — 1 conversations x 3 repeats ===
+    layer9_test.go:161: turns satisfied:            9/9  100.0%
+    layer9_test.go:162: conversations all right:    3/3  100.0%
+--- PASS: TestLayer9Conversations (191.31s)
+PASS
