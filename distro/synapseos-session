@@ -43,13 +43,16 @@ xfce4-session & session=$!
 # window is started in the background and waited on, so that $chat is the
 # terminal's own PID and a TERM (logout) closes it at once.
 {
-  chat=''
-  trap '[ -n "$chat" ] && kill "$chat" 2>/dev/null; exit 0' TERM
+  chat='' ending=''
+  # On TERM, close the window this loop opened and stop. One started but not
+  # yet recorded is closed as soon as its PID is known, and a loop between
+  # windows stops at its next check.
+  trap 'ending=1; [ -z "$chat" ] || { kill "$chat" 2>/dev/null; exit 0; }' TERM
   # Give the window manager a moment before the first window, so the chat is
   # placed and maximized by it rather than mapped onto a bare X root window.
   sleep 2
   quick=0
-  while kill -0 "$session" 2>/dev/null; do
+  while [ -z "$ending" ] && kill -0 "$session" 2>/dev/null; do
     started=$SECONDS
     # --disable-server makes this process own its window. Without it,
     # xfce4-terminal hands the window to a terminal already running in the
@@ -71,6 +74,7 @@ xfce4-session & session=$!
     xfce4-terminal --disable-server --maximize --hide-borders \
       --title=SynapseOS --class=SynapseOS -x /usr/bin/synapse tui &
     chat=$!
+    [ -z "$ending" ] || { kill "$chat" 2>/dev/null; exit 0; }
     wait "$chat"; status=$?
     chat=''
     lived=$((SECONDS - started))
@@ -83,7 +87,7 @@ xfce4-session & session=$!
         echo "synapseos-session: not reopening the chat; the XFCE desktop stays up (D20)" >&2
         # Say so in a window, so a chat that cannot start never leaves the
         # person looking at a desktop with no explanation.
-        if kill -0 "$session" 2>/dev/null; then
+        if [ -z "$ending" ] && kill -0 "$session" 2>/dev/null; then
           xfce4-terminal --disable-server --hold \
             --title="SynapseOS stopped" --class=SynapseOS-fallback \
             -x printf '%s\n' \

@@ -71,8 +71,9 @@ nothing_left() { [ -z "$(still_running "$1")" ]; }
 no_script_left() {
   local e
   for e in /proc/[0-9]*/environ; do
-    [ "$(tr '\0' ' ' < "${e%environ}cmdline" 2>/dev/null)" = "bash $session_script " ] || continue
-    tr '\0' '\n' < "$e" 2>/dev/null | grep -q "^HOME=$work/" && return 1
+    # A process can exit during the scan; its files are then gone.
+    [ "$( { tr '\0' ' ' < "${e%environ}cmdline"; } 2>/dev/null)" = "bash $session_script " ] || continue
+    { tr '\0' '\n' < "$e"; } 2>/dev/null | grep -q "^HOME=$work/" && return 1
   done
   return 0
 }
