@@ -97,6 +97,7 @@ xfce4-session & session=$!
             "Log out and back in to start the chat again." \
             "When and how it closed is recorded in ~/.xsession-errors." &
           chat=$!
+          [ -z "$ending" ] || { kill "$chat" 2>/dev/null; exit 0; }
           wait "$chat"
         fi
         exit 0
