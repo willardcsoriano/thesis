@@ -130,7 +130,7 @@ Chapter 4: RESULTS AND DISCUSSION        101
      4.2 Ablation Studies                107
 
      4.3 Model-Size Comparison           109
-     4.4 Validation in Use               113
+     4.4 Validation in Use               114
 
      4.5 Discussion                      114
 
