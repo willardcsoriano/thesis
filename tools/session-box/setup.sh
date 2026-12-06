@@ -21,6 +21,9 @@ repo=$(cd "$here/../.." && pwd)
 [ "$(id -u)" -eq 0 ] || { echo "run this with sudo: sudo bash $0" >&2; exit 1; }
 user=${SUDO_USER:?run this with sudo from the box user, not as root itself}
 [ "$user" != root ] || { echo "run this with sudo from the box user, not as root" >&2; exit 1; }
+# This reconfigures the display manager to log in by itself and is meant only
+# for a rented box: the user verify-box/setup.sh creates exists nowhere else.
+[ "$user" = verify ] || { echo "session-box runs only on a rented box, as the verify user tools/verify-box/setup.sh creates (docs/testing-environment.md)" >&2; exit 1; }
 home=$(getent passwd "$user" | cut -d: -f6)
 model=qwen2.5-coder:3b
 manifest=$repo/distro/manifest.tsv
