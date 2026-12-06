@@ -38,6 +38,11 @@ unit=session-box-after-reboot.service
 marker=$out/reboot.pending
 export PATH="$HOME/.local/go/bin:$HOME/.local/ollama/bin:$PATH" GOTOOLCHAIN=local
 
+# It restarts the display manager, logs the session out and reboots, so it
+# refuses to run anywhere but a rented box: the user verify-box/setup.sh
+# creates exists nowhere else.
+[ "$(id -un)" = verify ] || { echo "session-box runs only on a rented box, as the verify user tools/verify-box/setup.sh creates (docs/testing-environment.md)" >&2; exit 1; }
+
 mode=full
 case ${1:-} in
   "") ;;
