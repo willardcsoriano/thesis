@@ -4,7 +4,7 @@ apt	bash	bash	yes	runtime: the executor runs every approved command with bash -o
 apt	coreutils	rm	yes	runtime: the file commands the analysis reasons about and undo restores after
 apt	coreutils	true	yes	runtime: what bubblewrap starts to prove namespaces work before resolution is sandboxed
 apt	strace	strace	yes	runtime: traces every resolver for sockets, so one that reads the network or a local service is refused, not read as finding nothing (internal/effects/nettrace.go); also agentprobe -strace (probe.Trace) and a corpus command
-apt	coreutils	sleep	yes	runtime: synapseos-session waits for the desktop before laying the TUI over it
+apt	coreutils	sleep	yes	runtime: synapseos-session waits for the window manager before the first chat, and between reopenings
 apt	findutils	find	yes	runtime: find and xargs, the wrappers the analysis reasons about; the find resolver
 apt	git	git	yes	runtime: git clean -n, git diff --name-only and rev-parse resolvers; undo's git reset
 apt	rsync	rsync	yes	runtime: rsync -n resolver
@@ -22,7 +22,7 @@ apt	systemd	systemctl	yes	runtime: is-active and is-enabled for the service-stat
 apt	sudo	sudo	yes	runtime: undo runs the inverses of package and service changes through sudo
 apt	xfce4	xfce4-panel	yes	runtime: the ordinary XFCE desktop under the GUI session (D27); the probe is one of its parts
 apt	xfce4-session	xfce4-session	yes	runtime: started by synapseos-session
-apt	xfce4-terminal	xfce4-terminal	yes	runtime: the fullscreen frame the GUI-mode TUI runs in
+apt	xfce4-terminal	xfce4-terminal	yes	runtime: the maximized window the GUI-mode TUI runs in, reopened by synapseos-session when closed
 apt	lightdm	lightdm	yes	runtime: display manager that offers the SynapseOS session at login
 apt	lightdm-gtk-greeter	lightdm-gtk-greeter	yes	runtime: lightdm's login screen, where the session is chosen
 apt	xserver-xorg	Xorg	yes	runtime: the X server the session runs on
