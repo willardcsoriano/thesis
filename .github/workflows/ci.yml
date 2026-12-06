@@ -30,3 +30,11 @@ jobs:
         env:
           SYNAPSE_REQUIRE_SANDBOX: "1"
         run: make -C prototype ci
+  distro:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The GUI session's process logic, with stand-in desktop programs; no
+      # display is needed (distro/README.md, GUI-mode session).
+      - name: Session process logic
+        run: bash distro/test-session.sh
