@@ -100,62 +100,32 @@ TUI mode turns the one-shot CLI into a persistent, interactive session — the d
 
 ## 5. GUI Mode (D11, D12, D27, M8 — study prototype)
 
-GUI mode is the fullscreen, study-facing interface for Condition A (novice users, no terminal exposure).
+GUI mode is the full-screen, study-facing interface for Condition A (novice users, no terminal exposure).
 
 **Rescoped 2026-09-12 by D27, and the change is structural rather than cosmetic.** SynapseOS is an agentic layer running *over* an ordinary XFCE desktop, not a replacement for the desktop shell, session manager, and application launcher. GUI mode is therefore **the existing TUI, launched fullscreen, with the XFCE session running beneath it** — not a second rendering layer, not a webview, not a custom session. The two packaging options previously weighed below collapse to the first one, and the "takeover" framing is retired: nothing is taken over.
 
-What follows describes the session plumbing that remains. It is built (`distro/synapseos.desktop`, `distro/synapseos-session`, `distro/install-session.sh`), not yet tried through a real login/logout cycle.
+What follows describes the session plumbing that remains. It is built (`distro/synapseos.desktop`, `distro/synapseos-session`, `distro/install-session.sh`) and its process logic is tested without a display (`distro/test-session.sh`); it has not yet run through a real login (#180, `tools/session-box`).
 
 ### Session Mechanism
 
-The display manager starts a session that launches the TUI fullscreen on top of a normal XFCE session, rather than in place of one.
+The display manager starts a session that keeps the TUI open, maximized, on top of a normal XFCE session, rather than in place of one. Since #182 the chat is meant to behave as the desktop: there at login, reached by Alt+Tab beside the apps it opens, and back when closed.
 
-#### Session registration — `distro/synapseos.desktop`, installed as `/usr/share/xsessions/synapseos.desktop`
+- **Registration.** `distro/synapseos.desktop`, installed in `/usr/share/xsessions/`, names `/usr/bin/synapseos-session` and sets `DesktopNames=XFCE`, so `XDG_CURRENT_DESKTOP` is exactly `XFCE` and `xdg-open` (which matches the whole value) and XFCE's autostart entries treat the session as XFCE.
+- **The session process is XFCE.** The display manager ends a session when its program exits, so `synapseos-session` waits on `xfce4-session`. Closing the chat never logs the person out, and logging out ends the chat with the desktop.
+- **The chat is kept by a loop.** A background loop runs the TUI in `xfce4-terminal --disable-server --maximize --hide-borders` (class and title `SynapseOS`), in the person's home folder, and opens a new one whenever it closes. Maximized rather than fullscreen, because a fullscreen window sits in a layer above the apps opened from it. Only the border is hidden: the TUI prints into the terminal's own scrollback and never captures the mouse (D38), so the scrollbar, wheel, selection and right-click Copy/Paste cover the whole conversation.
+- **It gives up rather than loop.** Five closes in a row, each within ten seconds of starting, stop the reopening, show a "SynapseOS stopped" window that says how to get the chat back, and leave the desktop up (D20).
 
-```ini
-[Desktop Entry]
-Name=SynapseOS
-Comment=Conversational Session Layer for Linux
-Exec=/usr/bin/synapseos-session
-Type=Application
-DesktopNames=SynapseOS
-```
-
-#### Startup script — `distro/synapseos-session`, installed as `/usr/bin/synapseos-session`
-
-```bash
-#!/bin/bash
-# 1. Start the ordinary XFCE session. The user's desktop, file manager, and
-#    panels come up and stay up — SynapseOS layers on top of a working
-#    desktop rather than substituting for one (D27).
-xfce4-session &
-sleep 2
-
-# 2. Launch the TUI fullscreen on top of it. If it exits, the XFCE session
-#    underneath is still there; the participant lands on a usable desktop
-#    rather than being logged out. Only the window border is hidden: the
-#    TUI prints into the terminal's own scrollback and never captures the
-#    mouse (D38), so the scrollbar, wheel, click-drag selection, and the
-#    terminal's right-click Copy/Paste cover the whole conversation —
-#    hiding the scrollbar or menu would only throw that away.
-#    The agent is homed where it starts (that is what "here" means to it), so
-#    start in the person's home folder rather than wherever login left us.
-cd "$HOME"
-exec xfce4-terminal --fullscreen --hide-borders \
-  -x /usr/bin/synapse tui
-```
-
-`distro/install-session.sh` installs both files plus the built `synapse` binary. Run it, then log out — "SynapseOS" appears as a session choice at the greeter, next to "Xfce Session".
+`distro/README.md`, "GUI-mode session", has the details and the test.
 
 ### Packaging
 
-`xfce4-terminal` launched borderless and fullscreen, running the TUI binary — already part of the XFCE desktop this session starts, so no new dependency. There is no second GUI application to build. The webview/Fyne option previously listed here was dropped with D27: it existed to make a replacement session feel like a desktop application, and there is no longer a replacement session. `kitty`, mentioned in earlier drafts of this section, is not installed on the reference machine and is not needed; `xfce4-terminal` is preferred as the tool that already exists.
+`xfce4-terminal` launched borderless and maximized, running the TUI binary — already part of the XFCE desktop this session starts, so no new dependency. There is no second GUI application to build. The webview/Fyne option previously listed here was dropped with D27: it existed to make a replacement session feel like a desktop application, and there is no longer a replacement session. `kitty`, mentioned in earlier drafts of this section, is not installed on the reference machine and is not needed; `xfce4-terminal` is preferred as the tool that already exists.
 
 The practical consequence for the study is that **GUI mode and TUI mode are the same program in a different frame**, which is also why the study-mode readiness checkpoint has a TUI fallback that costs the research nothing — the two conditions differ in presentation, not in the execution path, the safety gate, or the telemetry.
 
 ### The XFCE Fallback (D20, simplified by D27)
 
-A participant-accessible path back to the desktop, for when SynapseOS becomes unresponsive or the participant wants to stop mid-task. Under D27 this is materially less fragile than it was: the XFCE session was never displaced, so falling back is ordinary window management rather than recovering a machine whose session manager has been replaced.
+A participant-accessible path back to the desktop, for when SynapseOS becomes unresponsive or the participant wants to stop mid-task. Under D27 this is materially less fragile than it was: the XFCE session was never displaced, so falling back is ordinary window management (Alt+Tab, the panel, minimizing the chat) rather than recovering a machine whose session manager has been replaced. The logging below is not wired yet.
 
 Every invocation is logged as its own telemetry event (task ID, timestamp, separate from M7's six standard event types); any task where it's invoked is scored "did not complete via SynapseOS" and excluded from the primary completion-time/error-rate analysis, with fallback-invocation rate reported as its own secondary metric. This is what keeps the participant safety net from silently contaminating the study's core causal claim — see `decisions.md` D20 for the full reasoning, and D12 for why the fallback needed reopening in the first place.
 
