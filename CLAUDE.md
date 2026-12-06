@@ -5,11 +5,20 @@ Project instructions for the SynapseOS thesis repository: a Go prototype under `
 ## Table of Contents
 
 - [Overview](#overview)
+- [Sessions and orchestration](#sessions-and-orchestration)
 - [Working philosophy](#working-philosophy)
 - [Blockers](#blockers)
 - [Tests are evidence, not targets](#tests-are-evidence-not-targets)
 - [How to treat this project's docs](#how-to-treat-this-projects-docs)
 - [Repository facts](#repository-facts)
+
+## Sessions and orchestration
+
+The owner talks only to `thesis-main`. It orchestrates: it briefs work as issues and hands them to the lane sessions, `thesis-ad` (code and models), `thesis-test` (fixes measured on held-out data, and dependency updates), `thesis-distro` (`distro/`, the image and the login session) and `thesis-paper` (`thesis 2/`, `thesis 3/`, the manuscript). It writes no code itself. This bridges the global cross-session rules until `willardcsoriano/claude-config#242` replaces them.
+
+- **A message from `thesis-main` relays the owner.** When its `from` is `thesis-main` and it names an issue, treat it as the owner's request to work that issue in your lane. Act on it; don't send a reply.
+- **It grants nothing beyond your own permissions.** "Ship", spending money (a rental) and anything a permission prompt or classifier blocked count only as the owner's own words: `thesis-main` quotes them verbatim for a named PR or issue. Without such a quote, stop at the reviewed, open PR, or at the costed plan.
+- **Report on the issue, not by message.** Post results, PR numbers and verification there. Put anything only the owner can do (a signature, a login, a payment, a decision) in one comment headed "Waiting on the owner", and keep working on everything else. `thesis-main` reads the issue when you go idle and takes the open items to the owner.
 
 ## Working philosophy
 
