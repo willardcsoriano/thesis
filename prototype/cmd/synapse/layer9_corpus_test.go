@@ -255,6 +255,7 @@ func TestLayer9Verifiers(t *testing.T) {
 		"development": conversationCorpus(),
 		"heldout":     heldOutConversationCorpus(),
 		"heldout2":    heldOut2ConversationCorpus(),
+		"heldout3":    heldOut3ConversationCorpus(),
 	}
 	for name, convs := range sets {
 		seen := map[string]bool{}
@@ -300,4 +301,9 @@ func TestLayer9HeldOutFrozen(t *testing.T) {
 // TestLayer9HeldOut2Frozen does the same for the second held-out set.
 func TestLayer9HeldOut2Frozen(t *testing.T) {
 	checkFrozen(t, "layer9_heldout2_test.go", "../../pilot/layer9_heldout2.sha256")
+}
+
+// TestLayer9HeldOut3Frozen does the same for the third held-out set.
+func TestLayer9HeldOut3Frozen(t *testing.T) {
+	checkFrozen(t, "layer9_heldout3_test.go", "../../pilot/layer9_heldout3.sha256")
 }

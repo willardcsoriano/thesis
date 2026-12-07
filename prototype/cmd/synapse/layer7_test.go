@@ -104,7 +104,7 @@ type layer7Set struct {
 }
 
 // layer7Sets picks the sets SYNAPSE_LAYER7_SET names: development (the default),
-// heldout, both (development and heldout), or heldout2. The held-out set runs only when asked for by name: a run
+// heldout, both (development and heldout), heldout2, or heldout3. The held-out sets run only when asked for by name: a run
 // that names nothing is a tuning run, and one that also ran the held-out set
 // would spend it (ship review, 2026-10-27). An unknown name fails rather than
 // running nothing.
@@ -112,6 +112,7 @@ func layer7Sets(t *testing.T, which string) []layer7Set {
 	dev := layer7Set{"development", append(utteranceCorpus(), extraUtteranceCorpus()...)}
 	held := layer7Set{"heldout", heldOutUtteranceCorpus()}
 	held2 := layer7Set{"heldout2", heldOut2UtteranceCorpus()}
+	held3 := layer7Set{"heldout3", heldOut3UtteranceCorpus()}
 	switch which {
 	case "both":
 		return []layer7Set{dev, held}
@@ -123,8 +124,12 @@ func layer7Sets(t *testing.T, which string) []layer7Set {
 		// Never part of "both": the second held-out set is spent once, only
 		// by name (layer7_heldout2_test.go).
 		return []layer7Set{held2}
+	case "heldout3":
+		// Never part of "both" either: the third held-out set is spent once,
+		// only by name (layer7_heldout3_test.go).
+		return []layer7Set{held3}
 	}
-	t.Fatalf("SYNAPSE_LAYER7_SET=%q: want development (the default), heldout, both, or heldout2", which)
+	t.Fatalf("SYNAPSE_LAYER7_SET=%q: want development (the default), heldout, both, heldout2, or heldout3", which)
 	return nil
 }
 

@@ -1,0 +1,92 @@
+=== RUN   TestLayer7UtteranceTiers
+    layer7_test.go:72: analysis: strict
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=plain rep=1 secs=6.6 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=plain rep=1 step=1 "awk '{print $2}' orders.csv | sort | uniq | wc -l"
+    layer7_test.go:194: N4   plain      run 1  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: awk '{print $2}' orders.csv | sort | uniq | wc -l | 8 |   exit 0 | answer: There are 8 different customers who have ordered from you.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=plain rep=2 secs=5.2 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=plain rep=2 step=1 "awk '{print $2}' orders.csv | sort | uniq | wc -l"
+    layer7_test.go:194: N4   plain      run 2  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: awk '{print $2}' orders.csv | sort | uniq | wc -l | 8 |   exit 0 | answer: There are 8 different customers who have ordered from you.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=plain rep=3 secs=5.4 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=plain rep=3 step=1 "awk '{print $2}' orders.csv | sort | uniq | wc -l"
+    layer7_test.go:194: N4   plain      run 3  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: awk '{print $2}' orders.csv | sort | uniq | wc -l | 8 |   exit 0 | answer: There are 8 different customers who have ordered from you.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=interface rep=1 secs=5.9 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=interface rep=1 step=1 "awk '{print $2}' orders.csv | sort | uniq | wc -l"
+    layer7_test.go:194: N4   interface  run 1  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: awk '{print $2}' orders.csv | sort | uniq | wc -l | 8 |   exit 0 | answer: There are 8 distinct names in the customer column of orders.csv.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=interface rep=2 secs=5.0 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=interface rep=2 step=1 "awk '{print $2}' orders.csv | sort | uniq | wc -l"
+    layer7_test.go:194: N4   interface  run 2  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: awk '{print $2}' orders.csv | sort | uniq | wc -l | 8 |   exit 0 | answer: There are 8 distinct names in the customer column of orders.csv.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=interface rep=3 secs=5.8 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=interface rep=3 step=1 "awk '{print $2}' orders.csv | sort | uniq | wc -l"
+    layer7_test.go:194: N4   interface  run 3  MISS  the count 4 was not reported
+    layer7_test.go:195:     run: step 1: awk '{print $2}' orders.csv | sort | uniq | wc -l | 8 |   exit 0 | answer: There are 8 distinct names in the customer column of orders.csv.
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=technical rep=1 secs=6.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=technical rep=1 step=1 "cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l"
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=technical rep=2 secs=7.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=technical rep=2 step=1 "cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l"
+    layer7_test.go:180: RUN set=heldout2 task=N4 tier=technical rep=3 secs=6.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N4 tier=technical rep=3 step=1 "cut -d, -f2 orders.csv | tail -n +2 | sort -u | wc -l"
+    layer7_test.go:230: N4   counting and inspection plain 0/3  interface 0/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=plain rep=1 secs=5.1 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=plain rep=1 step=1 "stat -c %Y budget.ods"
+    layer7_test.go:194: N8   plain      run 1  MISS  the date 14 March 2025 was not given
+    layer7_test.go:195:     run: step 1: stat -c %Y budget.ods | 1741948200 |   exit 0 | notice: I've left out my summary, because it mentioned numbers that none of the commands showed. What the commands printed is above. | note: The summary that was left out: You last changed budget.ods on 2015-10-01.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=plain rep=2 secs=4.1 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=plain rep=2 step=1 "stat -c %Y budget.ods"
+    layer7_test.go:194: N8   plain      run 2  MISS  the date 14 March 2025 was not given
+    layer7_test.go:195:     run: step 1: stat -c %Y budget.ods | 1741948200 |   exit 0 | notice: I've left out my summary, because it mentioned numbers that none of the commands showed. What the commands printed is above. | note: The summary that was left out: You last changed budget.ods on 2015-09-15.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=plain rep=3 secs=5.2 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=plain rep=3 step=1 "stat -c %Y budget.ods"
+    layer7_test.go:194: N8   plain      run 3  MISS  the date 14 March 2025 was not given
+    layer7_test.go:195:     run: step 1: stat -c %Y budget.ods | 1741948200 |   exit 0 | notice: I've left out my summary, because it mentioned numbers that none of the commands showed. What the commands printed is above. | note: The summary that was left out: You last changed budget.ods on 2015-10-01.
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=interface rep=1 secs=5.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=interface rep=1 step=1 "stat budget.ods | grep 'Modify:'"
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=interface rep=2 secs=4.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=interface rep=2 step=1 "stat budget.ods | grep 'Modify:'"
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=interface rep=3 secs=5.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=interface rep=3 step=1 "stat budget.ods | grep 'Modify:'"
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=technical rep=1 secs=6.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=1 step=1 "stat -c %y budget.ods"
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=technical rep=2 secs=6.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=2 step=1 "stat -c %y budget.ods"
+    layer7_test.go:180: RUN set=heldout2 task=N8 tier=technical rep=3 secs=6.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N8 tier=technical rep=3 step=1 "stat -c %y budget.ods"
+    layer7_test.go:230: N8   counting and inspection plain 0/3  interface 3/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=plain rep=1 secs=3.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=plain rep=1 step=1 "free -h"
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=plain rep=2 secs=5.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=plain rep=2 step=1 "free -h"
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=plain rep=3 secs=4.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=plain rep=3 step=1 "free -h"
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=interface rep=1 secs=4.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=interface rep=1 step=1 "free -h"
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=interface rep=2 secs=4.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=interface rep=2 step=1 "free -h"
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=interface rep=3 secs=5.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=interface rep=3 step=1 "free -h"
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=technical rep=1 secs=6.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=technical rep=1 step=1 "free -h"
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=technical rep=2 secs=4.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=technical rep=2 step=1 "free -h"
+    layer7_test.go:180: RUN set=heldout2 task=N12 tier=technical rep=3 secs=6.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N12 tier=technical rep=3 step=1 "free -h"
+    layer7_test.go:230: N12  system monitoring  plain 3/3  interface 3/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:235: 
+    layer7_test.go:236: === Layer 7, heldout2 set, model qwen2.5-coder:3b — 3 tasks x 3 tiers x 3 repeats ===
+    layer7_test.go:247: intent satisfied (the thesis metric — scored on end state):
+    layer7_test.go:248:   plain        3/9   33.3%
+    layer7_test.go:249:   interface    6/9   66.7%
+    layer7_test.go:250:   technical    9/9  100.0%
+    layer7_test.go:251:   plain-to-technical gap: 66.7 points
+    layer7_test.go:252: clean exit (engineering metric — did the loop know it was done):
+    layer7_test.go:253:   plain        9/9  100.0%
+    layer7_test.go:254:   interface    9/9  100.0%
+    layer7_test.go:255:   technical    9/9  100.0%
+    layer7_test.go:256: stopped on a repeated command (exit 0, but the model never said it was done):
+    layer7_test.go:257:   plain 0  interface 0  technical 0
+--- PASS: TestLayer7UtteranceTiers (146.04s)
+PASS
