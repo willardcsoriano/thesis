@@ -1,0 +1,8 @@
+commit 40dc0ac6ea2f0dd1f489cad7205765d6f9f4626f
+date 2026-12-05T14:11:33Z
+cpus 12
+memory 23464 MB
+shards 4; layers 7; set heldout2; aids none peek tools refs lint literal all
+bubblewrap works
+ollama 0.40.11 at http://127.0.0.1:11434
+model qwen2.5-coder:7b digest dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364

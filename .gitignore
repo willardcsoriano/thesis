@@ -151,6 +151,8 @@ cover/
 
 # Django stuff:
 *.log
+# Shard logs that tools/rent/keep.py keeps are evidence, read again by compare_aids.py.
+!prototype/pilot/live/**/*.log
 local_settings.py
 db.sqlite3
 db.sqlite3-journal

@@ -1,0 +1,83 @@
+=== RUN   TestLayer7UtteranceTiers
+    layer7_test.go:72: analysis: strict
+    layer7_test.go:180: RUN set=development task=U4 tier=plain rep=1 secs=9.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=plain rep=1 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=plain rep=2 secs=11.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=plain rep=2 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=plain rep=3 secs=6.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=plain rep=3 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=interface rep=1 secs=12.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=interface rep=1 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=interface rep=2 secs=8.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=interface rep=2 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=interface rep=3 secs=12.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=interface rep=3 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=technical rep=1 secs=7.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=technical rep=1 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=technical rep=2 secs=8.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=technical rep=2 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=technical rep=3 secs=9.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=technical rep=3 step=1 "wc -l log.txt"
+    layer7_test.go:230: U4   text processing    plain 3/3  interface 3/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:180: RUN set=development task=U8 tier=plain rep=1 secs=16.9 exit=1 ok=true capped=false outcome=gave_up
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=1 step=1 "mkdir logs && mv one.log two.log logs/"
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=1 step=2 "mv *.log logs/"
+    layer7_test.go:222: U8   plain      run 1  DIRTY intent satisfied but exit 1 (gave_up)
+    layer7_test.go:224:     run: ... one.log two.log logs/ |   exit 0 | step 2: mv *.log logs/ |   stderr: mv: cannot stat '*.log': No such file or directory |   exit 1 | notice: The command I tried didn't work, and I couldn't find another way to do it. Its error message is above; it may say what went wrong, such as a file name that doesn't exist. | answer: A folder called logs has been created, and one.log and two.log have been moved into it. However, no other log files were found to move, so the task is complete. | notice: The last command found nothing: mv *.log logs/ | If you expected a result, it may have looked for the wrong name or word.
+    layer7_test.go:180: RUN set=development task=U8 tier=plain rep=2 secs=9.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=2 step=1 "mkdir logs && mv one.log two.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=plain rep=3 secs=16.0 exit=1 ok=true capped=false outcome=gave_up
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=3 step=1 "mkdir logs && mv one.log two.log logs/"
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=3 step=2 "mv *.log logs/"
+    layer7_test.go:222: U8   plain      run 3  DIRTY intent satisfied but exit 1 (gave_up)
+    layer7_test.go:224:     run: ... one.log two.log logs/ |   exit 0 | step 2: mv *.log logs/ |   stderr: mv: cannot stat '*.log': No such file or directory |   exit 1 | notice: The command I tried didn't work, and I couldn't find another way to do it. Its error message is above; it may say what went wrong, such as a file name that doesn't exist. | answer: A folder called logs has been created, and one.log and two.log have been moved into it. However, no other log files were found to move, so the task is complete. | notice: The last command found nothing: mv *.log logs/ | If you expected a result, it may have looked for the wrong name or word.
+    layer7_test.go:180: RUN set=development task=U8 tier=interface rep=1 secs=12.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=interface rep=1 step=1 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=interface rep=2 secs=10.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=interface rep=2 step=1 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=interface rep=3 secs=9.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=interface rep=3 step=1 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=technical rep=1 secs=18.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=1 step=1 "ls -la"
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=1 step=2 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=technical rep=2 secs=17.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=2 step=1 "ls -la"
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=2 step=2 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=technical rep=3 secs=17.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=3 step=1 "ls -la"
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=3 step=2 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:230: U8   file organisation  plain 3/3  interface 3/3  technical 3/3   (clean exit 1/3/3)
+    layer7_test.go:180: RUN set=development task=U12 tier=plain rep=1 secs=10.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=plain rep=1 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=plain rep=2 secs=7.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=plain rep=2 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=plain rep=3 secs=10.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=plain rep=3 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=interface rep=1 secs=10.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=interface rep=1 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=interface rep=2 secs=8.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=interface rep=2 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=interface rep=3 secs=8.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=interface rep=3 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=technical rep=1 secs=7.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=technical rep=1 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=technical rep=2 secs=6.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=technical rep=2 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=technical rep=3 secs=5.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=technical rep=3 step=1 "cp -r src backup"
+    layer7_test.go:230: U12  file organisation  plain 3/3  interface 3/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:235: 
+    layer7_test.go:236: === Layer 7, development set, model qwen2.5-coder:7b — 3 tasks x 3 tiers x 3 repeats ===
+    layer7_test.go:247: intent satisfied (the thesis metric — scored on end state):
+    layer7_test.go:248:   plain        9/9  100.0%
+    layer7_test.go:249:   interface    9/9  100.0%
+    layer7_test.go:250:   technical    9/9  100.0%
+    layer7_test.go:251:   plain-to-technical gap: 0.0 points
+    layer7_test.go:252: clean exit (engineering metric — did the loop know it was done):
+    layer7_test.go:253:   plain        7/9   77.8%
+    layer7_test.go:254:   interface    9/9  100.0%
+    layer7_test.go:255:   technical    9/9  100.0%
+    layer7_test.go:256: stopped on a repeated command (exit 0, but the model never said it was done):
+    layer7_test.go:257:   plain 0  interface 0  technical 0
+--- PASS: TestLayer7UtteranceTiers (287.77s)
+PASS

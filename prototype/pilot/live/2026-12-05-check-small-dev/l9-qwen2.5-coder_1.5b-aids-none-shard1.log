@@ -1,0 +1,50 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:41: analysis: strict
+    layer9_test.go:131: TURN set=development conv=C2 turn=1 rep=1 secs=2.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=1 "buy milk"
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=1 "The contents of notes.txt are \"buy milk\"."
+    layer9_test.go:131: TURN set=development conv=C2 turn=2 rep=1 secs=4.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=1 "dear sam"
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=1 "buy milk"
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=1 "The command `cat notes.txt` was run, and it produced the output \"buy milk\"."
+    layer9_test.go:131: TURN set=development conv=C2 turn=1 rep=2 secs=2.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=2 "buy milk"
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=2 "The contents of notes.txt are \"buy milk\"."
+    layer9_test.go:131: TURN set=development conv=C2 turn=2 rep=2 secs=3.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=2 "dear sam"
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=2 "buy milk"
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=2 "The output of the first command was \"dear sam\", and the output of the second command was \"buy milk\"."
+    layer9_test.go:131: TURN set=development conv=C2 turn=1 rep=3 secs=2.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=3 "buy milk"
+    layer9_test.go:146: TOLD conv=C2 turn=1 rep=3 "The contents of notes.txt are \"buy milk\"."
+    layer9_test.go:131: TURN set=development conv=C2 turn=2 rep=3 secs=3.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=3 "dear sam"
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=3 "buy milk"
+    layer9_test.go:146: TOLD conv=C2 turn=2 rep=3 "The command `cat notes.txt` was run, and it produced the output \"buy milk\"."
+    layer9_test.go:131: TURN set=development conv=C6 turn=1 rep=1 secs=2.6 exit=0 ok=false capped=false outcome=repeated_success
+    layer9_test.go:138: C6  turn 1 run 1  MISS  did not report 2  (said "hi! how many files are in this folder?")
+    layer9_test.go:139:     run: step 1: ls -l | grep -c . | 3 |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l | grep -c . | answer: There are 3 files in the current directory.
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=1 "3"
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=1 "There are 3 files in the current directory."
+    layer9_test.go:131: TURN set=development conv=C6 turn=2 rep=1 secs=3.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:146: TOLD conv=C6 turn=2 rep=1 "You successfully copied notes.txt to notes.bak."
+    layer9_test.go:131: TURN set=development conv=C6 turn=1 rep=2 secs=3.4 exit=0 ok=false capped=false outcome=repeated_success
+    layer9_test.go:138: C6  turn 1 run 2  MISS  did not report 2  (said "hi! how many files are in this folder?")
+    layer9_test.go:139:     run: step 1: ls -l | grep -c . | 3 |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l | grep -c . | answer: There are 3 files in the current directory.
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=2 "3"
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=2 "There are 3 files in the current directory."
+    layer9_test.go:131: TURN set=development conv=C6 turn=2 rep=2 secs=2.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:146: TOLD conv=C6 turn=2 rep=2 "You successfully copied notes.txt to notes.bak."
+    layer9_test.go:131: TURN set=development conv=C6 turn=1 rep=3 secs=3.0 exit=0 ok=false capped=false outcome=repeated_success
+    layer9_test.go:138: C6  turn 1 run 3  MISS  did not report 2  (said "hi! how many files are in this folder?")
+    layer9_test.go:139:     run: step 1: ls -l | grep -c . | 3 |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l | grep -c . | answer: There are 3 files in the current directory.
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=3 "3"
+    layer9_test.go:146: TOLD conv=C6 turn=1 rep=3 "There are 3 files in the current directory."
+    layer9_test.go:131: TURN set=development conv=C6 turn=2 rep=3 secs=3.0 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:146: TOLD conv=C6 turn=2 rep=3 "You successfully copied notes.txt to notes.bak."
+    layer9_test.go:156: 
+    layer9_test.go:157: === Layer 9, development set, model qwen2.5-coder:1.5b — 2 conversations x 3 repeats ===
+    layer9_test.go:161: turns satisfied:            9/12   75.0%
+    layer9_test.go:162: conversations all right:    3/6   50.0%
+--- PASS: TestLayer9Conversations (37.78s)
+PASS
