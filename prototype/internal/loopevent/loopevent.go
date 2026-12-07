@@ -38,6 +38,11 @@ const (
 	// them belong to a reply that failed part way, and are to be discarded:
 	// they were never a reply.
 	AnswerPart
+	// Open: the task asked for something to be opened, and it was started; it is
+	// the task's last event. Command is the target as the model named it, and
+	// Text says in plain words what opened ("Opened Mousepad."). Nothing was run
+	// as a command, so no Result follows.
+	Open
 )
 
 // Event is one thing the loop wants the interface to know.
@@ -76,6 +81,7 @@ var kindNames = map[Kind]string{
 	Note:       "note",
 	Approval:   "approval",
 	AnswerPart: "answer_part",
+	Open:       "open",
 }
 
 // String returns the Kind's wire name, or "unknown" for a value with none.

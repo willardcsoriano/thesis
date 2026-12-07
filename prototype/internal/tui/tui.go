@@ -982,6 +982,17 @@ func (m *Model) onEvent(ev loopevent.Event) tea.Cmd {
 		m.cur.replying = ""
 		return m.block(termsafe.Display(ev.Text))
 
+	case loopevent.Open:
+		// What the task was for: told like an answer, since nothing else follows.
+		m.cur.answered = true
+		m.status = ""
+		// The step announced for it was never a command that ran, so it is not
+		// counted in "Ran N commands".
+		if n := len(m.cur.steps); n > 0 && m.cur.steps[n-1].step == ev.Step {
+			m.cur.steps = m.cur.steps[:n-1]
+		}
+		return m.block(termsafe.Display(ev.Text))
+
 	case loopevent.Notice:
 		return sequence(m.hiddenBefore(), m.block(termsafe.Display(ev.Text)))
 
