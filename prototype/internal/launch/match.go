@@ -9,27 +9,40 @@ import (
 // deliberately not a fuzzy search: a guess that opens the wrong program is
 // worse than asking.
 //
-// First, an exact (case-insensitive) match on the desktop-file ID, the last
-// part of a reverse-DNS ID (org.xfce.mousepad is "mousepad"), the Name, or the
-// program Exec starts. If any entry matches that way, those are the answer,
-// one entry or several. Otherwise a match by words: every word of the request
-// (less filler such as "the" or "app") must be a word in the entry's Name,
-// GenericName or Keywords, so "open the editor" finds the text editors. Entries
-// marked NoDisplay are left out of the word match, since a person was never
-// meant to find them by browsing.
+// Matching goes by tiers, and the first tier with a hit is the answer, one
+// entry or several:
+//
+//  1. the desktop-file ID, or the last part of a reverse-DNS ID
+//     (org.xfce.mousepad is "mousepad");
+//  2. the Name;
+//  3. the program Exec starts, when Exec is that program and nothing but field
+//     codes. A settings entry that runs "mousepad --preferences" is not the
+//     program "mousepad".
+//
+// Otherwise a match by words: every word of the request (less filler such as
+// "the" or "app") must be a word in the entry's Name, GenericName or Keywords,
+// so "open the editor" finds the text editors. Entries marked NoDisplay are left
+// out of the word match, since a person was never meant to find them by
+// browsing. Among word matches, entries that start their program plainly win
+// over ones that start it with extra arguments (the settings dialog of an app
+// is not the app), and of entries starting the same program the one with the
+// fewest Name words beyond the request wins. Different programs that still tie
+// are all returned.
 func Match(entries []Entry, target string) []Entry {
 	want := normalise(strings.TrimSuffix(target, ".desktop"))
 	if want == "" {
 		return nil
 	}
-	var exact []Entry
-	for _, e := range entries {
-		if exactMatch(e, want) {
-			exact = append(exact, e)
+	for _, tier := range []func(Entry, string) bool{idMatch, nameMatch, execMatch} {
+		var hit []Entry
+		for _, e := range entries {
+			if tier(e, want) {
+				hit = append(hit, e)
+			}
 		}
-	}
-	if len(exact) > 0 {
-		return exact
+		if len(hit) > 0 {
+			return hit
+		}
 	}
 
 	words := requestWords(target)
@@ -53,11 +66,53 @@ func Match(entries []Entry, target string) []Entry {
 			out = append(out, e)
 		}
 	}
+	return preferMain(out, words)
+}
+
+// preferMain narrows word matches to the main entry of each program.
+func preferMain(in []Entry, words []string) []Entry {
+	if len(in) < 2 {
+		return in
+	}
+	var plain []Entry
+	for _, e := range in {
+		if e.execPlain {
+			plain = append(plain, e)
+		}
+	}
+	if len(plain) > 0 {
+		in = plain
+	}
+	asked := map[string]bool{}
+	for _, w := range words {
+		asked[w] = true
+	}
+	extra := func(e Entry) int {
+		n := 0
+		for _, w := range splitWords(e.Name) {
+			if !asked[w] {
+				n++
+			}
+		}
+		return n
+	}
+	best := map[string]int{}
+	for _, e := range in {
+		if b, ok := best[e.execBin]; !ok || extra(e) < b {
+			best[e.execBin] = extra(e)
+		}
+	}
+	var out []Entry
+	for _, e := range in {
+		if extra(e) == best[e.execBin] {
+			out = append(out, e)
+		}
+	}
 	return out
 }
 
-func exactMatch(e Entry, want string) bool {
-	if normalise(e.ID) == want || normalise(e.Name) == want || normalise(e.execBin) == want {
+func idMatch(e Entry, want string) bool {
+	if normalise(e.ID) == want {
 		return true
 	}
 	// A reverse-DNS ID (two or more dots) is known by its last part. One dot is
@@ -67,6 +122,10 @@ func exactMatch(e Entry, want string) bool {
 	}
 	return false
 }
+
+func nameMatch(e Entry, want string) bool { return normalise(e.Name) == want }
+
+func execMatch(e Entry, want string) bool { return e.execPlain && normalise(e.execBin) == want }
 
 func normalise(s string) string {
 	return strings.Join(strings.Fields(strings.ToLower(s)), " ")
