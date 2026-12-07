@@ -29,9 +29,17 @@ import (
 // fewest Name words beyond the request wins. Different programs that still tie
 // are all returned.
 func Match(entries []Entry, target string) []Entry {
+	hits, _ := matchTier(entries, target)
+	return hits
+}
+
+// matchTier is Match, and says whether the answer came from an exact tier (ID,
+// Name or plain Exec program) rather than from words. Only an exact match is
+// strong enough to beat a file of the same name.
+func matchTier(entries []Entry, target string) (hits []Entry, exact bool) {
 	want := normalise(strings.TrimSuffix(target, ".desktop"))
 	if want == "" {
-		return nil
+		return nil, false
 	}
 	for _, tier := range []func(Entry, string) bool{idMatch, nameMatch, execMatch} {
 		var hit []Entry
@@ -41,13 +49,13 @@ func Match(entries []Entry, target string) []Entry {
 			}
 		}
 		if len(hit) > 0 {
-			return hit
+			return hit, true
 		}
 	}
 
 	words := requestWords(target)
 	if len(words) == 0 {
-		return nil
+		return nil, false
 	}
 	var out []Entry
 	for _, e := range entries {
@@ -66,7 +74,7 @@ func Match(entries []Entry, target string) []Entry {
 			out = append(out, e)
 		}
 	}
-	return preferMain(out, words)
+	return preferMain(out, words), false
 }
 
 // preferMain narrows word matches that are several doors to one app. Matches

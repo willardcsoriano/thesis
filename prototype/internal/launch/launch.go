@@ -151,10 +151,18 @@ func Open(ctx context.Context, target string) (Result, error) {
 		return openPath(ctx, target, target)
 	}
 	// A bare word is an app first: "firefox" must not open a folder that
-	// happens to be called firefox in the working directory. Only when no
-	// app is meant is it tried as a file or folder there.
+	// happens to be called firefox in the working directory. But only an exact
+	// app match wins over a file: "document.pdf" is the file in front of the
+	// person, not a viewer whose keywords happen to say pdf. With no app at all
+	// it is tried as a file or folder there.
 	if !strings.HasPrefix(target, "-") {
-		res, err := openApp(ctx, target)
+		hits, exact := lookupApp(target)
+		if len(hits) > 0 && !exact {
+			if _, err := os.Lstat(target); err == nil {
+				return openPath(ctx, target, target)
+			}
+		}
+		res, err := openApp(ctx, target, hits)
 		var nf *NotFoundError
 		if !errors.As(err, &nf) || nf.Path {
 			return res, err
@@ -204,17 +212,27 @@ func checkURL(t, scheme string) error {
 		return &RefusedError{Target: t, Reason: "the address has no host"}
 	}
 	if scheme == "mailto" {
-		// Mail clients attach the file a mailto: names; that would send a file
-		// out of the machine.
-		q, qerr := url.ParseQuery(u.RawQuery)
-		bad := qerr != nil && strings.Contains(strings.ToLower(u.RawQuery), "attach")
-		for k := range q {
-			if lk := strings.ToLower(k); lk == "attach" || lk == "attachment" {
-				bad = true
-			}
+		return checkMailto(t, u.RawQuery)
+	}
+	return nil
+}
+
+// mailtoFields are the header fields a mail link may set. Anything else, such as
+// attach, is refused: mail clients act on more than these (they attach the
+// file a link names), so an allow-list, not a list of bad names, which an
+// encoding or a stray character gets around.
+var mailtoFields = map[string]bool{"to": true, "cc": true, "bcc": true, "subject": true, "body": true}
+
+func checkMailto(t, rawQuery string) error {
+	// Both & and ; separate fields in the wild, so both split here.
+	for _, pair := range strings.FieldsFunc(rawQuery, func(r rune) bool { return r == '&' || r == ';' }) {
+		key, _, _ := strings.Cut(pair, "=")
+		name, err := url.QueryUnescape(key)
+		if err != nil {
+			return &RefusedError{Target: t, Reason: "the mail link is not valid"}
 		}
-		if bad {
-			return &RefusedError{Target: t, Reason: "a mail link that attaches a file is not opened"}
+		if !mailtoFields[strings.ToLower(strings.TrimSpace(name))] {
+			return &RefusedError{Target: t, Reason: "a mail link may set only to, cc, bcc, subject and body"}
 		}
 	}
 	return nil
@@ -388,9 +406,18 @@ func openWithXDG(ctx context.Context, arg, kind, name string) (Result, error) {
 	return Result{Kind: kind, Name: name}, nil
 }
 
-// openApp finds an installed application by name and starts it.
-func openApp(ctx context.Context, target string) (Result, error) {
-	matches := Match(Index(), target)
+// lookupApp matches target against the installed apps. When nothing matches,
+// the index is read again once: an app installed since it was cached (the chat
+// is long-lived) is found without a restart.
+func lookupApp(target string) (hits []Entry, exact bool) {
+	if hits, exact = matchTier(Index(), target); len(hits) > 0 {
+		return hits, exact
+	}
+	return matchTier(reloadIndex(), target)
+}
+
+// openApp starts the one application among matches.
+func openApp(ctx context.Context, target string, matches []Entry) (Result, error) {
 	switch len(matches) {
 	case 0:
 		return Result{}, &NotFoundError{Target: target}
