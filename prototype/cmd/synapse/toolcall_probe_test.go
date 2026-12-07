@@ -13,7 +13,7 @@
 // Coding agents do not classify input as chat-or-task. Tool-calling IS the
 // fork: the model emits a tool call when it wants to act and prose when it
 // does not, from one prompt, with no router. Adopting that would close four
-// open problems at once (rows 1, 2, 4, 16 — see the analysis in session
+// open problems at once (#199, and rows 1, 2 and 16 of the retired register — see the analysis in session
 // notes). It would also be a significant rewrite of runLoop.
 //
 // So this measures the load-bearing assumption first, because the rewrite is
