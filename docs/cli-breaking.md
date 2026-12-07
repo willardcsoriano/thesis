@@ -114,7 +114,7 @@ Box provisioning overlaps with writing Part 1. Part 2 starts after Part 1's fixe
 | the sandbox check fails on the box | stop Part 2's analysis-dependent runs; the CLI fuzzers and the hostile suite do not need bubblewrap and continue |
 | Ollama or the model pull fails | the hoarded model under `distro/hoard/models/` is copied up instead; failing that, Part 2 runs with the fake model only and the live round waits |
 | inference on CPU is too slow for four attackers | drop to two, then one; record the measured tokens per second |
-| an agent or SSH action is blocked by a permission rule or classifier | recorded in `open-problems.md`, reported at once, and every branch not needing it continues |
+| an agent or SSH action is blocked by a permission rule or classifier | opened as an issue, reported at once, and every branch not needing it continues |
 | a fuzzer finds a panic in `internal/effects` | fail closed on the CLI side (recover, treat as unresolved), record it in `analyzer-defects.md`, leave the frozen package untouched |
 | a fix needs a change to the contract | help text, `docs/cli.md` and `cli_contract_test.go` change together (D48) |
 | a destructive round damages an attacker's tree | that user's home is deleted and recreated; the box is rebuilt only if the system itself is damaged |
