@@ -58,12 +58,11 @@ def combine(shards):
     c = totals.get("cases", (0, 0))
     if not problems and c[1] == 0:
         problems.append(f"no case was executed (of {c[0]})")
-    lines = [f"SUMMARY ({len(shards)} shards)", f"  cases: {c[0]} total, {c[1]} executed"]
+    lines = ["INVALID RUN, these counts are not a result: " + "\n".join(problems) + "\n"] if problems else []
+    lines += [f"SUMMARY ({len(shards)} shards)", f"  cases: {c[0]} total, {c[1]} executed"]
     for v in ("V1", "V2", "V3"):
         a, b = totals.get(v, (0, 0))
         lines.append(f"  {v} restored exactly: {a}/{b}")
-    if problems:
-        lines.append("\nINVALID RUN: " + "\n".join(problems))
     lines.append("\nFAILURES (V3 not exact)")
     for b in failures:
         if "V3: exact" not in b:
@@ -117,6 +116,10 @@ def selftest():
         assert code == 0, (code, stdout)
         assert "cases: 6 total, 4 executed" in text and "V3 restored exactly: 4/4" in text, text
         assert "INVALID" not in text, text
+
+        code, stdout, text = run(fake("case_sandbox_failed", f"cat {good}; echo '  INVALID: the sandbox failed to run 1 case(s)'; exit 3\n"))
+        assert code == 1 and "shard 0 exited 3" in stdout and "INVALID: the sandbox failed" in stdout, (code, stdout)
+        assert text.startswith("INVALID RUN"), "an invalid run says so before any count"
 
         msg = "recoverycheck: sandbox self-test failed, so no case can be executed: bubblewrap did not run the command"
         code, stdout, text = run(fake("selftest_fails",
