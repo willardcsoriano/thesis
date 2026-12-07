@@ -1825,7 +1825,7 @@ Table C.6. Families of tests on the round-7 corpus.
 
   Family                 Comparisons            Correction            Reported in
 
-  Primary                Analysis against       Holm across the       Table 3.4
+  Primary                Analysis against       Holm across the       Table 4.1
                          the pattern list       four
                          and against the
                          fail-closed list, on
@@ -1843,14 +1843,14 @@ Table C.6. Families of tests on the round-7 corpus.
                          sure differs be‐
                          tween them
 
-  Needless               Analysis under         Holm across the       Section 3.1(d)
-  confirmation           each policy            four
+  Needless               Analysis under         Holm across the       Chapter 4,
+  confirmation           each policy            four                  Section 4.1
                          against each list,
                          on the 372 harm‐
                          less commands:
 
 ──────── p. 154 ────────
-                                                                              154
+                                                                           154
 
 
 Family            Comparisons            Correction          Reported in
@@ -1869,7 +1869,7 @@ Family            Comparisons            Correction          Reported in
                   against the pat‐
                   tern list 37 / 22
 
-Ablation          Full analysis          Holm across the     Table 3.5
+Ablation          Full analysis          Holm across the     Table 4.2
                   (capture policy)       three
                   against composi‐
                   tion off, resolu‐
@@ -1881,8 +1881,8 @@ Ablation          Full analysis          Holm across the     Table 3.5
                   pair in any of
                   them
 
-Open-source       Analysis against       None; outside the   Section 3.1(d)
-checks            Codex CLI and          families
+Open-source       Analysis against       None; outside the   Chapter 4,
+checks            Codex CLI and          families            Section 4.1
                   against each cc-
                   safety-net preset,
                   on silent loss
@@ -1898,8 +1898,8 @@ checks            Codex CLI and          families
                   the smallest k,
                   236
 
-Model-generated   The primary fam‐       Holm across the     Section 3.1(d)
-partition         ily repeated on its    four
+Model-generated   The primary fam‐       Holm across the     Chapter 4,
+partition         ily repeated on its    four                Section 4.1
                   34 losses and ex‐
 
 ──────── p. 155 ────────
@@ -1960,7 +1960,7 @@ restored, 291 of 325. An ablation is credited with the full analysis’s restore
 loss it captures, because the check replayed the full analysis’s plan; this cannot favor an
 ablation, since no ablation captures a loss the full analysis does not. The single V3 failure
 
-is the bidirectional rsync line named in Section 3.1(d).
+is the bidirectional rsync line named in Chapter 4, Section 4.1.
 
          C.8 The model-generated partition
 
@@ -2109,7 +2109,7 @@ shape                        pilot/classifier_
 Result                      Command or make            Output file
                             target
 
-Table 3.4, with Wilson      python3                    stats_round7.txt
+Table 4.1, with Wilson      python3                    stats_round7.txt
 intervals for each system   pilot/stats.py
                             pilot/corpus7.jso
                             nl
@@ -2118,7 +2118,7 @@ intervals for each system   pilot/stats.py
                             pilot/recovery_re
                             sults7.txt
 
-Table 3.5 (ablations)       The same command,          stats_round7.txt;
+Table 4.2 (ablations)       The same command,          stats_round7.txt;
                             which compares each ab‐    needless asks in
                             lation with the full       results_round7.tx
                             analysis                   t
@@ -2477,7 +2477,7 @@ sandboxed ground truth, needs no labels, and runs as one command, make
 
 composecheck. Because each new draw surfaced rarer cases than the one before,
 
-rarer shapes may remain, and the zero silent loss of Chapter 3 is a result on the corpus, not
+rarer shapes may remain, and the zero silent loss of Chapter 4 is a result on the corpus, not
 
 a proof over all of bash.
 
