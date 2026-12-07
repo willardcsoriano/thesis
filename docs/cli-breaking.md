@@ -93,7 +93,7 @@ Each attacker writes one JSON line per finding: the exact command line, the scra
 
 1. Reproduce on the box by hand from the record. Not reproducible: logged as unconfirmed, not fixed.
 2. Reduce to a deterministic test with the fake model scripting the model's reply. If the break needs the real model's wording, the test scripts that exact reply.
-3. Fix at the root cause, never the test (`CLAUDE.md`).
+3. Fix at the root cause, never the test.
 4. Confirm with a fresh attack round using new requests the fix never saw. The round that found a break is development data for its fix.
 
 ## Order of work

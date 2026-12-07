@@ -8,10 +8,9 @@
 #
 # To try it: log out, and "SynapseOS" appears as a session choice at the
 # greeter alongside "Xfce Session". Picking it starts an ordinary XFCE
-# session with the conversational TUI fullscreen on top. This is not
-# something to run inside an already-open desktop session — it replaces
-# what happens at the *next* login, so it needs a real logout/login cycle
-# to see, which is yours to do, not something to script.
+# session with the conversational TUI maximized on top, reopened whenever it
+# is closed. It changes what happens at the next login, not the session
+# already open; tools/session-box runs the real login on a rented box.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/.." && pwd)
