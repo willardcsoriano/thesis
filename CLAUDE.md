@@ -66,7 +66,7 @@ The docs record why a call was made and what was tried and rejected. They are no
 Settle a thing in the cheapest tier that can settle it, and only then render it upward. Never fix the paper before fixing the doc it should have come from, and never write a doc for something the prototype has not shown to be true. When the paper and a doc disagree, the doc is right and the paper is stale. The paper is a living document, and updating it to match what the system now does is ordinary maintenance, never a reason to hold the prototype back. Dated snapshots in `thesis 1/archive/` and `research-methods/` are frozen records and are never edited.
 
 - **Design record before the code, amended after.** Anything the project builds rather than adopts gets an entry in `docs/algorithms.md` first: the problem, why nothing existing does it, the approach, and the evaluation design including its metrics and baseline, committed before any result exists. After implementation the entry is amended, not rewritten, with what the design got wrong.
-- **Log a problem when it is hit, before it is fixed.** `docs/open-problems.md` holds only what is outstanding. Add a row the moment something blocks; when it closes, move the row to `docs/retrospective.md` with the resolution.
+- **Open an issue when a problem is hit, before it is fixed.** Open problems are GitHub issues in this repository, not a file: open one the moment something blocks, with its evidence and what done looks like. The fix closes its issue; a resolution with a lesson worth keeping also gets an entry in `docs/retrospective.md`.
 - **Adopt by default** (`docs/vision.md`, Principles). Build only what nothing existing does, and show that before building.
 
 ## Repository facts

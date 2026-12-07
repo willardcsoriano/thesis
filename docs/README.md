@@ -22,7 +22,7 @@ This is the index to every document in the SynapseOS project: what each one owns
 Arriving cold, in this order:
 
 1. **`vision.md`** — what SynapseOS is and who it is for. Twenty minutes.
-2. **`open-problems.md`** — what is currently broken, blocked, or undecided. One page, and the fastest way to know where things actually stand.
+2. **The repository's open issues** (`gh issue list`) — what is currently broken, blocked, or undecided, and the fastest way to know where things actually stand.
 3. **`session.md`** — what happened last and what is pending. This is the handoff.
 4. **`../prototype/README.md`** — what is actually built right now.
 5. **`decisions.md`** — why anything is the way it is. Skim the index; read the entries you need.
@@ -39,7 +39,7 @@ These decide things. If one of them disagrees with another document, these win.
 | `scope.md` | The complete deliverables checklist and the three-track critical path (build / ethics / algorithm). If the thesis promised it exists, it is listed here | *Why* a deliverable exists, or the order it gets built in |
 | `prior-art.md` | What already exists for a problem, surveyed **before** anything is built for it — adopt, borrow the pattern, or build, with the evidence for whichever it was. The engineering counterpart to Chapter 2's academic review | The design of what gets built (that is `algorithms.md`) |
 | `algorithms.md` | The design record for everything the project **builds** rather than adopts — problem, why nothing existing does it, approach, failure modes, evaluation. Also the adoption ledger, and the candidates rejected. **Its contents are the contribution, by construction** | The survey that justified building (that is `prior-art.md`), the decision to pursue it (`decisions.md`), or the build order (`build-order.md`) |
-| `recoverability-analysis.md` | The single reference for the algorithm **as it is now**: problem, model, every step, the rule map (generated from the code and checked by a test), the guarantees and the test behind each, cost, coverage, results, limits, and next work | Why it was designed this way or how it evolved (that is `algorithms.md`), or open bugs (`open-problems.md`) |
+| `recoverability-analysis.md` | The single reference for the algorithm **as it is now**: problem, model, every step, the rule map (generated from the code and checked by a test), the guarantees and the test behind each, cost, coverage, results, limits, and next work | Why it was designed this way or how it evolved (that is `algorithms.md`), or open bugs (GitHub issues) |
 | `shell-fundamentals.md` | A study guide to bash for the team, from reading a command to scripts, with each lesson tied to what the analysis sees (real `effexplain` output) and panel-style questions | The algorithm's full rules (that is `recoverability-analysis.md`) |
 | `safety-model.md` | The classifier-verdict and undo-mechanism taxonomy: which command shape gets which undo path, and why | The recoverability algorithm — that is `algorithms.md` Entry 1. This file is the baseline it must beat |
 | `vision.md` | Product vision, the falsifiable hypothesis, the audience, the non-goals, and the three horizons | Current status of anything |
@@ -70,8 +70,7 @@ These remember things. They are append-mostly and they grow.
 | File | Owns | Note |
 |---|---|---|
 | `session.md` | Session-by-session handoff: what changed, what is pending, the "Files to Know" index | **Not tracked by git** — it is in `.gitignore` deliberately, so it exists only on the working machine and has no history or backup |
-| `open-problems.md` | **The live register — everything currently broken, blocked, or undecided.** Holds only open items; a resolved row moves out to `retrospective.md`, so the file stays bounded by what is outstanding rather than by project history | Tracked |
-| `retrospective.md` | Process log: blockers hit, wrong turns taken, and the reusable lesson from each — and the archive resolved rows move into. Distinct from `session.md`, which records *what shipped* rather than *what was learned* | Tracked |
+| `retrospective.md` | Process log: blockers hit, wrong turns taken, and the reusable lesson from each. A resolved problem closes its issue; it gets an entry here only when its lesson is worth keeping. Distinct from `session.md`, which records *what shipped* rather than *what was learned* | Tracked |
 
 ## Tier 4 — Working notes
 
@@ -106,8 +105,8 @@ The question that prevents this map from decaying.
 | Something the project **builds** rather than adopts | `algorithms.md` — after `prior-art.md` shows why, written before the code and amended after |
 | Something the project **adopts** instead of building | `algorithms.md`'s adoption ledger |
 | What shipped this session | `session.md` |
-| Something currently broken, blocked, or undecided | `open-problems.md` — log it when you hit it, not when you fix it |
-| A mistake worth not repeating, or a problem now resolved | `retrospective.md` |
+| Something currently broken, blocked, or undecided | A GitHub issue — open it when you hit it, not when you fix it |
+| A mistake worth not repeating, or the lesson from a resolved problem | `retrospective.md` |
 | A fact that will be wrong in six months | `drift.md` |
 | An idea for after the thesis | `notes/future-features.md` |
 | How the destructive-testing environment is set up and reached | `testing-environment.md` |
@@ -134,6 +133,6 @@ If it fits none of these, that is the only case where a new document is warrante
 
 **2026-10-06** — `testing-environment.md` added: none of the eight prior rows fit a disposable cloud VM used for destructive testing and real-TTY/GUI manual tests, so it's the one case the map's own rule allows a new document for. The provisioning script stays in a separate ops repo (one fact, one home); this doc is what keeps the setup reproducible without it.
 
-**2026-09-13** — `prior-art.md` added (survey before building; the practice behind the adopt-first principle) and `open-problems.md` added (live register of what is open; resolved rows move out to `retrospective.md`). `algorithms.md` added, taking the recoverability specification out of `safety-model.md`, which keeps the taxonomy.
+**2026-09-13** — `prior-art.md` added (survey before building; the practice behind the adopt-first principle) and a register of open problems added (live register of what is open; resolved rows move out to `retrospective.md`). It was retired on 2026-12-07 (#172): open problems are GitHub issues. `algorithms.md` added, taking the recoverability specification out of `safety-model.md`, which keeps the taxonomy.
 
 **2026-09-12** — Map created. `roadmap.md` retired: its cross-horizon status was the fourth copy of a status already in `scope.md`, `build-order.md`, and `prototype/README.md`, and its horizon framing moved into `vision.md`. `future-features.md`, `wordbank.md`, and `brainstorm.md` moved into `notes/`. `layers.md` trimmed of the mode-by-mode table that `interface-modes.md` owns. `safety-model.md` gained the D29 algorithm specification.
