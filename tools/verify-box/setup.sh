@@ -13,9 +13,10 @@ branch=${1:?usage: setup.sh <branch> | --copied}
 user=verify
 repo=https://github.com/willardcsoriano/thesis.git
 
-# Not needed headless: the desktop session and the agent CLIs, which only the
+# Not needed headless: the desktop session, its probe tools (tools/session-box
+# installs them), and the agent CLIs, which only the
 # live study runs, on the researcher's machine (docs/testing-environment.md).
-skip=" xfce4 xfce4-session xfce4-terminal lightdm lightdm-gtk-greeter xserver-xorg chromium mousepad xclip nodejs npm "
+skip=" xfce4 xfce4-session xfce4-terminal lightdm lightdm-gtk-greeter xserver-xorg chromium mousepad xclip nodejs npm xdotool wmctrl x11-utils "
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq

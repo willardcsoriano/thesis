@@ -4,7 +4,7 @@ apt	bash	bash	yes	runtime: the executor runs every approved command with bash -o
 apt	coreutils	rm	yes	runtime: the file commands the analysis reasons about and undo restores after
 apt	coreutils	true	yes	runtime: what bubblewrap starts to prove namespaces work before resolution is sandboxed
 apt	strace	strace	yes	runtime: traces every resolver for sockets, so one that reads the network or a local service is refused, not read as finding nothing (internal/effects/nettrace.go); also agentprobe -strace (probe.Trace) and a corpus command
-apt	coreutils	sleep	yes	runtime: synapseos-session waits for the desktop before laying the TUI over it
+apt	coreutils	sleep	yes	runtime: synapseos-session waits for the window manager before the first chat, and between reopenings
 apt	findutils	find	yes	runtime: find and xargs, the wrappers the analysis reasons about; the find resolver
 apt	git	git	yes	runtime: git clean -n, git diff --name-only and rev-parse resolvers; undo's git reset
 apt	rsync	rsync	yes	runtime: rsync -n resolver
@@ -22,7 +22,7 @@ apt	systemd	systemctl	yes	runtime: is-active and is-enabled for the service-stat
 apt	sudo	sudo	yes	runtime: undo runs the inverses of package and service changes through sudo
 apt	xfce4	xfce4-panel	yes	runtime: the ordinary XFCE desktop under the GUI session (D27); the probe is one of its parts
 apt	xfce4-session	xfce4-session	yes	runtime: started by synapseos-session
-apt	xfce4-terminal	xfce4-terminal	yes	runtime: the fullscreen frame the GUI-mode TUI runs in
+apt	xfce4-terminal	xfce4-terminal	yes	runtime: the maximized window the GUI-mode TUI runs in, reopened by synapseos-session when closed
 apt	lightdm	lightdm	yes	runtime: display manager that offers the SynapseOS session at login
 apt	lightdm-gtk-greeter	lightdm-gtk-greeter	yes	runtime: lightdm's login screen, where the session is chosen
 apt	xserver-xorg	Xorg	yes	runtime: the X server the session runs on
@@ -35,7 +35,7 @@ apt	util-linux	flock	no	study: the lifeline lock that ends the agent command stu
 apt	coreutils	cp	no	study: copies the CLI into a frozen per-batch folder, so a host update cannot change it mid-batch (claudecode.Freeze)
 apt	util-linux	prlimit	no	study: process cap in the agent command study's sandbox (agentprobe refuses to run without it)
 apt	util-linux	setsid	no	study: tools/desktop-load starts each app of the everyday desktop load in its own process group, so stop.sh stops exactly those
-apt	mousepad	mousepad	no	study: the text editor of the everyday desktop load the model timings run under (tools/desktop-load); not part of the xfce4 package's dependencies
+apt	mousepad	mousepad	no	study: the text editor of the everyday desktop load the model timings run under (tools/desktop-load); not part of the xfce4 package's dependencies; also the first app tools/session-box opens by asking the chat
 apt	dash	sh	no	study: /bin/sh, the first process of the agent command study's isolated namespace
 apt	nodejs	node	no	study: runs Gemini CLI (engines node >=20; Debian 13 ships 20.19) and pilot/ccsafetynet.mjs
 apt	npm	npm	no	study: installs Gemini CLI and cc-safety-net@2.6.1 for pilot/ccsafetynet.mjs
@@ -65,6 +65,9 @@ apt	jq	jq	no	build: hoard.sh's toolchain checksum and model manifests; the guard
 apt	zstd	zstd	no	build: unpacks Ollama's official archive, the version distro/ollama-pin names, in tools/model-box/ollama.sh
 apt	bsdextrautils	column	no	build: prints tools/model-box/run.sh's results table
 apt	shellcheck	shellcheck	no	build: lints the shell scripts in tools/ and distro/
+apt	xdotool	xdotool	no	build: tools/session-box types requests into the SynapseOS chat and presses Alt+Tab through XTEST, in the automated login test
+apt	wmctrl	wmctrl	no	build: tools/session-box closes the chat window as the window manager's close does, in the automated login test
+apt	x11-utils	xprop	no	build: tools/session-box reads the window list, WM_CLASS, _NET_WM_PID, _NET_WM_STATE and _NET_ACTIVE_WINDOW of the live session
 apt	xvfb	xvfb-run	no	build: the headless X display tools/desktop-load/test.sh runs the real browser and editor on
 apt	gcc	gcc	no	build: cgo for go test -race (prototype/setup.md)
 apt	libc6-dev	/usr/include/stdlib.h	no	build: the C headers cgo compiles against; with gcc on PATH and these missing, go build and go vet fail (stdlib.h: No such file or directory)
