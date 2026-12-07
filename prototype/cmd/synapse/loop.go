@@ -191,6 +191,10 @@ type loopStep struct {
 	// removed is what the step deleted or moved away, for the refs aid's
 	// singular "it" (aids.go, oneThingNote); empty when the step failed.
 	removed []string
+	// noDisplay: an open that could not be tried because the session has no
+	// screen. If the task then ends without the model finding another way, the
+	// outcome is no_display, not the generic give-up (noDisplayCause).
+	noDisplay bool
 }
 
 // loopOption tunes runLoop without widening its signature for the many
@@ -529,6 +533,13 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				}
 			}
 		}
+		// A run command that is only a launch (xdg-open X, a bare firefox) would
+		// hang the step or wait for the app to close, so it is the open it means.
+		// Done before the repeat guards so an identical repeat is still caught.
+		if target, ok := launchShapedTarget(cmd); ok {
+			cfg.note(out, "Treated as a request to open "+target+", since running it as a command would wait for the app to close.", "")
+			cmd = openCommand(target)
+		}
 		// Guidance in the prompt reduces repetition but does not eliminate it at
 		// this model size. Stopping is better than spending the remaining steps
 		// re-running a known failure: it fails faster, it does not pad the
@@ -543,6 +554,11 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 					fmt.Fprintf(out, "This command already failed here, so running it again will not help: %s\n", displaySafe(cmd))
 				}
 				taskOutcome = outcomeRepeatedFailure
+				if noDisplayCause(history) && history[len(history)-1].command == cmd {
+					taskOutcome = outcomeNoDisplay
+					cfg.problem(errOut, noDisplayMessage, "no display", "error: cannot open anything here: no display\n")
+					return exitCodeFor(taskOutcome)
+				}
 				if answer, aerr := maybeAnswer(ctx, client, model, task, history, cfg); aerr == nil && answer != "" {
 					cfg.tellAnswer(out, task, history, answer)
 				}
@@ -589,6 +605,11 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				i, displaySafe(cmd), resp.EvalCount, resp.Latency().Round(time.Millisecond))
 		}
 
+		if (cmd == "" || cmd == "UNSUPPORTED") && noDisplayCause(history) {
+			taskOutcome = outcomeNoDisplay
+			cfg.problem(errOut, noDisplayMessage, "no display", "error: cannot open anything here: no display\n")
+			return exitCodeFor(taskOutcome)
+		}
 		if (cmd == "" || cmd == "UNSUPPORTED") && len(failedCommands(history)) > 0 {
 			// Not "this has no command-line equivalent": a command was tried and
 			// failed, and the model gave up. Saying the request is impossible
@@ -650,6 +671,13 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				taskOutcome = outcomeNothingToDo
 				return exitCodeFor(taskOutcome)
 			}
+			// DONE straight after an open that had no screen to run on is not
+			// a finished task: nothing was shown.
+			if history[len(history)-1].noDisplay {
+				taskOutcome = outcomeNoDisplay
+				cfg.problem(errOut, noDisplayMessage, "no display", "error: cannot open anything here: no display\n")
+				return exitCodeFor(taskOutcome)
+			}
 			// The answer comes before the mechanical completion line: it is
 			// what the user asked for, and the step count is bookkeeping.
 			if answer, aerr := maybeAnswer(ctx, client, model, task, history, cfg); aerr == nil && answer != "" {
@@ -672,6 +700,22 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 
 		if cfg.events != nil {
 			cfg.events(loopevent.Event{Kind: loopevent.Command, Step: i, Command: cmd, Tokens: resp.EvalCount, Latency: resp.Latency()})
+		}
+
+		// An open starts something for the person to use and changes nothing on
+		// disk, so it skips the checks below and the consent and undo paths.
+		if target, ok := openTargetOf(cmd); ok {
+			outcome, step := cfg.openStep(ctx, out, errOut, i, cmd, target)
+			history = append(history, step)
+			if outcome != "" {
+				taskOutcome = outcome
+				if outcome == outcomeOpened && journalFailed {
+					cfg.notice(out, "The task ran, but at least one step could not be recorded for undo, so it cannot be undone.")
+					taskOutcome = outcomeNotUndoable
+				}
+				return exitCodeFor(taskOutcome)
+			}
+			continue
 		}
 
 		// Resolved once per step and used both for the filesystem-aware
@@ -1023,6 +1067,11 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 	}
 
 	taskOutcome = outcomeStepLimit
+	if noDisplayCause(history) {
+		taskOutcome = outcomeNoDisplay
+		cfg.problem(errOut, noDisplayMessage, "no display", "error: cannot open anything here: no display\n")
+		return exitCodeFor(taskOutcome)
+	}
 	// Answering matters more here than on the happy path. A task that ran out
 	// of steps leaves the user with a wall of failed commands and no statement
 	// of what went wrong; the raw output is evidence, not an explanation.
@@ -1188,6 +1237,22 @@ func emptiedFiles(backups []undo.ContentBackup) []string {
 		}
 	}
 	return out
+}
+
+// noDisplayMessage is what the person is told when the task ends because it
+// needed a screen that is not there.
+const noDisplayMessage = "I can't open that: this session has no screen to show it on."
+
+// noDisplayCause reports whether the task is stuck on an open that had no
+// screen: the newest step is that open, so nothing has worked since. A later
+// step that succeeded, or one that failed for its own reason, means the open
+// is not why the task cannot finish.
+func noDisplayCause(history []loopStep) bool {
+	if len(history) == 0 {
+		return false
+	}
+	last := history[len(history)-1]
+	return last.noDisplay && last.result.ExitCode != 0
 }
 
 // lastFailed returns the most recent step that failed, or nil.

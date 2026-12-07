@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"synapseos/internal/loopevent"
 	"synapseos/internal/ollama"
@@ -39,8 +40,9 @@ Rules:
 // deciding to skip the classifier/confirmation gate for a later step; that
 // gate is enforced by runAdHoc, not by anything the model is trusted to do.
 const loopSystemPrompt = `You are the command translator for a Linux system running Debian 13 (Trixie).
-Decide the single next step needed to make progress on the task. Reply with an "action" of "run", "done", or "unsupported":
+Decide the single next step needed to make progress on the task. Reply with an "action" of "run", "open", "done", or "unsupported":
 - "run": there is a bash command that makes progress. Put it, and only it, in "command" — no explanation, no commentary, no markdown code fences.
+- "open": the task is to open an app, file, folder, or web address for the person to use. Put its name, path, or address in "command". Never use "run" to open something. To show, read, count, or list what is in a file or folder, use "run" with a command instead (cat, head, wc, ls).
 - "done": the steps already run for the CURRENT task have fully accomplished it. Leave "command" empty.
 - "unsupported": the task cannot be done with a shell command at all. Leave "command" empty.
 
@@ -72,7 +74,7 @@ Rules:
 var stepFormat = map[string]any{
 	"type": "object",
 	"properties": map[string]any{
-		"action":  map[string]any{"type": "string", "enum": []string{"run", "done", "unsupported"}},
+		"action":  map[string]any{"type": "string", "enum": []string{"run", "open", "done", "unsupported"}},
 		"command": map[string]any{"type": "string"},
 	},
 	"required": []string{"action", "command"},
@@ -82,6 +84,9 @@ var stepFormat = map[string]any{
 type stepDecision struct {
 	Action  string `json:"action"`
 	Command string `json:"command"`
+	// Target is accepted for "open" when a model puts the thing to open there
+	// instead of in command. It is not in stepFormat, so it is never asked for.
+	Target string `json:"target"`
 }
 
 // decodeStepDecision reads a stepFormat-shaped reply. ok is false when raw is
@@ -96,6 +101,23 @@ func decodeStepDecision(raw string) (cmd string, ok bool) {
 	switch d.Action {
 	case "run":
 		return cleanCommand(d.Command), true
+	case "open":
+		target := d.Command
+		if strings.TrimSpace(target) == "" {
+			target = d.Target
+		}
+		if target = cleanTarget(target); target == "" {
+			return "", true // nothing named: reported like any unusable reply
+		}
+		// A model that puts the whole launch line in the target ("xdg-open
+		// ~/Downloads") means the thing it opens. Only the plain launcher forms
+		// are unwrapped; "firefox https://x.org" stays whole and fails (#223).
+		if first, _, _ := strings.Cut(target, " "); launcherWords[first] && !strings.ContainsFunc(target, unicode.IsControl) {
+			if inner, ok := launchShapedTarget(target); ok {
+				target = inner
+			}
+		}
+		return openCommand(target), true
 	case "done":
 		return doneSentinel, true
 	case "unsupported":

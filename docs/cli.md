@@ -35,7 +35,7 @@ closed stdin, declines, so nothing unrecoverable runs unattended. Prompts and
 diagnostics go to stderr; stdout carries only results.
 
 --json writes one JSON object per line to stdout: command, result, answer,
-notice, problem, note, and approval events, then a final
+notice, problem, note, approval, and open events, then a final
 {"type":"end","outcome":...,"exit_code":...}.
 
 Exit codes:
@@ -47,6 +47,7 @@ Exit codes:
   5    the step limit was reached before the task finished
   6    the model backend could not be reached or did not answer
   7    done, but a step could not be recorded for undo, so it cannot be undone
+  8    asked to open something with no display to open it on; nothing was started
   129  stopped by a hang-up (SIGHUP)
   130  interrupted (Ctrl+C)
   143  stopped by SIGTERM, as timeout and supervisors send
@@ -105,6 +106,11 @@ Environment:
 | Appends are described as adding, links are named with what they reach, and a URL or socket library inside an interpreter one-liner counts as network | `TestConsentNamesAppendsLinksAndEmbeddedNetwork` |
 | A step that ran but could not be recorded for undo ends the task as `not_undoable` (exit 7: neither a failure nor a clean success), not `complete`; a study log that stops accepting events is reported once on stderr | `TestAStepThatCouldNotBeJournaledIsNotComplete`, `TestWriteFailureIsReportedOnce` |
 | The help documents every variable and exit code the program has | `TestHelpDocumentsEveryVariableAndExitCode`; the environment section is printed from `envVars` |
+| The model's `open` action starts an app, file, folder or web address detached (its own session, no step timeout) and ends the task as `opened` (exit 0) with one `open` event and no further model call; the app outlives synapse | `TestOpenActionStartsTheAppAndEndsTheTaskWithoutAnotherModelCall`, `TestRunOpensDetachedAndTheAppOutlivesSynapse`, `TestOpenedProcessIsDetachedAndSurvivesCancel` |
+| A run command that is only a launch (`xdg-open X`, `gtk-launch X`, `gio open X`, a bare GUI program) is opened instead of run; anything with options, pipes, redirects or expansions stays a command | `TestLaunchShapedRunCommandsBecomeOpens`, `TestOnlyPlainLaunchesAreNormalised` |
+| An open never asks, and no target reaches a shell or a launcher as anything but one literal argument; executables, `.desktop` files and schemes other than http, https and mailto are refused | `TestHostileTargetsAreNeverRunAndNeverAsk`, `TestFilesThatCouldRunAreRefused`, `TestHostileTargetsNeverRunAnything` |
+| An app name that matches several apps ends as `ambiguous` (exit 1) listing at most five; an unknown name, a missing path or a failed launcher is a failed step the model can answer, and a repeat of it stops the task | `TestAmbiguousNameListsAtMostFiveAndStartsNothing`, `TestUnknownAppIsAFailedStepAndTheModelCanTryAnotherName`, `TestRepeatedOpenStopsAtOnceAndStartsNothing` |
+| With neither `DISPLAY` nor `WAYLAND_DISPLAY` an open starts nothing; it is fed back as a failed step, and a task that cannot go on without the screen exits 8 (`no_display`) while one the model finishes with a command ends normally | `TestRunWithoutADisplayExitsWithItsOwnCode`, `TestRunWithoutADisplayAfterTheModelRetriesExitsEight`, `TestNoDisplayEndingsAreNoDisplay`, `TestNoDisplayOpenIsNotTheCauseOfALaterStepLimit`, `TestRepeatedFailureAfterANoDisplayOpenIsStillRepeatedFailure`, `TestNoDisplayOpenIsFedBackAndTheModelCanRecoverWithACommand` |
 
 The end-to-end tests run the real `main` (the test binary re-executes itself) against a fake Ollama, with the shipped default analysis (strict), and observe exit codes, both streams, and the files left behind.
 
@@ -117,13 +123,16 @@ One object per line on stdout. `type` is always present; the other fields appear
 | `command` | `step`, `command`, `tokens`, `latency_ms` | the model chose a command; it has not been checked or run yet |
 | `approval` | `step`, `command`, `text` | the command needs confirmation; the prompt is read from stdin next |
 | `result` | `step`, `command`, `stdout`, `stderr`, `exit_code`, `timed_out`, `not_run` | what the command did; `exit_code` is always present, including 0 |
+| `open` | `step`, `command`, `text` | something was opened and the task is over; `command` is what was asked for, `text` says what opened ("Opened Mousepad."); no `result` follows |
 | `answer` | `text` | the plain-language reply to the task |
 | `notice` | `text` | something to read now |
 | `problem` | `text`, `detail` | something went wrong: plain words, then the technical cause |
 | `note` | `text` | bookkeeping, such as memory being condensed |
 | `end` | `outcome`, `exit_code` | always last |
 
-`outcome` is one of `complete`, `nothing_to_do`, `declined`, `unsupported`, `step_limit`, `propose_error`, `execution_error`, `repeated_failure`, `repeated_success`, `reversed_step`, `gave_up`, `capture_failed` (the copy undo needs could not be saved, so the command did not run), `not_undoable` (the task ran, but a step could not be recorded for undo), `no_working_directory`, `interrupted`, `model_unavailable` (the pre-flight check failed before a task started), or `incomplete` (a bug if ever seen). `repeated_success` exits 0 like `complete`: the model proposed the command it had just run instead of saying it was done, so it was not run again and the task was answered from what had run. It is kept apart so a study never counts it as a task the model finished. `reversed_step` is the same for a proposed command that would only move back what the step before it had moved. `gave_up` is a command that failed with no other to try (exit 1). The wire names of the event types live in `internal/loopevent` and do not depend on the order of its constants. The reply is generated as a stream, but `--json` writes only the `answer` record that carries all of it: the pieces (`answer_part` in `internal/loopevent`, which the TUI draws as they arrive) are left out, so a script never reads half a reply. A reply that breaks off writes no `answer` record, as when it failed before streaming.
+An open step is a step like any other, so in `command` and `result` events, the plain `step N:` line and the study log its `command` is the target with the fixed prefix `OPEN ` (`OPEN firefox`, `OPEN ~/notes.txt`). The prefix is upper case so it cannot be mistaken for a shell command, and it is stable: a consumer may match on it. The `open` event itself carries the bare target in `command`.
+
+`outcome` is one of `complete`, `nothing_to_do`, `declined`, `unsupported`, `step_limit`, `propose_error`, `execution_error`, `repeated_failure`, `repeated_success`, `reversed_step`, `opened`, `ambiguous`, `no_display`, `gave_up`, `capture_failed` (the copy undo needs could not be saved, so the command did not run), `not_undoable` (the task ran, but a step could not be recorded for undo), `no_working_directory`, `interrupted`, `model_unavailable` (the pre-flight check failed before a task started), or `incomplete` (a bug if ever seen). `repeated_success` exits 0 like `complete`: the model proposed the command it had just run instead of saying it was done, so it was not run again and the task was answered from what had run. It is kept apart so a study never counts it as a task the model finished. `reversed_step` is the same for a proposed command that would only move back what the step before it had moved. `gave_up` is a command that failed with no other to try (exit 1). `opened` is a request to open an app, file, folder or web address (D54) that was started detached; it exits 0 and ends the task with no further model call. `ambiguous` is an app name that matched several installed apps, so none was opened and the candidates were listed (exit 1). `no_display` is an open with neither `DISPLAY` nor `WAYLAND_DISPLAY` set; nothing is started and the exit code is 8. The open is first fed back to the model as a failed step (no screen here; contents can be shown with a command), so the task can still finish normally if the model recovers with a command that completes it; it ends as `no_display` when the open is the newest step and the model then gives up, repeats that open, says done with nothing shown, or runs out of steps. Once any later step has succeeded or failed for its own reason, the open is not the cause: the task ends as it otherwise would (`step_limit`, `repeated_failure`, `gave_up`). A bare program name is taken for an open only when a display is present. The wire names of the event types live in `internal/loopevent` and do not depend on the order of its constants. The reply is generated as a stream, but `--json` writes only the `answer` record that carries all of it: the pieces (`answer_part` in `internal/loopevent`, which the TUI draws as they arrive) are left out, so a script never reads half a reply. A reply that breaks off writes no `answer` record, as when it failed before streaming.
 
 ## Known limits
 

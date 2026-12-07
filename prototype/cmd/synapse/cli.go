@@ -161,7 +161,7 @@ closed stdin, declines, so nothing unrecoverable runs unattended. Prompts and
 diagnostics go to stderr; stdout carries only results.
 
 --json writes one JSON object per line to stdout: command, result, answer,
-notice, problem, note, and approval events, then a final
+notice, problem, note, approval, and open events, then a final
 {"type":"end","outcome":...,"exit_code":...}.
 
 Exit codes:
@@ -173,6 +173,7 @@ Exit codes:
   5    the step limit was reached before the task finished
   6    the model backend could not be reached or did not answer
   7    done, but a step could not be recorded for undo, so it cannot be undone
+  8    asked to open something with no display to open it on; nothing was started
   129  stopped by a hang-up (SIGHUP)
   130  interrupted (Ctrl+C)
   143  stopped by SIGTERM, as timeout and supervisors send

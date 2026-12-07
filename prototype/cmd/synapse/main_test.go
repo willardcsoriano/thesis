@@ -455,8 +455,20 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	os.Setenv("HOME", home)
+	// Nor may any test read the machine's installed applications or depend on
+	// its graphical session: an empty applications directory and no display.
+	// Tests that need entries or a display set their own (newOpenBox).
+	apps, err := os.MkdirTemp("", "synapse-test-apps-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("XDG_DATA_HOME", apps)
+	os.Setenv("XDG_DATA_DIRS", apps)
+	os.Unsetenv("DISPLAY")
+	os.Unsetenv("WAYLAND_DISPLAY")
 	code := m.Run()
 	os.RemoveAll(home)
+	os.RemoveAll(apps)
 	os.Exit(code)
 }
 
