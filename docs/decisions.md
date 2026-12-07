@@ -59,6 +59,7 @@ This file records architectural and research design decisions that have been mad
   - [D51 — The loop stops a run the model cannot stop; Layer 9 tests conversations; live layers run on rented boxes](#d51--the-loop-stops-a-run-the-model-cannot-stop-layer-9-tests-conversations-live-layers-run-on-rented-boxes)
   - [D52 — Layer 7 accepts both fair readings of an ambiguous plain request; the harness aids each weakness it measured](#d52--layer-7-accepts-both-fair-readings-of-an-ambiguous-plain-request-the-harness-aids-each-weakness-it-measured)
   - [D53 — The model comparison runs on rented CPU servers only, on one server family](#d53--the-model-comparison-runs-on-rented-cpu-servers-only-on-one-server-family)
+  - [D54 — The chat opens apps, files, folders and web addresses on request, detached, with no confirmation](#d54--the-chat-opens-apps-files-folders-and-web-addresses-on-request-detached-with-no-confirmation)
 
 ## Decisions
 
@@ -918,3 +919,26 @@ D46 planned accuracy on a rented GPU and timing on Hetzner `cx23` to `cx53`. Wha
 **Rejected:** rerunning on `cx`, which would repeat three tiers for no question the thesis asks; a GPU sweep, which would add a GPU-to-CPU agreement check and a second provider for numbers the CPU servers already give.
 
 **Not decided here:** whether 32B is scored for accuracy at all, and which tier the study machine uses (D46).
+
+### D54 — The chat opens apps, files, folders and web addresses on request, detached, with no confirmation
+
+**Status:** Decided 2026-12-07, from the owner's GUI vision (issue #182). It brings the first step of the "active desktop" note in `notes/future-features.md` into thesis scope, in its simplest form, and builds on D13 and D27.
+
+D13 and D27 make SynapseOS an agent over an ordinary XFCE desktop, not a replacement for it, and the active-desktop note parks the wallpaper-layer chat as post-thesis. What the thesis still needs from that vision is small: in the GUI session the user asks for "Firefox", "my thesis PDF" or "the Downloads folder" and it appears beside the chat. The loop could not do that. It runs every step to completion under a 120-second timeout, so a GUI app blocked the chat and was killed after two minutes.
+
+**Decision:** the model gets a fourth action, `open`, next to `run`, `done` and `unsupported`. The thing to open (an app name, a file or folder path, a web address) goes in `command`. It never reaches the shell, the classifier, the consent prompt or the undo journal, because opening changes nothing on disk. A small package, `internal/launch`, starts it detached (its own session, no terminal, no step timeout, alive after synapse exits) through the launchers the desktop already has: `gtk-launch` or `gio launch` for an app found in the installed `.desktop` entries, `xdg-open` for a file, folder or URL. A launch-shaped `run` command that the 3B model writes anyway (`xdg-open X`, `gtk-launch X`, `gio open X`, a bare `firefox`) is turned into the same open instead of hanging the step.
+
+The open ends the task at once with the outcome `opened` (exit 0), without a second model call. A name that matches several apps ends it as `ambiguous` (exit 1) with the candidates listed. A missing target, a refusal or a failed launch is a failed step the model can answer with another name, and the loop's repeat guards stop an identical retry. No display ends the task as `no_display`, exit 8.
+
+**Answers to the issue's open questions:**
+
+- *Does opening need a confirmation the first time, for the study's novices?* No. Opening changes nothing on disk, so there is nothing to confirm or undo, and a prompt for every "open Firefox" would train novices to answer yes without reading. What is refused instead is what could execute code: executable files and `.desktop` files are never opened by path, only URL schemes `http`, `https` and `mailto` are accepted, and no target is ever passed through a shell.
+- *Does `synapse run "open firefox"` open it from the CLI?* Yes when a display is available, and without one it exits 8 with a plain message and starts nothing, so a script can tell "there is no screen" from a failure.
+
+**Rejected:**
+
+- *Running the launcher as an ordinary step.* The step timeout and the wait for exit are the bug, and the shell path would put model-written arguments in front of the analysis for something that needs none of it.
+- *Writing a launcher.* Resolving a name to an installed app is the `.desktop` specification's job and starting it is `gtk-launch`'s or `gio`'s. Only the entry lookup is written here (a reader of seven keys), since no Go desktop-entry library is in the module and the list of dependencies stays short.
+- *The wallpaper-layer chat.* Still post-thesis (`notes/future-features.md`). The chat stays an ordinary window the user can Alt+Tab to, which #180 sets up.
+
+**Enforced by:** the tests in `internal/launch` and `cmd/synapse/open_test.go`, which start stub launchers and check the real result: what argv they received, that nothing from a hostile target ran, and that the started process outlives the loop. `docs/cli.md` states the new event, outcomes and exit code, with `cli_contract_test.go` keeping the help identical. No `algorithms.md` entry: the launchers are adopted.
