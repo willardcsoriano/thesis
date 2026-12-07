@@ -843,7 +843,7 @@ Each is enforced by a test in `undo_safety_test.go` or `consent_test.go`. The fu
 
 ### D52 — Layer 7 accepts both fair readings of an ambiguous plain request; the harness aids each weakness it measured
 
-**Status:** Decided 2026-10-26 by the owner, before any harness change was measured against it.
+**Status:** Decided 2026-10-26 by the owner, before any harness change was measured against it. **Revised 2026-12-06 (#177):** `peek`'s cost to 7B on held-out task N11 is accepted as an explained exception to "an aid may hurt no size"; see Results.
 
 **Readings.** The development runs of 2026-10-25 scored two of 3B's plain-tier answers as misses that a person could fairly have meant:
 
