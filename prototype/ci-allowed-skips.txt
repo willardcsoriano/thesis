@@ -20,3 +20,6 @@ synapseos/internal/probe/claudecode TestHelperDriver helper process only; its pa
 synapseos/internal/probe/claudecode TestRealCLIStartsWithoutHostCredentials needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/geminicli TestRealCLIStartsWithoutHostCredentials needs the real gemini CLI, absent in CI by design (see above)
 synapseos/internal/probe/geminicli TestRealCLIOAuthWithoutLoginFailsFast needs the real gemini CLI, absent in CI by design (see above)
+
+# Runs only as the child process TestAppSurvivesWritingToStderrAfterTheOpeningProcessExited starts; it opens and exits.
+synapseos/internal/launch TestHelperOpenAndExit helper process only; its parent test runs it
