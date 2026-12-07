@@ -535,63 +535,62 @@ desktop in GUI mode, the first thing the user sees at login, which opens applica
 and folders on request and sits beside what it opens, one Alt+Tab away; and delivering
 SynapseOS as a bootable Debian 13 image, built and run without a network connection
 
-and carrying the language models it chooses among by the machine’s memory and cores.
-The validation study, bounded by the duration of the thesis project, recruits participants
+and carrying its language models. The validation study, bounded by the duration of the
+thesis project, recruits participants from novice computer users to power users for cross-
 
-from novice computer users to power users for cross-application desktop workflows that
-include shell operations, file management, and tasks representable in the OSWorld
+application desktop workflows that include shell operations, file management, and tasks
+representable in the OSWorld benchmark task suite [50].
 
-benchmark task suite [50].
          The following limitations are acknowledged, those of the analysis first.
          First, what the analysis cannot determine, such as code run by an interpreter,
-
 programs it does not model, and variables with no value, it treats as unrecoverable, and so
+
 protects only by asking first. Of the 325 file-destroying commands in the corpus, 34
+(10.5%) are protected only this way (Chapter 4, Section 4.1, lists them by cause).
 
 ──────── p. 12 ────────
                                                                                               12
 
 
-(10.5%) are protected only this way (Chapter 4, Section 4.1, lists them by cause).
          Second, parts of the analysis rest on weaker evidence or on assumptions. Its
-
 model of package and service changes is checked by unit tests rather than by execution,
+
 since no command in the corpus changes installed packages or running services under
-
 observation (Chapter 3, Section 3.1(d)).         Its per-command rules are a hand-written
-enumeration, which composition builds on rather than replaces. It resolves targets shortly
 
+enumeration, which composition builds on rather than replaces. It resolves targets shortly
 before the command runs, so a file another process changes in the interval is captured as it
+
 was when resolved. Undo restored 630 of the 631 commands executed in the recovery
 check, and testing after the evaluation found seven defects in the analysis and one in its
-
 undo, all fixed and none triggered by any command in the corpus, so re-running the
+
 evaluation changed no result (Chapter 4, Section 4.1, reports the failure and the defects).
-
          Third, the corpus bounds what the evaluation shows. It combines human-written
-commands from NL2Bash with templates written by the same team that wrote the
 
+commands from NL2Bash with templates written by the same team that wrote the
 analysis’s rule table and the pattern-list baseline. Each label describes what a command
+
 did on its fixture, the files and directories prepared for it to run on, not on every possible
 filesystem; and the 80 external commands, a fifth of the 405 behind the silent-loss result,
-
 are labeled from a table, weaker evidence than the 697 observed in the sandbox. The
+
 corpus was also written by people, not by the model. On a smaller partition of commands
-
 the deployed model wrote, the result pointed the same way, but the analysis let one loss
+
 through, on a command that partition’s own labeling rule mislabeled, and its advantage in
-
 capture coverage over the pattern list was not significant; that result rests on 19 losses
-(Chapter 4, Section 4.1).       Chapter 3, Section 3.1(d), states these threats and their
 
+(Chapter 4, Section 4.1).       Chapter 3, Section 3.1(d), states these threats and their
 mitigations. And the 777-command corpus, drawn from the same pools as the earlier
+
 rounds used to develop the analysis, repeats 416 of their commands; on the 361 it does not
 repeat, silent loss stays at zero and capture coverage is 84.7%, against 52.7% and 37.5%
-
 for the pattern list (Chapter 4, Section 4.1).
-         Fourth, the recovery plan is minimum-cost relative to the capture mechanisms
 
+         Fourth, the recovery plan is minimum-cost relative to the capture mechanisms
 and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable way of
+
 restoring a system.
 
 ──────── p. 13 ────────
