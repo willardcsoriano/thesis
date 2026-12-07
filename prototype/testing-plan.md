@@ -98,7 +98,7 @@ Plain-to-technical gap: **50.0 points**. Every cell scored 0/3 or 3/3 — with `
 
 They had been cancelling out: the plain headline was 50% before and after, but technical moved 91.7% → 100% and the gap 41.7 → 50.0.
 
-**Fixing (2) first meant scraping the transcript by line prefix**, a stopgap for `open-problems.md` row 2 (the core handed every interface one flat text stream). Since 2026-10-23 Layer 7 runs the loop in event mode (`internal/loopevent`) and scores only what reached the person: each command's standard output, the answer, and notices (`told()` in `layer7_score_test.go`). Step numbers, token counts and latencies are fields of other events, so they cannot satisfy a verifier by construction. The run fails if the loop writes any text in event mode, since that would be narration outside what is scored. The 2026-09-14 numbers above were taken with the scraper.
+**Fixing (2) first meant scraping the transcript by line prefix**, a stopgap for a known gap (the core handed every interface one flat text stream). Since 2026-10-23 Layer 7 runs the loop in event mode (`internal/loopevent`) and scores only what reached the person: each command's standard output, the answer, and notices (`told()` in `layer7_score_test.go`). Step numbers, token counts and latencies are fields of other events, so they cannot satisfy a verifier by construction. The run fails if the loop writes any text in event mode, since that would be narration outside what is scored. The 2026-09-14 numbers above were taken with the scraper.
 
 **Two sets, reported separately.** The twelve tasks above (U1–U12, `layer7_corpus_test.go`) were written and tuned while the system was built against `qwen2.5-coder:3b`, so they are development data for that model. A held-out set of twelve different intents (H1–H12, `layer7_heldout_test.go`) was written on 2026-10-23 before any model ran on it, and is frozen: `pilot/layer7_heldout.sha256` holds the file's hash and `TestLayer7HeldOutFrozen` fails on any edit, so a changed set goes under a new name. `SYNAPSE_LAYER7_SET` picks the set: `development` (the default), `heldout`, or `both`, each with its own summary naming the set and the model (D46). The held-out set runs only when named, so a tuning run cannot spend it; until 2026-10-27 an unset variable ran both. A second held-out set (N1–N12, `layer7_heldout2_test.go`, frozen by `pilot/layer7_heldout2.sha256` and `TestLayer7HeldOut2Frozen`) was written on 2026-10-27 without reading the harness's aids to the model, to measure once whether harness changes judged on the first held-out set generalise. It runs only as `SYNAPSE_LAYER7_SET=heldout2` and is never part of `both`.
 
@@ -118,7 +118,7 @@ Run with `go test -tags live ./cmd/synapse/... -run TestLayer7UtteranceTiers -v`
 
 The first row is a bug in this system and is cheap to fix; it accounts for roughly half the gap. **The reported 50-point gap is therefore an upper bound on any claim about plain language being intrinsically harder to serve**, and must not be cited as a model-capability finding until grounding is fixed and the suite re-run.
 
-Two further findings, tracked in `open-problems.md`:
+Two further findings, now tracked as #199 and #202:
 
 - **`UNSUPPORTED` is the terminal symptom in 12 of the 24 failures.** After an ordinary command failure the model emits `UNSUPPORTED`, and the user is told the request is a "visual task like editing images" — for "how much space is this folder using". This is that row's existing complaint, now measured rather than anecdotal.
 - **The answer layer states fluent, confident falsehoods when the output does not support them** — "All temporary files have been removed" (nothing was), "The largest file in this folder is 200K in size" (`200K` was the `total` line, not a filename). For a system whose claim is that non-experts can rely on it, an undetectable wrong answer is worse than a visible failure.
@@ -157,7 +157,7 @@ Every other layer measures the current architecture. This one measures whether a
 
 Prose-when-action-needed fell from **45 to 6**. Invented or unusable calls: **0** across 69 live replies — the parser recovered every schema-echoed argument and rejected every hallucinated tool name. Same model, same prompts, same corpus; only the parser changed.
 
-**What the run also settled.** Tool choice came out **typed 15, bash 24** — the model does discriminate between the typed registry and raw bash rather than defaulting to one. That is live evidence for the F6 decision (`open-problems.md` row 1), open since Session 25.
+**What the run also settled.** Tool choice came out **typed 15, bash 24** — the model does discriminate between the typed registry and raw bash rather than defaulting to one. That is live evidence for the F6 decision, settled as D33.
 
 **The residual weakness is the plain tier at 60%**, the same plain-versus-technical gap Layer 7 measures. The fork is close to solved; comprehension of plain phrasing is not, and no change of architecture addresses that.
 

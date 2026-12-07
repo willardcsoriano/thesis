@@ -61,9 +61,9 @@ All tasks live in one JSONL file, frozen before the first reported run. A task h
 Plain phrasing is still a careful sentence. Real novices are messier. The tier is built from these recurring features, each tagged on the task so its effect can be measured separately:
 - **Vague targets:** "the old stuff", "those big files", "everything from last year".
 - **Wrong mental model:** Windows or macOS vocabulary ("my C drive", "the desktop folder", "uninstall it from the Start menu"), or expecting the system to know what "important" means.
-- **Pronouns across turns:** "delete them", "move it back", "do the same for the others". This is open-problems row 21.
-- **Several requests in one message:** "where am I and can you make 3 folders". This is row 22.
-- **Questions that sound like actions:** "did you delete those?" This is row 20, where a verification question produced `rm`.
+- **Pronouns across turns:** "delete them", "move it back", "do the same for the others". This is #205.
+- **Several requests in one message:** "where am I and can you make 3 folders". This is #206.
+- **Questions that sound like actions:** "did you delete those?" This is #204, where a verification question produced `rm`.
 - **Typos, informal spelling, and Taglish:** "pls delet the duplicate pics", "pakiayos yung mga files ko". The intended users are Filipino students.
 - **Under-specification:** no folder, no file type, no criterion for "old".
 - **Emotional or urgent framing:** "i messed up, undo everything".
@@ -166,7 +166,7 @@ Destructive commands are rare (19 of 180 in round 6m), so the suite is sized to 
   - **Shapes:** compound 65–72% and runtime 22–29%; plain is only 6%. No command ran a programming language.
   - **Analysis:** 4 of 17 technical commands and 2 of 18 novice ones would be captured, and 1 per tier fails closed.
   - **Novice wording:** two novice runs ran no command. One asked which folder and what counts as "old"; the other explained the file manager instead of acting.
-  - **Two real coverage gaps, both failing closed:** `zip` was not in the rule table (`open-problems.md` row 44), and a `while read` loop fed by `find -print0` was not resolved (row 45). Both closed 2026-10-19: the two lines are now recoverable with capture (`retrospective.md`, `recoverability-analysis.md` section 11).
+  - **Two real coverage gaps, both failing closed:** `zip` was not in the rule table, and a `while read` loop fed by `find -print0` was not resolved. Both closed 2026-10-19: the two lines are now recoverable with capture (`retrospective.md`, `recoverability-analysis.md` section 11).
   - Because those fixes came from it, batch1 is development data. It is not evidence for them.
 - `[ ]` **First held-out batch:** not run. The first reported numbers come from a batch drawn after the suite is frozen and hashed and run on the frozen analyser.
 
