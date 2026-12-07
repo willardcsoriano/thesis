@@ -418,7 +418,7 @@ func TestMissingLauncherEndsTheTaskNamingThePackage(t *testing.T) {
 	}
 }
 
-func TestLauncherThatFailsAtOnceIsAFailedStepWithItsMessage(t *testing.T) {
+func TestLauncherThatFailsAtOnceIsAFailedStepNamingTheLauncherAndExitStatus(t *testing.T) {
 	b := newOpenBox(t)
 	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
 	os.WriteFile(filepath.Join(b.bin, "gtk-launch"), []byte("#!/bin/sh\nexit 2\n"), 0o755)
@@ -791,5 +791,43 @@ func TestBareWordIsNotTakenForAnOpenUnlessItIsAGraphicalProgram(t *testing.T) {
 	t.Setenv("WAYLAND_DISPLAY", "")
 	if got, ok := launchShapedTarget("pad"); ok {
 		t.Fatalf("with no display pad became the open %q", got)
+	}
+}
+
+// A model that puts the whole launch line in the open target still opens the
+// thing; a program with an argument is left alone (#223).
+func TestOpenTargetWrappedInALauncherIsUnwrapped(t *testing.T) {
+	for raw, want := range map[string]string{
+		`{"action":"open","command":"xdg-open ~/Downloads"}`:    "OPEN ~/Downloads",
+		`{"action":"open","command":"gio open my\\ notes.txt"}`: "OPEN my notes.txt",
+		`{"action":"open","command":"exo-open https://x.org"}`:  "OPEN https://x.org",
+		`{"action":"open","command":"firefox https://x.org"}`:   "OPEN firefox https://x.org",
+		`{"action":"open","command":"my notes.txt"}`:            "OPEN my notes.txt",
+		`{"action":"open","command":"xdg-open *.pdf"}`:          "OPEN xdg-open *.pdf",
+		`{"action":"open","command":"xdg-open -x"}`:             "OPEN xdg-open -x",
+	} {
+		got, ok := decodeStepDecision(raw)
+		if !ok || got != want {
+			t.Errorf("decode %s = %q, %v; want %q", raw, got, ok, want)
+		}
+	}
+}
+
+// xdg-open, exo-open and gio open take a file of that name first; an app
+// lookup is for when there is no such file. gtk-launch is apps only.
+func TestLaunchFormsTryTheFileFirst(t *testing.T) {
+	b := newOpenBox(t)
+	b.app("pad.desktop", "Name=Notes\nExec=notes %F\n")
+	os.WriteFile(filepath.Join(b.work, "notes"), []byte("x"), 0o644)
+	for cmd, want := range map[string]string{
+		"xdg-open notes":   "./notes",
+		"exo-open notes":   "./notes",
+		"gio open notes":   "./notes",
+		"gtk-launch notes": "notes",
+		"xdg-open absent":  "absent",
+	} {
+		if got, ok := launchShapedTarget(cmd); !ok || got != want {
+			t.Errorf("launchShapedTarget(%q) = %q, %v; want %q", cmd, got, ok, want)
+		}
 	}
 }
