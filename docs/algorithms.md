@@ -527,7 +527,7 @@ Starting an application from its desktop-file ID is adopted: `gtk-launch` or `gi
 1. the desktop-file ID, or the last part of a reverse-DNS ID (`org.xfce.mousepad` is "mousepad");
 2. the `Name`;
 3. the program `Exec` starts, only when `Exec` is that program plus field codes, so a settings entry running `mousepad --preferences` is not "mousepad";
-4. a match by words: every word of the request, less filler, is a word of `Name`, `GenericName` or `Keywords` (`NoDisplay` entries excluded). Among word matches, entries that start their program plainly win over ones with extra arguments, and of entries starting the same program the one with the fewest Name words beyond the request wins.
+4. a match by words: every word of the request, less filler, is a word of `Name`, `GenericName` or `Keywords` (`NoDisplay` entries excluded). Among word matches, entries are grouped by the program they really start (through `env`, `flatpak run` and `snap run`); inside a group an entry that starts it plainly wins over one with extra arguments, then the one with the fewest Name words beyond the request. Groups are never ranked against each other.
 
 Several hits in the deciding tier are returned together and the caller asks which one. That is the design's one rule: a wrong app opened is worse than a question.
 
@@ -537,7 +537,7 @@ A request in words the entry does not contain ("the picture editor" for an entry
 
 ### Evaluation
 
-**Metric, fixed before results:** wrong-app opens (must be 0) and ambiguity reported where different programs tie (must be reported), not accuracy. **Baseline:** the first version (all of ID, Name and `Exec` as one tier), which is the failing case. **Data:** entries copied in their relevant keys from three real Debian trixie packages (mousepad 0.6.3-1, thunar 4.20.2-1+deb13u1, xfce4-terminal 1.1.4-1) in `internal/launch/match_test.go`, plus worst cases: two different editors tie, same-name entries tie, a settings entry stays reachable by its own name, reverse-DNS and `.desktop` suffix forms. These three packages are development data, since the tiers were derived from them. A held-out check on the entries of other packages (for example a KDE and a GNOME set) is not done and is owed before the matcher is claimed to work on a desktop other than XFCE.
+**Written after the first implementation, not before:** this record was made once the first version existed, so the metric below was not fixed before any result, and it was chosen with the first version's failure on a real Debian desktop already known. **Metric:** wrong-app opens (must be 0) and ambiguity reported where different programs tie (must be reported), not accuracy. **Baseline:** the first version (all of ID, Name and `Exec` as one tier), which is the failing case. **Data:** entries copied in their relevant keys from three real Debian trixie packages (mousepad 0.6.3-1, thunar 4.20.2-1+deb13u1, xfce4-terminal 1.1.4-1) in `internal/launch/match_test.go`, plus worst cases: two different editors tie, same-name entries tie, a settings entry stays reachable by its own name, "settings" is ambiguous across three programs, two Flatpak editors stay two, a native entry beats its `env`-wrapped twin, reverse-DNS and `.desktop` suffix forms. These three packages are development data, since the tiers were derived from them. A held-out check on the entries of other packages (for example a KDE and a GNOME set) is not done and is owed before the matcher is claimed to work on a desktop other than XFCE.
 
 ## Cross-references
 
