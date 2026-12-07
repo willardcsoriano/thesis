@@ -670,3 +670,146 @@ func TestOpenRespectsACancelledContextBeforeStarting(t *testing.T) {
 		t.Fatal("started after cancel")
 	}
 }
+
+// xdg-open decides by content, so a desktop entry, a KDE link or a script
+// saved under a harmless name is as dangerous as one named for what it is.
+func TestFilesThatLookHarmlessButRunAreRefusedByContent(t *testing.T) {
+	b := newBox(t)
+	b.runner("xdg-open")
+	files := map[string]string{
+		"entry.txt":   "[Desktop Entry]\nType=Application\nExec=touch ran\n",
+		"padded.txt":  "# comment\n# more\n[Desktop Entry]\nExec=x\n",
+		"kde.txt":     "[KDE Desktop Entry]\nExec=x\n",
+		"action.txt":  "  \n[Desktop Action x]\nExec=x\n",
+		"config.txt":  "# Config File\nExec=x\n",
+		"link.kdelnk": "anything",
+		"script.txt":  "#!/bin/sh\ntouch ran\n",
+		"bom.txt":     "\ufeff[KDE Desktop Entry]\n",
+		"spaced.txt":  "\n\n#!/bin/sh\n",
+		"entry.TXT":   "[Desktop Entry]\n",
+		"onebyte.dat": "#!",
+		"late-in-256": strings.Repeat("a", 200) + "[Desktop Entry]",
+	}
+	for name, body := range files {
+		os.WriteFile(filepath.Join(b.work, name), []byte(body), 0o644)
+	}
+	os.Symlink(filepath.Join(b.work, "entry.txt"), filepath.Join(b.work, "via-link.txt"))
+	files["via-link.txt"] = ""
+	for name := range files {
+		_, err := Open(context.Background(), "./"+name)
+		var ref *RefusedError
+		if !errors.As(err, &ref) {
+			t.Errorf("Open(%q) = %v, want RefusedError", name, err)
+		}
+	}
+	// Ordinary text, including one that mentions the words after the part that
+	// is read, is opened.
+	os.WriteFile(filepath.Join(b.work, "plain.txt"), []byte("shopping\n"+strings.Repeat("x", 400)+"\nthe [Desktop Entry] is in the next chapter\n"), 0o644)
+	os.WriteFile(filepath.Join(b.work, "empty.txt"), nil, 0o644)
+	mustOpen(t, "./plain.txt")
+	mustOpen(t, "./empty.txt")
+}
+
+func TestAnUnreadableFileIsRefused(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root reads everything")
+	}
+	b := newBox(t)
+	b.runner("xdg-open")
+	os.WriteFile(filepath.Join(b.work, "locked.txt"), []byte("hello"), 0o000)
+	_, err := Open(context.Background(), "./locked.txt")
+	var ref *RefusedError
+	if !errors.As(err, &ref) || b.argv("xdg-open") != nil {
+		t.Fatalf("err = %v, argv = %q", err, b.argv("xdg-open"))
+	}
+}
+
+func TestMailtoThatAttachesAFileIsRefused(t *testing.T) {
+	b := newBox(t)
+	b.runner("xdg-open")
+	for _, bad := range []string{
+		"mailto:a@example.org?attach=/etc/passwd",
+		"mailto:a@example.org?subject=hi&ATTACH=/home/x/key",
+		"mailto:a@example.org?Attachment=/etc/passwd",
+		"mailto:?attach=%2Fetc%2Fpasswd",
+		"mailto:a@example.org?subject=x;attach=/etc/passwd",
+	} {
+		_, err := Open(context.Background(), bad)
+		var ref *RefusedError
+		if !errors.As(err, &ref) {
+			t.Errorf("Open(%q) = %v, want RefusedError", bad, err)
+		}
+	}
+	if b.argv("xdg-open") != nil {
+		t.Fatal("a mail link with an attachment reached xdg-open")
+	}
+	mustOpen(t, "mailto:a@example.org?subject=hello&body=hi")
+}
+
+// The launcher's stderr must not be a file that an app inherits and fills.
+func TestLauncherStderrIsAPipeNotAFile(t *testing.T) {
+	b := newBox(t)
+	b.runner("xdg-open")
+	mustOpen(t, "https://example.org")
+	link, err := os.Readlink("/proc/" + strconv.Itoa(b.pid("xdg-open")) + "/fd/2")
+	if err != nil || !strings.HasPrefix(link, "pipe:") {
+		t.Fatalf("fd 2 of the opened process = %q, %v; want a pipe", link, err)
+	}
+}
+
+// An app that prints a lot after Open returned is neither killed (SIGPIPE) nor
+// blocked: the pipe is drained for as long as it is open.
+func TestChattyAppAfterOpenKeepsRunning(t *testing.T) {
+	b := newBox(t)
+	marker := filepath.Join(b.rec, "finished")
+	b.stub("xdg-open", `(sleep 1; head -c 3000000 /dev/zero >&2; echo ok > "`+marker+`") >/dev/null &`)
+	mustOpen(t, "https://example.org")
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if _, err := os.Stat(marker); err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the app that kept printing never finished: it was blocked or killed")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+func TestCancelDuringTheGraceEndsTheWaitButNotTheLauncher(t *testing.T) {
+	b := newBox(t)
+	b.stub("xdg-open", `echo $$ >> "$SYNAPSE_STUB_REC/xdg-open.pid"; exec sleep 300`)
+	old := Grace
+	Grace = 10 * time.Second
+	t.Cleanup(func() { Grace = old })
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { time.Sleep(150 * time.Millisecond); cancel() }()
+	start := time.Now()
+	_, err := Open(ctx, "https://example.org")
+	if !errors.Is(err, context.Canceled) || time.Since(start) > 3*time.Second {
+		t.Fatalf("err = %v after %v", err, time.Since(start))
+	}
+	if !alive(b.pid("xdg-open")) {
+		t.Fatal("the launcher was killed by the cancel")
+	}
+}
+
+// A bare word is an app before it is a file, so a folder in the working
+// directory cannot hijack "open firefox"; with no such app it is a file.
+func TestBareWordIsAnAppBeforeAFile(t *testing.T) {
+	b := newBox(t)
+	b.runner("gtk-launch")
+	b.runner("xdg-open")
+	b.sys("ff.desktop", "Name=Firefox\nExec=firefox %u\n")
+	os.Mkdir(filepath.Join(b.work, "firefox"), 0o755)
+	os.WriteFile(filepath.Join(b.work, "report"), []byte("x"), 0o644)
+	if r := mustOpen(t, "firefox"); r.Kind != "app" {
+		t.Fatalf("got %+v, want the app", r)
+	}
+	if r := mustOpen(t, "./firefox"); r.Kind != "folder" {
+		t.Fatalf("got %+v, want the folder for ./firefox", r)
+	}
+	if r := mustOpen(t, "report"); r.Kind != "file" {
+		t.Fatalf("got %+v, want the file when no app is named report", r)
+	}
+}

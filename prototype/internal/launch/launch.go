@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -137,13 +138,13 @@ func Open(ctx context.Context, target string) (Result, error) {
 			if err := checkURL(target, scheme); err != nil {
 				return Result{}, err
 			}
-			return openWithXDG(target, "url", target)
+			return openWithXDG(ctx, target, "url", target)
 		case "file":
 			path, err := pathFromFileURL(target)
 			if err != nil {
 				return Result{}, err
 			}
-			return openPath(target, path)
+			return openPath(ctx, target, path)
 		default:
 			// A file literally named "a:b" is still a path.
 			if _, err := os.Lstat(target); err != nil {
@@ -152,12 +153,25 @@ func Open(ctx context.Context, target string) (Result, error) {
 		}
 	}
 	if looksLikePath(target) {
-		return openPath(target, target)
+		return openPath(ctx, target, target)
+	}
+	// A bare word is an app first: "firefox" must not open a folder that
+	// happens to be called firefox in the working directory. Only when no
+	// app is meant is it tried as a file or folder there.
+	if !strings.HasPrefix(target, "-") {
+		res, err := openApp(ctx, target)
+		var nf *NotFoundError
+		if !errors.As(err, &nf) || nf.Path {
+			return res, err
+		}
+	}
+	if _, err := os.Lstat(target); err == nil {
+		return openPath(ctx, target, target)
 	}
 	if strings.HasPrefix(target, "-") {
 		return Result{}, &RefusedError{Target: target, Reason: "a name cannot start with \"-\""}
 	}
-	return openApp(target)
+	return Result{}, &NotFoundError{Target: target}
 }
 
 // checkTarget refuses what cannot be a name, path or address.
@@ -194,6 +208,20 @@ func checkURL(t, scheme string) error {
 	if scheme != "mailto" && u.Hostname() == "" {
 		return &RefusedError{Target: t, Reason: "the address has no host"}
 	}
+	if scheme == "mailto" {
+		// Mail clients attach the file a mailto: names; that would send a file
+		// out of the machine.
+		q, qerr := url.ParseQuery(u.RawQuery)
+		bad := qerr != nil && strings.Contains(strings.ToLower(u.RawQuery), "attach")
+		for k := range q {
+			if lk := strings.ToLower(k); lk == "attach" || lk == "attachment" {
+				bad = true
+			}
+		}
+		if bad {
+			return &RefusedError{Target: t, Reason: "a mail link that attaches a file is not opened"}
+		}
+	}
 	return nil
 }
 
@@ -206,18 +234,14 @@ func pathFromFileURL(t string) (string, error) {
 }
 
 // looksLikePath reports whether t names a file system location rather than an
-// app: it has a separator, starts like a path, or exists in the working
-// directory.
+// app: it is "~" or has a separator (which covers ~/, ./ and ../). A bare word
+// is not, whatever the working directory holds.
 func looksLikePath(t string) bool {
-	if t == "~" || strings.HasPrefix(t, "~/") || strings.Contains(t, "/") {
-		return true
-	}
-	_, err := os.Lstat(t)
-	return err == nil
+	return t == "~" || strings.Contains(t, "/")
 }
 
 // openPath opens a file or folder. shown is the target as the person wrote it.
-func openPath(shown, raw string) (Result, error) {
+func openPath(ctx context.Context, shown, raw string) (Result, error) {
 	path, err := absPath(raw)
 	if err != nil {
 		return Result{}, &NotFoundError{Target: shown, Path: true}
@@ -247,8 +271,49 @@ func openPath(shown, raw string) (Result, error) {
 		return Result{}, &RefusedError{Target: shown, Reason: "it is not a regular file or folder"}
 	case fi.Mode()&0o111 != 0:
 		return Result{}, &RefusedError{Target: shown, Reason: "it is a program, and opening it would run it"}
+	default:
+		if reason := runnableContent(real); reason != "" {
+			return Result{}, &RefusedError{Target: shown, Reason: reason}
+		}
 	}
-	return openWithXDG(path, kind, path)
+	return openWithXDG(ctx, path, kind, path)
+}
+
+// sniffLen is how much of a file is read to see what it is.
+const sniffLen = 256
+
+// runnableContent reports why a file must not be handed to xdg-open although
+// its name and mode look harmless, or "" when it may be. xdg-open decides by
+// content, so a desktop entry or a script saved as notes.txt would still run.
+// A file that cannot be read is refused: unknown is not safe.
+func runnableContent(path string) string {
+	if strings.HasSuffix(strings.ToLower(path), ".kdelnk") {
+		return "a .kdelnk file can start a program"
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return "it could not be read to check that it is safe to open"
+	}
+	defer f.Close()
+	buf := make([]byte, sniffLen)
+	n, err := io.ReadFull(f, buf)
+	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return "it could not be read to check that it is safe to open"
+	}
+	head := string(buf[:n])
+	if strings.Contains(head, "[Desktop Entry]") {
+		return "it is a desktop entry, which can start a program"
+	}
+	lead := strings.TrimLeft(strings.TrimPrefix(head, "\ufeff"), " \t\r\n")
+	for _, p := range []string{"[KDE Desktop Entry]", "[Desktop Action", "# Config File"} {
+		if strings.HasPrefix(lead, p) {
+			return "it is a desktop entry, which can start a program"
+		}
+	}
+	if strings.HasPrefix(head, "#!") || strings.HasPrefix(lead, "#!") {
+		return "it is a script, and opening it could run it"
+	}
+	return ""
 }
 
 // absPath resolves ~ and relative paths. The result starts with "/", so a
@@ -264,19 +329,19 @@ func absPath(p string) (string, error) {
 	return filepath.Abs(p)
 }
 
-func openWithXDG(arg, kind, name string) (Result, error) {
+func openWithXDG(ctx context.Context, arg, kind, name string) (Result, error) {
 	bin, err := exec.LookPath("xdg-open")
 	if err != nil {
 		return Result{}, &NoLauncherError{Programs: []string{"xdg-open"}, Package: "xdg-utils"}
 	}
-	if err := start(bin, []string{arg}, arg, "xdg-open"); err != nil {
+	if err := start(ctx, bin, []string{arg}, arg, "xdg-open"); err != nil {
 		return Result{}, err
 	}
 	return Result{Kind: kind, Name: name}, nil
 }
 
 // openApp finds an installed application by name and starts it.
-func openApp(target string) (Result, error) {
+func openApp(ctx context.Context, target string) (Result, error) {
 	matches := Match(Index(), target)
 	switch len(matches) {
 	case 0:
@@ -291,7 +356,7 @@ func openApp(target string) (Result, error) {
 	}
 	e := matches[0]
 	if gtk, err := exec.LookPath("gtk-launch"); err == nil {
-		if err := start(gtk, []string{e.ID}, e.Name, "gtk-launch"); err != nil {
+		if err := start(ctx, gtk, []string{e.ID}, e.Name, "gtk-launch"); err != nil {
 			return Result{}, err
 		}
 		return Result{Kind: "app", Name: e.Name}, nil
@@ -299,7 +364,7 @@ func openApp(target string) (Result, error) {
 	if gio, err := exec.LookPath("gio"); err == nil {
 		// The path is absolute (it is under a data directory), never an option.
 		argv := []string{gio, "launch", e.Path}
-		if err := start(argv[0], argv[1:], e.Name, "gio launch"); err != nil {
+		if err := start(ctx, argv[0], argv[1:], e.Name, "gio launch"); err != nil {
 			return Result{}, err
 		}
 		return Result{Kind: "app", Name: e.Name}, nil
@@ -310,56 +375,48 @@ func openApp(target string) (Result, error) {
 // stderrTail is how much of a failed launcher's output is reported.
 const stderrTail = 1024
 
-// start runs bin with args fully detached and waits up to Grace for it to
-// fail. It never goes through a shell: args are argv. The launcher gets its
-// own session (a closed terminal or a Ctrl+C does not reach it), no stdin, no
-// stdout, and a stderr that is a file, not a pipe, so waiting on the launcher
-// can never block on an app that inherited the descriptor.
-func start(bin string, args []string, shown, label string) error {
-	errf, err := os.CreateTemp("", "synapse-launch-*")
-	if err != nil {
-		return &LaunchFailedError{Target: shown, Launcher: label, Err: err}
-	}
-	// Unlinked at once: the child and this process hold it open, nothing is
-	// left behind whichever of them ends first.
-	os.Remove(errf.Name())
+// tailWindow is how long, after a launcher has exited, the rest of its stderr
+// is waited for before the tail is read.
+const tailWindow = 200 * time.Millisecond
 
-	cmd := exec.Command(bin, args...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, errf
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if err := cmd.Start(); err != nil {
-		errf.Close()
-		return &LaunchFailedError{Target: shown, Launcher: label, Err: err}
-	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }() // reaps it, whenever it ends
-
-	select {
-	case werr := <-done:
-		defer errf.Close()
-		if werr == nil {
-			return nil
-		}
-		return &LaunchFailedError{Target: shown, Launcher: label, Stderr: readTail(errf), Err: werr}
-	case <-time.After(Grace):
-		go func() { <-done; errf.Close() }()
-		return nil
-	}
+// tailKeeper reads a pipe to its end, keeping only the last stderrTail bytes.
+// It never stops reading before EOF, so an app that inherited the descriptor
+// and writes for hours can neither block on a full pipe nor get SIGPIPE, and
+// nothing accumulates anywhere.
+type tailKeeper struct {
+	mu   sync.Mutex
+	tail []byte
+	eof  chan struct{}
 }
 
-// readTail returns the last stderrTail bytes of f, trimmed and with control
-// characters replaced, since it will be shown to a person and to the model.
-func readTail(f *os.File) string {
-	fi, err := f.Stat()
-	if err != nil || fi.Size() == 0 {
-		return ""
-	}
-	size := fi.Size()
-	off := int64(0)
-	if size > stderrTail {
-		off = size - stderrTail
-	}
-	buf, _ := io.ReadAll(io.NewSectionReader(f, off, size-off))
+func newTailKeeper(r *os.File) *tailKeeper {
+	k := &tailKeeper{eof: make(chan struct{})}
+	go func() {
+		defer close(k.eof)
+		defer r.Close()
+		buf := make([]byte, 4096)
+		for {
+			n, err := r.Read(buf)
+			if n > 0 {
+				k.mu.Lock()
+				k.tail = append(k.tail, buf[:n]...)
+				if len(k.tail) > stderrTail {
+					k.tail = append([]byte(nil), k.tail[len(k.tail)-stderrTail:]...)
+				}
+				k.mu.Unlock()
+			}
+			if err != nil {
+				return
+			}
+		}
+	}()
+	return k
+}
+
+// text is what was kept, cleaned for a person and the model.
+func (k *tailKeeper) text() string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
 	s := strings.Map(func(r rune) rune {
 		if r == '\n' || r == '\t' {
 			return ' '
@@ -368,6 +425,50 @@ func readTail(f *os.File) string {
 			return -1
 		}
 		return r
-	}, string(buf))
+	}, string(k.tail))
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// start runs bin with args fully detached and waits up to Grace for it to
+// fail. It never goes through a shell: args are argv. The launcher gets its
+// own session (a closed terminal or a Ctrl+C does not reach it), no stdin, no
+// stdout, and a stderr that is a pipe drained to the end by this process, so
+// waiting on the launcher can never block on an app that inherited the
+// descriptor and what it prints is never stored.
+//
+// A cancelled ctx ends the wait, not the launcher: what was started stays
+// started, and the error is ctx.Err().
+func start(ctx context.Context, bin string, args []string, shown, label string) error {
+	r, w, err := os.Pipe()
+	if err != nil {
+		return &LaunchFailedError{Target: shown, Launcher: label, Err: err}
+	}
+	cmd := exec.Command(bin, args...)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, w
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		r.Close()
+		w.Close()
+		return &LaunchFailedError{Target: shown, Launcher: label, Err: err}
+	}
+	w.Close() // the child holds the only write end now
+	keeper := newTailKeeper(r)
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }() // reaps it, whenever it ends
+
+	select {
+	case werr := <-done:
+		if werr == nil {
+			return nil
+		}
+		select {
+		case <-keeper.eof:
+		case <-time.After(tailWindow):
+		}
+		return &LaunchFailedError{Target: shown, Launcher: label, Stderr: keeper.text(), Err: werr}
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(Grace):
+		return nil
+	}
 }
