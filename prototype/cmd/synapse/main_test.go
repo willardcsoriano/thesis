@@ -479,7 +479,7 @@ func TestCleanCommandDropsACopiedShellPrompt(t *testing.T) {
 // TestLoopSystemPromptRequiresFullCoverageBeforeDone guards the rule found
 // live 2026-09-27: asked for RAM usage and remaining disk space, the loop
 // ran only a memory command, decided "done", and the answer stated a disk
-// figure that was never checked (open-problems.md row 39).
+// figure that was never checked (#202).
 func TestLoopSystemPromptRequiresFullCoverageBeforeDone(t *testing.T) {
 	if !strings.Contains(loopSystemPrompt, "more than one distinct thing") {
 		t.Error("loopSystemPrompt no longer requires covering every part of a multi-part request before done")

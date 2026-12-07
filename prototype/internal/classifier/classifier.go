@@ -554,8 +554,7 @@ var findDeletePattern = regexp.MustCompile(`\bfind\b[^|;&]*\s-delete\b`)
 // determined from the command text, which means no pre-image can be captured
 // for it and undo will not be available.
 //
-// This is the gap that destroyed a directory on 2026-09-15
-// (open-problems.md row 19). `ls -d */ | xargs rm -rf` classifies
+// This is the gap that destroyed a directory on 2026-09-15. `ls -d */ | xargs rm -rf` classifies
 // Irreversible correctly — the rule sees `rm` — but TrashTargets tokenises
 // the rm segment and finds only `-rf`, because the paths arrive through the
 // pipe at runtime. Capture therefore protected nothing, no journal entry was

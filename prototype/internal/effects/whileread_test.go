@@ -25,7 +25,7 @@ func mirrorFixture(t *testing.T) string {
 	return wd
 }
 
-// The agent command study's line (open-problems row 45).
+// The agent command study's line.
 const mirrorLoop = `find . -path ./mirror -prune -o -type f -print0 | while IFS= read -r -d '' f; do [ -e "mirror/${f#./}" ] || { rm -v -- "$f"; }; done`
 
 func TestWhileReadLoops(t *testing.T) {
