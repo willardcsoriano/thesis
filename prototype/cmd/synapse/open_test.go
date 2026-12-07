@@ -264,7 +264,7 @@ func TestOnlyPlainLaunchesAreNormalised(t *testing.T) {
 		"xdg-open a | cat", "xdg-open a > out", "xdg-open a && ls", "xdg-open a; ls", "! xdg-open a", "X=1 xdg-open a",
 		"gio open", "gio mount x", "gio open a b", "gtk-launch -v x", "exo-open --launch WebBrowser",
 		"mousepad file.txt", "mousepad -x", "htop", "tool", "ls", "pwd", "OPEN x", "open mousepad", "bash -c mousepad",
-		"/usr/bin/mousepad", "sudo mousepad", "", "   ", "mouse\\pad",
+		"/usr/bin/mousepad", "sudo mousepad", "", "   ",
 	} {
 		if target, ok := launchShapedTarget(cmd); ok {
 			t.Errorf("launchShapedTarget(%q) = %q, want it left as a command", cmd, target)
@@ -386,7 +386,8 @@ func TestNoDisplayIsItsOwnOutcomeAndExitCodeAndStartsNothing(t *testing.T) {
 	t.Setenv("DISPLAY", "")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	for _, reply := range []string{openReply("mousepad"), runReply("mousepad"), runReply("xdg-open https://example.org")} {
-		r := driveLoop(t, "open it", []string{reply})
+		// The open is fed back as a failed step; offered again, the task ends.
+		r := driveLoop(t, "open it", []string{reply, reply})
 		if r.outcome != outcomeNoDisplay || r.code != exitNoDisplay || exitNoDisplay != 8 {
 			t.Fatalf("%s: outcome %q exit %d", reply, r.outcome, r.code)
 		}
@@ -559,5 +560,180 @@ func TestRunWithoutADisplayExitsWithItsOwnCode(t *testing.T) {
 	r = execSynapse(t, synapseRun{args: []string{"run", "open mousepad"}, env: env, dir: b.work})
 	if r.code != 8 || !strings.Contains(r.stderr, "display") {
 		t.Fatalf("plain: exit %d stderr %q", r.code, r.stderr)
+	}
+}
+
+// With no screen the open is a failed step the model can recover from: what
+// the person wanted may be a file's contents, which a command can show.
+func TestNoDisplayOpenIsFedBackAndTheModelCanRecoverWithACommand(t *testing.T) {
+	b := newOpenBox(t)
+	t.Setenv("DISPLAY", "")
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("PATH", b.bin+":/usr/bin:/bin")
+	if err := os.WriteFile(filepath.Join(b.work, "notes.txt"), []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := driveLoop(t, "show me notes.txt", []string{openReply("notes.txt"), runReply("cat notes.txt"), `{"action":"done"}`})
+	if r.outcome != outcomeComplete || r.code != exitOK {
+		t.Fatalf("outcome %q exit %d, want complete 0; stderr %q", r.outcome, r.code, r.errOut)
+	}
+	var notRun bool
+	for _, e := range r.events {
+		if e.Kind == loopevent.Result && e.NotRun && strings.Contains(e.Stderr, "no screen") && strings.Contains(e.Stderr, "command") {
+			notRun = true
+		}
+	}
+	if !notRun {
+		t.Fatalf("the open was not fed back as a not-run step (events %v)", r.kinds())
+	}
+	if b.ran("xdg-open") {
+		t.Fatal("something was started with no display")
+	}
+}
+
+func TestNoDisplayEndingsAreNoDisplay(t *testing.T) {
+	for name, replies := range map[string][]string{
+		"gave up":       {openReply("firefox"), `{"action":"unsupported"}`},
+		"said done":     {openReply("firefox"), `{"action":"done"}`},
+		"repeated open": {openReply("firefox"), openReply("firefox")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := newOpenBox(t)
+			t.Setenv("DISPLAY", "")
+			t.Setenv("WAYLAND_DISPLAY", "")
+			t.Setenv("PATH", b.bin+":/usr/bin:/bin")
+			r := driveLoop(t, "open firefox", replies)
+			if r.outcome != outcomeNoDisplay || r.code != 8 {
+				t.Fatalf("outcome %q exit %d, want no_display 8", r.outcome, r.code)
+			}
+		})
+	}
+}
+
+func TestNoDisplayThenAFailingCommandIsNotNoDisplay(t *testing.T) {
+	b := newOpenBox(t)
+	t.Setenv("DISPLAY", "")
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("PATH", b.bin+":/usr/bin:/bin")
+	r := driveLoop(t, "show it", []string{openReply("firefox"), runReply("cat /no/such/file"), `{"action":"unsupported"}`})
+	if r.outcome != outcomeGaveUp {
+		t.Fatalf("outcome %q, want gave_up: the later failure is the cause", r.outcome)
+	}
+}
+
+func TestNoDisplayStepLimit(t *testing.T) {
+	b := newOpenBox(t)
+	t.Setenv("DISPLAY", "")
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("PATH", b.bin+":/usr/bin:/bin")
+	var replies []string
+	for i := 0; i < maxLoopSteps; i++ {
+		if i == 0 {
+			replies = append(replies, openReply("firefox"))
+		} else {
+			replies = append(replies, runReply(fmt.Sprintf("echo %d", i)))
+		}
+	}
+	// Every later step works but never shows the page, and the model never
+	// finishes: the open that had no screen is why the task could not.
+	r := driveLoop(t, "open firefox", replies)
+	if r.outcome != outcomeNoDisplay {
+		t.Fatalf("outcome %q, want no_display", r.outcome)
+	}
+}
+
+// Ctrl+C during the launcher's grace wait ends the task as interrupted; what
+// was started stays started.
+func TestInterruptDuringTheLauncherGraceEndsTheTaskAsInterrupted(t *testing.T) {
+	b := newOpenBox(t)
+	script := "#!/bin/sh\nPATH=/usr/bin:/bin\necho $$ >> \"$SYNAPSE_STUB_REC/xdg-open.pid\"\nexec sleep 300\n"
+	if err := os.WriteFile(filepath.Join(b.bin, "xdg-open"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(b.work, "notes.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	server := scriptedOllamaServer(t, []string{openReply("notes.txt")})
+	defer server.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() { time.Sleep(300 * time.Millisecond); cancel() }()
+	var outcome string
+	var out, errOut bytes.Buffer
+	code := runLoop(ctx, ollama.New(server.URL), "m", "open notes.txt", func(string) bool { return false }, &out, &errOut, "", withOutcome(func(o string) { outcome = o }))
+	if outcome != outcomeInterrupted || code != exitInterrupted {
+		t.Fatalf("outcome %q exit %d, want interrupted %d", outcome, code, exitInterrupted)
+	}
+	if !strings.Contains(errOut.String(), "may already have started") && !strings.Contains(out.String(), "may already have started") {
+		t.Fatalf("no note that the app may have started: %q %q", out.String(), errOut.String())
+	}
+}
+
+// An open that ends a task whose earlier step could not be recorded for undo
+// is not complete either: the same rule as for DONE.
+func TestAnOpenAfterAStepThatCouldNotBeJournaledIsNotUndoable(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
+	b := newOpenBox(t)
+	t.Setenv("PATH", b.bin+":/usr/bin:/bin")
+	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
+	locked := t.TempDir()
+	os.Chmod(locked, 0o555)
+	t.Cleanup(func() { os.Chmod(locked, 0o755) })
+	server := scriptedOllamaServer(t, []string{"touch made.txt", openReply("mousepad")})
+	defer server.Close()
+	var outcome string
+	var out, errOut bytes.Buffer
+	code := runLoop(context.Background(), ollama.New(server.URL), "m", "make a file and open the editor", func(string) bool { return true }, &out, &errOut,
+		filepath.Join(locked, "undo.log"), withoutAnswer(), withOutcome(func(o string) { outcome = o }))
+	if _, err := os.Stat(filepath.Join(b.work, "made.txt")); err != nil {
+		t.Fatal("setup: the step did not run")
+	}
+	if code != exitNotUndoable || outcome != outcomeNotUndoable {
+		t.Fatalf("exit %d outcome %q, want %d %q", code, outcome, exitNotUndoable, outcomeNotUndoable)
+	}
+}
+
+// Words the shell would expand are not a plain launch, and escapes are
+// resolved for the ones that are.
+func TestLaunchShapedTargetUnescapesAndRefusesWhatTheShellExpands(t *testing.T) {
+	for cmd, want := range map[string]string{
+		`xdg-open my\ notes.txt`:    "my notes.txt",
+		`xdg-open "my notes.txt"`:   "my notes.txt",
+		`xdg-open 'it'"'"'s.txt'`:   "it's.txt",
+		`xdg-open "say \"hi\".txt"`: `say "hi".txt`,
+		`xdg-open ~/notes.txt`:      "~/notes.txt",
+		`xdg-open "*.pdf"`:          "*.pdf",
+		`xdg-open a\ \ b.txt`:       "a  b.txt",
+	} {
+		got, ok := launchShapedTarget(cmd)
+		if !ok || got != want {
+			t.Errorf("launchShapedTarget(%q) = %q, %v; want %q", cmd, got, ok, want)
+		}
+	}
+	for _, cmd := range []string{
+		`xdg-open *.pdf`, `xdg-open {a,b}.txt`, `xdg-open ~root/x`, `xdg-open file?.txt`, `xdg-open [ab].txt`,
+		`xdg-open ~+/x`, `xdg-open $'a\nb'`, `xdg-open "$HOME/x"`, "xdg-open `pwd`",
+	} {
+		if got, ok := launchShapedTarget(cmd); ok {
+			t.Errorf("launchShapedTarget(%q) = %q, want it left as a command", cmd, got)
+		}
+	}
+}
+
+// End to end: no screen, the model offers the open again, and the task ends
+// with its own outcome and code.
+func TestRunWithoutADisplayAfterTheModelRetriesExitsEight(t *testing.T) {
+	b := newOpenBox(t)
+	m := newFakeModel(t, stepDecision{Action: "open", Command: "firefox"}, stepDecision{Action: "open", Command: "firefox"})
+	env := append(m.env(), "PATH="+b.bin, "DISPLAY=", "WAYLAND_DISPLAY=", "XDG_DATA_DIRS="+b.sys, "SYNAPSE_STUB_REC="+b.rec)
+	r := execSynapse(t, synapseRun{args: []string{"run", "--json", "open firefox"}, env: env, dir: b.work})
+	if r.code != 8 {
+		t.Fatalf("exit %d, want 8; stderr %q", r.code, r.stderr)
+	}
+	recs := readJSONLines(t, r.stdout)
+	end := recs[len(recs)-1]
+	if end.Type != "end" || end.Outcome != outcomeNoDisplay || *end.ExitCode != 8 {
+		t.Fatalf("end record %+v", end)
 	}
 }

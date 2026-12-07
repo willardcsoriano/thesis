@@ -41,7 +41,7 @@ Rules:
 const loopSystemPrompt = `You are the command translator for a Linux system running Debian 13 (Trixie).
 Decide the single next step needed to make progress on the task. Reply with an "action" of "run", "open", "done", or "unsupported":
 - "run": there is a bash command that makes progress. Put it, and only it, in "command" — no explanation, no commentary, no markdown code fences.
-- "open": the task is to open an app, file, folder, or web address for the person to use. Put its name, path, or address in "command". Never use "run" for this.
+- "open": the task is to open an app, file, folder, or web address for the person to use. Put its name, path, or address in "command". Never use "run" to open something. To show, read, count, or list what is in a file or folder, use "run" with a command instead (cat, head, wc, ls).
 - "done": the steps already run for the CURRENT task have fully accomplished it. Leave "command" empty.
 - "unsupported": the task cannot be done with a shell command at all. Leave "command" empty.
 

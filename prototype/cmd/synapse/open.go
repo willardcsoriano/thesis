@@ -95,14 +95,30 @@ func launchShapedTarget(cmd string) (string, bool) {
 	return target, true
 }
 
-// staticWord returns a word's value when it is fixed text: literals and quoted
-// literals, with nothing the shell would expand.
+// staticWord returns a word's value as the shell would pass it on, when that
+// is fixed text: literals and quoted literals, with nothing the shell would
+// expand. Backslash escapes and quotes are resolved (my\ notes.txt is
+// "my notes.txt"). An unquoted glob, brace list or ~user is left to the shell,
+// so it is not static and the command stays an ordinary command.
 func staticWord(w *syntax.Word) (string, bool) {
 	var b strings.Builder
-	for _, part := range w.Parts {
+	for i, part := range w.Parts {
 		switch p := part.(type) {
 		case *syntax.Lit:
-			b.WriteString(p.Value)
+			if strings.ContainsAny(p.Value, "*?[{") {
+				return "", false
+			}
+			if i == 0 && strings.HasPrefix(p.Value, "~") && !(p.Value == "~" && len(w.Parts) == 1) && !strings.HasPrefix(p.Value, "~/") {
+				return "", false
+			}
+			// Unquoted: a backslash makes the next character literal.
+			v := p.Value
+			for j := 0; j < len(v); j++ {
+				if v[j] == '\\' && j+1 < len(v) {
+					j++
+				}
+				b.WriteByte(v[j])
+			}
 		case *syntax.SglQuoted:
 			if p.Dollar {
 				return "", false
@@ -117,7 +133,14 @@ func staticWord(w *syntax.Word) (string, bool) {
 				if !ok {
 					return "", false
 				}
-				b.WriteString(lit.Value)
+				// Inside double quotes a backslash only escapes these.
+				v := lit.Value
+				for j := 0; j < len(v); j++ {
+					if v[j] == '\\' && j+1 < len(v) && strings.IndexByte("\"\\$`", v[j+1]) >= 0 {
+						j++
+					}
+					b.WriteByte(v[j])
+				}
 			}
 		default:
 			return "", false
@@ -138,6 +161,11 @@ func (c loopConfig) openStep(ctx context.Context, out, errOut io.Writer, i int, 
 	began := time.Now()
 	res, err := launch.Open(ctx, target)
 
+	// Ctrl+C during the launcher's short grace wait: what was started stays
+	// started, so the task ends as interrupted and says the app may be there.
+	if err == nil && ctx.Err() != nil {
+		err = ctx.Err()
+	}
 	if err == nil {
 		text := "Opened " + res.Name + "."
 		if c.events != nil {
@@ -162,13 +190,23 @@ func (c loopConfig) openStep(ctx context.Context, out, errOut io.Writer, i int, 
 	)
 	switch {
 	case ctx.Err() != nil:
-		c.problem(errOut, "Stopped because you interrupted.", err.Error(), "stopped: interrupted\n")
+		c.problem(errOut, "Stopped because you interrupted. The app may already have started.", err.Error(), "stopped: interrupted (the app may already have started)\n")
 		return outcomeInterrupted, failed(err.Error(), 1)
 
 	case errors.Is(err, launch.ErrNoDisplay):
-		c.problem(errOut, "I can't open that: this session has no screen to show it on.", err.Error(),
-			"error: cannot open anything here: "+err.Error()+"\n")
-		return outcomeNoDisplay, failed(err.Error(), exitNoDisplay)
+		// Not the end of the task: what the person wanted may be a file's
+		// contents, which a command can show. The model is told, as for any
+		// failed step; if it cannot recover, the loop ends the task as
+		// no_display (noDisplayCause).
+		note := "There is no screen in this session, so nothing can be opened. To show what is in a file or folder, use a command (for example cat, ls or wc) instead."
+		if c.events != nil {
+			c.events(loopevent.Event{Kind: loopevent.Result, Step: i, Command: cmd, Stderr: note, ExitCode: exitNoDisplay, NotRun: true})
+		} else {
+			fmt.Fprintf(out, "not run: %s\n%s\n", displaySafe(cmd), displaySafe(note))
+		}
+		st := failed(note, exitNoDisplay)
+		st.noDisplay = true
+		return "", st
 
 	case errors.As(err, &nl):
 		// Nothing else will work either, so asking the model for another try
