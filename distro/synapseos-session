@@ -1,48 +1,124 @@
 #!/bin/bash
-# GUI-mode session entry point (docs/interface-modes.md §5, D11/D12/D27/M8).
+# GUI-mode session entry point (docs/interface-modes.md §5, D11/D12/D20/D27/M8).
 #
 # SynapseOS is an agentic layer over an ordinary XFCE desktop, not a replacement
-# for it (D27): this is a display-manager session that starts a normal XFCE
-# session and then launches the conversational TUI fullscreen on top of it.
-# There is no second GUI application — GUI mode and TUI mode are the same
-# program in a different frame (interface-modes.md).
+# for it (D27): this display-manager session starts a normal XFCE session and
+# keeps the conversational TUI open on top of it, the way a desktop is always
+# there to come back to (#182). There is no second GUI application: GUI mode and
+# TUI mode are the same program in a different frame (interface-modes.md).
 #
 # Installed by distro/install-session.sh as /usr/bin/synapseos-session,
 # registered as a login-screen session choice by synapseos.desktop.
-set -e
-
-# 1. Start the ordinary XFCE session. The user's desktop, file manager, and
-#    panels come up and stay up underneath — nothing is taken over.
-xfce4-session &
-
-# Give the desktop a moment to come up before laying the fullscreen terminal
-# over it, so the participant never sees a bare X root window.
-sleep 2
-
-# 2. Launch the TUI fullscreen on top of it, borderless and chrome-free.
-#    xfce4-terminal is used because it is already part of the XFCE desktop
-#    this session starts — no new dependency. If it exits (the participant
-#    quits the TUI, or it crashes), the XFCE session underneath is still
-#    running: the participant lands on a usable desktop, never logged out.
 #
-#    The participant's way back to the desktop mid-session without quitting
-#    (D20's fallback) is xfce4-terminal's own fullscreen-toggle shortcut,
-#    confirmed and, if needed, rebound via Edit > Preferences > Shortcuts
-#    before the study; invocation logging for that fallback (D20's telemetry
-#    requirement) is not wired yet and is tracked separately, not by this script.
+# The display manager ends the session when this script exits, so the process
+# it waits on is xfce4-session, never the chat: closing the chat must not log
+# the person out. A background loop keeps the chat open instead.
 #
-#    The scrollbar and menubar stay on deliberately: the TUI prints into the
-#    terminal's own scrollback and never captures the mouse (D38), so the
-#    scrollbar, wheel, click-drag selection, and right-click Copy/Paste cover
-#    the whole conversation — hiding the scrollbar and menu here would throw
-#    that away. Only the window border is hidden, which is what makes it read
-#    as fullscreen rather than a window.
-#
-#    The agent is homed in the directory it starts in: that is what "here" and
-#    "this folder" mean to it. Started from the login session it should be the
-#    person's home folder, as a fresh login shell or a file manager would be,
-#    so say so instead of relying on whatever directory the login left behind.
-#    Started from a terminal it keeps the directory it was launched from.
-cd "$HOME"
-exec xfce4-terminal --fullscreen --hide-borders \
-  -x /usr/bin/synapse tui
+# The script defines no shell functions: prototype/internal/depcheck reads the
+# first word of every command here as a program the image must carry.
+set -u
+
+# A chat that exits this soon after starting counts as a failed start; this
+# many failed starts in a row stop the reopening (D20's fallback).
+readonly quick_exit_seconds=10
+readonly max_quick_exits=5
+
+# The agent is homed in the directory it starts in: that is what "here" and
+# "this folder" mean to it. Started from the login session it should be the
+# person's home folder, as a fresh login shell or a file manager would be.
+cd "$HOME" || exit 1
+
+# Asked to end (the display manager stopping, a shutdown), pass it on, so
+# neither the desktop nor the keeper outlives the session. The trap is set
+# before either starts and records the request, so one that arrives while
+# they are being started stops them as soon as they exist.
+session='' keeper='' stopping=''
+trap 'stopping=1; kill -TERM ${session:+"$session"} ${keeper:+"$keeper"} 2>/dev/null' TERM HUP INT
+
+xfce4-session & session=$!
+[ -z "$stopping" ] || kill -TERM "$session" 2>/dev/null
+
+# The keeper: reopens the chat whenever it closes, for as long as the XFCE
+# session runs, and stops after max_quick_exits failed starts in a row. Each
+# window is started in the background and waited on, so that $chat is the
+# terminal's own PID and a TERM (logout) closes it at once.
+{
+  chat='' ending=''
+  # On TERM, close the window this loop opened and stop. One started but not
+  # yet recorded is closed as soon as its PID is known, and a loop between
+  # windows stops at its next check.
+  trap 'ending=1; [ -z "$chat" ] || { kill "$chat" 2>/dev/null; exit 0; }' TERM
+  # Give the window manager a moment before the first window, so the chat is
+  # placed and maximized by it rather than mapped onto a bare X root window.
+  sleep 2
+  quick=0
+  while [ -z "$ending" ] && kill -0 "$session" 2>/dev/null; do
+    started=$SECONDS
+    # --disable-server makes this process own its window. Without it,
+    # xfce4-terminal hands the window to a terminal already running in the
+    # session and returns at once, and this loop would never see the chat
+    # close.
+    #
+    # Maximized, not fullscreen: a fullscreen window sits in a layer above the
+    # others, so apps the person opens from the chat could start behind it. A
+    # maximized window is an ordinary window that Alt+Tab moves between like
+    # any other, and it leaves the XFCE panel in view as the way to the desktop.
+    #
+    # The class and title are fixed so the window can be found (the panel
+    # groups by class; tools/session-box finds the chat by it).
+    #
+    # The scrollbar and menubar stay on deliberately: the TUI prints into the
+    # terminal's own scrollback and never captures the mouse (D38), so the
+    # scrollbar, wheel, click-drag selection and right-click Copy/Paste cover
+    # the whole conversation. Only the window border is hidden.
+    xfce4-terminal --disable-server --maximize --hide-borders \
+      --title=SynapseOS --class=SynapseOS -x /usr/bin/synapse tui &
+    chat=$!
+    [ -z "$ending" ] || { kill "$chat" 2>/dev/null; exit 0; }
+    wait "$chat"; status=$?
+    chat=''
+    lived=$((SECONDS - started))
+    if [ $lived -ge $quick_exit_seconds ]; then
+      quick=0
+    else
+      quick=$((quick + 1))
+      echo "synapseos-session: the chat exited with status $status after $lived s ($quick of $max_quick_exits quick exits)" >&2
+      if [ $quick -ge $max_quick_exits ]; then
+        echo "synapseos-session: not reopening the chat; the XFCE desktop stays up (D20)" >&2
+        # Say so in a window, so a chat that cannot start never leaves the
+        # person looking at a desktop with no explanation.
+        if [ -z "$ending" ] && kill -0 "$session" 2>/dev/null; then
+          xfce4-terminal --disable-server --hold \
+            --title="SynapseOS stopped" --class=SynapseOS-fallback \
+            -x printf '%s\n' \
+            "The SynapseOS chat closed $max_quick_exits times in a row, each time within $quick_exit_seconds seconds of opening, so it was not opened again." \
+            "" \
+            "You are on the ordinary XFCE desktop and can keep working here." \
+            "Log out and back in to start the chat again." \
+            "When and how it closed is recorded in ~/.xsession-errors." &
+          chat=$!
+          [ -z "$ending" ] || { kill "$chat" 2>/dev/null; exit 0; }
+          wait "$chat"
+        fi
+        exit 0
+      fi
+    fi
+    sleep 1
+  done
+} & keeper=$!
+[ -z "$stopping" ] || kill -TERM "$keeper" 2>/dev/null
+
+# A trapped signal ends a wait early (status above 128), so wait again until
+# the session has really gone, and once more after: a session reaped while
+# the trap ran still reports its own status to that last wait.
+wait "$session"; status=$?
+while kill -0 "$session" 2>/dev/null; do
+  wait "$session"; status=$?
+done
+if [ "$status" -gt 128 ]; then
+  wait "$session" 2>/dev/null; last=$?
+  [ "$last" -eq 127 ] || status=$last
+fi
+kill "$keeper" 2>/dev/null
+wait "$keeper" 2>/dev/null
+exit "$status"

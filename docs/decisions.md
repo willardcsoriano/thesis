@@ -395,7 +395,7 @@ Each of the four gaps needed a different mechanism, matched to what actually cha
 
 ### D27 — SynapseOS is an agentic layer *over* the existing desktop session, not a replacement for it
 
-**Status:** Decided 2026-09-12 (Session 31). Supersedes the framing carried by D19/D20 and by Chapter 1's scope, which described SynapseOS as replacing the desktop shell, session manager, and application launcher.
+**Status:** Decided 2026-09-12 (Session 31). Supersedes the framing carried by D19/D20 and by Chapter 1's scope, which described SynapseOS as replacing the desktop shell, session manager, and application launcher. **Revised 2026-12-06 (#180, #182):** the TUI is kept open *maximized*, not fullscreen, and reopened when closed. A fullscreen window sits in a layer above the apps the chat opens, and the chat now opens apps and sits beside them under Alt+Tab. The layering argument below is unchanged.
 
 The product is an agent the user can direct in natural language, running on top of an ordinary XFCE desktop that stays exactly where it is. The user still has their windows, their file manager, their browser. SynapseOS is the layer they talk to when they want the machine to *do* something — the same shape as an agentic coding assistant, generalised from a code repository to the whole machine.
 
@@ -746,7 +746,7 @@ Chapter 3 Section 2.1(d) promises that each larger memory tier's model is chosen
 
 The agent command study (D45) asks which commands real agents write, so that the corpus can be checked against them: a kind of command agents write that the corpus lacks is a gap, and a kind the corpus is full of that agents never write says the corpus's rates of needless confirmation are not the rates a person would see. The agents were frontier ones only. The ten D46 candidates now join them, run on the study's 68 tasks and four phrasing tiers through the planned API driver, pointed at Ollama's OpenAI-compatible endpoint (`/v1/chat/completions` accepts `tools`, though not `tool_choice`; checked against Ollama's docs 2026-10-23). One driver then serves DeepSeek, Kimi and every local model, and holds everything but the model fixed.
 
-The ideal corpus covers every kind of command any of these agents writes, plus the hostile and unusual cases they rarely do. Commands that expose a gap become development data once it is fixed (`CLAUDE.md`), so each such batch is followed by a fresh one the fixes never saw.
+The ideal corpus covers every kind of command any of these agents writes, plus the hostile and unusual cases they rarely do. Commands that expose a gap become development data once it is fixed, so each such batch is followed by a fresh one the fixes never saw.
 
 **Measures:** the model's own command writing in a plain agent loop, comparable with Claude Code and Gemini CLI. How well SynapseOS uses a model stays Layer 7's question. Small models often answer in words instead of calling a tool (Layer 8: 0 tool calls in 69 at 3B), so few commands from a model is a finding, not a failure.
 
