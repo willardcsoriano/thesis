@@ -1,0 +1,8 @@
+commit 32313dfb85514e713511a487fab43c86c9993b12
+date 2026-12-05T15:48:17Z
+cpus 12
+memory 23464 MB
+shards 4; layers 7 9; set heldout2; aids none all
+bubblewrap works
+ollama 0.40.11 at http://127.0.0.1:11434
+model qwen2.5-coder:14b digest 9ec8897f747e246e970bc5cfdda85d22f1123dc2e3d34978a010a75968716849

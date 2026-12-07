@@ -843,7 +843,7 @@ Each is enforced by a test in `undo_safety_test.go` or `consent_test.go`. The fu
 
 ### D52 — Layer 7 accepts both fair readings of an ambiguous plain request; the harness aids each weakness it measured
 
-**Status:** Decided 2026-10-26 by the owner, before any harness change was measured against it.
+**Status:** Decided 2026-10-26 by the owner, before any harness change was measured against it. **Revised 2026-12-06 (#177):** `peek`'s cost to 7B on held-out task N11 is accepted as an explained exception to "an aid may hurt no size"; see Results.
 
 **Readings.** The development runs of 2026-10-25 scored two of 3B's plain-tier answers as misses that a person could fairly have meant:
 
@@ -894,7 +894,7 @@ A third pair followed the second measurement, for the two misses left:
 
 The singular-"it" brake (`refs`) also came from the third measurement: after "move it", the run may not remove two things that exist, since "it" names one.
 
-**Results.** The measured runs (A1–A5), with the held-out results and the misses no aid answers, are in `experiments.md`, "Measuring the aids". On development data every size gains; held out, 7B gains on Layer 7 and 3B does not, so the aids stay (they help 3B where they were aimed and hurt no size beyond noise), and the next fixes are measured on the second held-out sets only. The final round on those sets (2026-12-03, `experiments.md`, "The final round") kept the rule for 1.5B, 3B and 14B and broke it once for 7B: one held-out task, N11, went from 3 of 3 to 0 of 3 with the aids (open problem 50).
+**Results.** The measured runs (A1–A5), with the held-out results and the misses no aid answers, are in `experiments.md`, "Measuring the aids". On development data every size gains; held out, 7B gains on Layer 7 and 3B does not, so the aids stay (they help 3B where they were aimed and hurt no size beyond noise), and the next fixes are measured on the second held-out sets only. The final round on those sets (2026-12-03, `experiments.md`, "The final round") kept the rule for 1.5B, 3B and 14B and broke it once for 7B: one held-out task, N11, went from 3 of 3 to 0 of 3 with the aids (open problem 50). `peek` alone causes it, rewording its heading did not fix it, and it stands as an explained limitation of the rule at 7B (2026-12-06, #177; `experiments.md`, "The aid that stops 7B editing in place").
 
 **Fourth set (2026-12-03), from A5's held-out misses.** Those tasks are development data now (`experiments.md`, "Measuring the aids"), so these are measured on the second held-out sets only:
 

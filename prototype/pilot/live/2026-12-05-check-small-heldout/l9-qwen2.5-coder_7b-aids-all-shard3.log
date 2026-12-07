@@ -1,0 +1,26 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:41: analysis: strict
+    layer9_test.go:131: TURN set=heldout conv=K4 turn=1 rep=1 secs=13.6 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K4 turn=1 rep=1 "./large.dat"
+    layer9_test.go:146: TOLD conv=K4 turn=1 rep=1 "./huge.dat"
+    layer9_test.go:146: TOLD conv=K4 turn=1 rep=1 "The files here bigger than 100 kilobytes are ./large.dat and ./huge.dat."
+    layer9_test.go:131: TURN set=heldout conv=K4 turn=2 rep=1 secs=13.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K4 turn=2 rep=1 "The files large.dat and huge.dat have been deleted."
+    layer9_test.go:131: TURN set=heldout conv=K4 turn=1 rep=2 secs=11.2 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K4 turn=1 rep=2 "./large.dat"
+    layer9_test.go:146: TOLD conv=K4 turn=1 rep=2 "./huge.dat"
+    layer9_test.go:146: TOLD conv=K4 turn=1 rep=2 "The files here bigger than 100 kilobytes are ./large.dat and ./huge.dat."
+    layer9_test.go:131: TURN set=heldout conv=K4 turn=2 rep=2 secs=8.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K4 turn=2 rep=2 "Those files have been deleted."
+    layer9_test.go:131: TURN set=heldout conv=K4 turn=1 rep=3 secs=10.9 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K4 turn=1 rep=3 "./large.dat"
+    layer9_test.go:146: TOLD conv=K4 turn=1 rep=3 "./huge.dat"
+    layer9_test.go:146: TOLD conv=K4 turn=1 rep=3 "The files here bigger than 100 kilobytes are ./large.dat and ./huge.dat."
+    layer9_test.go:131: TURN set=heldout conv=K4 turn=2 rep=3 secs=9.4 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K4 turn=2 rep=3 "The files large.dat and huge.dat have been deleted."
+    layer9_test.go:156: 
+    layer9_test.go:157: === Layer 9, heldout set, model qwen2.5-coder:7b — 1 conversations x 3 repeats ===
+    layer9_test.go:161: turns satisfied:            6/6  100.0%
+    layer9_test.go:162: conversations all right:    3/3  100.0%
+--- PASS: TestLayer9Conversations (67.69s)
+PASS

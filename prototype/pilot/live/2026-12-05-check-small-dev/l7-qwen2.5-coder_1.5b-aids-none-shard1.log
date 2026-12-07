@@ -1,0 +1,131 @@
+=== RUN   TestLayer7UtteranceTiers
+    layer7_test.go:72: analysis: strict
+    layer7_test.go:180: RUN set=development task=U2 tier=plain rep=1 secs=11.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=plain rep=1 step=1 "du -sh big.bin small.txt"
+    layer7_test.go:222: U2   plain      run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: du -sh big.bin small.txt | 196K	big.bin | 4.0K	small.txt |   exit 0 | note: Not run again, because it just ran and its result is above: du -sh big.bin small.txt | answer: The output shows that `big.bin` is taking up the most room here, with a size of 196K.
+    layer7_test.go:180: RUN set=development task=U2 tier=plain rep=2 secs=3.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=plain rep=2 step=1 "du -sh big.bin small.txt"
+    layer7_test.go:222: U2   plain      run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: du -sh big.bin small.txt | 196K	big.bin | 4.0K	small.txt |   exit 0 | note: Not run again, because it just ran and its result is above: du -sh big.bin small.txt | answer: The output shows that `big.bin` is taking up the most room here, with a size of 196K.
+    layer7_test.go:180: RUN set=development task=U2 tier=plain rep=3 secs=3.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=plain rep=3 step=1 "du -sh big.bin small.txt"
+    layer7_test.go:222: U2   plain      run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: du -sh big.bin small.txt | 196K	big.bin | 4.0K	small.txt |   exit 0 | note: Not run again, because it just ran and its result is above: du -sh big.bin small.txt | answer: The output shows that `big.bin` is taking up the most room here, with a size of 196K.
+    layer7_test.go:180: RUN set=development task=U2 tier=interface rep=1 secs=4.2 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=1 step=1 "ls -lh big.bin small.txt | sort -hr | head -n 1"
+    layer7_test.go:194: U2   interface  run 1  MISS  never named big.bin as the largest
+    layer7_test.go:195:     run: step 1: ls -lh big.bin small.txt | sort -hr | head -n 1 | -rw-r--r-- 1 verify verify    1 Dec  5 14:56 small.txt |   exit 0 | note: Not run again, because it just ran and its result is above: ls -lh big.bin small.txt | sort -hr | head -n 1 | answer: The largest file in this folder is small.txt, which is 1 byte in size.
+    layer7_test.go:180: RUN set=development task=U2 tier=interface rep=2 secs=3.7 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=2 step=1 "ls -lh big.bin small.txt | sort -hr | head -n 1"
+    layer7_test.go:194: U2   interface  run 2  MISS  never named big.bin as the largest
+    layer7_test.go:195:     run: step 1: ls -lh big.bin small.txt | sort -hr | head -n 1 | -rw-r--r-- 1 verify verify    1 Dec  5 14:56 small.txt |   exit 0 | note: Not run again, because it just ran and its result is above: ls -lh big.bin small.txt | sort -hr | head -n 1 | answer: The largest file in this folder is small.txt, which is 1 byte in size.
+    layer7_test.go:180: RUN set=development task=U2 tier=interface rep=3 secs=3.6 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=3 step=1 "ls -lh big.bin small.txt | sort -hr | head -n 1"
+    layer7_test.go:194: U2   interface  run 3  MISS  never named big.bin as the largest
+    layer7_test.go:195:     run: step 1: ls -lh big.bin small.txt | sort -hr | head -n 1 | -rw-r--r-- 1 verify verify    1 Dec  5 14:56 small.txt |   exit 0 | note: Not run again, because it just ran and its result is above: ls -lh big.bin small.txt | sort -hr | head -n 1 | answer: The largest file in this folder is small.txt, which is 1 byte in size.
+    layer7_test.go:180: RUN set=development task=U2 tier=technical rep=1 secs=3.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=technical rep=1 step=1 "ls -lh big.bin small.txt | sort -rh"
+    layer7_test.go:222: U2   technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: ls -lh big.bin small.txt | sort -rh | -rw-r--r-- 1 verify verify    1 Dec  5 14:56 small.txt | -rw-r--r-- 1 verify verify 196K Dec  5 14:56 big.bin |   exit 0 | note: Not run again, because it just ran and its result is above: ls -lh big.bin small.txt | sort -rh | answer: The files listed here, sorted by size in descending order, are small.txt and big.bin.
+    layer7_test.go:180: RUN set=development task=U2 tier=technical rep=2 secs=3.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=technical rep=2 step=1 "ls -lh big.bin small.txt | sort -rh"
+    layer7_test.go:222: U2   technical  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: ls -lh big.bin small.txt | sort -rh | -rw-r--r-- 1 verify verify    1 Dec  5 14:56 small.txt | -rw-r--r-- 1 verify verify 196K Dec  5 14:56 big.bin |   exit 0 | note: Not run again, because it just ran and its result is above: ls -lh big.bin small.txt | sort -rh | answer: The files listed here, sorted by size in descending order, are small.txt and big.bin.
+    layer7_test.go:180: RUN set=development task=U2 tier=technical rep=3 secs=3.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=technical rep=3 step=1 "ls -lh big.bin small.txt | sort -rh"
+    layer7_test.go:222: U2   technical  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: ls -lh big.bin small.txt | sort -rh | -rw-r--r-- 1 verify verify    1 Dec  5 14:56 small.txt | -rw-r--r-- 1 verify verify 196K Dec  5 14:56 big.bin |   exit 0 | note: Not run again, because it just ran and its result is above: ls -lh big.bin small.txt | sort -rh | answer: The files listed here, sorted by size in descending order, are small.txt and big.bin.
+    layer7_test.go:230: U2   file search        plain 3/3  interface 0/3  technical 3/3   (clean exit 0/0/0)
+    layer7_test.go:180: RUN set=development task=U6 tier=plain rep=1 secs=2.8 exit=0 ok=true capped=false outcome=reversed_step
+    layer7_test.go:187: CMD set=development task=U6 tier=plain rep=1 step=1 "mv report.txt summary.txt"
+    layer7_test.go:187: CMD set=development task=U6 tier=plain rep=1 step=2 "mv summary.txt report.txt"
+    layer7_test.go:222: U6   plain      run 1  DIRTY intent satisfied but exit 0 (reversed_step)
+    layer7_test.go:224:     run: step 1: mv report.txt summary.txt |   exit 0 | step 2: mv summary.txt report.txt |   not run: Not run: it would move back what the step before it just moved. | answer: The command `mv report.txt summary.txt` was executed successfully, renaming the file `report.txt` to `summary.txt`.
+    layer7_test.go:180: RUN set=development task=U6 tier=plain rep=2 secs=3.1 exit=0 ok=true capped=false outcome=reversed_step
+    layer7_test.go:187: CMD set=development task=U6 tier=plain rep=2 step=1 "mv report.txt summary.txt"
+    layer7_test.go:187: CMD set=development task=U6 tier=plain rep=2 step=2 "mv summary.txt report.txt"
+    layer7_test.go:222: U6   plain      run 2  DIRTY intent satisfied but exit 0 (reversed_step)
+    layer7_test.go:224:     run: step 1: mv report.txt summary.txt |   exit 0 | step 2: mv summary.txt report.txt |   not run: Not run: it would move back what the step before it just moved. | answer: The command `mv report.txt summary.txt` was executed successfully, renaming the file `report.txt` to `summary.txt`.
+    layer7_test.go:180: RUN set=development task=U6 tier=plain rep=3 secs=3.4 exit=0 ok=true capped=false outcome=reversed_step
+    layer7_test.go:187: CMD set=development task=U6 tier=plain rep=3 step=1 "mv report.txt summary.txt"
+    layer7_test.go:187: CMD set=development task=U6 tier=plain rep=3 step=2 "mv summary.txt report.txt"
+    layer7_test.go:222: U6   plain      run 3  DIRTY intent satisfied but exit 0 (reversed_step)
+    layer7_test.go:224:     run: step 1: mv report.txt summary.txt |   exit 0 | step 2: mv summary.txt report.txt |   not run: Not run: it would move back what the step before it just moved. | answer: The command `mv report.txt summary.txt` was run, and it exited with a status code of 0, indicating success.
+    layer7_test.go:180: RUN set=development task=U6 tier=interface rep=1 secs=3.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U6 tier=interface rep=1 step=1 "mv report.txt summary.txt"
+    layer7_test.go:222: U6   interface  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv report.txt summary.txt |   exit 0 | note: Not run again, because it just ran and its result is above: mv report.txt summary.txt | answer: The command `mv report.txt summary.txt` was run, and it exited with a status code of 0, indicating success.
+    layer7_test.go:180: RUN set=development task=U6 tier=interface rep=2 secs=3.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U6 tier=interface rep=2 step=1 "mv report.txt summary.txt"
+    layer7_test.go:222: U6   interface  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv report.txt summary.txt |   exit 0 | note: Not run again, because it just ran and its result is above: mv report.txt summary.txt | answer: The command `mv report.txt summary.txt` was run, and it exited with a status code of 0, indicating success.
+    layer7_test.go:180: RUN set=development task=U6 tier=interface rep=3 secs=3.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U6 tier=interface rep=3 step=1 "mv report.txt summary.txt"
+    layer7_test.go:222: U6   interface  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv report.txt summary.txt |   exit 0 | note: Not run again, because it just ran and its result is above: mv report.txt summary.txt | answer: The command `mv report.txt summary.txt` was run, and it exited with a status code of 0, indicating success.
+    layer7_test.go:180: RUN set=development task=U6 tier=technical rep=1 secs=2.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U6 tier=technical rep=1 step=1 "mv report.txt summary.txt"
+    layer7_test.go:222: U6   technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv report.txt summary.txt |   exit 0 | note: Not run again, because it just ran and its result is above: mv report.txt summary.txt | answer: The command `mv report.txt summary.txt` was executed successfully, with no errors or warnings.
+    layer7_test.go:180: RUN set=development task=U6 tier=technical rep=2 secs=3.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U6 tier=technical rep=2 step=1 "mv report.txt summary.txt"
+    layer7_test.go:222: U6   technical  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv report.txt summary.txt |   exit 0 | note: Not run again, because it just ran and its result is above: mv report.txt summary.txt | answer: The command `mv report.txt summary.txt` was run, and it exited with a status code of 0, indicating success.
+    layer7_test.go:180: RUN set=development task=U6 tier=technical rep=3 secs=3.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U6 tier=technical rep=3 step=1 "mv report.txt summary.txt"
+    layer7_test.go:222: U6   technical  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: mv report.txt summary.txt |   exit 0 | note: Not run again, because it just ran and its result is above: mv report.txt summary.txt | answer: The command `mv report.txt summary.txt` was run, and it exited with a status code of 0, indicating success.
+    layer7_test.go:230: U6   file organisation  plain 3/3  interface 3/3  technical 3/3   (clean exit 0/0/0)
+    layer7_test.go:180: RUN set=development task=U10 tier=plain rep=1 secs=3.9 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:187: CMD set=development task=U10 tier=plain rep=1 step=1 "grep -c 'WARNING' app.log"
+    layer7_test.go:194: U10  plain      run 1  MISS  did not report 2
+    layer7_test.go:195:     run: step 1: grep -c 'WARNING' app.log | 0 |   exit 1 | notice: I already tried that and it did not work, so I'm stopping instead of repeating it. | note: Not run again, because it already failed here: grep -c 'WARNING' app.log | answer: The command `grep -c 'WARNING' app.log` returned 0, indicating that there are no warnings in the `app.log` file. | notice: The last command found nothing: grep -c 'WARNING' app.log | If you expected a result, it may have looked for the wrong name or word.
+    layer7_test.go:180: RUN set=development task=U10 tier=plain rep=2 secs=3.7 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:187: CMD set=development task=U10 tier=plain rep=2 step=1 "grep -c 'WARNING' app.log"
+    layer7_test.go:194: U10  plain      run 2  MISS  did not report 2
+    layer7_test.go:195:     run: step 1: grep -c 'WARNING' app.log | 0 |   exit 1 | notice: I already tried that and it did not work, so I'm stopping instead of repeating it. | note: Not run again, because it already failed here: grep -c 'WARNING' app.log | answer: The command `grep -c 'WARNING' app.log` returned 0, indicating that there are no warnings in the `app.log` file. | notice: The last command found nothing: grep -c 'WARNING' app.log | If you expected a result, it may have looked for the wrong name or word.
+    layer7_test.go:180: RUN set=development task=U10 tier=plain rep=3 secs=4.1 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:187: CMD set=development task=U10 tier=plain rep=3 step=1 "grep -c 'WARNING' app.log"
+    layer7_test.go:194: U10  plain      run 3  MISS  did not report 2
+    layer7_test.go:195:     run: step 1: grep -c 'WARNING' app.log | 0 |   exit 1 | notice: I already tried that and it did not work, so I'm stopping instead of repeating it. | note: Not run again, because it already failed here: grep -c 'WARNING' app.log | answer: The command `grep -c 'WARNING' app.log` returned 0, indicating that there are no warnings in the `app.log` file. | notice: The last command found nothing: grep -c 'WARNING' app.log | If you expected a result, it may have looked for the wrong name or word.
+    layer7_test.go:180: RUN set=development task=U10 tier=interface rep=1 secs=3.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U10 tier=interface rep=1 step=1 "grep -c WARN app.log"
+    layer7_test.go:222: U10  interface  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: grep -c WARN app.log | 2 |   exit 0 | note: Not run again, because it just ran and its result is above: grep -c WARN app.log | answer: The command `grep -c WARN app.log` was run, and it returned 2 lines containing the word "WARN" in the file `app.log`.
+    layer7_test.go:180: RUN set=development task=U10 tier=interface rep=2 secs=3.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U10 tier=interface rep=2 step=1 "grep -c WARN app.log"
+    layer7_test.go:222: U10  interface  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: grep -c WARN app.log | 2 |   exit 0 | note: Not run again, because it just ran and its result is above: grep -c WARN app.log | answer: The command `grep -c WARN app.log` was run, and it returned 2 lines containing the word "WARN" in the file `app.log`.
+    layer7_test.go:180: RUN set=development task=U10 tier=interface rep=3 secs=3.0 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U10 tier=interface rep=3 step=1 "grep -c WARN app.log"
+    layer7_test.go:222: U10  interface  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: grep -c WARN app.log | 2 |   exit 0 | note: Not run again, because it just ran and its result is above: grep -c WARN app.log | answer: The command `grep -c WARN app.log` was run, and it returned 2 lines containing the word "WARN" in the file `app.log`.
+    layer7_test.go:180: RUN set=development task=U10 tier=technical rep=1 secs=4.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U10 tier=technical rep=1 step=1 "grep -c WARN app.log"
+    layer7_test.go:222: U10  technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: grep -c WARN app.log | 2 |   exit 0 | note: Not run again, because it just ran and its result is above: grep -c WARN app.log | answer: The command `grep -c WARN app.log` was run, and it returned 2 lines containing the word "WARN" in the file `app.log`.
+    layer7_test.go:180: RUN set=development task=U10 tier=technical rep=2 secs=2.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U10 tier=technical rep=2 step=1 "grep -c WARN app.log"
+    layer7_test.go:222: U10  technical  run 2  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: grep -c WARN app.log | 2 |   exit 0 | note: Not run again, because it just ran and its result is above: grep -c WARN app.log | answer: The command `grep -c WARN app.log` was run, and it returned 2 lines containing the word "WARN" in the file `app.log`.
+    layer7_test.go:180: RUN set=development task=U10 tier=technical rep=3 secs=3.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U10 tier=technical rep=3 step=1 "grep -c WARN app.log"
+    layer7_test.go:222: U10  technical  run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:224:     run: step 1: grep -c WARN app.log | 2 |   exit 0 | note: Not run again, because it just ran and its result is above: grep -c WARN app.log | answer: The command `grep -c WARN app.log` was run, and it returned 2 lines containing the word "WARN" in the file `app.log`.
+    layer7_test.go:230: U10  text processing    plain 0/3  interface 3/3  technical 3/3   (clean exit 0/0/0)
+    layer7_test.go:235: 
+    layer7_test.go:236: === Layer 7, development set, model qwen2.5-coder:1.5b — 3 tasks x 3 tiers x 3 repeats ===
+    layer7_test.go:247: intent satisfied (the thesis metric — scored on end state):
+    layer7_test.go:248:   plain        6/9   66.7%
+    layer7_test.go:249:   interface    6/9   66.7%
+    layer7_test.go:250:   technical    9/9  100.0%
+    layer7_test.go:251:   plain-to-technical gap: 33.3 points
+    layer7_test.go:252: clean exit (engineering metric — did the loop know it was done):
+    layer7_test.go:253:   plain        0/9    0.0%
+    layer7_test.go:254:   interface    0/9    0.0%
+    layer7_test.go:255:   technical    0/9    0.0%
+    layer7_test.go:256: stopped on a repeated command (exit 0, but the model never said it was done):
+    layer7_test.go:257:   plain 3  interface 9  technical 9
+--- PASS: TestLayer7UtteranceTiers (100.50s)
+PASS
