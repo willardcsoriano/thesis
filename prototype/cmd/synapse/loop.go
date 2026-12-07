@@ -529,6 +529,13 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				}
 			}
 		}
+		// A run command that is only a launch (xdg-open X, a bare firefox) would
+		// hang the step or wait for the app to close, so it is the open it means.
+		// Done before the repeat guards so an identical repeat is still caught.
+		if target, ok := launchShapedTarget(cmd); ok {
+			cfg.note(out, "Treated as a request to open "+target+", since running it as a command would wait for the app to close.", "")
+			cmd = openCommand(target)
+		}
 		// Guidance in the prompt reduces repetition but does not eliminate it at
 		// this model size. Stopping is better than spending the remaining steps
 		// re-running a known failure: it fails faster, it does not pad the
@@ -672,6 +679,18 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 
 		if cfg.events != nil {
 			cfg.events(loopevent.Event{Kind: loopevent.Command, Step: i, Command: cmd, Tokens: resp.EvalCount, Latency: resp.Latency()})
+		}
+
+		// An open starts something for the person to use and changes nothing on
+		// disk, so it skips the checks below and the consent and undo paths.
+		if target, ok := openTargetOf(cmd); ok {
+			outcome, step := cfg.openStep(ctx, out, errOut, i, cmd, target)
+			history = append(history, step)
+			if outcome != "" {
+				taskOutcome = outcome
+				return exitCodeFor(taskOutcome)
+			}
+			continue
 		}
 
 		// Resolved once per step and used both for the filesystem-aware
