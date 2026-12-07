@@ -7,7 +7,7 @@
 // with the one it snapshotted first. A command whose verdict is Unrecoverable is
 // never executed. If bubblewrap does not work here, or its self-test fails, the
 // run stops with exit status 2 before any case: a check that executed nothing is
-// not a pass.
+// not a pass. A case the sandbox failed to run makes it exit 3 after the report.
 //
 // Two undo variants are scored per case, because they answer different questions:
 //
@@ -172,7 +172,7 @@ func sandboxRun(bw, wd, cmd, home string) (int, time.Duration, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	c := exec.CommandContext(ctx, bw, args...)
-	var stderr strings.Builder
+	var stderr tail
 	c.Stderr = &stderr
 	c.ExtraFiles = []*os.File{status}
 	start := time.Now()
@@ -196,6 +196,46 @@ func sandboxRun(bw, wd, cmd, home string) (int, time.Duration, error) {
 		return ee.ExitCode(), d, nil
 	}
 	return 0, d, nil
+}
+
+// sandboxFailure starts a trial's skip reason when bubblewrap did not run the
+// command: a fault of the machine, not of the case, so the run fails.
+const sandboxFailure = "sandbox run failed: "
+
+// tail keeps the first 4 KiB written to it: enough for bubblewrap's own
+// message, while a command that floods stderr cannot exhaust memory.
+type tail struct{ b []byte }
+
+func (l *tail) Write(p []byte) (int, error) {
+	if n := 4096 - len(l.b); n > 0 {
+		l.b = append(l.b, p[:min(n, len(p))]...)
+	}
+	return len(p), nil
+}
+func (l *tail) String() string { return string(l.b) }
+
+// useReachableTempDir moves TMPDIR out from under a directory that cannot be
+// listed (libpam-tmpdir's /tmp/user), into a private directory beside it. The
+// sandbox could mount there only behind a mask (oracle.ReachMasks), and the
+// mask makes the fixture visible inside the sandbox (find /tmp reaches it)
+// where the analysis, on the host, cannot see it: round 7's N295 and N423
+// then fail to restore on this machine only. A fixture under /tmp, as on a
+// machine without per-user temp directories, is seen the same way by both.
+// It returns the directory to remove, or "" when TMPDIR was already reachable.
+func useReachableTempDir() (string, error) {
+	a := oracle.UnreachableAncestor(filepath.Join(os.TempDir(), "x"))
+	if a == "" {
+		return "", nil
+	}
+	d, err := os.MkdirTemp(filepath.Dir(a), "rc-tmp-")
+	if err != nil {
+		return "", err
+	}
+	if b := oracle.UnreachableAncestor(filepath.Join(d, "x")); b != "" {
+		os.Remove(d)
+		return "", fmt.Errorf("no reachable temporary directory: %s cannot be listed", b)
+	}
+	return d, os.Setenv("TMPDIR", d)
 }
 
 // sandboxSelfTest proves the sandbox blocks a write outside the fixture and permits one inside.
@@ -377,7 +417,7 @@ func runTrial(bw string, c Case, variant int, origHome string) *trial {
 	exit, d, err := sandboxRun(bw, wd, c.Cmd, sandboxHome)
 	t.exit, t.cmdSecs = exit, d.Seconds()
 	if err != nil {
-		t.skipped = "sandbox run failed: " + err.Error()
+		t.skipped = sandboxFailure + err.Error()
 		return t
 	}
 
@@ -525,19 +565,31 @@ func main() {
 		corpus = os.Args[1]
 	}
 	origHome := os.Getenv("HOME")
+	tmp, err := useReachableTempDir()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "recoverycheck:", err)
+		os.Exit(2)
+	}
+	if tmp != "" {
+		defer os.RemoveAll(tmp)
+		fmt.Println("fixtures in", tmp, "(TMPDIR is under a directory bubblewrap cannot list)")
+	}
 	bw, ok := bwrapWorks()
 	if !ok {
 		fmt.Fprintln(os.Stderr, "recoverycheck: bubblewrap is not usable here, so no case can be executed")
+		os.RemoveAll(tmp)
 		os.Exit(2)
 	}
 	if err := sandboxSelfTest(bw); err != nil {
 		fmt.Fprintln(os.Stderr, "recoverycheck: sandbox self-test failed, so no case can be executed:", err)
+		os.RemoveAll(tmp)
 		os.Exit(2)
 	}
 	fmt.Println("sandbox self-test: a write outside the fixture is blocked, a write inside is allowed")
 	cases, err := loadCorpus(corpus)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "corpus:", err)
+		os.RemoveAll(tmp)
 		os.Exit(1)
 	}
 	for i := range curated {
@@ -608,8 +660,14 @@ func main() {
 	var ratios []float64
 	var maxRatio float64
 	var maxID string
-	skipped := 0
+	skipped, sandboxFailed := 0, 0
 	for _, r := range rows {
+		for _, t := range []*trial{r.t1, r.t2, r.t3} {
+			if strings.HasPrefix(t.skipped, sandboxFailure) {
+				sandboxFailed++
+				break
+			}
+		}
 		if r.t1.skipped != "" {
 			skipped++
 			continue
@@ -645,6 +703,9 @@ func main() {
 			len(ratios), 100*median(ratios), 100*maxRatio, maxID)
 	}
 	fmt.Println("  modification times are not compared; inside .git only HEAD and refs/ are.")
+	if sandboxFailed > 0 {
+		fmt.Printf("  INVALID: the sandbox failed to run %d case(s); see SKIPPED and the V2/V3 errors\n", sandboxFailed)
+	}
 
 	fmt.Println()
 	fmt.Println("FAILURES (V1, V2 or V3 not exact), with the reproduction")
@@ -676,5 +737,16 @@ func main() {
 		if r.t1.skipped != "" {
 			fmt.Printf("  %s: %s\n", r.c.ID, r.t1.skipped)
 		}
+	}
+	for _, r := range rows {
+		for name, t := range map[string]*trial{"V2": r.t2, "V3": r.t3} {
+			if t != r.t1 && strings.HasPrefix(t.skipped, sandboxFailure) {
+				fmt.Printf("  %s %s: %s\n", r.c.ID, name, t.skipped)
+			}
+		}
+	}
+	if sandboxFailed > 0 {
+		os.RemoveAll(tmp)
+		os.Exit(3)
 	}
 }
