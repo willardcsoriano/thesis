@@ -10,6 +10,7 @@ This document describes the disposable cloud VM used for the kind of testing the
 - [How it's reached](#how-its-reached)
 - [Resetting between destructive rounds](#resetting-between-destructive-rounds)
 - [Fast verification box](#fast-verification-box)
+- [Login session box](#login-session-box)
 - [What this unblocks](#what-this-unblocks)
 
 ## Why a separate machine
@@ -111,6 +112,35 @@ It checks that the type can be ordered and prints its hourly price, uses the Het
 A run that cannot delete its server, because the laptop slept or the script was killed, leaves a labelled server behind. `tools/rent/sweep.sh` deletes labelled servers older than `RENT_MAX_HOURS`, and never touches any other server. `rent.sh` runs it before every rental; `tools/rent/install-sweeper.sh` installs a systemd user timer that runs it every 30 minutes, and `--remove` takes it out. The timer is pinned to one `hcloud` context, `HCLOUD_CONTEXT` or else the active one, and the installer refuses when there is none or it cannot list servers: on a machine shared with other projects, a session switching the active context would otherwise leave the rental project unswept. The installer takes the context only from `HCLOUD_CONTEXT`, never the active one, so a re-run cannot quietly move it to another project, and checks it in the unit's own environment; a listing proves the token can read, not delete, so it should be a Read & Write token. `rent.sh` and `sweep.sh` then rent and sweep in the context the timer is pinned to (`tools/rent/context.sh`), refusing when `HCLOUD_CONTEXT` names another, since a server rented there would never be swept, and refusing when there is neither. On the dev VM that context is `synapse-rent`, not the active one, and the installer warns when lingering is off, since the timer then runs only while someone is logged in. The `synapse-rent` key's private half stayed on the laptop, so the dev VM rents with its own key: `HCLOUD_CONTEXT=synapse-rent RENT_SSH_KEY=synapse-rent-dev bash tools/rent/rent.sh …` (`~/.ssh/synapse-rent-dev`; `--check` passed 2026-12-03). The context's token is kept Read only between rounds and switched to Read & Write in the Console for one: a read-only token lists servers but cannot create or delete them, so `rent.sh` and the sweeper both fail until it is switched.
 
 **Pinned so runs compare.** Ollama is pinned in `distro/ollama-pin` (version and the release archive's SHA-256): `distro/hoard.sh --ollama` fetches that release and refuses an archive that does not match, and `tools/model-box/ollama.sh` refuses to run if the server it started reports another version. Until 2026-10-25 the newest release was fetched, and two runs a day apart ran 0.34.1 and 0.40.11. `tools/layer-box/run.sh` records each model's digest, since a tag can be moved to other weights upstream.
+
+## Login session box
+
+`tools/session-box/` tests the SynapseOS login session (`distro/install-session.sh`, issue #180) through a real login, on a rented box, with no one at the screen:
+
+```sh
+HCLOUD_CONTEXT=synapse-rent RENT_SSH_KEY=synapse-rent-dev RENT_TYPE=cpx52 RENT_FETCH=session-box bash tools/rent/rent.sh -- bash tools/session-box/run.sh
+```
+
+`run.sh` first runs `setup.sh` with sudo. It installs every `runtime:` apt row of `distro/manifest.tsv` and the rows naming `tools/session-box` (the desktop that `verify-box/setup.sh` leaves out, mousepad, and the probe tools xdotool, wmctrl and xprop). It unpacks the pinned Ollama the way `tools/model-box/ollama.sh` does, pulls `qwen2.5-coder:3b`, and serves it as a system `ollama.service`. It then builds synapse, installs the session, turns on the chat's study log through `~/.xsessionrc`, and sets lightdm to log `verify` in to `synapseos` automatically (`/etc/lightdm/lightdm.conf.d/50-session-box.conf`). Hetzner's virtual VGA gives Xorg a real console. Autologin skips the greeter, so check a reads what the greeter would offer from lightdm's own configuration (`lightdm --show-config`) and the session files in its session directories, not from the screen. Whether the greeter itself lists SynapseOS is for a person to confirm on the web console (below), with autologin off. Each check reads the session's real state: the window list, each window's `WM_CLASS`, PID and `_NET_WM_STATE`, `_NET_ACTIVE_WINDOW`, the process tree, files on disk, and the study log. The display and X authority come from the session's `xfce4-session` process.
+
+| Check | What it shows |
+|---|---|
+| a | lightdm's session directories hold `synapseos.desktop` beside `xfce.desktop`, its combined configuration logs in to `synapseos`, and the logind session holds `synapseos-session` and `xfce4-session`, with `XDG_CURRENT_DESKTOP` exactly `XFCE` and `DESKTOP_SESSION=synapseos` |
+| b | exactly one window of class `SynapseOS`, maximized or fullscreen, and active |
+| c | a request typed into the chat creates a file in `~`, and `undo`, approved with one `y` once its plan has had time to show, removes it. The study log records the undo only after the answer and nothing records the prompt, so the `y` is timed, not triggered |
+| d, d2 | "open mousepad" and "open thunar" each bring a window and the chat's task ends; both windows outlive the 120-second step timeout and three closes of the chat. The open action is issue #182's, so this fails until it lands |
+| e | Alt+Tab, tapped and held, makes the chat and both apps active in turn |
+| f | closing the chat with `wmctrl -c`, with Ctrl+C at its idle prompt, and with `kill -9` of `synapse tui` each brings exactly one new chat within 5 s. A window is known by its XID and `_NET_WM_PID` together, since X can give the new chat the old one's XID |
+| h | with Ollama stopped, then with the model removed, a request typed into the chat ends as a model failure in the study log (`propose_error`), the chat stays up, and `synapse run` exits 6 naming the cause; both are restored |
+| g | with `/usr/bin/synapse` covered by a bind-mounted stub that exits 1, the keeper starts it 5 times and stops, a `SynapseOS-fallback` window opens, and xfdesktop, xfce4-panel, xfwm4 and the session stay up; the stub is unmounted |
+| i | a logout leaves no process started in the old logind session (by `XDG_SESSION_ID`), and the next login brings exactly one chat back. It runs twice: once with `--fast`, and once saving the session (xfconf `/general/SaveOnExit` in the `xfce4-session` channel), where the saved session under `~/.cache/sessions/` must exist and not name the chat, and 15 s after the re-login there must still be one chat. If lightdm shows the greeter instead of logging in again, it is restarted, and the result says so |
+| j | after a reboot, a and b again |
+
+Results land in `~/session-box/results.tsv`, one row per check: name, PASS or FAIL, seconds, detail. They come back to `tools/rent/out/<time>/session-box/` with `run.log`, `setup.log` and `telemetry.jsonl`. A failed check does not stop the later ones. The run exits 1 if any check failed or never ran.
+
+**The reboot under rent.sh.** `rent.sh` runs the job as `bash -c 'timeout …h JOB > ~/job.out 2>&1; echo $? > ~/job.exit'` and polls `~/job.exit` every 30 s, taking any content as the end of the job. A reboot ends that `bash`, and if it ever wrote `job.exit` on the way down, `rent.sh` would fetch the results and delete the server mid-test. So check j first installs `session-box-after-reboot.service`, a one-shot unit that runs only while `~/session-box/reboot.pending` exists. Then it ends the wrapper with `kill -9`, identified as its grandparent whose command line names `job.exit`, and reboots. After the boot, `run.sh --after-reboot` records the reboot by the changed boot ID and removes the unit and the marker. It reruns a and b, appends its output to `~/job.out`, and writes `~/job.exit` itself. `rent.sh`'s failed polls while the box is down only count as missed answers. If the box does not come back, `rent.sh` stops at `RENT_MAX_HOURS` with the results copied before the reboot.
+
+**Watching the screen.** The Hetzner Cloud Console's server page has a Console button that opens the VM's own screen in the browser. `hcloud server request-console <server>` prints a WebSocket VNC URL and password for another client. The server's name is in `rent.log` ("created synapse-test-…"). Watching changes nothing, but typing into the console would disturb the checks.
 
 ## What this unblocks
 
