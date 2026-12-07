@@ -41,6 +41,12 @@ This file is the design record for everything SynapseOS **builds** rather than a
   - [Round 7 — final confirmatory run, supersedes round 6 (2026-09-22)](#round-7-final-confirmatory-run-supersedes-round-6-2026-09-22)
   - [Snapshot-before-every-command, measured (2026-09-22)](#snapshot-before-every-command-measured-2026-09-22)
   - [Rounds 4 and 5 — automated ground truth (2026-09-20)](#rounds-4-and-5-automated-ground-truth-2026-09-20)
+- [Entry 2 — Resolving a spoken app name to one installed application](#entry-2-resolving-a-spoken-app-name-to-one-installed-application)
+  - [Problem statement](#problem-statement-1)
+  - [Why nothing existing does this](#why-nothing-existing-does-this-1)
+  - [Approach](#approach-1)
+  - [Failure modes](#failure-modes-1)
+  - [Evaluation](#evaluation-1)
 - [Cross-references](#cross-references)
 - [Candidates not taken](#candidates-not-taken)
   - [Briefly promoted, then pulled back — 2026-09-14](#briefly-promoted-then-pulled-back-2026-09-14)
@@ -501,6 +507,37 @@ Holm-adjusted: silent loss ALG vs L0 p 1.3e-49 (risk difference +0.403); ALG vs 
 **The nine round-5 failures, fixed before round 6:** `find . -delete` removing the working directory (now asks); random or time-dependent producers, and substitutions or producers that read a file the same line writes (now unresolved); `find -exec` that writes inside the tree it searches (now unresolved); `rsync` onto a file or to a new single-file name; `git stash` and `git checkout -b` (inverse commands `git stash drop`, `git checkout <prev>` + `git branch -D`); and the escaped-glob bug, whose cause was the shell library expanding `\*` as a glob (worked around by rewriting escaped glob characters as quoted). Also `ln -sf` restore through a symlink and mode restore after a recreated file, in `internal/undo`. Rounds 4 and 5 are therefore development corpora; round 6 is the reported result.
 
 Limits: the oracle sees the working tree of one small fixture for a few seconds; commands that do not run cleanly are excluded (about 75% of NL2Bash candidates, mostly because they name paths or programs the fixture cannot supply), which biases the N partition toward commands that run on a small tree; E is partitioned by a table of state-changing tools, not observed. The confirmatory statistics (McNemar, effect sizes, Holm) are still to be applied to a corpus drawn after the design is final.
+
+## Entry 2 — Resolving a spoken app name to one installed application
+
+**Status:** implemented as `internal/launch` (`desktop.go`, `match.go`) with tests against real Debian desktop entries; decision D54. Not a research contribution: it is the small piece that had to be written so the chat can open an app (issue #182). It is recorded here because it is built, not adopted.
+
+### Problem statement
+
+> Given what a person typed or said ("firefox", "the text editor", "Mousepad") and the desktop entries installed on this machine, return the one application meant, or all the candidates when the request does not decide between them, and never a guess.
+
+### Why nothing existing does this
+
+Starting an application from its desktop-file ID is adopted: `gtk-launch` or `gio launch`. Reading the entries is the Desktop Entry Specification. What is missing is the step between: no command-line tool and no library in the module maps a free name to a desktop-file ID. `gtk-launch` takes an exact ID only; `xdg-open` takes files and URLs; menu and launcher programs (`rofi`, `xfce4-appfinder`, `fuzzel`) do fuzzy search but are interactive programs whose answer is a click, not a value a loop can act on. No Go desktop-entry library is in the module, and the reader needs seven keys, so it is written (`prior-art.md` records the adopt-first check for the launchers).
+
+### Approach
+
+`Index` reads the entries under the XDG data directories (earlier directory wins per ID, `Hidden` and unlaunchable entries dropped, bounded walk and file size). `Match` is deliberately not fuzzy. Tiers are tried in order and the first tier with any hit is the answer:
+
+1. the desktop-file ID, or the last part of a reverse-DNS ID (`org.xfce.mousepad` is "mousepad");
+2. the `Name`;
+3. the program `Exec` starts, only when `Exec` is that program plus field codes, so a settings entry running `mousepad --preferences` is not "mousepad";
+4. a match by words: every word of the request, less filler, is a word of `Name`, `GenericName` or `Keywords` (`NoDisplay` entries excluded). Among word matches, entries that start their program plainly win over ones with extra arguments, and of entries starting the same program the one with the fewest Name words beyond the request wins.
+
+Several hits in the deciding tier are returned together and the caller asks which one. That is the design's one rule: a wrong app opened is worse than a question.
+
+### Failure modes
+
+A request in words the entry does not contain ("the picture editor" for an entry named GIMP with no such keyword) finds nothing; it asks for another name and does not guess. Localised names are not read (only the default `Name`). Two entries that are different programs under the same name stay ambiguous. A wrapper `Exec` (`env X=1 app`) is not plain, so it is found by ID or Name but not by its program. The first version treated the `Exec` program like the ID and Name and made "mousepad", "thunar" and "terminal" ambiguous against their own settings entries on a real Debian desktop; that is why the tiers exist.
+
+### Evaluation
+
+**Metric, fixed before results:** wrong-app opens (must be 0) and ambiguity reported where different programs tie (must be reported), not accuracy. **Baseline:** the first version (all of ID, Name and `Exec` as one tier), which is the failing case. **Data:** entries copied in their relevant keys from three real Debian trixie packages (mousepad 0.6.3-1, thunar 4.20.2-1+deb13u1, xfce4-terminal 1.1.4-1) in `internal/launch/match_test.go`, plus worst cases: two different editors tie, same-name entries tie, a settings entry stays reachable by its own name, reverse-DNS and `.desktop` suffix forms. These three packages are development data, since the tiers were derived from them. A held-out check on the entries of other packages (for example a KDE and a GNOME set) is not done and is owed before the matcher is claimed to work on a desktop other than XFCE.
 
 ## Cross-references
 
