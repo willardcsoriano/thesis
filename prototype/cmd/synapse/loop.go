@@ -1239,7 +1239,6 @@ func emptiedFiles(backups []undo.ContentBackup) []string {
 	return out
 }
 
-// lastFailed returns the most recent step that failed, or nil.
 // noDisplayMessage is what the person is told when the task ends because it
 // needed a screen that is not there.
 const noDisplayMessage = "I can't open that: this session has no screen to show it on."

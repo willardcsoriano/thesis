@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"synapseos/internal/loopevent"
 	"synapseos/internal/ollama"
@@ -107,6 +108,14 @@ func decodeStepDecision(raw string) (cmd string, ok bool) {
 		}
 		if target = cleanTarget(target); target == "" {
 			return "", true // nothing named: reported like any unusable reply
+		}
+		// A model that puts the whole launch line in the target ("xdg-open
+		// ~/Downloads") means the thing it opens. Only the plain launcher forms
+		// are unwrapped; "firefox https://x.org" stays whole and fails (#223).
+		if first, _, _ := strings.Cut(target, " "); launcherWords[first] && !strings.ContainsFunc(target, unicode.IsControl) {
+			if inner, ok := launchShapedTarget(target); ok {
+				target = inner
+			}
 		}
 		return openCommand(target), true
 	case "done":

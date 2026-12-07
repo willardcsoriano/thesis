@@ -740,10 +740,20 @@ func TestLauncherStdioIsDevNull(t *testing.T) {
 	b := newBox(t)
 	b.runner("xdg-open")
 	mustOpen(t, "https://example.org")
+	pid := strconv.Itoa(b.pid("xdg-open"))
 	for fd := 0; fd <= 2; fd++ {
-		link, err := os.Readlink("/proc/" + strconv.Itoa(b.pid("xdg-open")) + "/fd/" + strconv.Itoa(fd))
+		var link string
+		var err error
+		// The stub's child may still be between fork and exec on a loaded
+		// machine; its descriptors are the launcher's from the first instant.
+		for try := 0; try < 40; try++ {
+			if link, err = os.Readlink("/proc/" + pid + "/fd/" + strconv.Itoa(fd)); err == nil && link == "/dev/null" {
+				break
+			}
+			time.Sleep(25 * time.Millisecond)
+		}
 		if err != nil || link != "/dev/null" {
-			t.Errorf("fd %d of the opened process = %q, %v; want /dev/null", fd, link, err)
+			t.Errorf("fd %d of the opened process %s = %q, %v; want /dev/null", fd, pid, link, err)
 		}
 	}
 }

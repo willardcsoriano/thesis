@@ -28,6 +28,9 @@ const openPrefix = "OPEN "
 // maxAmbiguousShown is how many candidate names are put in the question.
 const maxAmbiguousShown = 5
 
+// launcherWords are the programs whose line an open target may be wrapped in.
+var launcherWords = map[string]bool{"xdg-open": true, "exo-open": true, "gio": true, "gtk-launch": true}
+
 func openCommand(target string) string { return openPrefix + target }
 
 // openTargetOf returns the target of an open step.
@@ -97,6 +100,13 @@ func launchShapedTarget(cmd string) (string, bool) {
 	}
 	if target == "" || strings.HasPrefix(target, "-") {
 		return "", false
+	}
+	// xdg-open, exo-open and gio open take a file first: a bare name that
+	// exists here is that file, not an app (gtk-launch is apps only).
+	if words[0] != "gtk-launch" && len(words) >= 2 && !strings.Contains(target, "/") && !strings.Contains(target, ":") {
+		if _, err := os.Lstat(target); err == nil {
+			target = "./" + target
+		}
 	}
 	return target, true
 }
