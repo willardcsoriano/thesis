@@ -43,14 +43,12 @@ def first_page(pattern, start=0):
 ch1 = first_page(r"^\s*Introduction\s*$|^\s*INTRODUCTION\s*$")
 ch2 = first_page(r"^\s*Review of Related Literature\s*$|^\s*REVIEW OF RELATED LITERATURE\s*$", ch1 + 1)
 ch3 = first_page(r"^\s*Methodology\s*$|^\s*METHODOLOGY\s*$", ch2 + 1)
-ch4 = first_page(r"^\s*Results and Discussion\s*$|^\s*RESULTS AND DISCUSSION\s*$", ch3 + 1)
-refs = first_page(r"^\s*REFERENCES\s*$", ch4 + 1)
+refs = first_page(r"^\s*REFERENCES\s*$", ch3 + 1)
 parts = {
     "front-matter.txt": (0, ch1),
     "chapter-1.txt": (ch1, ch2),
     "chapter-2.txt": (ch2, ch3),
-    "chapter-3.txt": (ch3, ch4),
-    "chapter-4.txt": (ch4, refs),
+    "chapter-3.txt": (ch3, refs),
     "references-and-appendices.txt": (refs, len(pages)),
 }
 
