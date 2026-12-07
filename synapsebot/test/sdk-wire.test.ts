@@ -4,7 +4,7 @@
 // object itself and cannot see any of that.
 
 import Anthropic from "@anthropic-ai/sdk";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnswerEvent, OpenStream } from "../src/answer.js";
 import { createApp, type Env } from "../src/app.js";
 import type { Corpus } from "../src/corpus.js";
@@ -58,7 +58,11 @@ const answerEvents = (stopReason: string) => [
   { type: "message_stop" },
 ];
 
-/** The production wiring (src/server.ts) with the network replaced by `respond`. */
+/**
+ * The production wiring (src/server.ts) with the network replaced by `respond`,
+ * and with retries off so each test sees exactly one request; production keeps
+ * the SDK's default retries, which this does not exercise.
+ */
 function wire(respond: () => Response): { open: OpenStream; calls: Captured[] } {
   const calls: Captured[] = [];
   const fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
@@ -97,6 +101,8 @@ const errorResponse = (status: number, type: string) =>
     status,
     headers: { "content-type": "application/json" },
   });
+
+afterEach(() => vi.restoreAllMocks());
 
 describe("the real SDK client, on the wire", () => {
   it("sends the request the API version expects and parses the stream", async () => {
@@ -141,7 +147,13 @@ describe("the real SDK client, on the wire", () => {
     [500, "api_error", "The model service is temporarily unavailable. Please try again shortly."],
     [400, "invalid_request_error", "Something went wrong while answering. Please try again; if it keeps happening, tell the author."],
   ])("maps an HTTP %i from the API to the visitor message", async (status, type, text) => {
-    const { open } = wire(() => errorResponse(status, type));
+    const logged = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { open, calls } = wire(() => errorResponse(status, type));
     expect(await ask(open)).toEqual([{ type: "error", text }, { type: "done" }]);
+    // The catch-all message would also come from a request that never left, so
+    // check the request went out and the SDK raised an APIError with this status.
+    expect(calls).toHaveLength(1);
+    const answerLog = logged.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>).find((l) => l.event === "answer");
+    expect(answerLog?.error).toBe(`api ${status}`);
   });
 });
