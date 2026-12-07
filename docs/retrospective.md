@@ -36,7 +36,7 @@ This is the project's process log — a chronological account of *how* work got 
 
 In the final round of #168, 7B lost held-out task N11 ("change the semicolons in prices.csv to commas") with every aid on: it wrote the result to a new file instead of running `sed -i`. Running 7B with each aid alone on development data named `peek` as the cause: the excerpt of `prices.csv` that peek puts in the prompt is followed by 7B writing `sed 's/;/,/g' prices.csv > prices_comma.csv`. A reworded excerpt heading, stating what the files hold rather than that they are shown for their format, moved nothing in the check round, so it was reverted. The owner chose to stop there rather than narrow peek to reading requests or drop it, which risks 3B, whose misses peek was built for. The automatic model choice (#179) will probably not pick 7B, which makes this one task matter less. The third held-out sets stay unspent. The same work found that a global `*.log` ignore rule had kept every shard log `keep.py` copied out of git, so the December rounds before this one cannot be read again task by task. Details: `experiments.md`, "The aid that stops 7B editing in place".
 
-**Resolved from `open-problems.md`:** row 50 as of 2026-12-06 (the aids hurt 7B on one held-out task). It is an explained limitation, not a fix: `peek` causes it, and it is kept because it helps 3B. D52 records it.
+**Resolved from the register of open problems:** row 50 as of 2026-12-06 (the aids hurt 7B on one held-out task). It is an explained limitation, not a fix: `peek` causes it, and it is kept because it helps 3B. D52 records it.
 
 ## 2026-10-23 — Layer 7 stopped reading the transcript, and got a held-out set
 
