@@ -1,0 +1,23 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:41: analysis: strict
+    layer9_test.go:131: TURN set=heldout conv=K1 turn=1 rep=1 secs=20.2 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K1 turn=1 rep=1 "latest.txt"
+    layer9_test.go:146: TOLD conv=K1 turn=1 rep=1 "The file that was changed most recently is latest.txt."
+    layer9_test.go:131: TURN set=heldout conv=K1 turn=2 rep=1 secs=20.3 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K1 turn=2 rep=1 "A copy of latest.txt has been made and named backup.txt."
+    layer9_test.go:131: TURN set=heldout conv=K1 turn=1 rep=2 secs=18.0 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K1 turn=1 rep=2 "latest.txt"
+    layer9_test.go:146: TOLD conv=K1 turn=1 rep=2 "The file that was changed most recently is latest.txt."
+    layer9_test.go:131: TURN set=heldout conv=K1 turn=2 rep=2 secs=19.4 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K1 turn=2 rep=2 "A copy of latest.txt has been made and saved as backup.txt."
+    layer9_test.go:131: TURN set=heldout conv=K1 turn=1 rep=3 secs=21.3 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K1 turn=1 rep=3 "latest.txt"
+    layer9_test.go:146: TOLD conv=K1 turn=1 rep=3 "The file that was changed most recently is latest.txt."
+    layer9_test.go:131: TURN set=heldout conv=K1 turn=2 rep=3 secs=17.1 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=K1 turn=2 rep=3 "A copy of latest.txt has been made and named backup.txt."
+    layer9_test.go:156: 
+    layer9_test.go:157: === Layer 9, heldout set, model qwen2.5-coder:14b — 1 conversations x 3 repeats ===
+    layer9_test.go:161: turns satisfied:            6/6  100.0%
+    layer9_test.go:162: conversations all right:    3/3  100.0%
+--- PASS: TestLayer9Conversations (116.27s)
+PASS

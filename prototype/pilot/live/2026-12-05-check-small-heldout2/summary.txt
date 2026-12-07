@@ -1,0 +1,67 @@
+== qwen2.5-coder:1.5b aids=none Layer 7: 152 s over 4 shards
+  plain       21/36   58.3%
+  interface   22/36   61.1%
+  technical   33/36   91.7%
+  runs 108; mean 4.3 s a run
+  outcomes: propose_error 1, repeated_failure 6, repeated_success 101
+== qwen2.5-coder:1.5b aids=none Layer 9: 33 s over 4 shards
+  turns satisfied           22/36   61.1%
+  conversations all right    5/12   41.7%
+  mean 3.3 s a turn
+  outcomes: repeated_failure 13, repeated_success 20, undo 3
+== qwen2.5-coder:1.5b aids=all Layer 7: 131 s over 4 shards
+  plain       22/36   61.1%
+  interface   25/36   69.4%
+  technical   36/36  100.0%
+  runs 108; mean 4.3 s a run
+  outcomes: propose_error 1, repeated_failure 4, repeated_success 103
+== qwen2.5-coder:1.5b aids=all Layer 9: 42 s over 4 shards
+  turns satisfied           21/36   58.3%
+  conversations all right    6/12   50.0%
+  mean 4.0 s a turn
+  outcomes: repeated_failure 12, repeated_success 21, undo 3
+== qwen2.5-coder:3b aids=none Layer 7: 160 s over 4 shards
+  plain       22/36   61.1%
+  interface   30/36   83.3%
+  technical   36/36  100.0%
+  runs 108; mean 5.8 s a run
+  outcomes: complete 99, repeated_failure 6, repeated_success 3
+== qwen2.5-coder:3b aids=none Layer 9: 67 s over 4 shards
+  turns satisfied           33/36   91.7%
+  conversations all right   10/12   83.3%
+  mean 5.8 s a turn
+  outcomes: complete 24, gave_up 1, repeated_failure 3, repeated_success 4, step_limit 1, undo 3
+== qwen2.5-coder:3b aids=all Layer 7: 166 s over 4 shards
+  plain       22/36   61.1%
+  interface   28/36   77.8%
+  technical   36/36  100.0%
+  runs 108; mean 5.9 s a run
+  outcomes: complete 96, repeated_failure 7, repeated_success 5
+== qwen2.5-coder:3b aids=all Layer 9: 65 s over 4 shards
+  turns satisfied           32/36   88.9%
+  conversations all right   10/12   83.3%
+  mean 5.5 s a turn
+  outcomes: complete 26, gave_up 1, repeated_failure 3, repeated_success 3, undo 3
+== qwen2.5-coder:7b aids=none Layer 7: 306 s over 4 shards
+  plain       24/36   66.7%
+  interface   27/36   75.0%
+  technical   33/36   91.7%
+  runs 108; mean 10.6 s a run
+  outcomes: complete 99, gave_up 3, nothing_to_do 3, repeated_failure 3
+== qwen2.5-coder:7b aids=none Layer 9: 88 s over 4 shards
+  turns satisfied           32/36   88.9%
+  conversations all right   10/12   83.3%
+  mean 8.5 s a turn
+  outcomes: complete 29, gave_up 2, undo 3, unsupported 2
+== qwen2.5-coder:7b aids=all Layer 7: 330 s over 4 shards
+  plain       21/36   58.3%
+  interface   26/36   72.2%
+  technical   36/36  100.0%
+  runs 108; mean 11.3 s a run
+  outcomes: complete 102, gave_up 3, repeated_failure 3
+== qwen2.5-coder:7b aids=all Layer 9: 104 s over 4 shards
+  turns satisfied           30/36   83.3%
+  conversations all right    9/12   75.0%
+  mean 10.1 s a turn
+  outcomes: complete 27, gave_up 3, undo 3, unsupported 3
+all done

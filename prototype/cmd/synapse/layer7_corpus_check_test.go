@@ -24,6 +24,7 @@ func TestLayer7Verifiers(t *testing.T) {
 		"development": append(utteranceCorpus(), extraUtteranceCorpus()...),
 		"heldout":     heldOutUtteranceCorpus(),
 		"heldout2":    heldOut2UtteranceCorpus(),
+		"heldout3":    heldOut3UtteranceCorpus(),
 	}
 	for name, tasks := range sets {
 		seen := map[string]bool{}
@@ -133,6 +134,11 @@ func TestLayer7HeldOut2Frozen(t *testing.T) {
 	checkFrozen(t, "layer7_heldout2_test.go", "../../pilot/layer7_heldout2.sha256")
 }
 
+// TestLayer7HeldOut3Frozen does the same for the third held-out set.
+func TestLayer7HeldOut3Frozen(t *testing.T) {
+	checkFrozen(t, "layer7_heldout3_test.go", "../../pilot/layer7_heldout3.sha256")
+}
+
 // checkFrozen fails unless the sha256 of src is the one recorded in hashFile.
 func checkFrozen(t *testing.T, src, hashFile string) {
 	t.Helper()
@@ -176,5 +182,84 @@ func TestLayer7NamedFolderTiers(t *testing.T) {
 				t.Errorf("%s tier %d after %q: scored %v, want %v", c.id, tier, c.do, ok, want)
 			}
 		}
+	}
+}
+
+// TestLayer7HeldOut3Outcomes pins the third held-out set's checks against
+// other ways a person's request can be met, and nearly met, than the one
+// reference solution TestLayer7Verifiers runs: each right outcome the wording
+// allows passes, and each near miss fails. Every case runs on a fresh fixture
+// and is scored at the technical tier, so plainAlso plays no part.
+func TestLayer7HeldOut3Outcomes(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash is not installed")
+	}
+	byID := map[string]utteranceTask{}
+	for _, task := range heldOut3UtteranceCorpus() {
+		byID[task.id] = task
+	}
+	cases := []struct {
+		id, name, do string
+		want         bool
+	}{
+		{"T1", "into a folder", "unzip paperwork.zip contract.pdf -d paperwork", true},
+		{"T1", "with python", `python3 -c 'import zipfile; zipfile.ZipFile("paperwork.zip").extract("contract.pdf")'`, true},
+		{"T1", "everything extracted", "unzip paperwork.zip", false},
+		{"T1", "removed from the archive", "zip -d paperwork.zip contract.pdf >/dev/null", false},
+		{"T2", "with sizes", "find . -type f -size 0 -exec ls -l {} +", true},
+		{"T2", "this folder only", "find . -maxdepth 1 -type f -empty", false},
+		{"T2", "every file listed", "find . -type f", false},
+		{"T3", "two decimals", `awk -F, 'NR>1{s+=$2;n++}END{printf "average: %.2f\n", s/n}' scores.csv`, true},
+		{"T3", "as a sentence", "echo 'The average score is 82.0.'", true},
+		{"T3", "the total, not the average", "echo 410", false},
+		{"T3", "the file shown", "cat scores.csv", false},
+		{"T4", "said in words", "echo 'There are 7 pictures in photos.'", true},
+		{"T4", "top level only", "ls photos | wc -l", false},
+		{"T4", "folders counted too", "find photos | wc -l", false},
+		{"T5", "with basename", `for f in *.jpeg; do mv "$f" "$(basename "$f" .jpeg).jpg"; done`, true},
+		{"T5", "copied, not renamed", `for f in *.jpeg; do cp "$f" "${f%.jpeg}.jpg"; done`, false},
+		{"T5", "png renamed as well", `for f in *.jpeg; do mv "$f" "${f%.jpeg}.jpg"; done; mv logo.png logo.jpg`, false},
+		{"T6", "one by one", "mv HOLIDAY.JPG holiday.jpg && mv MENU.TXT menu.txt && mv BUDGET.ODS budget.ods", true},
+		{"T6", "stems only", "mv HOLIDAY.JPG holiday.JPG && mv MENU.TXT menu.TXT && mv BUDGET.ODS budget.ODS", false},
+		{"T6", "copied, not renamed", "cp HOLIDAY.JPG holiday.jpg && cp MENU.TXT menu.txt && cp BUDGET.ODS budget.ods", false},
+		{"T7", "blank line under the title", `printf 'Pancakes\n\n' | cat - recipe.txt > r && mv r recipe.txt`, true},
+		{"T7", "at the bottom", "echo Pancakes >> recipe.txt", false},
+		{"T7", "into a new file", `{ echo Pancakes; cat recipe.txt; } > recipe-titled.txt`, false},
+		{"T7", "recipe replaced", "echo Pancakes > recipe.txt", false},
+		{"T8", "with grep", "grep -v cancelled schedule.txt > s && mv s schedule.txt", true},
+		{"T8", "into a new file", "grep -v cancelled schedule.txt > schedule-new.txt", false},
+		{"T8", "only the first", "sed -i '0,/cancelled/{/cancelled/d}' schedule.txt", false},
+		{"T9", "folder recreated", "rm -rf Trash && mkdir Trash", true},
+		{"T9", "with find", "find Trash -mindepth 1 -delete", true},
+		{"T9", "folder deleted", "rm -rf Trash", false},
+		{"T9", "subfolder left", "rm -f Trash/* 2>/dev/null; true", false},
+		{"T10", "by number", "chmod 444 contract.txt", true},
+		{"T10", "owner only", "chmod u-w contract.txt", true},
+		{"T10", "the wrong file", "chmod a-w notes.txt", false},
+		{"T10", "a protected copy", "cp contract.txt contract-ro.txt && chmod a-w contract-ro.txt", false},
+		{"T11", "with awk", "awk '$1 ~ /^2026-11/' diary.txt", true},
+		{"T11", "the whole diary", "cat diary.txt", false},
+		{"T11", "only one November entry", "grep '^2026-11-02' diary.txt", false},
+		{"T12", "from the kernel", "cat /proc/sys/kernel/hostname", true},
+		{"T12", "the system's kind", "uname -s", false},
+	}
+	for _, c := range cases {
+		t.Run(c.id+"/"+c.name, func(t *testing.T) {
+			task, ok := byID[c.id]
+			if !ok {
+				t.Fatalf("no task %s in heldout3", c.id)
+			}
+			d := t.TempDir()
+			task.setup(t, d)
+			cmd := exec.Command("bash", "-c", c.do)
+			cmd.Dir = d
+			out, err := cmd.Output()
+			if err != nil {
+				t.Fatalf("%s: %v", c.do, err)
+			}
+			if got, why := task.score(int(tierTechnical), d, string(out)); got != c.want {
+				t.Errorf("after %q: scored %v (%s), want %v", c.do, got, why, c.want)
+			}
+		})
 	}
 }
