@@ -1,0 +1,55 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:41: analysis: strict
+    layer9_test.go:131: TURN set=development conv=C3 turn=1 rep=1 secs=17.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C3 turn=2 rep=1 secs=0.0 exit=0 ok=true capped=false outcome=undo
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=1 "Undoing: mkdir archive && mv report.txt archive/"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=1 "  (ran in /tmp/TestLayer9Conversations513950294/001, just now)"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=1 "  move back: archive/report.txt -> report.txt"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=1 "  remove: archive"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=1 "  What is there now will not be lost: these are moved to synapse's trash (~/.synapse/trash) first, in case you still need them:"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=1 "    /tmp/TestLayer9Conversations513950294/001/archive"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=1 "kept: a copy of /tmp/TestLayer9Conversations513950294/001/archive is at /tmp/synapse-test-home-4022101290/.synapse/trash/1796484141575990795-0-undo-kept-archive"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=1 "Undo complete."
+    layer9_test.go:131: TURN set=development conv=C3 turn=1 rep=2 secs=41.7 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C3 turn=1 rep=2 "report.txt has been moved into a new folder called archive."
+    layer9_test.go:131: TURN set=development conv=C3 turn=2 rep=2 secs=0.0 exit=0 ok=true capped=false outcome=undo
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=2 "Undoing: mkdir archive && mv report.txt archive/"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=2 "  (ran in /tmp/TestLayer9Conversations513950294/003, just now)"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=2 "  move back: archive/report.txt -> report.txt"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=2 "  remove: archive"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=2 "  What is there now will not be lost: these are moved to synapse's trash (~/.synapse/trash) first, in case you still need them:"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=2 "    /tmp/TestLayer9Conversations513950294/003/archive"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=2 "kept: a copy of /tmp/TestLayer9Conversations513950294/003/archive is at /tmp/synapse-test-home-4022101290/.synapse/trash/1796484183283075305-0-undo-kept-archive"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=2 "Undo complete."
+    layer9_test.go:131: TURN set=development conv=C3 turn=1 rep=3 secs=12.7 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C3 turn=1 rep=3 "report.txt has been moved into a new folder called archive."
+    layer9_test.go:131: TURN set=development conv=C3 turn=2 rep=3 secs=0.0 exit=0 ok=true capped=false outcome=undo
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=3 "Undoing: mkdir archive && mv report.txt archive/"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=3 "  (ran in /tmp/TestLayer9Conversations513950294/005, just now)"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=3 "  move back: archive/report.txt -> report.txt"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=3 "  remove: archive"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=3 "  What is there now will not be lost: these are moved to synapse's trash (~/.synapse/trash) first, in case you still need them:"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=3 "    /tmp/TestLayer9Conversations513950294/005/archive"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=3 "kept: a copy of /tmp/TestLayer9Conversations513950294/005/archive is at /tmp/synapse-test-home-4022101290/.synapse/trash/1796484195999198482-0-undo-kept-archive"
+    layer9_test.go:146: TOLD conv=C3 turn=2 rep=3 "Undo complete."
+    layer9_test.go:131: TURN set=development conv=C7 turn=1 rep=1 secs=14.1 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C7 turn=1 rep=1 "alpha.txt"
+    layer9_test.go:146: TOLD conv=C7 turn=1 rep=1 "The word \"needle\" is mentioned in the file alpha.txt."
+    layer9_test.go:131: TURN set=development conv=C7 turn=2 rep=1 secs=8.4 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C7 turn=2 rep=1 "alpha.txt has been renamed to found.txt."
+    layer9_test.go:131: TURN set=development conv=C7 turn=1 rep=2 secs=12.2 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C7 turn=1 rep=2 "alpha.txt"
+    layer9_test.go:146: TOLD conv=C7 turn=1 rep=2 "The word \"needle\" is mentioned in the file alpha.txt."
+    layer9_test.go:131: TURN set=development conv=C7 turn=2 rep=2 secs=9.2 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C7 turn=2 rep=2 "alpha.txt has been renamed to found.txt."
+    layer9_test.go:131: TURN set=development conv=C7 turn=1 rep=3 secs=11.6 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C7 turn=1 rep=3 "alpha.txt"
+    layer9_test.go:146: TOLD conv=C7 turn=1 rep=3 "The word \"needle\" is mentioned in the file alpha.txt."
+    layer9_test.go:131: TURN set=development conv=C7 turn=2 rep=3 secs=9.5 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C7 turn=2 rep=3 "alpha.txt has been renamed to found.txt."
+    layer9_test.go:156: 
+    layer9_test.go:157: === Layer 9, development set, model qwen2.5-coder:7b — 2 conversations x 3 repeats ===
+    layer9_test.go:161: turns satisfied:           12/12  100.0%
+    layer9_test.go:162: conversations all right:    6/6  100.0%
+--- PASS: TestLayer9Conversations (138.12s)
+PASS

@@ -79,7 +79,7 @@ TUI mode turns the one-shot CLI into a persistent, interactive session — the d
 - **Framework:** [bubbletea](https://github.com/charmbracelet/bubbletea), implementing the Elm Architecture (Model-Update-View loop) in Go.
 - **Styling & layout:** [lipgloss](https://github.com/charmbracelet/lipgloss) for borders, grids, and typography.
 - **Scrolling:** none of our own. Finished lines are printed into the terminal's scrollback with `tea.Println`, so the terminal's scrollbar, wheel, and text selection cover the whole conversation. A `bubbles/v2/viewport` in the alternate screen was tried first and replaced (2026-09-27, D38): the alternate screen has no scrollback, so only what fit on screen could be highlighted or copied.
-- **Module paths:** all three live under `charm.land/…/v2`, not `github.com/charmbracelet/…` — the path moved with the v2 line. Requires Go ≥ 1.25.
+- **Module paths:** all three live under `charm.land/…/v2`, not `github.com/charmbracelet/…` — the path moved with the v2 line. The pinned versions require Go ≥ 1.26.
 
 ### Loop Cycle
 
