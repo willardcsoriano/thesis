@@ -1,6 +1,8 @@
 package launch
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -58,5 +60,33 @@ func TestIsGUIProgram(t *testing.T) {
 		if got := IsGUIProgram(word); got != want {
 			t.Errorf("IsGUIProgram(%q) = %v, want %v", word, got, want)
 		}
+	}
+}
+
+func TestSymlinkedDirectoriesAreNotWalkedButSymlinkedFilesAre(t *testing.T) {
+	b := newBox(t)
+	elsewhere := t.TempDir()
+	os.WriteFile(filepath.Join(elsewhere, "far.desktop"), []byte("[Desktop Entry]\nType=Application\nName=Far\nExec=far\n"), 0o644)
+	real := b.sys("real.desktop", "Name=Real\nExec=real\n")
+	apps := filepath.Dir(real)
+	os.Symlink(elsewhere, filepath.Join(apps, "linked"))
+	os.Symlink(apps, filepath.Join(apps, "loop"))
+	os.Symlink(real, filepath.Join(apps, "alias.desktop"))
+	var ids []string
+	for _, e := range Index() {
+		ids = append(ids, e.ID)
+	}
+	if !reflect.DeepEqual(ids, []string{"alias", "real"}) {
+		t.Fatalf("ids = %q, want the file and its file symlink only", ids)
+	}
+}
+
+func TestIndexIsKeptForTheLifeOfTheProcess(t *testing.T) {
+	b := newBox(t)
+	b.sys("one.desktop", "Name=One\nExec=one\n")
+	first := Index()
+	b.sys("two.desktop", "Name=Two\nExec=two\n")
+	if got := Index(); len(got) != len(first) || len(got) != 1 {
+		t.Fatalf("the index was read again: %d entries", len(got))
 	}
 }

@@ -82,11 +82,89 @@ func TestTwoDifferentEditorsStillTie(t *testing.T) {
 
 func TestSameProgramPrefersTheFewestExtraNameWords(t *testing.T) {
 	es := []Entry{
-		{ID: "a", Name: "Pad Pro Extended", GenericName: "Notes", execBin: "pad", execPlain: true},
-		{ID: "b", Name: "Pad", GenericName: "Notes", execBin: "pad", execPlain: true},
+		{ID: "a", Name: "Pad Pro Extended", GenericName: "Notes", execReal: "pad", realPlain: true},
+		{ID: "b", Name: "Pad", GenericName: "Notes", execReal: "pad", realPlain: true},
 	}
 	got := Match(es, "notes")
 	if len(got) != 1 || got[0].ID != "b" {
 		t.Fatalf("got %+v", got)
 	}
+}
+
+func TestAmbiguousWhenSeveralProgramsRemain(t *testing.T) {
+	b := newBox(t)
+	b.runner("gtk-launch")
+	for f, body := range realEntries {
+		b.sys(f, body)
+	}
+	// "settings" is three different programs' settings entries; none is the
+	// one meant, and silently opening Thunar Preferences would be a guess.
+	_, err := Open(context.Background(), "settings")
+	var amb *AmbiguousError
+	if !errors.As(err, &amb) || len(amb.Candidates) < 3 {
+		t.Fatalf("err = %v, want an ambiguity over the settings entries", err)
+	}
+}
+
+func TestWrappersDoNotCollapseDifferentApps(t *testing.T) {
+	es := []Entry{
+		entryFor("a", "Writer One", "Editor", "flatpak run org.one.Writer %U"),
+		entryFor("b", "Writer Two", "Editor", "flatpak run --branch=stable org.two.Writer %U"),
+	}
+	if got := Match(es, "editor"); len(got) != 2 {
+		t.Fatalf("two Flatpak editors: got %d entries, want both", len(got))
+	}
+	snaps := []Entry{
+		entryFor("a", "One", "Editor", "snap run one %U"),
+		entryFor("b", "Two", "Editor", "/snap/bin/two %U"),
+		entryFor("c", "Three", "Editor", "env GDK_BACKEND=x three %U"),
+	}
+	if got := Match(snaps, "editor"); len(got) != 3 {
+		t.Fatalf("snap, snap path and env editors: got %d entries, want all three", len(got))
+	}
+}
+
+func TestNativeAppBeatsItsWrappedTwin(t *testing.T) {
+	es := []Entry{
+		entryFor("wrapped", "Pad (X11)", "Editor", "env GDK_BACKEND=x11 pad --new-window"),
+		entryFor("native", "Pad", "Editor", "pad %U"),
+		entryFor("flat", "Pad Flatpak", "Editor", "flatpak run org.example.Pad %U"),
+	}
+	got := Match(es, "editor")
+	// The native entry and its wrapped twin are one program; the Flatpak is
+	// another, so the request still does not pick between them.
+	if len(got) != 2 || got[0].ID == "wrapped" || got[1].ID == "wrapped" {
+		t.Fatalf("got %+v", got)
+	}
+	es = es[:2]
+	if got := Match(es, "editor"); len(got) != 1 || got[0].ID != "native" {
+		t.Fatalf("got %+v, want only the native entry", got)
+	}
+}
+
+func TestRealProgram(t *testing.T) {
+	for exec, want := range map[string]string{
+		"pad %U":                   "pad",
+		"/usr/bin/pad":             "pad",
+		"env A=1 B=2 pad %F":       "pad",
+		"env -i pad":               "pad",
+		"flatpak run org.x.App %U": "flatpak:org.x.App",
+		"flatpak run --branch=stable --arch=x86_64 org.x.App": "flatpak:org.x.App",
+		"snap run name":                   "snap:name",
+		"/snap/bin/name %U":               "snap:name",
+		"env FOO=1 flatpak run org.x.App": "flatpak:org.x.App",
+		"flatpak":                         "flatpak",
+		"env":                             "env",
+	} {
+		if got, _ := realProgram(exec); got != want {
+			t.Errorf("realProgram(%q) = %q, want %q", exec, got, want)
+		}
+	}
+}
+
+func entryFor(id, name, generic, exec string) Entry {
+	e := Entry{ID: id, Name: name, GenericName: generic}
+	e.execBin, e.execPlain = execProgram(exec)
+	e.execReal, e.realPlain = realProgram(exec)
+	return e
 }

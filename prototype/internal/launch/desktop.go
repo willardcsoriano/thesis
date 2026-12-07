@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // Entry is one installed application, read from a desktop entry file
@@ -28,6 +29,12 @@ type Entry struct {
 	// the bare name is the same thing as launching the entry.
 	execBin   string
 	execPlain bool
+	// execReal names the program the entry really starts, seen through env,
+	// flatpak and snap wrappers (flatpak:org.example.App, snap:name, or the
+	// program's basename), and realPlain is true when nothing but field codes
+	// follows it. Two entries with the same execReal are two doors to one app.
+	execReal  string
+	realPlain bool
 }
 
 // maxEntryBytes bounds one desktop file; real ones are a few kilobytes, and
@@ -65,7 +72,28 @@ func dataDirs() []string {
 // wins over a later one for the same ID, even when the earlier entry is
 // hidden: Hidden=true is how a user removes a system entry. Entries are
 // returned sorted by ID so the answers do not depend on directory order.
+//
+// The result is kept for the life of the process, per set of data
+// directories: synapse is short-lived, and a one-word reply asks again for
+// every step. The slice must not be modified.
 func Index() []Entry {
+	key := strings.Join(dataDirs(), ":")
+	indexMu.Lock()
+	defer indexMu.Unlock()
+	if cached, ok := indexCache[key]; ok {
+		return cached
+	}
+	out := readIndex()
+	indexCache[key] = out
+	return out
+}
+
+var (
+	indexMu    sync.Mutex
+	indexCache = map[string][]Entry{}
+)
+
+func readIndex() []Entry {
 	seen := map[string]bool{}
 	var out []Entry
 	for _, d := range dataDirs() {
@@ -96,9 +124,17 @@ func scan(dir, prefix string, depth int, visit func(id, path string)) {
 	for _, de := range names {
 		name := de.Name()
 		path := filepath.Join(dir, name)
-		fi, err := os.Stat(path) // follows symlinks, as the spec's directories use them
+		// A symlinked file is followed (alternatives and packages use them); a
+		// symlinked directory is not, so a link cannot pull in a tree, or loop.
+		li, err := os.Lstat(path)
 		if err != nil {
 			continue
+		}
+		fi := li
+		if li.Mode()&os.ModeSymlink != 0 {
+			if fi, err = os.Stat(path); err != nil || fi.IsDir() {
+				continue
+			}
 		}
 		switch {
 		case fi.IsDir():
@@ -142,6 +178,7 @@ func readEntry(id, path string) (Entry, bool) {
 		Terminal:    kv["Terminal"] == "true",
 	}
 	e.execBin, e.execPlain = execProgram(kv["Exec"])
+	e.execReal, e.realPlain = realProgram(kv["Exec"])
 	return e, true
 }
 
@@ -266,6 +303,67 @@ func execProgram(exec string) (bin string, plain bool) {
 		}
 	}
 	return bin, plain
+}
+
+// realProgram names the program an Exec line really starts: through
+// "env [options] [VAR=x ...] prog", "flatpak run [options] app-id" and
+// "snap run name" (or /snap/bin/name), whose own name says nothing about which
+// app it is. plain is true when only field codes follow it.
+func realProgram(exec string) (real string, plain bool) {
+	args := splitExec(exec)
+	if len(args) == 0 {
+		return "", false
+	}
+	rest := func(from int) bool {
+		for _, a := range args[from:] {
+			if !isFieldCode(a) {
+				return false
+			}
+		}
+		return true
+	}
+	// firstOperand is the index of the first argument that is not an option.
+	firstOperand := func(from int) int {
+		for i := from; i < len(args); i++ {
+			if !strings.HasPrefix(args[i], "-") {
+				return i
+			}
+		}
+		return -1
+	}
+	base := filepath.Base(args[0])
+	switch {
+	case strings.HasPrefix(args[0], "/snap/bin/"):
+		return "snap:" + base, rest(1)
+	case base == "env":
+		i := 1
+		for i < len(args) && (strings.HasPrefix(args[i], "-") || strings.Contains(args[i], "=")) {
+			i++
+		}
+		if i >= len(args) {
+			return "env", false
+		}
+		inner, innerPlain := realProgram(strings.Join(quoteAll(args[i:]), " "))
+		return inner, innerPlain
+	case base == "flatpak" && len(args) > 2 && args[1] == "run":
+		if i := firstOperand(2); i > 0 {
+			return "flatpak:" + args[i], rest(i + 1)
+		}
+	case base == "snap" && len(args) > 2 && args[1] == "run":
+		if i := firstOperand(2); i > 0 {
+			return "snap:" + args[i], rest(i + 1)
+		}
+	}
+	return base, rest(1)
+}
+
+// quoteAll quotes arguments so splitExec reads them back unchanged.
+func quoteAll(args []string) []string {
+	out := make([]string, len(args))
+	for i, a := range args {
+		out[i] = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(a) + `"`
+	}
+	return out
 }
 
 func isFieldCode(a string) bool {
