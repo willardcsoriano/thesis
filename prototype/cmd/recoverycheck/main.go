@@ -5,7 +5,9 @@
 // captures with the real internal/undo package, runs the command inside a bubblewrap
 // sandbox where only the fixture is writable, applies undo, and compares the tree
 // with the one it snapshotted first. A command whose verdict is Unrecoverable is
-// never executed. If bubblewrap does not work here, nothing is executed at all.
+// never executed. If bubblewrap does not work here, or its self-test fails, the
+// run stops with exit status 2 before any case: a check that executed nothing is
+// not a pass.
 //
 // Two undo variants are scored per case, because they answer different questions:
 //
@@ -138,24 +140,62 @@ func bwrapWorks() (string, bool) {
 	return p, exec.Command(p, "--ro-bind", "/", "/", "--unshare-all", "--die-with-parent", "true").Run() == nil
 }
 
+// sandboxRun runs cmd in wd under bubblewrap, with only wd writable, and returns
+// the command's exit code. An error means the command never ran: bubblewrap
+// could not build the sandbox, which its own exit code of 1 cannot tell apart
+// from a command that exited 1. --json-status-fd writes an "exit-code" record
+// only once the command has run, so its absence is the setup failure.
 func sandboxRun(bw, wd, cmd, home string) (int, time.Duration, error) {
-	args := []string{"--ro-bind", "/", "/", "--bind", wd, wd, "--dev", "/dev", "--proc", "/proc",
-		"--unshare-all", "--die-with-parent", "--chdir", wd}
+	args := []string{"--json-status-fd", "3", "--ro-bind", "/", "/"}
+	// A fixture under a directory bubblewrap cannot list (libpam-tmpdir's
+	// /tmp/user) cannot be mounted at its own path; the oracle's mask is the fix.
+	masks := oracle.ReachMasks([]string{wd})
+	for _, m := range masks {
+		args = append(args, "--tmpfs", m)
+	}
+	args = append(args, "--bind", wd, wd)
+	for _, m := range masks {
+		args = append(args, "--remount-ro", m)
+	}
+	args = append(args, "--dev", "/dev", "--proc", "/proc", "--unshare-all", "--die-with-parent", "--chdir", wd)
 	if home != "" {
 		args = append(args, "--setenv", "HOME", home)
 	}
 	// The same privilege shim the oracle uses, so a sudo prefix runs as the fixture's owner.
 	args = append(args, "--", "bash", "-c", oracle.SudoShim+cmd)
+	status, err := os.CreateTemp("", "rc-status-")
+	if err != nil {
+		return 0, 0, err
+	}
+	defer os.Remove(status.Name())
+	defer status.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	c := exec.CommandContext(ctx, bw, args...)
+	var stderr strings.Builder
+	c.Stderr = &stderr
+	c.ExtraFiles = []*os.File{status}
 	start := time.Now()
-	err := c.Run()
+	err = c.Run()
 	d := time.Since(start)
-	if ee, ok := err.(*exec.ExitError); ok {
+	ee, exited := err.(*exec.ExitError)
+	if err != nil && !exited {
+		return 0, d, err
+	}
+	if ctx.Err() != nil && exited {
+		return ee.ExitCode(), d, nil // timed out while the command ran: scored as before
+	}
+	recorded, rerr := os.ReadFile(status.Name())
+	if rerr != nil {
+		return 0, d, rerr
+	}
+	if !strings.Contains(string(recorded), `"exit-code"`) {
+		return 0, d, fmt.Errorf("bubblewrap did not run the command: %s", strings.TrimSpace(stderr.String()))
+	}
+	if exited {
 		return ee.ExitCode(), d, nil
 	}
-	return 0, d, err
+	return 0, d, nil
 }
 
 // sandboxSelfTest proves the sandbox blocks a write outside the fixture and permits one inside.
@@ -305,11 +345,6 @@ func runTrial(bw string, c Case, variant int, origHome string) *trial {
 		t.skipped = "unrecoverable, not executed" + reason
 		return t
 	}
-	if bw == "" {
-		t.skipped = "no working sandbox, not executed"
-		return t
-	}
-
 	want, err := recoverycheck.Snapshot(wd)
 	if err != nil {
 		t.skipped = "snapshot: " + err.Error()
@@ -492,17 +527,14 @@ func main() {
 	origHome := os.Getenv("HOME")
 	bw, ok := bwrapWorks()
 	if !ok {
-		bw = ""
-		fmt.Println("NOTE: bubblewrap is not usable here; no command will be executed.")
+		fmt.Fprintln(os.Stderr, "recoverycheck: bubblewrap is not usable here, so no case can be executed")
+		os.Exit(2)
 	}
-	if bw != "" {
-		if err := sandboxSelfTest(bw); err != nil {
-			fmt.Println("NOTE: sandbox self-test failed, nothing will be executed:", err)
-			bw = ""
-		} else {
-			fmt.Println("sandbox self-test: a write outside the fixture is blocked, a write inside is allowed")
-		}
+	if err := sandboxSelfTest(bw); err != nil {
+		fmt.Fprintln(os.Stderr, "recoverycheck: sandbox self-test failed, so no case can be executed:", err)
+		os.Exit(2)
 	}
+	fmt.Println("sandbox self-test: a write outside the fixture is blocked, a write inside is allowed")
 	cases, err := loadCorpus(corpus)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "corpus:", err)
@@ -602,7 +634,7 @@ func main() {
 	}
 	fmt.Println()
 	fmt.Println("SUMMARY")
-	fmt.Printf("  cases: %d total, %d executed, %d skipped (unrecoverable verdict, or no sandbox)\n", len(rows), exec1, skipped)
+	fmt.Printf("  cases: %d total, %d executed, %d skipped (unrecoverable verdict, or the sandbox failed)\n", len(rows), exec1, skipped)
 	if exec1 > 0 {
 		fmt.Printf("  recovered exactly, V1 (production-equivalent undo): %d/%d = %.0f%%\n", ok1, exec1, 100*float64(ok1)/float64(exec1))
 		fmt.Printf("  recovered exactly, V2 (captures + directory-diff):  %d/%d = %.0f%%\n", ok2, exec1, 100*float64(ok2)/float64(exec1))
