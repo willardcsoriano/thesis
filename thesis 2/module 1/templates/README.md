@@ -31,7 +31,7 @@ Clean blank copies of the course's Thesis 2 action plan templates (AP1 cover pag
 Needs `python-docx`. From the repository root:
 
 ```
-python "thesis 2/module 1/templates/clean_templates.py"
+python3 "thesis 2/module 1/templates/clean_templates.py"
 ```
 
-The script stops with an error if an original no longer contains the text it corrects, which is the signal that the course has issued new templates and the corrections need checking.
+The script stops with an error, before writing any file, if an original no longer contains something it corrects. That covers both the typos and the structural accidents: the ink strokes, the filler lines, the note, and the mandatory rows. An error is the signal that the course has issued new templates and the corrections need checking.

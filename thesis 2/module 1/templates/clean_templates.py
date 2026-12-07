@@ -58,12 +58,22 @@ def fix(d, old, new):
         raise SystemExit(f"template text not found: {old!r}")
 
 
+def need(count, what):
+    """Stop when a structural fix found nothing to fix: the template has changed."""
+    if count == 0:
+        raise SystemExit(f"template changed: nothing matched {what}")
+
+
 def tidy(d):
-    """Remove what every template carries by accident, and put it on A4 paper."""
+    """Remove what every template carries by accident, and put it on A4 paper.
+
+    Returns how many of each one-template accident it removed, for the caller to check."""
+    found = {"ink": 0, "vvvv": 0, "dot": 0}
     # stray pen-ink strokes (they render as dots in AP3's title line)
     for r in list(d.element.body.iter(qn("w:r"))):
         if any((e.get("name") or "").startswith("Ink") for e in r.iter(qn("wp:docPr"))):
             r.getparent().remove(r)
+            found["ink"] += 1
     # the originals' metadata names the person who last saved them; this repository is public
     d.core_properties.author = ""
     d.core_properties.last_modified_by = ""
@@ -96,23 +106,32 @@ def tidy(d):
         text = p.text.strip()
         if text and set(text) <= {"v"}:  # AP1's line of typed "vvvv..."
             p._element.getparent().remove(p._element)
+            found["vvvv"] += 1
         elif text == ".":  # AP3's lone dot; the empty line keeps the title off the table
             for r in p.runs:
                 r.text = ""
+            found["dot"] += 1
+    return found
 
 
 # ---------- AP1 ----------
+# All three are built before any is saved, so a changed template leaves the blanks as they were.
+built = {}
+
 d = docx.Document(SRC / "AP1_3Q2324 CoverPage.docx")
-tidy(d)
+need(tidy(d)["vvvv"], 'AP1\'s line of "vvvv"')
 replace_span(d.paragraphs[2], "3Q2324", "<term code>")
 fix(d, "Group<enter groupcode>", "Group <enter group code>")
 fix(d, "ActionPlan", "Action Plan")
 fix(d, "Coverpage", "Cover Page")
+dashes = 0
 for p in d.tables[0].rows[0].cells[0].paragraphs:  # member line 3 ends in a stray "-"
-    if p.text.startswith("3.___"):
+    if p.text.startswith("3.___") and "-" in p.text:
         for r in p.runs:
             r.text = r.text.replace("-", "").rstrip() if "_" not in r.text else r.text
-d.save(HERE / "AP1_CoverPage.docx")
+        dashes += 1
+need(dashes, 'the "-" after member line 3')
+built["AP1_CoverPage.docx"] = d
 
 # ---------- AP2 ----------
 d = docx.Document(SRC / "AP2_3Q2324 ACTIVITIES.docx")
@@ -122,11 +141,13 @@ fix(d, "ActionPlan", "Action Plan")
 fix(d, "Coments", "Comments")
 fix(d, "etc.,and", "etc., and")
 fix(d, "StatusReportWk7", "Status Report Wk7")
-d.save(HERE / "AP2_Activities.docx")
+built["AP2_Activities.docx"] = d
 
 # ---------- AP3 ----------
 d = docx.Document(SRC / "AP3_3Q2324 DELIVERABLES.docx")
-tidy(d)
+found = tidy(d)
+need(found["ink"], "AP3's pen-ink strokes")
+need(found["dot"], 'AP3\'s lone "."')
 replace_span(d.paragraphs[2], "3Q2324", "<term code>")
 d.paragraphs[2].paragraph_format.space_after = Pt(6)
 fix(d, "up 2 pages", "up to 2 pages")
@@ -138,15 +159,19 @@ fix(d, "(Format will be specified) by Course Coordinato)r",
 fix(d, "Status ReportWk7", "Status Report Wk7")
 fix(d, "by Week7", "by Week 7")
 fix(d, "By Week10", "by Week 10")
+notes = 0
 for p in d.paragraphs:  # the note sat in a column and lost its end to a negative indent
     if p.text.startswith("Note:"):
         p.paragraph_format.right_indent = 0
         p.paragraph_format.left_indent = 0
         p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        notes += 1
+need(notes, 'AP3\'s "Note:" paragraph')
 # the form asks for 12pt: the mandatory headings and their dates were 8-10pt. The small
 # "(Format will be specified...)" notes and the roman numerals keep their size.
 t = d.tables[0]
 for row in (4, 7, 10):
+    need(sum("Mandatory" in p.text for p in t.rows[row].cells[1].paragraphs), f'"Mandatory" in AP3 row {row}')
     for p in t.rows[row].cells[1].paragraphs:
         if "Mandatory" in p.text:
             for r in p.runs:
@@ -155,5 +180,7 @@ for row in (4, 7, 10):
     for p in t.rows[row].cells[2].paragraphs:
         for r in p.runs:
             r.font.size = Pt(12)
-d.save(HERE / "AP3_Deliverables.docx")
-print("wrote", sorted(p.name for p in HERE.glob("*.docx")))
+built["AP3_Deliverables.docx"] = d
+for name, doc in built.items():
+    doc.save(HERE / name)
+print("wrote", sorted(built))
