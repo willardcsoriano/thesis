@@ -121,6 +121,7 @@ ci: fmt-check vet test-gated cover-check bench-sandbox-check tools-check
 tools-check:
 	python3 ../tools/layer-box/compare_aids.py --selftest
 	python3 ../tools/rent/keep.py --selftest
+	python3 pilot/parallel_rc.py --selftest
 
 # model-bench.sh's sandbox: hostile commands (~, $$HOME, bare cd, ~user, an
 # absolute path, XDG and TMPDIR) must not reach the operator's home. Runs inside
