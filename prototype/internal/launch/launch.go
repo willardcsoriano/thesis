@@ -212,6 +212,12 @@ func checkURL(t, scheme string) error {
 		return &RefusedError{Target: t, Reason: "the address has no host"}
 	}
 	if scheme == "mailto" {
+		// A client that splits the text after ? on & without treating # or a
+		// second ? as special reads fields the parsed query does not show
+		// (mailto:a@b?subject=x#&attach=/etc/passwd), so neither is allowed.
+		if strings.Contains(t, "#") || strings.Contains(u.RawQuery, "?") {
+			return &RefusedError{Target: t, Reason: "a mail link may not contain # or a second ?"}
+		}
 		return checkMailto(t, u.RawQuery)
 	}
 	return nil
@@ -281,9 +287,13 @@ func openPath(ctx context.Context, shown, raw string) (Result, error) {
 	if err != nil {
 		return Result{}, &NotFoundError{Target: shown, Path: true}
 	}
-	for _, p := range []string{path, real} {
-		if reason := runnableName(p); reason != "" {
-			return Result{}, &RefusedError{Target: shown, Reason: reason}
+	// A folder is shown in the file manager whatever its name, so the name
+	// check applies to files only: a folder called github.com is fine.
+	if !fi.IsDir() {
+		for _, p := range []string{path, real} {
+			if reason := runnableName(p); reason != "" {
+				return Result{}, &RefusedError{Target: shown, Reason: reason}
+			}
 		}
 	}
 	kind := "file"
