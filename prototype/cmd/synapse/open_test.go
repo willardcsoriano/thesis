@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -385,7 +386,9 @@ func TestNoDisplayIsItsOwnOutcomeAndExitCodeAndStartsNothing(t *testing.T) {
 	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
 	t.Setenv("DISPLAY", "")
 	t.Setenv("WAYLAND_DISPLAY", "")
-	for _, reply := range []string{openReply("mousepad"), runReply("mousepad"), runReply("xdg-open https://example.org")} {
+	for _, reply := range []string{openReply("mousepad"), runReply("xdg-open https://example.org")} {
+		// (A bare `mousepad` is not turned into an open without a display; it is
+		// run as a command and fails on its own: TestBareWordIsNotTakenForAnOpen....)
 		// The open is fed back as a failed step; offered again, the task ends.
 		r := driveLoop(t, "open it", []string{reply, reply})
 		if r.outcome != outcomeNoDisplay || r.code != exitNoDisplay || exitNoDisplay != 8 {
@@ -418,10 +421,10 @@ func TestMissingLauncherEndsTheTaskNamingThePackage(t *testing.T) {
 func TestLauncherThatFailsAtOnceIsAFailedStepWithItsMessage(t *testing.T) {
 	b := newOpenBox(t)
 	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
-	os.WriteFile(filepath.Join(b.bin, "gtk-launch"), []byte("#!/bin/sh\necho 'cannot start: broken entry' >&2\nexit 2\n"), 0o755)
+	os.WriteFile(filepath.Join(b.bin, "gtk-launch"), []byte("#!/bin/sh\nexit 2\n"), 0o755)
 	r := driveLoop(t, "open mousepad", []string{openReply("mousepad"), `{"action":"unsupported","command":""}`}, withoutAnswer())
 	res, ok := r.first(loopevent.Result)
-	if !ok || !strings.Contains(res.Stderr, "broken entry") || !res.NotRun {
+	if !ok || !strings.Contains(res.Stderr, "gtk-launch") || !strings.Contains(res.Stderr, "exit status 2") || !res.NotRun {
 		t.Fatalf("result = %+v", res)
 	}
 	if r.outcome != outcomeGaveUp {
@@ -621,7 +624,7 @@ func TestNoDisplayThenAFailingCommandIsNotNoDisplay(t *testing.T) {
 	}
 }
 
-func TestNoDisplayStepLimit(t *testing.T) {
+func TestNoDisplayOpenIsNotTheCauseOfALaterStepLimit(t *testing.T) {
 	b := newOpenBox(t)
 	t.Setenv("DISPLAY", "")
 	t.Setenv("WAYLAND_DISPLAY", "")
@@ -634,11 +637,24 @@ func TestNoDisplayStepLimit(t *testing.T) {
 			replies = append(replies, runReply(fmt.Sprintf("echo %d", i)))
 		}
 	}
-	// Every later step works but never shows the page, and the model never
-	// finishes: the open that had no screen is why the task could not.
+	// Everything after the open worked and the model still never finished: the
+	// open that had no screen is not why, so this is an ordinary step limit.
 	r := driveLoop(t, "open firefox", replies)
-	if r.outcome != outcomeNoDisplay {
-		t.Fatalf("outcome %q, want no_display", r.outcome)
+	if r.outcome != outcomeStepLimit {
+		t.Fatalf("outcome %q, want step_limit", r.outcome)
+	}
+}
+
+// A repeat of some other failed command is that command's repeat, not the
+// open's: only the repeated open itself ends the task as no_display.
+func TestRepeatedFailureAfterANoDisplayOpenIsStillRepeatedFailure(t *testing.T) {
+	b := newOpenBox(t)
+	t.Setenv("DISPLAY", "")
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("PATH", b.bin+":/usr/bin:/bin")
+	r := driveLoop(t, "show it", []string{runReply("cat /no/such/file"), openReply("firefox"), runReply("cat /no/such/file")})
+	if r.outcome != outcomeRepeatedFailure {
+		t.Fatalf("outcome %q, want repeated_failure", r.outcome)
 	}
 }
 
@@ -735,5 +751,45 @@ func TestRunWithoutADisplayAfterTheModelRetriesExitsEight(t *testing.T) {
 	end := recs[len(recs)-1]
 	if end.Type != "end" || end.Outcome != outcomeNoDisplay || *end.ExitCode != 8 {
 		t.Fatalf("end record %+v", end)
+	}
+}
+
+// The list of builtins must be bash's own, not one remembered.
+func TestShellBuiltinsMatchTheInstalledBash(t *testing.T) {
+	bash, err := exec.LookPath("bash")
+	if err != nil {
+		t.Skip("no bash")
+	}
+	out, err := exec.Command(bash, "-c", "compgen -b").Output()
+	if err != nil {
+		t.Skip("bash cannot list its builtins:", err)
+	}
+	for _, name := range strings.Fields(string(out)) {
+		if !isShellBuiltin(name) {
+			t.Errorf("bash builtin %q is not in shellBuiltins", name)
+		}
+	}
+}
+
+// A bare word is a program only when there is a screen, it is not a shell
+// builtin, and the desktop entry is a visible graphical one; the loop's own
+// words are never looked up.
+func TestBareWordIsNotTakenForAnOpenUnlessItIsAGraphicalProgram(t *testing.T) {
+	b := newOpenBox(t)
+	b.app("false.desktop", "Name=False\nExec=false\n")
+	b.app("pad.desktop", "Name=Pad\nExec=pad %F\n")
+	b.app("hidden.desktop", "Name=Hidden\nNoDisplay=true\nExec=hiddenapp\n")
+	for _, cmd := range []string{"false", "true", "cd", "DONE", "UNSUPPORTED", "unsupported", "", "hiddenapp"} {
+		if got, ok := launchShapedTarget(cmd); ok {
+			t.Errorf("launchShapedTarget(%q) = %q, want a command", cmd, got)
+		}
+	}
+	if got, ok := launchShapedTarget("pad"); !ok || got != "pad" {
+		t.Fatalf("pad = %q %v", got, ok)
+	}
+	t.Setenv("DISPLAY", "")
+	t.Setenv("WAYLAND_DISPLAY", "")
+	if got, ok := launchShapedTarget("pad"); ok {
+		t.Fatalf("with no display pad became the open %q", got)
 	}
 }

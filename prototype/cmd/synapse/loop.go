@@ -554,7 +554,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 					fmt.Fprintf(out, "This command already failed here, so running it again will not help: %s\n", displaySafe(cmd))
 				}
 				taskOutcome = outcomeRepeatedFailure
-				if noDisplayCause(history) {
+				if noDisplayCause(history) && history[len(history)-1].command == cmd {
 					taskOutcome = outcomeNoDisplay
 					cfg.problem(errOut, noDisplayMessage, "no display", "error: cannot open anything here: no display\n")
 					return exitCodeFor(taskOutcome)
@@ -1244,13 +1244,19 @@ func emptiedFiles(backups []undo.ContentBackup) []string {
 // needed a screen that is not there.
 const noDisplayMessage = "I can't open that: this session has no screen to show it on."
 
-// noDisplayCause reports whether the last failed step is an open that could not
-// be tried for want of a display, which is then why the task cannot finish.
+// noDisplayCause reports whether the task is stuck on an open that had no
+// screen: the newest step is that open, so nothing has worked since. A later
+// step that succeeded, or one that failed for its own reason, means the open
+// is not why the task cannot finish.
 func noDisplayCause(history []loopStep) bool {
-	last := lastFailed(history)
-	return last != nil && last.noDisplay
+	if len(history) == 0 {
+		return false
+	}
+	last := history[len(history)-1]
+	return last.noDisplay && last.result.ExitCode != 0
 }
 
+// lastFailed returns the most recent step that failed, or nil.
 func lastFailed(history []loopStep) *loopStep {
 	for i := len(history) - 1; i >= 0; i-- {
 		if history[i].result.ExitCode != 0 {

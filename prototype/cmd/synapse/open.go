@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"time"
 
@@ -56,11 +57,16 @@ func cleanTarget(s string) string {
 // it becomes the open it means. Only the plain forms count:
 //
 //	xdg-open X, gtk-launch X, exo-open X, gio open X, optionally followed by &
-//	firefox            (the program of an installed graphical app, alone)
+//	firefox            (the program of an installed graphical app, alone, with a display;
+//	                    never a shell builtin)
 //
 // One simple command, no redirect, pipe, list, expansion or option: anything
 // else stays a command and goes through the analysis as before.
 func launchShapedTarget(cmd string) (string, bool) {
+	// The loop's own words and an empty reply are never a program.
+	if t := strings.TrimSpace(cmd); t == "" || strings.EqualFold(t, doneSentinel) || t == "UNSUPPORTED" {
+		return "", false
+	}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil || len(f.Stmts) != 1 {
 		return "", false
@@ -84,7 +90,7 @@ func launchShapedTarget(cmd string) (string, bool) {
 		target = words[1]
 	case len(words) == 3 && words[0] == "gio" && words[1] == "open":
 		target = words[2]
-	case len(words) == 1 && launch.IsGUIProgram(words[0]):
+	case len(words) == 1 && !isShellBuiltin(words[0]) && hasDisplay() && launch.IsGUIProgram(words[0]):
 		target = words[0]
 	default:
 		return "", false
@@ -93,6 +99,28 @@ func launchShapedTarget(cmd string) (string, bool) {
 		return "", false
 	}
 	return target, true
+}
+
+// shellBuiltins are bash's builtins: a bare one of these is the shell's own
+// command, whatever desktop entry happens to share the name (an entry with
+// Exec=false once turned `false` into an open). A test compares it with the
+// installed bash. mvdan.cc/sh/v3/interp has the same list, but importing it
+// would add golang.org/x/term and the whole interpreter for one switch.
+var shellBuiltins = map[string]bool{}
+
+func init() {
+	for _, n := range strings.Fields(`. : [ alias bg bind break builtin caller cd command compgen complete compopt continue declare dirs disown echo enable eval exec exit export false fc fg getopts hash help history jobs kill let local logout mapfile popd printf pushd pwd read readarray readonly return set shift shopt source suspend test times trap true type typeset ulimit umask unalias unset wait`) {
+		shellBuiltins[n] = true
+	}
+}
+
+func isShellBuiltin(w string) bool { return shellBuiltins[w] }
+
+// hasDisplay reports whether there is a graphical session. A bare program name
+// is only taken for an open when there is one: without a screen it is run as the
+// command it is, and a GUI program then fails on its own, at once.
+func hasDisplay() bool {
+	return os.Getenv("DISPLAY") != "" || os.Getenv("WAYLAND_DISPLAY") != ""
 }
 
 // staticWord returns a word's value as the shell would pass it on, when that
