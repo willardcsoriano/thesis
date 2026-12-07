@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -331,9 +332,11 @@ func TestNoLauncherNamesThePackages(t *testing.T) {
 	}
 }
 
-func TestLauncherThatFailsAtOnceReportsItsStderr(t *testing.T) {
+// A launcher that fails is reported by name and exit status. Its stderr is not
+// captured: the app inherits it, so it must be /dev/null (D54).
+func TestLauncherThatFailsAtOnceIsReportedByNameAndExitStatus(t *testing.T) {
 	b := newBox(t)
-	b.stub("gtk-launch", `echo "gtk-launch: no such application" >&2; echo "second line" >&2; exit 3`)
+	b.stub("gtk-launch", `echo "gtk-launch: no such application" >&2; exit 3`)
 	b.sys("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
 	start := time.Now()
 	_, err := Open(context.Background(), "mousepad")
@@ -341,27 +344,14 @@ func TestLauncherThatFailsAtOnceReportsItsStderr(t *testing.T) {
 	if !errors.As(err, &lf) {
 		t.Fatalf("err = %v, want LaunchFailedError", err)
 	}
-	if !strings.Contains(lf.Stderr, "no such application") || !strings.Contains(lf.Stderr, "second line") {
-		t.Fatalf("stderr tail = %q", lf.Stderr)
+	if lf.Launcher != "gtk-launch" || !strings.Contains(lf.Error(), "exit status 3") {
+		t.Fatalf("error = %q", lf.Error())
+	}
+	if strings.Contains(lf.Error(), "no such application") {
+		t.Fatal("stderr text reached the error, so stderr was captured")
 	}
 	if time.Since(start) >= Grace {
 		t.Fatal("a launcher that failed at once still cost the whole grace period")
-	}
-}
-
-func TestLauncherStderrIsBoundedAndCleaned(t *testing.T) {
-	b := newBox(t)
-	b.stub("xdg-open", `head -c 100000 /dev/zero | tr '\0' 'x' >&2; printf '\033[31mTAIL\007' >&2; exit 1`)
-	_, err := Open(context.Background(), "https://example.org")
-	var lf *LaunchFailedError
-	if !errors.As(err, &lf) {
-		t.Fatalf("err = %v", err)
-	}
-	if len(lf.Stderr) > stderrTail || !strings.HasSuffix(lf.Stderr, "[31mTAIL") {
-		t.Fatalf("stderr = %d bytes, %q", len(lf.Stderr), lf.Stderr[len(lf.Stderr)-20:])
-	}
-	if strings.ContainsAny(lf.Stderr, "\x1b\x07") {
-		t.Fatal("control characters survived into the report")
 	}
 }
 
@@ -746,33 +736,52 @@ func TestMailtoThatAttachesAFileIsRefused(t *testing.T) {
 	mustOpen(t, "mailto:a@example.org?subject=hello&body=hi")
 }
 
-// The launcher's stderr must not be a file that an app inherits and fills.
-func TestLauncherStderrIsAPipeNotAFile(t *testing.T) {
+func TestLauncherStdioIsDevNull(t *testing.T) {
 	b := newBox(t)
 	b.runner("xdg-open")
 	mustOpen(t, "https://example.org")
-	link, err := os.Readlink("/proc/" + strconv.Itoa(b.pid("xdg-open")) + "/fd/2")
-	if err != nil || !strings.HasPrefix(link, "pipe:") {
-		t.Fatalf("fd 2 of the opened process = %q, %v; want a pipe", link, err)
+	for fd := 0; fd <= 2; fd++ {
+		link, err := os.Readlink("/proc/" + strconv.Itoa(b.pid("xdg-open")) + "/fd/" + strconv.Itoa(fd))
+		if err != nil || link != "/dev/null" {
+			t.Errorf("fd %d of the opened process = %q, %v; want /dev/null", fd, link, err)
+		}
 	}
 }
 
-// An app that prints a lot after Open returned is neither killed (SIGPIPE) nor
-// blocked: the pipe is drained for as long as it is open.
-func TestChattyAppAfterOpenKeepsRunning(t *testing.T) {
+// The app inherits the launcher's stderr and writes to it after synapse is
+// gone: with a pipe that is SIGPIPE and the app dies. Open runs in another
+// process that exits at once; the child must still write and finish.
+func TestAppSurvivesWritingToStderrAfterTheOpeningProcessExited(t *testing.T) {
 	b := newBox(t)
 	marker := filepath.Join(b.rec, "finished")
-	b.stub("xdg-open", `(sleep 1; head -c 3000000 /dev/zero >&2; echo ok > "`+marker+`") >/dev/null &`)
-	mustOpen(t, "https://example.org")
-	deadline := time.Now().Add(10 * time.Second)
+	b.stub("xdg-open", `(sleep 2; echo boom >&2; head -c 200000 /dev/zero >&2; echo ok > "`+marker+`") >/dev/null &`)
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperOpenAndExit$")
+	cmd.Env = append(os.Environ(), "LAUNCH_HELPER_TARGET=https://example.org")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("helper: %v\n%s", err, out)
+	}
+	deadline := time.Now().Add(15 * time.Second)
 	for {
 		if _, err := os.Stat(marker); err == nil {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("the app that kept printing never finished: it was blocked or killed")
+			t.Fatal("the app died or blocked on stderr after the opening process exited")
 		}
 		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// TestHelperOpenAndExit is the other process of the test above: it opens its
+// target and returns, ending the process. It does nothing in a normal run.
+func TestHelperOpenAndExit(t *testing.T) {
+	target := os.Getenv("LAUNCH_HELPER_TARGET")
+	if target == "" {
+		t.Skip("only run as a helper process")
+	}
+	Grace = 300 * time.Millisecond
+	if _, err := Open(context.Background(), target); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -812,4 +821,53 @@ func TestBareWordIsAnAppBeforeAFile(t *testing.T) {
 	if r := mustOpen(t, "report"); r.Kind != "file" {
 		t.Fatalf("got %+v, want the file when no app is named report", r)
 	}
+}
+
+// "passwd/.." is an error to the kernel (a file has no parent entry), and
+// cleaning it to "/etc" before looking would hide that and open the directory.
+func TestPathThroughAFileIsNotCleanedIntoItsParent(t *testing.T) {
+	b := newBox(t)
+	b.runner("xdg-open")
+	os.WriteFile(filepath.Join(b.work, "plain.txt"), []byte("x"), 0o644)
+	for _, target := range []string{"plain.txt/..", "./plain.txt/../plain.txt", filepath.Join(b.work, "plain.txt") + "/.."} {
+		_, err := Open(context.Background(), target)
+		var nf *NotFoundError
+		if !errors.As(err, &nf) {
+			t.Errorf("Open(%q) = %v, want NotFoundError", target, err)
+		}
+	}
+	if b.argv("xdg-open") != nil {
+		t.Fatalf("xdg-open ran: %q", b.argv("xdg-open"))
+	}
+}
+
+func TestProgramsAndScriptsAreRefusedByContentAndExtension(t *testing.T) {
+	b := newBox(t)
+	b.runner("xdg-open")
+	files := map[string]string{
+		"a.txt":      "\x7fELF\x02\x01\x01",
+		"b.txt":      "MZ\x90\x00",
+		"c.txt":      "# KDE Config File\n[Desktop Entry]\n",
+		"prog.jar":   "x",
+		"PROG.EXE":   "x",
+		"setup.msi":  "x",
+		"go.bat":     "x",
+		"go.cmd":     "x",
+		"go.com":     "x",
+		"X.AppImage": "x",
+		"inst.run":   "x",
+		"s.sh":       "echo",
+		"s.py":       "print()",
+		"s.pl":       "1;",
+	}
+	for name, body := range files {
+		os.WriteFile(filepath.Join(b.work, name), []byte(body), 0o644)
+		_, err := Open(context.Background(), "./"+name)
+		var ref *RefusedError
+		if !errors.As(err, &ref) {
+			t.Errorf("Open(%q) = %v, want RefusedError", name, err)
+		}
+	}
+	os.WriteFile(filepath.Join(b.work, "MZ-notes.txt"), []byte("hello MZ"), 0o644)
+	mustOpen(t, "./MZ-notes.txt")
 }

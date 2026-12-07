@@ -24,7 +24,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -88,16 +87,12 @@ func (e *AmbiguousError) Error() string {
 type LaunchFailedError struct {
 	Target   string
 	Launcher string
-	// Stderr is the end of what the launcher printed.
-	Stderr string
-	Err    error
+	// Err is why it failed, such as its exit status.
+	Err error
 }
 
 func (e *LaunchFailedError) Error() string {
 	msg := fmt.Sprintf("%s could not open %q", e.Launcher, e.Target)
-	if e.Stderr != "" {
-		return msg + ": " + e.Stderr
-	}
 	if e.Err != nil {
 		return msg + ": " + e.Err.Error()
 	}
@@ -242,6 +237,16 @@ func looksLikePath(t string) bool {
 
 // openPath opens a file or folder. shown is the target as the person wrote it.
 func openPath(ctx context.Context, shown, raw string) (Result, error) {
+	// The path as written is checked first, uncleaned: the kernel fails
+	// "file/.." with ENOTDIR, which cleaning it to the parent directory would
+	// hide, and the cleaned form is what the launcher gets.
+	asGiven, err := joinAsGiven(raw)
+	if err != nil {
+		return Result{}, &NotFoundError{Target: shown, Path: true}
+	}
+	if _, err := os.Stat(asGiven); err != nil {
+		return Result{}, &NotFoundError{Target: shown, Path: true}
+	}
 	path, err := absPath(raw)
 	if err != nil {
 		return Result{}, &NotFoundError{Target: shown, Path: true}
@@ -259,8 +264,8 @@ func openPath(ctx context.Context, shown, raw string) (Result, error) {
 		return Result{}, &NotFoundError{Target: shown, Path: true}
 	}
 	for _, p := range []string{path, real} {
-		if strings.HasSuffix(strings.ToLower(p), ".desktop") {
-			return Result{}, &RefusedError{Target: shown, Reason: "a .desktop file can start a program"}
+		if reason := runnableName(p); reason != "" {
+			return Result{}, &RefusedError{Target: shown, Reason: reason}
 		}
 	}
 	kind := "file"
@@ -287,8 +292,8 @@ const sniffLen = 256
 // content, so a desktop entry or a script saved as notes.txt would still run.
 // A file that cannot be read is refused: unknown is not safe.
 func runnableContent(path string) string {
-	if strings.HasSuffix(strings.ToLower(path), ".kdelnk") {
-		return "a .kdelnk file can start a program"
+	if reason := runnableName(path); reason != "" {
+		return reason
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -305,7 +310,11 @@ func runnableContent(path string) string {
 		return "it is a desktop entry, which can start a program"
 	}
 	lead := strings.TrimLeft(strings.TrimPrefix(head, "\ufeff"), " \t\r\n")
-	for _, p := range []string{"[KDE Desktop Entry]", "[Desktop Action", "# Config File"} {
+	// Programs, which a handler or the desktop may run: ELF and PE headers.
+	if strings.HasPrefix(head, "\x7fELF") || strings.HasPrefix(head, "MZ") {
+		return "it is a program, and opening it could run it"
+	}
+	for _, p := range []string{"[KDE Desktop Entry]", "[Desktop Action", "# Config File", "# KDE Config File"} {
 		if strings.HasPrefix(lead, p) {
 			return "it is a desktop entry, which can start a program"
 		}
@@ -314,6 +323,45 @@ func runnableContent(path string) string {
 		return "it is a script, and opening it could run it"
 	}
 	return ""
+}
+
+// runnableExt are file name endings whose usual handler runs the file. This
+// and runnableContent are a deny-list, not a guarantee: a handler chosen by
+// MIME type for some other type is outside what they can see (D54).
+var runnableExt = []string{
+	".desktop", ".kdelnk", ".jar", ".exe", ".msi", ".bat", ".cmd", ".com",
+	".appimage", ".run", ".sh", ".py", ".pl",
+}
+
+// runnableName reports why a file name alone says xdg-open could run the file.
+func runnableName(path string) string {
+	lower := strings.ToLower(path)
+	for _, ext := range runnableExt {
+		if strings.HasSuffix(lower, ext) {
+			return "a " + ext + " file can start a program"
+		}
+	}
+	return ""
+}
+
+// joinAsGiven makes raw absolute without cleaning it: ~ is the home
+// directory, a relative path is under the working directory.
+func joinAsGiven(raw string) (string, error) {
+	switch {
+	case raw == "~" || strings.HasPrefix(raw, "~/"):
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		return home + strings.TrimPrefix(raw, "~"), nil
+	case filepath.IsAbs(raw):
+		return raw, nil
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	return wd + "/" + raw, nil
 }
 
 // absPath resolves ~ and relative paths. The result starts with "/", so a
@@ -372,87 +420,23 @@ func openApp(ctx context.Context, target string) (Result, error) {
 	return Result{}, &NoLauncherError{Programs: []string{"gtk-launch", "gio"}, Package: "libgtk-3-bin or libglib2.0-bin"}
 }
 
-// stderrTail is how much of a failed launcher's output is reported.
-const stderrTail = 1024
-
-// tailWindow is how long, after a launcher has exited, the rest of its stderr
-// is waited for before the tail is read.
-const tailWindow = 200 * time.Millisecond
-
-// tailKeeper reads a pipe to its end, keeping only the last stderrTail bytes.
-// It never stops reading before EOF, so an app that inherited the descriptor
-// and writes for hours can neither block on a full pipe nor get SIGPIPE, and
-// nothing accumulates anywhere.
-type tailKeeper struct {
-	mu   sync.Mutex
-	tail []byte
-	eof  chan struct{}
-}
-
-func newTailKeeper(r *os.File) *tailKeeper {
-	k := &tailKeeper{eof: make(chan struct{})}
-	go func() {
-		defer close(k.eof)
-		defer r.Close()
-		buf := make([]byte, 4096)
-		for {
-			n, err := r.Read(buf)
-			if n > 0 {
-				k.mu.Lock()
-				k.tail = append(k.tail, buf[:n]...)
-				if len(k.tail) > stderrTail {
-					k.tail = append([]byte(nil), k.tail[len(k.tail)-stderrTail:]...)
-				}
-				k.mu.Unlock()
-			}
-			if err != nil {
-				return
-			}
-		}
-	}()
-	return k
-}
-
-// text is what was kept, cleaned for a person and the model.
-func (k *tailKeeper) text() string {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	s := strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\t' {
-			return ' '
-		}
-		if unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, string(k.tail))
-	return strings.Join(strings.Fields(s), " ")
-}
-
 // start runs bin with args fully detached and waits up to Grace for it to
 // fail. It never goes through a shell: args are argv. The launcher gets its
-// own session (a closed terminal or a Ctrl+C does not reach it), no stdin, no
-// stdout, and a stderr that is a pipe drained to the end by this process, so
-// waiting on the launcher can never block on an app that inherited the
-// descriptor and what it prints is never stored.
+// own session (a closed terminal or a Ctrl+C does not reach it) and no stdin,
+// stdout or stderr: all three are /dev/null. The app inherits them, and any
+// pipe or file given as stderr would either fill, or kill the app with SIGPIPE
+// the first time it wrote after synapse had gone. A launcher that fails is
+// reported by name and exit status.
 //
 // A cancelled ctx ends the wait, not the launcher: what was started stays
 // started, and the error is ctx.Err().
 func start(ctx context.Context, bin string, args []string, shown, label string) error {
-	r, w, err := os.Pipe()
-	if err != nil {
-		return &LaunchFailedError{Target: shown, Launcher: label, Err: err}
-	}
 	cmd := exec.Command(bin, args...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, w
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	if err := cmd.Start(); err != nil {
-		r.Close()
-		w.Close()
 		return &LaunchFailedError{Target: shown, Launcher: label, Err: err}
 	}
-	w.Close() // the child holds the only write end now
-	keeper := newTailKeeper(r)
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }() // reaps it, whenever it ends
 
@@ -461,11 +445,7 @@ func start(ctx context.Context, bin string, args []string, shown, label string) 
 		if werr == nil {
 			return nil
 		}
-		select {
-		case <-keeper.eof:
-		case <-time.After(tailWindow):
-		}
-		return &LaunchFailedError{Target: shown, Launcher: label, Stderr: keeper.text(), Err: werr}
+		return &LaunchFailedError{Target: shown, Launcher: label, Err: werr}
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-time.After(Grace):
