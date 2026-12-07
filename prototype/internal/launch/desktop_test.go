@@ -81,12 +81,12 @@ func TestSymlinkedDirectoriesAreNotWalkedButSymlinkedFilesAre(t *testing.T) {
 	}
 }
 
-func TestIndexIsKeptForTheLifeOfTheProcess(t *testing.T) {
+func TestIndexIsKeptWhileNothingChanges(t *testing.T) {
 	b := newBox(t)
 	b.sys("one.desktop", "Name=One\nExec=one\n")
 	first := Index()
-	b.sys("two.desktop", "Name=Two\nExec=two\n")
-	if got := Index(); len(got) != len(first) || len(got) != 1 {
-		t.Fatalf("the index was read again: %d entries", len(got))
+	second := Index()
+	if len(first) != 1 || &first[0] != &second[0] {
+		t.Fatal("the index was read again though nothing changed")
 	}
 }

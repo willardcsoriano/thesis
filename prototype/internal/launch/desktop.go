@@ -1,6 +1,7 @@
 package launch
 
 import (
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -73,32 +74,67 @@ func dataDirs() []string {
 // hidden: Hidden=true is how a user removes a system entry. Entries are
 // returned sorted by ID so the answers do not depend on directory order.
 //
-// The result is kept for the life of the process, per set of data
-// directories: synapse is short-lived, and a one-word reply asks again for
-// every step. The slice must not be modified.
+// The result is kept per set of data directories and read again when one of
+// the applications directories it came from has changed (a package installed
+// or removed adds or deletes a file, which changes the directory's mtime): the
+// chat is long-lived, and a one-word reply asks again for every step. The slice
+// must not be modified.
 func Index() []Entry {
 	key := strings.Join(dataDirs(), ":")
 	indexMu.Lock()
 	defer indexMu.Unlock()
-	if cached, ok := indexCache[key]; ok {
-		return cached
+	if c, ok := indexCache[key]; ok && c.stamp == dirStamp(c.dirs) {
+		return c.entries
 	}
-	out := readIndex()
-	indexCache[key] = out
+	return loadIndexLocked(key)
+}
+
+// reloadIndex reads the index again whatever the cache says.
+func reloadIndex() []Entry {
+	key := strings.Join(dataDirs(), ":")
+	indexMu.Lock()
+	defer indexMu.Unlock()
+	return loadIndexLocked(key)
+}
+
+func loadIndexLocked(key string) []Entry {
+	var dirs []string
+	out := readIndex(&dirs)
+	indexCache[key] = cachedIndex{entries: out, dirs: dirs, stamp: dirStamp(dirs)}
 	return out
+}
+
+type cachedIndex struct {
+	entries []Entry
+	dirs    []string // every applications directory visited, missing roots included
+	stamp   string
 }
 
 var (
 	indexMu    sync.Mutex
-	indexCache = map[string][]Entry{}
+	indexCache = map[string]cachedIndex{}
 )
 
-func readIndex() []Entry {
+// dirStamp is the modification times of dirs, as one comparable string.
+func dirStamp(dirs []string) string {
+	var b strings.Builder
+	for _, d := range dirs {
+		if fi, err := os.Stat(d); err == nil {
+			fmt.Fprintf(&b, "%s=%d;", d, fi.ModTime().UnixNano())
+		} else {
+			b.WriteString(d + "=missing;")
+		}
+	}
+	return b.String()
+}
+
+func readIndex(dirs *[]string) []Entry {
 	seen := map[string]bool{}
 	var out []Entry
 	for _, d := range dataDirs() {
 		root := filepath.Join(d, "applications")
-		scan(root, "", 0, func(id, path string) {
+		*dirs = append(*dirs, root)
+		scan(root, "", 0, dirs, func(id, path string) {
 			if seen[id] {
 				return
 			}
@@ -113,7 +149,7 @@ func readIndex() []Entry {
 }
 
 // scan visits the .desktop files under dir. prefix is the ID so far.
-func scan(dir, prefix string, depth int, visit func(id, path string)) {
+func scan(dir, prefix string, depth int, dirs *[]string, visit func(id, path string)) {
 	if depth > maxScanDepth {
 		return
 	}
@@ -138,7 +174,8 @@ func scan(dir, prefix string, depth int, visit func(id, path string)) {
 		}
 		switch {
 		case fi.IsDir():
-			scan(path, prefix+name+"-", depth+1, visit)
+			*dirs = append(*dirs, path)
+			scan(path, prefix+name+"-", depth+1, dirs, visit)
 		case fi.Mode().IsRegular() && strings.HasSuffix(name, ".desktop"):
 			id := prefix + strings.TrimSuffix(name, ".desktop")
 			// An ID starting with "-" would reach a launcher as an option.

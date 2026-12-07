@@ -871,3 +871,89 @@ func TestProgramsAndScriptsAreRefusedByContentAndExtension(t *testing.T) {
 	os.WriteFile(filepath.Join(b.work, "MZ-notes.txt"), []byte("hello MZ"), 0o644)
 	mustOpen(t, "./MZ-notes.txt")
 }
+
+// Only an exact app match beats a file of the same name; a viewer whose
+// keywords say "pdf" must not take over the pdf in front of the person.
+func TestWordMatchDoesNotBeatAnExistingFile(t *testing.T) {
+	b := newBox(t)
+	b.runner("gtk-launch")
+	b.runner("xdg-open")
+	b.sys("viewer.desktop", "Name=Viewer\nKeywords=pdf;document;\nExec=viewer %f\n")
+	os.WriteFile(filepath.Join(b.work, "document.pdf"), []byte("%PDF"), 0o644)
+	r := mustOpen(t, "document.pdf")
+	want := filepath.Join(b.work, "document.pdf")
+	if r.Kind != "file" || b.argv("xdg-open")[0] != want || b.argv("gtk-launch") != nil {
+		t.Fatalf("got %+v, xdg-open %q, gtk-launch %q; want the file", r, b.argv("xdg-open"), b.argv("gtk-launch"))
+	}
+	// With no such file, the same words do find the viewer.
+	os.Remove(want)
+	if r := mustOpen(t, "pdf document"); r.Kind != "app" {
+		t.Fatalf("got %+v, want the app", r)
+	}
+}
+
+func TestMailtoAllowsOnlyTheMessageFields(t *testing.T) {
+	b := newBox(t)
+	b.runner("xdg-open")
+	for _, ok := range []string{
+		"mailto:a@example.org", "mailto:a@example.org?subject=hi&body=x%20y", "mailto:?to=a@example.org&CC=b@example.org&Bcc=c",
+		"mailto:a@example.org?subject=a;body=b", "mailto:a@example.org?%53ubject=x",
+	} {
+		if _, err := Open(context.Background(), ok); err != nil {
+			t.Errorf("Open(%q) = %v, want it opened", ok, err)
+		}
+	}
+	os.Remove(filepath.Join(b.rec, "xdg-open.argv"))
+	for _, bad := range []string{
+		"mailto:a@example.org?subject=x;att%61ch=/etc/passwd",
+		"mailto:a@example.org?%20attach=/etc/passwd",
+		"mailto:a@example.org?attach=/etc/passwd",
+		"mailto:a@example.org?x-attach=/etc/passwd",
+		"mailto:a@example.org?in-reply-to=x",
+		"mailto:a@example.org?subject=ok&%41TTACH=/x",
+		"mailto:a@example.org?attach",
+		"mailto:a@example.org?%zz=1",
+	} {
+		_, err := Open(context.Background(), bad)
+		var ref *RefusedError
+		if !errors.As(err, &ref) {
+			t.Errorf("Open(%q) = %v, want RefusedError", bad, err)
+		}
+	}
+	if b.argv("xdg-open") != nil {
+		t.Fatalf("a refused mail link reached xdg-open: %q", b.argv("xdg-open"))
+	}
+}
+
+// The chat is long-lived: an app installed after the index was first read is
+// found without a restart, both by the directory change and by the re-read
+// when a lookup finds nothing.
+func TestAppInstalledAfterTheFirstLookupIsFound(t *testing.T) {
+	b := newBox(t)
+	b.runner("gtk-launch")
+	b.sys("one.desktop", "Name=One\nExec=one\n")
+	mustOpen(t, "one")
+	if _, err := Open(context.Background(), "gimp"); err == nil {
+		t.Fatal("gimp is not installed yet")
+	}
+	b.sys("gimp.desktop", "Name=GIMP\nExec=gimp %U\n")
+	if r := mustOpen(t, "gimp"); r.Name != "GIMP" {
+		t.Fatalf("got %+v", r)
+	}
+}
+
+func TestIndexNoticesAChangedDirectory(t *testing.T) {
+	b := newBox(t)
+	p := b.sys("one.desktop", "Name=One\nExec=one\n")
+	if len(Index()) != 1 {
+		t.Fatal("setup")
+	}
+	b.sys("two.desktop", "Name=Two\nExec=two\n")
+	// Put the directory's mtime clearly in the future so the test does not
+	// depend on the file system's timestamp granularity.
+	future := time.Now().Add(time.Hour)
+	os.Chtimes(filepath.Dir(p), future, future)
+	if got := Index(); len(got) != 2 {
+		t.Fatalf("index has %d entries after the directory changed, want 2", len(got))
+	}
+}
