@@ -43,7 +43,7 @@ These never call a model. They run on the verification box in one pass of `tools
 | Round-7 corpus evaluation, with the three ablations | Silent loss, capture coverage and needless confirmations for seven systems on 777 held-out commands (RQ4, RQ5) | run | `go run ./cmd/listpilot pilot/corpus7.jsonl > OUT.jsonl`, then `pilot/analyze.py` and `pilot/stats.py` | `recoverability-analysis.md` §10 |
 | Recovery check | Execute in the sandbox, undo, compare the tree (RQ3) | run | `RC_NO_CURATED=1 python3 pilot/parallel_rc.py pilot/corpus7.jsonl OUT.txt` | `recoverability-analysis.md` |
 | Composition differential test | 4,000 random compound lines executed, undone and compared per seed | run | `make composecheck COMPOSE_SEED=<seed>` | `recoverability-analysis.md` §12 |
-| Gated test suite | Format, vet, every test with no silent skip | run | `SYNAPSE_REQUIRE_SANDBOX=1 make ci` | `CLAUDE.md` |
+| Gated test suite | Format, vet, every test with no silent skip | run | `SYNAPSE_REQUIRE_SANDBOX=1 make ci` | `prototype/Makefile` |
 | External baselines | Codex CLI's check and cc-safety-net on the same 777 | run | the block in `external-baselines.md` | `external-baselines.md` |
 | Snapshot cost benchmark | What snapshotting before every command would cost, against capture | run | `bash pilot/bench_snapshot.sh` | `algorithms.md` |
 | Mutation testing | Whether the tests catch injected faults | run once | no script in the repo; how it was run is not recorded | `recoverability-analysis.md` §9 |
