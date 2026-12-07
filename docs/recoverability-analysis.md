@@ -59,7 +59,7 @@ This is the single reference for SynapseOS's algorithmic contribution: a static 
 
 Read section 1 and the worked example (section 5) for the idea. Sections 3 and 4 are the specification. Section 6 is what a reviewer asking "how do you know it is safe" needs. Section 8 is the lookup table for "what does it do with command X". Sections 9 and 10 are the evidence, and 11 is what it does not do.
 
-What this document does not own: the reasoning behind design choices and the rejected alternatives (`algorithms.md`, `decisions.md` D29, D34, D35), the survey of what exists (`prior-art.md`), the comparison with open-source safety lists in full (`external-baselines.md`), and the open bugs (`open-problems.md`). It links to them rather than repeating them.
+What this document does not own: the reasoning behind design choices and the rejected alternatives (`algorithms.md`, `decisions.md` D29, D34, D35), the survey of what exists (`prior-art.md`), the comparison with open-source safety lists in full (`external-baselines.md`), and the open bugs (GitHub issues). It links to them rather than repeating them.
 
 In the thesis, the algorithm is described in Chapter 3, Section 2.1(a)–(c), validated end to end in Section 2.3, and evaluated in Section 3.1 (Tables 3.4 and 3.5).
 
@@ -912,7 +912,7 @@ The fixes made on 2026-10-09 and 2026-10-10 (section 11) were each checked again
 
 **Parser fidelity bounds everything.** A correct analysis of a mis-parsed command is still wrong, which is why the parser is adopted rather than written.
 
-**Known open bugs:** bidirectional `rsync` nesting one level deeper than resolved (`open-problems.md` row 37, 1 of 777); undo is not scoped to the current folder (row 42).
+**Known open bugs:** bidirectional `rsync` nesting one level deeper than resolved (#208, 1 of 777); undo is not scoped to the current folder, though it now says when the step it will undo was done in another folder.
 
 **Evaluation limits.** The oracle observes a small fixture for a few seconds; about 75% of NL2Bash candidates do not run cleanly in a fixture and are excluded, biasing the corpus toward commands that do; the external-effects partition is labelled by construction, not observed; the rule table and the templates share an author, which the NL2Bash partition and the held-out draw are there to offset.
 
@@ -932,7 +932,7 @@ The fixes made on 2026-10-09 and 2026-10-10 (section 11) were each checked again
 
 None of these occurs in the round-7 corpus; re-running it after each fix changed no decision. `analyzer-defects.md` logs all seven, how each was found, and why the last two lie between commands rather than in any rule. That is the argument for targeted rule tests, property tests, mutation testing, and review of the pseudocode alongside a corpus.
 
-**Closed after the agent command study (2026-10-19), with regression tests.** The study's first batch found two coverage gaps, both failing closed (`open-problems.md` rows 44 and 45, now in `retrospective.md`). `zip` and the compressors are now modelled by their complete option sets, an option outside the set being unresolved; and a `while read` loop fed by a pipeline whose producer the analysis can resolve binds its variable to each record (section 4, step 2). The study's two lines, `zip old-logs.zip app.log.1 app.log.2 && unzip -tq old-logs.zip && rm app.log.1 app.log.2 && ls` and the `find -print0 | while IFS= read -r -d '' f` mirror cleanup, are now recoverable with capture. Closing them found four more soundness defects, all fixed (`analyzer-defects.md`, defects 9 to 12): `tar -x` replacing a file with a directory, `tar --remove-files` removals placed wrongly or skipped, network clients resolved to empty output, and a pipeline stage destroying what a concurrent later stage moved. Against the frozen round-7 analyzer, 2 of 5,439 decisions changed, both N331 gaining a capture; silent loss stays 0, and the sandboxed recovery check restores 631 of 632 executed commands (N024 as before). The reported numbers belong to the frozen analyzer and stand.
+**Closed after the agent command study (2026-10-19), with regression tests.** The study's first batch found two coverage gaps, both failing closed (now in `retrospective.md`). `zip` and the compressors are now modelled by their complete option sets, an option outside the set being unresolved; and a `while read` loop fed by a pipeline whose producer the analysis can resolve binds its variable to each record (section 4, step 2). The study's two lines, `zip old-logs.zip app.log.1 app.log.2 && unzip -tq old-logs.zip && rm app.log.1 app.log.2 && ls` and the `find -print0 | while IFS= read -r -d '' f` mirror cleanup, are now recoverable with capture. Closing them found four more soundness defects, all fixed (`analyzer-defects.md`, defects 9 to 12): `tar -x` replacing a file with a directory, `tar --remove-files` removals placed wrongly or skipped, network clients resolved to empty output, and a pipeline stage destroying what a concurrent later stage moved. Against the frozen round-7 analyzer, 2 of 5,439 decisions changed, both N331 gaining a capture; silent loss stays 0, and the sandboxed recovery check restores 631 of 632 executed commands (N024 as before). The reported numbers belong to the frozen analyzer and stand.
 
 ## 12. Where the work goes next
 
@@ -941,7 +941,7 @@ Thesis 1 presents the algorithm and a preliminary evaluation on a benchmark. Wha
 1. **Differential testing of composition.** Generate compound lines by joining corpus commands with `;`, `||`, `&&`, pipes, `if`, and loops, including parts made to fail, run each in the sandbox oracle, and flag any loss the analysis neither captured nor asked about. Defects 6 and 7 (section 11) lived in exactly this region, which the corpus barely samples.
 2. **Close the identified coverage gaps.** Treat a here-string feeding `xargs` as visible input (4 of the 34); check whether the files a `find -exec` creates actually match its own expression before refusing to resolve (2 of the 34, and 4 of the 32 needless confirmations).
 3. **Reduce needless confirmations** without admitting a silent loss: a larger read-only allowlist (`split`, `pv`, `dos2unix`, …) accounts for 13 of the 32.
-4. **Scope undo** to the folder and session it belongs to (`open-problems.md` row 42).
+4. **Scope undo** to the folder and session it belongs to; today it only warns when the step was done in another folder.
 5. **Extend the effect domain** beyond files and the two modelled package and service managers.
 6. **Strengthen the guarantee from tested to argued:** a written soundness argument per construct for G1, or a mechanised one.
 7. **Field validity:** run the planned user study (Chapter 3) with the analysis on, to measure what it protects in commands real people cause, not a sampled benchmark; and repeat with a larger model, since the 3B model's translation is the system's weakest link.

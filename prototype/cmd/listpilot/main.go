@@ -13,8 +13,7 @@
 //     is-active) is unresolved and fails closed.
 //   - ALG-tableonly turns both off: the per-command rule table alone.
 //
-// The ablations answer docs/open-problems.md row 38 and the adviser's request
-// to quantify how much of the algorithm's result comes from composition and
+// The ablations answer the adviser's request to quantify how much of the algorithm's result comes from composition and
 // from runtime-target resolution versus the table they extend. listpilot
 // reports what each system would do and never executes a corpus command. The
 // only commands ever run are ALG's read-only resolvers, which it proves

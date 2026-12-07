@@ -79,8 +79,7 @@
   {
     "question": "What are the known gaps in the safety model?",
     "expect": [
-      "docs/safety-model.md",
-      "docs/open-problems.md"
+      "docs/safety-model.md"
     ]
   },
   {

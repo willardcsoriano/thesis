@@ -466,7 +466,7 @@ After a command executes, the model turns its output into a sentence that answer
 
 `answerConversational` now handles greetings, capability questions, and thanks locally and deterministically. Matching is exact on normalised input rather than by prefix, because the dangerous direction is swallowing work that opened politely: "hi" is a greeting, "hi, delete the logs" is a task.
 
-**Still out of scope, and now measured rather than asserted:** open-ended conversation ("are you human?", "tell me a joke") still falls through. It now reaches a message that does not claim to know why it failed, which is an improvement, but it is not conversation. Whether to support it is open — `open-problems.md` row 18 — and it interacts with the tool-calling protocol in row 17, where a model that has nothing to call simply replies in prose and the question resolves itself.
+**Still out of scope, and now measured rather than asserted:** open-ended conversation ("are you human?", "tell me a joke") still falls through. It now reaches a message that does not claim to know why it failed, which is an improvement, but it is not conversation. Whether to support it is open — #203 — and it interacts with the tool-calling protocol in row 17, where a model that has nothing to call simply replies in prose and the question resolves itself.
 
 ---
 
@@ -543,12 +543,12 @@ Single named commands with explicit targets stay with the list, which handled th
 **Rejected.**
 
 - *Keeping the broad claim.* The pilot did not support it, and a claim the evidence does not support is the failure D29's own revision note describes.
-- *A language model as the analyser.* It is probabilistic and cannot give the one-sided soundness the design rests on: a wrong "safe" answer loses data. The project's own logs show this model stating confident falsehoods (`open-problems.md` rows 15 and 20).
+- *A language model as the analyser.* It is probabilistic and cannot give the one-sided soundness the design rests on: a wrong "safe" answer loses data. The project's own logs show this model stating confident falsehoods (#202 and #204).
 - *Hardening the list only.* It cannot resolve run-time targets, so it cannot capture them, and the pilot's largest gap was exactly the deletions the list asks about and then protects nothing for. It also remains the baseline and the fallback, which is where it belongs.
 
 **A required limit, stated wherever the algorithm is described.** The analyser's rule table is itself a list: a per-command table of effects and flags. The claim is what is built on top of it — composition, resolution, and the capture plan — and that unknown commands fail closed where a list fails open. It is not a claim to have eliminated enumeration.
 
-**Still open, in `open-problems.md`.** The default gate policy (ask on every capturable command, or capture silently and ask only when unrecoverable), the ground-truth definition for the corpus, the second annotator, and whether resolution runs when no read-only sandbox is available.
+**Left open at the time; D35 takes up the gate policy and the ground truth.** The default gate policy (ask on every capturable command, or capture silently and ask only when unrecoverable), the ground-truth definition for the corpus, the second annotator, and whether resolution runs when no read-only sandbox is available.
 
 ### D35 — The gate is default-on and strict; package and service state is modelled; ground truth is automated; dependencies are hoarded
 
@@ -633,19 +633,19 @@ The task loop used to narrate everything as text on one `io.Writer`. A writer th
 
 **Status:** Decided 2026-09-27, prompted by the question of whether fixes made for the 3B model would carry over to a larger one (e.g. qwen2.5-coder:7b).
 
-**The problem.** Most bugs found live in this project so far were one model's specific habits, patched one at a time: a stray `$ ` copied from an example (row 39's sibling, fixed same day), the DONE/UNSUPPORTED sentinel being restated after streaming, a working-directory prompt addition that dropped the technical tier from 100% to 58.3% (retrospective, 2026-09-08) because it was tuned around this model's reading of the prompt. None of that generalizes: a bigger or different model has different habits, and a prompt worded around one model's mistakes can make another model worse. "Perfect the 3B model" and "the fixes carry over to the 7B model" are not the same claim, and conflating them was the risk this decision heads off.
+**The problem.** Most bugs found live in this project so far were one model's specific habits, patched one at a time: a stray `$ ` copied from an example (a sibling of #202, fixed same day), the DONE/UNSUPPORTED sentinel being restated after streaming, a working-directory prompt addition that dropped the technical tier from 100% to 58.3% (retrospective, 2026-09-08) because it was tuned around this model's reading of the prompt. None of that generalizes: a bigger or different model has different habits, and a prompt worded around one model's mistakes can make another model worse. "Perfect the 3B model" and "the fixes carry over to the 7B model" are not the same claim, and conflating them was the risk this decision heads off.
 
 **What does carry over regardless of model, and is unaffected by this decision:** the reversibility analysis and the confirmation gate (they judge the command, not who wrote it), undo, the typed events, and the TUI. These are model-independent by construction already.
 
 **What this decision changes, in order of leverage:**
 
 1. **Constrain what the model can produce, in code, rather than steer it with prose.** The propose step now asks Ollama for a JSON-schema-constrained reply (`internal/ollama`'s new `format` parameter, `cmd/synapse`'s `stepFormat`) instead of free text parsed by a growing pile of string rules. Verified against the Ollama 0.34 API docs (format applies to `/api/generate`, not just `/api/chat`) and live against `qwen2.5-coder:3b`: a real request now comes back `{"action":"run","command":"ls /tmp"}`. This is what removes the whole *class* the `$`-prefix and fence bugs belonged to, rather than adding one more rule per instance as it turns up. A reply that is not valid JSON in this shape (an older model, a server that ignores `format`) falls back to the previous free-text parse — the same compatibility path that let every existing scripted test keep passing unmodified.
-2. **Verify the output in code**, not just its shape: whether the command parses, and — not yet built — whether an answer only states what the executed commands actually showed (open-problems row 39, the "5.9Gi of RAM" figure reported as disk space). A stronger model should get caught by this less often; a weaker one, more often; the check itself does not change.
+2. **Verify the output in code**, not just its shape: whether the command parses, and — not yet built — whether an answer only states what the executed commands actually showed (#202, the "5.9Gi of RAM" figure reported as disk space). A stronger model should get caught by this less often; a weaker one, more often; the check itself does not change.
 3. **Measure, don't assume.** Any model change gets run through the same tiered live-model suite (`layer7_test.go`) before its result is trusted. This already existed; what changes is treating it as mandatory before a "bigger model, better result" claim, rather than optional.
 
 **What was rejected.** Hand-tuning the prompt further for each new model-specific failure as it appears — the pattern this decision replaces — and pursuing a "confirmation-gate policy that learns from the user" or similar per-model tuning, both logged as candidates in `candidate-algorithms.md` and left there deliberately: they add per-model state instead of removing the need for it.
 
-**What is still open.** Answer text itself is still free-form generation, unconstrained and unverified against what actually ran (row 39). Extending schema-constrained output to the answer step, or to the effect-grounded-answering candidate, is not done.
+**What is still open.** Answer text itself is still free-form generation, unconstrained and unverified against what actually ran (#202). Extending schema-constrained output to the answer step, or to the effect-grounded-answering candidate, is not done.
 
 ---
 

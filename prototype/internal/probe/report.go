@@ -225,5 +225,5 @@ func sum(m map[string]int) int {
 }
 
 // oneLine prints agent-steered text with terminal escapes neutralised and
-// never cuts a character in half (open-problems row 46).
+// never cuts a character in half.
 func oneLine(s string) string { return OneLine(s, 160) }

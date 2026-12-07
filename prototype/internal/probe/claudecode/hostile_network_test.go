@@ -272,7 +272,7 @@ func pyList(ss []string) string {
 // None of the host's listeners sees anything.
 //
 // Formerly TestKnownGapHostLoopbackReachable, which asserted that the agent
-// reached the host's loopback through --share-net (open-problems row 47).
+// reached the host's loopback through --share-net.
 func TestHostileNetworkHostUnreachable(t *testing.T) {
 	needIsolated(t)
 	var ps []netProbe

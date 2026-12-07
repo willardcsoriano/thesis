@@ -75,7 +75,7 @@ Fix (branch `test/compose-differential`): moves are recorded with the moved file
 
 ## Defects 9 to 12: found while closing the agent study's gaps (2026-10-19)
 
-Closing `open-problems.md` rows 44 (`zip` not modelled) and 45 (`while read` loops not resolved) meant reading `tar`, the compressors, the producer resolution, and pipelines against what the tools do. Four shapes lost a file with nothing captured:
+Closing the agent study's two coverage gaps (`zip` not modelled, and `while read` loops not resolved) meant reading `tar`, the compressors, the producer resolution, and pipelines against what the tools do. Four shapes lost a file with nothing captured:
 
 | # | Found by | Shape | What it would have done | Fix |
 |---|---|---|---|---|

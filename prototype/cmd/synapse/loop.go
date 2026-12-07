@@ -626,7 +626,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			// distinguish them. The previous message picked one ("visual
 			// tasks like editing images") and asserted it every time, which
 			// made a failed `du` read as a request to edit an image
-			// (open-problems.md row 4, hit in live testing 2026-09-15).
+			// (#199, hit in live testing 2026-09-15).
 			if cfg.events != nil {
 				cfg.notice(out, strings.Join([]string{
 					"I couldn't work out a command for that.",
