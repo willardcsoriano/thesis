@@ -103,7 +103,7 @@ func launchShapedTarget(cmd string) (string, bool) {
 	}
 	// xdg-open, exo-open and gio open take a file first: a bare name that
 	// exists here is that file, not an app (gtk-launch is apps only).
-	if words[0] != "gtk-launch" && len(words) >= 2 && !strings.Contains(target, "/") && !strings.Contains(target, ":") {
+	if words[0] != "gtk-launch" && len(words) >= 2 && !strings.Contains(target, "/") && !strings.Contains(target, ":") && !strings.HasPrefix(target, "~") {
 		if _, err := os.Lstat(target); err == nil {
 			target = "./" + target
 		}

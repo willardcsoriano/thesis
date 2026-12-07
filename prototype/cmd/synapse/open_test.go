@@ -831,3 +831,15 @@ func TestLaunchFormsTryTheFileFirst(t *testing.T) {
 		}
 	}
 }
+
+// A bare ~ is the home folder to the shell, so a stray folder named ~ in the
+// working directory must not turn `xdg-open ~` into ./~.
+func TestLaunchShapedTildeIsNotRewrittenToAStrayFolder(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("~", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := launchShapedTarget("xdg-open ~"); !ok || got != "~" {
+		t.Errorf("launchShapedTarget(xdg-open ~) = %q, %v; want ~", got, ok)
+	}
+}
