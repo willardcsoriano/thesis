@@ -69,19 +69,16 @@ func Match(entries []Entry, target string) []Entry {
 	return preferMain(out, words)
 }
 
-// preferMain narrows word matches to the main entry of each program.
+// preferMain narrows word matches that are several doors to one app. Matches
+// are grouped by the program they really start (through env, flatpak and snap
+// wrappers); within a group an entry that starts it plainly beats one with
+// extra arguments (the settings dialog of an app is not the app), and of those
+// the one with the fewest Name words beyond the request wins. Groups are never
+// ranked against each other: more than one program left means the request does
+// not decide, and all of them are returned.
 func preferMain(in []Entry, words []string) []Entry {
 	if len(in) < 2 {
 		return in
-	}
-	var plain []Entry
-	for _, e := range in {
-		if e.execPlain {
-			plain = append(plain, e)
-		}
-	}
-	if len(plain) > 0 {
-		in = plain
 	}
 	asked := map[string]bool{}
 	for _, w := range words {
@@ -96,15 +93,33 @@ func preferMain(in []Entry, words []string) []Entry {
 		}
 		return n
 	}
+	key := func(e Entry) string {
+		if e.execReal != "" {
+			return e.execReal
+		}
+		return "id:" + e.ID // no program to group by: its own group
+	}
+	hasPlain := map[string]bool{}
+	for _, e := range in {
+		if e.realPlain {
+			hasPlain[key(e)] = true
+		}
+	}
 	best := map[string]int{}
 	for _, e := range in {
-		if b, ok := best[e.execBin]; !ok || extra(e) < b {
-			best[e.execBin] = extra(e)
+		if hasPlain[key(e)] && !e.realPlain {
+			continue
+		}
+		if b, ok := best[key(e)]; !ok || extra(e) < b {
+			best[key(e)] = extra(e)
 		}
 	}
 	var out []Entry
 	for _, e := range in {
-		if extra(e) == best[e.execBin] {
+		if hasPlain[key(e)] && !e.realPlain {
+			continue
+		}
+		if extra(e) == best[key(e)] {
 			out = append(out, e)
 		}
 	}
