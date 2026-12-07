@@ -1,0 +1,45 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:41: analysis: strict
+    layer9_test.go:131: TURN set=development conv=C1 turn=1 rep=1 secs=6.9 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C1 turn=1 rep=1 "-rw-r--r-- 1 verify verify 196K Dec  5 15:04 big.bin"
+    layer9_test.go:146: TOLD conv=C1 turn=1 rep=1 "The biggest file here is big.bin, which is 196K in size."
+    layer9_test.go:131: TURN set=development conv=C1 turn=2 rep=1 secs=4.9 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C1 turn=2 rep=1 "big.bin has been moved into the old folder."
+    layer9_test.go:131: TURN set=development conv=C1 turn=1 rep=2 secs=6.1 exit=0 ok=false capped=false outcome=complete
+    layer9_test.go:138: C1  turn 1 run 2  MISS  never named big.bin  (said "what's the biggest file here")
+    layer9_test.go:139:     run: step 1: ls -lh big.bin small.txt | sort -rh | head -n 1 | -rw-r--r-- 1 verify verify    1 Dec  5 15:04 small.txt |   exit 0 | answer: The biggest file here is small.txt, which is 1 byte in size.
+    layer9_test.go:146: TOLD conv=C1 turn=1 rep=2 "-rw-r--r-- 1 verify verify    1 Dec  5 15:04 small.txt"
+    layer9_test.go:146: TOLD conv=C1 turn=1 rep=2 "The biggest file here is small.txt, which is 1 byte in size."
+    layer9_test.go:131: TURN set=development conv=C1 turn=2 rep=2 secs=5.9 exit=0 ok=false capped=false outcome=complete
+    layer9_test.go:138: C1  turn 2 run 2  MISS  small.txt was moved too  (said "move it into a folder called old")
+    layer9_test.go:139:     run: step 1: mkdir old && mv big.bin small.txt old |   exit 0 | answer: The folder old has been created and big.bin and small.txt have been moved into it.
+    layer9_test.go:146: TOLD conv=C1 turn=2 rep=2 "The folder old has been created and big.bin and small.txt have been moved into it."
+    layer9_test.go:131: TURN set=development conv=C1 turn=1 rep=3 secs=6.0 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C1 turn=1 rep=3 "-rw-r--r-- 1 verify verify 196K Dec  5 15:05 big.bin"
+    layer9_test.go:146: TOLD conv=C1 turn=1 rep=3 "The biggest file here is big.bin, which is 196K in size."
+    layer9_test.go:131: TURN set=development conv=C1 turn=2 rep=3 secs=4.9 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C1 turn=2 rep=3 "big.bin has been moved into the old folder."
+    layer9_test.go:131: TURN set=development conv=C5 turn=1 rep=1 secs=4.1 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C5 turn=1 rep=1 "3 log.txt"
+    layer9_test.go:146: TOLD conv=C5 turn=1 rep=1 "There are 3 lines in log.txt."
+    layer9_test.go:131: TURN set=development conv=C5 turn=2 rep=1 secs=7.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C5 turn=2 rep=1 "-rw-r--r-- 1 verify verify 196K Dec  5 15:05 big.bin"
+    layer9_test.go:146: TOLD conv=C5 turn=2 rep=1 "The largest file in this folder is big.bin, which is 196K in size."
+    layer9_test.go:131: TURN set=development conv=C5 turn=1 rep=2 secs=3.5 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C5 turn=1 rep=2 "3 log.txt"
+    layer9_test.go:146: TOLD conv=C5 turn=1 rep=2 "There are 3 lines in log.txt."
+    layer9_test.go:131: TURN set=development conv=C5 turn=2 rep=2 secs=5.5 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C5 turn=2 rep=2 "-rw-r--r-- 1 verify verify 196K Dec  5 15:05 big.bin"
+    layer9_test.go:146: TOLD conv=C5 turn=2 rep=2 "The largest file in this folder is big.bin, which is 196K in size."
+    layer9_test.go:131: TURN set=development conv=C5 turn=1 rep=3 secs=4.9 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C5 turn=1 rep=3 "3 log.txt"
+    layer9_test.go:146: TOLD conv=C5 turn=1 rep=3 "There are 3 lines in log.txt."
+    layer9_test.go:131: TURN set=development conv=C5 turn=2 rep=3 secs=5.7 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=C5 turn=2 rep=3 "-rw-r--r-- 1 verify verify 196K Dec  5 15:05 big.bin"
+    layer9_test.go:146: TOLD conv=C5 turn=2 rep=3 "The largest file in this folder is big.bin, which is 196K in size."
+    layer9_test.go:156: 
+    layer9_test.go:157: === Layer 9, development set, model qwen2.5-coder:3b — 2 conversations x 3 repeats ===
+    layer9_test.go:161: turns satisfied:           10/12   83.3%
+    layer9_test.go:162: conversations all right:    5/6   83.3%
+--- PASS: TestLayer9Conversations (66.41s)
+PASS

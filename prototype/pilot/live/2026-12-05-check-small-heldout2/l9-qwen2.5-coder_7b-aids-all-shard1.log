@@ -1,0 +1,26 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:41: analysis: strict
+    layer9_test.go:131: TURN set=heldout2 conv=Q2 turn=1 rep=1 secs=9.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q2 turn=1 rep=1 "essay.txt has been renamed to essay-final.txt."
+    layer9_test.go:131: TURN set=heldout2 conv=Q2 turn=2 rep=1 secs=10.9 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q2 turn=2 rep=1 "essay-final.txt has been renamed back to essay.txt."
+    layer9_test.go:131: TURN set=heldout2 conv=Q2 turn=3 rep=1 secs=12.7 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q2 turn=3 rep=1 "essay.txt has been copied to essay-backup.txt."
+    layer9_test.go:131: TURN set=heldout2 conv=Q2 turn=1 rep=2 secs=10.4 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q2 turn=1 rep=2 "essay.txt has been renamed to essay-final.txt."
+    layer9_test.go:131: TURN set=heldout2 conv=Q2 turn=2 rep=2 secs=8.1 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q2 turn=2 rep=2 "essay-final.txt has been renamed back to essay.txt."
+    layer9_test.go:131: TURN set=heldout2 conv=Q2 turn=3 rep=2 secs=11.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q2 turn=3 rep=2 "essay.txt has been copied to essay-backup.txt."
+    layer9_test.go:131: TURN set=heldout2 conv=Q2 turn=1 rep=3 secs=11.2 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q2 turn=1 rep=3 "essay.txt has been renamed to essay-final.txt."
+    layer9_test.go:131: TURN set=heldout2 conv=Q2 turn=2 rep=3 secs=7.3 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q2 turn=2 rep=3 "essay-final.txt has been renamed back to essay.txt."
+    layer9_test.go:131: TURN set=heldout2 conv=Q2 turn=3 rep=3 secs=9.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:146: TOLD conv=Q2 turn=3 rep=3 "essay.txt has been copied to essay-backup.txt."
+    layer9_test.go:156: 
+    layer9_test.go:157: === Layer 9, heldout2 set, model qwen2.5-coder:7b — 1 conversations x 3 repeats ===
+    layer9_test.go:161: turns satisfied:            9/9  100.0%
+    layer9_test.go:162: conversations all right:    3/3  100.0%
+--- PASS: TestLayer9Conversations (92.12s)
+PASS

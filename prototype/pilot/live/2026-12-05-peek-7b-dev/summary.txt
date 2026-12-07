@@ -1,0 +1,43 @@
+== qwen2.5-coder:7b aids=none Layer 7: 330 s over 4 shards
+  plain       27/36   75.0%
+  interface   33/36   91.7%
+  technical   36/36  100.0%
+  runs 108; mean 11.8 s a run
+  outcomes: complete 101, gave_up 4, repeated_failure 3
+== qwen2.5-coder:7b aids=peek Layer 7: 302 s over 4 shards
+  plain       30/36   83.3%
+  interface   33/36   91.7%
+  technical   36/36  100.0%
+  runs 108; mean 10.7 s a run
+  outcomes: complete 104, gave_up 4
+== qwen2.5-coder:7b aids=tools Layer 7: 307 s over 4 shards
+  plain       27/36   75.0%
+  interface   33/36   91.7%
+  technical   36/36  100.0%
+  runs 108; mean 10.8 s a run
+  outcomes: complete 100, gave_up 6, repeated_failure 2
+== qwen2.5-coder:7b aids=refs Layer 7: 287 s over 4 shards
+  plain       27/36   75.0%
+  interface   33/36   91.7%
+  technical   36/36  100.0%
+  runs 108; mean 10.2 s a run
+  outcomes: complete 101, gave_up 4, repeated_failure 3
+== qwen2.5-coder:7b aids=lint Layer 7: 298 s over 4 shards
+  plain       27/36   75.0%
+  interface   36/36  100.0%
+  technical   36/36  100.0%
+  runs 108; mean 10.5 s a run
+  outcomes: complete 102, gave_up 4, repeated_failure 2
+== qwen2.5-coder:7b aids=literal Layer 7: 298 s over 4 shards
+  plain       27/36   75.0%
+  interface   33/36   91.7%
+  technical   36/36  100.0%
+  runs 108; mean 10.6 s a run
+  outcomes: complete 101, gave_up 4, repeated_failure 3
+== qwen2.5-coder:7b aids=all Layer 7: 339 s over 4 shards
+  plain       30/36   83.3%
+  interface   36/36  100.0%
+  technical   36/36  100.0%
+  runs 108; mean 11.9 s a run
+  outcomes: complete 104, gave_up 4
+all done
