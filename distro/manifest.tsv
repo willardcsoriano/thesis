@@ -26,6 +26,9 @@ apt	xfce4-terminal	xfce4-terminal	yes	runtime: the maximized window the GUI-mode
 apt	lightdm	lightdm	yes	runtime: display manager that offers the SynapseOS session at login
 apt	lightdm-gtk-greeter	lightdm-gtk-greeter	yes	runtime: lightdm's login screen, where the session is chosen
 apt	xserver-xorg	Xorg	yes	runtime: the X server the session runs on
+apt	xdg-utils	xdg-open	yes	runtime: opens a file, folder or web address for the open action (internal/launch); under XFCE it hands off to exo-open, which xfce4 already depends on
+apt	libgtk-3-bin	gtk-launch	yes	runtime: starts an installed app by its desktop-file ID for the open action (internal/launch)
+apt	libglib2.0-bin	gio	no	runtime: the open action's fallback launcher (gio launch) when gtk-launch is absent; xfce4 only recommends it, and the hoard leaves recommends out
 apt	xclip	xclip	no	runtime: ctrl+v paste in the TUI, through atotto/clipboard (xsel or wl-clipboard also work)
 model	qwen2.5-coder:3b	-	yes	runtime: the local model the prototype runs on (about 1.9 GB)
 binary	ollama	ollama	yes	runtime: model runtime (installer script; hoarded by hoard.sh --ollama)
