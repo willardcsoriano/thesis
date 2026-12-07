@@ -633,7 +633,7 @@ The task loop used to narrate everything as text on one `io.Writer`. A writer th
 
 **Status:** Decided 2026-09-27, prompted by the question of whether fixes made for the 3B model would carry over to a larger one (e.g. qwen2.5-coder:7b).
 
-**The problem.** Most bugs found live in this project so far were one model's specific habits, patched one at a time: a stray `$ ` copied from an example (row 39's sibling, fixed same day), the DONE/UNSUPPORTED sentinel being restated after streaming, a working-directory prompt addition that dropped the technical tier from 100% to 58.3% (retrospective, 2026-09-08) because it was tuned around this model's reading of the prompt. None of that generalizes: a bigger or different model has different habits, and a prompt worded around one model's mistakes can make another model worse. "Perfect the 3B model" and "the fixes carry over to the 7B model" are not the same claim, and conflating them was the risk this decision heads off.
+**The problem.** Most bugs found live in this project so far were one model's specific habits, patched one at a time: a stray `$ ` copied from an example (a sibling of #202, fixed same day), the DONE/UNSUPPORTED sentinel being restated after streaming, a working-directory prompt addition that dropped the technical tier from 100% to 58.3% (retrospective, 2026-09-08) because it was tuned around this model's reading of the prompt. None of that generalizes: a bigger or different model has different habits, and a prompt worded around one model's mistakes can make another model worse. "Perfect the 3B model" and "the fixes carry over to the 7B model" are not the same claim, and conflating them was the risk this decision heads off.
 
 **What does carry over regardless of model, and is unaffected by this decision:** the reversibility analysis and the confirmation gate (they judge the command, not who wrote it), undo, the typed events, and the TUI. These are model-independent by construction already.
 
@@ -645,7 +645,7 @@ The task loop used to narrate everything as text on one `io.Writer`. A writer th
 
 **What was rejected.** Hand-tuning the prompt further for each new model-specific failure as it appears — the pattern this decision replaces — and pursuing a "confirmation-gate policy that learns from the user" or similar per-model tuning, both logged as candidates in `candidate-algorithms.md` and left there deliberately: they add per-model state instead of removing the need for it.
 
-**What is still open.** Answer text itself is still free-form generation, unconstrained and unverified against what actually ran (row 39). Extending schema-constrained output to the answer step, or to the effect-grounded-answering candidate, is not done.
+**What is still open.** Answer text itself is still free-form generation, unconstrained and unverified against what actually ran (#202). Extending schema-constrained output to the answer step, or to the effect-grounded-answering candidate, is not done.
 
 ---
 

@@ -362,7 +362,7 @@ func TestAnswerConversational(t *testing.T) {
 		// Found in live testing 2026-09-15: "what ai model are you" and "are
 		// you human" both reached the shell-capability message. Answering
 		// them from the model would be worse — a 3B coder model improvising
-		// its own identity is the confabulation risk of row 15 aimed at the
+		// its own identity is the confabulation risk of #202 aimed at the
 		// one subject the system should be authoritative about.
 		for _, in := range []string{"what ai model are you", "are you human", "are you an ai", "are you chatgpt"} {
 			var b strings.Builder

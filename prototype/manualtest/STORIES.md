@@ -193,7 +193,7 @@ Then `ls | grep copy`, `$S undo`, `ls | grep copy`. Reset, and repeat without `S
 
 Right after Story 9, without doing anything new, run `$S undo` again and **read the `Undoing:` line before answering**. It points at an earlier change, so answer `n`.
 
-**Why it matters:** undo reverts the latest recorded change anywhere. It's only safe if you read what it's about to do (row 42).
+**Why it matters:** undo reverts the latest recorded change anywhere. It's only safe if you read what it's about to do (#218).
 
 - [ ] Pass
 
