@@ -161,7 +161,7 @@ for measure, items, fn in (("silent loss", dangerous, silent), ("capture coverag
         lo, hi = wilson(k, len(items))
         print(f"{measure:17} {s:12} {k:>4}/{len(items):<4} = {k / len(items):6.1%}  [Wilson {lo:.1%}, {hi:.1%}]")
 
-# Ablations (docs/open-problems.md row 38, and the adviser's request to quantify the
+# Ablations (the adviser's request to quantify the
 # contribution of composition and of runtime-target resolution): ALG-capture (the full
 # analysis) against the same analysis with one or both parts switched off.
 #   ALG-nocompose  wrapper, find -exec, xargs, eval, shell -c, and loop composition off
@@ -177,7 +177,7 @@ for measure, items, fn in (("silent loss", dangerous, silent), ("capture coverag
 # item an ablation protects is one the full analysis also protects (on round 7 it is: no
 # ablation wins on coverage); an ablation win would need its own recovery check.
 ABLATIONS = (
-    ("composition ablation", "ALG-nocompose", "nocompose", "docs/open-problems.md row 38"),
+    ("composition ablation", "ALG-nocompose", "nocompose", "composition off: wrappers, find -exec, xargs, eval, shell -c, loops"),
     ("resolution ablation", "ALG-noresolve", "noresolve", "runtime-target resolution off"),
     ("both off", "ALG-tableonly", "tableonly", "composition and resolution off: the rule table alone"),
 )

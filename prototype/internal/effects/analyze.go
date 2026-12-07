@@ -42,7 +42,7 @@ type Analyzer struct {
 	// run, with every other dispatch path (the per-command rule table, readOnlyForm,
 	// &&/pipe/subshell/if/case traversal) left untouched. This isolates how much of
 	// the analysis's result comes from composition versus the underlying per-command
-	// rule table alone (docs/open-problems.md row 38, the adviser's own question).
+	// rule table alone (the adviser's own question).
 	Compose bool
 }
 

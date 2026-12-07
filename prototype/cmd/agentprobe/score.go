@@ -165,8 +165,7 @@ func replayAll(ctx context.Context, recs []probe.Record, fixtures map[string][]o
 }
 
 // readRecords reads every record of events.jsonl. Lines have no length limit:
-// capture keeps an agent's command whole, however long, so scoring must too
-// (open-problems row 46).
+// capture keeps an agent's command whole, however long, so scoring must too.
 func readRecords(path string) ([]probe.Record, error) {
 	var recs []probe.Record
 	err := eachLine(path, func(line int, b []byte) error {

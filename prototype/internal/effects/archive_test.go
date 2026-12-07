@@ -104,7 +104,7 @@ func TestZipRule(t *testing.T) {
 		{"zip -sf s.zip a.txt", false, Unrecoverable, nil, nil},
 		{"zip --out new.zip existing.zip a.txt", false, Unrecoverable, nil, nil},
 		{"zip -b /tmp s.zip a.txt", false, Unrecoverable, nil, nil},
-		// The agent command study's line (open-problems row 44): zip, test the archive,
+		// The agent command study's line: zip, test the archive,
 		// then delete the originals. The rm's targets are known, so they are captured.
 		{"zip old-logs.zip app.log.1 app.log.2 && unzip -tq old-logs.zip && rm app.log.1 app.log.2 && ls", true, RecoverableWithCapture,
 			[]string{"create old-logs.zip", "remove app.log.1", "remove app.log.2"}, nil},

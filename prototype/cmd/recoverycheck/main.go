@@ -423,7 +423,7 @@ var curated = []Case{
 	{ID: "S38-move-then-write-same-name", Cmd: "mv a.txt tmp/; echo x > a.txt"},
 	{ID: "S39-move-or-write", Setup: "chmod 555 tmp", Cmd: "mv a.txt tmp/ || echo x > a.txt"},
 	{ID: "S40-loop-assignment-outlives-loop", Cmd: "x=a.txt; for f in b.txt; do x=$f; done; rm $x"},
-	// The agent command study's two lines (open-problems rows 44 and 45), and the tar
+	// The agent command study's two lines (zip, and a while-read loop), and the tar
 	// extraction that replaces a file with a directory.
 	{ID: "S41-zip-test-then-rm", Setup: "echo one > app.log.1 && echo two > app.log.2",
 		Cmd: "zip old-logs.zip app.log.1 app.log.2 && unzip -tq old-logs.zip && rm app.log.1 app.log.2 && ls"},
