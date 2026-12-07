@@ -129,14 +129,14 @@ Chapter 4: RESULTS AND DISCUSSION        101
 
      4.2 Ablation Studies                107
 
-     4.3 Model-Size Comparison           109
+     4.3 Model-Size Comparison           110
      4.4 Validation in Use               114
 
-     4.5 Discussion                      114
+     4.5 Discussion                      115
 
-REFERENCES                               116
+REFERENCES                               117
 
-APPENDICES                               123
+APPENDICES                               124
 
 ──────── p. vi ────────
                                         LIST OF TABLES
@@ -159,37 +159,37 @@ Table 4.1: Paired comparisons of the effect analysis against each list on the he
 
 corpus, with Holm-corrected significance
 
-Table 4.2: Composition and resolution ablation — the full analysis against the same      108
+Table 4.2: Composition and resolution ablation — the full analysis against the same      109
 
 rule table with composition, resolution, or both disabled
-Table 4.3: Accuracy by model size, with the harness aids off and then on                 110
+Table 4.3: Accuracy by model size, with the harness aids off and then on                 111
 
-Table 4.4: Seconds per request by tier and model, CPU only                               112
+Table 4.4: Seconds per request by tier and model, CPU only                               113
 
-Table A.1: Composition: the constructs the analysis resolves through                     124
+Table A.1: Composition: the constructs the analysis resolves through                     125
 
-Table A.2: Mutating rules for file operations                                            125
-Table A.3: Mutating rules for archives and compression                                   127
+Table A.2: Mutating rules for file operations                                            126
+Table A.3: Mutating rules for archives and compression                                   128
 
-Table A.4: Mutating rules for text processing and downloads                              127
+Table A.4: Mutating rules for text processing and downloads                              128
 
-Table A.5: Mutating rules for version control (git), by subcommand                       128
+Table A.5: Mutating rules for version control (git), by subcommand                       129
 
-Table A.6: Resolvers: the only commands the analysis runs                                129
-Table A.7: Package, service, and system-state tools, when not used in a read-only        130
+Table A.6: Resolvers: the only commands the analysis runs                                130
+Table A.7: Package, service, and system-state tools, when not used in a read-only        131
 
 form
 
-Table A.8: Commands that are always unrecoverable, by reason                             130
+Table A.8: Commands that are always unrecoverable, by reason                             131
 
-Table A.9: Commands that are read-only only in some forms                                132
+Table A.9: Commands that are read-only only in some forms                                133
 
-Table B.1: Single commands: removal, overwrite, move, compression, resolution,           135
+Table B.1: Single commands: removal, overwrite, move, compression, resolution,           136
 
 and state changes
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                    138
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                    139
 
-Table C.1: The four generated corpora                                                    141
+Table C.1: The four generated corpora                                                    142
 
 
 
@@ -199,30 +199,30 @@ Table C.1: The four generated corpora                                           
                                                                                     vii
 
 
-Table C.2: Partitions of the round-7 corpus                                        144
+Table C.2: Partitions of the round-7 corpus                                        145
 
-Table C.3: Command shapes in order of precedence, with the round-7 results for     146
+Table C.3: Command shapes in order of precedence, with the round-7 results for     147
 
 each
 
-Table C.4: The systems scored on the round-7 corpus and their configurations       150
+Table C.4: The systems scored on the round-7 corpus and their configurations       151
 
-Table C.5: How each metric is computed on the round-7 corpus                       152
-Table C.6: Families of tests on the round-7 corpus                                 153
+Table C.5: How each metric is computed on the round-7 corpus                       153
+Table C.6: Families of tests on the round-7 corpus                                 154
 
-Table C.7: Undo variants scored by the recovery check on the 631 executed round-   155
+Table C.7: Undo variants scored by the recovery check on the 631 executed round-   156
 
 7 commands
 
-Table C.8: Draws of the differential test, after the undo fix                      157
+Table C.8: Draws of the differential test, after the undo fix                      158
 
-Table C.9: Reproduction of each reported result                                    157
+Table C.9: Reproduction of each reported result                                    158
 
-Table D.1: Defects found after the round-7 evaluation                              161
+Table D.1: Defects found after the round-7 evaluation                              162
 
-Table G.1: Custom cross-platform task suite — core tasks                           168
+Table G.1: Custom cross-platform task suite — core tasks                           172
 
-Table G.2: Boundary tasks — outside shell expressibility                           171
+Table G.2: Boundary tasks — outside shell expressibility                           175
 
 ──────── p. viii ────────
                                      LIST OF FIGURES
