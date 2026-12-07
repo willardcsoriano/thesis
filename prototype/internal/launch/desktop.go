@@ -412,7 +412,7 @@ func IsGUIProgram(word string) bool {
 		return false
 	}
 	for _, e := range Index() {
-		if e.execBin == word && e.execPlain && !e.Terminal {
+		if e.execBin == word && e.execPlain && !e.Terminal && !e.NoDisplay {
 			return true
 		}
 	}
