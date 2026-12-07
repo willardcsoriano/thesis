@@ -344,7 +344,7 @@ func TestHelpDocumentsEveryVariableAndExitCode(t *testing.T) {
 			t.Errorf("help does not document %s", e.name)
 		}
 	}
-	codes := []int{exitOK, exitFailed, exitUsage, exitDeclined, exitUnsupported, exitStepLimit, exitModelUnavailable, exitNotUndoable, exitInterrupted}
+	codes := []int{exitOK, exitFailed, exitUsage, exitDeclined, exitUnsupported, exitStepLimit, exitModelUnavailable, exitNotUndoable, exitNoDisplay, exitInterrupted}
 	// A stop by signal exits 128 plus its number, so each signal synapse
 	// handles is an exit code too: the hand-written list above missed 129 and
 	// 143 (ship review, 2026-10-27).
