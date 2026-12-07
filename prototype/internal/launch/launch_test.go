@@ -923,6 +923,10 @@ func TestMailtoAllowsOnlyTheMessageFields(t *testing.T) {
 		"mailto:a@example.org?subject=ok&%41TTACH=/x",
 		"mailto:a@example.org?attach",
 		"mailto:a@example.org?%zz=1",
+		"mailto:a@example.org?subject=hi#&attach=/etc/passwd",
+		"mailto:a@example.org?subject=hi#attach=/etc/passwd",
+		"mailto:a@example.org#?attach=/etc/passwd",
+		"mailto:a@example.org?subject=x?attach=/etc/passwd",
 	} {
 		_, err := Open(context.Background(), bad)
 		var ref *RefusedError
@@ -965,5 +969,32 @@ func TestIndexNoticesAChangedDirectory(t *testing.T) {
 	os.Chtimes(filepath.Dir(p), future, future)
 	if got := Index(); len(got) != 2 {
 		t.Fatalf("index has %d entries after the directory changed, want 2", len(got))
+	}
+}
+
+// A folder is shown in the file manager, so a name that would be refused on a
+// file (github.com, tools.sh) does not stop it opening; a file so named still is.
+func TestFolderNamedLikeARunnableFileOpens(t *testing.T) {
+	b := newBox(t)
+	b.runner("xdg-open")
+	dir := filepath.Join(b.work, "github.com")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := mustOpen(t, "./github.com")
+	if r.Kind != "folder" {
+		t.Errorf("Open(./github.com) kind = %q, want folder", r.Kind)
+	}
+	if got := b.argv("xdg-open"); len(got) != 1 || got[0] != dir {
+		t.Errorf("xdg-open argv = %q, want [%s]", got, dir)
+	}
+	os.Remove(filepath.Join(b.rec, "xdg-open.argv"))
+	os.WriteFile(filepath.Join(b.work, "run.com"), []byte("x"), 0o644)
+	var ref *RefusedError
+	if _, err := Open(context.Background(), "./run.com"); !errors.As(err, &ref) {
+		t.Errorf("Open(./run.com) = %v, want RefusedError", err)
+	}
+	if b.argv("xdg-open") != nil {
+		t.Errorf("a .com file reached xdg-open")
 	}
 }
