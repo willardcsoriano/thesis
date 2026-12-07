@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"synapseos/internal/oracle"
 	"synapseos/internal/testenv"
 )
 
@@ -96,5 +97,46 @@ func TestSandboxRunTellsSetupFailureFromCommandFailure(t *testing.T) {
 	_, _, err = sandboxRun(bw, missing, "true", "")
 	if err == nil || !strings.Contains(err.Error(), "bubblewrap did not run the command") {
 		t.Fatalf("binding a missing fixture: err=%v, want the setup failure reported", err)
+	}
+}
+
+// Under a per-user TMPDIR the fixtures move beside it, where nothing above
+// them is unlistable: the sandbox then needs no mask, and sees the fixture
+// exactly as the analysis on the host does. Behind a mask, the sandbox could
+// list what the host could not (find /tmp reached the fixture), which turned
+// round 7's N295 and N423 into restore failures on this machine only.
+func TestUseReachableTempDirLeavesNothingToMask(t *testing.T) {
+	tmp := unlistableTempDir(t)
+	d, err := useReachableTempDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d == "" {
+		t.Fatal("TMPDIR under an unlistable directory was kept")
+	}
+	t.Cleanup(func() { os.RemoveAll(d) })
+	if os.TempDir() != d || strings.HasPrefix(d, tmp) {
+		t.Fatalf("TMPDIR = %q, want the new directory %q outside %q", os.TempDir(), d, tmp)
+	}
+	wd, err := os.MkdirTemp("", "rc-fix-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := oracle.ReachMasks([]string{wd}); len(m) != 0 {
+		t.Fatalf("a fixture in the new TMPDIR still needs masks %v", m)
+	}
+	if fi, err := os.Stat(d); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Fatalf("the new TMPDIR should be private (0700): %v %v", fi.Mode(), err)
+	}
+}
+
+func TestUseReachableTempDirKeepsAReachableTMPDIR(t *testing.T) {
+	dir := t.TempDir()
+	if oracle.UnreachableAncestor(filepath.Join(dir, "x")) != "" {
+		dir = "/var/tmp"
+	}
+	t.Setenv("TMPDIR", dir)
+	if d, err := useReachableTempDir(); err != nil || d != "" || os.TempDir() != dir {
+		t.Fatalf("got %q, %v, TMPDIR=%q; want TMPDIR left at %q", d, err, os.TempDir(), dir)
 	}
 }
