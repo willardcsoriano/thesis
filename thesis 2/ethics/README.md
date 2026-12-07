@@ -34,8 +34,8 @@ Mapúa publishes almost nothing about its ethics review. Each requirement below 
 | NASA-TLX questionnaire | Appendix F (p. 161) | Drafted |
 | Session facilitator checklist | Appendix K (p. 173) | Drafted |
 | Task prompt sheet | Appendix G's tasks, as printed for participants | Missing |
-| Semi-structured interview guide | Topics only, in Section 2.4 step 6 (p. 83) | Missing |
-| Debrief script | Outline only, in Section 2.4 step 7 (p. 83) | Missing |
+| Semi-structured interview guide | Topics only, in Section 2.4 step 6 (p. 84) | Missing |
+| Debrief script | Outline only, in Section 2.4 step 7 (p. 84) | Missing |
 | Data-handling policy | Rules stated in Section 2.5 (pp. 84–86): pseudonymization, 14-day withdrawal window, recordings destroyed within 90 days | Missing as a standalone document; the rules exist |
 | Recruitment announcement | Section 1.2 (p. 63) says recruitment is through university channels | Missing |
 | Researchers' CVs | None | Missing; holds names, so kept outside git |
