@@ -11,4 +11,4 @@ permissions:
   pull-requests: write
 jobs:
   lint:
-    uses: willardcsoriano/.github/.github/workflows/lint-review.yml@v1.2.0
+    uses: willardcsoriano/.github/.github/workflows/lint-review.yml@v1.3.0
