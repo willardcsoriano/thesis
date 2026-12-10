@@ -13,4 +13,4 @@ jobs:
     permissions:
       actions: write
       issues: write
-    uses: willardcsoriano/.github/.github/workflows/stale-issues.yml@v1.2.0
+    uses: willardcsoriano/.github/.github/workflows/stale-issues.yml@v1.3.0
