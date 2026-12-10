@@ -16,4 +16,4 @@ jobs:
       id-token: write
       contents: read
       actions: read
-    uses: willardcsoriano/.github/.github/workflows/scorecard-analysis.yml@v1.2.0
+    uses: willardcsoriano/.github/.github/workflows/scorecard-analysis.yml@v1.3.0
