@@ -175,7 +175,7 @@ Decide(analysis, policy):                     # internal/gate
 
 ### Step 1: parse and expand
 
-The line is parsed with an adopted parser (writing a shell grammar is not the contribution). Each word is expanded with that parser's own expansion package against the real directory: variables, `~`, globs. An unset variable is an error, not an empty string, so `rm "$X/file"` with `X` unset is unresolved rather than `rm /file`. Escaped glob characters (`\*`, `\?`, `\[`) stay literal, as in bash: the library's expansion keeps them literal (mvdan/sh v3.15.0), and `TestEscapedGlobMatchesOnlyTheLiteralName` fails if a pattern ever matches a file other than the literal name.
+The line is parsed with an adopted parser (writing a shell grammar is not the contribution). Each word is expanded with that parser's own expansion package against the real directory: variables, `~`, globs. An unset variable is an error, not an empty string, so `rm "$X/file"` with `X` unset is unresolved rather than `rm /file`. Escaped glob characters (`\*`, `\?`, `\[`) stay literal, as in bash: the library's expansion keeps them literal, and `TestEscapedGlobMatchesOnlyTheLiteralName` (operands) and `TestEscapedGlobIsLiteralNotExpanded` (`find -name` patterns) fail if an escaped glob is ever matched against the directory.
 
 ### Step 2: walk the structure
 
