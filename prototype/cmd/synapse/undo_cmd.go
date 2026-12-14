@@ -109,7 +109,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		fmt.Fprintf(out, "  This step was done %s.\n", where)
 		if !interactive {
 			fmt.Fprintf(errOut, "Not undone: this step was done %s, and there is no one here to confirm undoing it (the answers are coming from a file or another program). Run synapse undo from a terminal to be asked.\n", where)
-			tel.UndoInvoked(taskID, entry.Command, telemetry.UndoDeclined, "")
+			tel.UndoInvoked(taskID, entry.Command, telemetry.UndoRefused, "no one at a terminal to confirm a step done "+where)
 			return exitDeclined
 		}
 		question = "this step was done " + where + ". Undo it anyway?"
@@ -177,11 +177,11 @@ func elsewhere(e undo.Entry) string {
 	}
 	switch {
 	case folder && session:
-		return "in another folder (" + dir + ") and in another session (another terminal, or before synapse was restarted)"
+		return "in another folder (" + dir + ") and in another session (another terminal, or a chat window that has since closed)"
 	case folder:
 		return "in another folder (" + dir + ")"
 	case session:
-		return "in another session (another terminal, or before synapse was restarted)"
+		return "in another session (another terminal, or a chat window that has since closed)"
 	}
 	return ""
 }
