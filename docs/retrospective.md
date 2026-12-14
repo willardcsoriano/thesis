@@ -5,6 +5,7 @@ This is the project's process log — a chronological account of *how* work got 
 ## Table of Contents
 
 - [Overview](#overview)
+- [2026-12-14 — The register retired, and two rows that later decisions had already closed](#2026-12-14--the-register-retired-and-two-rows-that-later-decisions-had-already-closed)
 - [2026-12-06 — Peek costs 7B an in-place edit, and stays](#2026-12-06--peek-costs-7b-an-in-place-edit-and-stays)
 - [2026-10-23 — Layer 7 stopped reading the transcript, and got a held-out set](#2026-10-23--layer-7-stopped-reading-the-transcript-and-got-a-held-out-set)
 - [2026-10-23 — The model bench got a sandbox, not just a different folder](#2026-10-23--the-model-bench-got-a-sandbox-not-just-a-different-folder)
@@ -31,6 +32,14 @@ This is the project's process log — a chronological account of *how* work got 
 - [Sessions 20–21 — .gitignore Privacy Rework, PR Shipping, Ollama Client/Loop Tests](#sessions-2021--gitignore-privacy-rework-pr-shipping-ollama-clientloop-tests)
 - [Sessions 17–19 — M1 Built From Scratch: First Live Validation, Classifier/Executor Wiring, D21's Bounded Loop](#sessions-1719--m1-built-from-scratch-first-live-validation-classifierexecutor-wiring-d21s-bounded-loop)
 - [Blockers & Lessons — Quick Reference](#blockers--lessons--quick-reference)
+
+## 2026-12-14 — The register retired, and two rows that later decisions had already closed
+
+The register of open problems was retired for issues (#172): every row still open became an issue. Two rows needed none, because decisions made for other reasons had already closed them, and nobody had gone back to the register. Their numbers are kept here because the Thesis 2 plan and older docs cite them. **Lesson: the 2026-10-17 lesson again. A row closed by a decision made elsewhere stays open on paper until someone checks it.**
+
+**Resolved from the register of open problems:** row 16 (the loop does not recognise that it has finished). D51's brakes stop it in the loop, not the prompt (`cmd/synapse/brakes.go`). A command that just succeeded, proposed again, is not run (`repeated_success`). A step the analysis predicts only moves back what the step before it moved is not run (`reversed_step`). Both are counted apart from `complete`, so a study never credits the model with finishing.
+
+**Resolved from the register of open problems:** row 40 (an approval prompt says what the analysis found, but not what the command does). D50's plain-words consent settled it the way the row leaned: every confirmation says in everyday words what the command does, built from the analysis's effects ("It deletes notes.txt", `cmd/synapse/consent.go`), so the description is checkable rather than model-written. It also says whether undo can take it back. The technical reason stays as a details line.
 
 ## 2026-12-06 — Peek costs 7B an in-place edit, and stays
 
