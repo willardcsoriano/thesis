@@ -549,7 +549,7 @@ protects only by asking first. Of the 325 file-destroying commands in the corpus
 (10.5%) are protected only this way (Chapter 4, Section 4.1, lists them by cause).
 
 ──────── p. 12 ────────
-                                                                                              12
+                                                                                            12
 
 
          Second, parts of the analysis rest on weaker evidence or on assumptions. Its
@@ -562,10 +562,10 @@ enumeration, which composition builds on rather than replaces. It resolves targe
 before the command runs, so a file another process changes in the interval is captured as it
 
 was when resolved. Undo restored 630 of the 631 commands executed in the recovery
-check, and testing after the evaluation found seven defects in the analysis and one in its
-undo, all fixed and none triggered by any command in the corpus, so re-running the
+check, and testing after the evaluation found thirteen defects in the analysis and one in its
+undo, all fixed and none changing a decision on the corpus, so no reported result changed
 
-evaluation changed no result (Chapter 4, Section 4.1, reports the failure and the defects).
+(Chapter 4, Section 4.1, reports the failure and the defects).
          Third, the corpus bounds what the evaluation shows. It combines human-written
 
 commands from NL2Bash with templates written by the same team that wrote the

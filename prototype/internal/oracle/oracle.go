@@ -377,7 +377,7 @@ type Sandbox struct {
 	// Wrap runs inside the sandbox in front of the shell that runs the command,
 	// as in Wrap... bash -c script. The agent command study puts strace here.
 	// Under HideHost its executable must not live under a hidden directory,
-	// and without it not under a directory reachMasks covers (in a per-user
+	// and without it not under a directory ReachMasks covers (in a per-user
 	// TMPDIR, say).
 	Wrap []string
 	// Writable are host directories, outside root, bound read-write at the same
@@ -479,7 +479,7 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 		for _, m := range sb.WritableAt {
 			dsts = append(dsts, m.At)
 		}
-		masks := reachMasks(dsts)
+		masks := ReachMasks(dsts)
 		for _, m := range masks {
 			args = append(args, "--tmpfs", m)
 		}
@@ -544,7 +544,7 @@ func UnreachableAncestor(p string) string {
 	return ""
 }
 
-// reachMasks is the directories to cover with an empty tmpfs so bubblewrap can
+// ReachMasks is the directories to cover with an empty tmpfs so bubblewrap can
 // mount at each of dsts at its own path: each one's unreachable ancestor,
 // inside which bubblewrap creates the path down to the mount point. ExecuteIn
 // remounts them read-only after the binds. The command sees the same absolute
@@ -555,7 +555,7 @@ func UnreachableAncestor(p string) string {
 // there gets them too. Where every ancestor can be read, as on a machine
 // without per-user temp directories, there are none and the command line is
 // unchanged (TestEmptySandboxArgvUnchanged).
-func reachMasks(dsts []string) []string {
+func ReachMasks(dsts []string) []string {
 	var masks []string
 	for _, d := range dsts {
 		a := UnreachableAncestor(d)
