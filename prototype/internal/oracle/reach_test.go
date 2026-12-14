@@ -3,6 +3,7 @@ package oracle
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -130,5 +131,32 @@ func TestExecuteUnderAnUnlistableDirectory(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(root, "out.txt"))
 	if err != nil || string(got) != "hi\n" {
 		t.Errorf("out.txt = %q, %v; want the command's write on the host", got, err)
+	}
+}
+
+// A setup commits to a throwaway repository with a subject a developer's own
+// commit-msg hook may refuse ("init"). Setup must build the fixture anyway, or a
+// case is dropped on that machine alone (round 7's T041 on the dev VM).
+func TestSetupIgnoresTheUsersGitConfig(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	hooks := t.TempDir()
+	if err := os.WriteFile(filepath.Join(hooks, "commit-msg"), []byte("#!/bin/sh\necho refused >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(global, []byte("[core]\n\thooksPath = "+hooks+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	script := "git init -q && echo a > a.txt && git add -A && git -c user.email=t@t -c user.name=t commit -qm init"
+	bare := exec.Command("bash", "-c", script)
+	bare.Dir = t.TempDir()
+	if err := bare.Run(); err == nil {
+		t.Fatal("the hostile global config did not refuse the commit, so this test shows nothing")
+	}
+	if err := Setup(context.Background(), t.TempDir(), script); err != nil {
+		t.Fatalf("Setup: %v", err)
 	}
 }
