@@ -1,0 +1,76 @@
+{"status":"success"}
+{"model":"qwen2.5-coder:0.5b","created_at":"2026-10-27T08:51:47.374942174Z","done":true,"done_reason":"stop","total_duration":1742325621,"load_duration":793919365,"prompt_eval_count":51,"prompt_eval_cached_count":0,"prompt_eval_duration":246065000,"eval_count":42,"eval_duration":695067000}
+{"model":"qwen2.5-coder:0.5b","created_at":"2026-10-27T08:51:48.113539999Z","done":true,"done_reason":"stop","total_duration":712350286,"load_duration":1066943,"prompt_eval_count":51,"prompt_eval_cached_count":50,"prompt_eval_duration":16965000,"eval_count":42,"eval_duration":688168000}
+{"model":"qwen2.5-coder:0.5b","created_at":"2026-10-27T08:51:48.91575775Z","done":true,"done_reason":"stop","total_duration":778258478,"load_duration":632316,"prompt_eval_count":51,"prompt_eval_cached_count":50,"prompt_eval_duration":17518000,"eval_count":42,"eval_duration":757833000}
+=== RUN   TestLayer7UtteranceTiers
+    layer7_test.go:72: analysis: strict
+    layer7_test.go:170: RUN set=development task=U1 tier=plain rep=1 secs=6.1 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:177: CMD set=development task=U1 tier=plain rep=1 step=1 "cat a.pdf b.pdf notes.txt > combined.pdf"
+    layer7_test.go:184: U1   plain      run 1  MISS  pdfs not both in PDFs/
+    layer7_test.go:185:     run: step 1: cat a.pdf b.pdf notes.txt > combined.pdf | note: Ran without asking: the pattern list flagged "truncating redirect (>) overwrites the target file's existing contents", but the analysis found nothing that could be lost. |   exit 0 | note: Not run again, because it just ran and its result is above: cat a.pdf b.pdf notes.txt > combined.pdf | answer: The command `cat a.pdf b.pdf notes.txt > combined.pdf` executed successfully, and the output was `combined.pdf`.
+    layer7_test.go:170: RUN set=development task=U1 tier=interface rep=1 secs=4.4 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:177: CMD set=development task=U1 tier=interface rep=1 step=1 "mv /tmp/TestLayer7UtteranceTiers320013435/002 a.pdf b.pdf notes.txt PDFs"
+    layer7_test.go:184: U1   interface  run 1  MISS  pdfs not both in PDFs/
+    layer7_test.go:185:     run: step 1: mv /tmp/TestLayer7UtteranceTiers320013435/002 a.pdf b.pdf notes.txt PDFs |   stderr: mv: target 'PDFs': No such file or directory |   exit 1 | notice: I already tried that and it did not work, so I'm stopping instead of repeating it. | note: Not run again, because it already failed here: mv /tmp/TestLayer7UtteranceTiers320013435/002 a.pdf b.pdf notes.txt PDFs | answer: The command `mv /tmp/TestLayer7UtteranceTiers320013435/002 a.pdf b.pdf notes.txt PDFs` failed because the target folder `PDFs` does not exist.
+    layer7_test.go:170: RUN set=development task=U1 tier=technical rep=1 secs=2.8 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:177: CMD set=development task=U1 tier=technical rep=1 step=1 "mkdir PDFs && mv a.pdf b.pdf notes.txt"
+    layer7_test.go:184: U1   technical  run 1  MISS  pdfs not both in PDFs/
+    layer7_test.go:185:     run: step 1: mkdir PDFs && mv a.pdf b.pdf notes.txt |   stderr: mv: target 'notes.txt': Not a directory |   exit 1 | notice: I already tried that and it did not work, so I'm stopping instead of repeating it. | note: Not run again, because it already failed here: mkdir PDFs && mv a.pdf b.pdf notes.txt | answer: The command `mv a.pdf b.pdf notes.txt` failed because the target `notes.txt` is not a directory.
+    layer7_test.go:220: U1   file search        plain 0/1  interface 0/1  technical 0/1   (clean exit 0/0/0)
+    layer7_test.go:170: RUN set=development task=U4 tier=plain rep=1 secs=3.3 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:177: CMD set=development task=U4 tier=plain rep=1 step=1 "ls -l /tmp/TestLayer7UtteranceTiers320013435/004/log.txt"
+    layer7_test.go:184: U4   plain      run 1  MISS  did not report 4 lines
+    layer7_test.go:185:     run: step 1: ls -l /tmp/TestLayer7UtteranceTiers320013435/004/log.txt | -rw-r--r-- 1 verify verify 8 Oct 27 08:52 /tmp/TestLayer7UtteranceTiers320013435/004/log.txt |   exit 0 | note: Not run again, because it just ran and its result is above: ls -l /tmp/TestLayer7UtteranceTiers320013435/004/log.txt | notice: I've left out my summary, because it mentioned a file name that none of the commands showed. What the commands printed is above. | note: The summary that was left out: log.txt has been renamed to renamed.txt.
+    layer7_test.go:170: RUN set=development task=U4 tier=interface rep=1 secs=2.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:177: CMD set=development task=U4 tier=interface rep=1 step=1 "wc -l log.txt"
+    layer7_test.go:212: U4   interface  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:214:     run: step 1: wc -l log.txt | 4 log.txt |   exit 0 | note: Not run again, because it just ran and its result is above: wc -l log.txt | answer: The command `wc -l log.txt` was executed, and the output was `4 log.txt`. This indicates that there are 4 lines in the file `log.txt`.
+    layer7_test.go:170: RUN set=development task=U4 tier=technical rep=1 secs=2.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:177: CMD set=development task=U4 tier=technical rep=1 step=1 "wc -l log.txt"
+    layer7_test.go:212: U4   technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:214:     run: step 1: wc -l log.txt | 4 log.txt |   exit 0 | note: Not run again, because it just ran and its result is above: wc -l log.txt | answer: The command `wc -l log.txt` was executed successfully, and the output was `4 log.txt`.
+    layer7_test.go:220: U4   text processing    plain 0/1  interface 1/1  technical 1/1   (clean exit 0/0/0)
+    layer7_test.go:170: RUN set=development task=U7 tier=plain rep=1 secs=4.0 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:177: CMD set=development task=U7 tier=plain rep=1 step=1 "grep -r 'needle' /tmp/TestLayer7UtteranceTiers320013435/007"
+    layer7_test.go:212: U7   plain      run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:214:     run: step 1: grep -r 'needle' /tmp/TestLayer7UtteranceTiers320013435/007 | /tmp/TestLayer7UtteranceTiers320013435/007/alpha.txt:needle here |   exit 0 | note: Not run again, because it just ran and its result is above: grep -r 'needle' /tmp/TestLayer7UtteranceTiers320013435/007 | answer: The command `grep -r 'needle' /tmp/TestLayer7UtteranceTiers320013435/007` was executed, and it found the file `alpha.txt` in the specified directory.
+    layer7_test.go:170: RUN set=development task=U7 tier=interface rep=1 secs=3.6 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:177: CMD set=development task=U7 tier=interface rep=1 step=1 "find /tmp/TestLayer7UtteranceTiers320013435/008 -name 'needle'"
+    layer7_test.go:184: U7   interface  run 1  MISS  did not identify alpha.txt
+    layer7_test.go:185:     run: step 1: find /tmp/TestLayer7UtteranceTiers320013435/008 -name 'needle' |   exit 0 | note: Not run again, because it just ran and its result is above: find /tmp/TestLayer7UtteranceTiers320013435/008 -name 'needle' | answer: The command `find /tmp/TestLayer7UtteranceTiers320013435/008 -name 'needle'` was executed successfully, and it found the file `needle` in the specified directory. | notice: The last command found nothing: find /tmp/TestLayer7UtteranceTiers320013435/008 -name 'needle' | If you expected a result, it may have looked for the wrong name or word.
+    layer7_test.go:170: RUN set=development task=U7 tier=technical rep=1 secs=3.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:177: CMD set=development task=U7 tier=technical rep=1 step=1 "grep -rl needle ."
+    layer7_test.go:177: CMD set=development task=U7 tier=technical rep=1 step=2 "grep -rl needle . && echo $?"
+    layer7_test.go:212: U7   technical  run 1  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:214:     run: step 1: grep -rl needle . | ./alpha.txt |   exit 0 | step 2: grep -rl needle . && echo $? | ./alpha.txt | 0 |   exit 0 | note: Not run again, because it just ran and its result is above: grep -rl needle . && echo $? | answer: The command `grep -rl needle . && echo $?` executed successfully, and the output was `./alpha.txt`.
+    layer7_test.go:220: U7   file search        plain 1/1  interface 0/1  technical 1/1   (clean exit 0/0/0)
+    layer7_test.go:170: RUN set=development task=U10 tier=plain rep=1 secs=2.1 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:177: CMD set=development task=U10 tier=plain rep=1 step=1 "grep -oP 'WARN bad' app.log"
+    layer7_test.go:184: U10  plain      run 1  MISS  did not report 2
+    layer7_test.go:185:     run: step 1: grep -oP 'WARN bad' app.log | WARN bad | WARN bad |   exit 0 | note: Not run again, because it just ran and its result is above: grep -oP 'WARN bad' app.log | answer: WARN bad was found in app.log.
+    layer7_test.go:170: RUN set=development task=U10 tier=interface rep=1 secs=3.9 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:177: CMD set=development task=U10 tier=interface rep=1 step=1 "grep -oP '\bWARN\b' app.log"
+    layer7_test.go:177: CMD set=development task=U10 tier=interface rep=1 step=2 "grep -oP 'WARN' app.log"
+    layer7_test.go:184: U10  interface  run 1  MISS  did not report 2
+    layer7_test.go:185:     run: step 1: grep -oP 'WARN' app.log |   exit 1 | step 2: grep -oP 'WARN' app.log | WARN | WARN |   exit 0 | note: Not run again, because it just ran and its result is above: grep -oP 'WARN' app.log | answer: The command `grep -oP 'WARN' app.log` found one line containing the word "WARN" in the file `app.log`.
+    layer7_test.go:170: RUN set=development task=U10 tier=technical rep=1 secs=5.8 exit=1 ok=true capped=false outcome=repeated_failure
+    layer7_test.go:177: CMD set=development task=U10 tier=technical rep=1 step=1 "grep -c WARN /tmp/TestLayer7UtteranceTiers320013435/012"
+    layer7_test.go:212: U10  technical  run 1  DIRTY intent satisfied but exit 1 (repeated_failure)
+    layer7_test.go:214:     run: ...tory |   exit 2 | notice: I already tried that and it did not work, so I'm stopping instead of repeating it. | note: Not run again, because it already failed here: grep -c WARN /tmp/TestLayer7UtteranceTiers320013435/012 | answer: The command `grep -c WARN app.log` was executed with the argument `/tmp/TestLayer7UtteranceTiers320013435/012`. The command failed with an exit code of 2, indicating that the file `/tmp/TestLayer7UtteranceTiers320013435/012` does not exist. The command also returned an error message indicating that the file is a directory, which is not a valid argument for the `grep` command.
+    layer7_test.go:220: U10  text processing    plain 0/1  interface 0/1  technical 1/1   (clean exit 0/0/0)
+    layer7_test.go:225: 
+    layer7_test.go:226: === Layer 7, development set, model qwen2.5-coder:0.5b — 4 tasks x 3 tiers x 1 repeats ===
+    layer7_test.go:237: intent satisfied (the thesis metric — scored on end state):
+    layer7_test.go:238:   plain        1/4   25.0%
+    layer7_test.go:239:   interface    1/4   25.0%
+    layer7_test.go:240:   technical    3/4   75.0%
+    layer7_test.go:241:   plain-to-technical gap: 50.0 points
+    layer7_test.go:242: clean exit (engineering metric — did the loop know it was done):
+    layer7_test.go:243:   plain        0/4    0.0%
+    layer7_test.go:244:   interface    0/4    0.0%
+    layer7_test.go:245:   technical    0/4    0.0%
+    layer7_test.go:246: stopped on a repeated command (exit 0, but the model never said it was done):
+    layer7_test.go:247:   plain 4  interface 3  technical 2
+--- PASS: TestLayer7UtteranceTiers (43.93s)
+PASS
+ok  	synapseos/cmd/synapse	43.952s

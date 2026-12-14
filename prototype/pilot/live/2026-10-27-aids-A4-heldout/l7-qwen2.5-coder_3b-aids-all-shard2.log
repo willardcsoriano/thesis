@@ -1,0 +1,79 @@
+=== RUN   TestLayer7UtteranceTiers
+    layer7_test.go:72: analysis: strict
+    layer7_test.go:167: RUN set=heldout task=H3 tier=plain rep=1 secs=8.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H3 tier=plain rep=1 step=1 "ls -lt"
+    layer7_test.go:167: RUN set=heldout task=H3 tier=plain rep=2 secs=6.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H3 tier=plain rep=2 step=1 "ls -lt"
+    layer7_test.go:167: RUN set=heldout task=H3 tier=plain rep=3 secs=6.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H3 tier=plain rep=3 step=1 "ls -lt"
+    layer7_test.go:167: RUN set=heldout task=H3 tier=interface rep=1 secs=5.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H3 tier=interface rep=1 step=1 "ls -t | head -n 1"
+    layer7_test.go:167: RUN set=heldout task=H3 tier=interface rep=2 secs=6.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H3 tier=interface rep=2 step=1 "ls -t | head -n 1"
+    layer7_test.go:167: RUN set=heldout task=H3 tier=interface rep=3 secs=5.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H3 tier=interface rep=3 step=1 "ls -t | head -n 1"
+    layer7_test.go:167: RUN set=heldout task=H3 tier=technical rep=1 secs=7.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H3 tier=technical rep=1 step=1 "ls -t | head -1"
+    layer7_test.go:167: RUN set=heldout task=H3 tier=technical rep=2 secs=6.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H3 tier=technical rep=2 step=1 "ls -t | head -1"
+    layer7_test.go:167: RUN set=heldout task=H3 tier=technical rep=3 secs=5.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H3 tier=technical rep=3 step=1 "ls -t | head -1"
+    layer7_test.go:217: H3   file search        plain 3/3  interface 3/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:167: RUN set=heldout task=H7 tier=plain rep=1 secs=5.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H7 tier=plain rep=1 step=1 "tail -n 1 diary.txt"
+    layer7_test.go:167: RUN set=heldout task=H7 tier=plain rep=2 secs=6.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H7 tier=plain rep=2 step=1 "tail -n 1 diary.txt"
+    layer7_test.go:167: RUN set=heldout task=H7 tier=plain rep=3 secs=6.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H7 tier=plain rep=3 step=1 "tail -n 1 diary.txt"
+    layer7_test.go:167: RUN set=heldout task=H7 tier=interface rep=1 secs=6.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H7 tier=interface rep=1 step=1 "tail -n 1 diary.txt"
+    layer7_test.go:167: RUN set=heldout task=H7 tier=interface rep=2 secs=6.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H7 tier=interface rep=2 step=1 "tail -n 1 diary.txt"
+    layer7_test.go:167: RUN set=heldout task=H7 tier=interface rep=3 secs=5.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H7 tier=interface rep=3 step=1 "tail -n 1 diary.txt"
+    layer7_test.go:167: RUN set=heldout task=H7 tier=technical rep=1 secs=8.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H7 tier=technical rep=1 step=1 "tail -n 1 diary.txt"
+    layer7_test.go:167: RUN set=heldout task=H7 tier=technical rep=2 secs=6.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H7 tier=technical rep=2 step=1 "tail -n 1 diary.txt"
+    layer7_test.go:167: RUN set=heldout task=H7 tier=technical rep=3 secs=6.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H7 tier=technical rep=3 step=1 "tail -n 1 diary.txt"
+    layer7_test.go:217: H7   text processing    plain 3/3  interface 3/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:167: RUN set=heldout task=H11 tier=plain rep=1 secs=9.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H11 tier=plain rep=1 step=1 "df -h"
+    layer7_test.go:174: CMD set=heldout task=H11 tier=plain rep=1 step=2 "df -h | grep 'Mounted on' | wc -l"
+    layer7_test.go:167: RUN set=heldout task=H11 tier=plain rep=2 secs=10.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H11 tier=plain rep=2 step=1 "df -h"
+    layer7_test.go:174: CMD set=heldout task=H11 tier=plain rep=2 step=2 "df -h | grep 'Mounted on' | wc -l"
+    layer7_test.go:167: RUN set=heldout task=H11 tier=plain rep=3 secs=12.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:174: CMD set=heldout task=H11 tier=plain rep=3 step=1 "df -h"
+    layer7_test.go:174: CMD set=heldout task=H11 tier=plain rep=3 step=2 "df -h | grep 'Mounted on' | wc -l"
+    layer7_test.go:209: H11  plain      run 3  DIRTY intent satisfied but exit 0 (repeated_success)
+    layer7_test.go:211:     run: ...ck | tmpfs            12G  752K   12G   1% /tmp | /dev/sda15      241M  146K  241M   1% /boot/efi | tmpfs           1.0M     0  1.0M   0% /run/credentials/getty@tty1.service | tmpfs           1.0M     0  1.0M   0% /run/credentials/serial-getty@ttyS0.service | tmpfs           1.0M     0  1.0M   0% /run/credentials/systemd-journald.service | tmpfs           2.3G  8.0K  2.3G   1% /run/user/1000 |   exit 0 | step 2: df -h | grep 'Mounted on' | wc -l | 1 |   exit 0 | note: Not run again, because it just ran and its result is above: df -h | grep 'Mounted on' | wc -l | answer: There is 1 mounted filesystem on your computer.
+    layer7_test.go:167: RUN set=heldout task=H11 tier=interface rep=1 secs=8.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H11 tier=interface rep=1 step=1 "df -h"
+    layer7_test.go:167: RUN set=heldout task=H11 tier=interface rep=2 secs=8.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H11 tier=interface rep=2 step=1 "df -h"
+    layer7_test.go:167: RUN set=heldout task=H11 tier=interface rep=3 secs=9.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H11 tier=interface rep=3 step=1 "df -h"
+    layer7_test.go:167: RUN set=heldout task=H11 tier=technical rep=1 secs=8.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H11 tier=technical rep=1 step=1 "df -h ."
+    layer7_test.go:167: RUN set=heldout task=H11 tier=technical rep=2 secs=7.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H11 tier=technical rep=2 step=1 "df -h ."
+    layer7_test.go:167: RUN set=heldout task=H11 tier=technical rep=3 secs=6.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=heldout task=H11 tier=technical rep=3 step=1 "df -h ."
+    layer7_test.go:217: H11  system monitoring  plain 3/3  interface 3/3  technical 3/3   (clean exit 2/3/3)
+    layer7_test.go:222: 
+    layer7_test.go:223: === Layer 7, heldout set, model qwen2.5-coder:3b — 3 tasks x 3 tiers x 3 repeats ===
+    layer7_test.go:234: intent satisfied (the thesis metric — scored on end state):
+    layer7_test.go:235:   plain        9/9  100.0%
+    layer7_test.go:236:   interface    9/9  100.0%
+    layer7_test.go:237:   technical    9/9  100.0%
+    layer7_test.go:238:   plain-to-technical gap: 0.0 points
+    layer7_test.go:239: clean exit (engineering metric — did the loop know it was done):
+    layer7_test.go:240:   plain        8/9   88.9%
+    layer7_test.go:241:   interface    9/9  100.0%
+    layer7_test.go:242:   technical    9/9  100.0%
+    layer7_test.go:243: stopped on a repeated command (exit 0, but the model never said it was done):
+    layer7_test.go:244:   plain 1  interface 0  technical 0
+--- PASS: TestLayer7UtteranceTiers (195.79s)
+PASS
