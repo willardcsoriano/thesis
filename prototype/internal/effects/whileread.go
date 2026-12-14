@@ -224,7 +224,12 @@ func (st *state) feedsOnItself(producer string, body []Effect, pc *pipeCtx, sc *
 		if !ok || len(ce.Args) == 0 {
 			return why
 		}
+		// The producer was expanded before the loop ran; this expansion only names
+		// it, after the body's creations are in the overlay, and whether it can see
+		// them is what this function decides.
+		st.globBeforeLine = true
 		argv, err := st.expand(ce.Args, sc)
+		st.globBeforeLine = false
 		if err != nil || len(argv) == 0 {
 			return why
 		}

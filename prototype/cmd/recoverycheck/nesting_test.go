@@ -44,6 +44,10 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 		// rsync --delete prunes what an earlier part added to its destination.
 		"mv backup dir_a/ && rsync -a --delete dir_b/ dir_a/",
 		"touch dir_a/new.txt && rsync -a --delete-after dir_b/ dir_a/",
+		// A glob over a directory the line added to (gap d). On main's analyzer
+		// both left dir_c/new.txt behind.
+		"touch dir_a/new.txt && cp dir_a/* dir_c",
+		"touch dir_a/new.txt && rsync -a dir_a/* dir_c/",
 		// The same tree through a link.
 		"touch L/new.txt && cp -r dir_a dir_c",
 		"touch dir_a/new.txt && rsync -a L/ dir_c/",
@@ -74,6 +78,10 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 		"rm dir_a/item.txt && cp -r dir_a dir_c",
 		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/",
 		"rsync -a dir_a dir_b && rsync -a dir_c dir_b",
+		// Neighbours of gaps b to d: a write captures the destination's file first;
+		// the glob's directory is unchanged.
+		"echo more >> dir_c/item.txt && rsync -a dir_a/ dir_c/",
+		"touch dir_b/new.txt && cp dir_a/* dir_c",
 		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/",
 	} {
 		tr := runTrial(bw, Case{ID: "near", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))

@@ -59,6 +59,9 @@ var (
 	errNotResolved  = errors.New("substitution is not provably read-only")
 	errNoRunner     = errors.New("resolution is disabled")
 	errTooManyItems = errors.New("too many targets")
+	// A glob is matched against the disk as it is before the line, so in a directory
+	// an earlier part added to it would miss what the command finds there.
+	errGlobOverChange = errors.New("a glob reads a directory an earlier part of the line changes, so what it matches cannot be listed beforehand")
 )
 
 // Analyze parses cmd and derives its effects. It never runs a mutating command.
@@ -327,13 +330,19 @@ type pipeCtx struct {
 }
 
 type state struct {
-	a      *Analyzer
-	ctx    context.Context
-	src    string
-	an     *Analysis
-	depth  int
-	substs map[*syntax.CmdSubst]*Analysis
-	virt   *overlay
+	// globOverChange is set while expanding words when a glob reads a directory
+	// whose names an earlier part of the line changed (see expand).
+	globOverChange bool
+	// globBeforeLine turns that check off for an expansion that only classifies a
+	// command whose words were already expanded at the right point.
+	globBeforeLine bool
+	a              *Analyzer
+	ctx            context.Context
+	src            string
+	an             *Analysis
+	depth          int
+	substs         map[*syntax.CmdSubst]*Analysis
+	virt           *overlay
 }
 
 func (st *state) child(depth int) *state {
@@ -868,6 +877,11 @@ func (st *state) cfg(sc *scope, hit *string) *expand.Config {
 			if !filepath.IsAbs(p) {
 				p = filepath.Join(sc.wd, p)
 			}
+			if !st.globBeforeLine && st.namesChangedIn(p) {
+				// An error here would read as "no match" and leave the pattern
+				// standing as a literal name, so expand is told instead.
+				st.globOverChange = true
+			}
 			return os.ReadDir(p)
 		},
 		CmdSubst:  func(w io.Writer, cs *syntax.CmdSubst) error { return st.runSubst(w, cs, sc) },
@@ -877,9 +891,13 @@ func (st *state) cfg(sc *scope, hit *string) *expand.Config {
 
 func (st *state) expand(words []*syntax.Word, sc *scope) ([]string, error) {
 	hit := ""
+	st.globOverChange = false
 	f, err := expand.Fields(st.cfg(sc, &hit), words...)
 	if hit != "" {
 		return nil, unknownVarError(hit)
+	}
+	if st.globOverChange {
+		return nil, errGlobOverChange
 	}
 	return f, err
 }
@@ -1158,6 +1176,21 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 
 // resolvedPath is p with every symlink in its longest existing prefix resolved, and
 // the rest, which does not exist yet, kept as written.
+// namesChangedIn reports whether an earlier part of the line created or moved in
+// an entry directly in dir, which a glob there would miss. A removal only makes
+// the glob match a name the command will not find, which lists more than happens
+// and loses nothing. Paths are compared with symlinks resolved.
+func (st *state) namesChangedIn(dir string) bool {
+	d := resolvedPath(filepath.Clean(dir))
+	in := func(p string) bool { return resolvedPath(filepath.Dir(p)) == d }
+	for p := range st.virt.created {
+		if in(p) {
+			return true
+		}
+	}
+	return false
+}
+
 func resolvedPath(p string) string {
 	rest := ""
 	for q := p; ; q = filepath.Dir(q) {
