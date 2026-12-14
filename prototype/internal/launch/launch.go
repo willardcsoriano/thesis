@@ -9,8 +9,12 @@
 // execute code is opened), and the launched process is detached, so the step
 // timeout does not apply and the app outlives synapse.
 //
-// Opening changes nothing on disk, which is why the caller needs no
-// confirmation and no undo for it (D54).
+// What the launcher then runs is not decided here: it finds its own programs
+// on PATH, and the user's MIME handlers, desktop entries and D-Bus services can
+// redirect it, all of which the model can write. So nothing starts without a
+// person's yes: Resolve returns the exact command, the caller shows it and
+// asks, and only then does Plan.Start run it (D54). Open, which skips the
+// asking, is for tests and tools, never the chat.
 package launch
 
 import (
@@ -112,43 +116,78 @@ func (e *NoLauncherError) Error() string {
 	return fmt.Sprintf("cannot open anything: %s not found (install %s)", strings.Join(e.Programs, " or "), e.Package)
 }
 
-// Open opens target, which is an application name, a file or folder path, or a
-// web address (http, https, mailto). It returns once the launcher has started
-// and has not failed at once; the opened program keeps running.
+// Plan is an open that has been checked and resolved but not started: the
+// exact command that Start runs. It exists so the command can be shown to a
+// person, and approved, before anything starts (D54): what the launcher then
+// does is decided by programs and settings this package does not control.
+type Plan struct {
+	Result
+	argv  []string
+	label string // the launcher as named in errors: "xdg-open", "gtk-launch", "gio launch"
+	shown string // the target as named in errors
+}
+
+// Command is the command Start runs, launcher path first.
+func (p Plan) Command() []string { return append([]string(nil), p.argv...) }
+
+// Start runs the plan's command detached and waits up to Grace for it to fail.
+func (p Plan) Start(ctx context.Context) (Result, error) {
+	if len(p.argv) == 0 {
+		return Result{}, errors.New("launch: empty plan")
+	}
+	if err := start(ctx, p.argv[0], p.argv[1:], p.shown, p.label); err != nil {
+		return Result{}, err
+	}
+	return p.Result, nil
+}
+
+// Open resolves target and starts it at once, without asking anyone. The
+// chat never calls it; it asks first (Resolve, then Plan.Start).
 func Open(ctx context.Context, target string) (Result, error) {
+	p, err := Resolve(ctx, target)
+	if err != nil {
+		return Result{}, err
+	}
+	return p.Start(ctx)
+}
+
+// Resolve checks target, which is an application name, a file or folder path,
+// or a web address (http, https, mailto), and returns the command that would
+// open it. Nothing is started.
+func Resolve(ctx context.Context, target string) (Plan, error) {
 	target = strings.TrimSpace(target)
 	if err := checkTarget(target); err != nil {
-		return Result{}, err
+		return Plan{}, err
 	}
 	if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
-		return Result{}, ErrNoDisplay
+		return Plan{}, ErrNoDisplay
 	}
 	if err := ctx.Err(); err != nil {
-		return Result{}, err
+		return Plan{}, err
 	}
 
 	if scheme := schemeOf(target); scheme != "" {
 		switch scheme {
 		case "http", "https", "mailto":
 			if err := checkURL(target, scheme); err != nil {
-				return Result{}, err
+				return Plan{}, err
 			}
-			return openWithXDG(ctx, target, "url", target)
+			return openWithXDG(target, "url", target)
 		case "file":
 			path, err := pathFromFileURL(target)
 			if err != nil {
-				return Result{}, err
+				return Plan{}, err
 			}
-			return openPath(ctx, target, path)
+			return openPath(target, path)
 		default:
 			// A file literally named "a:b" is still a path.
 			if _, err := os.Lstat(target); err != nil {
-				return Result{}, &RefusedError{Target: target, Reason: "only web addresses (http, https) and mailto links can be opened, not " + scheme + ":"}
+				return Plan{}, &RefusedError{Target: target, Reason: "only web addresses (http, https) and mailto links can be opened, not " + scheme + ":"}
 			}
 		}
 	}
 	if looksLikePath(target) {
-		return openPath(ctx, target, target)
+		return openPath(target, target)
 	}
 	// A bare word is an app first: "firefox" must not open a folder that
 	// happens to be called firefox in the working directory. But only an exact
@@ -159,22 +198,22 @@ func Open(ctx context.Context, target string) (Result, error) {
 		hits, exact := lookupApp(target)
 		if len(hits) > 0 && !exact {
 			if _, err := os.Lstat(target); err == nil {
-				return openPath(ctx, target, target)
+				return openPath(target, target)
 			}
 		}
-		res, err := openApp(ctx, target, hits)
+		plan, err := openApp(target, hits)
 		var nf *NotFoundError
 		if !errors.As(err, &nf) || nf.Path {
-			return res, err
+			return plan, err
 		}
 	}
 	if _, err := os.Lstat(target); err == nil {
-		return openPath(ctx, target, target)
+		return openPath(target, target)
 	}
 	if strings.HasPrefix(target, "-") {
-		return Result{}, &RefusedError{Target: target, Reason: "a name cannot start with \"-\""}
+		return Plan{}, &RefusedError{Target: target, Reason: "a name cannot start with \"-\""}
 	}
-	return Result{}, &NotFoundError{Target: target}
+	return Plan{}, &NotFoundError{Target: target}
 }
 
 // checkTarget refuses what cannot be a name, path or address.
@@ -260,24 +299,24 @@ func looksLikePath(t string) bool {
 }
 
 // openPath opens a file or folder. shown is the target as the person wrote it.
-func openPath(ctx context.Context, shown, raw string) (Result, error) {
+func openPath(shown, raw string) (Plan, error) {
 	// The path as written is checked first, uncleaned: the kernel fails
 	// "file/.." with ENOTDIR, which cleaning it to the parent directory would
 	// hide, and the cleaned form is what the launcher gets.
 	asGiven, err := joinAsGiven(raw)
 	if err != nil {
-		return Result{}, &NotFoundError{Target: shown, Path: true}
+		return Plan{}, &NotFoundError{Target: shown, Path: true}
 	}
 	if _, err := os.Stat(asGiven); err != nil {
-		return Result{}, &NotFoundError{Target: shown, Path: true}
+		return Plan{}, &NotFoundError{Target: shown, Path: true}
 	}
 	path, err := absPath(raw)
 	if err != nil {
-		return Result{}, &NotFoundError{Target: shown, Path: true}
+		return Plan{}, &NotFoundError{Target: shown, Path: true}
 	}
 	fi, err := os.Stat(path)
 	if err != nil {
-		return Result{}, &NotFoundError{Target: shown, Path: true}
+		return Plan{}, &NotFoundError{Target: shown, Path: true}
 	}
 	// xdg-open can run a program: an executable file, or a .desktop entry,
 	// which launches whatever its Exec says. Neither is something a chat
@@ -285,14 +324,14 @@ func openPath(ctx context.Context, shown, raw string) (Result, error) {
 	// follows symlinks because xdg-open does.
 	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
-		return Result{}, &NotFoundError{Target: shown, Path: true}
+		return Plan{}, &NotFoundError{Target: shown, Path: true}
 	}
 	// A folder is shown in the file manager whatever its name, so the name
 	// check applies to files only: a folder called github.com is fine.
 	if !fi.IsDir() {
 		for _, p := range []string{path, real} {
 			if reason := runnableName(p); reason != "" {
-				return Result{}, &RefusedError{Target: shown, Reason: reason}
+				return Plan{}, &RefusedError{Target: shown, Reason: reason}
 			}
 		}
 	}
@@ -301,15 +340,15 @@ func openPath(ctx context.Context, shown, raw string) (Result, error) {
 	case fi.IsDir():
 		kind = "folder"
 	case !fi.Mode().IsRegular():
-		return Result{}, &RefusedError{Target: shown, Reason: "it is not a regular file or folder"}
+		return Plan{}, &RefusedError{Target: shown, Reason: "it is not a regular file or folder"}
 	case fi.Mode()&0o111 != 0:
-		return Result{}, &RefusedError{Target: shown, Reason: "it is a program, and opening it would run it"}
+		return Plan{}, &RefusedError{Target: shown, Reason: "it is a program, and opening it would run it"}
 	default:
 		if reason := runnableContent(real); reason != "" {
-			return Result{}, &RefusedError{Target: shown, Reason: reason}
+			return Plan{}, &RefusedError{Target: shown, Reason: reason}
 		}
 	}
-	return openWithXDG(ctx, path, kind, path)
+	return openWithXDG(path, kind, path)
 }
 
 // sniffLen is how much of a file is read to see what it is.
@@ -405,15 +444,12 @@ func absPath(p string) (string, error) {
 	return filepath.Abs(p)
 }
 
-func openWithXDG(ctx context.Context, arg, kind, name string) (Result, error) {
+func openWithXDG(arg, kind, name string) (Plan, error) {
 	bin, err := exec.LookPath("xdg-open")
 	if err != nil {
-		return Result{}, &NoLauncherError{Programs: []string{"xdg-open"}, Package: "xdg-utils"}
+		return Plan{}, &NoLauncherError{Programs: []string{"xdg-open"}, Package: "xdg-utils"}
 	}
-	if err := start(ctx, bin, []string{arg}, arg, "xdg-open"); err != nil {
-		return Result{}, err
-	}
-	return Result{Kind: kind, Name: name}, nil
+	return Plan{Result: Result{Kind: kind, Name: name}, argv: []string{bin, arg}, label: "xdg-open", shown: arg}, nil
 }
 
 // lookupApp matches target against the installed apps. When nothing matches,
@@ -426,35 +462,29 @@ func lookupApp(target string) (hits []Entry, exact bool) {
 	return matchTier(reloadIndex(), target)
 }
 
-// openApp starts the one application among matches.
-func openApp(ctx context.Context, target string, matches []Entry) (Result, error) {
+// openApp plans the start of the one application among matches.
+func openApp(target string, matches []Entry) (Plan, error) {
 	switch len(matches) {
 	case 0:
-		return Result{}, &NotFoundError{Target: target}
+		return Plan{}, &NotFoundError{Target: target}
 	case 1:
 	default:
 		names := make([]string, 0, len(matches))
 		for _, m := range matches {
 			names = append(names, m.Name)
 		}
-		return Result{}, &AmbiguousError{Target: target, Candidates: names}
+		return Plan{}, &AmbiguousError{Target: target, Candidates: names}
 	}
 	e := matches[0]
+	res := Result{Kind: "app", Name: e.Name}
 	if gtk, err := exec.LookPath("gtk-launch"); err == nil {
-		if err := start(ctx, gtk, []string{e.ID}, e.Name, "gtk-launch"); err != nil {
-			return Result{}, err
-		}
-		return Result{Kind: "app", Name: e.Name}, nil
+		return Plan{Result: res, argv: []string{gtk, e.ID}, label: "gtk-launch", shown: e.Name}, nil
 	}
 	if gio, err := exec.LookPath("gio"); err == nil {
 		// The path is absolute (it is under a data directory), never an option.
-		argv := []string{gio, "launch", e.Path}
-		if err := start(ctx, argv[0], argv[1:], e.Name, "gio launch"); err != nil {
-			return Result{}, err
-		}
-		return Result{Kind: "app", Name: e.Name}, nil
+		return Plan{Result: res, argv: []string{gio, "launch", e.Path}, label: "gio launch", shown: e.Name}, nil
 	}
-	return Result{}, &NoLauncherError{Programs: []string{"gtk-launch", "gio"}, Package: "libgtk-3-bin or libglib2.0-bin"}
+	return Plan{}, &NoLauncherError{Programs: []string{"gtk-launch", "gio"}, Package: "libgtk-3-bin or libglib2.0-bin"}
 }
 
 // start runs bin with args fully detached and waits up to Grace for it to

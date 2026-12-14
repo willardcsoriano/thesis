@@ -10,10 +10,18 @@ import (
 )
 
 // The model runs commands as the user, so a desktop entry the user can write
-// is one the model can write. These tests write such an entry and then open by
-// name, with a gtk-launch stub that does what the real one does: it resolves the
-// ID through the data directories, the user's first, and runs the entry's Exec.
-// Whether the Exec ran is then read off the disk, not inferred from the argv.
+// is one the model can write. These tests check which entry a name means: a
+// user entry is never chosen by name, and cannot take a system app's place in
+// the index. The gtk-launch stub here resolves an ID through the data
+// directories, user first, and runs the entry's Exec, so whether it ran is
+// read off the disk.
+//
+// The stub resolves more simply than GLib (no symlinked folders, no D-Bus
+// services), and that is deliberate: the index is not what keeps an open safe,
+// because the real launcher resolves IDs, programs and handlers its own way.
+// What does is the person's yes before every open, and
+// cmd/synapse/open_ask_test.go tests that with stubs that resolve as GLib and
+// xdg-open do (D54).
 
 // execLauncher installs a gtk-launch that runs the Exec of the entry its ID
 // resolves to, as gtk-launch does.

@@ -256,6 +256,14 @@ type loopConfig struct {
 	requireUndo bool
 	noUndo      bool // set by runLoop when requireUndo cannot be met
 
+	// personToAsk says a person is there to answer a confirmation: the TUI, a
+	// REPL at a terminal, `synapse run` with a terminal on stdin. Off is the
+	// default, so a caller that forgets it fails closed. Only an open depends
+	// on it: an open is never approved by an answer from a file or another
+	// program, since what it runs is decided by programs and settings the
+	// model can write (D54). Commands keep their own rules.
+	personToAsk bool
+
 	// onEnd, when non-nil, receives the task's outcome as the loop returns:
 	// the same value the study log's task_end records. Used by `run --json`
 	// to close its stream with how the task ended.
@@ -265,6 +273,11 @@ type loopConfig struct {
 // withRequireUndo marks a real session; see loopConfig.requireUndo.
 func withRequireUndo() loopOption {
 	return func(c *loopConfig) { c.requireUndo = true }
+}
+
+// withPersonToAsk says a person is there to answer; see loopConfig.personToAsk.
+func withPersonToAsk() loopOption {
+	return func(c *loopConfig) { c.personToAsk = true }
 }
 
 // withOutcome reports the task's final outcome to fn. See loopConfig.onEnd.
@@ -703,9 +716,10 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		}
 
 		// An open starts something for the person to use and changes nothing on
-		// disk, so it skips the checks below and the consent and undo paths.
+		// disk, so it skips the analysis and the undo journal below. It asks in
+		// its own way: every open, with the exact command shown (D54).
 		if target, ok := openTargetOf(cmd); ok {
-			outcome, step := cfg.openStep(ctx, out, errOut, i, cmd, target)
+			outcome, step := cfg.openStep(ctx, out, errOut, i, cmd, target, confirmFn)
 			history = append(history, step)
 			if outcome != "" {
 				taskOutcome = outcome

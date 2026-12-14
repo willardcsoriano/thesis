@@ -147,6 +147,30 @@ func driveLoop(t *testing.T, task string, replies []string, opts ...loopOption) 
 	return r
 }
 
+// driveLoopYes is driveLoop with a person there who answers yes to every
+// question; asked counts the questions.
+func driveLoopYes(t *testing.T, task string, replies []string, opts ...loopOption) loopRun {
+	t.Helper()
+	server := scriptedOllamaServer(t, replies)
+	defer server.Close()
+	var r loopRun
+	var out, errOut bytes.Buffer
+	confirm := func(string) bool { r.asked++; return true }
+	opts = append([]loopOption{
+		withEvents(func(e loopevent.Event) { r.events = append(r.events, e) }),
+		withOutcome(func(o string) { r.outcome = o }),
+		withPersonToAsk(),
+	}, opts...)
+	r.code = runLoop(context.Background(), ollama.New(server.URL), "m", task, confirm, &out, &errOut, "", opts...)
+	r.out, r.errOut = out.String(), errOut.String()
+	return r
+}
+
+// yesTo is a confirm function for a person who answers yes; *asked counts.
+func yesTo(asked *int) func(string) bool {
+	return func(string) bool { *asked++; return true }
+}
+
 func (r loopRun) kinds() []loopevent.Kind {
 	var k []loopevent.Kind
 	for _, e := range r.events {
@@ -168,7 +192,7 @@ func TestOpenActionStartsTheAppAndEndsTheTaskWithoutAnotherModelCall(t *testing.
 	b := newOpenBox(t)
 	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad %F\n")
 	// One scripted reply: a second model call would fail the test.
-	r := driveLoop(t, "open mousepad", []string{openReply("mousepad")})
+	r := driveLoopYes(t, "open mousepad", []string{openReply("mousepad")})
 	if r.code != exitOK || r.outcome != outcomeOpened {
 		t.Fatalf("exit %d outcome %q, want 0 opened; stderr %q", r.code, r.outcome, r.errOut)
 	}
@@ -179,11 +203,16 @@ func TestOpenActionStartsTheAppAndEndsTheTaskWithoutAnotherModelCall(t *testing.
 	if !ok || ev.Text != "Opened Mousepad." || ev.Command != "mousepad" || ev.Step != 1 {
 		t.Fatalf("open event = %+v (events %v)", ev, r.kinds())
 	}
-	if r.asked != 0 {
-		t.Fatal("an open asked for confirmation")
+	// Asked once, showing the exact command that then ran (D54).
+	if r.asked != 1 {
+		t.Fatalf("asked %d times, want once", r.asked)
+	}
+	ap, ok := r.first(loopevent.Approval)
+	if want := shellQuoteArgv([]string{filepath.Join(b.bin, "gtk-launch"), "pad"}); !ok || ap.Command != want {
+		t.Fatalf("approval = %+v, want the command %q", ap, want)
 	}
 	for _, e := range r.events {
-		if e.Kind == loopevent.Result || e.Kind == loopevent.Approval || e.Kind == loopevent.Answer {
+		if e.Kind == loopevent.Result || e.Kind == loopevent.Answer {
 			t.Errorf("unexpected %v event after an open", e.Kind)
 		}
 	}
@@ -195,9 +224,13 @@ func TestOpenActionWithoutEventsPrintsOneLine(t *testing.T) {
 	server := scriptedOllamaServer(t, []string{openReply("mousepad")})
 	defer server.Close()
 	var out, errOut bytes.Buffer
-	code := runLoop(context.Background(), ollama.New(server.URL), "m", "open mousepad", neverConfirm(t), &out, &errOut, "")
+	var asked int
+	code := runLoop(context.Background(), ollama.New(server.URL), "m", "open mousepad", yesTo(&asked), &out, &errOut, "", withPersonToAsk())
 	if code != 0 || !strings.Contains(out.String(), "Opened Mousepad.") {
 		t.Fatalf("exit %d, stdout %q", code, out.String())
+	}
+	if asked != 1 || !strings.Contains(errOut.String(), "I need your OK before opening this:\n  "+filepath.Join(b.bin, "gtk-launch")+" pad\n") {
+		t.Fatalf("asked %d; the prompt on stderr does not show the command:\n%s", asked, errOut.String())
 	}
 }
 
@@ -212,7 +245,7 @@ func TestOpenFileFolderAndURLGoThroughXdgOpenAsOneArgument(t *testing.T) {
 	}
 	for _, c := range cases {
 		os.Remove(filepath.Join(b.rec, "xdg-open.argv"))
-		r := driveLoop(t, "open it", []string{openReply(c.target)})
+		r := driveLoopYes(t, "open it", []string{openReply(c.target)})
 		if r.outcome != outcomeOpened {
 			t.Fatalf("%q: outcome %q (events %v)", c.target, r.outcome, r.kinds())
 		}
@@ -250,12 +283,16 @@ func TestLaunchShapedRunCommandsBecomeOpens(t *testing.T) {
 			os.Remove(filepath.Join(b.rec, "gtk-launch.argv"))
 			// One scripted reply, no second: the run command must not be run
 			// as a step, and the task must end at the open.
-			r := driveLoop(t, "open it", []string{runReply(c.cmd)})
+			r := driveLoopYes(t, "open it", []string{runReply(c.cmd)})
 			if r.outcome != outcomeOpened || r.code != 0 {
 				t.Fatalf("outcome %q exit %d (events %v)", r.outcome, r.code, r.kinds())
 			}
 			if got := b.argv(c.opened); got != c.argv {
 				t.Fatalf("%s argv = %q, want %q", c.opened, got, c.argv)
+			}
+			// A launch the model wrote as a command asks like any open.
+			if r.asked != 1 {
+				t.Fatalf("asked %d times, want once", r.asked)
 			}
 		})
 	}
@@ -324,7 +361,7 @@ func TestOpenWithNothingNamedIsAnUnusableReply(t *testing.T) {
 func TestUnknownAppIsAFailedStepAndTheModelCanTryAnotherName(t *testing.T) {
 	b := newOpenBox(t)
 	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
-	r := driveLoop(t, "open the text pad", []string{openReply("textpad"), openReply("mousepad")})
+	r := driveLoopYes(t, "open the text pad", []string{openReply("textpad"), openReply("mousepad")})
 	if r.outcome != outcomeOpened {
 		t.Fatalf("outcome %q, events %v", r.outcome, r.kinds())
 	}
@@ -429,7 +466,7 @@ func TestLauncherThatFailsAtOnceIsAFailedStepNamingTheLauncherAndExitStatus(t *t
 	b := newOpenBox(t)
 	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
 	os.WriteFile(filepath.Join(b.bin, "gtk-launch"), []byte("#!/bin/sh\nexit 2\n"), 0o755)
-	r := driveLoop(t, "open mousepad", []string{openReply("mousepad"), `{"action":"unsupported","command":""}`}, withoutAnswer())
+	r := driveLoopYes(t, "open mousepad", []string{openReply("mousepad"), `{"action":"unsupported","command":""}`}, withoutAnswer())
 	res, ok := r.first(loopevent.Result)
 	if !ok || !strings.Contains(res.Stderr, "gtk-launch") || !strings.Contains(res.Stderr, "exit status 2") || !res.NotRun {
 		t.Fatalf("result = %+v", res)
@@ -439,16 +476,15 @@ func TestLauncherThatFailsAtOnceIsAFailedStepNamingTheLauncherAndExitStatus(t *t
 	}
 }
 
-// Opening needs no confirmation, whatever the target looks like: it is a name,
-// not a command, and is never run. A hostile one is refused or not found, and
-// nothing it contains runs.
+// A hostile target is refused or not found before anyone is asked, so even a
+// person who would say yes is never offered it, and nothing it contains runs.
 func TestHostileTargetsAreNeverRunAndNeverAsk(t *testing.T) {
 	b := newOpenBox(t)
 	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
 	canary := filepath.Join(b.work, "canary")
 	os.WriteFile(canary, []byte("alive"), 0o644)
 	for _, target := range []string{"firefox; rm -rf ~", "$(touch pwned)", "`touch pwned`", "rm -rf canary", "-x", "mouse\npad", "mouse\x00pad"} {
-		r := driveLoop(t, "open it", []string{openReply(target), `{"action":"unsupported","command":""}`}, withoutAnswer())
+		r := driveLoopYes(t, "open it", []string{openReply(target), `{"action":"unsupported","command":""}`}, withoutAnswer())
 		if r.asked != 0 {
 			t.Errorf("%q: asked for confirmation", target)
 		}
@@ -476,7 +512,8 @@ func TestOpenedAppSurvivesTheLoopAndACancelledContext(t *testing.T) {
 	defer server.Close()
 	ctx, cancel := context.WithCancel(context.Background())
 	var out, errOut bytes.Buffer
-	if code := runLoop(ctx, ollama.New(server.URL), "m", "open mousepad", neverConfirm(t), &out, &errOut, ""); code != 0 {
+	var asked int
+	if code := runLoop(ctx, ollama.New(server.URL), "m", "open mousepad", yesTo(&asked), &out, &errOut, "", withPersonToAsk()); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
 	cancel()
@@ -492,17 +529,20 @@ func TestTheOpenIsInTheStudyLog(t *testing.T) {
 	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
 	var logBuf bytes.Buffer
 	lg := telemetry.New(&logBuf, "P1")
-	driveLoop(t, "open mousepad", []string{openReply("mousepad")}, withTelemetry(lg, "T1"))
+	driveLoopYes(t, "open mousepad", []string{openReply("mousepad")}, withTelemetry(lg, "T1"))
 	evs := readEvents(t, &logBuf)
 	got := strings.Join(types(evs), ",")
-	if got != "task_start,command_issued,command_result,task_end" {
+	if got != "task_start,command_issued,confirmation_triggered,command_result,task_end" {
 		t.Fatalf("log events = %s", got)
 	}
-	if evs[1]["command"] != "OPEN mousepad" || evs[2]["command"] != "OPEN mousepad" || evs[2]["exit_code"] != float64(0) {
-		t.Fatalf("issued/result = %v / %v", evs[1], evs[2])
+	if evs[1]["command"] != "OPEN mousepad" || evs[3]["command"] != "OPEN mousepad" || evs[3]["exit_code"] != float64(0) {
+		t.Fatalf("issued/result = %v / %v", evs[1], evs[3])
 	}
-	if evs[3]["outcome"] != outcomeOpened {
-		t.Fatalf("task_end = %v", evs[3])
+	if evs[2]["approved"] != true {
+		t.Fatalf("confirmation = %v", evs[2])
+	}
+	if evs[4]["outcome"] != outcomeOpened {
+		t.Fatalf("task_end = %v", evs[4])
 	}
 }
 
@@ -512,9 +552,14 @@ func TestRunOpensDetachedAndTheAppOutlivesSynapse(t *testing.T) {
 	b := newOpenBox(t)
 	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
 	m := newFakeModel(t, stepDecision{Action: "open", Command: "mousepad"})
+	// A person at a terminal, who types yes when asked.
+	master, slave := ptyForStdin(t)
+	if _, err := master.WriteString("y\n"); err != nil {
+		t.Fatal(err)
+	}
 	r := execSynapse(t, synapseRun{args: []string{"run", "--json", "open mousepad"}, env: append(m.env(),
 		"PATH="+b.bin, "DISPLAY=:99", "XDG_DATA_DIRS="+b.sys, "XDG_DATA_HOME="+filepath.Join(b.root, "home", "share"),
-		"SYNAPSE_STUB_REC="+b.rec), dir: b.work})
+		"SYNAPSE_STUB_REC="+b.rec), dir: b.work, stdinFile: slave})
 	if r.code != exitOK {
 		t.Fatalf("exit %d; stderr %q", r.code, r.stderr)
 	}
@@ -523,13 +568,16 @@ func TestRunOpensDetachedAndTheAppOutlivesSynapse(t *testing.T) {
 	for _, rec := range recs {
 		types = append(types, rec.Type)
 	}
-	if strings.Join(types, ",") != "command,open,end" {
+	if strings.Join(types, ",") != "command,approval,open,end" {
 		t.Fatalf("records %v", types)
 	}
-	if recs[1].Text != "Opened Mousepad." || recs[1].Command != "mousepad" {
-		t.Fatalf("open record %+v", recs[1])
+	if want := shellQuoteArgv([]string{filepath.Join(b.bin, "gtk-launch"), "pad"}); recs[1].Command != want {
+		t.Fatalf("approval shows %q, want %q", recs[1].Command, want)
 	}
-	if end := recs[2]; end.Outcome != outcomeOpened || *end.ExitCode != 0 {
+	if recs[2].Text != "Opened Mousepad." || recs[2].Command != "mousepad" {
+		t.Fatalf("open record %+v", recs[2])
+	}
+	if end := recs[3]; end.Outcome != outcomeOpened || *end.ExitCode != 0 {
 		t.Fatalf("end %+v", end)
 	}
 	pid := b.childPID("gtk-launch")
@@ -682,7 +730,8 @@ func TestInterruptDuringTheLauncherGraceEndsTheTaskAsInterrupted(t *testing.T) {
 	go func() { time.Sleep(300 * time.Millisecond); cancel() }()
 	var outcome string
 	var out, errOut bytes.Buffer
-	code := runLoop(ctx, ollama.New(server.URL), "m", "open notes.txt", func(string) bool { return false }, &out, &errOut, "", withOutcome(func(o string) { outcome = o }))
+	var asked int
+	code := runLoop(ctx, ollama.New(server.URL), "m", "open notes.txt", yesTo(&asked), &out, &errOut, "", withOutcome(func(o string) { outcome = o }), withPersonToAsk())
 	if outcome != outcomeInterrupted || code != exitInterrupted {
 		t.Fatalf("outcome %q exit %d, want interrupted %d", outcome, code, exitInterrupted)
 	}
@@ -708,7 +757,7 @@ func TestAnOpenAfterAStepThatCouldNotBeJournaledIsNotUndoable(t *testing.T) {
 	var outcome string
 	var out, errOut bytes.Buffer
 	code := runLoop(context.Background(), ollama.New(server.URL), "m", "make a file and open the editor", func(string) bool { return true }, &out, &errOut,
-		filepath.Join(locked, "undo.log"), withoutAnswer(), withOutcome(func(o string) { outcome = o }))
+		filepath.Join(locked, "undo.log"), withoutAnswer(), withOutcome(func(o string) { outcome = o }), withPersonToAsk())
 	if _, err := os.Stat(filepath.Join(b.work, "made.txt")); err != nil {
 		t.Fatal("setup: the step did not run")
 	}

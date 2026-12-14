@@ -129,12 +129,12 @@ func dirStamp(dirs []string) string {
 	return b.String()
 }
 
-// readIndex keeps only entries the user cannot change (systemOwned): the model
-// runs commands as the user, so an entry it could write would let an open run
-// any Exec line with no analysis and no consent (D54). An entry that is left
-// out still claims its ID, so a user entry with a system app's ID hides that
-// app instead of exposing it: gtk-launch resolves the ID itself, user
-// directory first, and would start the user's entry.
+// readIndex keeps only entries the user cannot change (systemOwned), so a
+// name typed in the chat means a system-wide app and not one the model wrote.
+// It chooses which entry a name means; it is not what keeps an open safe,
+// since the launcher resolves IDs, programs and handlers its own way. The
+// person's yes before every open is (D54). An entry that is left out still
+// claims its ID, so a user entry with a system app's ID hides that app.
 func readIndex(dirs *[]string) []Entry {
 	seen := map[string]bool{}
 	var out []Entry
