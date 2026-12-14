@@ -1176,6 +1176,25 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 
 // resolvedPath is p with every symlink in its longest existing prefix resolved, and
 // the rest, which does not exist yet, kept as written.
+// timesChangedUnder reports whether an earlier part of the line changed the times
+// of anything at or under root (touch). A tool comparing size and time compares
+// against times that are not on disk now, and may overwrite a file whose content
+// nothing captured. A write captures the content first, so whatever comes next,
+// undo restores it; a change of mode is not in the comparison.
+func (st *state) timesChangedUnder(root string) bool {
+	r := resolvedPath(root)
+	under := func(p string) bool {
+		p = resolvedPath(p)
+		return p == r || strings.HasPrefix(p, r+"/")
+	}
+	for p := range st.virt.touched {
+		if under(p) {
+			return true
+		}
+	}
+	return false
+}
+
 // namesChangedIn reports whether an earlier part of the line created or moved in
 // an entry directly in dir, which a glob there would miss. A removal only makes
 // the glob match a name the command will not find, which lists more than happens
