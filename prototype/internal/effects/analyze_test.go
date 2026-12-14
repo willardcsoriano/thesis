@@ -385,7 +385,7 @@ func TestEscapedGlobIsLiteralNotExpanded(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(wd, `\alpha.xyz`), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, cmd := range []string{`find . -name \*.xyz -exec rm {} \;`, `find . -name \*.xyz -delete`} {
+	for _, cmd := range []string{`find . -name \*.xyz -exec rm {} \;`, `find . -name \*.xyz -delete`, `find . -name \?alpha.xyz -delete`} {
 		a := analyze(t, wd, cmd, true)
 		found := false
 		for _, e := range a.Effects {

@@ -74,8 +74,8 @@ apt	x11-utils	xprop	no	build: tools/session-box reads the window list, WM_CLASS,
 apt	xvfb	xvfb-run	no	build: the headless X display tools/desktop-load/test.sh runs the real browser and editor on
 apt	gcc	gcc	no	build: cgo for go test -race (prototype/setup.md)
 apt	libc6-dev	/usr/include/stdlib.h	no	build: the C headers cgo compiles against; with gcc on PATH and these missing, go build and go vet fail (stdlib.h: No such file or directory)
-toolchain	go	go	no	build: Go 1.25.0, the version prototype/go.mod requires (hoarded as a tarball)
-gomod	mvdan.cc/sh/v3	-	no	build: shell parser and expander compiled into synapse (v3.13.1; v3.14 needs Go 1.26)
+toolchain	go	go	no	build: the Go version prototype/go.mod's go line names (hoarded as a tarball)
+gomod	mvdan.cc/sh/v3	-	no	build: shell parser and expander compiled into synapse
 gomod	charm.land/bubbletea/v2	-	no	build: the TUI's event loop, compiled into synapse
 gomod	charm.land/bubbles/v2	-	no	build: the TUI's text input and spinner, compiled into synapse
 gomod	charm.land/lipgloss/v2	-	no	build: the TUI's styling, compiled into synapse

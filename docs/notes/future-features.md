@@ -163,7 +163,7 @@ Conversation history survives reboots. Each login session becomes a named thread
 
 SynapseOS accessed remotely over SSH — the TUI session runs on a server, the user connects from any terminal. Architecturally already supported (TUI + CLI-only = no display server dependency). The 2 vCPU / 4 GB RAM minimum maps directly to a Hetzner CX21 (~€5.83/mo) or equivalent.
 
-**Deferred because:** the thesis user study requires participants at a physical machine in a lab. Remote deployment is a product use case, not an evaluation condition. Worth one sentence in the thesis as a deployability claim.
+**Deferred because:** the thesis user study shows each participant a desktop, not a terminal over SSH. Under D55 its machines are rented and reached by remote desktop, but that is how the study is delivered, not an evaluation of remote deployment, which remains a product use case. Worth one sentence in the thesis as a deployability claim.
 
 ## Network access for the model
 

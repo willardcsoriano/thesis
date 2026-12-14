@@ -60,6 +60,7 @@ This file records architectural and research design decisions that have been mad
   - [D52 — Layer 7 accepts both fair readings of an ambiguous plain request; the harness aids each weakness it measured](#d52--layer-7-accepts-both-fair-readings-of-an-ambiguous-plain-request-the-harness-aids-each-weakness-it-measured)
   - [D53 — The model comparison runs on rented CPU servers only, on one server family](#d53--the-model-comparison-runs-on-rented-cpu-servers-only-on-one-server-family)
   - [D54 — The chat opens apps, files, folders and web addresses on request, detached, with no confirmation](#d54--the-chat-opens-apps-files-folders-and-web-addresses-on-request-detached-with-no-confirmation)
+  - [D55 — The user study runs every condition on rented cloud machines, shown on one display](#d55--the-user-study-runs-every-condition-on-rented-cloud-machines-shown-on-one-display)
 
 ## Decisions
 
@@ -161,7 +162,7 @@ SynapseOS executes only shell-expressible operations. The system's capability bo
 
 ### D9 — Study baseline: expert baseline design (participant's primary OS)
 
-**Status:** In SA3.1 Section 3.2
+**Status:** In SA3.1 Section 3.2. **Revised 2026-12-14 by D55:** the expert baseline stands, but the machines below do not. Every condition now runs on a rented cloud machine, shown on one display. The rejection of virtualization below assumed SynapseOS ran on bare hardware while only the baselines were virtualized. D55 says why that reasoning now only partly applies.
 
 Condition B is each participant's primary OS — Windows 11, macOS, or Linux with GNOME — on a dedicated baseline machine in the lab. Study uses three physical machines: one SynapseOS (Debian 13), one macOS, and one Windows 11 / Linux (GNOME) dual-boot machine — Windows and Linux share a machine (booted to separate partitions) rather than requiring a fourth, since mainstream x86-64 hardware runs Linux natively well. macOS remains a dedicated Apple-Silicon machine. The facilitator boots the dual-boot machine to the OS matching the participant's assignment before the session begins — no runtime switching. Each participant uses whichever baseline machine (or boot target) matches their daily driver.
 
@@ -467,7 +468,7 @@ After a command executes, the model turns its output into a sentence that answer
 
 `answerConversational` now handles greetings, capability questions, and thanks locally and deterministically. Matching is exact on normalised input rather than by prefix, because the dangerous direction is swallowing work that opened politely: "hi" is a greeting, "hi, delete the logs" is a task.
 
-**Still out of scope, and now measured rather than asserted:** open-ended conversation ("are you human?", "tell me a joke") still falls through. It now reaches a message that does not claim to know why it failed, which is an improvement, but it is not conversation. Whether to support it is open — `open-problems.md` row 18 — and it interacts with the tool-calling protocol in row 17, where a model that has nothing to call simply replies in prose and the question resolves itself.
+**Still out of scope, and now measured rather than asserted:** open-ended conversation ("are you human?", "tell me a joke") still falls through. It now reaches a message that does not claim to know why it failed, which is an improvement, but it is not conversation. Whether to support it is open — #203 — and it interacts with the tool-calling protocol in row 17, where a model that has nothing to call simply replies in prose and the question resolves itself.
 
 ---
 
@@ -544,12 +545,12 @@ Single named commands with explicit targets stay with the list, which handled th
 **Rejected.**
 
 - *Keeping the broad claim.* The pilot did not support it, and a claim the evidence does not support is the failure D29's own revision note describes.
-- *A language model as the analyser.* It is probabilistic and cannot give the one-sided soundness the design rests on: a wrong "safe" answer loses data. The project's own logs show this model stating confident falsehoods (`open-problems.md` rows 15 and 20).
+- *A language model as the analyser.* It is probabilistic and cannot give the one-sided soundness the design rests on: a wrong "safe" answer loses data. The project's own logs show this model stating confident falsehoods (#202 and #204).
 - *Hardening the list only.* It cannot resolve run-time targets, so it cannot capture them, and the pilot's largest gap was exactly the deletions the list asks about and then protects nothing for. It also remains the baseline and the fallback, which is where it belongs.
 
 **A required limit, stated wherever the algorithm is described.** The analyser's rule table is itself a list: a per-command table of effects and flags. The claim is what is built on top of it — composition, resolution, and the capture plan — and that unknown commands fail closed where a list fails open. It is not a claim to have eliminated enumeration.
 
-**Still open, in `open-problems.md`.** The default gate policy (ask on every capturable command, or capture silently and ask only when unrecoverable), the ground-truth definition for the corpus, the second annotator, and whether resolution runs when no read-only sandbox is available.
+**Left open at the time; D35 takes up the gate policy and the ground truth.** The default gate policy (ask on every capturable command, or capture silently and ask only when unrecoverable), the ground-truth definition for the corpus, the second annotator, and whether resolution runs when no read-only sandbox is available.
 
 ### D35 — The gate is default-on and strict; package and service state is modelled; ground truth is automated; dependencies are hoarded
 
@@ -634,19 +635,19 @@ The task loop used to narrate everything as text on one `io.Writer`. A writer th
 
 **Status:** Decided 2026-09-27, prompted by the question of whether fixes made for the 3B model would carry over to a larger one (e.g. qwen2.5-coder:7b).
 
-**The problem.** Most bugs found live in this project so far were one model's specific habits, patched one at a time: a stray `$ ` copied from an example (row 39's sibling, fixed same day), the DONE/UNSUPPORTED sentinel being restated after streaming, a working-directory prompt addition that dropped the technical tier from 100% to 58.3% (retrospective, 2026-09-08) because it was tuned around this model's reading of the prompt. None of that generalizes: a bigger or different model has different habits, and a prompt worded around one model's mistakes can make another model worse. "Perfect the 3B model" and "the fixes carry over to the 7B model" are not the same claim, and conflating them was the risk this decision heads off.
+**The problem.** Most bugs found live in this project so far were one model's specific habits, patched one at a time: a stray `$ ` copied from an example (a sibling of #202, fixed same day), the DONE/UNSUPPORTED sentinel being restated after streaming, a working-directory prompt addition that dropped the technical tier from 100% to 58.3% (retrospective, 2026-09-08) because it was tuned around this model's reading of the prompt. None of that generalizes: a bigger or different model has different habits, and a prompt worded around one model's mistakes can make another model worse. "Perfect the 3B model" and "the fixes carry over to the 7B model" are not the same claim, and conflating them was the risk this decision heads off.
 
 **What does carry over regardless of model, and is unaffected by this decision:** the reversibility analysis and the confirmation gate (they judge the command, not who wrote it), undo, the typed events, and the TUI. These are model-independent by construction already.
 
 **What this decision changes, in order of leverage:**
 
 1. **Constrain what the model can produce, in code, rather than steer it with prose.** The propose step now asks Ollama for a JSON-schema-constrained reply (`internal/ollama`'s new `format` parameter, `cmd/synapse`'s `stepFormat`) instead of free text parsed by a growing pile of string rules. Verified against the Ollama 0.34 API docs (format applies to `/api/generate`, not just `/api/chat`) and live against `qwen2.5-coder:3b`: a real request now comes back `{"action":"run","command":"ls /tmp"}`. This is what removes the whole *class* the `$`-prefix and fence bugs belonged to, rather than adding one more rule per instance as it turns up. A reply that is not valid JSON in this shape (an older model, a server that ignores `format`) falls back to the previous free-text parse — the same compatibility path that let every existing scripted test keep passing unmodified.
-2. **Verify the output in code**, not just its shape: whether the command parses, and — not yet built — whether an answer only states what the executed commands actually showed (open-problems row 39, the "5.9Gi of RAM" figure reported as disk space). A stronger model should get caught by this less often; a weaker one, more often; the check itself does not change.
+2. **Verify the output in code**, not just its shape: whether the command parses, and — not yet built — whether an answer only states what the executed commands actually showed (#202, the "5.9Gi of RAM" figure reported as disk space). A stronger model should get caught by this less often; a weaker one, more often; the check itself does not change.
 3. **Measure, don't assume.** Any model change gets run through the same tiered live-model suite (`layer7_test.go`) before its result is trusted. This already existed; what changes is treating it as mandatory before a "bigger model, better result" claim, rather than optional.
 
 **What was rejected.** Hand-tuning the prompt further for each new model-specific failure as it appears — the pattern this decision replaces — and pursuing a "confirmation-gate policy that learns from the user" or similar per-model tuning, both logged as candidates in `candidate-algorithms.md` and left there deliberately: they add per-model state instead of removing the need for it.
 
-**What is still open.** Answer text itself is still free-form generation, unconstrained and unverified against what actually ran (row 39). Extending schema-constrained output to the answer step, or to the effect-grounded-answering candidate, is not done.
+**What is still open.** Answer text itself is still free-form generation, unconstrained and unverified against what actually ran (#202). Extending schema-constrained output to the answer step, or to the effect-grounded-answering candidate, is not done.
 
 ---
 
@@ -944,3 +945,64 @@ The open ends the task at once with the outcome `opened` (exit 0), without a sec
 - *The wallpaper-layer chat.* Still post-thesis (`notes/future-features.md`). The chat stays an ordinary window the user can Alt+Tab to, which #180 sets up.
 
 **Enforced by:** the tests in `internal/launch` and `cmd/synapse/open_test.go`, which start stub launchers and check the real result: what argv they received, that nothing from a hostile target ran, and that the started process outlives the loop. `docs/cli.md` states the new event, outcomes and exit code, with `cli_contract_test.go` keeping the help identical. The launchers are adopted; the entry reader and the name matcher are built, and `algorithms.md` Entry 2 is their design record.
+
+### D55 — The user study runs every condition on rented cloud machines, shown on one display
+
+**Status:** Decided 2026-12-14 by the owner. It revises D9's machines; the expert baseline design itself is unchanged. The adviser has not yet approved it, and the paper changes only after he does. The paper changes owed: every Chapter 3 passage on the laboratory, the machines, screen capture and the reset between participants (Table 3.1 and its paragraph, and the passages that say the study takes place in a laboratory with dedicated machines, that screen capture records both machines, and that each machine is restored to a clean image); Section 3.7, which must state the limitations below; Chapter 3's data-security text, the information sheet (Appendix E) and the consent form, which still say data stays on university infrastructure. A one-day trial (`scope.md`, "Infrastructure — Hardware") settles the open points below before the ethics application.
+
+**Context.** D9 needs three physical machines: one for SynapseOS, a Windows 11 / Linux dual-boot machine, and a Mac. The team has none of them and no budget to buy them. The only machine available is the researcher's 2015 MacBook Air (`stack.md`), which runs Debian 13 and has no macOS left on its disk. The full 40-participant study is still the goal (D36 left it time-permitting; the owner chose to attempt it, and pays for the rentals).
+
+**Decision.** Each condition runs as a real install of its OS on a rented machine. The MacBook Air shows it through a remote desktop client (Remmina; RDP for Windows, and for the rest whichever of RDP or VNC the trial finds better), with an external mouse. Each participant uses the same keyboard and mouse in both of their conditions: an external PC keyboard, or for macOS-primary participants the MacBook Air's own keyboard. The laptop itself runs nothing of the study except the display, the screen recording, the connections to the rented machines and the copies of their logs.
+
+- **SynapseOS:** a Hetzner Cloud server sized to a tier of Table 3.2, with Ollama, the XFCE session and a remote desktop server. Hetzner has a Singapore location (`sin`), which is closest to the Philippines; its prices there are higher than in Europe, and whether the `cpx` types of D53's tiers are sold there is for the trial to check.
+- **Linux baseline:** Ubuntu 24.04 LTS with GNOME, D9's GNOME baseline as Table 3.1 names it, on its own Hetzner server. Keeping Ubuntu keeps the dock and theme a daily Ubuntu user knows; a separate server keeps Ollama's load off the baseline.
+- **Windows:** a Windows 11 virtual machine on Azure, under Azure for Students: $100 of credit for a year, signed up with the school email and no credit card. Microsoft's Azure for Education FAQ (checked 2026-12-14) says students can run Windows 10 and 11 virtual machines without a separate Windows Enterprise license. Hetzner was checked first and does not fit: its Windows licenses are sold only with dedicated servers, from €27.90 a month (excl. VAT) plus the server (checked 2026-12-14).
+- **macOS:** a rented Apple Mac mini running the current macOS. Hetzner's Mac minis could not be ordered when checked on 2026-12-14 (its docs say the line is no longer offered). As of that date, Scaleway lists an M1 at €0.11 an hour excl. VAT, in Paris. Apple's license requires a lease of at least 24 hours, so macOS-primary participants are booked together, on one or two days. They type on the MacBook Air's own keyboard, which has the Mac layout they know, in both of their conditions.
+- **Study servers are not `rent.sh` jobs.** `tools/rent/rent.sh` runs one job and deletes the server, and `tools/rent/sweep.sh` deletes labelled servers after `RENT_MAX_HOURS` (default 4), which would remove a study server mid-day. The study's servers need their own provisioning, with a desktop and a remote desktop server, kept outside the sweeper's label.
+
+**Lag, and why this still answers D9's objection.** D9 rejected virtualizing the baselines because SynapseOS would run on bare hardware while only the baselines paid a virtualization cost. Here every condition, SynapseOS included, runs remotely, so that one-sided cost is gone. It is replaced by a smaller asymmetry that is not zero, and that has a direction:
+
+- The machines still differ: shared-vCPU Hetzner servers, an Azure virtual machine, and a bare-metal Mac with a real GPU. The Linux and Windows desktops render without a GPU.
+- The hardware difference also runs the other way: the Mac is bare metal with a GPU, while SynapseOS runs on shared vCPUs, which favours the macOS baseline. It is D9's original confound reversed, and it partly offsets the lag bias for macOS-primary participants.
+- Network distance differs by provider: Singapore for Hetzner and, if the subscription allows it, Azure; Paris for the Mac.
+- Lag hurts dense pointer work (the baselines' clicks and drags) more than typing a request and waiting for the model (SynapseOS). Unequal lag would therefore favour SynapseOS.
+
+Matching the lag removes only its unequal part. By the same reasoning, equal lag still favours SynapseOS, and more so the longer it is. The bias is therefore largest for macOS-primary participants, whose conditions both run in Europe. The handling:
+
+- Each participant's two conditions run at a matched distance: a macOS-primary participant's SynapseOS server runs in Hetzner's European locations (Germany or Finland), the nearest it has to the Paris Mac, and everyone else's in Singapore. If Azure cannot deploy in a nearby region, a Windows participant's conditions are matched to wherever it can.
+- What is measured is the delay a participant feels: the time from a click to the screen updating, in each condition, in every session, not only the network's round-trip time.
+- If a residual gap remains and SynapseOS is the faster side, its server gets added delay (`tc netem` on its outbound interface, so the delay covers the screen updates the participant sees). If the baseline is the faster side, no delay is added, since delaying the baseline would make the bias worse, and the gap is reported.
+- The analysis reports results by participant group, so the macOS-primary group's comparison can be read separately.
+- The paper states, as a limitation, both the remaining hardware difference and the lag bias that matching cannot remove.
+
+**Participant data.** Some of it is processed and stored abroad: every screen frame and keystroke passes through the rented machines, and SynapseOS's session log (participant ID, task ID, the typed requests, the commands and their output, D20 fallback events) is written on its server. The handling:
+
+- Only pseudonymous participant IDs will be on any server, and no personal accounts or files.
+- Session logs will be copied to the laptop at the end of each session day, and the servers then deleted.
+- Screen recordings, and the audio of the closing interview, will be made on the laptop only.
+- On the Mac, each participant's user account and files will be deleted after their session, and the machine is returned to the provider at the end of the lease.
+- Remote desktop connections will run through SSH tunnels (`ssh -L`) where the protocol is not already encrypted, so no VNC or RDP port is opened to the internet.
+- The laptop's disk will be encrypted before any study data is on it. Not yet checked.
+- Still owed, not yet done: the information sheet and consent form must name Hetzner (Germany, Finland or Singapore), Scaleway (France) and Microsoft (the Azure region) as processors, a cross-border transfer under the Philippine Data Privacy Act (RA 10173), and stop saying data stays on university infrastructure.
+
+**Each session starts clean.** The tasks delete and move files, so every machine is reset between participants: a snapshot restore on Hetzner and Azure, and on the Mac a fresh standard user account per participant, since reinstalling macOS takes too long. The trial times each reset.
+
+**If the internet drops** during a session, the session stops and is rescheduled. A participant who cannot finish both conditions is reported and left out of the paired analysis.
+
+**What it costs.**
+- **Money:** hourly Hetzner servers (Singapore pricing), the Azure credit (watched, since running out mid-study would stop the Windows condition), and the 24-hour Mac minimum per booking day. To be priced before the trial.
+- **Accounts:** the owner holds them. Scaleway needs a payment card and may ask for identity verification.
+- **Fidelity:** from a Debian laptop the Mac is reached over VNC, which is slower than a Mac-to-Mac connection. Command and Control shortcuts can be remapped by the client. The laptop's 2 cores run the client and the screen recorder together. The trial checks all three.
+
+**Rejected.**
+- **Triple-booting the MacBook Air** (macOS 12, Windows 10 through Boot Camp, Debian). It means wiping the laptop. Monterey is the newest macOS this model supports, and Windows 11 does not support its 5th-generation Intel processor, so both baselines would be versions participants no longer use. SynapseOS's speed on its 2 cores was never measured.
+- **Virtual machines on the laptop.** 2 cores and 8 GB cannot run a second OS and a language model at once.
+- **A browser-based emulator** (an x86 emulator running inside a web page). Far too slow for SynapseOS's model.
+- **Each participant's own laptop as the baseline.** The tasks delete and move files, and recording a personal machine captures personal data. Both would make the ethics review much harder.
+- **Hetzner for every condition.** It rents no Macs, and Windows on it means a monthly dedicated server and license.
+- **A SynapseOS-only study** on one rented server, dropping the comparison with the participant's own OS. It stays the fallback if the trial fails.
+
+**What would change it.**
+- The trial: lag that cannot be matched, a reset that takes too long, shortcuts that cannot be fixed, or an Azure for Students subscription that cannot deploy Windows 11 in a usable region. Then fall back to the SynapseOS-only study.
+- The adviser or the ethics board rejecting the change.
+- Access to physical machines. Then D9's machines return.
