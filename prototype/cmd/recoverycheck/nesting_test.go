@@ -85,6 +85,10 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 		"touch dir_a/new.txt && echo dir_a/* | xargs cp -t dir_c",
 		"touch dir_b/new.txt && cp $(ls -d dir_b/*) dir_c",
 		"touch dir_a/new.txt && ls dir_a | xargs -I{} cp dir_a/{} dir_c",
+		// The same glob held in a variable (review of 7761836, item 3): the
+		// expansion is globbed. On main's analyzer each left dir_c/new.txt behind.
+		"p='dir_a/*'; touch dir_a/new.txt && cp $(echo $p) dir_c",
+		"p='dir_a/*'; touch dir_a/new.txt && echo $p | xargs cp -t dir_c",
 		// The same tree through a link.
 		"touch L/new.txt && cp -r dir_a dir_c",
 		"touch dir_a/new.txt && rsync -a L/ dir_c/",
