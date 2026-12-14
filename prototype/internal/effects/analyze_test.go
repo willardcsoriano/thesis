@@ -2,6 +2,7 @@ package effects
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -652,6 +653,37 @@ func TestRsyncListFiles(t *testing.T) {
 	}
 }
 
+// A glob through a directory that can be traversed but not listed matches nothing,
+// which would leave the pattern as a literal name the analysis then misreads. It
+// asks instead (review of 5361bc0, item 3); a literal path through it still runs.
+func TestGlobThroughAnUnlistableDirectoryAsks(t *testing.T) {
+	wd := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(wd, "locked", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wd, "locked", "sub", "item.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(wd, "out"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(wd, "locked"), 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(wd, "locked"), 0o755) })
+	if _, err := os.ReadDir(filepath.Join(wd, "locked")); err == nil {
+		t.Skip("a directory without read permission can still be listed here (running as root?)")
+	}
+	a := analyze(t, wd, "cp locked/sub/* out", true)
+	if v := a.Verdict(); v.Class != Unrecoverable || !strings.Contains(fmt.Sprint(a.Issues), "cannot read") {
+		t.Errorf("glob through an unlistable directory: %s %v %+v", v.Class, rel(wd, a), a.Issues)
+	}
+	a = analyze(t, wd, "cp locked/sub/item.txt out", true)
+	if v := a.Verdict(); v.Class != Recoverable || !reflect.DeepEqual(rel(wd, a), []string{"create out/item.txt"}) {
+		t.Errorf("a literal path through it: %s %v %+v", v.Class, rel(wd, a), a.Issues)
+	}
+}
+
 // rsync's dry run is judged by its exit status, which a wrapper prints after its
 // output: a dry run that failed, or whose status never arrived, lists only what it
 // got to and is unresolved, never read as "transfers nothing" (review of 5361bc0).
@@ -675,5 +707,25 @@ func TestRsyncDryRunStatus(t *testing.T) {
 		if v := a.Analyze(context.Background(), "rsync -a a/ b/").Verdict(); v.Class != tc.want {
 			t.Errorf("dry run output %q: %s, want %s", tc.out, v.Class, tc.want)
 		}
+	}
+}
+
+// A glob under a directory whose ancestor the line moved into place asks: the disk
+// has nothing there yet (review of 5361bc0, item 2). The shell library lists every
+// literal directory on the glob's path, so the moved directory itself is listed.
+func TestGlobUnderAMovedAncestorAsks(t *testing.T) {
+	wd := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(wd, "dir_a", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wd, "dir_a", "sub", "item.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(wd, "out"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a := analyze(t, wd, "mv dir_a dir_x && cp dir_x/sub/* out", true)
+	if v := a.Verdict(); v.Class != Unrecoverable {
+		t.Errorf("glob under a moved directory: %s %v %+v", v.Class, rel(wd, a), a.Issues)
 	}
 }
