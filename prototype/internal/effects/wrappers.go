@@ -655,7 +655,7 @@ func (st *state) resolveProducer(c *call, who, whose string) (out []byte, produc
 	if c.sc.wd == unknownWD {
 		return nil, producer, errUnknownWD.Error()
 	}
-	if nondeterministic.MatchString(producer) || st.readsWhatTheLineWrites(producer) {
+	if nondeterministic.MatchString(producer) || st.readsWhatTheLineWrites(producer) || st.listsChangedNames(producer) {
 		return nil, producer, "the command feeding " + who + " gives different output when the line runs than it does now"
 	}
 	out, err := st.a.Run(st.ctx, c.sc.wd, []string{"bash", "-c", varPrefix(c.sc) + producer})

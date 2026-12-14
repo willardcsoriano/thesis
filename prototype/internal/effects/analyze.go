@@ -918,6 +918,53 @@ func (st *state) expand(words []*syntax.Word, sc *scope) ([]string, error) {
 // not name (defect 13), so DefaultRunner refuses any resolver that opens a socket.
 var nondeterministic = regexp.MustCompile(`/dev/u?random|\$RANDOM|\$\$|\bshuf\b|\bmktemp\b|\buuidgen\b|\bdate\b|\bopenssl\s+rand\b|\$SRANDOM|\bpgrep\b|\bps\b|\bpidof\b`)
 
+// listsChangedNames reports whether text, shell run to resolve a substitution or the
+// input of a pipeline, may list a directory after an earlier part of the line
+// created, moved or removed a name. The text runs against the disk as it is before
+// the line, so a listing in it (a glob, ls, find) would miss or invent names. Which
+// directory it lists cannot be read reliably ($D, a cd), so any unquoted glob, and
+// any command outside a few that never list a directory, counts.
+func (st *state) listsChangedNames(text string) bool {
+	if len(st.virt.created) == 0 && len(st.virt.removed) == 0 {
+		return false
+	}
+	f, err := syntax.NewParser().Parse(strings.NewReader(text), "")
+	if err != nil {
+		return true
+	}
+	lists := false
+	syntax.Walk(f, func(n syntax.Node) bool {
+		switch n := n.(type) {
+		case *syntax.CallExpr:
+			if len(n.Args) > 0 && !listsNoDirectory[n.Args[0].Lit()] {
+				lists = true
+			}
+		case *syntax.Word:
+			for _, p := range n.Parts {
+				switch p := p.(type) {
+				case *syntax.Lit:
+					if strings.ContainsAny(p.Value, "*?[") {
+						lists = true
+					}
+				case *syntax.ExtGlob:
+					lists = true
+				}
+			}
+		}
+		return !lists
+	})
+	return lists
+}
+
+// listsNoDirectory holds commands that read only their arguments and the files
+// named in them, never a directory's names. A file the line writes is caught by
+// readsWhatTheLineWrites.
+var listsNoDirectory = map[string]bool{
+	"basename": true, "dirname": true, "echo": true, "printf": true, "expr": true,
+	"seq": true, "tr": true, "cut": true, "head": true, "tail": true, "sort": true,
+	"uniq": true, "wc": true, "cat": true,
+}
+
 // readsWhatTheLineWrites reports whether text mentions a file an earlier part of the
 // same line writes or creates: what it would read now is not what it will read then.
 func (st *state) readsWhatTheLineWrites(text string) bool {
@@ -963,7 +1010,7 @@ func (st *state) runSubst(w io.Writer, cs *syntax.CmdSubst, sc *scope) error {
 	if hasPrivilege(body.String()) {
 		return errNotResolved
 	}
-	if nondeterministic.MatchString(body.String()) || st.readsWhatTheLineWrites(body.String()) {
+	if nondeterministic.MatchString(body.String()) || st.readsWhatTheLineWrites(body.String()) || st.listsChangedNames(body.String()) {
 		return errNotResolved
 	}
 	out, err := st.a.Run(st.ctx, sc.wd, []string{"bash", "-c", varPrefix(sc) + body.String()})
