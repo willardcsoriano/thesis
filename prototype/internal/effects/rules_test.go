@@ -340,15 +340,21 @@ func TestPlanForAPlainMoveCapturesNothing(t *testing.T) {
 	}
 }
 
+// In bash a backslash-escaped * ? or [ is literal. Each case has both the literal name
+// and a file the unescaped pattern would match, so expanding the escape against the
+// directory shows as a wrong target.
 func TestEscapedGlobMatchesOnlyTheLiteralName(t *testing.T) {
 	wd := fixture(t)
-	for _, n := range []string{"*.txt", "*x.txt"} {
+	for _, n := range []string{"*.txt", "*x.txt", "?.txt", "[ab].txt", "x*y?z[1]", "xAyBz1"} {
 		if err := os.WriteFile(filepath.Join(wd, n), []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	runRuleCasesIn(t, wd, []ruleCase{
 		{`rm \*.txt`, false, RecoverableWithCapture, []string{"remove *.txt"}, []string{"remove *x.txt", "remove a.txt"}},
+		{`rm \?.txt`, false, RecoverableWithCapture, []string{"remove ?.txt"}, []string{"remove a.txt", "remove b.txt"}},
+		{`rm \[ab].txt`, false, RecoverableWithCapture, []string{"remove [ab].txt"}, []string{"remove a.txt", "remove b.txt"}},
+		{`rm x\*y\?z\[1]`, false, RecoverableWithCapture, []string{"remove x*y?z[1]"}, []string{"remove xAyBz1"}},
 	})
 }
 
