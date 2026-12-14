@@ -163,6 +163,14 @@ func runAdHoc(ctx context.Context, client *ollama.Client, model, task string, as
 	finish(outcome, code)
 }
 
+// terminalReader is a reader that says whether a person types into it. Only
+// *os.File is checked for real; a test that plays the person at the keyboard
+// declares it this way rather than having every unknown reader count as one.
+type terminalReader interface {
+	io.Reader
+	IsTerminal() bool
+}
+
 // runREPL is M4's persistent CLI loop: instead of one process per task
 // (runAdHoc), it reads one line of task input at a time from in and runs
 // each through the same runLoop, in the same long-running process, until
@@ -229,9 +237,13 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 	// the next task, not an answer: reading it as one silently dropped that
 	// task (findings atk1-04, atk4-12). Such a session declines and says so;
 	// approving in a script is what `synapse run` with a piped y is for.
-	interactive := true
-	if f, ok := in.(*os.File); ok {
-		interactive = isTerminal(f)
+	// Only a terminal is someone to ask; any other reader fails closed.
+	interactive := false
+	switch r := in.(type) {
+	case *os.File:
+		interactive = isTerminal(r)
+	case terminalReader:
+		interactive = r.IsTerminal()
 	}
 	confirmFn := func(ctx context.Context, prompt string) bool {
 		if !interactive {
