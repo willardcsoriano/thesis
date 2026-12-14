@@ -63,7 +63,7 @@ awk -F'\t' '$1=="apt" && $5 ~ /^runtime:/ {print $2}' distro/manifest.tsv | sort
 | Path | Contents |
 |---|---|
 | `hoard/debs/` | every apt-kind package in the manifest plus its dependency closure, minus what a Debian base already carries (Essential, or priority required or important) |
-| `hoard/gomod/` | the Go module cache for `prototype/` (mvdan.cc/sh v3.13.1 and the rest) |
+| `hoard/gomod/` | the Go module cache for `prototype/` (mvdan.cc/sh and the rest) |
 | `hoard/toolchain/` | the Go tarball matching `prototype/go.mod`, verified against the published checksum |
 | `hoard/pip/` | wheels for `tools/requirements.txt` (only with `--pip`) |
 | `hoard/models/` | Ollama manifests and blobs for the models in the manifest, copied from `~/.ollama` |
