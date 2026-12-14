@@ -713,7 +713,7 @@ with no value, and shred. RQ3 asked whether the plan computed from those effects
 restores the prior state. Undo restored 630 of the 631 commands executed in the recovery
 
 check, and in the differential test every compound line the analysis let run, 23,054 across
-six draws, was restored exactly once the undo defects that test found were fixed
+six draws, was restored exactly once the undo defect that test found was fixed
 
 (Section 4.1).
          RQ4 has a two-part answer. Against the pattern list, the analysis lets nothing run

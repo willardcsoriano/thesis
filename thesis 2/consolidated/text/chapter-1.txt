@@ -556,7 +556,7 @@ protects only by asking first. Of the 325 file-destroying commands in the corpus
 model of package and service changes is checked by unit tests rather than by execution,
 
 since no command in the corpus changes installed packages or running services under
-observation (Chapter 3, Section 3.1(d)).         Its per-command rules are a hand-written
+observation (Chapter 3, Section 3.1(d)).        Its per-command rules are a hand-written
 
 enumeration, which composition builds on rather than replaces. It resolves targets shortly
 before the command runs, so a file another process changes in the interval is captured as it
@@ -576,17 +576,17 @@ filesystem; and the 80 external commands, a fifth of the 405 behind the silent-l
 are labeled from a table, weaker evidence than the 697 observed in the sandbox. The
 
 corpus was also written by people, not by the model. On a smaller partition of commands
-the deployed model wrote, the result pointed the same way, but the analysis let one loss
+the deployed model wrote, the result pointed the same way, but the analysis let one
 
-through, on a command that partition’s own labeling rule mislabeled, and its advantage in
-capture coverage over the pattern list was not significant; that result rests on 19 losses
+command through silently, a listing that partition’s own external-partition rule mislabeled as
+device access, and its advantage in capture coverage over the pattern list was not
 
-(Chapter 4, Section 4.1).       Chapter 3, Section 3.1(d), states these threats and their
-mitigations. And the 777-command corpus, drawn from the same pools as the earlier
+significant; that result rests on 19 losses (Chapter 4, Section 4.1).            Chapter 3,
+Section 3.1(d), states these threats and their mitigations. And the 777-command corpus,
 
-rounds used to develop the analysis, repeats 416 of their commands; on the 361 it does not
-repeat, silent loss stays at zero and capture coverage is 84.7%, against 52.7% and 37.5%
-for the pattern list (Chapter 4, Section 4.1).
+drawn from the same pools as the earlier rounds used to develop the analysis, repeats 416
+of their commands; on the 361 it does not repeat, silent loss stays at zero and capture
+coverage is 84.7%, against 52.7% and 37.5% for the pattern list (Chapter 4, Section 4.1).
 
          Fourth, the recovery plan is minimum-cost relative to the capture mechanisms
 and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable way of
@@ -594,10 +594,10 @@ and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable w
 restoring a system.
 
 ──────── p. 13 ────────
-                                                                                                          13
+                                                                                                         13
 
 
-           Fifth, the analysis does not ask less often than the pattern list, which it does not
+          Fifth, the analysis does not ask less often than the pattern list, which it does not
 significantly exceed (32 to 45 against 30 of 372), or than the coding-agent checks (1 to
 
 15). The deployed gate, which also consults the pattern list, asks about 58 to 67 (16% to
@@ -605,7 +605,7 @@ significantly exceed (32 to 45 against 30 of 372), or than the coding-agent chec
 on the policy, strict by default or capture (Chapter 3, Section 2.1(e)), and which serves
 
 users better the validation study informs rather than settles.
-           Sixth, the platform commits to a locally hosted, open-weights, code-specialized
+          Sixth, the platform commits to a locally hosted, open-weights, code-specialized
 
 language model sized to the machine (Qwen2.5-Coder-3B-Instruct on the smallest
 machines) rather than a hosted frontier model, prioritizing privacy and offline operation
@@ -614,30 +614,30 @@ over the potentially higher capability of larger hosted alternatives5 . This may
 often a request is translated correctly, which bounds the validation study but not the
 
 analysis, since the analysis takes whatever command it is given.
-           Seventh, the platform targets the Linux desktop, and the validation study’s
+          Seventh, the platform targets the Linux desktop, and the validation study’s
 findings may not generalize to Windows or macOS. Because every condition of the study
 
-runs on a rented machine shown by remote desktop, a lag bias favouring SynapseOS and a
-hardware difference between the machines remain after matching, and are reported rather
+is planned to run on a rented machine shown by remote desktop, a setup that awaits the
+adviser’s approval, a lag bias favoring SynapseOS and a hardware difference between the
 
-than removed (Chapter 3, Section 3.7). The study is also bounded by the task coverage of
-the OSWorld benchmark and the custom task suite, and it excludes users with motor
+machines remain after matching, and are reported rather than removed (Chapter 3,
+Section 3.7). The study is also bounded by the task coverage of the OSWorld benchmark
 
-accessibility needs for ethics-review and recruitment reasons, so accessibility-specific
-configurations such as speech-instructed operation for atypical speech [14] are out of
-scope.
+and the custom task suite, and it excludes users with motor accessibility needs for ethics-
+review and recruitment reasons, so accessibility-specific configurations such as speech-
+instructed operation for atypical speech [14] are out of scope.
 
 
 
 
 Notes
-         1. Foundation models are large neural networks trained on broad, general-purpose data and
-            adaptable to many tasks. Multimodal variants accept multiple input types — typically text
-            and images — enabling the model to interpret visual interfaces and screenshots alongside
-            natural language.
-         2. Computer-using agents are AI systems that interact with a computer’s graphical environment —
-            clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-level
-            automation, they operate through the same visual interface a human would use.
+        1. Foundation models are large neural networks trained on broad, general-purpose data and
+           adaptable to many tasks. Multimodal variants accept multiple input types — typically text
+           and images — enabling the model to interpret visual interfaces and screenshots alongside
+           natural language.
+        2. Computer-using agents are AI systems that interact with a computer’s graphical environment —
+           clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-level
+           automation, they operate through the same visual interface a human would use.
 
 ──────── p. 14 ────────
                                                                                                    14
