@@ -1,6 +1,6 @@
 ## Overview
 
-This directory holds the ethics application for the validation study: what the Mapúa University – Makati review requires, and where each part of the package comes from. Nothing that involves participants, including recruitment and the pilot, starts before approval (`docs/open-problems.md` row 7). The paper's appendices are the source of every instrument; this directory assembles them into a package and adds what the paper does not contain. Page numbers are printed pages of the current build (`thesis 2/consolidated/text/`).
+This directory holds the ethics application for the validation study: what the Mapúa University – Makati review requires, and where each part of the package comes from. Nothing that involves participants, including recruitment and the pilot, starts before approval (#145). The paper's appendices are the source of every instrument; this directory assembles them into a package and adds what the paper does not contain. Page numbers are printed pages of the current build (`thesis 2/consolidated/text/`).
 
 ## Table of Contents
 

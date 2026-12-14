@@ -27,8 +27,8 @@ Mapúa University – Makati
 │   └── archive/final-2026-11-28/    # the proposal as Thesis 1 finished it (tag thesis1-final)
 ├── thesis 2/                        # the current course — Thesis 2, taken in the same term as Thesis 3
 │   ├── consolidated/
-│   │   ├── SynapseOS_Proposal_Chapters_1_to_3.html  # the sole living document for the paper — edit this
-│   │   └── SynapseOS_Proposal_Chapters_1_to_3.pdf   # exported from the HTML above, never hand-edited
+│   │   ├── SynapseOS_Paper.html     # the sole living document for the paper — edit this
+│   │   └── SynapseOS_Paper.pdf      # exported from the HTML above, never hand-edited
 │   └── module 1/references/         # the course's action-plan templates (AP1-AP3)
 ├── thesis 3/                        # the current course — Thesis 3, the final defense
 │   └── lesson 1/, lesson 2/         # the course's forms; filled-in samples sit in git-ignored references-private/
@@ -81,8 +81,8 @@ The proposal's `.pdf` is never hand-edited — it's generated from the paired `.
 
 ```bash
 SYNAPSE_CHROMIUM=/usr/bin/chromium tools/venv/bin/python tools/build_paper.py \
-  "thesis 2/consolidated/SynapseOS_Proposal_Chapters_1_to_3.html" \
-  "thesis 2/consolidated/SynapseOS_Proposal_Chapters_1_to_3.pdf"
+  "thesis 2/consolidated/SynapseOS_Paper.html" \
+  "thesis 2/consolidated/SynapseOS_Paper.pdf"
 ```
 
 Both arguments default to that same path, so `tools/build_paper.py` with no arguments rebuilds the live document in place. HTML files use A4 `@page` sizing, Times New Roman 12pt, 1-inch margins, and 1.5 line spacing — ready for thesis submission.

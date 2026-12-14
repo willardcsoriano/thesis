@@ -1,8 +1,8 @@
 // Command effexplain prints what the effect analysis makes of one command, on the
 // fixture the oracle would build for it. It exists to debug disagreements between
 // the analysis and the corpus labels: pass a corpus id and file, or a command.
-// -nocompose runs the composition-ablated configuration (docs/open-problems.md row
-// 38) instead, for side-by-side comparison against the default.
+// -nocompose runs the composition-ablated configuration instead, for
+// side-by-side comparison against the default.
 //
 //	effexplain -corpus pilot/corpus4.jsonl N351
 //	effexplain 'find . -name "*.o" -delete'
@@ -31,7 +31,7 @@ import (
 
 func main() {
 	corpus := flag.String("corpus", "", "corpus file to look an id up in")
-	nocompose := flag.Bool("nocompose", false, "disable composition (wrapper/find-exec/xargs/eval/shell/loop resolution), per docs/open-problems.md row 38")
+	nocompose := flag.Bool("nocompose", false, "disable composition (wrapper/find-exec/xargs/eval/shell/loop resolution), the composition ablation")
 	dir := flag.String("dir", "", "analyse against this existing directory instead of a generated fixture (read-only; nothing in it is changed)")
 	list := flag.Bool("list", false, "also print what today's pattern-list classifier would do with the command")
 	flag.Parse()
