@@ -24,7 +24,7 @@ A hands-on test suite for seeing, with your own eyes, what the recoverability al
 
 ## Before you start
 
-Open a **new terminal just for this**. It uses a throwaway home folder, so nothing here can touch your real files or your real undo history. That matters: `synapse undo` reverts the most recent recorded change *anywhere* (`docs/open-problems.md` row 42), and in your real home that could be something unrelated.
+Open a **new terminal just for this**. It uses a throwaway home folder, so nothing here can touch your real files or your real undo history. That matters: `synapse undo` reverts the most recent recorded change *anywhere*, warning only that it was done in another folder, and in your real home that could be something unrelated.
 
 ```sh
 cd ~/projects/thesis/prototype
@@ -193,7 +193,7 @@ Then `ls | grep copy`, `$S undo`, `ls | grep copy`. Reset, and repeat without `S
 
 Right after Story 9, without doing anything new, run `$S undo` again and **read the `Undoing:` line before answering**. It points at an earlier change, so answer `n`.
 
-**Why it matters:** undo reverts the latest recorded change anywhere. It's only safe if you read what it's about to do (row 42).
+**Why it matters:** undo reverts the latest recorded change anywhere. It's only safe if you read what it's about to do (#218).
 
 - [ ] Pass
 

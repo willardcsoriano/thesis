@@ -23,7 +23,7 @@ Add an entry as soon as a candidate occurs to you or comes up while building the
 
 ### 2026-09-26 — Composition/resolution ablation (measurement, not a new algorithm)
 
-Not a candidate itself, but the reason this file exists now: the adviser's question ("how much of the performance comes from the algorithm itself vs. the manually constructed knowledge tables?") is currently answered only in prose (`decisions.md` D34, `algorithms.md` "The rule table is a list"), not measured. Logged here as the trigger for keeping this list; see `open-problems.md` for the actual open item.
+Not a candidate itself, but the reason this file exists now: the adviser's question ("how much of the performance comes from the algorithm itself vs. the manually constructed knowledge tables?") is currently answered only in prose (`decisions.md` D34, `algorithms.md` "The rule table is a list"), not measured. Logged here as the trigger for keeping this list; the ablation has since been measured (`recoverability-analysis.md`, results on round 7).
 
 ### 2026-09-26 — Intent-parsing / NL-to-command translation itself
 

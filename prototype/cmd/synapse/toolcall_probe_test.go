@@ -8,12 +8,12 @@
 // sentinels are a hand-rolled tool-calling protocol encoded in free text, and
 // they are why "hello" fails: every output must be a command or a sentinel,
 // so a greeting is forced into the nearest sentinel and the user is told
-// their greeting was a visual task (open-problems.md row 4).
+// their greeting was a visual task (#199).
 //
 // Coding agents do not classify input as chat-or-task. Tool-calling IS the
 // fork: the model emits a tool call when it wants to act and prose when it
 // does not, from one prompt, with no router. Adopting that would close four
-// open problems at once (rows 1, 2, 4, 16 — see the analysis in session
+// open problems at once (#199, and rows 1, 2 and 16 of the retired register — see the analysis in session
 // notes). It would also be a significant rewrite of runLoop.
 //
 // So this measures the load-bearing assumption first, because the rewrite is
@@ -54,8 +54,8 @@ import (
 // cannot be typed-ops-only: testing-plan.md's task categories include process
 // control, package management, and text processing, none of which the typed
 // registry covers. Whether the model picks the typed op over bash when both
-// would serve is itself a finding — it is the F6 decision (open-problems.md
-// row 1) that has been open since Session 25.
+// would serve is itself a finding — it bore on the F6 decision, settled as
+// D33.
 var bashTool = ollama.Tool{
 	Type: "function",
 	Function: ollama.ToolFunction{
