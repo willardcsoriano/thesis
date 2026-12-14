@@ -68,6 +68,13 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 		"echo '- x.log' > r && rsync -a -f'merge r' logs/ dir_c/",
 		"echo '- x.log' > r && rsync -avf'merge r' logs/ dir_c/",
 		"echo '- x.log' > r && rsync -a -f._r logs/ dir_c/",
+		// A tree rsync compares with (item 1). On main's analyzer the first left
+		// newd/item.txt behind. Whatever the line does, rsync removes a destination
+		// file that matches its reference copy, and the dry run lists nothing: on
+		// main's analyzer the last lost dir_c/item.txt.
+		"rm dir_b/item.txt && rsync -a --compare-dest=$PWD/dir_b dir_a/ newd/",
+		"echo more >> dir_b/item.txt && rsync -a --link-dest=../dir_b dir_a/ newd/",
+		"rsync -a --compare-dest=$PWD/dir_b dir_a/ dir_c/",
 		// The same tree through a link.
 		"touch L/new.txt && cp -r dir_a dir_c",
 		"touch dir_a/new.txt && rsync -a L/ dir_c/",

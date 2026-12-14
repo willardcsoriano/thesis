@@ -448,6 +448,13 @@ func ruleRsync(st *state, c *call) {
 		st.unresolved(c, "rsync option that writes a file even in a dry run")
 		return
 	}
+	// With a reference tree rsync removes a destination file that matches its copy
+	// there, and the dry run itemizes nothing for it (rsync 3.5.0); it also reads a
+	// tree the analysis does not follow.
+	if hasPrefixAny(c.args, "--compare-dest", "--copy-dest", "--link-dest") {
+		st.unrec(c, "rsync with a reference tree (--compare-dest, --copy-dest, --link-dest) removes destination files its dry run does not list")
+		return
+	}
 	o := parseOpts(c.args, "ehfBT", "rsh", "exclude", "include", "filter", "files-from", "backup-dir", "log-file", "port",
 		"bwlimit", "partial-dir", "temp-dir", "link-dest", "compare-dest", "copy-dest", "timeout", "chmod", "chown", "exclude-from", "include-from")
 	ops := o.operands
