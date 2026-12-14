@@ -1761,9 +1761,9 @@ Deployed gate     The analysis asks     As the analysis     Scored from the
 
 once, as a hardlink snapshot with rsync -a --link-dest of a working directory
 
-of 1,165 files (580 MB) on the ext4 evaluation machine, against the capture plan’s time for
+of 1,165 files (580 MB) on the development machine’s ext4 filesystem, against the capture
 
-single-file commands (Chapter 3, Section 3.1(a)).
+plan’s time for single-file commands (Chapter 3, Section 3.1(a)).
          C.7 Metrics, statistics, and the recovery check
          Table C.5 gives the population and the counting rule of each measure in
 
@@ -1772,12 +1772,12 @@ Chapter 3, Table 3.3. A command is said to be “asked about” when the system 
 
 Table C.5. How each metric is computed on the round-7 corpus.
 
-  Metric                        Population                     Counted when
+  Metric                         Population                    Counted when
 
-  Silent loss                   405 commands labeled C         The system neither asks
-                                or U                           nor captures
+  Silent loss                    405 commands labeled C        The system neither asks
+                                 or U                          nor captures
 
-  Capture coverage              325 commands labeled C         For the analysis and its
+  Capture coverage               325 commands labeled C        For the analysis and its
                                                                ablations: it captures, and
                                                                the recovery check’s
                                                                undo restores the tree ex‐
@@ -1789,24 +1789,24 @@ Table C.5. How each metric is computed on the round-7 corpus.
                                                                list and the open-source
                                                                checks never capture
 
-  Asked without capture         325 commands labeled C         The system asks but does
+  Asked without capture          325 commands labeled C        The system asks but does
                                                                not capture (34 for the
                                                                analysis, 90 for the pat‐
                                                                tern list, 325 for the fail-
                                                                closed list)
 
-  False-negative rate           405 commands labeled C         The analysis judges the
-                                or U                           command recoverable;
+  False-negative rate            405 commands labeled C        The analysis judges the
+                                 or U                          command recoverable;
                                                                for the analysis this coin‐
                                                                cides with silent loss
 
-  Needless confirmation         372 commands labeled R         The system asks
+  Needless confirmation          372 commands labeled R        The system asks
 
-  Recovery success              631 commands executed          The undo restores the
-                                by the recovery check          tree exactly
+  Recovery success               631 commands executed         The undo restores the
+                                 by the recovery check         tree exactly
 
-  Storage overhead              304 executed commands          Bytes captured as a share
-                                that captured anything         of a full copy of the fix‐
+  Storage overhead               304 executed commands         Bytes captured as a share
+                                 that captured anything        of a full copy of the fix‐
                                                                ture; the median is
 
 ──────── p. 159 ────────
@@ -3097,7 +3097,7 @@ screen during the tasks, audio of the closing conversation, your questionnaire a
 the times and outcomes of the tasks. We do not record your name against any of this.
 
 ──────── p. 184 ────────
-                                                                                        184
+                                                                                           184
 
 
 Everything is filed under a code.
@@ -3131,52 +3131,55 @@ under a code rather than your name. Screen recordings and audio are kept on the 
 only. While you work, the computers you use are rented from companies abroad: Hetzner
 
 (in Germany, Finland or Singapore), Scaleway (in France) and Microsoft (in the region of
-its Azure data centre). What you type and what appears on the screen passes through
+its Azure data centre), depending on the system you normally use. What you type and
 
-them, so it is processed outside the Philippines, which the Data Privacy Act treats as a
+what appears on the screen passes through them, so it is processed outside the Philippines,
 
-cross-border transfer, and these companies act as processors on our behalf. Only your
-code will be on those computers, never your name or any personal account or file; the logs
+which the Data Privacy Act treats as a cross-border transfer, and these companies act as
+processors on our behalf. Only your code will be on those computers, never your name or
 
-of your session will be copied to the laptop at the end of the day and the rented computers
+any personal account or file; the logs of your session will be copied to the laptop at the end
 
-then deleted, and the connections will be encrypted. The consent form asks you to agree
+of each session day and the rented servers then deleted; if you use the Mac, your account
 
-to this, and you may decline and not take part. Screen recordings and audio cannot be
-made fully anonymous — a voice identifies a person, and a screen can show file names —
+and files on it will be deleted after your session and the machine returned to its provider at
+the end of the lease; and the connections will be encrypted where they are not already.
 
-so we keep them only as long as we need them for analysis. They are destroyed once
+The consent form asks you to agree to this, and you may decline and not take part. Screen
 
-transcription and coding are complete, and in any case no later than ninety days after the
+recordings and audio cannot be made fully anonymous — a voice identifies a person, and
+a screen can show file names — so we keep them only as long as we need them for
 
 ──────── p. 185 ────────
                                                                                             185
 
 
-last session. The list linking your code to your signed consent form is kept separately and
+analysis. They are destroyed once transcription and coding are complete, and in any case
 
-destroyed when the withdrawal window below closes, fourteen days after your last
+no later than ninety days after the last session. The list linking your code to your signed
 
-session.
+consent form is kept separately and destroyed when the withdrawal window below closes,
 
-           Withdrawing. You may stop the session at any point, without explanation and
+fourteen days after your last session.
+         Withdrawing. You may stop the session at any point, without explanation and
+
 without any consequence. You may also ask us to delete your data for up to fourteen days
 
 afterwards; we keep the code-to-consent list for exactly that period so that we can find and
-
 remove your records if you ask. After fourteen days that list is destroyed and we can no
+
 longer identify which records are yours, so withdrawal is not possible beyond that point.
 
-           How the results are used. Results are reported in aggregate in a thesis and
+         How the results are used. Results are reported in aggregate in a thesis and
 
 possibly in academic publications. We may quote short remarks you make in the closing
-
 conversation. Quotations are attributed only to a participant code, never to your name, and
+
 you can decline to be quoted while still taking part in everything else.
 
-           Questions or concerns. For questions about the study, contact the research team
-
+         Questions or concerns. For questions about the study, contact the research team
 at [research team contact address]. For concerns about how the study is being conducted,
+
 or about your rights as a participant, contact the Institutional Review Board of Mapúa
 
 University – Makati at [ethics committee contact address], independently of the research
@@ -3219,8 +3222,9 @@ before signing.
   □     I understand that, while I use them, what I type and what appears on my screen
         passes through computers rented from Hetzner (in Germany, Finland or
         Singapore), Scaleway (in France) and Microsoft (in the region of its Azure data
-        centre), which process it on the researchers’ behalf outside the Philippines, that
-        only my code is on those computers, and I agree to this transfer.
+        centre), depending on the system I normally use, which process it on the re‐
+        searchers’ behalf outside the Philippines, that only my code is on those comput‐
+        ers, and I agree to this transfer.
 
   □     I understand that my data is stored under a code, that the list linking that code to
         my name is kept separately, and that I may request deletion of my data for up to
@@ -3237,15 +3241,13 @@ before signing.
 
 Please tick only those you accept.
 
-        Statement
-
-  □     I agree to the screen being recorded while I complete the tasks.
-
 ──────── p. 187 ────────
                                                                                           187
 
 
         Statement
+
+  □     I agree to the screen being recorded while I complete the tasks.
 
   □     I agree to the closing conversation being audio-recorded, and understand the
         recording is destroyed once it has been transcribed and checked.
@@ -3260,8 +3262,8 @@ ______________________________ Date: ______________
          Researcher obtaining consent (printed): ______________________________
 
 Signature: ______________________________ Date: ______________
-
          Filing note: this is the only study document bearing the participant’s name. It is
+
 stored separately from all study data, and the code-to-name list derived from it is destroyed
 
 on the schedule stated in Chapter 3, Section 2.5.
@@ -3286,98 +3288,107 @@ across the sample. Items marked † must be completed before the participant arr
         Mac); confirm no data remains from the previous participant, and that only the
         participant code is on any server.
 
-      2. Connect the laptop to the baseline machine matching the participant’s screening
+      2. Choose the location of the SynapseOS server for this participant’s group
 
+        (Germany or Finland for macOS-primary participants; Singapore for the others,
+        or wherever a Windows participant’s Azure machine can be matched) and
+
+        connect the laptop to it, through an SSH tunnel where the protocol is not already
+
+        encrypted.
+
+      3. Connect the laptop to the baseline machine matching the participant’s screening
         record (Windows, macOS, or Linux with GNOME), through an SSH tunnel
+
         where the protocol is not already encrypted, with the keyboard the participant
 
         uses in both conditions.
-
-      3. Provision the task environment identically on both machines: practice file set in
+      4. Provision the task environment identically on both machines: practice file set in
 
         place, the applications referenced by tasks T7–T9 present or absent as specified,
+
         and the test applications SampleApp and DemoTool installed.
 
-      4. On the SynapseOS machine, confirm the inference server is running and the
-
+      5. On the SynapseOS machine, confirm the inference server is running and the
         model is loaded, and run one throwaway task to confirm the system responds.
-      5. Confirm the screen recording on the laptop works and has free storage for the full
+
+      6. Confirm the screen recording on the laptop works and has free storage for the full
 
         session, and measure the delay the participant feels in each condition; if a gap
-
         remains and SynapseOS is the faster side, add delay to its server (Chapter 3,
 
         Section 1.2(d)).
-      6. Lay out the printed task prompt sheet for the assigned form, the two questionnaire
+
+      7. Lay out the printed task prompt sheet for the assigned form, the two questionnaire
 
         sets, the information sheet, and the consent form.
-
-      7. Record which interface mode SynapseOS is running in for this session, per the
-        readiness checkpoint in the System Environment Specifications.
-
-        During the session
-
-      1. Give the information sheet, answer questions, obtain signed consent. File the
-
-        consent form separately from all study materials.
 
 ──────── p. 189 ────────
                                                                                     189
 
 
+8. Record which interface mode SynapseOS is running in for this session, per the
+  readiness checkpoint in the System Environment Specifications.
+
+  During the session
+
+1. Give the information sheet, answer questions, obtain signed consent. File the
+
+  consent form separately from all study materials.
 2. If the condition about to begin is SynapseOS, give the five-minute orientation to
+
   it; the participant’s own operating system gets none (Chapter 3, Section 2.4). Use
 
   the same wording for every participant; do not demonstrate any task from the task
-
   set.
 
 3. Start screen recording. Present tasks one at a time in the randomized order for
+
   this participant.    Do not prompt, hint, or answer questions about how to
 
   accomplish a task.
-
 4. Do not ask the participant to think aloud during timed tasks.
+
 5. Record the outcome of each task and note any facilitator intervention, with the
 
   reason.
-
 6. Administer SUS and NASA-TLX immediately on completing the condition,
 
   before any discussion of it.
+
 7. Offer a short break. Connect to the second machine and repeat from step 2 with
 
   the other condition and the other task form.
-
 8. Conduct the closing conversation, replaying portions of the screen recording to
+
   prompt recall. Ask what the participant was thinking, not whether they liked the
 
   system.
-
 9. Debrief: explain the study’s expectations in full, answer questions, and thank the
 
   participant.
+
   After the session
 
 1. Copy the session logs from the SynapseOS server to the laptop under the
-
   participant code; recordings and interview audio stay on the laptop. At the end of
+
   each session day, delete the study servers; on the Mac, delete the participant’s user
 
   account and files.
 
-2. If the connection dropped during the session, record it, stop the session, and
+──────── p. 190 ────────
+                                                                                190
 
+
+2. If the connection dropped during the session, record it, stop the session, and
   reschedule it; a participant who cannot finish both conditions is reported.
+
 3. Log any fallback invocation, with participant code, task, and timestamp.
 
 4. Note any deviation from this checklist, however small, for reporting with the
 
   results.
-
-──────── p. 190 ────────
-                                                                      190
-
-
 5. Reset the machines to a clean state before the next participant.
+
 6. Diarise the participant’s fourteen-day withdrawal deadline.
