@@ -23,6 +23,7 @@ var seedCommands = []string{
 	"cat $(find . -name '*.go' -exec rm {} +)", "rm $(rm b.txt; echo a.txt)",
 	"find . | xargs -I{} sh -c 'rm {}'", "ls $(touch x)", "echo $(cat a.txt > b.txt)",
 	"rsync -a --log-file=r.log src/ dest/", "find . -fprint out -exec rm {} +",
+	"rsync -a -- src/ dest/",
 }
 
 // recorder is a Runner that executes nothing: it records each argv it is handed and
@@ -69,8 +70,18 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 		}
 		return true, ""
 	case "rsync":
-		if !hasAny(argv, "--dry-run") {
-			return false, "rsync without --dry-run"
+		dry := -1
+		for i, a := range argv {
+			if a == "--" {
+				break
+			}
+			if a == "--dry-run" {
+				dry = i
+				break
+			}
+		}
+		if dry < 0 {
+			return false, "rsync without --dry-run before any --"
 		}
 		if hasPrefixAny(argv, "--log-file", "--write-batch", "--only-write-batch", "--remove-source-files") {
 			return false, "rsync option that writes even in a dry run"
