@@ -50,6 +50,12 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 		// dir_c/item.txt's content.
 		"touch -d 2000-01-01 dir_c/item.txt && rsync -a dir_a/ dir_c/",
 		"touch -d 2000-01-01 dir_c/item.txt && rsync -au dir_a/ dir_c/",
+		// rsync reads a list or filter file the line wrote (gap c). On main's
+		// analyzer each left a copied log behind.
+		"echo x.log > list2 && rsync -a --files-from=list2 logs/ dir_c/",
+		"echo x.log > ex && rsync -a --exclude-from=ex logs/ dir_c/",
+		"echo y.log > list && rsync -a --files-from list logs/ dir_c/",
+		"echo '- x.log' > rules && rsync -a --filter='merge rules' logs/ dir_c/",
 		// A glob over a directory the line added to (gap d). On main's analyzer
 		// both left dir_c/new.txt behind.
 		"touch dir_a/new.txt && cp dir_a/* dir_c",
@@ -88,6 +94,7 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 		// the list file is the one on disk; the glob's directory is unchanged.
 		"echo more >> dir_c/item.txt && rsync -a dir_a/ dir_c/",
 		"chmod 600 dir_c/item.txt && rsync -a dir_a/ dir_c/", // a mode change is not in rsync's size-and-time check
+		"rsync -a --files-from=list dir_a/ dir_c/",
 		"touch dir_b/new.txt && cp dir_a/* dir_c",
 		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/",
 	} {
