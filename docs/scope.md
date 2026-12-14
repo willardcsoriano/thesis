@@ -32,7 +32,7 @@ This file tracks every concrete deliverable the methodology chapter (SA3.1) has 
 
 Three tracks run in parallel. Two of them — Build and Ethics — must both finish before the **Pilot study** can run, and one of those sits behind a hard external gate. The third produces results without waiting on either.
 
-- **Track A — Build** (paced by our own velocity, no external gate): LoRA fine-tuning script → Model export → Go Runtime complete (Session logger `[x]`, Confirmation gate `[x]`, Undo log in particular) → Ollama connectivity check passes → SynapseOS machine + other two machines provisioned → Screen capture software installed and tested.
+- **Track A — Build** (paced by our own velocity, no external gate): LoRA fine-tuning script → Model export → Go Runtime complete (Session logger `[x]`, Confirmation gate `[x]`, Undo log in particular) → Ollama connectivity check passes → SynapseOS machine + other two machines provisioned (rented, D55) → Screen capture software installed and tested.
 - **Track B — Ethics** (long-lead-time track, currently blocked): Study Instruments — Documents drafted and reviewed (`[~]` — drafted into the consolidated proposal's appendices, awaiting pilot validation) → Ethics application package compiled → IRB / ethics approval (`[!]` blocked — application not yet submitted) → Participant recruitment.
 - **Track C — Algorithm** (no external gate, and no dependency on Track B): A1 effect model + labelled corpus → A2 compositional recoverability classifier → A3 evaluation. Independence from IRB is the point rather than a side effect — D29 chose a contribution that evaluates against a corpus specifically so a results chapter exists whether or not ethics approval lands on time, and D32 makes it the manuscript's RQ1. Sequencing is in `prototype/build-order.md`'s Algorithm Track; the specifications and evaluation designs are in `algorithms.md`.
 
@@ -137,11 +137,13 @@ Physical or digital documents administered during the study. All need to be draf
 
 ## Infrastructure — Hardware
 
-Three physical machines required for the lab setup.
+Under D55 every condition runs on a rented cloud machine, shown through a remote desktop client on the researcher's laptop with an external keyboard and mouse. The laptop also records the screen. The three items below are now rented machines rather than physical ones; the specifications that are about the OS still hold.
 
+- `[ ]` **Trial of the remote setup (D55)** — one rented machine of each kind, reached from the laptop: a few study tasks done on each, the lag measured per condition, keyboard shortcuts checked, and the Windows license question settled. Do this before the ethics application, since a failed trial changes the study.
 - `[ ]` **SynapseOS machine** — x86-64, 8 GB RAM recommended, 10 GB storage, XFCE desktop environment (X11 session) required as the host desktop SynapseOS layers onto; runs SynapseOS in GUI mode (fullscreen conversational interface) on a Debian 13 (Trixie) base (see decision D12). **Under D27 the XFCE session is not an invisible substrate** — it keeps running underneath, remains the participant's fallback target, and is not replaced. The Debian/XFCE choice is a methodological necessity rather than a finding: an agent layer that observes and acts on a desktop session needs a platform that permits it, and the proprietary platforms do not (D28)
-- `[ ]` **Windows 11 / Linux (GNOME) dual-boot machine** — x86-64 hardware chosen for mainstream Linux driver support; Windows 11 and a mainstream distro (Ubuntu 24.04 LTS recommended) installed on separate partitions with boot-menu OS selection; standard user account on each OS, no custom software beyond what a typical user would have. Facilitator boots to the OS matching the participant's assignment before the session begins (see D9) — no runtime switching.
-- `[ ]` **macOS machine** — Apple Silicon or Intel Mac; macOS (current release); standard user account. Kept as a dedicated machine rather than dual-boot or virtualized: Linux hardware support on Apple Silicon is unreliable, and macOS's license prohibits virtualizing macOS itself on non-Apple hardware.
+- `[ ]` **Windows baseline machine** — a rented cloud virtual machine with the Windows desktop. Windows 11 if a qualifying license is available (Microsoft 365 A3/A5 education licenses qualify), otherwise Windows Server, whose license is included. Standard user account, no custom software beyond what a typical user would have.
+- `[ ]` **Linux baseline** — a GNOME session on a rented Debian server, chosen at login. Standard user account.
+- `[ ]` **macOS machine** — a rented Apple Mac mini running the current macOS, with a standard user account. Apple's license sets a 24-hour minimum lease, so macOS-primary participants are booked on the same day or two.
 
 ---
 
@@ -151,7 +153,7 @@ Three physical machines required for the lab setup.
 - `[ ]` **Bubblewrap (`bwrap`) on the evaluation and study machines** — required, not optional: run-time target resolution and the corpus oracle both execute commands under it. Without it resolution is off and such commands ask for confirmation (safe, but more cautious than the measured system)
 - `[~]` **Dependency hoard for the bootable image** — the distribution will ship as a bootable image, so every dependency (Debian packages, the Go toolchain and modules, models, the model runtime) is collected ahead of time and the build reads only from the hoard. `distro/manifest.tsv` names each dependency, `distro/check.sh` reports what is missing, `distro/hoard.sh` downloads into `distro/hoard/` (git-ignored), and `distro/README.md` documents it. Existing tools are preferred over new code
 - `[x]` **Continuous integration** — `.github/workflows/ci.yml` runs `make -C prototype ci` (gofmt check, `go vet`, `go test`) on every change
-- `[ ]` **Screen capture software** — installed and tested on all three machines; output format and storage location standardized
+- `[ ]` **Screen capture software** — installed and tested on the researcher's laptop, which shows every condition (D55); output format and storage location standardized, and recordings kept on the laptop only
 
 ---
 

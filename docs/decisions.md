@@ -59,6 +59,7 @@ This file records architectural and research design decisions that have been mad
   - [D51 — The loop stops a run the model cannot stop; Layer 9 tests conversations; live layers run on rented boxes](#d51--the-loop-stops-a-run-the-model-cannot-stop-layer-9-tests-conversations-live-layers-run-on-rented-boxes)
   - [D52 — Layer 7 accepts both fair readings of an ambiguous plain request; the harness aids each weakness it measured](#d52--layer-7-accepts-both-fair-readings-of-an-ambiguous-plain-request-the-harness-aids-each-weakness-it-measured)
   - [D53 — The model comparison runs on rented CPU servers only, on one server family](#d53--the-model-comparison-runs-on-rented-cpu-servers-only-on-one-server-family)
+  - [D55 — The user study runs every condition on rented cloud machines, shown on one display](#d55--the-user-study-runs-every-condition-on-rented-cloud-machines-shown-on-one-display)
 
 ## Decisions
 
@@ -160,7 +161,7 @@ SynapseOS executes only shell-expressible operations. The system's capability bo
 
 ### D9 — Study baseline: expert baseline design (participant's primary OS)
 
-**Status:** In SA3.1 Section 3.2
+**Status:** In SA3.1 Section 3.2. **Revised 2026-12-14 by D55:** the expert baseline stands, but the machines below do not. Every condition now runs on a rented cloud machine, shown on one display. The rejection of virtualization below assumed SynapseOS ran on bare hardware while only the baselines were virtualized. D55 says why that reasoning no longer applies.
 
 Condition B is each participant's primary OS — Windows 11, macOS, or Linux with GNOME — on a dedicated baseline machine in the lab. Study uses three physical machines: one SynapseOS (Debian 13), one macOS, and one Windows 11 / Linux (GNOME) dual-boot machine — Windows and Linux share a machine (booted to separate partitions) rather than requiring a fourth, since mainstream x86-64 hardware runs Linux natively well. macOS remains a dedicated Apple-Silicon machine. The facilitator boots the dual-boot machine to the OS matching the participant's assignment before the session begins — no runtime switching. Each participant uses whichever baseline machine (or boot target) matches their daily driver.
 
@@ -918,3 +919,35 @@ D46 planned accuracy on a rented GPU and timing on Hetzner `cx23` to `cx53`. Wha
 **Rejected:** rerunning on `cx`, which would repeat three tiers for no question the thesis asks; a GPU sweep, which would add a GPU-to-CPU agreement check and a second provider for numbers the CPU servers already give.
 
 **Not decided here:** whether 32B is scored for accuracy at all, and which tier the study machine uses (D46).
+
+### D55 — The user study runs every condition on rented cloud machines, shown on one display
+
+**Status:** Decided 2026-12-14 by the owner. It revises D9's machines; the expert baseline design itself is unchanged. The adviser has not yet approved it, and the paper (Chapter 3, Table 3.1 and its paragraph) changes only after he does.
+
+**Context.** D9 needs three physical machines: one for SynapseOS, a Windows 11 / Linux dual-boot machine, and a Mac. The team has none of them and no budget to buy them. The only machine available is the researcher's 2015 MacBook Air (`stack.md`), which runs Debian 13 and has no macOS left on its disk. The full 40-participant study is still the goal (D36 left it time-permitting; the owner chose to attempt it).
+
+**Decision.** Each condition runs as a real install of its OS on a rented machine. The MacBook Air shows it through a remote desktop client, with an external PC keyboard and mouse. The laptop itself runs nothing of the study except the display and the screen recording.
+
+- **SynapseOS, and the Linux baseline:** Hetzner Cloud servers through `tools/rent/rent.sh`, sized to a tier of Table 3.2. The Linux baseline is a GNOME session on Debian, chosen at login, so no separate Linux machine is needed.
+- **macOS:** a rented Apple Mac mini running the current macOS. As of 2026-12-14, Scaleway lists an M1 at €0.11 an hour. Apple's license requires a lease of at least 24 hours, so macOS-primary participants are booked together, on one or two days.
+- **Windows:** a cloud virtual machine with the Windows desktop. Windows 10 and 11 are not included in a cloud machine's price; running them needs a qualifying license, and Microsoft lists Microsoft 365 A3/A5 education licenses among those. Without such a license, Windows Server, whose license is included, gives the same File Explorer and Task Manager. The trial (below) settles which.
+- **Recordings stay on the laptop.** Screen capture runs on the MacBook Air, so participant data is never stored on a foreign server. That keeps the ethics application and Philippine Data Privacy Act compliance simple.
+
+**Why this beats D9's reason for rejecting virtualization.** D9 rejected virtualizing the baselines because SynapseOS would run on bare hardware while the baselines paid a virtualization cost, which confounds task time. Here every condition, SynapseOS included, runs remotely and is seen through the same display, keyboard and connection. The machine is no longer a difference between conditions, as it was with three different machines. macOS runs on Apple hardware, as its license requires.
+
+**What it costs.**
+- **Network lag** is added to every action, and it differs by region. Scaleway's Macs are in Europe, which is farther from the Philippines than a server in Singapore. The pilot measures the delay per condition, and the paper reports it as a limitation.
+- **Keyboard shortcuts** for Command and Control are remapped by the remote desktop client, most of all on macOS. The pilot checks them.
+- **Money**, small but not zero: hourly servers, plus the 24-hour macOS minimum per booking day. Priced before the trial.
+
+**Rejected.**
+- **Triple-booting the MacBook Air** (macOS 12, Windows 10 through Boot Camp, Debian). It means wiping the laptop. Monterey is the newest macOS this model supports, and Windows 11 does not support its 5th-generation Intel processor, so both baselines would be versions participants no longer use. The 234 GB disk is under the 256 GB Apple recommends for Boot Camp. SynapseOS's speed on its 2 cores was never measured.
+- **Virtual machines on the laptop.** 2 cores and 8 GB cannot run a second OS and a language model at once.
+- **A browser-based emulator.** Far too slow for SynapseOS's model.
+- **Each participant's own laptop as the baseline.** The tasks delete and move files, and recording a personal machine captures personal data. Both would make the ethics review much harder.
+- **SynapseOS-only through the browser**, dropping the comparison with the participant's own OS. It stays the fallback if the trial fails.
+
+**What would change it.**
+- A one-day trial on one rented machine of each kind: lag too high to use, or shortcuts that cannot be fixed. Then fall back to the SynapseOS-only study.
+- The adviser rejecting the change.
+- Access to physical machines. Then D9's machines return.
