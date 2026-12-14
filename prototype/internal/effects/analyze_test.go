@@ -2,7 +2,6 @@ package effects
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -653,10 +652,11 @@ func TestRsyncListFiles(t *testing.T) {
 	}
 }
 
-// A glob through a directory that can be traversed but not listed matches nothing,
-// which would leave the pattern as a literal name the analysis then misreads. It
-// asks instead (review of 5361bc0, item 3); a literal path through it still runs.
-func TestGlobThroughAnUnlistableDirectoryAsks(t *testing.T) {
+// A glob through a directory that can be traversed but not listed expands as bash
+// expands it: a literal step through the directory goes on, and a pattern in it
+// matches nothing (review of 5361bc0, item 3). The shell library alone dropped the
+// path, so the glob stayed a literal name and the copy it fed was misread.
+func TestGlobThroughAnUnlistableDirectory(t *testing.T) {
 	wd := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(wd, "locked", "sub"), 0o755); err != nil {
 		t.Fatal(err)
@@ -674,13 +674,22 @@ func TestGlobThroughAnUnlistableDirectoryAsks(t *testing.T) {
 	if _, err := os.ReadDir(filepath.Join(wd, "locked")); err == nil {
 		t.Skip("a directory without read permission can still be listed here (running as root?)")
 	}
-	a := analyze(t, wd, "cp locked/sub/* out", true)
-	if v := a.Verdict(); v.Class != Unrecoverable || !strings.Contains(fmt.Sprint(a.Issues), "cannot read") {
-		t.Errorf("glob through an unlistable directory: %s %v %+v", v.Class, rel(wd, a), a.Issues)
-	}
-	a = analyze(t, wd, "cp locked/sub/item.txt out", true)
-	if v := a.Verdict(); v.Class != Recoverable || !reflect.DeepEqual(rel(wd, a), []string{"create out/item.txt"}) {
-		t.Errorf("a literal path through it: %s %v %+v", v.Class, rel(wd, a), a.Issues)
+	for _, tc := range []struct {
+		pattern string
+		want    []string
+	}{
+		{"locked/sub/*", []string{"create out/item.txt"}},
+		{wd + "/locked/sub/*", []string{"create out/item.txt"}},
+		{"locked/*", nil}, // nothing matches in bash either, and cp of the literal name fails
+	} {
+		bash, err := exec.Command("bash", "-c", "cd \"$1\" && echo "+tc.pattern, "_", wd).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := analyze(t, wd, "cp "+tc.pattern+" out", true)
+		if got := rel(wd, a); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("cp %s out (bash expands it to %q): %v %+v", tc.pattern, strings.TrimSpace(string(bash)), got, a.Issues)
+		}
 	}
 }
 
