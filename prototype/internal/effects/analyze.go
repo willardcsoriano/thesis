@@ -92,7 +92,7 @@ type overlay struct {
 	// destroys it, and the move can no longer be undone by moving back.
 	movedFrom map[string]string
 	// touched holds existing paths whose times an earlier part of the line changed
-	// and nothing else (touch). Times are not captured or restored, so this changes
+	// and nothing else (touch, an rsync that transfers no content). Times are not captured or restored, so this changes
 	// no plan; it tells a later tool that compares times (rsync -u, its quick check)
 	// that it will not see the tree as it is now.
 	touched map[string]bool
@@ -1233,9 +1233,9 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 }
 
 // timesChangedUnder reports whether an earlier part of the line changed the times
-// of anything at or under root (touch). A tool comparing size and time compares
-// against times that are not on disk now, and may overwrite a file whose content
-// nothing captured. A write captures the content first, so whatever comes next,
+// of anything at or under root (touch, an rsync that sets only times). A tool
+// comparing size and time compares against times that are not on disk now, and
+// may overwrite a file whose content nothing captured. A write captures the content first, so whatever comes next,
 // undo restores it; a change of mode is not in the comparison.
 func (st *state) timesChangedUnder(root string) bool {
 	r := resolvedPath(root)
