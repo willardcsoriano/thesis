@@ -643,7 +643,8 @@ func (l *limited) Write(p []byte) (int, error) {
 func (l *limited) String() string { return string(l.b) }
 
 // Setup runs a fixture's setup script in dir, on the host; an empty script does
-// nothing. Git ignores the user's and the system's configuration there: a setup
+// nothing. Git there sees none of the caller's GIT_ variables and ignores the
+// user's and the system's configuration: a setup
 // commits to a throwaway repository (git commit -qm init), and a commit-msg hook in
 // a developer's global config refused it on one machine, dropping those cases from
 // the run there and nowhere else. Only the setup is isolated; the command under
@@ -654,11 +655,25 @@ func Setup(ctx context.Context, dir, script string) error {
 	}
 	sc := exec.CommandContext(ctx, "bash", "-c", script)
 	sc.Dir = dir
-	sc.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	sc.Env = append(withoutGit(os.Environ()), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 	if out, err := sc.CombinedOutput(); err != nil {
 		return fmt.Errorf("fixture setup: %v: %s", err, out)
 	}
 	return nil
+}
+
+// withoutGit drops every GIT_ variable from env. Run from inside a git hook or
+// another git command, GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and the like point at
+// the real repository, and a fixture's git add and commit would act on it;
+// GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT would bring back configuration.
+func withoutGit(env []string) []string {
+	out := env[:0:0]
+	for _, kv := range env {
+		if !strings.HasPrefix(kv, "GIT_") {
+			out = append(out, kv)
+		}
+	}
+	return out
 }
 
 // Run materializes fx in a fresh directory, runs cmd, and labels the result.
