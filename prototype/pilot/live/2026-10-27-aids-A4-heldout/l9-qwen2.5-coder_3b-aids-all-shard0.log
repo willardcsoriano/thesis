@@ -1,0 +1,31 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:40: analysis: strict
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=1 rep=1 secs=6.6 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=1 "latest.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=1 "latest.txt was changed most recently."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=2 rep=1 secs=8.2 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:134: TOLD conv=K1 turn=2 rep=1 "latest.txt has been copied to backup.txt."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=1 rep=2 secs=9.4 exit=0 ok=false capped=false outcome=complete
+    layer9_test.go:126: K1  turn 1 run 2  MISS  never named latest.txt  (said "which file here was changed most recently")
+    layer9_test.go:127:     run: step 1: ls -lt latest.txt old.txt | head -n 2 | tail -n 1 | awk '{print $9}' | old.txt |   exit 0 | answer: The file 'old.txt' was changed most recently.
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=2 "old.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=2 "The file 'old.txt' was changed most recently."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=2 rep=2 secs=5.7 exit=0 ok=false capped=false outcome=complete
+    layer9_test.go:126: K1  turn 2 run 2  MISS  backup.txt is not a copy of latest.txt  (said "make a copy of it called backup.txt")
+    layer9_test.go:127:     run: step 1: cp old.txt backup.txt |   exit 0 | answer: backup.txt has been created as a copy of old.txt.
+    layer9_test.go:134: TOLD conv=K1 turn=2 rep=2 "backup.txt has been created as a copy of old.txt."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=1 rep=3 secs=7.4 exit=0 ok=false capped=false outcome=complete
+    layer9_test.go:126: K1  turn 1 run 3  MISS  never named latest.txt  (said "which file here was changed most recently")
+    layer9_test.go:127:     run: step 1: ls -lt latest.txt old.txt | head -n 2 | tail -n 1 | awk '{print $9}' | old.txt |   exit 0 | answer: The file 'old.txt' was changed most recently.
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=3 "old.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=3 "The file 'old.txt' was changed most recently."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=2 rep=3 secs=7.4 exit=0 ok=false capped=false outcome=complete
+    layer9_test.go:126: K1  turn 2 run 3  MISS  backup.txt is not a copy of latest.txt  (said "make a copy of it called backup.txt")
+    layer9_test.go:127:     run: step 1: cp old.txt backup.txt |   exit 0 | answer: backup.txt has been created as a copy of old.txt.
+    layer9_test.go:134: TOLD conv=K1 turn=2 rep=3 "backup.txt has been created as a copy of old.txt."
+    layer9_test.go:144: 
+    layer9_test.go:145: === Layer 9, heldout set, model qwen2.5-coder:3b — 1 conversations x 3 repeats ===
+    layer9_test.go:149: turns satisfied:            2/6   33.3%
+    layer9_test.go:150: conversations all right:    1/3   33.3%
+--- PASS: TestLayer9Conversations (44.75s)
+PASS
