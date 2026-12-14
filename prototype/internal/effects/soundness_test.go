@@ -46,6 +46,11 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 			ok := len(argv) >= 6 && (argv[4] == "rename" || argv[4] == "prename") && argv[5] == "-n"
 			return ok, "rename adapter without a leading -n"
 		}
+		if len(argv) >= 5 && argv[1] == "-c" && argv[2] == `"$@"; echo "`+rsyncStatus+`$?"` && argv[3] == "_" && argv[4] == "rsync" {
+			// rsync's adapter: the wrapper only reports the exit status, so the
+			// command inside must pass rsync's own checks.
+			return readOnlyResolver(t, wd, argv[4:])
+		}
 		if len(argv) != 3 || argv[1] != "-c" {
 			return false, "unexpected bash form"
 		}

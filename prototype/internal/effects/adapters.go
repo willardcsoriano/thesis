@@ -491,10 +491,19 @@ func ruleRsync(st *state, c *call) {
 			return
 		}
 	}
-	argv := append([]string{"rsync"}, c.args...)
+	// The resolver reports output, not exit status, and a dry run that failed (a
+	// filter file it could not read, a source it could not open) lists only what it
+	// got to, which reads as "transfers nothing". So the shell reports rsync's
+	// status after its output, and any failure is unresolved.
+	argv := append([]string{"bash", "-c", `"$@"; echo "` + rsyncStatus + `$?"`, "_", "rsync"}, c.args...)
 	argv = append(argv, "--dry-run", "--itemize-changes")
-	out, ok := st.dry(c, argv)
+	raw, ok := st.dry(c, argv)
 	if !ok {
+		return
+	}
+	out, status := splitStatus(raw)
+	if status != "0" {
+		st.unresolved(c, "rsync's dry run failed (exit status "+status+"), so what it transfers cannot be listed beforehand")
 		return
 	}
 	dest := c.abs(ops[len(ops)-1])
@@ -535,6 +544,20 @@ func ruleRsync(st *state, c *call) {
 			st.add(c, Effect{Kind: Write, Path: p})
 		}
 	}
+}
+
+// rsyncStatus marks the line the dry run's wrapper prints with rsync's exit status.
+const rsyncStatus = "\x1frsync-status:"
+
+// splitStatus separates the wrapper's status line from rsync's output. A missing
+// status line (the wrapper was killed) counts as a failure.
+func splitStatus(raw []byte) ([]byte, string) {
+	s := string(raw)
+	i := strings.LastIndex(s, rsyncStatus)
+	if i < 0 {
+		return raw, "unknown"
+	}
+	return []byte(s[:i]), strings.TrimSpace(s[i+len(rsyncStatus):])
 }
 
 // rsyncListFiles returns the files rsync reads its file list or filter rules from:
