@@ -1,6 +1,6 @@
 ## Overview
 
-SynapseOS is a third way of operating a personal computer, alongside the command line and the graphical desktop rather than in place of either: the user states intent in natural language and an agent carries it out on a desktop that keeps working underneath. It is aimed at people fluent in **neither** existing interface — the CLI excludes by demanding memorised syntax, the GUI by offering only what its designers anticipated — which is why this is best understood as a new form of graphical interface rather than as the command line made easier. This document holds the *why*: the long-term bet that conversation becomes the primary human–computer interface, and the near-term thesis that produces the first credible evidence for it. It deliberately separates three layers so the ambition never contaminates the scope: the **north-star vision** (a decade-out world where you talk to your computer instead of operating it), the **thesis hypothesis** (a falsifiable claim the prototype can actually test), and the **wedge** (the smallest useful slice that proves it — the shell as the implementation substrate, because that is where the machine's full capability is reachable). Read this to understand what SynapseOS is *for*; read `scope.md` for what gets built, `decisions.md` for why it's built that way, `stack.md` for how, and `../prototype/README.md` for where things currently stand. `README.md` in this folder maps every document and the order to read them in. The guiding discipline: prove a small claim rigorously, and let the small claim point at the large one.
+SynapseOS is a third way of operating a personal computer, alongside the command line and the graphical desktop rather than in place of either: the user states intent in natural language and an agent carries it out on a desktop that keeps working underneath. It is aimed at people fluent in **neither** existing interface — the CLI excludes by demanding memorised syntax, the GUI by offering only what its designers anticipated — which is why this is best understood as a new form of graphical interface rather than as the command line made easier. This document holds the *why*: the long-term bet that conversation becomes the primary human–computer interface, and the near-term thesis that produces the first credible evidence for it. It deliberately separates three layers so the ambition never contaminates the scope: the **north-star vision** (a distribution people choose over Windows, macOS and Ubuntu, because you talk to it instead of operating it), the **thesis hypothesis** (a falsifiable claim the prototype can actually test), and the **wedge** (the smallest useful slice that proves it — the shell as the implementation substrate, because that is where the machine's full capability is reachable). Read this to understand what SynapseOS is *for*; read `scope.md` for what gets built, `decisions.md` for why it's built that way, `stack.md` for how, and `../prototype/README.md` for where things currently stand. `README.md` in this folder maps every document and the order to read them in. The guiding discipline: prove a small claim rigorously, and let the small claim point at the large one.
 
 ## Table of Contents
 
@@ -20,9 +20,11 @@ The interface to a computer has been indirect for fifty years. Whether the user 
 
 The bet behind SynapseOS is that this is now optional. Language models have made it possible for the machine to adapt to the user: to accept intent in the user's own words and resolve it into the system's actions. The north star is an operating environment where **conversation is the primary interface** — where "clean up my downloads folder" or "why is my laptop slow right now" is a complete and sufficient instruction, and the windows-icons-menus-pointer paradigm becomes one rendering option among several rather than the ground floor of interaction.
 
-If that shift is real, it is disruptive in the strict sense: it changes what an operating system *is for*. The incumbents are architected around the GUI as the substrate. A conversation-first environment is not a better GUI — it is a different bet about where the interface lives. The ambition of this project is to make that bet legible and credible enough that it becomes a direction the field has to take seriously.
+If that shift is real, it is disruptive in the strict sense: it changes what an operating system *is for*. The incumbents are architected around the GUI as the substrate. A conversation-first environment is not a better GUI — it is a different bet about where the interface lives.
 
-**This is the horizon, not the deliverable.** A thesis prototype does not dethrone Windows, and framing it that way would be a defense liability, not a strength. What the prototype can do is far more valuable: produce the first rigorous, measured evidence that the conversational interface *outperforms* the status quo on real tasks for real users. Evidence is the wedge that moves incumbents — not a competing product.
+The ambition of this project is to win that bet as a product: **a distribution people choose over Windows, macOS and Ubuntu, because it does what every operating system should already do — let you tell the computer what you want.** The incumbents add assistants to their desktops, but none makes conversation the primary interface, because each is built around the GUI it would have to demote. A new distribution has no such GUI to protect. It runs its model on the CPU alone, so it installs on the machines people already own, old laptops included, and its model runtime (Ollama) uses a supported graphics chip automatically where one exists.
+
+**This is the horizon, not the thesis's claim.** The thesis does not claim to dethrone anything, and framing it that way would be a defense liability, not a strength. What the thesis produces is what the distribution needs first: rigorous, measured evidence that the conversational interface *outperforms* the status quo on real tasks for real users, and an analysis that makes it safe to let a model act on a real machine. The product is built on that evidence; the paper argues only from it.
 
 ## The Thesis Hypothesis
 
@@ -78,19 +80,19 @@ These are the non-negotiable commitments that define SynapseOS regardless of hor
 
 Kept honestly separate, because they are different bars.
 
-**Thesis success (the deliverable):** a working prototype, a clean within-subjects study (n=20), and a statistically defensible result on the hypothesis above — including an honest negative or null result if that is what the data shows. Success is *a credible answer*, not a favorable one.
+**Thesis success (the deliverable):** a working prototype, a clean within-subjects study (n=40, D5), and a statistically defensible result on the hypothesis above — including an honest negative or null result if that is what the data shows. Success is *a credible answer*, not a favorable one.
 
-**Vision success (the horizon):** the result is strong and clear enough to be worth building on past the thesis — enough signal that a conversation-first environment is a direction worth a product, a follow-on research program, or a response from the incumbents. This is out of scope to *deliver* and in scope to *point at*.
+**Vision success (the horizon):** people install the SynapseOS distribution instead of the operating system they had, and keep it. The thesis does not deliver that; it delivers the evidence and the safe core that make the distribution worth building, and the bootable image (#181) is its first step.
 
 ## Non-Goals
 
 Stated explicitly so the north star cannot silently expand the build:
 
 - **Not** a GUI-automation agent. No clicking, no accessibility-tree driving, no vision-based screen control (D4, D7).
-- **Not** a desktop-environment replacement at all, for the thesis or after it. SynapseOS runs on top of XFCE, which keeps working (D27). The study runs it fullscreen as the session, with a participant-accessible fallback to the desktop beneath.
+- **Not** a desktop-environment replacement in the thesis. SynapseOS runs on top of XFCE, which keeps working (D27). The study runs it fullscreen as the session, with a participant-accessible fallback to the desktop beneath. After the thesis, replacing the desktop people use now is the goal (North-Star Vision).
 - **Not** a general conversational assistant. It answers about the machine and about what it did (D31); it does not answer from the model's own knowledge, and questions with no relationship to operating the computer are out of scope rather than badly served.
 - **Not** a cloud service. No accounts, no telemetry-to-vendor, no network dependency for core function.
-- **Not** a claim to replace the terminal for fluent power users, or the desktop for people who know their way around it. Both keep working and both stay available; this is a third option, not a substitution for either.
+- **Not**, in the thesis, a claim to replace the terminal for fluent power users, or the desktop for people who know their way around it. Both keep working and both stay available; the thesis tests a third option, not a substitution for either.
 - **Not** aimed only at people who cannot use a command line. The audience is people fluent in neither interface — for whom the CLI is unreadable *and* the GUI only offers what someone else anticipated.
 
 ## Horizons
@@ -99,7 +101,7 @@ Stated explicitly so the north star cannot silently expand the build:
 |---|---|---|
 | **H0 — Thesis prototype** | Agentic layer over bash; local SLM; recoverability gate; session memory; telemetry | Fullscreen TUI over a live XFCE desktop, with fallback (study, D20, D27) / TUI (server) / CLI (scripting, D19) |
 | **H1 — Beyond thesis** | Persistent memory, richer task coverage, summoned rather than fullscreen | Conversation alongside the desktop |
-| **H2 — North star** | Conversation as the primary OS interface; GUI as one rendering, not the substrate | Talk to the computer |
+| **H2 — North star** | A distribution people choose over Windows, macOS and Ubuntu: conversation as the primary interface, the GUI as one rendering, not the substrate | Talk to the computer |
 
 H1's near-term, buildable shape is the **Overlay** product mode (D13): the traditional desktop stays fully visible and usable, and SynapseOS is summoned via hotkey or systray icon rather than occupying the whole session. It is the lower-effort stepping stone toward the full wallpaper-layer active desktop, built from the same runtime as H0 (see "one slot, two or three sets of clothes" in `layers.md`).
 
