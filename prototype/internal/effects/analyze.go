@@ -869,59 +869,11 @@ func (st *state) cfg(sc *scope, hit *string) *expand.Config {
 
 func (st *state) expand(words []*syntax.Word, sc *scope) ([]string, error) {
 	hit := ""
-	f, err := expand.Fields(st.cfg(sc, &hit), unescapeGlobs(words)...)
+	f, err := expand.Fields(st.cfg(sc, &hit), words...)
 	if hit != "" {
 		return nil, unknownVarError(hit)
 	}
 	return f, err
-}
-
-// unescapeGlobs works around the shell library treating a backslash-escaped glob
-// character as a glob: in bash, \*.log is the literal name "*.log", but the library
-// expands it against the directory, so `find -name \*.log` is analysed as
-// `find -name a.log` and finds nothing. Each escaped * ? [ is rewritten as a quoted
-// character, which the library does treat literally.
-func unescapeGlobs(words []*syntax.Word) []*syntax.Word {
-	out := make([]*syntax.Word, len(words))
-	for i, w := range words {
-		out[i] = w
-		var parts []syntax.WordPart
-		changed := false
-		for _, p := range w.Parts {
-			lit, ok := p.(*syntax.Lit)
-			if !ok || !strings.ContainsAny(lit.Value, "\\") {
-				parts = append(parts, p)
-				continue
-			}
-			var buf strings.Builder
-			flush := func() {
-				if buf.Len() > 0 {
-					parts = append(parts, &syntax.Lit{Value: buf.String()})
-					buf.Reset()
-				}
-			}
-			v := lit.Value
-			for k := 0; k < len(v); k++ {
-				if v[k] == '\\' && k+1 < len(v) && strings.IndexByte("*?[", v[k+1]) >= 0 {
-					flush()
-					parts = append(parts, &syntax.SglQuoted{Value: string(v[k+1])})
-					k++
-					changed = true
-					continue
-				}
-				if v[k] == '\\' && k+1 < len(v) {
-					buf.WriteByte(v[k])
-					k++
-				}
-				buf.WriteByte(v[k])
-			}
-			flush()
-		}
-		if changed {
-			out[i] = &syntax.Word{Parts: parts}
-		}
-	}
-	return out
 }
 
 // nondeterministic matches text whose output differs from one run to the next, so
