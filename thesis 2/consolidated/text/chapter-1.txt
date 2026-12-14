@@ -597,7 +597,7 @@ restoring a system.
                                                                                                           13
 
 
-          Fifth, the analysis does not ask less often than the pattern list, which it does not
+           Fifth, the analysis does not ask less often than the pattern list, which it does not
 significantly exceed (32 to 45 against 30 of 372), or than the coding-agent checks (1 to
 
 15). The deployed gate, which also consults the pattern list, asks about 58 to 67 (16% to
@@ -605,7 +605,7 @@ significantly exceed (32 to 45 against 30 of 372), or than the coding-agent chec
 on the policy, strict by default or capture (Chapter 3, Section 2.1(e)), and which serves
 
 users better the validation study informs rather than settles.
-          Sixth, the platform commits to a locally hosted, open-weights, code-specialized
+           Sixth, the platform commits to a locally hosted, open-weights, code-specialized
 
 language model sized to the machine (Qwen2.5-Coder-3B-Instruct on the smallest
 machines) rather than a hosted frontier model, prioritizing privacy and offline operation
@@ -614,38 +614,42 @@ over the potentially higher capability of larger hosted alternatives5 . This may
 often a request is translated correctly, which bounds the validation study but not the
 
 analysis, since the analysis takes whatever command it is given.
-          Seventh, the platform targets the Linux desktop, and the validation study’s
-findings may not generalize to Windows or macOS. The study is also bounded by the task
+           Seventh, the platform targets the Linux desktop, and the validation study’s
+findings may not generalize to Windows or macOS. Because every condition of the study
 
-coverage of the OSWorld benchmark and the custom task suite, and it excludes users with
-motor accessibility needs for ethics-review and recruitment reasons, so accessibility-
+runs on a rented machine shown by remote desktop, a lag bias favouring SynapseOS and a
+hardware difference between the machines remain after matching, and are reported rather
 
-specific configurations such as speech-instructed operation for atypical speech [14] are out
-of scope.
+than removed (Chapter 3, Section 3.7). The study is also bounded by the task coverage of
+the OSWorld benchmark and the custom task suite, and it excludes users with motor
+
+accessibility needs for ethics-review and recruitment reasons, so accessibility-specific
+configurations such as speech-instructed operation for atypical speech [14] are out of
+scope.
 
 
 
 
 Notes
-        1. Foundation models are large neural networks trained on broad, general-purpose data and
-           adaptable to many tasks. Multimodal variants accept multiple input types — typically text
-           and images — enabling the model to interpret visual interfaces and screenshots alongside
-           natural language.
-        2. Computer-using agents are AI systems that interact with a computer’s graphical environment —
-           clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-level
-           automation, they operate through the same visual interface a human would use.
-        3. The session layer (or simply, the session) is the software the user directly interacts with
-           immediately after login — the desktop shell, window manager, session manager, and
-           application launcher on a graphical system, or the login shell on a text terminal. It is distinct
-           from the userland (or user space): the core system libraries and command-line tools (e.g., glibc,
+         1. Foundation models are large neural networks trained on broad, general-purpose data and
+            adaptable to many tasks. Multimodal variants accept multiple input types — typically text
+            and images — enabling the model to interpret visual interfaces and screenshots alongside
+            natural language.
+         2. Computer-using agents are AI systems that interact with a computer’s graphical environment —
+            clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-level
+            automation, they operate through the same visual interface a human would use.
 
 ──────── p. 14 ────────
-                                                                                                  14
+                                                                                                   14
 
 
-  coreutils, bash, apt) that run outside the kernel and that the session layer itself depends on and
-  invokes. SynapseOS sits above the session layer and does not replace it; the underlying
-  userland is unchanged.
+3. The session layer (or simply, the session) is the software the user directly interacts with
+   immediately after login — the desktop shell, window manager, session manager, and
+   application launcher on a graphical system, or the login shell on a text terminal. It is distinct
+   from the userland (or user space): the core system libraries and command-line tools (e.g., glibc,
+   coreutils, bash, apt) that run outside the kernel and that the session layer itself depends on and
+   invokes. SynapseOS sits above the session layer and does not replace it; the underlying
+   userland is unchanged.
 4. A Linux session manager is the program that starts after user login and establishes the graphical
    environment — launching the window manager, desktop shell, and background services.
    SynapseOS does not replace this component: it launches over the session that the component
