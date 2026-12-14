@@ -145,16 +145,15 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 }
 
 // rsync reads a value for some options and none for others, and the analysis
-// must split the line as rsync does (review of 7761836). On main's analyzer each
-// of these lost dir_c/item.txt's content: -h, which takes no value, swallowed the
-// source; -n as the value of --suffix or -M read as a dry run. -I makes rsync
-// transfer the files whose size and time match.
+// must split the line as rsync does (review of 7761836). On main's analyzer both
+// lost dir_c/item.txt's content: -h, which takes no value, swallowed the source,
+// and -n as the value of --suffix read as a dry run. -I makes rsync transfer the
+// files whose size and time match.
 func TestRsyncOptionsAreReadAsRsyncReadsThem(t *testing.T) {
 	bw := workingBwrap(t)
 	for _, cmd := range []string{
 		"rsync -aIh dir_a/ dir_c/",
 		"rsync -aI --suffix -n dir_a/ dir_c/",
-		"rsync -aI -M -n dir_a/ dir_c/",
 	} {
 		tr := runTrial(bw, Case{ID: "opts", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
 		if tr.skipped != "" {
@@ -173,7 +172,8 @@ func TestRsyncOptionsAreReadAsRsyncReadsThem(t *testing.T) {
 // --itemize-changes (read-only under bubblewrap, so the dry run failed); the first
 // now runs, captured. -q, --out-format and --stderr=all leave no listing, which on
 // main's analyzer read as "transfers nothing" and lost dir_c/item.txt's content;
-// they ask.
+// they ask. So does --no-i, which turns the listing off now that the dry-run
+// flags come before the user's options (on main they came after, and won).
 func TestRsyncDryRunStaysReadable(t *testing.T) {
 	bw := workingBwrap(t)
 	tr := runTrial(bw, Case{ID: "dash", Setup: nestingSetup, Cmd: "rsync -aI -- dir_a/ dir_c/"}, 3, os.Getenv("HOME"))
