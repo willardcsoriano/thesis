@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -621,6 +622,32 @@ func TestCopyOfATreeTheLineAddedToAsks(t *testing.T) {
 	} {
 		if v := analyze(t, wd, cmd, true).Verdict(); v.Class == Unrecoverable {
 			t.Errorf("%s: asks (%v), but nothing it copies was added by the line", cmd, v.Reasons)
+		}
+	}
+}
+
+// rsyncListFiles finds every file rsync will read a list or filter rules from, in
+// each spelling rsync 3.5.0 accepts, and nothing else.
+func TestRsyncListFiles(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"-a", "--filter=merge_r", "a/", "b/"}, []string{"r"}},
+		{[]string{"-a", "--filter=._r", "a/", "b/"}, []string{"r"}},
+		{[]string{"-a", "-fmerge r", "a/", "b/"}, []string{"r"}},
+		{[]string{"-a", "-f._r", "a/", "b/"}, []string{"r"}},
+		{[]string{"-avf", "merge r", "a/", "b/"}, []string{"r"}},
+		{[]string{"-a", "-f", "merge,- r", "a/", "b/"}, []string{"r"}},
+		{[]string{"-a", "--filter", ". r", "--files-from=l", "--exclude-from", "e", "--include-from=i", "a/", "b/"}, []string{"r", "l", "e", "i"}},
+		{[]string{"-a", "--filter=- *.o", "-f+ x", "a/", "b/"}, nil}, // rules, not files
+		{[]string{"-a", "--filter=dir-merge .x", "a/", "b/"}, nil},   // read inside the tree
+		{[]string{"-ae", "ssh -f x", "a/", "b/"}, nil},               // -e takes the next argument
+		{[]string{"-aTf. r", "a/", "b/"}, nil},                       // -T takes the rest of the cluster
+		{[]string{"-a", "--", "-fmerge r", "b/"}, nil},               // an operand after --
+	} {
+		if got := rsyncListFiles(tc.args); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%q: %q, want %q", tc.args, got, tc.want)
 		}
 	}
 }

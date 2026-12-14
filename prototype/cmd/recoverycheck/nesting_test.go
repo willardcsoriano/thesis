@@ -60,6 +60,14 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 		// both left dir_c/new.txt behind.
 		"touch dir_a/new.txt && cp dir_a/* dir_c",
 		"touch dir_a/new.txt && rsync -a dir_a/* dir_c/",
+		// Review of 5361bc0. Filter files in every spelling rsync accepts, and a
+		// dry run that failed, which lists nothing (item 1). On main's analyzer
+		// each left a copied log behind.
+		"echo '+ x.log' > r && echo '- *' >> r && rsync -a --filter=merge_r logs/ newd/",
+		"echo '- x.log' > r && rsync -a --filter=._r logs/ dir_c/",
+		"echo '- x.log' > r && rsync -a -f'merge r' logs/ dir_c/",
+		"echo '- x.log' > r && rsync -avf'merge r' logs/ dir_c/",
+		"echo '- x.log' > r && rsync -a -f._r logs/ dir_c/",
 		// The same tree through a link.
 		"touch L/new.txt && cp -r dir_a dir_c",
 		"touch dir_a/new.txt && rsync -a L/ dir_c/",
@@ -96,6 +104,8 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 		"chmod 600 dir_c/item.txt && rsync -a dir_a/ dir_c/", // a mode change is not in rsync's size-and-time check
 		"rsync -a --files-from=list dir_a/ dir_c/",
 		"touch dir_b/new.txt && cp dir_a/* dir_c",
+		// Neighbour of the review of 5361bc0: a filter rule that is not a file.
+		"rsync -a -f'- x.log' logs dir_c/",
 		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/",
 	} {
 		tr := runTrial(bw, Case{ID: "near", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))

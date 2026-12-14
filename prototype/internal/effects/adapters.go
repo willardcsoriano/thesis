@@ -539,8 +539,8 @@ func ruleRsync(st *state, c *call) {
 
 // rsyncListFiles returns the files rsync reads its file list or filter rules from:
 // --files-from, --exclude-from and --include-from, and the file of a --filter (-f)
-// merge rule ("merge FILE", ". FILE"). Each may be given more than once, joined
-// by = or as the next argument.
+// merge rule. Each may be given more than once, joined by =, as the next argument,
+// or, for -f, attached to it or at the end of a cluster (-fmerge r, -avf 'merge r').
 func rsyncListFiles(args []string) []string {
 	var out []string
 	for i := 0; i < len(args); i++ {
@@ -548,30 +548,70 @@ func rsyncListFiles(args []string) []string {
 		if a == "--" {
 			break
 		}
-		for _, opt := range []string{"--files-from", "--exclude-from", "--include-from", "--filter", "-f"} {
-			v, ok := "", false
-			if rest, cut := strings.CutPrefix(a, opt+"="); cut && opt != "-f" {
-				v, ok = rest, true
-			} else if a == opt && i+1 < len(args) {
+		opt, v, ok := "", "", false
+		for _, o := range []string{"--files-from", "--exclude-from", "--include-from", "--filter"} {
+			if rest, cut := strings.CutPrefix(a, o+"="); cut {
+				opt, v, ok = o, rest, true
+			} else if a == o && i+1 < len(args) {
 				i++
-				v, ok = args[i], true
+				opt, v, ok = o, args[i], true
 			}
-			if !ok {
-				continue
+			if ok {
+				break
 			}
-			if opt == "--filter" || opt == "-f" {
-				// Only a merge rule names a file; its last word is the file.
-				f := strings.Fields(v)
-				if len(f) < 2 || !(strings.HasPrefix(f[0], "merge") || strings.HasPrefix(f[0], ".")) {
+		}
+		if !ok && len(a) > 1 && a[0] == '-' && a[1] != '-' {
+			// A cluster of short options: one that takes a value ends it, with
+			// the rest of the cluster or the next argument as its value.
+			for j := 1; j < len(a); j++ {
+				if strings.IndexByte("eBT", a[j]) >= 0 {
 					break
 				}
-				v = f[len(f)-1]
+				if a[j] != 'f' {
+					continue
+				}
+				if j+1 < len(a) {
+					opt, v, ok = "--filter", a[j+1:], true
+				} else if i+1 < len(args) {
+					i++
+					opt, v, ok = "--filter", args[i], true
+				}
+				break
 			}
-			out = append(out, v)
-			break
 		}
+		if !ok {
+			continue
+		}
+		if opt == "--filter" {
+			f, merge := mergeRuleFile(v)
+			if !merge {
+				continue
+			}
+			v = f
+		}
+		out = append(out, v)
 	}
 	return out
+}
+
+// mergeRuleFile returns the file a filter rule merges, if it is a merge rule. A
+// rule is its name, then optional modifiers after a comma, then a space or an
+// underscore, then its argument: "merge r", "merge,- r", "merge_r", ". r", "._r".
+// dir-merge (":") reads files inside the tree, which a change to the tree covers.
+func mergeRuleFile(rule string) (string, bool) {
+	rule = strings.TrimSpace(rule)
+	sep := strings.IndexAny(rule, " _")
+	if sep < 0 {
+		return "", false
+	}
+	name := rule[:sep]
+	if c := strings.IndexByte(name, ','); c >= 0 {
+		name = name[:c]
+	}
+	if name != "merge" && name != "." && !strings.HasPrefix(name, ".") {
+		return "", false
+	}
+	return strings.TrimSpace(rule[sep+1:]), true
 }
 
 // ---- rename ----
