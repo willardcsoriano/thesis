@@ -1,6 +1,6 @@
 ## Overview
 
-Clean blank copies of the course's Thesis 2 action plan templates (AP1 cover page, AP2 activities, AP3 deliverables), for the group to fill instead of the originals. The originals in `../references/` stay exactly as the course issued them and are never edited. These copies keep the originals' layout, wording and required rows, and remove only their accidents: stray ink marks, printed line numbers, filler text, mixed paper sizes and typos. They are built by `clean_templates.py`, so every change from the originals is in that one file and can be re-run when the course issues new templates. The filled action plan is made from these copies, never from the originals.
+Clean blank copies of the course's Thesis 2 action plan templates (AP1 cover page, AP2 activities, AP3 deliverables), for the group to fill instead of the originals. The originals in `../references/` keep the content the course issued and are never edited; only the creator and last-saved-by fields of their metadata were removed (#195), since this repository is public. These copies keep the originals' layout, wording and required rows, and remove only their accidents: stray ink marks, printed line numbers, filler text, mixed paper sizes and typos. They are built by `clean_templates.py`, so every change from the originals is in that one file and can be re-run when the course issues new templates. The filled action plan is made from these copies, never from the originals.
 
 ## Table of Contents
 
