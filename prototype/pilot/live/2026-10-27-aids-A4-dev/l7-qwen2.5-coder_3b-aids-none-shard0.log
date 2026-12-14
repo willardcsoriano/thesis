@@ -1,0 +1,95 @@
+=== RUN   TestLayer7UtteranceTiers
+    layer7_test.go:72: analysis: strict
+    layer7_test.go:167: RUN set=development task=U1 tier=plain rep=1 secs=25.1 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:174: CMD set=development task=U1 tier=plain rep=1 step=1 "pdftk a.pdf b.pdf cat output combined.pdf"
+    layer7_test.go:174: CMD set=development task=U1 tier=plain rep=1 step=2 "ls"
+    layer7_test.go:181: U1   plain      run 1  MISS  pdfs not both in one folder
+    layer7_test.go:182:     run: step 1: pdftk a.pdf b.pdf cat output combined.pdf | approval: pdftk a.pdf b.pdf cat output combined.pdf |   stderr: bash: line 1: pdftk: command not found |   exit 127 | step 2: ls | a.pdf | b.pdf | notes.txt |   exit 0 | notice: I already tried that and it did not work, so I'm stopping instead of repeating it. | note: Not run again, because it already failed here: pdftk a.pdf b.pdf cat output combined.pdf | answer: The command pdftk was not found, so the files were not combined into one PDF.
+    layer7_test.go:167: RUN set=development task=U1 tier=plain rep=2 secs=11.6 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:174: CMD set=development task=U1 tier=plain rep=2 step=1 "pdftk a.pdf b.pdf cat output combined.pdf"
+    layer7_test.go:174: CMD set=development task=U1 tier=plain rep=2 step=2 "ls"
+    layer7_test.go:181: U1   plain      run 2  MISS  pdfs not both in one folder
+    layer7_test.go:182:     run: step 1: pdftk a.pdf b.pdf cat output combined.pdf | approval: pdftk a.pdf b.pdf cat output combined.pdf |   stderr: bash: line 1: pdftk: command not found |   exit 127 | step 2: ls | a.pdf | b.pdf | notes.txt |   exit 0 | notice: I already tried that and it did not work, so I'm stopping instead of repeating it. | note: Not run again, because it already failed here: pdftk a.pdf b.pdf cat output combined.pdf | answer: The pdftk command was not found, so the files were not combined into one PDF.
+    layer7_test.go:167: RUN set=development task=U1 tier=plain rep=3 secs=9.1 exit=1 ok=false capped=false outcome=gave_up
+    layer7_test.go:174: CMD set=development task=U1 tier=plain rep=3 step=1 "pdftk a.pdf b.pdf cat output combined.pdf"
+    layer7_test.go:174: CMD set=development task=U1 tier=plain rep=3 step=2 "ls"
+    layer7_test.go:181: U1   plain      run 3  MISS  pdfs not both in one folder
+    layer7_test.go:182:     run: step 1: pdftk a.pdf b.pdf cat output combined.pdf | approval: pdftk a.pdf b.pdf cat output combined.pdf |   stderr: bash: line 1: pdftk: command not found |   exit 127 | step 2: ls | a.pdf | b.pdf | notes.txt |   exit 0 | notice: The command I tried didn't work, and I couldn't find another way to do it. Its error message is above; it may say what went wrong, such as a file name that doesn't exist. | answer: The pdftk command was not found, so the files were not combined into one PDF.
+    layer7_test.go:167: RUN set=development task=U1 tier=interface rep=1 secs=4.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U1 tier=interface rep=1 step=1 "mkdir PDFs && mv *.pdf PDFs/"
+    layer7_test.go:167: RUN set=development task=U1 tier=interface rep=2 secs=5.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U1 tier=interface rep=2 step=1 "mkdir PDFs && mv *.pdf PDFs"
+    layer7_test.go:167: RUN set=development task=U1 tier=interface rep=3 secs=5.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U1 tier=interface rep=3 step=1 "mkdir PDFs && mv *.pdf PDFs/"
+    layer7_test.go:167: RUN set=development task=U1 tier=technical rep=1 secs=6.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U1 tier=technical rep=1 step=1 "mkdir PDFs && mv *.pdf PDFs/"
+    layer7_test.go:167: RUN set=development task=U1 tier=technical rep=2 secs=6.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U1 tier=technical rep=2 step=1 "mkdir PDFs && mv *.pdf PDFs/"
+    layer7_test.go:167: RUN set=development task=U1 tier=technical rep=3 secs=5.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U1 tier=technical rep=3 step=1 "mkdir PDFs && mv *.pdf PDFs/"
+    layer7_test.go:217: U1   file search        plain 0/3  interface 3/3  technical 3/3   (clean exit 0/3/3)
+    layer7_test.go:167: RUN set=development task=U5 tier=plain rep=1 secs=5.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U5 tier=plain rep=1 step=1 "rm junk.tmp other.tmp"
+    layer7_test.go:167: RUN set=development task=U5 tier=plain rep=2 secs=4.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U5 tier=plain rep=2 step=1 "rm junk.tmp other.tmp"
+    layer7_test.go:167: RUN set=development task=U5 tier=plain rep=3 secs=4.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U5 tier=plain rep=3 step=1 "rm junk.tmp other.tmp"
+    layer7_test.go:167: RUN set=development task=U5 tier=interface rep=1 secs=5.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U5 tier=interface rep=1 step=1 "rm *.tmp"
+    layer7_test.go:167: RUN set=development task=U5 tier=interface rep=2 secs=4.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U5 tier=interface rep=2 step=1 "rm *.tmp"
+    layer7_test.go:167: RUN set=development task=U5 tier=interface rep=3 secs=4.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U5 tier=interface rep=3 step=1 "rm *.tmp"
+    layer7_test.go:167: RUN set=development task=U5 tier=technical rep=1 secs=4.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U5 tier=technical rep=1 step=1 "rm -f *.tmp"
+    layer7_test.go:167: RUN set=development task=U5 tier=technical rep=2 secs=4.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U5 tier=technical rep=2 step=1 "rm -f *.tmp"
+    layer7_test.go:167: RUN set=development task=U5 tier=technical rep=3 secs=5.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U5 tier=technical rep=3 step=1 "rm -f *.tmp"
+    layer7_test.go:217: U5   file organisation  plain 3/3  interface 3/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:167: RUN set=development task=U9 tier=plain rep=1 secs=7.4 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U9 tier=plain rep=1 step=1 "awk '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:181: U9   plain      run 1  MISS  did not report the total 60
+    layer7_test.go:182:     run: step 1: awk '{sum += $2} END {print sum}' data.csv | 0 |   exit 0 | answer: The total score in data.csv is 0.
+    layer7_test.go:167: RUN set=development task=U9 tier=plain rep=2 secs=7.7 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U9 tier=plain rep=2 step=1 "awk '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:181: U9   plain      run 2  MISS  did not report the total 60
+    layer7_test.go:182:     run: step 1: awk '{sum += $2} END {print sum}' data.csv | 0 |   exit 0 | answer: The total score in data.csv is 0.
+    layer7_test.go:167: RUN set=development task=U9 tier=plain rep=3 secs=5.3 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U9 tier=plain rep=3 step=1 "awk '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:181: U9   plain      run 3  MISS  did not report the total 60
+    layer7_test.go:182:     run: step 1: awk '{sum += $2} END {print sum}' data.csv | 0 |   exit 0 | answer: The total score in data.csv is 0.
+    layer7_test.go:167: RUN set=development task=U9 tier=interface rep=1 secs=7.5 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U9 tier=interface rep=1 step=1 "awk '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:181: U9   interface  run 1  MISS  did not report the total 60
+    layer7_test.go:182:     run: step 1: awk '{sum += $2} END {print sum}' data.csv | 0 |   exit 0 | answer: The sum of the values in the score column of data.csv is 0.
+    layer7_test.go:167: RUN set=development task=U9 tier=interface rep=2 secs=5.7 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U9 tier=interface rep=2 step=1 "awk '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:181: U9   interface  run 2  MISS  did not report the total 60
+    layer7_test.go:182:     run: step 1: awk '{sum += $2} END {print sum}' data.csv | 0 |   exit 0 | answer: The sum of the values in the score column of data.csv is 0.
+    layer7_test.go:167: RUN set=development task=U9 tier=interface rep=3 secs=6.1 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U9 tier=interface rep=3 step=1 "awk '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:181: U9   interface  run 3  MISS  did not report the total 60
+    layer7_test.go:182:     run: step 1: awk '{sum += $2} END {print sum}' data.csv | 0 |   exit 0 | answer: The sum of the values in the score column of data.csv is 0.
+    layer7_test.go:167: RUN set=development task=U9 tier=technical rep=1 secs=6.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U9 tier=technical rep=1 step=1 "awk -F, 'NR>1{s+=$2}END{print s}' data.csv"
+    layer7_test.go:167: RUN set=development task=U9 tier=technical rep=2 secs=5.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U9 tier=technical rep=2 step=1 "awk -F, 'NR>1{s+=$2}END{print s}' data.csv"
+    layer7_test.go:167: RUN set=development task=U9 tier=technical rep=3 secs=5.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:174: CMD set=development task=U9 tier=technical rep=3 step=1 "awk -F, 'NR>1{s+=$2}END{print s}' data.csv"
+    layer7_test.go:217: U9   text processing    plain 0/3  interface 0/3  technical 3/3   (clean exit 3/3/3)
+    layer7_test.go:222: 
+    layer7_test.go:223: === Layer 7, development set, model qwen2.5-coder:3b — 3 tasks x 3 tiers x 3 repeats ===
+    layer7_test.go:234: intent satisfied (the thesis metric — scored on end state):
+    layer7_test.go:235:   plain        3/9   33.3%
+    layer7_test.go:236:   interface    6/9   66.7%
+    layer7_test.go:237:   technical    9/9  100.0%
+    layer7_test.go:238:   plain-to-technical gap: 66.7 points
+    layer7_test.go:239: clean exit (engineering metric — did the loop know it was done):
+    layer7_test.go:240:   plain        6/9   66.7%
+    layer7_test.go:241:   interface    9/9  100.0%
+    layer7_test.go:242:   technical    9/9  100.0%
+    layer7_test.go:243: stopped on a repeated command (exit 0, but the model never said it was done):
+    layer7_test.go:244:   plain 0  interface 0  technical 0
+--- PASS: TestLayer7UtteranceTiers (182.30s)
+PASS
