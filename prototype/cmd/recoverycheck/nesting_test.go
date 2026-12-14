@@ -162,3 +162,29 @@ func TestRsyncOptionsAreReadAsRsyncReadsThem(t *testing.T) {
 		}
 	}
 }
+
+// rsync's dry run must stay a dry run, and its listing must be there to read
+// (review of 7761836, item 1). After a "--" the dry-run flags the analysis added
+// were operands, so rsync copied for real into a directory named
+// --itemize-changes (read-only under bubblewrap, so the dry run failed); the first
+// now runs, captured. -q, --out-format and --stderr=all leave no listing, which on
+// main's analyzer read as "transfers nothing" and lost dir_c/item.txt's content;
+// they ask.
+func TestRsyncDryRunStaysReadable(t *testing.T) {
+	bw := workingBwrap(t)
+	tr := runTrial(bw, Case{ID: "dash", Setup: nestingSetup, Cmd: "rsync -aI -- dir_a/ dir_c/"}, 3, os.Getenv("HOME"))
+	if tr.skipped != "" || !tr.ok {
+		t.Errorf("rsync -aI -- dir_a/ dir_c/: skipped %q, V3 restored exactly: %v %v %v", tr.skipped, tr.ok, tr.diffs, tr.undoErrs)
+	}
+	for _, cmd := range []string{
+		"rsync -aIq dir_a/ dir_c/",
+		"rsync -aI --out-format=X dir_a/ dir_c/",
+		"rsync -aI --stderr=all dir_a/ dir_c/",
+		"rsync -aI --no-i dir_a/ dir_c/",
+	} {
+		tr := runTrial(bw, Case{ID: "out", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
+		}
+	}
+}

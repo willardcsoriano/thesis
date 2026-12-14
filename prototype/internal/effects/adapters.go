@@ -456,6 +456,13 @@ func ruleRsync(st *state, c *call) {
 		st.unrec(c, "rsync with a reference tree (--compare-dest, --copy-dest, --link-dest) removes destination files its dry run does not list")
 		return
 	}
+	// The dry run's itemized output is what is read: these silence it, turn it
+	// off, replace its format or send it to standard error, and an empty listing
+	// reads as "transfers nothing". On main's analyzer -q and --out-format did so.
+	if o.has("q", "quiet", "no-itemize-changes", "no-i", "out-format", "log-format", "msgs2stderr", "stderr") {
+		st.unresolved(c, "rsync option that changes its output, so the dry run's listing cannot be read")
+		return
+	}
 	ops := o.operands
 	if len(ops) < 2 {
 		return
@@ -501,8 +508,12 @@ func ruleRsync(st *state, c *call) {
 	// filter file it could not read, a source it could not open) lists only what it
 	// got to, which reads as "transfers nothing". So the shell reports rsync's
 	// status after its output, and any failure is unresolved.
-	argv := append([]string{"bash", "-c", `"$@"; echo "` + rsyncStatus + `$?"`, "_", "rsync"}, c.args...)
-	argv = append(argv, "--dry-run", "--itemize-changes")
+	//
+	// --dry-run and --itemize-changes go first: after a "--" they would be operands,
+	// and the run would be real. Placed first they can be undone by an option that
+	// follows, and rsync has no --no-dry-run; the options that turn itemizing off
+	// or move rsync's output away are refused above.
+	argv := append([]string{"bash", "-c", `"$@"; echo "` + rsyncStatus + `$?"`, "_", "rsync", "--dry-run", "--itemize-changes"}, c.args...)
 	raw, ok := st.dry(c, argv)
 	if !ok {
 		return
