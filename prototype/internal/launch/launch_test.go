@@ -646,6 +646,29 @@ func TestOpenRespectsACancelledContextBeforeStarting(t *testing.T) {
 	}
 }
 
+// The chat resolves, asks, then starts: a Ctrl+C after the yes and before the
+// start must still start nothing.
+func TestStartRespectsACancelAfterResolving(t *testing.T) {
+	b := newBox(t)
+	b.runner("xdg-open")
+	ctx, cancel := context.WithCancel(context.Background())
+	plan, err := Resolve(ctx, "https://example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	if _, err := plan.Start(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v", err)
+	}
+	// Start returns on the cancel without waiting for the launcher, so one
+	// that did start needs a moment to record itself.
+	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if b.argv("xdg-open") != nil {
+			t.Fatal("started after cancel")
+		}
+	}
+}
+
 // xdg-open decides by content, so a desktop entry, a KDE link or a script
 // saved under a harmless name is as dangerous as one named for what it is.
 func TestFilesThatLookHarmlessButRunAreRefusedByContent(t *testing.T) {

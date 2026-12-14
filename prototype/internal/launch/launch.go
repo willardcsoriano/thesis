@@ -501,6 +501,10 @@ func start(ctx context.Context, bin string, args []string, shown, label string) 
 	cmd := exec.Command(bin, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, nil, nil
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	// A Ctrl+C between the yes and here takes the yes back: nothing starts.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := cmd.Start(); err != nil {
 		return &LaunchFailedError{Target: shown, Launcher: label, Err: err}
 	}
