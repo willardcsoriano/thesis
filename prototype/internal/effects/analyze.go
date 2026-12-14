@@ -918,8 +918,9 @@ var nondeterministic = regexp.MustCompile(`/dev/u?random|\$RANDOM|\$\$|\bshuf\b|
 // input of a pipeline, may list a directory after an earlier part of the line
 // created, moved or removed a name. The text runs against the disk as it is before
 // the line, so a listing in it (a glob, ls, find) would miss or invent names. Which
-// directory it lists cannot be read reliably ($D, a cd), so any unquoted glob, and
-// any command outside a few that never list a directory, counts.
+// directory it lists cannot be read reliably ($D, a cd), so any unquoted glob or
+// parameter expansion, and any command outside a few that never list a
+// directory, counts.
 func (st *state) listsChangedNames(text string) bool {
 	if len(st.virt.created) == 0 && len(st.virt.removed) == 0 {
 		return false
@@ -943,6 +944,10 @@ func (st *state) listsChangedNames(text string) bool {
 						lists = true
 					}
 				case *syntax.ExtGlob:
+					lists = true
+				case *syntax.ParamExp:
+					// An unquoted expansion is globbed after it is expanded, and
+					// what it holds ($p='dir_a/*') is not read here.
 					lists = true
 				}
 			}
