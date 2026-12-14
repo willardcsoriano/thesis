@@ -613,7 +613,7 @@ func TestCopyOfATreeTheLineAddedToAsks(t *testing.T) {
 		"cp -r dir_a dir_b && cp -r dir_a dir_c",                         // the same unchanged source twice
 		"touch dir_ab/new.txt && cp -r dir_a dir_c",                      // a sibling whose name starts with the source's
 		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/", // the destination changed, but grew nothing
-		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/",               // contents only: item.txt is overwritten, no path is added           // the same unchanged source twice
+		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/",               // contents only: no path is added, and the files match in size and time, so nothing is transferred
 		"mkdir out && cp -r dir_a out",                                   // added to the destination only
 		"echo more >> dir_a/item.txt && cp -r dir_a dir_c",               // a write adds no path
 		"rm dir_a/item.txt && cp -r dir_a dir_c",                         // a removal adds no path
