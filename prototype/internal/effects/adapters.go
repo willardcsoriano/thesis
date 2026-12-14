@@ -468,6 +468,15 @@ func ruleRsync(st *state, c *call) {
 	if st.copyReadsChangedTree(c, true, follows, srcs...) {
 		return
 	}
+	if hasPrefixAny(c.args, "--del") {
+		// --delete prunes the destination by what the dry run sees in it, which is
+		// the disk before the line: whatever an earlier part added there would be
+		// deleted unlisted.
+		if added, _ := st.changesUnder([]string{c.abs(ops[len(ops)-1])}); added {
+			st.unrec(c, "an earlier part of the line adds to the destination rsync prunes, so what it deletes cannot be listed beforehand")
+			return
+		}
+	}
 	argv := append([]string{"rsync"}, c.args...)
 	argv = append(argv, "--dry-run", "--itemize-changes")
 	out, ok := st.dry(c, argv)

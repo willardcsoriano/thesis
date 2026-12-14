@@ -573,6 +573,21 @@ func TestCopyOfATreeTheLineAddedToAsks(t *testing.T) {
 			t.Errorf("%s: asks for another reason: %+v", cmd, a.Issues)
 		}
 	}
+	// rsync --delete prunes its destination by what the dry run saw there, before
+	// the line: what an earlier part added would be deleted unlisted.
+	for _, cmd := range []string{
+		"mkdir dir_c/sub && rsync -a --delete dir_a/ dir_c/",
+		"touch dir_c/new.txt && rsync -a --del dir_a/ dir_c/",
+	} {
+		a := analyze(t, wd, cmd, true)
+		found := false
+		for _, is := range a.Issues {
+			found = found || strings.Contains(is.Reason, "adds to the destination rsync prunes")
+		}
+		if a.Verdict().Class != Unrecoverable || !found {
+			t.Errorf("%s: %+v, want it to ask because the destination grew", cmd, a.Issues)
+		}
+	}
 	// rsync chooses what to transfer by size, time or presence, so a write, a removal
 	// or a touch under its source changes what it overwrites or deletes: lost, not
 	// just left behind.
@@ -595,13 +610,14 @@ func TestCopyOfATreeTheLineAddedToAsks(t *testing.T) {
 		}
 	}
 	for _, cmd := range []string{
-		"cp -r dir_a dir_b && cp -r dir_a dir_c",           // the same unchanged source twice
-		"touch dir_ab/new.txt && cp -r dir_a dir_c",        // a sibling whose name starts with the source's
-		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/", // contents only: item.txt is overwritten, no path is added           // the same unchanged source twice
-		"mkdir out && cp -r dir_a out",                     // added to the destination only
-		"echo more >> dir_a/item.txt && cp -r dir_a dir_c", // a write adds no path
-		"rm dir_a/item.txt && cp -r dir_a dir_c",           // a removal adds no path
-		"rsync -a dir_a dir_b && rsync -a dir_c dir_b",     // a second source that the line left alone
+		"cp -r dir_a dir_b && cp -r dir_a dir_c",                         // the same unchanged source twice
+		"touch dir_ab/new.txt && cp -r dir_a dir_c",                      // a sibling whose name starts with the source's
+		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/", // the destination changed, but grew nothing
+		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/",               // contents only: item.txt is overwritten, no path is added           // the same unchanged source twice
+		"mkdir out && cp -r dir_a out",                                   // added to the destination only
+		"echo more >> dir_a/item.txt && cp -r dir_a dir_c",               // a write adds no path
+		"rm dir_a/item.txt && cp -r dir_a dir_c",                         // a removal adds no path
+		"rsync -a dir_a dir_b && rsync -a dir_c dir_b",                   // a second source that the line left alone
 	} {
 		if v := analyze(t, wd, cmd, true).Verdict(); v.Class == Unrecoverable {
 			t.Errorf("%s: asks (%v), but nothing it copies was added by the line", cmd, v.Reasons)
