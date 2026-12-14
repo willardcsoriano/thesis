@@ -17,8 +17,10 @@ import (
 // step. So the stubs here behave like the real tools in exactly those ways,
 // and each test plants one hijack the review of 73ca923 found. Without a yes,
 // no launcher starts at all, so how faithfully a stub resolves things does not
-// matter to that half. With a yes, the command shown is the command that ran:
-// the person saw what they approved, hijack included.
+// matter to that half. With a yes, the command shown is the command that ran,
+// and the hijack then runs: only the PATH one changes what is shown (its
+// launcher's path), so the yes is consent to the open, not a view of which
+// program handles it (D54, #261).
 
 // The real launchers' resolution, as far as the hijacks need it. gtk-launch
 // looks the ID up the way GLib does (every *.desktop below applications/,

@@ -157,8 +157,10 @@ Usage:
   synapse version                  the build's version
 
 run reads confirmations from stdin; answer y to approve. Anything else, or a
-closed stdin, declines, so nothing unrecoverable runs unattended. Prompts and
-diagnostics go to stderr; stdout carries only results.
+closed stdin, declines, so nothing unrecoverable runs unattended. Opening an
+app, file, folder or web address also asks, and only a person at a terminal
+can answer that: with stdin from a pipe or a file, it opens nothing (exit 3).
+Prompts and diagnostics go to stderr; stdout carries only results.
 
 --json writes one JSON object per line to stdout: command, result, answer,
 notice, problem, note, approval, and open events, then a final
