@@ -572,6 +572,11 @@ func ruleRsync(st *state, c *call) {
 		if name == "./" || name == "." {
 			continue
 		}
+		if m[1][0] == '.' && m[1][1] == 'f' && strings.ContainsAny(m[1][4:5], "tT") {
+			// Only the file's times change ("--size-only -t"): no content is
+			// written, but a later tool comparing times sees the file differently.
+			st.virt.touched[p] = true
+		}
 		if strings.HasPrefix(m[1][2:], "++") {
 			st.add(c, Effect{Kind: Create, Path: p})
 		} else if m[1][0] == '>' || m[1][0] == '<' || m[1][0] == 'c' && !strings.HasSuffix(name, "/") {

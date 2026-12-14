@@ -213,3 +213,17 @@ func TestRsyncFilterFilesItDoesNotNameAsk(t *testing.T) {
 		}
 	}
 }
+
+// An rsync that sets only times (--size-only -t) writes no content, but a later
+// rsync comparing times sees its destination differently from the dry run
+// (review of 7761836, item 4). Before this fix the line lost dir_c/item.txt's
+// content.
+func TestTimesOnlyRsyncIsAChangeOfTimes(t *testing.T) {
+	bw := workingBwrap(t)
+	cmd := "rsync -rt --size-only dir_b/ dir_c/ && rsync -a dir_a/ dir_c/"
+	c := Case{ID: "times", Setup: nestingSetup + " && touch -d 2000-01-01 dir_b/item.txt", Cmd: cmd}
+	tr := runTrial(bw, c, 3, os.Getenv("HOME"))
+	if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+		t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
+	}
+}
