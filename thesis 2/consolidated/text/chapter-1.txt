@@ -419,7 +419,7 @@ and how much less often it asks. Its capture coverage, the share of the 325 it
 captured beforehand and undo then restored exactly, was 89.5%, where the fail-
 
 ──────── p. 9 ────────
-                                                                                          9
+                                                                                           9
 
 
          closed list restored none. Of the 372 commands that lose nothing, it asked about
@@ -447,17 +447,19 @@ contribution is deployed and validated in use.
          analysis’s plan names before the command runs, and records a recovery journal
 
          from which the command can be undone.
-      2. A validation of the analysis in use. A controlled study in which 40 participants,
-         spanning novice users to power users and measured by a proficiency score rather
+      2. A validation of the analysis in use. A controlled study in which 40 participants
+         (as proposed; the scale is to be agreed with the adviser), spanning novice users to
 
-         than sorted into groups, operate the platform on matched tasks. It measures silent
-         loss, verified restoration, and needless confirmation on commands people cause,
+         power users and measured by a proficiency score rather than sorted into groups,
+         operate the platform on matched tasks.            It measures silent loss, verified
 
-         and characterizes the platform through task success, time, error rate, and
-         workload against each participant’s own primary operating system.
+         restoration, and needless confirmation on commands people cause, and
+         characterizes the platform through task success, time, error rate, and workload
 
+         against each participant’s own primary operating system.
          The research contribution is evaluated on a labeled command corpus,
 independently of any participant, so it is reported separately from the platform and its
+
 validation, and a negative result on any of the three is reported as such.
 
 ──────── p. 10 ────────
@@ -594,7 +596,7 @@ and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable w
 restoring a system.
 
 ──────── p. 13 ────────
-                                                                                                         13
+                                                                                                  13
 
 
           Fifth, the analysis does not ask less often than the pattern list, which it does not
@@ -613,7 +615,10 @@ machines) rather than a hosted frontier model, prioritizing privacy and offline 
 over the potentially higher capability of larger hosted alternatives5 . This may limit how
 often a request is translated correctly, which bounds the validation study but not the
 
-analysis, since the analysis takes whatever command it is given.
+analysis, since the analysis takes whatever command it is given. In the study, the rented
+server stands in for the user’s own machine, so participants’ requests cross a border to
+reach it; that transfer is declared in Chapter 3, Section 2.5 and awaits the ethics review.
+
           Seventh, the platform targets the Linux desktop, and the validation study’s
 findings may not generalize to Windows or macOS. Because every condition of the study
 
@@ -622,8 +627,8 @@ adviser’s approval, a lag bias favoring SynapseOS and a hardware difference be
 
 machines remain after matching, and are reported rather than removed (Chapter 3,
 Section 3.7). The study is also bounded by the task coverage of the OSWorld benchmark
-
 and the custom task suite, and it excludes users with motor accessibility needs for ethics-
+
 review and recruitment reasons, so accessibility-specific configurations such as speech-
 instructed operation for atypical speech [14] are out of scope.
 
@@ -635,14 +640,14 @@ Notes
            adaptable to many tasks. Multimodal variants accept multiple input types — typically text
            and images — enabling the model to interpret visual interfaces and screenshots alongside
            natural language.
-        2. Computer-using agents are AI systems that interact with a computer’s graphical environment —
-           clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-level
-           automation, they operate through the same visual interface a human would use.
 
 ──────── p. 14 ────────
                                                                                                    14
 
 
+2. Computer-using agents are AI systems that interact with a computer’s graphical environment —
+   clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-level
+   automation, they operate through the same visual interface a human would use.
 3. The session layer (or simply, the session) is the software the user directly interacts with
    immediately after login — the desktop shell, window manager, session manager, and
    application launcher on a graphical system, or the login shell on a text terminal. It is distinct

@@ -893,34 +893,40 @@ subscription allows. If the trial shows that the lag cannot be matched, that a r
 long, that the shortcuts cannot be fixed, or that Windows 11 cannot be deployed in a usable
 
 region, the study falls back to SynapseOS alone, without the comparison with the
-participant’s own system.
+participant’s own system. The gates come in this order: the trial, the adviser’s approval,
 
-         The study involves 40 participants spanning the range of computing proficiency:
+the ethics application and its approval, the pilot, and then the main study.
 
-from novice users, recruited from the general university population, who have limited
+         The study involves 40 participants (as proposed; the scale is to be agreed with the
 
-computing experience, can perform only basic tasks such as web browsing and document
+adviser) spanning the range of computing proficiency: from novice users, recruited from
 
-editing, and have no command-line familiarity; through everyone in between; to power
+the general university population, who have limited computing experience, can perform
 
-users, recruited from the university’s information technology and computer science
+only basic tasks such as web browsing and document editing, and have no command-line
 
-programs and proficient on their primary OS in file management, system monitoring, and
-process administration. No participant is assigned to a group: each is measured by the
+familiarity; through everyone in between; to power users, recruited from the university’s
+information technology and computer science programs and proficient on their primary OS
 
-proficiency score of Section 1.4, and every enrolled participant is analyzed.
+in file management, system monitoring, and process administration. No participant is
 
-         Participants are recruited through university channels, only after ethics approval is
+assigned to a group: each is measured by the proficiency score of Section 1.4, and every
 
-secured. Recruitment enforces a minimum of four of the forty per primary OS (Windows,
+participant who completes both conditions is analyzed; one who cannot is reported and left
 
-macOS, Linux), so that the sample cannot concentrate in one OS and leave the per-OS
+out of the paired analysis (Section 1.2(d)).
 
 ──────── p. 64 ────────
                                                                                              64
 
 
+         Participants are recruited through university channels, only after ethics approval is
+secured. Recruitment enforces a minimum of four of the forty per primary OS (Windows,
+
+macOS, Linux), so that the sample cannot concentrate in one OS and leave the per-OS
+
 exploratory subgroup analysis (Section 3.4) without data for the others. It also aims for at
+
 least fifteen of the forty reporting basic and at least fifteen reporting advanced proficiency
 
 on their primary OS, so that the proficiency score of Section 1.4 spans its range. Within
@@ -928,12 +934,12 @@ on their primary OS, so that the proficiency score of Section 1.4 spans its rang
 these quotas, eligible volunteers are enrolled first-come until forty are reached, and a quota
 
 still unmet at the end is reported as a limitation. Because a daily Linux user with basic
-
 proficiency is uncommon, the Linux quota is met from more proficient users if it cannot
 
 include one, and the resulting imbalance is reported rather than concealed. Consent has
 
 two stages: a short screening consent at sign-up, covering the screening questionnaire and
+
 screener call, how the volunteer’s data are kept, and their destruction if the volunteer is not
 
 enrolled; and the full informed consent (Appendix J) at the start of the session. Participant
@@ -941,7 +947,6 @@ enrolled; and the full informed consent (Appendix J) at the start of the session
 data are pseudonymized at collection under the participant ID scheme of Section 2.5;
 
 recordings, which cannot be anonymized at collection, are governed by the retention and
-
 destruction rule stated there.
 
          Participants complete the SUS and NASA-TLX questionnaires after each
@@ -951,12 +956,12 @@ condition, and a brief semi-structured interview after both gathers qualitative 
 
 
 1.3 Why
-
          The analysis is evaluated against a labeled corpus of shell commands rather than
 
 through participants, because its research questions concern what a command does, which
 
 can be observed directly, and not what a person does. The separation is deliberate, and it
+
 has a practical consequence: this evaluation depends on no ethics approval, no recruitment,
 
 and no participant sessions, so it can be completed and reported independently of the
@@ -966,23 +971,23 @@ validation study’s schedule.
          The corpus is sized against the classes the analysis has to separate, not against a
 
 single overall total. Commands are drawn until a fixed number carry each ground-truth
-
 label, so that the label the false-negative test needs — a command that loses something —
+
+──────── p. 65 ────────
+                                                                                             65
+
 
 is present in quantity whatever NL2Bash’s own composition, which is mostly read-only.
 
 The target is on the order of 780 commands: about 450 from NL2Bash, of which 150 are
+
 losses; about 250 from templates; and about 80 external. This is a coverage-based target
-
-──────── p. 65 ────────
-                                                                                                65
-
-
 rather than a power-computed one: a classical power analysis needs an assumed effect
 
 size, and the quantity of interest, the false-negative rate, is expected to be low for both the
 
 baseline and the algorithm, the regime in which an assumed effect size would be a guess.
+
 What the corpus must give is enough losses that a Wilson interval on a proportion near
 
 zero remains informative, and 150 does.
@@ -990,12 +995,12 @@ zero remains informative, and 150 does.
          The OSWorld benchmark serves as a secondary check on the platform, for the
 
 reason given in (b) above: it relates the platform’s results to the existing literature. The
-
 analysis itself is evaluated on the command corpus, for the reasons just given.
 
          A custom cross-platform task suite is necessary because OSWorld’s task coverage
 
 does not represent the human-goal-framed system tasks relevant to this study — file
+
 organization, system monitoring, process management, and text processing — achievable
 
 both through SynapseOS natural language commands and through participants' native OS
@@ -1003,12 +1008,12 @@ both through SynapseOS natural language commands and through participants' nativ
 tools (Windows, macOS, or Linux graphical desktop). Tasks are scoped to operations
 
 achievable via bash on SynapseOS and via native graphical or terminal tools on the
-
 comparison machine.
 
          The evaluation follows a convergent (parallel) mixed-methods design: the
 
 quantitative performance measures — task completion time, error rate, SUS, and NASA-
+
 TLX — and the qualitative interview data are collected concurrently within each session
 
 and integrated at the interpretation stage, so that the measured differences between
@@ -1016,29 +1021,29 @@ and integrated at the interpretation stage, so that the measured differences bet
 conditions and participants' accounts of why those differences arise inform one another
 
 rather than being read in isolation.
-
          The within-subjects design is chosen because it allows each participant to serve as
 
 their own control, producing a direct comparison between conditions while requiring a
 
 smaller participant pool than a between-subjects design. Counterbalancing addresses the
+
+──────── p. 66 ────────
+                                                                                                66
+
+
 primary threat to internal validity, the learning effect, by distributing it across conditions; it
 
 does not remove asymmetric transfer, which the parallel forms limit and Section 3.7 states
 
 as a limitation.
 
-──────── p. 66 ────────
-                                                                                         66
-
-
          The expert baseline design — using each participant’s primary OS as Condition
-
 B rather than a fixed Linux graphical desktop — is chosen because a fixed Linux baseline
 
 would confound interface quality with OS familiarity. The overwhelming majority of
 
 participants have never used a Linux desktop, so performance under that condition would
+
 reflect unfamiliarity with a foreign environment, not a meaningful comparison of interface
 
 paradigms. Measuring the platform against what participants already know and use daily
@@ -1046,12 +1051,12 @@ paradigms. Measuring the platform against what participants already know and use
 characterizes it more honestly than measuring it against a system they meet for the first
 
 time. These platform measures remain characterizations, however; the validation outcome
-
 proper is the analysis’s behavior on the commands participants cause (Section 3.5(e)).
 
          Spanning novice to power users lets the validation study show whether the
 
 analysis’s decisions hold both for people who can read the commands it judges and for
+
 people who cannot, and lets it characterize the platform across both. The validation data
 
 accordingly serve two purposes. The system performance data, including the analysis’s
@@ -1059,12 +1064,12 @@ accordingly serve two purposes. The system performance data, including the analy
 decision on every command participants cause, validate the analysis in use: they show
 
 whether its verdicts and captures hold on commands the corpus does not contain, and
-
 whether undo restores what participants’ commands changed. The user study metrics and
 
 benchmark coverage characterize the platform on which the analysis is deployed. The
 
 research questions themselves are answered against the labeled command corpus described
+
 in Section 3.1.
 
 
@@ -1074,17 +1079,18 @@ in Section 3.1.
          Screening settles who qualifies for the study and where each participant stands in
 
 computing proficiency. Each volunteer completes a screening questionnaire (Appendix H)
+
 online at sign-up, and the behavioral screener below in a short call on their own computer,
 
 before any session is scheduled, so that every scheduled session yields an analyzed
 
 participant. The questionnaire assesses the following dimensions:
 
-         Years of general computer use
-
 ──────── p. 67 ────────
                                                                                             67
 
+
+         Years of general computer use
 
          Primary OS — the operating system used as the primary daily computing
 
@@ -1095,8 +1101,8 @@ participant. The questionnaire assesses the following dimensions:
          Self-reported proficiency on primary OS (basic / intermediate / advanced)
 
          Self-reported command-line familiarity (none / basic / intermediate / advanced)
-
          Prior exposure to conversational AI interfaces — frequency of use (never /
+
          occasionally / regularly / daily) and which tools (chatbots, voice assistants, code-
 
          completion or agentic coding assistants, other LLM-based tools)
@@ -1108,8 +1114,8 @@ self-reported proficiency alone is not a reliable classifier: a participant’s 
 background in one domain (e.g., software development) does not guarantee fluency with a
 
 given OS’s native file management, process monitoring, and system administration tools,
-
 which is the specific competency the proficiency score is intended to capture.           The
+
 screener consists of three timed mini-tasks performed unaided on the participant’s primary
 
 OS using its native tools, one from each of three of the four system-task categories used in
@@ -1121,8 +1127,8 @@ process monitoring (identify the application consuming the most memory via the O
 native system monitor), and application management (determine whether a named
 
 application is installed and identify its version). The facilitator scores each task pass/fail
-
 against a fixed time limit and completion criterion.
+
          Each participant receives a proficiency score from 0 to 8: the number of
 
 behavioral screener tasks passed (0–3), plus self-reported proficiency on the primary OS
@@ -1134,15 +1140,15 @@ to advanced 3). The behavioral screener and the two self-reports enter at roughl
 weight, and the three components are also analyzed separately as a sensitivity check.
 
 Because the score, not a classification, enters the analysis, no participant is excluded for
-
 falling between groups or for a self-report the screener does not confirm; the screener
-corrects the self-report rather than vetoing it. Volunteers are excluded only for eligibility:
 
-being under eighteen, or using the primary OS for fewer than four hours a day. For
+corrects the self-report rather than vetoing it. Volunteers are excluded only for eligibility:
 
 ──────── p. 68 ────────
                                                                                             68
 
+
+being under eighteen, or using the primary OS for fewer than four hours a day. For
 
 description, participants in the lowest third of the score are referred to as novice users and
 
@@ -1165,8 +1171,8 @@ subgroups too small to support a hypothesis test.
 reachable by conversation and by the participant’s usual tools. The custom cross-platform
 
 task suite is designed to cover human-level system tasks achievable both through
-
 SynapseOS natural language commands and through native tools on the participant’s
+
 primary OS. Task design follows four principles:
 
       1. Ecological validity — tasks reflect actions a real user would perform in their
@@ -1178,8 +1184,8 @@ primary OS. Task design follows four principles:
       2. Cross-platform equivalence — all tasks are defined as human-level goals
 
          achievable both through SynapseOS natural language commands (mapped to
-
          bash) and through native tools on the participant’s primary OS (File Explorer,
+
          Task Manager, Finder, Activity Monitor, GNOME, or equivalent). The method
 
          of achievement differs by platform; the human goal does not
@@ -1191,8 +1197,8 @@ primary OS. Task design follows four principles:
          the target operation
 
       4. Population appropriateness — every participant receives the same task set,
-
          with task wording written in plain language accessible to novice users and free of
+
          OS-specific or CLI-specific terminology
 
 ──────── p. 69 ────────
@@ -2169,7 +2175,7 @@ following ethical principles are observed throughout the study:
          retention rule below.
 
 ──────── p. 86 ────────
-                                                                                 86
+                                                                                     86
 
 
 Data minimization: Only the data types specified in Section 1.1 are collected.
@@ -2185,24 +2191,24 @@ participant IDs will be on any server, and no personal accounts or files. The
 
 SynapseOS session log (participant ID, task ID, the typed requests, the
 
-commands and their output, and fallback events) is written on its server; session
+commands and their output, and fallback events) is written on its server; each
 
-logs will be copied to the laptop at the end of each session day, and the servers
+participant’s session logs will be copied to the laptop after their session, before the
 
-then deleted. Screen recordings, and the audio of the closing interview, will be
+machine is reset, and the servers deleted at the end of the session day. Screen
 
-made on the laptop only. On the Mac, each participant’s user account and files
+recordings, and the audio of the closing interview, will be made on the laptop
 
-will be deleted after their session, and the machine is returned to the provider at
-the end of the lease. Remote desktop connections will run through SSH tunnels
+only. On the Mac, each participant’s user account and files will be deleted after
+their session, and the machine is returned to the provider at the end of the lease.
 
-where the protocol is not already encrypted, so that no VNC or RDP port is
+Remote desktop connections will run through SSH tunnels where the protocol is
 
-opened to the internet. The laptop’s disk will be encrypted before any study data
+not already encrypted, so that no VNC or RDP port is opened to the internet.
 
-is on it; that has not yet been done. Interview recordings are deleted after
+The laptop’s disk will be encrypted before any study data is on it; that has not yet
 
-transcription and verification.
+been done. Interview recordings are deleted after transcription and verification.
 
 Processing abroad: some participant data will be processed and stored outside
 
@@ -2218,7 +2224,7 @@ consent form (Appendices I and J) before they consent. The arrangements have
 not yet been reviewed, and nothing here claims that they comply with the Act:
 
 that is for the ethics review to decide.
-Confidentiality: Study findings are reported in aggregate.            No individual
+Confidentiality: Study findings are reported in aggregate.             No individual
 
 participant’s data is disclosed in any form that could enable identification.
 
@@ -2594,64 +2600,69 @@ datasets: the custom cross-platform task suite described in Sections 1.1 and 1.5
 OSWorld benchmark task suite [50], which serves as a secondary check related to, but not
 
 comparable with, published agent scores, since its tasks are adapted, attended, and gated.
-The user study involves 40 participants spanning the range from novice users to power
-users, every one of them analyzed (Section 1.4).              The baseline condition is each
-
-participant’s primary operating system — Windows 11, macOS, or Linux with GNOME
-desktop — on its own rented baseline machine, shown on the study laptop.
+The user study involves 40 participants (as proposed; the scale is to be agreed with the
+adviser) spanning the range from novice users to power users, every one who completes
 
 ──────── p. 95 ────────
                                                                                            95
 
 
+both conditions analyzed (Section 1.4).       The baseline condition is each participant’s
+primary operating system — Windows 11, macOS, or Linux with GNOME desktop — on
+its own rented baseline machine, shown on the study laptop.
+
+
+
 3.4 Validation study: evaluation profile
+
          Every participant uses both interfaces, so each serves as their own comparison.
 The study employs a within-subjects design with two conditions:
-
          Condition A: SynapseOS (conversational interface layer on the Debian 13
+
          evaluation server)
-
          Condition B: Participant’s primary operating system (Windows 11, macOS, or
+
          Linux with GNOME desktop, as determined by pre-study screening, on its own
-
          rented baseline machine)
-         All 40 participants complete both conditions, in counterbalanced order: 20
+
+         Every participant is to complete both conditions, in counterbalanced order: 20
 participants complete Condition A first, and 20 participants complete Condition B first.
-
 Condition order is crossed with the two task forms in a 2×2 design of four groups of ten
+
 (Section 1.2(d)), which distributes order effects across conditions. The condition × order
-
 term of the model in Section 3.6 estimates the period (practice) effect; asymmetric transfer,
-which a two-period design cannot separate from order, is discussed in Section 3.7.
 
+which a two-period design cannot separate from order, is discussed in Section 3.7.
          All participants are analyzed together, with the proficiency score as a continuous
+
 moderator, to determine whether the effect of the interface condition differs across
 experience levels. In addition, primary OS (Windows, macOS, Linux) is recorded as a
-
 secondary grouping variable to determine whether results vary across participant
+
 backgrounds, and prior conversational AI exposure (frequency of use) is recorded as a
-
 covariate to determine whether familiarity with LLM-based tools correlates with
-SynapseOS performance independent of OS proficiency. For the platform measures, the
 
+SynapseOS performance independent of OS proficiency. For the platform measures, the
 main analysis is the pooled within-subjects comparison across all 40 participants; per-OS
+
 subgroup analyses and AI-exposure correlations are treated as exploratory, given the
 smaller per-group sample sizes they entail.
-
-
-
-3.5 Validation study: criteria and formula
-
-         The following metrics and formulas are used in the validation study. Items (a) to
-(d) characterize the platform against each participant’s baseline; item (e) validates the
-analysis in use.
 
 ──────── p. 96 ────────
                                                                                             96
 
 
+3.5 Validation study: criteria and formula
+         The following metrics and formulas are used in the validation study. Items (a) to
+(d) characterize the platform against each participant’s baseline; item (e) validates the
+
+analysis in use.
+
+
+
 a) Task Completion Time
          Mean task completion time is computed per condition per participant group.
+
 Inferential testing and effect size reporting follow the procedures described in Section 3.6.
 
 
@@ -2684,6 +2695,10 @@ conventionally treated as above-average usability, a benchmark drawn from scores
 large sample of studies [40]. NASA-TLX scores are computed as the unweighted mean of
 the six subscale ratings [15] to produce a composite workload score per participant per
 
+──────── p. 97 ────────
+                                                                                            97
+
+
 condition. Because a conversational interface is meant to widen access rather than only to
 save time, workload and task success are reported with the same prominence as
 
@@ -2691,90 +2706,92 @@ completion time, although completion time alone is the confirmatory test (Sectio
          Qualitative interview data is analyzed using thematic analysis to identify recurring
 themes in participant perceptions of both conditions.
 
-──────── p. 97 ────────
-                                                                                            97
 
 
 d) Statistical Significance and Effect Size
-         This subsection sets which comparison is the main test, how the size of a
 
+         This subsection sets which comparison is the main test, how the size of a
 difference is judged, and why forty participants suffice for it. Task completion time is the
 primary platform measure and is tested at α = 0.05; error rate, SUS, and NASA-TLX are
+
 secondary measures, tested at a familywise α = 0.05 with Holm’s correction across the
-
 three. Effect size is reported as Cohen’s d, with thresholds of 0.2 (small), 0.5 (medium),
+
 and 0.8 (large). Sample size is justified by an a priori power analysis for a paired-samples
-
 comparison of the primary measure, two-tailed, at α = 0.05, computed against the
-noncentral t distribution. Detecting a medium effect (d = 0.5) at 80% power requires 34
 
+noncentral t distribution. Detecting a medium effect (d = 0.5) at 80% power requires 34
 participants; the 40-participant sample has about 87% power at that effect size and 80%
 power for effects of d = 0.46 or larger, leaving margin for attrition. For the secondary
+
 measures, Holm’s first test is at α/3, where the sample has about 74% power at d = 0.5 and
-
 80% power for d = 0.53 or larger. Because proficiency enters as a continuous score and
+
 no participant is set aside, every comparison uses all forty. Even so, the condition ×
-
 proficiency interaction, which characterizes whether the platform serves users of different
-proficiency differently, remains the least-powered comparison in the design, since an
 
+proficiency differently, remains the least-powered comparison in the design, since an
 interaction of a given size requires substantially more participants than a main effect of the
 same size. It is therefore reported with effect sizes and confidence intervals as the main
-descriptive finding for the platform, and is not treated as a confirmatory significance test.
 
+descriptive finding for the platform, and is not treated as a confirmatory significance test.
 These platform comparisons set the sample size; the analysis-in-use measures of (e) are
+
 descriptive and need no power analysis.
 
 
 
 e) Analysis Decisions in Use
-         The validation study is also a second test of the analysis, on the commands people
-
-actually cause rather than those drawn into a corpus. Every command executed during the
-SynapseOS condition is logged with the analysis’s verdict and capture plan and with a
-
-snapshot of the task directory taken immediately before it ran (Section 1.1(d)). Each is
-then replayed on a copy of that snapshot in the sandbox and labeled as the corpus is
-
-(Section 1.2(b)), with one difference: a command that exits non-zero is kept, not excluded,
 
 ──────── p. 98 ────────
                                                                                           98
 
 
+          The validation study is also a second test of the analysis, on the commands people
+actually cause rather than those drawn into a corpus. Every command executed during the
+
+SynapseOS condition is logged with the analysis’s verdict and capture plan and with a
+snapshot of the task directory taken immediately before it ran (Section 1.1(d)). Each is
+
+then replayed on a copy of that snapshot in the sandbox and labeled as the corpus is
+(Section 1.2(b)), with one difference: a command that exits non-zero is kept, not excluded,
 and labeled from its before-and-after difference, since in use a failed command’s partial
+
 effects are real. The labeled commands are scored with the corpus measures: silent loss in
-
 use, the proportion of data-losing commands that ran without confirmation and without a
-capture; restoration in use, the proportion of data-losing commands whose capture, applied
 
+capture; restoration in use, the proportion of data-losing commands whose capture, applied
 by undo, restored the fixture exactly; and needless confirmation in use, the proportion of
+
 commands that lose nothing on which the participant was nonetheless asked. Each undo a
 participant invokes is also checked against the state before the command it reverts. A
-
 command that changes installed packages or running services, which a directory snapshot
+
 cannot hold, is scored instead by recording the affected packages’ versions and the
-
 services’ active and enabled states before it runs and checking them after undo. These are
-the measures by which the platform validates the analysis: a silent loss here would be a
 
+the measures by which the platform validates the analysis: a silent loss here would be a
 failure of the analysis on a command people actually cause, which the corpus could not
+
 reveal.
 
 
 
 f) Benchmark Task Success
-          For the adapted OSWorld tasks, the platform’s task success rate is the proportion
 
+          For the adapted OSWorld tasks, the platform’s task success rate is the proportion
 of tasks whose resulting system state matches the benchmark’s expected outcome, of the
+
 tasks attempted. The adapted subset, the OSWorld tasks expressible as shell commands, is
 fixed before data collection and its size reported with the result.
 
+──────── p. 99 ────────
+                                                                                            99
 
 
 3.6 Validation study: data analysis plan
+         The plan treats the two kinds of evidence differently: the analysis in use is
 
-          The plan treats the two kinds of evidence differently: the analysis in use is
 described, and the platform’s study measures are tested. The analysis-in-use measures of
 Section 3.5(e) are reported descriptively, as proportions with Wilson 95% intervals over the
 
@@ -2783,12 +2800,7 @@ for significance, because the number and kind of commands participants cause can
 
 fixed in advance. The platform measures, by contrast, are analyzed in three stages. First,
 descriptive statistics — means, standard deviations, and 95% confidence intervals — are
-
 computed for all platform measures (task completion time, error rate, SUS score, NASA-
-
-──────── p. 99 ────────
-                                                                                            99
-
 
 TLX score) per condition, and for the lowest and highest thirds of the proficiency score.
 Second, a Shapiro-Wilk test of each distribution’s normality selects the inferential test: the
@@ -2798,8 +2810,8 @@ otherwise.   Third, effect size is computed for all primary comparisons regardle
 
 statistical significance: Cohen’s d for the paired-samples t-test and the matched-pairs rank-
 biserial correlation for the Wilcoxon signed-rank test.
-
          Whether the effect of the interface condition depends on technical background is
+
 examined through the interaction between condition and the proficiency score of
 Section 1.4, estimated on all forty participants; treating proficiency as a score rather than
 
@@ -2808,8 +2820,8 @@ highest thirds of the score are also shown, for description. Because condition o
 
 task form are crossed between subjects (Section 1.2(d)), each platform measure is modeled
 with condition, proficiency score, order, and task form as fixed effects, together with the
-
 condition × proficiency interaction and the condition × order term, which in a two-period
+
 crossover is the period (practice) effect. Error, binary per task, is modeled by a logistic
 mixed model and completion time by a linear mixed model on its logarithm, both with
 
@@ -2817,9 +2829,14 @@ crossed random intercepts for participant and task; the SUS and NASA-TLX scores,
 once per condition, by a linear mixed model with a random intercept for participant. The
 
 condition term of the completion-time model is the confirmatory test; those of the other
-three models are secondary and Holm-corrected across the three. The paired tests above
 
+──────── p. 100 ────────
+                                                                                                100
+
+
+three models are secondary and Holm-corrected across the three. The paired tests above
 serve as sensitivity checks, and the power analysis, computed for a paired t-test,
+
 approximates the power of the condition term.
          The benchmark task success rate of Section 3.5(f) is reported descriptively, as a
 
@@ -2828,64 +2845,58 @@ not otherwise analyzed (command latency and conversational turns per task) as me
 
 with confidence intervals per condition.
          Qualitative data from the post-study interviews are analyzed by reflexive thematic
-
 analysis, following the six-phase procedure of Braun and Clarke [3]: familiarization with
+
 the data, initial code generation, theme search, theme review, theme definition, and write-
-
-──────── p. 100 ────────
-                                                                                                100
-
-
 up. In keeping with the reflexive approach, which treats the analyst’s interpretation as part
+
 of the method and does not compute inter-rater agreement, one member of the research
-
 team develops the codes and themes; the codebook and the excerpts that support each
-theme are retained so that the analysis can be audited.              Themes are reported with
 
+theme are retained so that the analysis can be audited.           Themes are reported with
 representative participant quotations.
 
 
 
 3.7 Validation study: threats to validity
-
          A study of this design can mislead in two ways: its results may not reflect the
+
 interfaces themselves, or may not carry beyond the people and setting studied. The
-
 following threats to validity are identified, each with the mitigation applied in this study.
-         Internal validity:
 
+         Internal validity:
          Learning effect and asymmetric transfer: Participants may perform better on
          the second condition through familiarity rather than interface quality.
+
          Counterbalancing alone does not resolve this: it redistributes carryover but
-
          cancels it only when transfer is symmetric, which cannot be assumed here, since
+
          having solved a task once confers a different advantage in each direction.
-
          Mitigation: parallel task forms matched on category, difficulty, and step count are
+
          crossed with condition order in a 2×2 design, so no participant meets the same
-
          task twice; task order within a form is randomized; and condition order is entered
-         as a between-subjects factor in the analysis, with the condition × order term
-
-         estimating the period (practice) effect. Asymmetric transfer itself is aliased with
-         the order effect in a two-period crossover and cannot be estimated separately; it is
-         limited by the parallel forms and is a stated limitation.
-
-         Demand characteristics: Participants may behave differently from natural use
-         because they know they are being observed. Mitigation: participants are
-
-         instructed to complete tasks as they naturally would; the specific hypotheses of
-         the study are withheld until the post-study debrief to reduce social desirability
-
-         bias.
 
 ──────── p. 101 ────────
                                                                                    101
 
 
-Remote-display lag: every condition runs remotely, so no condition pays a
+as a between-subjects factor in the analysis, with the condition × order term
 
+estimating the period (practice) effect. Asymmetric transfer itself is aliased with
+the order effect in a two-period crossover and cannot be estimated separately; it is
+limited by the parallel forms and is a stated limitation.
+
+Demand characteristics: Participants may behave differently from natural use
+because they know they are being observed. Mitigation: participants are
+
+instructed to complete tasks as they naturally would; the specific hypotheses of
+the study are withheld until the post-study debrief to reduce social desirability
+
+bias.
+Remote-display lag: every condition runs remotely, so no condition pays a
 remote-display cost the others do not, but the lag may not be equal, and lag does
+
 not affect the conditions alike: it hurts the baselines’ dense pointer work more
 than typing a request and waiting for the model, so unequal lag would favor
 
@@ -2894,8 +2905,8 @@ participant’s two conditions run at a matched distance, the delay the particip
 
 feels is measured in every condition of every session, SynapseOS’s server is
 given added delay when it is the faster side, and results are reported by participant
-
 group (Section 1.2(d)). Matching removes only the unequal part. The bias that
+
 remains favors SynapseOS, is largest for macOS-primary participants, whose two
 conditions both run in Europe, and is not corrected; it is reported as a limitation of
 
@@ -2904,37 +2915,37 @@ Hardware difference between conditions: the machines still differ: shared-
 
 vCPU Hetzner servers for SynapseOS and Ubuntu, an Azure virtual machine for
 Windows, and a bare-metal Mac with a real GPU, while the Linux and Windows
-
 desktops render without a GPU. This runs the other way from the lag bias: the
+
 Mac is bare metal with a GPU while SynapseOS runs on shared vCPUs, which
 favors the macOS baseline, so it partly offsets the lag bias for macOS-primary
 
 participants but is not a correction for it. Mitigation: none removes it; it is stated
 here, and the macOS-primary group’s comparison is read separately.
 
-Fatigue: Completing the full task set twice in a single session may degrade
-performance in the second condition independent of interface quality. Mitigation:
+──────── p. 102 ────────
+                                                                                102
 
+
+Fatigue: Completing the full task set twice in a single session may degrade
+
+performance in the second condition independent of interface quality. Mitigation:
 a short break is offered between conditions and total session length is bounded to
+
 approximately 120 minutes.
 Fallback reliance: GUI mode provides a participant-accessible fallback to the
-
 underlying XFCE session if SynapseOS becomes unresponsive or a participant
+
 wishes to stop using it mid-task; unrestricted, this would let a participant’s own
-
 choice substitute for the interface under evaluation, confounding the within-
+
 subjects comparison. Mitigation: every fallback invocation is logged with
-
-──────── p. 102 ────────
-                                                                                   102
-
-
 participant ID, task ID, and timestamp; any task during which it is invoked is
 
 excluded from the primary completion-time and error-rate comparison for that
 task rather than counted as a SynapseOS success, and fallback-invocation rate is
-
 reported separately as an exploratory reliability metric.
+
 Single scorer and analyst: Task outcomes on the native-OS condition, and the
 qualitative themes, are judged by one team member, so their reliability cannot be
 
@@ -2943,8 +2954,8 @@ collection and applied identically to both conditions, the SynapseOS condition i
 
 additionally checked by script, and the codebook and supporting excerpts are
 retained for audit; a residual scorer effect nonetheless remains and is not
-
 estimated.
+
 Too few data-losing commands: participants may cause few commands that
 destroy anything, which would leave the analysis-in-use measures of
 
@@ -2953,59 +2964,63 @@ before the pilot to include tasks whose natural solutions delete, move, or
 
 overwrite files, and every analysis-in-use proportion is reported with its
 denominator and Wilson interval, however small.
-
 Unscoped undo: the undo command reverts the most recent entry in the undo
+
 log, even one recorded in another directory or an earlier session. The manual
 verification (Section 2.3) showed that after a task whose only destructive step was
 
+──────── p. 103 ────────
+                                                                                   103
+
+
 declined, undo proposed reverting an unrelated earlier change. Undo previews
+
 what it will revert and requires confirmation, but a participant who confirms
-
 without reading the preview could revert the wrong change, which would
-confound the undo measures the validation study reports. Mitigation: before data
 
+confound the undo measures the validation study reports. Mitigation: before data
 collection, undo will either be restricted to the current directory and session or the
+
 log will be reset at the start of each session; every undo invocation, and the entry
 it reverted, is logged.
-
 External validity:
 
-──────── p. 103 ────────
-                                                                                                        103
+Sample generalizability: The study uses a university-recruited sample of 40
+participants across three primary OS backgrounds (Windows, macOS, Linux),
+
+which limits direct generalization to the broader population of computer users.
+Findings should be interpreted as indicative rather than definitive; replication with
+
+larger and more diverse samples is recommended as a direction for future work.
+Remote-desktop fidelity: the participant’s own operating system is met through a
+remote desktop client, not as it is used every day. From a Debian laptop the Mac
+
+is reached over VNC, which is slower than a Mac-to-Mac connection, and
+whether the Command and Control shortcuts of the Mac can be remapped by the
+
+client so that they behave as a Mac user expects is a risk, not yet known.
+Mitigation: the one-day trial checks the speed and whether the shortcuts can be
+
+fixed before any participant is recruited; the keyboard each participant uses is the
+same in both of their conditions.
+Task generalizability: The evaluation is bounded by OSWorld coverage and the
+
+custom task suite developed for this study. Computing workflows outside this
+coverage are not evaluated, and results may not extend to all possible use cases.
+
+Platform specificity: SynapseOS is evaluated on a single hardware and software
+configuration — a rented server at one memory tier, with that tier’s model,
+
+running SynapseOS in GUI mode (XFCE desktop environment, X11 session) on
+a Debian 13 (Trixie) base. Other tiers and their models were timed on rented
+
+──────── p. 104 ────────
+                                                                                                        104
 
 
-          Sample generalizability: The study uses a university-recruited sample of 40
+          CPU-only servers but are not validated with people, and performance
 
-          participants across three primary OS backgrounds (Windows, macOS, Linux),
-          which limits direct generalization to the broader population of computer users.
-
-          Findings should be interpreted as indicative rather than definitive; replication with
-          larger and more diverse samples is recommended as a direction for future work.
-
-          Remote-desktop fidelity: the participant’s own operating system is met through a
-          remote desktop client, not as it is used every day. From a Debian laptop the Mac
-          is reached over VNC, which is slower than a Mac-to-Mac connection, and
-
-          whether the Command and Control shortcuts of the Mac can be remapped by the
-          client so that they behave as a Mac user expects is a risk, not yet known.
-
-          Mitigation: the one-day trial checks the speed and whether the shortcuts can be
-          fixed before any participant is recruited; the keyboard each participant uses is the
-
-          same in both of their conditions.
-          Task generalizability: The evaluation is bounded by OSWorld coverage and the
-          custom task suite developed for this study. Computing workflows outside this
-
-          coverage are not evaluated, and results may not extend to all possible use cases.
-          Platform specificity: SynapseOS is evaluated on a single hardware and software
-
-          configuration — a rented server at one memory tier, with that tier’s model,
-          running SynapseOS in GUI mode (XFCE desktop environment, X11 session) on
-
-          a Debian 13 (Trixie) base. Other tiers and their models are compared on the
-          development machine but not validated with people, and performance
           characteristics on different hardware, display configurations, or Linux
-
           distributions may differ from the reported results.
 
 
@@ -3016,32 +3031,27 @@ Notes
            between separate calls, that runs a bounded multi-step loop toward one natural-language
            request — each step proposed, classified for reversibility, executed (immediately if reversible,
            after confirmation if not) through the same gate as the other interface modes, and its result fed
-
-──────── p. 104 ────────
-                                                                                            104
-
-
-  back so the model can propose the next step or signal completion — up to a fixed step limit,
-  before the invocation exits. Distinct from TUI mode’s persistent interactive chat session;
-  intended for scripting, automation, and one-off remote commands.
-2. Terminal User Interface: a text-based interactive interface that runs in a command-line
-   terminal. TUI mode requires no graphical display server or desktop environment and can be
-   accessed remotely over SSH.
-3. At its minimum tier the SynapseOS prototype uses Qwen2.5-Coder-3B-Instruct, a code-
-   specialized open-weights model selected for its NL2Bash accuracy. See Section 2.1(d) for the
-   selection rationale, the benchmark evidence, and how models for larger tiers are chosen.
-4. An inference server loads a language model into memory and processes query requests from the
-   application layer. Ollama is an open-source tool for running language models locally on
-   consumer hardware without cloud connectivity.
-5. Open-weights models make their trained parameters publicly available for local download and
-   use; users run inference on their own hardware without routing queries to an external service
-   provider.
-6. Quantization reduces the numerical precision of model weights to lower memory requirements.
-   At 4-bit precision, a model that would otherwise require dedicated GPU memory can run on a
-   standard CPU with modest RAM.
-7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
-   small number of trainable weight matrices while keeping the base model frozen, enabling task-
-   specific adaptation on consumer hardware without full retraining.
-8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
-   corresponding bash shell commands, used to evaluate a model’s accuracy in translating natural
-   language into executable commands.
+           back so the model can propose the next step or signal completion — up to a fixed step limit,
+           before the invocation exits. Distinct from TUI mode’s persistent interactive chat session;
+           intended for scripting, automation, and one-off remote commands.
+        2. Terminal User Interface: a text-based interactive interface that runs in a command-line
+           terminal. TUI mode requires no graphical display server or desktop environment and can be
+           accessed remotely over SSH.
+        3. At its minimum tier the SynapseOS prototype uses Qwen2.5-Coder-3B-Instruct, a code-
+           specialized open-weights model selected for its NL2Bash accuracy. See Section 2.1(d) for the
+           selection rationale, the benchmark evidence, and how models for larger tiers are chosen.
+        4. An inference server loads a language model into memory and processes query requests from the
+           application layer. Ollama is an open-source tool for running language models locally on
+           consumer hardware without cloud connectivity.
+        5. Open-weights models make their trained parameters publicly available for local download and
+           use; users run inference on their own hardware without routing queries to an external service
+           provider.
+        6. Quantization reduces the numerical precision of model weights to lower memory requirements.
+           At 4-bit precision, a model that would otherwise require dedicated GPU memory can run on a
+           standard CPU with modest RAM.
+        7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
+           small number of trainable weight matrices while keeping the base model frozen, enabling task-
+           specific adaptation on consumer hardware without full retraining.
+        8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
+           corresponding bash shell commands, used to evaluate a model’s accuracy in translating natural
+           language into executable commands.
