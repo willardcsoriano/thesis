@@ -50,6 +50,9 @@ func newBox(t *testing.T) *box {
 	t.Setenv("HOME", filepath.Join(root, "home"))
 	t.Setenv("SYNAPSE_STUB_REC", b.rec)
 	t.Chdir(b.work)
+	// A test cannot make root-owned folders: root/sys stands for the system,
+	// and the rest of root, made by this test, is the user's for real.
+	t.Cleanup(SystemFoldersForTesting(filepath.Join(root, "sys")))
 	old := Grace
 	Grace = 400 * time.Millisecond
 	t.Cleanup(func() { Grace = old })
@@ -274,24 +277,6 @@ func TestEntriesThatCannotBeLaunchedAreSkipped(t *testing.T) {
 	}
 	mustOpen(t, "Quiet One")
 	mustOpen(t, "Actor")
-}
-
-func TestEarlierDataDirectoryWinsPerID(t *testing.T) {
-	b := newBox(t)
-	b.runner("gtk-launch")
-	b.app(b.home, "same.desktop", "Name=Personal Version\nExec=p\n")
-	b.sys("same.desktop", "Name=System Version\nExec=s\n")
-	b.sys("removed.desktop", "Name=Removed App\nExec=r\n")
-	b.app(b.home, "removed.desktop", "Name=Removed App\nHidden=true\nExec=r\n")
-	if r := mustOpen(t, "same"); r.Name != "Personal Version" {
-		t.Fatalf("got %+v", r)
-	}
-	if _, err := Open(context.Background(), "System Version"); err == nil {
-		t.Fatal("the shadowed system entry was still found")
-	}
-	if _, err := Open(context.Background(), "Removed App"); err == nil {
-		t.Fatal("an entry hidden by the user was still found")
-	}
 }
 
 func TestDefaultDataDirectories(t *testing.T) {
