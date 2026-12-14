@@ -141,11 +141,11 @@ Chapter 5: CONCLUSIONS AND RECOMMENDATIONS   117
 
      5.3 Limitations                         120
 
-     5.4 Recommendations                     121
+     5.4 Recommendations                     122
 
-REFERENCES                                   124
+REFERENCES                                   125
 
-APPENDICES                                   131
+APPENDICES                                   132
 
 ──────── p. vi ────────
                                         LIST OF TABLES
@@ -175,30 +175,30 @@ Table 4.3: Accuracy by model size, with the harness aids off and then on        
 
 Table 4.4: Seconds per request by tier and model, CPU only                               113
 
-Table A.1: Composition: the constructs the analysis resolves through                     132
+Table A.1: Composition: the constructs the analysis resolves through                     133
 
-Table A.2: Mutating rules for file operations                                            133
-Table A.3: Mutating rules for archives and compression                                   135
+Table A.2: Mutating rules for file operations                                            134
+Table A.3: Mutating rules for archives and compression                                   136
 
-Table A.4: Mutating rules for text processing and downloads                              135
+Table A.4: Mutating rules for text processing and downloads                              136
 
-Table A.5: Mutating rules for version control (git), by subcommand                       136
+Table A.5: Mutating rules for version control (git), by subcommand                       137
 
-Table A.6: Resolvers: the only commands the analysis runs                                137
-Table A.7: Package, service, and system-state tools, when not used in a read-only        138
+Table A.6: Resolvers: the only commands the analysis runs                                138
+Table A.7: Package, service, and system-state tools, when not used in a read-only        139
 
 form
 
-Table A.8: Commands that are always unrecoverable, by reason                             138
+Table A.8: Commands that are always unrecoverable, by reason                             139
 
-Table A.9: Commands that are read-only only in some forms                                140
+Table A.9: Commands that are read-only only in some forms                                141
 
-Table B.1: Single commands: removal, overwrite, move, compression, resolution,           143
+Table B.1: Single commands: removal, overwrite, move, compression, resolution,           144
 
 and state changes
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                    146
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                    147
 
-Table C.1: The four generated corpora                                                    149
+Table C.1: The four generated corpora                                                    150
 
 
 
@@ -208,30 +208,30 @@ Table C.1: The four generated corpora                                           
                                                                                     vii
 
 
-Table C.2: Partitions of the round-7 corpus                                        152
+Table C.2: Partitions of the round-7 corpus                                        153
 
-Table C.3: Command shapes in order of precedence, with the round-7 results for     154
+Table C.3: Command shapes in order of precedence, with the round-7 results for     155
 
 each
 
-Table C.4: The systems scored on the round-7 corpus and their configurations       158
+Table C.4: The systems scored on the round-7 corpus and their configurations       159
 
-Table C.5: How each metric is computed on the round-7 corpus                       160
-Table C.6: Families of tests on the round-7 corpus                                 161
+Table C.5: How each metric is computed on the round-7 corpus                       161
+Table C.6: Families of tests on the round-7 corpus                                 162
 
-Table C.7: Undo variants scored by the recovery check on the 631 executed round-   163
+Table C.7: Undo variants scored by the recovery check on the 631 executed round-   164
 
 7 commands
 
-Table C.8: Draws of the differential test, after the undo fix                      165
+Table C.8: Draws of the differential test, after the undo fix                      166
 
-Table C.9: Reproduction of each reported result                                    165
+Table C.9: Reproduction of each reported result                                    166
 
-Table D.1: Defects found after the round-7 evaluation                              169
+Table D.1: Defects found after the round-7 evaluation                              170
 
-Table G.1: Custom cross-platform task suite — core tasks                           179
+Table G.1: Custom cross-platform task suite — core tasks                           180
 
-Table G.2: Boundary tasks — outside shell expressibility                           182
+Table G.2: Boundary tasks — outside shell expressibility                           183
 
 ──────── p. viii ────────
                                      LIST OF FIGURES
