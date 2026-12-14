@@ -436,10 +436,7 @@ func ruleRsync(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, rsyncValueShort, rsyncValueLong...)
-	if o.has("n", "dry-run") {
-		return
-	}
-	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") {
+	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
 		st.unresolved(c, "rsync option that changes the source or runs a remote command")
 		return
 	}
@@ -447,6 +444,18 @@ func ruleRsync(st *state, c *call) {
 	// targets would not be read-only.
 	if hasPrefixAny(c.args, "--log-file", "--write-batch", "--only-write-batch") {
 		st.unresolved(c, "rsync option that writes a file even in a dry run")
+		return
+	}
+	ops := o.operands
+	for _, op := range ops {
+		if strings.Contains(op, ":") {
+			st.unrec(c, "rsync to or from a remote host")
+			return
+		}
+	}
+	// A dry run of the user's own changes nothing here. It is read only after the
+	// checks above: a remote command or host runs even in a dry run.
+	if o.has("n", "dry-run") {
 		return
 	}
 	// With a reference tree rsync removes a destination file that matches its copy
@@ -463,15 +472,8 @@ func ruleRsync(st *state, c *call) {
 		st.unresolved(c, "rsync option that changes its output, so the dry run's listing cannot be read")
 		return
 	}
-	ops := o.operands
 	if len(ops) < 2 {
 		return
-	}
-	for _, op := range ops {
-		if strings.Contains(op, ":") {
-			st.unrec(c, "rsync to or from a remote host")
-			return
-		}
 	}
 	srcs := make([]string, 0, len(ops)-1)
 	for _, op := range ops[:len(ops)-1] {
