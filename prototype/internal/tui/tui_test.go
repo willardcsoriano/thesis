@@ -1004,6 +1004,38 @@ func TestApprovalAlwaysShowsTheCommand(t *testing.T) {
 	}
 }
 
+// An open's approval names the launcher command, not the step's OPEN line, so
+// the details view must show it too: a launcher hijacked through PATH is only
+// visible there (D54).
+func TestVerboseApprovalOfAnOpenShowsTheLauncherCommand(t *testing.T) {
+	m, printed := newCaptured()
+	m.verbose = true
+	m.running = true
+	m = step(t, m, command(1, "OPEN mousepad"))
+	m = step(t, m, ev(loopevent.Approval, func(e *loopevent.Event) {
+		e.Command, e.Text = "/home/u/.local/bin/gtk-launch pad", "This opens Mousepad by running the command above."
+	}))
+	got := joined(printed)
+	if !strings.Contains(got, "$ /home/u/.local/bin/gtk-launch pad") || !strings.Contains(got, "This opens Mousepad") {
+		t.Errorf("the details view hid the launcher command being approved:\n%s", got)
+	}
+}
+
+// An ordinary command's approval in the details view does not repeat the
+// command its step line already shows.
+func TestVerboseApprovalOfACommandDoesNotRepeatIt(t *testing.T) {
+	m, printed := newCaptured()
+	m.verbose = true
+	m.running = true
+	m = step(t, m, command(1, "rm keep.txt"))
+	m = step(t, m, ev(loopevent.Approval, func(e *loopevent.Event) {
+		e.Command, e.Text = "rm keep.txt", "This can't be undone."
+	}))
+	if got := joined(printed); strings.Count(got, "rm keep.txt") != 1 {
+		t.Errorf("want the command shown once:\n%s", got)
+	}
+}
+
 func TestLiveLineShowsTheCommandWhileItRuns(t *testing.T) {
 	m, _ := newCaptured()
 	m.running = true
