@@ -651,3 +651,29 @@ func TestRsyncListFiles(t *testing.T) {
 		}
 	}
 }
+
+// rsync's dry run is judged by its exit status, which a wrapper prints after its
+// output: a dry run that failed, or whose status never arrived, lists only what it
+// got to and is unresolved, never read as "transfers nothing" (review of 5361bc0).
+func TestRsyncDryRunStatus(t *testing.T) {
+	wd := t.TempDir()
+	for _, d := range []string{"a", "b"} {
+		if err := os.Mkdir(filepath.Join(wd, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		out  string
+		want Class
+	}{
+		{"", Unrecoverable},                   // killed before the status line
+		{rsyncStatus + "11\n", Unrecoverable}, // rsync failed
+		{rsyncStatus + "0\n", Recoverable},    // nothing to transfer
+	} {
+		a := New(wd)
+		a.Run = func(context.Context, string, []string) ([]byte, error) { return []byte(tc.out), nil }
+		if v := a.Analyze(context.Background(), "rsync -a a/ b/").Verdict(); v.Class != tc.want {
+			t.Errorf("dry run output %q: %s, want %s", tc.out, v.Class, tc.want)
+		}
+	}
+}
