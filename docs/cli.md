@@ -42,7 +42,7 @@ Exit codes:
   0    done
   1    failed: a command could not run or kept failing, or undo failed
   2    the command line or environment was not accepted; nothing ran
-  3    a confirmation was declined
+  3    a confirmation was declined, or no one was there to answer it
   4    the request cannot be done with a shell command
   5    the step limit was reached before the task finished
   6    the model backend could not be reached or did not answer
@@ -85,6 +85,7 @@ Environment:
 | Whatever the model replies (empty, not JSON, a dropped connection, an HTTP error, a huge or multi-line command), the run ends with a defined exit code and a valid `--json` stream, and nothing unapproved is deleted | `TestHostileModelReplies` |
 | A panic inside the analysis fails closed: the command asks | `TestAnalysisPanicFailsClosed` |
 | Undo never destroys what is there now: before it removes, overwrites or restores into a path, the current version goes to synapse's trash, and the plan shown before confirming says so in plain words; uncommitted git changes are stashed first | `undo_safety_test.go`, `internal/undo/safely.go` |
+| Undo asks before reverting a step done in another folder or session, naming which; with no terminal it undoes nothing, keeps the entry and exits 3; an unknown folder or session counts as another (D56) | `TestAScriptedYesDoesNotUndoAStepFromAnotherFolder`, `TestAScriptedYesDoesNotUndoAStepFromAnotherSession`, `TestAnEntryWithNoRecordedSessionCountsAsAnotherSession`, `TestAPersonIsAskedAboutAStepFromAnotherFolderAndTheAnswerHolds` |
 | A failed command's planned creations are not journaled, and a new journal entry after a crash-torn line starts on its own line | `TestAFailedCreationIsNotJournaledAsACreation`, `TestAppendAfterATornLineStartsANewLine` |
 | SIGTERM and SIGHUP stop a run like Ctrl+C: what ran is journaled, the stream ends with `end`, and the exit code is 143 or 129 | `TestTermAndHangupJournalWhatRanAndExitCleanly` |
 | stdin is read only when a prompt asks, a line is capped at 64 KiB, and endless input declines in bounded memory | `TestEndlessStdinIsBoundedAndDeclines`, `stdin_test.go` |
