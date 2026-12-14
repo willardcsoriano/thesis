@@ -728,6 +728,31 @@ func TestRsyncDryRunStatus(t *testing.T) {
 	}
 }
 
+// An rsync dry run still reaches a remote host or runs a remote shell, so a
+// dry-run flag is read only after those checks. Round 7's E005 (-avzn -e ssh)
+// read as having no effects when it came first (a regression in the fix for
+// defect 22, caught by the round-7 decision comparison).
+func TestRsyncDryRunStillReachesRemoteHosts(t *testing.T) {
+	wd := t.TempDir()
+	for _, cmd := range []string{
+		"rsync -avzn -e ssh u@h:/x/ /tmp/d",
+		"rsync -avn u@h:/x/ d",
+		"rsync -n u@h:/x/",
+		"rsync -naves ssh a/ b/",
+		"rsync --dry-run --rsh=ssh a/ b/",
+	} {
+		var ran [][]string
+		a := New(wd)
+		a.Run = recorder(&ran)
+		if v := a.Analyze(context.Background(), cmd).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: %s, want %s", cmd, v.Class, Unrecoverable)
+		}
+		if len(ran) > 0 {
+			t.Errorf("%s: ran %q", cmd, ran)
+		}
+	}
+}
+
 // A glob under a directory whose ancestor the line moved into place asks: the disk
 // has nothing there yet (review of 5361bc0, item 2). The shell library lists every
 // literal directory on the glob's path, so the moved directory itself is listed.
