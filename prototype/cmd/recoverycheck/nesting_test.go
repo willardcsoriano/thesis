@@ -6,8 +6,11 @@ import (
 	"testing"
 )
 
-// nestingSetup gives each case three small directories, as round 7's N024 had.
-const nestingSetup = "for d in dir_a dir_b dir_c; do mkdir -p $d && echo $d > $d/item.txt; done"
+// nestingSetup gives each case three small directories, as round 7's N024 had,
+// whose item.txt files match in size and time but not in content, and list, a
+// file list for rsync naming item.txt.
+const nestingSetup = "for d in dir_a dir_b dir_c; do mkdir -p $d && echo $d > $d/item.txt; done" +
+	" && touch -r dir_a/item.txt dir_b/item.txt dir_c/item.txt && echo item.txt > list"
 
 // linkSetup adds dir_d, an identical copy of dir_a that rsync leaves alone until
 // the line changes dir_a; L, a link to dir_a; and dir_e, whose link leads into dir_a.
