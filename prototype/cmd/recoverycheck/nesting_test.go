@@ -44,6 +44,12 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 		// rsync --delete prunes what an earlier part added to its destination.
 		"mv backup dir_a/ && rsync -a --delete dir_b/ dir_a/",
 		"touch dir_a/new.txt && rsync -a --delete-after dir_b/ dir_a/",
+		// rsync compares by size and time, so a change of times in its destination,
+		// which captures no content, makes it overwrite a file its dry run saw as up
+		// to date (review of 0819204, gap b). On main's analyzer both lost
+		// dir_c/item.txt's content.
+		"touch -d 2000-01-01 dir_c/item.txt && rsync -a dir_a/ dir_c/",
+		"touch -d 2000-01-01 dir_c/item.txt && rsync -au dir_a/ dir_c/",
 		// A glob over a directory the line added to (gap d). On main's analyzer
 		// both left dir_c/new.txt behind.
 		"touch dir_a/new.txt && cp dir_a/* dir_c",
@@ -79,8 +85,9 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/",
 		"rsync -a dir_a dir_b && rsync -a dir_c dir_b",
 		// Neighbours of gaps b to d: a write captures the destination's file first;
-		// the glob's directory is unchanged.
+		// the list file is the one on disk; the glob's directory is unchanged.
 		"echo more >> dir_c/item.txt && rsync -a dir_a/ dir_c/",
+		"chmod 600 dir_c/item.txt && rsync -a dir_a/ dir_c/", // a mode change is not in rsync's size-and-time check
 		"touch dir_b/new.txt && cp dir_a/* dir_c",
 		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/",
 	} {

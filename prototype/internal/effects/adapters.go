@@ -468,6 +468,12 @@ func ruleRsync(st *state, c *call) {
 	if st.copyReadsChangedTree(c, true, follows, srcs...) {
 		return
 	}
+	if st.timesChangedUnder(c.abs(ops[len(ops)-1])) {
+		// rsync compares each file with the one at the destination by size and
+		// time, and the dry run compared it with the destination before the line.
+		st.unresolved(c, "an earlier part of the line changes the times of a file in rsync's destination, so what it overwrites cannot be listed beforehand")
+		return
+	}
 	if hasPrefixAny(c.args, "--del") {
 		// --delete prunes the destination by what the dry run sees in it, which is
 		// the disk before the line: whatever an earlier part added there would be
