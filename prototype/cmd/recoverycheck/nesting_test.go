@@ -75,6 +75,10 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 		"rm dir_b/item.txt && rsync -a --compare-dest=$PWD/dir_b dir_a/ newd/",
 		"echo more >> dir_b/item.txt && rsync -a --link-dest=../dir_b dir_a/ newd/",
 		"rsync -a --compare-dest=$PWD/dir_b dir_a/ dir_c/",
+		// A glob over a directory the line moved into place (item 2). On main's
+		// analyzer dir_c/item.txt's content was lost.
+		"mv dir_a dir_x && cp dir_x/* dir_c",
+		"mkdir -p p && mv dir_a p/q && cp p/q/* dir_c",
 		// The same tree through a link.
 		"touch L/new.txt && cp -r dir_a dir_c",
 		"touch dir_a/new.txt && rsync -a L/ dir_c/",
@@ -111,8 +115,10 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 		"chmod 600 dir_c/item.txt && rsync -a dir_a/ dir_c/", // a mode change is not in rsync's size-and-time check
 		"rsync -a --files-from=list dir_a/ dir_c/",
 		"touch dir_b/new.txt && cp dir_a/* dir_c",
-		// Neighbour of the review of 5361bc0: a filter rule that is not a file.
+		// Neighbours of the review of 5361bc0: a filter rule that is not a file, and a
+		// glob in a directory that was there.
 		"rsync -a -f'- x.log' logs dir_c/",
+		"mv dir_b dir_x && cp dir_a/* dir_c",
 		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/",
 	} {
 		tr := runTrial(bw, Case{ID: "near", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
