@@ -435,7 +435,8 @@ func ruleRsync(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	if hasAny(c.args, "-n", "--dry-run") {
+	o := parseOpts(c.args, rsyncValueShort, rsyncValueLong...)
+	if o.has("n", "dry-run") {
 		return
 	}
 	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") {
@@ -455,8 +456,6 @@ func ruleRsync(st *state, c *call) {
 		st.unrec(c, "rsync with a reference tree (--compare-dest, --copy-dest, --link-dest) removes destination files its dry run does not list")
 		return
 	}
-	o := parseOpts(c.args, "ehfBT", "rsh", "exclude", "include", "filter", "files-from", "backup-dir", "log-file", "port",
-		"bwlimit", "partial-dir", "temp-dir", "link-dest", "compare-dest", "copy-dest", "timeout", "chmod", "chown", "exclude-from", "include-from")
 	ops := o.operands
 	if len(ops) < 2 {
 		return
@@ -553,6 +552,24 @@ func ruleRsync(st *state, c *call) {
 	}
 }
 
+// rsyncValueShort and rsyncValueLong are the options rsync 3.5.0 reads a value
+// for (rsync --help): the value may be the next argument, so an option missing
+// here would make its value read as a flag or an operand (-h, which takes none,
+// swallowed the source in -ah; -n as the value of --suffix read as a dry run).
+const rsyncValueShort = "eBT@fM"
+
+var rsyncValueLong = []string{
+	"info", "debug", "stderr", "backup-dir", "suffix", "confine-root", "chmod", "checksum-choice",
+	"block-size", "rsh", "rsync-path", "max-delete", "max-size", "min-size", "max-alloc",
+	"partial-dir", "usermap", "groupmap", "chown", "timeout", "contimeout", "modify-window",
+	"temp-dir", "compare-dest", "copy-dest", "link-dest", "compress-choice", "compress-level",
+	"compress-threads", "skip-compress", "filter", "exclude", "exclude-from", "include",
+	"include-from", "files-from", "copy-as", "address", "port", "sockopts", "outbuf",
+	"remote-option", "out-format", "log-file", "log-file-format", "password-file",
+	"early-input", "bwlimit", "stop-after", "stop-at", "write-batch", "only-write-batch",
+	"read-batch", "protocol", "iconv", "checksum-seed",
+}
+
 // rsyncStatus marks the line the dry run's wrapper prints with rsync's exit status.
 const rsyncStatus = "\x1frsync-status:"
 
@@ -594,7 +611,7 @@ func rsyncListFiles(args []string) []string {
 			// A cluster of short options: one that takes a value ends it, with
 			// the rest of the cluster or the next argument as its value.
 			for j := 1; j < len(a); j++ {
-				if strings.IndexByte("eBT", a[j]) >= 0 {
+				if a[j] != 'f' && strings.IndexByte(rsyncValueShort, a[j]) >= 0 {
 					break
 				}
 				if a[j] != 'f' {
