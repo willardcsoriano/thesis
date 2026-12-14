@@ -38,6 +38,9 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 		"echo more >> dir_a/item.txt && rsync -a dir_a/ dir_d/",
 		"rm dir_a/item.txt && rsync -a --delete dir_a/ dir_d/",
 		"touch -d 2031-01-01 dir_a/item.txt && rsync -au dir_a/ dir_d/",
+		// rsync --delete prunes what an earlier part added to its destination.
+		"mv backup dir_a/ && rsync -a --delete dir_b/ dir_a/",
+		"touch dir_a/new.txt && rsync -a --delete-after dir_b/ dir_a/",
 		// The same tree through a link.
 		"touch L/new.txt && cp -r dir_a dir_c",
 		"touch dir_a/new.txt && rsync -a L/ dir_c/",
@@ -68,6 +71,7 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 		"rm dir_a/item.txt && cp -r dir_a dir_c",
 		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/",
 		"rsync -a dir_a dir_b && rsync -a dir_c dir_b",
+		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/",
 	} {
 		tr := runTrial(bw, Case{ID: "near", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
 		if tr.skipped != "" {
