@@ -1,4 +1,4 @@
-Generated from SynapseOS_Proposal_Chapters_1_to_3.pdf by tools/export_text.py. Do not edit: change the HTML and rebuild.
+Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change the HTML and rebuild.
 
 ──────── p. 48 ────────
                                        Chapter 3
