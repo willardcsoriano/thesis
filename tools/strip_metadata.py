@@ -21,8 +21,10 @@ in the application that made it (accept the changes, delete the comments).
   shows; check a stripped PDF by rendering it (pdftoppm) against the original.
 
 --check fails when any tracked document holds one of the fields, and --staged checks only
-what is staged for a commit (.githooks/pre-commit runs it, which a clone enables with
-`git config core.hooksPath .githooks`; `make -C prototype ci` checks every tracked file).
+what is staged for a commit. .githooks/pre-commit runs it: a global pre-commit hook that
+chains to the repository's own (as the owner's does) runs it already, and only a clone
+without one enables it with `git config core.hooksPath .githooks`, which would otherwise
+hide the global hooks. `make -C prototype ci` checks every tracked file.
 A file it cannot read fails too, since it cannot be shown clean, and so does a document type
 it has no reader for (UNREAD). The check needs only the standard library and pdfinfo
 (poppler-utils).
