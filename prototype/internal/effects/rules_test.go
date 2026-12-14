@@ -344,12 +344,9 @@ func TestPlanForAPlainMoveCapturesNothing(t *testing.T) {
 // and a file the unescaped pattern would match, so expanding the escape against the
 // directory shows as a wrong target.
 func TestEscapedGlobMatchesOnlyTheLiteralName(t *testing.T) {
-	wd := fixture(t)
-	for _, n := range []string{"*.txt", "*x.txt", "?.txt", "[ab].txt", "x*y?z[1]", "xAyBz1"} {
-		if err := os.WriteFile(filepath.Join(wd, n), []byte("x"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	wd := prepared(t, map[string]string{
+		"*.txt": "x", "*x.txt": "x", "?.txt": "x", "[ab].txt": "x", "x*y?z[1]": "x", "xAyBz1": "x",
+	})
 	runRuleCasesIn(t, wd, []ruleCase{
 		{`rm \*.txt`, false, RecoverableWithCapture, []string{"remove *.txt"}, []string{"remove *x.txt", "remove a.txt"}},
 		{`rm \?.txt`, false, RecoverableWithCapture, []string{"remove ?.txt"}, []string{"remove a.txt", "remove b.txt"}},
