@@ -523,3 +523,88 @@ func TestRedirectOntoAFolderIsNotAWrite(t *testing.T) {
 		}
 	}
 }
+
+// A copy of a tree that an earlier part of the line added to is listed from the
+// disk as it is now, so what the line put there first would be copied unlisted and
+// left behind by undo (round 7's N024). Until the analysis can follow it, the line
+// asks. A write or removal under the source, or an addition under the destination
+// alone, adds nothing the copy misses, and stays resolved.
+func TestCopyOfATreeTheLineAddedToAsks(t *testing.T) {
+	wd := fixture(t)
+	for _, d := range []string{"dir_a", "dir_b", "dir_c", "dir_ab"} {
+		os.MkdirAll(filepath.Join(wd, d), 0o755)
+		os.WriteFile(filepath.Join(wd, d, "item.txt"), []byte(d+"\n"), 0o644)
+	}
+	os.Symlink("dir_a", filepath.Join(wd, "L"))                                            // the same tree by another name
+	os.Symlink("../dir_a", filepath.Join(wd, "dir_b", "link"))                             // a link inside a copied tree
+	exec.Command("cp", "-a", filepath.Join(wd, "dir_a"), filepath.Join(wd, "dir_d")).Run() // a copy rsync would update
+	for _, cmd := range []string{
+		"rsync -ur dir_a dir_b && rsync -ur dir_b dir_a", // N024
+		"rsync -ur dir_b dir_a && rsync -ur dir_a dir_b", // the reverse order
+		"rsync -a dir_a dir_b && rsync -a dir_b dir_a",
+		"cp -r dir_a dir_b && cp -r dir_b dir_a",
+		"cp -a dir_a dir_b; cp -a dir_b dir_a",                        // after ; the first copy is only possible
+		"cp -r dir_a dir_b && cp -r dir_b dir_c && cp -r dir_c dir_a", // three-way chain
+		"rsync -a dir_a dir_b && cp -r dir_b dir_c",                   // mixed tools
+		"touch dir_a/new.txt && rsync -a dir_a/ dir_b/",               // contents, with a path the line added
+		"touch dir_a/new.txt && cp -r dir_a dir_c",                    // any addition, not only a copy
+		"mkdir dir_a/sub && rsync -a dir_a dir_c",
+		"mv a.txt dir_a/ && cp -r dir_a dir_c",              // moved in
+		"mkdir fresh && cp -r fresh dir_c",                  // the source itself is new
+		"touch dir_b/new.txt && rsync -a dir_a dir_b dir_c", // a changed source that is not the first
+		"touch dir_a/new.txt && rsync -a dir_a dir_b dir_c", // nor the last
+		"touch dir_a/new.txt && cp -r dir_a dir_b dir_c",
+		"touch L/new.txt && cp -r dir_a dir_c",         // added through a link to the source
+		"touch dir_a/new.txt && rsync -a L/ dir_c/",    // copied through a link to it
+		"touch dir_a/new.txt && rsync -aL dir_b dir_c", // reached through a link inside the tree
+		"touch dir_a/new.txt && cp -rL dir_b dir_c",
+		"touch dir_a/new.txt; false && rm dir_a/new.txt; cp -r dir_a dir_c", // a removal that may not have happened
+	} {
+		a := analyze(t, wd, cmd, true)
+		if v := a.Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: %v %v, want it to ask", cmd, v.Class, v.Reasons)
+			continue
+		}
+		found := false
+		for _, is := range a.Issues {
+			found = found || strings.Contains(is.Reason, "adds to the tree it copies")
+		}
+		if !found {
+			t.Errorf("%s: asks for another reason: %+v", cmd, a.Issues)
+		}
+	}
+	// rsync chooses what to transfer by size, time or presence, so a write, a removal
+	// or a touch under its source changes what it overwrites or deletes: lost, not
+	// just left behind.
+	for _, cmd := range []string{
+		"echo more >> dir_a/item.txt && rsync -a dir_a/ dir_d/",
+		"rm dir_a/item.txt && rsync -a --delete dir_a/ dir_d/",
+		"touch -d 2031-01-01 dir_a/item.txt && rsync -au dir_a/ dir_d/",
+	} {
+		a := analyze(t, wd, cmd, true)
+		if v := a.Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: %v %v, want it to ask", cmd, v.Class, v.Reasons)
+			continue
+		}
+		found := false
+		for _, is := range a.Issues {
+			found = found || strings.Contains(is.Reason, "changes the tree it copies")
+		}
+		if !found {
+			t.Errorf("%s: asks for another reason: %+v", cmd, a.Issues)
+		}
+	}
+	for _, cmd := range []string{
+		"cp -r dir_a dir_b && cp -r dir_a dir_c",           // the same unchanged source twice
+		"touch dir_ab/new.txt && cp -r dir_a dir_c",        // a sibling whose name starts with the source's
+		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/", // contents only: item.txt is overwritten, no path is added           // the same unchanged source twice
+		"mkdir out && cp -r dir_a out",                     // added to the destination only
+		"echo more >> dir_a/item.txt && cp -r dir_a dir_c", // a write adds no path
+		"rm dir_a/item.txt && cp -r dir_a dir_c",           // a removal adds no path
+		"rsync -a dir_a dir_b && rsync -a dir_c dir_b",     // a second source that the line left alone
+	} {
+		if v := analyze(t, wd, cmd, true).Verdict(); v.Class == Unrecoverable {
+			t.Errorf("%s: asks (%v), but nothing it copies was added by the line", cmd, v.Reasons)
+		}
+	}
+}

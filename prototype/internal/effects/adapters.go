@@ -460,6 +460,14 @@ func ruleRsync(st *state, c *call) {
 			return
 		}
 	}
+	srcs := make([]string, 0, len(ops)-1)
+	for _, op := range ops[:len(ops)-1] {
+		srcs = append(srcs, c.abs(op))
+	}
+	follows := o.has("L", "copy-links", "k", "copy-dirlinks", "copy-unsafe-links")
+	if st.copyReadsChangedTree(c, true, follows, srcs...) {
+		return
+	}
 	argv := append([]string{"rsync"}, c.args...)
 	argv = append(argv, "--dry-run", "--itemize-changes")
 	out, ok := st.dry(c, argv)

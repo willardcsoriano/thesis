@@ -615,6 +615,9 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 	if !o.has("r", "R", "a", "recursive", "archive") {
 		return
 	}
+	if st.copyReadsChangedTree(c, false, o.has("L", "dereference"), sp) {
+		return
+	}
 	count := 0
 	_ = filepath.WalkDir(sp, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -635,6 +638,34 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 		put(dst)
 		return nil
 	})
+}
+
+// copyReadsChangedTree refuses to resolve a copy whose source an earlier part of the
+// line changed in a way the copy's listing would miss. The copy is listed from the
+// disk as it is now, so a path the line created or moved in under the source by then
+// (rsync -ur a b && rsync -ur b a copies back the b/a the first step made, round 7's
+// N024) would be created unlisted and left behind by undo. For cp that is the only
+// way: a write or removal under the source adds no path, and the copy lists a path
+// for nothing. byContent is for a tool that chooses what to transfer by comparing
+// size, time or presence (rsync's quick check, -u, --delete): then a write, a
+// removal or a touch under the source also changes what it does, and what it would
+// overwrite or delete unlisted is lost, not just left behind. follows is for a copy
+// that follows symlinks inside the tree, which can lead anywhere, so any change the
+// line made anywhere counts. It reports whether it refused.
+func (st *state) copyReadsChangedTree(c *call, byContent, follows bool, roots ...string) bool {
+	if follows {
+		roots = []string{"/"}
+	}
+	added, changed := st.changesUnder(roots)
+	switch {
+	case added:
+		st.unresolved(c, "an earlier part of the line adds to the tree it copies, so what it copies cannot be listed beforehand")
+	case byContent && changed:
+		st.unresolved(c, "an earlier part of the line changes the tree it copies, so what it transfers cannot be listed beforehand")
+	default:
+		return false
+	}
+	return true
 }
 
 func ruleCp(st *state, c *call) {
@@ -769,11 +800,11 @@ func ruleTouch(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "dtrD", "date", "reference")
-	if o.has("c", "no-create") {
-		return
-	}
 	for _, op := range o.operands {
-		if p := c.abs(op); !st.exists(p) {
+		p := c.abs(op)
+		if st.exists(p) {
+			st.virt.touched[p] = true
+		} else if !o.has("c", "no-create") {
 			st.add(c, Effect{Kind: Create, Path: p})
 		}
 	}

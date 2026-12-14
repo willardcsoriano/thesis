@@ -87,10 +87,15 @@ type overlay struct {
 	// data exists nowhere else, so a later overwrite or removal of the destination
 	// destroys it, and the move can no longer be undone by moving back.
 	movedFrom map[string]string
+	// touched holds existing paths whose times an earlier part of the line changed
+	// and nothing else (touch). Times are not captured or restored, so this changes
+	// no plan; it tells a later tool that compares times (rsync -u, its quick check)
+	// that it will not see the tree as it is now.
+	touched map[string]bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -106,6 +111,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.movedFrom {
 		n.movedFrom[k] = v
+	}
+	for k, v := range o.touched {
+		n.touched[k] = v
 	}
 	return n
 }
@@ -1020,6 +1028,9 @@ func (st *state) add(c *call, e Effect) {
 			// content to lose and nothing to capture.
 			if e.Kind == Remove {
 				st.unmake(e.Path)
+				// Recorded, so that if this part may not have run (false && rm new;
+				// ...), the path is known to be possibly still there.
+				st.virt.removed[e.Path] = true
 			}
 			return
 		}
@@ -1090,38 +1101,74 @@ func (st *state) demoteMove(src, dst string) {
 }
 
 // lineChangesUnder reports whether an earlier part of the line created, moved into,
-// removed, or wrote anything at or under one of roots, so that listing the tree now
-// would not show what a later command will find there.
+// removed, wrote, or changed the metadata of anything at or under one of roots, so
+// that listing the tree now would not show what a later command will find there.
 func (st *state) lineChangesUnder(roots []string) bool {
+	_, changed := st.changesUnder(roots)
+	return changed
+}
+
+// changesUnder reports what earlier parts of the line did at or under roots. added
+// is a path that may exist by then and not now: a creation, a move in, or a removal
+// that may not have happened (the removal erased the record of what it removed, which
+// may have been a creation). changed is added, or any removal, write or metadata
+// change: what a tool that compares contents or times (rsync) would see differently.
+// Paths are compared with symlinks above them resolved, so a tree reached through a
+// link is the same tree; a root of "/" covers everything.
+func (st *state) changesUnder(roots []string) (added, changed bool) {
+	real := make([]string, len(roots))
+	for i, r := range roots {
+		real[i] = resolvedPath(r)
+	}
 	under := func(p string) bool {
-		for _, r := range roots {
-			if p == r || strings.HasPrefix(p, r+"/") {
+		p = resolvedPath(p)
+		for _, r := range real {
+			if p == r || r == "/" || strings.HasPrefix(p, r+"/") {
 				return true
 			}
 		}
 		return false
 	}
+	// A move that adds a path also records it as created, so created covers moves.
 	for p := range st.virt.created {
 		if under(p) {
-			return true
+			return true, true
 		}
 	}
-	for p := range st.virt.removed {
+	for p, certain := range st.virt.removed {
 		if under(p) {
-			return true
-		}
-	}
-	for p := range st.virt.movedFrom {
-		if under(p) {
-			return true
+			if !certain {
+				return true, true
+			}
+			changed = true
 		}
 	}
 	for _, e := range st.an.Effects {
-		if e.Kind == Write && under(e.Path) {
-			return true
+		if (e.Kind == Write || e.Kind == Meta) && under(e.Path) {
+			changed = true
 		}
 	}
-	return false
+	for p := range st.virt.touched {
+		if under(p) {
+			changed = true
+		}
+	}
+	return false, changed
+}
+
+// resolvedPath is p with every symlink in its longest existing prefix resolved, and
+// the rest, which does not exist yet, kept as written.
+func resolvedPath(p string) string {
+	rest := ""
+	for q := p; ; q = filepath.Dir(q) {
+		if r, err := filepath.EvalSymlinks(q); err == nil {
+			return filepath.Join(r, rest)
+		}
+		if q == "/" || q == "." {
+			return p
+		}
+		rest = filepath.Join(filepath.Base(q), rest)
+	}
 }
 
 func (st *state) unmake(p string) {

@@ -1,0 +1,81 @@
+package main
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+// nestingSetup gives each case three small directories, as round 7's N024 had.
+const nestingSetup = "for d in dir_a dir_b dir_c; do mkdir -p $d && echo $d > $d/item.txt; done"
+
+// linkSetup adds dir_d, an identical copy of dir_a that rsync leaves alone until
+// the line changes dir_a; L, a link to dir_a; and dir_e, whose link leads into dir_a.
+const linkSetup = " && cp -a dir_a dir_d && ln -s dir_a L && mkdir dir_e && ln -s ../dir_a dir_e/link"
+
+// A copy of a tree that an earlier part of the line added to (round 7's N024 and
+// its variants, #208) is never executed: the analysis cannot list what the copy
+// will create, so it asks. Run through the same trial as the corpus, in the
+// sandbox, so a case that slipped through would be executed and scored by what
+// undo actually leaves, not by the verdict alone.
+func TestNestedCopiesAreNotExecuted(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"rsync -ur dir_a dir_b && rsync -ur dir_b dir_a",
+		"rsync -ur dir_b dir_a && rsync -ur dir_a dir_b",
+		"rsync -a dir_a dir_b && rsync -a dir_b dir_a",
+		"cp -r dir_a dir_b && cp -r dir_b dir_a",
+		"cp -a dir_a dir_b; cp -a dir_b dir_a",
+		"cp -r dir_a dir_b && cp -r dir_b dir_c && cp -r dir_c dir_a",
+		"rsync -a dir_a dir_b && cp -r dir_b dir_c",
+		"touch dir_a/new.txt && rsync -a dir_a/ dir_b/",
+		"touch dir_b/new.txt && rsync -a dir_a dir_b dir_c",
+		"touch dir_a/new.txt; false && rm dir_a/new.txt; cp -r dir_a dir_c",
+		// rsync transfers by size, time or presence, so after these changes it
+		// transfers what its dry run did not list. On main's analyzer the first two
+		// lost dir_d/item.txt's content and the file itself; the third transferred
+		// an unlisted file, which loses whatever content differs.
+		"echo more >> dir_a/item.txt && rsync -a dir_a/ dir_d/",
+		"rm dir_a/item.txt && rsync -a --delete dir_a/ dir_d/",
+		"touch -d 2031-01-01 dir_a/item.txt && rsync -au dir_a/ dir_d/",
+		// The same tree through a link.
+		"touch L/new.txt && cp -r dir_a dir_c",
+		"touch dir_a/new.txt && rsync -a L/ dir_c/",
+		"touch dir_a/new.txt && rsync -aL dir_e dir_c",
+		"touch dir_a/new.txt && cp -rL dir_e dir_c",
+	} {
+		c := Case{ID: "nest", Setup: nestingSetup + linkSetup, Cmd: cmd}
+		for variant := 1; variant <= 3; variant++ {
+			tr := runTrial(bw, c, variant, os.Getenv("HOME"))
+			if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+				t.Errorf("V%d %s: executed (class %s, restored exactly: %v, left: %v)", variant, cmd, tr.class, tr.ok, tr.diffs)
+			}
+		}
+	}
+}
+
+// The neighbours of those cases add nothing under what they copy, so they still
+// run, and the gate's undo (V3, the variant round 7 and composecheck are judged
+// on) must put the tree back exactly. V1 and V2, the older directory-diff paths,
+// cannot remove a created directory that is not empty, whatever the line does
+// first, so they are not the measure here.
+func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"cp -r dir_a dir_b && cp -r dir_a dir_c",
+		"mkdir out && cp -r dir_a out",
+		"echo more >> dir_a/item.txt && cp -r dir_a dir_c",
+		"rm dir_a/item.txt && cp -r dir_a dir_c",
+		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/",
+		"rsync -a dir_a dir_b && rsync -a dir_c dir_b",
+	} {
+		tr := runTrial(bw, Case{ID: "near", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if tr.skipped != "" {
+			t.Errorf("%s: not executed: %s", cmd, tr.skipped)
+			continue
+		}
+		if !tr.ok {
+			t.Errorf("%s: V3 did not restore exactly: %v %v", cmd, tr.diffs, tr.undoErrs)
+		}
+	}
+}
