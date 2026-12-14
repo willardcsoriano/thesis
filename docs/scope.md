@@ -32,7 +32,7 @@ This file tracks every concrete deliverable the methodology chapter (SA3.1) has 
 
 Three tracks run in parallel. Two of them — Build and Ethics — must both finish before the **Pilot study** can run, and one of those sits behind a hard external gate. The third produces results without waiting on either.
 
-- **Track A — Build** (paced by our own velocity, no external gate): LoRA fine-tuning script → Model export → Go Runtime complete (Session logger `[x]`, Confirmation gate `[x]`, Undo log in particular) → Ollama connectivity check passes → SynapseOS machine + other two machines provisioned (rented, D55) → Screen capture software installed and tested.
+- **Track A — Build** (paced by our own velocity, no external gate): LoRA fine-tuning script → Model export → Go Runtime complete (Session logger `[x]`, Confirmation gate `[x]`, Undo log in particular) → Ollama connectivity check passes → SynapseOS server and the three baseline machines provisioned (rented, D55) → Screen capture software installed and tested.
 - **Track B — Ethics** (long-lead-time track, currently blocked): Study Instruments — Documents drafted and reviewed (`[~]` — drafted into the consolidated proposal's appendices, awaiting pilot validation) → Ethics application package compiled → IRB / ethics approval (`[!]` blocked — application not yet submitted) → Participant recruitment.
 - **Track C — Algorithm** (no external gate, and no dependency on Track B): A1 effect model + labelled corpus → A2 compositional recoverability classifier → A3 evaluation. Independence from IRB is the point rather than a side effect — D29 chose a contribution that evaluates against a corpus specifically so a results chapter exists whether or not ethics approval lands on time, and D32 makes it the manuscript's RQ1. Sequencing is in `prototype/build-order.md`'s Algorithm Track; the specifications and evaluation designs are in `algorithms.md`.
 
@@ -108,7 +108,7 @@ Scripts that process raw study data into results.
 - `[ ]` **Metric computation script** — computes task completion time, error rate (Failed + Incorrect Outcomes / Total Task Attempts, per Section 3.3b), broken out by error type, SUS scores (standard formula: odd items: score−1; even items: 5−score; sum × 2.5), NASA-TLX composite (average of six subscales)
 - `[ ]` **Anonymization step** — replaces all participant identifiers with participant ID codes before any analysis; runs before any output file is written
 - `[ ]` **Statistical analysis script** — Shapiro-Wilk normality test; paired-samples t-test or Wilcoxon signed-rank (depending on normality result); Cohen's d effect size; descriptive statistics (mean, SD, 95% CI) per condition per group; **novice vs. power-user subgroup analysis and the condition × group interaction effect (primary analysis, per D5's dual-population design — not exploratory)**; subgroup analysis by OS type (Windows/macOS/Linux) as exploratory; correlation of prior AI exposure (frequency) with SynapseOS performance metrics, also exploratory (see D15)
-- `[ ]` **Screen capture setup** — recording software configured on both the SynapseOS machine and the baseline machine before the study begins; output synced to participant session IDs
+- `[ ]` **Screen capture setup** — recording software configured on the researcher's laptop, which shows every condition (D55), before the study begins; output synced to participant session IDs
 
 ---
 
@@ -124,25 +124,25 @@ Physical or digital documents administered during the study. All need to be draf
 - `[~]` **NASA-TLX questionnaire form** — the standard 6-subscale form (Mental Demand, Physical Demand, Temporal Demand, Performance, Effort, Frustration), administered immediately after each condition. **Drafted Session 31** — Appendix B.
 - `[ ]` **Semi-structured interview guide** — facilitator script covering: perceived ease of use, trust in the conversational interface, preference between conditions, open-ended feedback. 10–15 minutes post-study.
 - `[ ]` **Debrief script** — full disclosure of study objectives; talking points for answering participant questions
-- `[~]` **Session facilitator checklist** — step-by-step checklist for running a session consistently across all 40 participants (machine setup — including booting the dual-boot machine to the participant's assigned OS beforehand and provisioning the designated test applications the application-management tasks depend on, recording start, questionnaire handoff, break timing, session close). **Drafted Session 31** — Appendix G.
+- `[~]` **Session facilitator checklist** — step-by-step checklist for running a session consistently across all 40 participants (machine setup — including resetting each rented machine to its clean state and connecting to the participant's baseline OS beforehand (D55) and provisioning the designated test applications the application-management tasks depend on, recording start, questionnaire handoff, break timing, session close). **Drafted Session 31** — Appendix G.
 
 ---
 
 ## Study Instruments — Task Suites
 
 - `[~]` **Custom cross-platform task suite** — individual tasks with: unique ID, natural language prompt (as shown to participant), expected outcome, difficulty level (simple/moderate/complex), and per-platform equivalence note (how it is accomplished on SynapseOS bash / Windows / macOS / Linux GNOME). Covers four categories: file search and organization, system and process monitoring, application and package management, text and data processing. **Drafted Session 31** — Appendix C: sixteen tasks, being twelve core tasks (the primary comparison) plus four boundary tasks deliberately outside what a shell-mediated interface can express, scored and reported separately so the capability boundary is characterized rather than hidden; every task exists in two matched parallel forms. Difficulty calibration and form equivalence await pilot validation, which is what keeps this `[~]` rather than `[x]`.
-- `[ ]` **OSWorld benchmark setup** — OSWorld evaluation environment configured on the SynapseOS machine; automated benchmark runs verified end-to-end before the main study
+- `[ ]` **OSWorld benchmark setup** — OSWorld evaluation environment configured on the SynapseOS machine; automated benchmark runs verified end-to-end before the main study. At risk under D55: OSWorld runs its tasks in a virtual machine, and whether a rented Hetzner Cloud server can host one (nested virtualization) is unchecked
 
 ---
 
 ## Infrastructure — Hardware
 
-Under D55 every condition runs on a rented cloud machine, shown through a remote desktop client on the researcher's laptop with an external keyboard and mouse. The laptop also records the screen. The three items below are now rented machines rather than physical ones; the specifications that are about the OS still hold.
+Under D55 every condition runs on a rented cloud machine, shown through a remote desktop client on the researcher's laptop with an external keyboard and mouse. The laptop also records the screen. The machines below are rented rather than physical; the specifications that are about the OS still hold.
 
-- `[ ]` **Trial of the remote setup (D55)** — one rented machine of each kind, reached from the laptop: a few study tasks done on each, the lag measured per condition, keyboard shortcuts checked, and the Azure for Students account confirmed. Do this before the ethics application, since a failed trial changes the study.
+- `[ ]` **Trial of the remote setup (D55)** — one rented machine of each kind, reached from the laptop: a few study tasks done on each, the lag measured per condition, keyboard shortcuts checked, the Azure for Students subscription checked for the regions and cores it allows, each machine's reset to a clean state timed, the laptop's load while recording measured, and the study servers' provisioning written (not `rent.sh`, which deletes servers; D55). Do this before the ethics application, since a failed trial changes the study.
 - `[ ]` **SynapseOS machine** — x86-64, 8 GB RAM recommended, 10 GB storage, XFCE desktop environment (X11 session) required as the host desktop SynapseOS layers onto; runs SynapseOS in GUI mode (fullscreen conversational interface) on a Debian 13 (Trixie) base (see decision D12). **Under D27 the XFCE session is not an invisible substrate** — it keeps running underneath, remains the participant's fallback target, and is not replaced. The Debian/XFCE choice is a methodological necessity rather than a finding: an agent layer that observes and acts on a desktop session needs a platform that permits it, and the proprietary platforms do not (D28)
 - `[ ]` **Windows baseline machine** — a Windows 11 virtual machine on Azure under Azure for Students (D55), in the Southeast Asia region. Standard user account, no custom software beyond what a typical user would have.
-- `[ ]` **Linux baseline** — a GNOME session on a rented Debian server, chosen at login. Standard user account.
+- `[ ]` **Linux baseline** — Ubuntu 24.04 LTS with GNOME on its own rented Hetzner server. Standard user account.
 - `[ ]` **macOS machine** — a rented Apple Mac mini running the current macOS, with a standard user account. Apple's license sets a 24-hour minimum lease, so macOS-primary participants are booked on the same day or two.
 
 ---
