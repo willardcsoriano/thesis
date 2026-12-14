@@ -598,20 +598,20 @@ func ruleRsync(st *state, c *call) {
 			return
 		}
 	}
-	for _, l := range lines(out) {
+	ls := lines(out)
+	// rsync makes the destination it was given when that does not exist. Its dry
+	// run says so in a "created directory" line, but not for an empty source
+	// directory (rsync 3.5.0), so the destination is listed whenever the dry run
+	// itemizes anything at all.
+	for _, l := range ls {
+		if strings.HasPrefix(l, "created directory ") || itemizeLine.MatchString(l) {
+			st.makeDirs(c, dest)
+			break
+		}
+	}
+	for _, l := range ls {
 		if made, ok := strings.CutPrefix(l, "created directory "); ok {
-			// rsync makes the destination it was given, and the dry run says so
-			// only here: the itemized "./" that follows is that same directory.
-			var missing []string
-			for d := c.abs(made); d != "/" && d != "."; d = filepath.Dir(d) {
-				if _, exists := st.lstat(d); exists {
-					break
-				}
-				missing = append([]string{d}, missing...)
-			}
-			for _, d := range missing {
-				st.add(c, Effect{Kind: Create, Path: d, Dir: true})
-			}
+			st.makeDirs(c, c.abs(made))
 			continue
 		}
 		if strings.HasPrefix(l, "*deleting") {
