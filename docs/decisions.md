@@ -59,6 +59,7 @@ This file records architectural and research design decisions that have been mad
   - [D51 — The loop stops a run the model cannot stop; Layer 9 tests conversations; live layers run on rented boxes](#d51--the-loop-stops-a-run-the-model-cannot-stop-layer-9-tests-conversations-live-layers-run-on-rented-boxes)
   - [D52 — Layer 7 accepts both fair readings of an ambiguous plain request; the harness aids each weakness it measured](#d52--layer-7-accepts-both-fair-readings-of-an-ambiguous-plain-request-the-harness-aids-each-weakness-it-measured)
   - [D53 — The model comparison runs on rented CPU servers only, on one server family](#d53--the-model-comparison-runs-on-rented-cpu-servers-only-on-one-server-family)
+  - [D55 — The user study runs every condition on rented cloud machines, shown on one display](#d55--the-user-study-runs-every-condition-on-rented-cloud-machines-shown-on-one-display)
 
 ## Decisions
 
@@ -160,7 +161,7 @@ SynapseOS executes only shell-expressible operations. The system's capability bo
 
 ### D9 — Study baseline: expert baseline design (participant's primary OS)
 
-**Status:** In SA3.1 Section 3.2
+**Status:** In SA3.1 Section 3.2. **Revised 2026-12-14 by D55:** the expert baseline stands, but the machines below do not. Every condition now runs on a rented cloud machine, shown on one display. The rejection of virtualization below assumed SynapseOS ran on bare hardware while only the baselines were virtualized. D55 says why that reasoning now only partly applies.
 
 Condition B is each participant's primary OS — Windows 11, macOS, or Linux with GNOME — on a dedicated baseline machine in the lab. Study uses three physical machines: one SynapseOS (Debian 13), one macOS, and one Windows 11 / Linux (GNOME) dual-boot machine — Windows and Linux share a machine (booted to separate partitions) rather than requiring a fourth, since mainstream x86-64 hardware runs Linux natively well. macOS remains a dedicated Apple-Silicon machine. The facilitator boots the dual-boot machine to the OS matching the participant's assignment before the session begins — no runtime switching. Each participant uses whichever baseline machine (or boot target) matches their daily driver.
 
@@ -918,3 +919,64 @@ D46 planned accuracy on a rented GPU and timing on Hetzner `cx23` to `cx53`. Wha
 **Rejected:** rerunning on `cx`, which would repeat three tiers for no question the thesis asks; a GPU sweep, which would add a GPU-to-CPU agreement check and a second provider for numbers the CPU servers already give.
 
 **Not decided here:** whether 32B is scored for accuracy at all, and which tier the study machine uses (D46).
+
+### D55 — The user study runs every condition on rented cloud machines, shown on one display
+
+**Status:** Decided 2026-12-14 by the owner. It revises D9's machines; the expert baseline design itself is unchanged. The adviser has not yet approved it, and the paper changes only after he does. The paper changes owed: every Chapter 3 passage on the laboratory, the machines, screen capture and the reset between participants (Table 3.1 and its paragraph, and the passages that say the study takes place in a laboratory with dedicated machines, that screen capture records both machines, and that each machine is restored to a clean image); Section 3.7, which must state the limitations below; Chapter 3's data-security text, the information sheet (Appendix E) and the consent form, which still say data stays on university infrastructure. A one-day trial (`scope.md`, "Infrastructure — Hardware") settles the open points below before the ethics application.
+
+**Context.** D9 needs three physical machines: one for SynapseOS, a Windows 11 / Linux dual-boot machine, and a Mac. The team has none of them and no budget to buy them. The only machine available is the researcher's 2015 MacBook Air (`stack.md`), which runs Debian 13 and has no macOS left on its disk. The full 40-participant study is still the goal (D36 left it time-permitting; the owner chose to attempt it, and pays for the rentals).
+
+**Decision.** Each condition runs as a real install of its OS on a rented machine. The MacBook Air shows it through a remote desktop client (Remmina; RDP for Windows, and for the rest whichever of RDP or VNC the trial finds better), with an external mouse. Each participant uses the same keyboard and mouse in both of their conditions: an external PC keyboard, or for macOS-primary participants the MacBook Air's own keyboard. The laptop itself runs nothing of the study except the display, the screen recording, the connections to the rented machines and the copies of their logs.
+
+- **SynapseOS:** a Hetzner Cloud server sized to a tier of Table 3.2, with Ollama, the XFCE session and a remote desktop server. Hetzner has a Singapore location (`sin`), which is closest to the Philippines; its prices there are higher than in Europe, and whether the `cpx` types of D53's tiers are sold there is for the trial to check.
+- **Linux baseline:** Ubuntu 24.04 LTS with GNOME, D9's GNOME baseline as Table 3.1 names it, on its own Hetzner server. Keeping Ubuntu keeps the dock and theme a daily Ubuntu user knows; a separate server keeps Ollama's load off the baseline.
+- **Windows:** a Windows 11 virtual machine on Azure, under Azure for Students: $100 of credit for a year, signed up with the school email and no credit card. Microsoft's Azure for Education FAQ (checked 2026-12-14) says students can run Windows 10 and 11 virtual machines without a separate Windows Enterprise license. Hetzner was checked first and does not fit: its Windows licenses are sold only with dedicated servers, from €27.90 a month (excl. VAT) plus the server (checked 2026-12-14).
+- **macOS:** a rented Apple Mac mini running the current macOS. Hetzner's Mac minis could not be ordered when checked on 2026-12-14 (its docs say the line is no longer offered). As of that date, Scaleway lists an M1 at €0.11 an hour excl. VAT, in Paris. Apple's license requires a lease of at least 24 hours, so macOS-primary participants are booked together, on one or two days. They type on the MacBook Air's own keyboard, which has the Mac layout they know, in both of their conditions.
+- **Study servers are not `rent.sh` jobs.** `tools/rent/rent.sh` runs one job and deletes the server, and `tools/rent/sweep.sh` deletes labelled servers after `RENT_MAX_HOURS` (default 4), which would remove a study server mid-day. The study's servers need their own provisioning, with a desktop and a remote desktop server, kept outside the sweeper's label.
+
+**Lag, and why this still answers D9's objection.** D9 rejected virtualizing the baselines because SynapseOS would run on bare hardware while only the baselines paid a virtualization cost. Here every condition, SynapseOS included, runs remotely, so that one-sided cost is gone. It is replaced by a smaller asymmetry that is not zero, and that has a direction:
+
+- The machines still differ: shared-vCPU Hetzner servers, an Azure virtual machine, and a bare-metal Mac with a real GPU. The Linux and Windows desktops render without a GPU.
+- The hardware difference also runs the other way: the Mac is bare metal with a GPU, while SynapseOS runs on shared vCPUs, which favours the macOS baseline. It is D9's original confound reversed, and it partly offsets the lag bias for macOS-primary participants.
+- Network distance differs by provider: Singapore for Hetzner and, if the subscription allows it, Azure; Paris for the Mac.
+- Lag hurts dense pointer work (the baselines' clicks and drags) more than typing a request and waiting for the model (SynapseOS). Unequal lag would therefore favour SynapseOS.
+
+Matching the lag removes only its unequal part. By the same reasoning, equal lag still favours SynapseOS, and more so the longer it is. The bias is therefore largest for macOS-primary participants, whose conditions both run in Europe. The handling:
+
+- Each participant's two conditions run at a matched distance: a macOS-primary participant's SynapseOS server runs in Hetzner's European locations (Germany or Finland), the nearest it has to the Paris Mac, and everyone else's in Singapore. If Azure cannot deploy in a nearby region, a Windows participant's conditions are matched to wherever it can.
+- What is measured is the delay a participant feels: the time from a click to the screen updating, in each condition, in every session, not only the network's round-trip time.
+- If a residual gap remains and SynapseOS is the faster side, its server gets added delay (`tc netem` on its outbound interface, so the delay covers the screen updates the participant sees). If the baseline is the faster side, no delay is added, since delaying the baseline would make the bias worse, and the gap is reported.
+- The analysis reports results by participant group, so the macOS-primary group's comparison can be read separately.
+- The paper states, as a limitation, both the remaining hardware difference and the lag bias that matching cannot remove.
+
+**Participant data.** Some of it is processed and stored abroad: every screen frame and keystroke passes through the rented machines, and SynapseOS's session log (participant ID, task ID, the typed requests, the commands and their output, D20 fallback events) is written on its server. The handling:
+
+- Only pseudonymous participant IDs will be on any server, and no personal accounts or files.
+- Session logs will be copied to the laptop at the end of each session day, and the servers then deleted.
+- Screen recordings, and the audio of the closing interview, will be made on the laptop only.
+- On the Mac, each participant's user account and files will be deleted after their session, and the machine is returned to the provider at the end of the lease.
+- Remote desktop connections will run through SSH tunnels (`ssh -L`) where the protocol is not already encrypted, so no VNC or RDP port is opened to the internet.
+- The laptop's disk will be encrypted before any study data is on it. Not yet checked.
+- Still owed, not yet done: the information sheet and consent form must name Hetzner (Germany, Finland or Singapore), Scaleway (France) and Microsoft (the Azure region) as processors, a cross-border transfer under the Philippine Data Privacy Act (RA 10173), and stop saying data stays on university infrastructure.
+
+**Each session starts clean.** The tasks delete and move files, so every machine is reset between participants: a snapshot restore on Hetzner and Azure, and on the Mac a fresh standard user account per participant, since reinstalling macOS takes too long. The trial times each reset.
+
+**If the internet drops** during a session, the session stops and is rescheduled. A participant who cannot finish both conditions is reported and left out of the paired analysis.
+
+**What it costs.**
+- **Money:** hourly Hetzner servers (Singapore pricing), the Azure credit (watched, since running out mid-study would stop the Windows condition), and the 24-hour Mac minimum per booking day. To be priced before the trial.
+- **Accounts:** the owner holds them. Scaleway needs a payment card and may ask for identity verification.
+- **Fidelity:** from a Debian laptop the Mac is reached over VNC, which is slower than a Mac-to-Mac connection. Command and Control shortcuts can be remapped by the client. The laptop's 2 cores run the client and the screen recorder together. The trial checks all three.
+
+**Rejected.**
+- **Triple-booting the MacBook Air** (macOS 12, Windows 10 through Boot Camp, Debian). It means wiping the laptop. Monterey is the newest macOS this model supports, and Windows 11 does not support its 5th-generation Intel processor, so both baselines would be versions participants no longer use. SynapseOS's speed on its 2 cores was never measured.
+- **Virtual machines on the laptop.** 2 cores and 8 GB cannot run a second OS and a language model at once.
+- **A browser-based emulator** (an x86 emulator running inside a web page). Far too slow for SynapseOS's model.
+- **Each participant's own laptop as the baseline.** The tasks delete and move files, and recording a personal machine captures personal data. Both would make the ethics review much harder.
+- **Hetzner for every condition.** It rents no Macs, and Windows on it means a monthly dedicated server and license.
+- **A SynapseOS-only study** on one rented server, dropping the comparison with the participant's own OS. It stays the fallback if the trial fails.
+
+**What would change it.**
+- The trial: lag that cannot be matched, a reset that takes too long, shortcuts that cannot be fixed, or an Azure for Students subscription that cannot deploy Windows 11 in a usable region. Then fall back to the SynapseOS-only study.
+- The adviser or the ethics board rejecting the change.
+- Access to physical machines. Then D9's machines return.
