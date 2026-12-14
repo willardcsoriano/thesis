@@ -137,7 +137,7 @@ Physical or digital documents administered during the study. All need to be draf
 
 ## Infrastructure — Hardware
 
-Under D55 every condition runs on a rented cloud machine, shown through a remote desktop client on the researcher's laptop with an external keyboard and mouse. The laptop also records the screen. The machines below are rented rather than physical; the specifications that are about the OS still hold.
+Under D55 every condition runs on a rented cloud machine, shown through a remote desktop client on the researcher's laptop, with the same keyboard and mouse in both of a participant's conditions (D55). The laptop also records the screen. The machines below are rented rather than physical; the specifications that are about the OS still hold.
 
 - `[ ]` **Trial of the remote setup (D55)** — one rented machine of each kind, reached from the laptop: a few study tasks done on each, the lag measured per condition, keyboard shortcuts checked, the Azure for Students subscription checked for the regions and cores it allows, each machine's reset to a clean state timed, the laptop's load while recording measured, and the study servers' provisioning written (not `rent.sh`, which deletes servers; D55). Do this before the ethics application, since a failed trial changes the study.
 - `[ ]` **SynapseOS machine** — x86-64, 8 GB RAM recommended, 10 GB storage, XFCE desktop environment (X11 session) required as the host desktop SynapseOS layers onto; runs SynapseOS in GUI mode (fullscreen conversational interface) on a Debian 13 (Trixie) base (see decision D12). **Under D27 the XFCE session is not an invisible substrate** — it keeps running underneath, remains the participant's fallback target, and is not replaced. The Debian/XFCE choice is a methodological necessity rather than a finding: an agent layer that observes and acts on a desktop session needs a platform that permits it, and the proprietary platforms do not (D28)
@@ -168,7 +168,7 @@ Under D55 every condition runs on a rented cloud machine, shown through a remote
 ## Process — Study Execution
 
 - `[ ]` **Pilot study** — 5 participants before the main study; validates task difficulty calibration, questionnaire clarity, and session procedure; findings used to revise instruments
-- `[ ]` **Main study** — 40 participants (20 novice, 20 power user); sessions run in the lab; data collected, anonymized, and stored securely
+- `[ ]` **Main study** — 40 participants (20 novice, 20 power user); sessions run on the researcher's laptop wherever the session is held (D55); data collected, anonymized, and stored securely
 - `[ ]` **Qualitative coding** — semi-structured interview transcripts coded using Braun & Clarke reflexive thematic analysis; two-coder agreement check
 
 ---
