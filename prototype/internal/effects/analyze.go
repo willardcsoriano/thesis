@@ -1231,8 +1231,6 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 	return false, changed
 }
 
-// resolvedPath is p with every symlink in its longest existing prefix resolved, and
-// the rest, which does not exist yet, kept as written.
 // timesChangedUnder reports whether an earlier part of the line changed the times
 // of anything at or under root (touch). A tool comparing size and time compares
 // against times that are not on disk now, and may overwrite a file whose content
@@ -1275,6 +1273,8 @@ func (st *state) namesChangedIn(dir string) bool {
 	return false
 }
 
+// resolvedPath is p with every symlink in its longest existing prefix resolved, and
+// the rest, which does not exist yet, kept as written.
 func resolvedPath(p string) string {
 	rest := ""
 	for q := p; ; q = filepath.Dir(q) {

@@ -113,7 +113,8 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 		"mkdir out && cp -r dir_a out",
 		"echo more >> dir_a/item.txt && cp -r dir_a dir_c",
 		"rm dir_a/item.txt && cp -r dir_a dir_c",
-		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/",
+		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/", // equal size and time: nothing transferred
+		"rsync -aI dir_a/ dir_b/",                          // -I transfers anyway, so it overwrites
 		"rsync -a dir_a dir_b && rsync -a dir_c dir_b",
 		// Neighbours of gaps b to d: a write captures the destination's file first;
 		// the list file is the one on disk; the glob's directory is unchanged.
