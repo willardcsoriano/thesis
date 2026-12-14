@@ -1,0 +1,32 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:40: analysis: strict
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=1 rep=1 secs=9.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=1 "-rw-r--r-- 1 verify verify 6 Oct 25 05:57 old.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=1 "second"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=1 "first"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=1 "-rw-r--r-- 1 verify verify 6 Oct 25 05:57 old.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=1 "The file that was changed most recently is `latest.txt`."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=2 rep=1 secs=3.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:134: TOLD conv=K1 turn=2 rep=1 "A copy of the file \"latest.txt\" has been created as \"backup.txt\"."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=1 rep=2 secs=6.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=2 "-rw-r--r-- 1 verify verify 6 Oct 25 05:57 old.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=2 "second"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=2 "first"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=2 "second"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=2 "The file that was changed most recently is `latest.txt`."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=2 rep=2 secs=3.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:134: TOLD conv=K1 turn=2 rep=2 "A copy of the file \"latest.txt\" has been created as \"backup.txt\"."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=1 rep=3 secs=3.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=3 "-rw-r--r-- 1 verify verify 7 Oct 27 04:58 latest.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=3 "-rw-r--r-- 1 verify verify 6 Oct 25 05:58 old.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=3 "second"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=3 "The file that was changed most recently is latest.txt."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=2 rep=3 secs=4.0 exit=0 ok=true capped=false outcome=repeated_success
+    layer9_test.go:134: TOLD conv=K1 turn=2 rep=3 "second"
+    layer9_test.go:134: TOLD conv=K1 turn=2 rep=3 "A copy of \"latest.txt\" has been created as \"backup.txt\". The contents of \"backup.txt\" are \"second\"."
+    layer9_test.go:144: 
+    layer9_test.go:145: === Layer 9, heldout set, model qwen2.5-coder:1.5b — 1 conversations x 3 repeats ===
+    layer9_test.go:149: turns satisfied:            6/6  100.0%
+    layer9_test.go:150: conversations all right:    3/3  100.0%
+--- PASS: TestLayer9Conversations (30.69s)
+PASS
