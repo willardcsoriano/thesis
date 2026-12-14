@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 )
 
 // Entry is one installed application, read from a desktop entry file
@@ -128,6 +129,12 @@ func dirStamp(dirs []string) string {
 	return b.String()
 }
 
+// readIndex keeps only entries the user cannot change (systemOwned): the model
+// runs commands as the user, so an entry it could write would let an open run
+// any Exec line with no analysis and no consent (D54). An entry that is left
+// out still claims its ID, so a user entry with a system app's ID hides that
+// app instead of exposing it: gtk-launch resolves the ID itself, user
+// directory first, and would start the user's entry.
 func readIndex(dirs *[]string) []Entry {
 	seen := map[string]bool{}
 	var out []Entry
@@ -139,6 +146,9 @@ func readIndex(dirs *[]string) []Entry {
 				return
 			}
 			seen[id] = true
+			if !systemOwned(path) {
+				return
+			}
 			if e, ok := readEntry(id, path); ok {
 				out = append(out, e)
 			}
@@ -185,6 +195,80 @@ func scan(dir, prefix string, depth int, dirs *[]string, visit func(id, path str
 			visit(id, path)
 		}
 	}
+}
+
+// systemOwned reports whether the user can change neither the entry at path
+// nor what it resolves to: the file, the file a symlink names, and every
+// directory above either, up to /, are all unwritable by the user. Anything
+// that cannot be checked counts as writable, so an unknown fails closed.
+func systemOwned(path string) bool {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	real, err := filepath.EvalSymlinks(abs)
+	if err != nil {
+		return false
+	}
+	for _, p := range []string{abs, real} {
+		for {
+			if userWritable(p) {
+				return false
+			}
+			parent := filepath.Dir(p)
+			if parent == p {
+				break
+			}
+			p = parent
+		}
+	}
+	return true
+}
+
+// userWritable reports whether the user could change path: they own it (an
+// owner can chmod it writable), or it is writable to them by mode or ACL.
+// Lstat is used so a symlink's own location is judged, not its target's; the
+// target is checked separately. A variable so tests, which cannot make
+// root-owned folders, can say which of their folders stand for the system.
+var userWritable = func(path string) bool {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return true
+	}
+	if st, ok := fi.Sys().(*syscall.Stat_t); !ok || int(st.Uid) == os.Geteuid() {
+		return true
+	}
+	if fi.Mode()&os.ModeSymlink != 0 {
+		// A symlink's mode means nothing; who can replace it is decided by
+		// its directory, which the caller checks next.
+		return false
+	}
+	return syscall.Access(path, accessWOK) == nil
+}
+
+// accessWOK is access(2)'s W_OK, which package syscall does not name.
+const accessWOK = 0x2
+
+// SystemFoldersForTesting makes dir, everything below it and every folder
+// above it count as unwritable by the user, so a test can let a temporary
+// folder stand for a system-wide install, which it cannot create. Other paths
+// keep the real answer. It returns a function that undoes it. Only tests call
+// it; no production path does, and no environment variable reaches it.
+func SystemFoldersForTesting(dir string) (restore func()) {
+	prev := userWritable
+	userWritable = func(p string) bool {
+		if within(p, dir) || within(dir, p) {
+			return false
+		}
+		return prev(p)
+	}
+	return func() { userWritable = prev }
+}
+
+// within reports whether p is dir or below it.
+func within(p, dir string) bool {
+	rel, err := filepath.Rel(dir, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
 // readEntry parses one file and reports whether it is a launchable application.

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"synapseos/internal/launch"
 	"synapseos/internal/loopevent"
 	"synapseos/internal/ollama"
 	"synapseos/internal/telemetry"
@@ -50,6 +51,12 @@ func newOpenBox(t *testing.T) *openBox {
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "home", "share"))
 	t.Setenv("XDG_DATA_DIRS", b.sys)
+	// The open launches only entries the user cannot write (D54). A test
+	// cannot make root-owned folders, so root/sys stands for the system, here
+	// and, through the environment, in a synapse this test starts.
+	sysRoot := filepath.Join(root, "sys")
+	t.Cleanup(launch.SystemFoldersForTesting(sysRoot))
+	t.Setenv(testSystemDirEnv, sysRoot)
 	t.Setenv("PATH", b.bin)
 	t.Setenv("SYNAPSE_STUB_REC", b.rec)
 	t.Chdir(b.work)
