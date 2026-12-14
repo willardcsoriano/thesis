@@ -164,7 +164,7 @@ func TestUndoInvokedIsLoggedOnDecline(t *testing.T) {
 
 	var log bytes.Buffer
 	var out, errOut bytes.Buffer
-	code := runUndo(func(string) bool { return false }, &out, &errOut, journal,
+	code := runUndo(func(string) bool { return false }, true, &out, &errOut, journal,
 		telemetry.New(&log, "P05"), "T9")
 	if code != exitDeclined {
 		t.Fatalf("exit %d: %s", code, errOut.String())

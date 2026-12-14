@@ -114,7 +114,7 @@ func main() {
 		}
 		src := newLineSource(os.Stdin)
 		tel, closeTel := studyLogger(os.Stderr)
-		code := runUndo(func(p string) bool { return confirmLine(ctx, src, os.Stderr, p) }, os.Stdout, os.Stderr, journalPath, tel, os.Getenv("SYNAPSE_TASK_ID"))
+		code := runUndo(func(p string) bool { return confirmLine(ctx, src, os.Stderr, p) }, isTerminal(os.Stdin), os.Stdout, os.Stderr, journalPath, tel, os.Getenv("SYNAPSE_TASK_ID"))
 		closeTel()
 		os.Exit(code)
 	}

@@ -227,9 +227,7 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 	// approving in a script is what `synapse run` with a piped y is for.
 	interactive := true
 	if f, ok := in.(*os.File); ok {
-		if fi, err := f.Stat(); err == nil && fi.Mode()&os.ModeCharDevice == 0 {
-			interactive = false
-		}
+		interactive = isTerminal(f)
 	}
 	confirmFn := func(ctx context.Context, prompt string) bool {
 		if !interactive {
@@ -274,7 +272,7 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 			// for the model, which once answered it by proposing to delete the
 			// file the previous task had moved.
 			if isUndoRequest(task) {
-				runUndo(func(p string) bool { return confirmFn(ctx, p) }, out, errOut, journalPath, tel, tracker.current())
+				runUndo(func(p string) bool { return confirmFn(ctx, p) }, interactive, out, errOut, journalPath, tel, tracker.current())
 				if readErr != nil {
 					return 0
 				}
@@ -314,7 +312,7 @@ func tuiRunner(client *ollama.Client, model, journalPath string, sc *session.Con
 		// previous task had moved (ship review, 2026-10-27: the TUI did not
 		// route it).
 		if isUndoRequest(task) {
-			return runUndo(confirmFn, out, errOut, journalPath, tel, tracker.current())
+			return runUndo(confirmFn, true, out, errOut, journalPath, tel, tracker.current())
 		}
 		opts := append(eventsFrom(out), withTelemetry(tel, tracker.current()), withRequireUndo())
 		if sc != nil {
@@ -612,4 +610,12 @@ func isUndoRequest(task string) bool {
 		return true
 	}
 	return false
+}
+
+// isTerminal reports whether f is a terminal, so a person is there to answer.
+// A file that cannot be examined is not: with no one known to be there, a
+// confirmation declines rather than reading a scripted answer.
+func isTerminal(f *os.File) bool {
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
