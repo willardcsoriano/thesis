@@ -192,12 +192,22 @@ func staticWord(w *syntax.Word) (string, bool) {
 // recording what the model should learn from the failure. step is always set,
 // for the history and the session's memory.
 //
-// An open never goes through the classifier, the consent prompt or the undo
-// journal: it changes nothing on disk, so there is nothing to confirm or take
-// back (D54). What it must not do is run code, which launch refuses.
-func (c loopConfig) openStep(ctx context.Context, out, errOut io.Writer, i int, cmd, target string) (outcome string, step loopStep) {
+// An open never goes through the effect analysis or the undo journal: it
+// changes nothing on disk. But it always asks. The launcher finds its own
+// programs on PATH, and the user's desktop entries, MIME handlers and D-Bus
+// services can redirect it, all of which the model can write with an ordinary
+// step, so only a person who reads the exact command can approve it (D54).
+// With no one to answer, nothing opens.
+func (c loopConfig) openStep(ctx context.Context, out, errOut io.Writer, i int, cmd, target string, confirmFn func(string) bool) (outcome string, step loopStep) {
 	began := time.Now()
-	res, err := launch.Open(ctx, target)
+	var res launch.Result
+	plan, err := launch.Resolve(ctx, target)
+	if err == nil {
+		if ended, st, approved := c.askToOpen(ctx, out, errOut, i, cmd, plan, confirmFn, began); !approved {
+			return ended, st
+		}
+		res, err = plan.Start(ctx)
+	}
 
 	// Ctrl+C during the launcher's short grace wait: what was started stays
 	// started, so the task ends as interrupted and says the app may be there.
@@ -281,4 +291,48 @@ func (c loopConfig) openStep(ctx context.Context, out, errOut io.Writer, i int, 
 		fmt.Fprintf(out, "not run: %s\n%s\n", displaySafe(cmd), displaySafe(note))
 	}
 	return "", failed(note, 1)
+}
+
+// askToOpen shows the command an open will run and asks for a yes. approved is
+// false when the task ends here, with outcome and step set: declined, nobody
+// there to answer, or interrupted at the prompt.
+func (c loopConfig) askToOpen(ctx context.Context, out, errOut io.Writer, i int, cmd string, plan launch.Plan, confirmFn func(string) bool, began time.Time) (outcome string, step loopStep, approved bool) {
+	shown := shellQuoteArgv(plan.Command())
+	const why = "Opening starts a program, and which program runs can depend on settings in your home folder that a command could have changed. Undo cannot take back what the program does."
+	ended := func(o, note string) (string, loopStep, bool) {
+		c.telemetry.CommandResult(c.taskID, i, cmd, telemetry.CommandOutcome{ExitCode: exitDeclined, RawExitCode: exitDeclined, Latency: time.Since(began)})
+		return o, loopStep{command: cmd, result: executor.Result{Stderr: note, ExitCode: exitDeclined, RawExitCode: exitDeclined}}, false
+	}
+	if !c.personToAsk {
+		note := "Not opened: opening " + plan.Name + " needs a yes from a person at the screen, and the answers are coming from a file or another program."
+		c.telemetry.ConfirmationTriggered(c.taskID, i, cmd, "open: no one to ask", false)
+		c.problem(errOut, note, "no one to confirm: "+shown, "not opened: no one to confirm "+displaySafe(shown)+" (an open needs a person at a terminal)\n")
+		return ended(outcomeDeclined, note)
+	}
+	text := "This opens " + plan.Name + " by running the command above.\n" + why
+	if c.events != nil {
+		c.events(loopevent.Event{Kind: loopevent.Approval, Step: i, Command: shown, Text: text})
+	} else {
+		fmt.Fprintf(errOut, "I need your OK before opening this:\n  %s\n%s\n", displaySafe(shown), text)
+	}
+	ok := confirmFn("Should I go ahead?")
+	c.telemetry.ConfirmationTriggered(c.taskID, i, cmd, "open", ok)
+	if ok {
+		return "", loopStep{}, true
+	}
+	c.notice(out, "Cancelled.")
+	if ctx.Err() != nil {
+		return ended(outcomeInterrupted, "interrupted at the prompt")
+	}
+	return ended(outcomeDeclined, "the person said no")
+}
+
+// shellQuoteArgv is argv as it would be typed, so the person reads exactly the
+// command that will run, launcher path included.
+func shellQuoteArgv(argv []string) string {
+	parts := make([]string, len(argv))
+	for i, a := range argv {
+		parts[i] = shellQuote(a)
+	}
+	return strings.Join(parts, " ")
 }

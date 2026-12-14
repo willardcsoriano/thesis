@@ -151,6 +151,10 @@ func runAdHoc(ctx context.Context, client *ollama.Client, model, task string, as
 	tel, closeTel := studyLogger(os.Stderr)
 	outcome := outcomeIncomplete
 	opts := []loopOption{withTelemetry(tel, newTaskTracker().current()), withOutcome(func(o string) { outcome = o }), withRequireUndo()}
+	// An open asks a person, and is never approved by a piped answer (D54).
+	if isTerminal(os.Stdin) {
+		opts = append(opts, withPersonToAsk())
+	}
 	if emitter != nil {
 		opts = append(opts, withEvents(emitter.Emit))
 	}
@@ -227,9 +231,7 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 	// approving in a script is what `synapse run` with a piped y is for.
 	interactive := true
 	if f, ok := in.(*os.File); ok {
-		if fi, err := f.Stat(); err == nil && fi.Mode()&os.ModeCharDevice == 0 {
-			interactive = false
-		}
+		interactive = isTerminal(f)
 	}
 	confirmFn := func(ctx context.Context, prompt string) bool {
 		if !interactive {
@@ -290,6 +292,9 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 			if sc != nil {
 				opts = append(opts, withSessionContext(sc))
 			}
+			if interactive {
+				opts = append(opts, withPersonToAsk())
+			}
 			runTaskInterruptibly(ctx, client, model, task, confirmFn, out, errOut, journalPath, opts...)
 			fmt.Fprintln(out)
 		}
@@ -325,6 +330,9 @@ func tuiRunner(client *ollama.Client, model, journalPath string, sc *session.Con
 		// decides how to show them. That is presentation only: the command
 		// is still parsed from the whole response and classified exactly as
 		// before.
+		//
+		// The TUI's own dialog asks, so a person is there to answer an open.
+		opts = append(opts, withPersonToAsk())
 		return runLoop(taskCtx, client, model, task, confirmFn, out, errOut, journalPath, opts...)
 	}
 }
@@ -612,4 +620,12 @@ func isUndoRequest(task string) bool {
 		return true
 	}
 	return false
+}
+
+// isTerminal reports whether f is a terminal, so a person is there to answer.
+// A file that cannot be examined is not: with no one known to be there, a
+// confirmation declines rather than reading a scripted answer.
+func isTerminal(f *os.File) bool {
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
