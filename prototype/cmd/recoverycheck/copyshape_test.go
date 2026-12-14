@@ -35,6 +35,11 @@ func TestSingleCopiesRestore(t *testing.T) {
 		"rsync -a empty out", // no "created directory" line for an empty source
 		"rsync -a empty/ out/",
 		"cp -a dir_a/. dir_d",
+		// The review of #208's step 1 found the first as a -u case. It is this
+		// defect: on main's analyzer the SRC/. form lost dir_c/item.txt's content,
+		// and the same copy without /. restored exactly.
+		"touch -d 2099-01-01 dir_a/item.txt && cp -ru dir_a/. dir_c",
+		"touch -d 2099-01-01 dir_a/item.txt && cp -ru dir_a dir_c",
 	} {
 		tr := runTrial(bw, Case{ID: "copy", Setup: copySetup, Cmd: cmd}, 3, os.Getenv("HOME"))
 		if tr.skipped != "" {
