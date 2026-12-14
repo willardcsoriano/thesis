@@ -952,7 +952,7 @@ Matching the lag removes only its unequal part. By the same reasoning, equal lag
 **Participant data.** Some of it is processed and stored abroad: every screen frame and keystroke passes through the rented machines, and SynapseOS's session log (participant ID, task ID, the typed requests, the commands and their output, D20 fallback events) is written on its server. The handling:
 
 - Only pseudonymous participant IDs will be on any server, and no personal accounts or files.
-- Session logs will be copied to the laptop at the end of each session day, and the servers then deleted.
+- Each participant's session logs will be copied to the laptop after their session, before the machine is reset, and the servers deleted at the end of the session day.
 - Screen recordings, and the audio of the closing interview, will be made on the laptop only.
 - On the Mac, each participant's user account and files will be deleted after their session, and the machine is returned to the provider at the end of the lease.
 - Remote desktop connections will run through SSH tunnels (`ssh -L`) where the protocol is not already encrypted, so no VNC or RDP port is opened to the internet.
