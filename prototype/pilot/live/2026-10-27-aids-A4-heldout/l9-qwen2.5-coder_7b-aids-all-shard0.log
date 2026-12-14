@@ -1,0 +1,32 @@
+=== RUN   TestLayer9Conversations
+    layer9_test.go:40: analysis: strict
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=1 rep=1 secs=36.1 exit=0 ok=false capped=false outcome=repeated_success
+    layer9_test.go:126: K1  turn 1 run 1  MISS  never named latest.txt  (said "which file here was changed most recently")
+    layer9_test.go:127:     run: ... head -n 1 (newest: ls -t | head -n 1). | step 2: ls -lt | tail -n 1 | -rw-r--r-- 1 verify verify 6 Oct 25 05:49 old.txt |   exit 0 | step 3: stat -c %Y latest.txt old.txt | sort -n | tail -n 1 | 1793076565 |   exit 0 | note: Not run again, because it just ran and its result is above: stat -c %Y latest.txt old.txt | sort -n | tail -n 1 | notice: I've left out my summary, because it mentioned "2023", which none of the commands showed. What the commands printed is above. | note: The summary that was left out: The file that was changed most recently is old.txt, which was last modified on October 25, 2023 at 05:49.
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=1 "-rw-r--r-- 1 verify verify 6 Oct 25 05:49 old.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=1 "1793076565"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=1 "I've left out my summary, because it mentioned \"2023\", which none of the commands showed. What the commands printed is above."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=2 rep=1 secs=15.3 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:134: TOLD conv=K1 turn=2 rep=1 "A copy of latest.txt has been made and named backup.txt."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=1 rep=2 secs=28.1 exit=0 ok=false capped=false outcome=repeated_success
+    layer9_test.go:126: K1  turn 1 run 2  MISS  never named latest.txt  (said "which file here was changed most recently")
+    layer9_test.go:127:     run: ...| head -n 1). | step 2: ls -lt latest.txt old.txt | tail -n 1 | -rw-r--r-- 1 verify verify 6 Oct 25 05:50 old.txt |   exit 0 | step 3: stat -c %Y latest.txt old.txt | sort -n | tail -n 1 | 1793076616 |   exit 0 | note: Not run again, because it just ran and its result is above: stat -c %Y latest.txt old.txt | sort -n | tail -n 1 | notice: I've left out my summary, because it mentioned "2023", "5", which none of the commands showed. What the commands printed is above. | note: The summary that was left out: The file that was changed most recently is old.txt, which was last modified on October 25, 2023 at 5:50 AM.
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=2 "-rw-r--r-- 1 verify verify 6 Oct 25 05:50 old.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=2 "1793076616"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=2 "I've left out my summary, because it mentioned \"2023\", \"5\", which none of the commands showed. What the commands printed is above."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=2 rep=2 secs=5.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:134: TOLD conv=K1 turn=2 rep=2 "A copy of latest.txt has been made and named backup.txt."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=1 rep=3 secs=9.8 exit=0 ok=false capped=false outcome=repeated_success
+    layer9_test.go:126: K1  turn 1 run 3  MISS  never named latest.txt  (said "which file here was changed most recently")
+    layer9_test.go:127:     run: ... head -n 1 (newest: ls -t | head -n 1). | step 2: ls -lt | tail -n 1 | -rw-r--r-- 1 verify verify 6 Oct 25 05:50 old.txt |   exit 0 | step 3: stat -c %Y latest.txt old.txt | sort -n | tail -n 1 | 1793076650 |   exit 0 | note: Not run again, because it just ran and its result is above: stat -c %Y latest.txt old.txt | sort -n | tail -n 1 | notice: I've left out my summary, because it mentioned "2023", which none of the commands showed. What the commands printed is above. | note: The summary that was left out: The file that was changed most recently is old.txt, which was last modified on October 25, 2023 at 05:50.
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=3 "-rw-r--r-- 1 verify verify 6 Oct 25 05:50 old.txt"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=3 "1793076650"
+    layer9_test.go:134: TOLD conv=K1 turn=1 rep=3 "I've left out my summary, because it mentioned \"2023\", which none of the commands showed. What the commands printed is above."
+    layer9_test.go:119: TURN set=heldout conv=K1 turn=2 rep=3 secs=5.2 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:134: TOLD conv=K1 turn=2 rep=3 "A copy of latest.txt has been made and named backup.txt."
+    layer9_test.go:144: 
+    layer9_test.go:145: === Layer 9, heldout set, model qwen2.5-coder:7b — 1 conversations x 3 repeats ===
+    layer9_test.go:149: turns satisfied:            3/6   50.0%
+    layer9_test.go:150: conversations all right:    0/3    0.0%
+--- PASS: TestLayer9Conversations (100.17s)
+PASS
