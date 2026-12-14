@@ -1,0 +1,4 @@
+#!/bin/sh
+# No staged Office file or PDF may name a person in its metadata: the repository
+# is public, and a push publishes at once (tools/strip_metadata.py).
+exec python3 -I "$(git rev-parse --show-toplevel)/tools/strip_metadata.py" --check --staged
