@@ -61,8 +61,8 @@ var (
 	errTooManyItems = errors.New("too many targets")
 	// A glob is matched against the disk as it is before the line, so in a directory
 	// an earlier part added to or moved into place it would miss what the command
-	// finds there; and a directory it cannot read would match nothing.
-	errGlobOverChange = errors.New("a glob reads a directory an earlier part of the line changes, or one it cannot read, so what it matches cannot be listed beforehand")
+	// finds there.
+	errGlobOverChange = errors.New("a glob reads a directory an earlier part of the line changes, so what it matches cannot be listed beforehand")
 )
 
 // Analyze parses cmd and derives its effects. It never runs a mutating command.
@@ -883,16 +883,12 @@ func (st *state) cfg(sc *scope, hit *string) *expand.Config {
 			}
 			// An error here would read as "no match" and leave the pattern standing
 			// as a literal name, so expand is told instead: when the line changed
-			// the names in the directory, when the directory exists only because the
-			// line made or moved it there, and when it cannot be read at all.
+			// the names in the directory, and when the directory exists only because
+			// the line made or moved it there.
 			if st.namesChangedIn(p) || st.madeByTheLine(p) {
 				st.globOverChange = true
 			}
-			ents, err := os.ReadDir(p)
-			if err != nil && !errors.Is(err, fs.ErrNotExist) {
-				st.globOverChange = true
-			}
-			return ents, err
+			return readDirLikeBash(p)
 		},
 		CmdSubst:  func(w io.Writer, cs *syntax.CmdSubst) error { return st.runSubst(w, cs, sc) },
 		ProcSubst: func(*syntax.ProcSubst) (string, error) { return "/dev/fd/63", nil },
@@ -1248,6 +1244,22 @@ func (st *state) timesChangedUnder(root string) bool {
 		}
 	}
 	return false
+}
+
+// readDirLikeBash lists dir for a glob. The library lists every directory on the
+// glob's path, a literal one only to see that it is a directory, and drops the path
+// when that listing fails. Bash lists only a directory a pattern is matched in. So
+// a directory that exists but cannot be listed (mode 0711, as /tmp/user is) reads
+// as empty: a literal step through it goes on, and a pattern in it matches nothing,
+// as in bash.
+func readDirLikeBash(dir string) ([]fs.DirEntry, error) {
+	ents, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if fi, serr := os.Stat(dir); serr == nil && fi.IsDir() {
+			return nil, nil
+		}
+	}
+	return ents, err
 }
 
 // madeByTheLine reports whether dir is one an earlier part of the line created or
