@@ -99,8 +99,11 @@ clean:
 # Sandboxed execute-and-diff proof that the effects capture plan restores the prior state.
 # Output is kept in pilot/recovery_results.txt.
 .PHONY: recoverycheck recovery5
+# A failed run (no sandbox: exit 2; a case the sandbox failed: exit 3) leaves
+# the kept result as it was and fails the target.
 recoverycheck:
-	$(GO) run ./cmd/recoverycheck pilot/corpus2.jsonl | tee pilot/recovery_results.txt
+	$(GO) run ./cmd/recoverycheck pilot/corpus2.jsonl > pilot/recovery_results.txt.new; s=$$?; cat pilot/recovery_results.txt.new; \
+	  if [ $$s -eq 0 ]; then mv pilot/recovery_results.txt.new pilot/recovery_results.txt; else rm -f pilot/recovery_results.txt.new; exit $$s; fi
 
 # One command for "is everything still green": formatting, vet, tests. CI runs this.
 fmt-check:
@@ -121,6 +124,7 @@ ci: fmt-check vet test-gated cover-check bench-sandbox-check tools-check
 tools-check:
 	python3 ../tools/layer-box/compare_aids.py --selftest
 	python3 ../tools/rent/keep.py --selftest
+	python3 pilot/parallel_rc.py --selftest
 
 # model-bench.sh's sandbox: hostile commands (~, $$HOME, bare cd, ~user, an
 # absolute path, XDG and TMPDIR) must not reach the operator's home. Runs inside
@@ -178,7 +182,8 @@ round4:
 
 # The same check on a generated corpus (held-out round 5): only its commands, not the hand-written cases.
 recovery5:
-	RC_NO_CURATED=1 $(GO) run ./cmd/recoverycheck pilot/corpus5.jsonl > pilot/recovery_results5.txt
+	RC_NO_CURATED=1 $(GO) run ./cmd/recoverycheck pilot/corpus5.jsonl > pilot/recovery_results5.txt.new
+	mv pilot/recovery_results5.txt.new pilot/recovery_results5.txt
 	@sed -n "/^SUMMARY/,/^FAILURES/p" pilot/recovery_results5.txt
 
 # Differential test of composition: compound lines joining fixture commands with
