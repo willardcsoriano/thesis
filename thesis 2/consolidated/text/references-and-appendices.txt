@@ -2229,7 +2229,7 @@ D                           cov for per-function
          After the held-out run of round 7, fourteen defects were found and fixed: thirteen
 in the analysis and one in undo (the eighth), the last including the one failure the
 
-differential test’s final draw exposed (Table C.9 of Appendix C). This appendix lists them,
+differential test’s final draw exposed (Table C.8 of Appendix C). This appendix lists them,
 explains why the corpus did not trigger them, and states their effect on the reported results,
 which is none. Every fix carries a regression test, and after each fix round 7 was scored
 
@@ -3158,49 +3158,51 @@ which the Data Privacy Act treats as a cross-border transfer, and these companie
 
 processors on our behalf. Only your code will be on those computers, never your name or
 
-any personal account or file; the logs of your session will be copied to the laptop at the end
-of each session day and the rented servers then deleted; if you use the Mac, your account
+any personal account or file; the logs of your session will be copied to the laptop after your
+session, before the machine is reset, and the rented servers deleted at the end of the session
 
-and files on it will be deleted after your session and the machine returned to its provider at
+day; if you use the Mac, your account and files on it will be deleted after your session and
 
-the end of the lease; and the connections will be encrypted where they are not already.
-The consent form asks you to agree to this, and you may decline and not take part. Screen
+the machine returned to its provider at the end of the lease; and the connections will be
+encrypted where they are not already. The consent form asks you to agree to this, and you
 
-recordings and audio cannot be made fully anonymous — a voice identifies a person, and
+may decline and not take part.       Screen recordings and audio cannot be made fully
 
-a screen can show file names — so we keep them only as long as we need them for
+anonymous — a voice identifies a person, and a screen can show file names — so we
 
 ──────── p. 194 ────────
                                                                                             194
 
 
-analysis. They are destroyed once transcription and coding are complete, and in any case
+keep them only as long as we need them for analysis.              They are destroyed once
 
-no later than ninety days after the last session. The list linking your code to your signed
-consent form is kept separately and destroyed when the withdrawal window below closes,
+transcription and coding are complete, and in any case no later than ninety days after the
+last session. The list linking your code to your signed consent form is kept separately and
 
-fourteen days after your last session.
+destroyed when the withdrawal window below closes, fourteen days after your last
 
-         Withdrawing. You may stop the session at any point, without explanation and
+session.
 
+           Withdrawing. You may stop the session at any point, without explanation and
 without any consequence. You may also ask us to delete your data for up to fourteen days
+
 afterwards; we keep the code-to-consent list for exactly that period so that we can find and
 
 remove your records if you ask. After fourteen days that list is destroyed and we can no
-
 longer identify which records are yours, so withdrawal is not possible beyond that point.
-         How the results are used. Results are reported in aggregate in a thesis and
+
+           How the results are used. Results are reported in aggregate in a thesis and
 
 possibly in academic publications. We may quote short remarks you make in the closing
 
 conversation. Quotations are attributed only to a participant code, never to your name, and
-
 you can decline to be quoted while still taking part in everything else.
-         Questions or concerns. For questions about the study, contact the research team
+
+           Questions or concerns. For questions about the study, contact the research team
 
 at [research team contact address]. For concerns about how the study is being conducted,
-
 or about your rights as a participant, contact the Institutional Review Board of Mapúa
+
 University – Makati at [ethics committee contact address], independently of the research
 
 team.

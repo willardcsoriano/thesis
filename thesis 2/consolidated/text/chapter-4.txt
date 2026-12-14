@@ -666,86 +666,83 @@ allows; if it fails, the study falls back to SynapseOS alone.
 GUI mode the chat is to become the desktop: the first thing at login, opening applications,
 
 files, and folders when asked, and sitting beside what it opens, one Alt+Tab away, as a
-window those applications can come in front of.                 The login session is built: a
+window those applications can come in front of. The login session is implemented: a
 
-“SynapseOS” entry at the login screen that opens the chat over an XFCE desktop, reopens
-it when it is closed, and leaves the XFCE desktop as the fallback, with its process logic
+“SynapseOS” entry at the login screen opens the chat over an XFCE desktop, reopens it
+when it is closed, and leaves the XFCE desktop as the fallback; its process logic is tested
 
-tested without a display; it has not yet been run through a real login. Opening applications
-from the chat is built and in review, not yet merged: a command that starts an application
-that stays open would block the chat and be stopped by its time limit, so the change starts it
+without a display, but it has not yet been run through a real login. Opening applications
+from the chat is implemented but not yet integrated or tested with the real launchers or
+through a real login: a command that starts an application that stays open would block the
 
-detached from the chat. One of its automated checks still fails, and it has not been tried
-with the real launchers or through a real login. SynapseOS is also to be packaged as a
+chat and be stopped by its time limit, so the application is instead started detached from the
+chat. SynapseOS is also to be packaged as a bootable Debian 13 image, built offline and
 
-bootable Debian 13 image, built offline and carrying its models. The image is not built:
-the dependencies the image needs are being collected ahead of time, the tool that builds it
+carrying its models. The image is not built: the dependencies it needs are being collected
+ahead of time, the tool that builds it is not yet chosen, and it waits on the login check and
+
+on the choice of models. The study does not depend on the image, since its SynapseOS
+machine is a rented server rather than an installed one.
 
 ──────── p. 120 ────────
                                                                                             120
 
 
-is not yet chosen, and it waits on the login check and on the choice of models. The study
-
-does not depend on the image, since its SynapseOS machine is a rented server rather than
-an installed one.
-
-
-
 4.5 Discussion
-         RQ1 asked how a command’s effect can be represented so that recoverability is a
 
+         RQ1 asked how a command’s effect can be represented so that recoverability is a
 predicate over it, with anything undetermined treated as unrecoverable. The effect model
 of Chapter 3, Section 2.1(a) does so, and the results show the one-sided rule doing its
+
 work: across all 405 commands that lose data or act outside the filesystem, and in every
-
 ablated configuration, nothing the analysis could not determine ran without asking. The
+
 rule is enforced by construction and checked by unit and property tests; it is tested rather
-
 than proved.
-         RQ2 asked whether a command’s effects can be derived from its structure before
 
+         RQ2 asked whether a command’s effects can be derived from its structure before
 it runs. For 291 of the 325 file-destroying commands they were, precisely enough to
 capture what the command would destroy, and the 34 it asked about without a capture are
+
 named by cause in Section 4.1, chiefly interpreters, programs it does not model, variables
-
 with no value, and shred. RQ3 asked whether the plan computed from those effects
+
 restores the prior state. Undo restored 630 of the 631 commands executed in the recovery
-
 check, and in the differential test every compound line the analysis let run, 23,054 across
-six draws, was restored exactly once the undo defect that test found was fixed
 
+six draws, was restored exactly once the undo defect that test found was fixed
 (Section 4.1).
          RQ4 has a two-part answer. Against the pattern list, the analysis lets nothing run
+
 silently that the list lets through (41.2% of losses), restores more than twice as much
-
 (89.5% against at most 41.5%), and asks no more often to a degree the test can detect.
+
 Against the fail-closed list it is equally safe, as the design predicts, and differs in what
-
 follows a confirmation: the list can only ask, while the analysis captures first and, under the
-capture policy, asks a third as often. Against the shipped checks of coding agents the trade
 
+capture policy, asks a third as often. Against the shipped checks of coding agents the trade
 runs the other way on friction, since they ask about far fewer harmless commands, but they
 let 73% to 97% of file-destroying commands run unasked. RQ5 locates the result: zero
+
+silent loss is owed to the rule table and the fail-closed default, and the capture that makes
+the analysis useful is owed to composition and runtime-target resolution together, neither of
+
+which achieves much without the other.
 
 ──────── p. 121 ────────
                                                                                            121
 
 
-silent loss is owed to the rule table and the fail-closed default, and the capture that makes
-
-the analysis useful is owed to composition and runtime-target resolution together, neither of
-which achieves much without the other.
-
          The model comparison bears on these answers in one respect. A small local
+
 model fails on a substantial share of plain requests (Section 4.3), and the person most likely
 to make a plain request is the person least able to notice a mistake or repair it. Most of
 
 those failures were wrong answers rather than wrong changes, but where a request
 changes files, a misreading is a change the person did not want. That is the setting the
-
 analysis was designed for: it does not make the model more accurate, but it means that
-when the model is wrong about a destructive request, the user is asked first or the loss can
 
+when the model is wrong about a destructive request, the user is asked first or the loss can
 be undone. Whether that holds for the commands real participants cause is what the
+
 validation study is there to show.
