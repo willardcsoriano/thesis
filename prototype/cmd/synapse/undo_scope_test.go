@@ -2,13 +2,17 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 
+	"synapseos/internal/telemetry"
 	"synapseos/internal/undo"
 )
 
@@ -172,5 +176,91 @@ func TestAPersonIsAskedTheOrdinaryQuestionForAStepFromHere(t *testing.T) {
 	}
 	if len(asked) != 1 || asked[0] != "apply this undo?" {
 		t.Fatalf("asked %q, want the ordinary question", asked)
+	}
+}
+
+// openPTY returns a pseudo-terminal: what is written to master is read from
+// the terminal at slavePath, which a program sees as a person's terminal.
+func openPTY(t *testing.T) (master *os.File, slavePath string) {
+	t.Helper()
+	m, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY, 0)
+	if err != nil {
+		t.Fatalf("no pseudo-terminals here: %v", err)
+	}
+	t.Cleanup(func() { m.Close() })
+	var unlock int32
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, m.Fd(), syscall.TIOCSPTLCK, uintptr(unsafe.Pointer(&unlock))); e != 0 {
+		t.Fatalf("unlocking the pseudo-terminal: %v", e)
+	}
+	var n uint32
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, m.Fd(), syscall.TIOCGPTN, uintptr(unsafe.Pointer(&n))); e != 0 {
+		t.Fatalf("naming the pseudo-terminal: %v", e)
+	}
+	return m, fmt.Sprintf("/dev/pts/%d", n)
+}
+
+// Through the real main: with a terminal on stdin, undo of a step from
+// another folder asks the scope question, and the typed answer holds.
+func TestAtATerminalUndoAsksAboutAnotherFolderAndTheTypedAnswerHolds(t *testing.T) {
+	for _, answer := range []string{"y", "n"} {
+		dir, elsewhere, home := t.TempDir(), t.TempDir(), t.TempDir()
+		made := madeFile(t, dir, home, false)
+		master, slave := openPTY(t)
+		// Typed ahead: the terminal holds the line until synapse reads it.
+		if _, err := master.WriteString(answer + "\n"); err != nil {
+			t.Fatal(err)
+		}
+		r := execSynapse(t, synapseRun{args: []string{"undo"}, dir: elsewhere, home: home, stdinFile: slave})
+		if !strings.Contains(r.stderr, "in another folder") || !strings.Contains(r.stderr, "Undo it anyway?") {
+			t.Fatalf("answer %s: the scope question was not asked:\n%s", answer, r.stderr)
+		}
+		if strings.Contains(r.stderr, "Not undone") {
+			t.Fatalf("answer %s: refused as if no one were at a terminal:\n%s", answer, r.stderr)
+		}
+		switch answer {
+		case "y":
+			if r.code != exitOK || fileExists(made) {
+				t.Errorf("yes: exit %d, made.txt exists=%v\n%s", r.code, fileExists(made), r.stderr)
+			}
+		case "n":
+			if r.code != exitDeclined || !fileExists(made) || len(journalEntries(t, home)) != 1 {
+				t.Errorf("no: exit %d, made.txt exists=%v, entries %d", r.code, fileExists(made), len(journalEntries(t, home)))
+			}
+		}
+	}
+}
+
+// "undo" typed into a session fed by a pipe gets the same refusal (D56).
+func TestASessionFedByAPipeRefusesUndoFromAnotherFolder(t *testing.T) {
+	dir, elsewhere, home := t.TempDir(), t.TempDir(), t.TempDir()
+	made := madeFile(t, dir, home, false)
+	m := newFakeModel(t) // a model request would show as a step
+	r := execSynapse(t, synapseRun{args: []string{"repl"}, env: m.env(), dir: elsewhere, home: home, stdin: "undo\n"})
+	if m.steps.Load() != 0 {
+		t.Errorf("a line was sent to the model")
+	}
+	if !strings.Contains(r.stderr, "Not undone") || !strings.Contains(r.stderr, "another folder") {
+		t.Errorf("the session did not refuse:\nstdout:\n%s\nstderr:\n%s", r.stdout, r.stderr)
+	}
+	if !fileExists(made) || len(journalEntries(t, home)) != 1 {
+		t.Errorf("made.txt exists=%v, entries %d: the undo ran", fileExists(made), len(journalEntries(t, home)))
+	}
+}
+
+// A refusal is logged as its own outcome: no participant chose anything.
+func TestARefusedUndoIsLoggedAsRefusedNotDeclined(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(t.TempDir())
+	journal := filepath.Join(t.TempDir(), "undo.log")
+	writeFile(t, filepath.Join(dir, "made.txt"), "x")
+	if err := undo.AppendJournal(journal, undo.Entry{Timestamp: time.Now(), Command: "touch made.txt", Dir: dir, Session: undo.CurrentSession(), Created: []string{"made.txt"}}); err != nil {
+		t.Fatal(err)
+	}
+	var log, out, errOut bytes.Buffer
+	if code := runUndo(func(string) bool { t.Fatal("asked with no one there"); return false }, false, &out, &errOut, journal, telemetry.New(&log, "P01"), "T1"); code != exitDeclined {
+		t.Fatalf("exit %d, want %d", code, exitDeclined)
+	}
+	if !strings.Contains(log.String(), `"outcome":"refused"`) || strings.Contains(log.String(), `"outcome":"declined"`) {
+		t.Fatalf("study log = %s, want one refused undo", log.String())
 	}
 }
