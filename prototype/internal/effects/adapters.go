@@ -468,6 +468,14 @@ func ruleRsync(st *state, c *call) {
 	if st.copyReadsChangedTree(c, true, follows, srcs...) {
 		return
 	}
+	for _, f := range rsyncListFiles(c.args) {
+		if f != "-" && st.lineChangesUnder([]string{c.abs(f)}) {
+			// rsync reads the list when it runs, and the dry run read it from the
+			// disk before the line.
+			st.unresolved(c, "rsync reads a list or filter file an earlier part of the line writes, so what it copies cannot be listed beforehand")
+			return
+		}
+	}
 	if st.timesChangedUnder(c.abs(ops[len(ops)-1])) {
 		// rsync compares each file with the one at the destination by size and
 		// time, and the dry run compared it with the destination before the line.
@@ -527,6 +535,43 @@ func ruleRsync(st *state, c *call) {
 			st.add(c, Effect{Kind: Write, Path: p})
 		}
 	}
+}
+
+// rsyncListFiles returns the files rsync reads its file list or filter rules from:
+// --files-from, --exclude-from and --include-from, and the file of a --filter (-f)
+// merge rule ("merge FILE", ". FILE"). Each may be given more than once, joined
+// by = or as the next argument.
+func rsyncListFiles(args []string) []string {
+	var out []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			break
+		}
+		for _, opt := range []string{"--files-from", "--exclude-from", "--include-from", "--filter", "-f"} {
+			v, ok := "", false
+			if rest, cut := strings.CutPrefix(a, opt+"="); cut && opt != "-f" {
+				v, ok = rest, true
+			} else if a == opt && i+1 < len(args) {
+				i++
+				v, ok = args[i], true
+			}
+			if !ok {
+				continue
+			}
+			if opt == "--filter" || opt == "-f" {
+				// Only a merge rule names a file; its last word is the file.
+				f := strings.Fields(v)
+				if len(f) < 2 || !(strings.HasPrefix(f[0], "merge") || strings.HasPrefix(f[0], ".")) {
+					break
+				}
+				v = f[len(f)-1]
+			}
+			out = append(out, v)
+			break
+		}
+	}
+	return out
 }
 
 // ---- rename ----
