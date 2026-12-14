@@ -139,3 +139,26 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 		}
 	}
 }
+
+// rsync reads a value for some options and none for others, and the analysis
+// must split the line as rsync does (review of 7761836). On main's analyzer each
+// of these lost dir_c/item.txt's content: -h, which takes no value, swallowed the
+// source; -n as the value of --suffix or -M read as a dry run. -I makes rsync
+// transfer the files whose size and time match.
+func TestRsyncOptionsAreReadAsRsyncReadsThem(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"rsync -aIh dir_a/ dir_c/",
+		"rsync -aI --suffix -n dir_a/ dir_c/",
+		"rsync -aI -M -n dir_a/ dir_c/",
+	} {
+		tr := runTrial(bw, Case{ID: "opts", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if tr.skipped != "" {
+			t.Errorf("%s: not executed: %s", cmd, tr.skipped)
+			continue
+		}
+		if !tr.ok {
+			t.Errorf("%s: V3 did not restore exactly: %v %v", cmd, tr.diffs, tr.undoErrs)
+		}
+	}
+}
