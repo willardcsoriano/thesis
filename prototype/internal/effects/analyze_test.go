@@ -627,27 +627,36 @@ func TestCopyOfATreeTheLineAddedToAsks(t *testing.T) {
 }
 
 // rsyncListFiles finds every file rsync will read a list or filter rules from, in
-// each spelling rsync 3.5.0 accepts, and nothing else.
+// each spelling rsync 3.5.0 accepts, and nothing else, and every dir-merge rule,
+// whose files it does not name (review of 7761836, item 2).
 func TestRsyncListFiles(t *testing.T) {
+	r := []string{"r"}
 	for _, tc := range []struct {
 		args []string
-		want []string
+		want rsyncInputs
 	}{
-		{[]string{"-a", "--filter=merge_r", "a/", "b/"}, []string{"r"}},
-		{[]string{"-a", "--filter=._r", "a/", "b/"}, []string{"r"}},
-		{[]string{"-a", "-fmerge r", "a/", "b/"}, []string{"r"}},
-		{[]string{"-a", "-f._r", "a/", "b/"}, []string{"r"}},
-		{[]string{"-avf", "merge r", "a/", "b/"}, []string{"r"}},
-		{[]string{"-a", "-f", "merge,- r", "a/", "b/"}, []string{"r"}},
-		{[]string{"-a", "--filter", ". r", "--files-from=l", "--exclude-from", "e", "--include-from=i", "a/", "b/"}, []string{"r", "l", "e", "i"}},
-		{[]string{"-a", "--filter=- *.o", "-f+ x", "a/", "b/"}, nil}, // rules, not files
-		{[]string{"-a", "--filter=dir-merge .x", "a/", "b/"}, nil},   // read inside the tree
-		{[]string{"-ae", "ssh -f x", "a/", "b/"}, nil},               // -e takes the next argument
-		{[]string{"-aTf. r", "a/", "b/"}, nil},                       // -T takes the rest of the cluster
-		{[]string{"-a", "--", "-fmerge r", "b/"}, nil},               // an operand after --
+		{[]string{"-a", "--filter=merge_r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-a", "--filter=._r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-a", "-fmerge r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-a", "-f._r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-avf", "merge r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-a", "-f", "merge,- r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-a", "--filter", ". r", "--files-from=l", "--exclude-from", "e", "--include-from=i", "a/", "b/"},
+			rsyncInputs{files: []string{"r", "l", "e", "i"}, merges: r}},
+		{[]string{"-a", "--filter=- *.o", "-f+ x", "a/", "b/"}, rsyncInputs{}}, // rules, not files
+		{[]string{"-a", "--filter=dir-merge .x", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-a", "-f:_/r", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-a", "-f", ":- .x", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-aF", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-avFF", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-ae", "ssh -f x", "a/", "b/"}, rsyncInputs{}}, // -e takes the next argument
+		{[]string{"-aTf. r", "a/", "b/"}, rsyncInputs{}},         // -T takes the rest of the cluster
+		{[]string{"-aTF", "a/", "b/"}, rsyncInputs{}},            // F is -T's value
+		{[]string{"-a", "--", "-fmerge r", "b/"}, rsyncInputs{}}, // an operand after --
+		{[]string{"-a", "--", "-F", "b/"}, rsyncInputs{}},        // the same
 	} {
 		if got := rsyncListFiles(tc.args); !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("%q: %q, want %q", tc.args, got, tc.want)
+			t.Errorf("%q: %+v, want %+v", tc.args, got, tc.want)
 		}
 	}
 }

@@ -188,3 +188,24 @@ func TestRsyncDryRunStaysReadable(t *testing.T) {
 		}
 	}
 }
+
+// rsync reads filter files the command line does not name: a dir-merge rule reads
+// one in every directory of the transfer and, with a leading /, in every parent of
+// it (-F is dir-merge /.rsync-filter), and a merge file may merge another (review
+// of 7761836, item 2). Each filter excludes x.log until the line empties it, so the
+// dry run lists less than rsync copies. Before this fix each left dir_c/x.log
+// behind and changed dir_c's mode. After the line has changed files these ask.
+func TestRsyncFilterFilesItDoesNotNameAsk(t *testing.T) {
+	bw := workingBwrap(t)
+	filters := " && echo '- x.log' > .rsync-filter && echo '- x.log' > r2 && echo 'merge s' > r && echo '- x.log' > s"
+	for _, cmd := range []string{
+		": > .rsync-filter && rsync -aF logs/ dir_c/",
+		": > r2 && rsync -a -f':_/r2' logs/ dir_c/",
+		": > s && rsync -a -f'merge r' logs/ dir_c/",
+	} {
+		tr := runTrial(bw, Case{ID: "dirmerge", Setup: nestingSetup + filters, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
+		}
+	}
+}

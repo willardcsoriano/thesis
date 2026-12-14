@@ -481,12 +481,29 @@ func ruleRsync(st *state, c *call) {
 	if st.copyReadsChangedTree(c, true, follows, srcs...) {
 		return
 	}
-	for _, f := range rsyncListFiles(c.args) {
+	in := rsyncListFiles(c.args)
+	for _, f := range in.files {
 		if f != "-" && st.lineChangesUnder([]string{c.abs(f)}) {
 			// rsync reads the list when it runs, and the dry run read it from the
 			// disk before the line.
 			st.unresolved(c, "rsync reads a list or filter file an earlier part of the line writes, so what it copies cannot be listed beforehand")
 			return
+		}
+	}
+	if st.lineChangesUnder([]string{"/"}) {
+		// A dir-merge rule reads a filter file in every directory of the transfer,
+		// and, with a leading /, in every parent from / down to it (-F is
+		// dir-merge /.rsync-filter); a merge file may merge another. Which files
+		// those are is not followed, so after any change by the line they ask.
+		if in.dirMerge {
+			st.unresolved(c, "rsync reads filter files from directories (a dir-merge rule or -F) after an earlier part of the line changed files, so what it copies cannot be listed beforehand")
+			return
+		}
+		for _, f := range in.merges {
+			if f == "-" || mergesAnother(c.abs(f)) {
+				st.unresolved(c, "rsync reads a merge file that merges further files after an earlier part of the line changed files, so what it copies cannot be listed beforehand")
+				return
+			}
 		}
 	}
 	if st.timesChangedUnder(c.abs(ops[len(ops)-1])) {
@@ -595,12 +612,20 @@ func splitStatus(raw []byte) ([]byte, string) {
 	return []byte(s[:i]), strings.TrimSpace(s[i+len(rsyncStatus):])
 }
 
-// rsyncListFiles returns the files rsync reads its file list or filter rules from:
-// --files-from, --exclude-from and --include-from, and the file of a --filter (-f)
-// merge rule. Each may be given more than once, joined by =, as the next argument,
-// or, for -f, attached to it or at the end of a cluster (-fmerge r, -avf 'merge r').
-func rsyncListFiles(args []string) []string {
-	var out []string
+// rsyncInputs is what rsync reads besides its sources: files holds every list or
+// filter file (--files-from, --exclude-from, --include-from, and the file of a
+// --filter merge rule), merges the merge-rule files among them, and dirMerge
+// whether a dir-merge rule (or -F, which is one) is given.
+type rsyncInputs struct {
+	files, merges []string
+	dirMerge      bool
+}
+
+// rsyncListFiles returns what rsync reads besides its sources. Each option may be
+// given more than once, joined by =, as the next argument, or, for -f, attached to
+// it or at the end of a cluster (-fmerge r, -avf 'merge r').
+func rsyncListFiles(args []string) rsyncInputs {
+	var in rsyncInputs
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		if a == "--" {
@@ -622,6 +647,9 @@ func rsyncListFiles(args []string) []string {
 			// A cluster of short options: one that takes a value ends it, with
 			// the rest of the cluster or the next argument as its value.
 			for j := 1; j < len(a); j++ {
+				if a[j] == 'F' {
+					in.dirMerge = true
+				}
 				if a[j] != 'f' && strings.IndexByte(rsyncValueShort, a[j]) >= 0 {
 					break
 				}
@@ -641,35 +669,62 @@ func rsyncListFiles(args []string) []string {
 			continue
 		}
 		if opt == "--filter" {
-			f, merge := mergeRuleFile(v)
+			f, merge, dir := mergeRule(v)
+			if dir {
+				in.dirMerge = true
+			}
 			if !merge {
 				continue
 			}
+			in.merges = append(in.merges, f)
 			v = f
 		}
-		out = append(out, v)
+		in.files = append(in.files, v)
 	}
-	return out
+	return in
 }
 
-// mergeRuleFile returns the file a filter rule merges, if it is a merge rule. A
-// rule is its name, then optional modifiers after a comma, then a space or an
-// underscore, then its argument: "merge r", "merge,- r", "merge_r", ". r", "._r".
-// dir-merge (":") reads files inside the tree, which a change to the tree covers.
-func mergeRuleFile(rule string) (string, bool) {
+// mergeRule reads a filter rule: a merge rule gives the file it merges, and dir
+// reports a dir-merge rule. A rule is its name, then optional modifiers (after a
+// comma, or attached to a one-character name), then a space or an underscore,
+// then its argument: "merge r", "merge,- r", "merge_r", ". r", "._r", ":_/r".
+func mergeRule(rule string) (file string, merge, dir bool) {
 	rule = strings.TrimSpace(rule)
 	sep := strings.IndexAny(rule, " _")
 	if sep < 0 {
-		return "", false
+		return "", false, false
 	}
 	name := rule[:sep]
 	if c := strings.IndexByte(name, ','); c >= 0 {
 		name = name[:c]
 	}
-	if name != "merge" && name != "." && !strings.HasPrefix(name, ".") {
-		return "", false
+	switch {
+	case name == "dir-merge" || strings.HasPrefix(name, ":"):
+		return "", false, true
+	case name == "merge" || strings.HasPrefix(name, "."):
+		return strings.TrimSpace(rule[sep+1:]), true, false
 	}
-	return strings.TrimSpace(rule[sep+1:]), true
+	return "", false, false
+}
+
+// mergesAnother reports whether a merge file holds a merge or dir-merge rule of
+// its own, so rsync reads further files the command line does not name. A file
+// that cannot be read counts: what it holds is unknown.
+func mergesAnother(path string) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return true
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" || l[0] == '#' || l[0] == ';' {
+			continue
+		}
+		if _, merge, dir := mergeRule(l); merge || dir {
+			return true
+		}
+	}
+	return false
 }
 
 // ---- rename ----
