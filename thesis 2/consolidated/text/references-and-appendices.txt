@@ -3033,7 +3033,7 @@ enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be
          □ Intermediate □ Advanced
 
 ──────── p. 194 ────────
-                                                                                              194
+                                                                                            194
 
 
        6. How would you describe your familiarity with a command line or terminal on
@@ -3051,31 +3051,31 @@ enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be
 system using its native tools, one from each of three of the four system-task categories used
 
 in the main study. The screener exists because self-reported proficiency is an unreliable
-classifier: fluency with an operating system’s own tools is the property being measured, not
+measure of proficiency: fluency with an operating system’s own tools is the property being
 
-confidence about it. Each task is scored pass or fail by the facilitator against the stated time
+measured, not confidence about it. Each task is scored pass or fail by the facilitator against
 
-limit and completion criterion. The volunteer is told that the screener measures familiarity
+the stated time limit and completion criterion. The volunteer is told that the screener
 
-with their own computer, that every result is useful to the study, and that no outcome
-affects their participation.
+measures familiarity with their own computer, that every result is useful to the study, and
+that no outcome affects their participation.
 
-  #       Task                                     Time        Pass criterion        Result
-                                                   limit
+  #       Task                                    Time       Pass criterion        Result
+                                                  limit
 
-  S1      Locate the files most recently           3           Correct files         □ Pass
-          modified in your home or user            min‐        identified and        □ Fail
-          folder and move them into a new          utes        relocated
-          folder.                                              unaided.
+  S1      Locate the files most recently          3          Correct files         □ Pass
+          modified in your home or user           min‐       identified and        □ Fail
+          folder and move them into a new         utes       relocated
+          folder.                                            unaided.
 
-  S2      Using your operating system’s            3           Correct applica‐      □ Pass
-          own system monitor, identify the         min‐        tion named            □ Fail
-          application currently consuming          utes        unaided.
+  S2      Using your operating system’s           3          Correct applica‐      □ Pass
+          own system monitor, identify the        min‐       tion named            □ Fail
+          application currently consuming         utes       unaided.
           the most memory.
 
-  S3      Determine whether a named ap‐            3           Correct status        □ Pass
-          plication is installed on this ma‐       min‐        and version re‐       □ Fail
-          chine and report its version.            utes        ported unaided.
+  S3      Determine whether a named ap‐           3          Correct status        □ Pass
+          plication is installed on this ma‐      min‐       and version re‐       □ Fail
+          chine and report its version.           utes       ported unaided.
 
 
          Proficiency score (facilitator use). Screener tasks passed (0–3), plus Question 5
@@ -3085,7 +3085,7 @@ Advanced 3), for a score from 0 to 8, as defined in Chapter 3, Section 1.4. A vo
 
 who meets the eligibility rules (Questions 1, 3, and 4) is enrolled whatever the score; no
 
-volunteer is turned away for falling between groups.
+volunteer is turned away for a low or mismatched score.
 
 ──────── p. 195 ────────
                                                                                195
@@ -3151,7 +3151,7 @@ experience, during which we may replay the screen recording and ask what you wer
 thinking at particular moments.
 
 ──────── p. 197 ────────
-                                                                                          197
+                                                                                        197
 
 
             What we record. We record, on the laptop in front of you, what happens on the
@@ -3192,56 +3192,58 @@ only. While you work, the computers you use are rented from companies abroad: He
 
 (in Singapore) and Microsoft (also in Singapore, in its Azure Southeast Asia data center)
 
-[drafting note: if the one-day trial shows Azure for Students cannot deploy in Singapore,
+[drafting note, to be removed before the ethics submission: if the one-day trial shows
 
-name the region used here and in Appendix J before the ethics submission]. What you
-type and what appears on the screen passes through them, so it is processed outside the
+Azure for Students cannot deploy in Singapore, move the Hetzner server to the location
+nearest the Azure region used and name both countries here and in Appendix J]. What
 
-Philippines, which the Data Privacy Act treats as a cross-border transfer, and these
+you type and what appears on the screen passes through them, so it is processed outside
 
+the Philippines, which the Data Privacy Act treats as a cross-border transfer, and these
 companies act as processors on our behalf. Only your code will be on those computers,
-never your name or any personal account or file; the logs of your session will be copied to
 
-the laptop after your session, before the machine is reset, and the rented servers deleted at
+never your name or any personal account or file; the logs of your session will be copied to
 
 ──────── p. 198 ────────
                                                                                             198
 
 
+the laptop after your session, before the machine is reset, and the rented servers deleted at
+
 the end of the session day; and the connections will be encrypted where they are not
 
 already. The consent form asks you to agree to this, and you may decline and not take
-
 part. Screen recordings and audio cannot be made fully anonymous — a voice identifies a
+
 person, and a screen can show file names — so we keep them only as long as we need
 
 them for analysis. They are destroyed once transcription and coding are complete, and in
-
 any case no later than ninety days after the last session. The list linking your code to your
+
 signed consent form is kept separately and destroyed when the withdrawal window below
 
 closes, fourteen days after your last session.
 
          Withdrawing. You may stop the session at any point, without explanation and
-
 without any consequence. You may also ask us to delete your data for up to fourteen days
+
 afterwards; we keep the code-to-consent list for exactly that period so that we can find and
 
 remove your records if you ask. After fourteen days that list is destroyed and we can no
-
 longer identify which records are yours, so withdrawal is not possible beyond that point.
+
          How the results are used. Results are reported in aggregate in a thesis and
 
 possibly in academic publications. We may quote short remarks you make in the closing
 
 conversation. Quotations are attributed only to a participant code, never to your name, and
-
 you can decline to be quoted while still taking part in everything else.
+
          Questions or concerns. For questions about the study, contact the research team
 
 at [research team contact address]. For concerns about how the study is being conducted,
-
 or about your rights as a participant, contact the Institutional Review Board of Mapúa
+
 University – Makati at [ethics committee contact address], independently of the research
 
 team.
@@ -3280,10 +3282,11 @@ before signing.
 
   □     I understand that, while I use them, what I type and what appears on my screen
         passes through computers rented from Hetzner (in Singapore) and Microsoft
-        (also in Singapore, in its Azure Southeast Asia data center) [drafting note: up‐
-        date with Appendix I if the trial shows Azure cannot deploy there], which
-        process it on the researchers’ behalf outside the Philippines, that only my code
-        is on those computers, and I agree to this transfer.
+        (also in Singapore, in its Azure Southeast Asia data center) [drafting note, to be
+        removed before the ethics submission: update with Appendix I if the trial shows
+        Azure cannot deploy there], which process it on the researchers’ behalf outside
+        the Philippines, that only my code is on those computers, and I agree to this
+        transfer.
 
   □     I understand that my data is stored under a code, that the list linking that code to
         my name is kept separately, and that I may request deletion of my data for up to
@@ -3349,99 +3352,101 @@ across the sample. Items marked † must be completed before the participant arr
 
       2. Place the SynapseOS server in Singapore, where the Azure machine is, as the
 
-        one-day trial confirmed (if it could not deploy there, the forms were updated
-        before the ethics submission), and connect the laptop to it, through an SSH tunnel
+        one-day trial confirmed (if it could not deploy there, the server is in the Hetzner
+        location nearest the Azure region used, and the forms were updated to name both
 
-        where the protocol is not already encrypted.
+        countries), and connect the laptop to it, through an SSH tunnel where the protocol
+
+        is not already encrypted.
 
       3. Confirm from the screening record that the participant’s primary operating system
-
         is Windows, and connect the laptop to the Windows machine, through an SSH
+
         tunnel where the protocol is not already encrypted, with the same external
 
         keyboard used in both conditions.
-
       4. Provision the task environment identically on both machines: practice file set in
+
         place, the applications referenced by tasks T7–T9 present or absent as specified,
 
         and the test applications SampleApp and DemoTool installed.
 
       5. On the SynapseOS machine, confirm the inference server is running and the
-
         model is loaded, run one throwaway task to confirm the system responds, and
+
         then delete the undo journal (~/.synapse/undo.log) so that it starts empty
 
         for the participant.
 
       6. Confirm the screen recording on the laptop works and has free storage for the full
-
         session, and measure the delay the participant feels in each condition; if a gap
+
         remains and SynapseOS is the faster side, add delay to its server (Chapter 3,
 
         Section 1.2(d)).
-
-      7. Lay out the printed task prompt sheet for the assigned form, the two questionnaire
-        sets, the information sheet, and the consent form.
 
 ──────── p. 202 ────────
                                                                                   202
 
 
+7. Lay out the printed task prompt sheet for the assigned form, the two questionnaire
+
+  sets, the information sheet, and the consent form.
+
 8. Record which interface mode SynapseOS is running in for this session, per the
 
   readiness checkpoint in the System Environment Specifications.
-
   During the session
 
 1. Give the information sheet, answer questions, obtain signed consent. File the
-  consent form separately from all study materials.
 
+  consent form separately from all study materials.
 2. If the condition about to begin is SynapseOS, give the five-minute orientation to
 
   it; the participant’s own operating system gets none (Chapter 3, Section 2.4). Use
+
   the same wording for every participant; do not demonstrate any task from the task
 
   set.
-
 3. Start screen recording. Present tasks one at a time in the randomized order for
 
   this participant.    Do not prompt, hint, or answer questions about how to
-  accomplish a task.
 
+  accomplish a task.
 4. Do not ask the participant to think aloud during timed tasks.
 
 5. Record the outcome of each task and note any facilitator intervention, with the
+
   reason.
 
 6. Administer SUS and NASA-TLX immediately on completing the condition,
-
   before any discussion of it.
 
 7. Offer a short break. Connect to the second machine and repeat from step 2 with
-  the other condition and the other task form.
 
+  the other condition and the other task form.
 8. Conduct the closing conversation, replaying portions of the screen recording to
 
   prompt recall. Ask what the participant was thinking, not whether they liked the
+
   system.
 
 9. Debrief: explain the study’s expectations in full, answer questions, and thank the
-
   participant.
 
   After the session
+
+──────── p. 203 ────────
+                                                                                 203
+
+
 1. Copy the session logs from the SynapseOS server to the laptop under the
 
   participant code; recordings and interview audio stay on the laptop. At the end of
 
   each session day, delete the study servers.
 
-──────── p. 203 ────────
-                                                                                203
-
-
 2. If the connection dropped during the session, record it, stop the session, and
-
   reschedule it; a participant who cannot finish both conditions is reported.
 
 3. Log any fallback invocation, with participant code, task, and timestamp.
