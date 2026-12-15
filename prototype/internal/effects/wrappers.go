@@ -17,12 +17,20 @@ type wrapperSpec struct {
 	longWithArg []string
 	positional  int  // positional arguments before the command (timeout DURATION)
 	assigns     bool // skips leading VAR=value words
+	// longNames, when set, are all of the wrapper's long options. getopt_long
+	// takes any unambiguous prefix of one (env --ignore-env), so a prefix is read
+	// as the option it names, and a long option that names none, or more than
+	// one, is not modelled and asks.
+	longNames []string
 }
 
 var wrappers = map[string]wrapperSpec{
-	"sudo":     {withArg: "ugCDhprtTU", longWithArg: []string{"user", "group", "chdir", "host", "prompt", "role", "type"}, assigns: true},
-	"doas":     {withArg: "uC"},
-	"env":      {withArg: "uSC", assigns: true},
+	"sudo": {withArg: "ugCDhprtTU", longWithArg: []string{"user", "group", "chdir", "host", "prompt", "role", "type"}, assigns: true},
+	"doas": {withArg: "uC"},
+	"env": {withArg: "uSCa", assigns: true,
+		longWithArg: []string{"unset", "chdir", "split-string", "argv0"},
+		longNames: []string{"argv0", "ignore-environment", "null", "unset", "chdir", "split-string", "block-signal",
+			"default-signal", "ignore-signal", "list-signal-handling", "debug", "help", "version"}},
 	"nohup":    {},
 	"nice":     {withArg: "n"},
 	"ionice":   {withArg: "cnp"},
@@ -33,6 +41,34 @@ var wrappers = map[string]wrapperSpec{
 	"builtin":  {},
 	"exec":     {withArg: "a"},
 	"unbuffer": {},
+}
+
+// longPrefix spells out a long option as getopt_long reads it: "--name" or
+// "--name=value", where name is one of names or an unambiguous prefix of exactly
+// one of them. It reports false for a name that matches none, or several.
+func longPrefix(a string, names []string) (string, bool) {
+	name, val, hasVal := strings.Cut(a[2:], "=")
+	for _, n := range names {
+		if n == name {
+			return a, true
+		}
+	}
+	match := ""
+	for _, n := range names {
+		if strings.HasPrefix(n, name) && name != "" {
+			if match != "" {
+				return "", false
+			}
+			match = n
+		}
+	}
+	if match == "" {
+		return "", false
+	}
+	if hasVal {
+		return "--" + match + "=" + val, true
+	}
+	return "--" + match, true
 }
 
 var assignWord = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
@@ -57,6 +93,14 @@ scan:
 			i++
 			break scan
 		case strings.HasPrefix(a, "--"):
+			if len(w.longNames) > 0 {
+				full, ok := longPrefix(a, w.longNames)
+				if !ok {
+					st.unresolved(c, c.name+" option "+a+" is not one the analysis knows, or is ambiguous")
+					return
+				}
+				a = full
+			}
 			if name, val, ok := strings.Cut(a, "="); ok {
 				opts = append(opts, opt{name, val})
 			} else if long[a[2:]] && i+1 < len(args) {

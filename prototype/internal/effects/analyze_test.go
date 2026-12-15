@@ -766,6 +766,29 @@ func TestRsyncDryRunStillReachesRemoteHosts(t *testing.T) {
 	}
 }
 
+func TestLongPrefix(t *testing.T) {
+	names := []string{"ignore-environment", "ignore-signal", "unset", "null"}
+	for _, tc := range []struct {
+		in, want string
+		ok       bool
+	}{
+		{"--ignore-env", "--ignore-environment", true},
+		{"--uns=HOME", "--unset=HOME", true},
+		{"--unset", "--unset", true},
+		{"--n", "--null", true},
+		{"--i", "", false},      // ambiguous, as env says
+		{"--ignore", "", false}, // the same
+		{"--bogus", "", false},  // no such option
+		{"--", "", false},       // no name
+		{"--=x", "", false},     // no name
+	} {
+		got, ok := longPrefix(tc.in, names)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("%s: %q %v, want %q %v", tc.in, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
 // With POSIXLY_CORRECT or POSIX_ME_HARDER set at all in the environment the
 // analysis runs in, libpopt reads everything after rsync's first operand as an
 // operand, so "rsync -aI a/ -n b/" copies for real (review of 820cfd1, hold 5).
