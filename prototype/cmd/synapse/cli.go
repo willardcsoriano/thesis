@@ -164,8 +164,9 @@ Prompts and diagnostics go to stderr; stdout carries only results.
 
 What is not a task for this machine (small talk, a question about synapse, how
 to do something in Linux) gets a short reply from a chat character on the same
-local model. The chat cannot run or open anything and nothing it says is run;
-the task ends unsupported (exit 4).
+local model, printed as one line starting "chat:" (in --json, an answer event
+with "source":"chat"). The chat cannot run or open anything and nothing it
+says is run; the task ends unsupported (exit 4).
 
 --json writes one JSON object per line to stdout: command, result, answer,
 notice, problem, note, approval, and open events, then a final

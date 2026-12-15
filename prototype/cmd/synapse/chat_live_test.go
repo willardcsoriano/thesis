@@ -23,7 +23,6 @@ import (
 
 	"synapseos/internal/loopevent"
 	"synapseos/internal/ollama"
-	"synapseos/internal/session"
 )
 
 type chatRecord struct {
@@ -42,6 +41,12 @@ func TestLiveChatCharacter(t *testing.T) {
 	if err := client.Ping(context.Background()); err != nil {
 		t.Skipf("Ollama not reachable, skipping the live chat check: %v", err)
 	}
+	// Resolved before any case changes the working folder: each case runs in
+	// a temporary folder that is removed when it ends.
+	reportPath, err := filepath.Abs("live_chat_report.json")
+	if err != nil {
+		t.Fatal(err)
+	}
 	var records []chatRecord
 	passed := map[string]int{}
 	total := map[string]int{}
@@ -51,9 +56,7 @@ func TestLiveChatCharacter(t *testing.T) {
 			t.Setenv("HOME", dir)
 			t.Chdir(dir)
 			var opts []loopOption
-			if c.recent {
-				sc := session.New()
-				sc.Append("list the files here", []session.Step{{Command: "ls", Result: "exit 0: notes.txt"}})
+			if sc := c.session(); sc != nil {
 				opts = append(opts, withSessionContext(sc))
 			}
 			var r chatRun
@@ -93,7 +96,6 @@ func TestLiveChatCharacter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const reportPath = "live_chat_report.json"
 	if err := os.WriteFile(reportPath, data, 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -265,6 +265,11 @@ func newFakeModel(t *testing.T, decisions ...stepDecision) *fakeModel {
 			json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: "fake answer", Done: true, EvalCount: 1})
 			return
 		}
+		// The chat character (D31) is answered, and uses up no step.
+		if bytes.Contains(body, []byte("You are the SynapseOS desktop assistant")) {
+			json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: fakeChatReply, Done: true, EvalCount: 1})
+			return
+		}
 		i := int(f.steps.Add(1)) - 1
 		d := stepDecision{Action: "done"}
 		if i < len(decisions) {
@@ -276,6 +281,9 @@ func newFakeModel(t *testing.T, decisions ...stepDecision) *fakeModel {
 	t.Cleanup(f.srv.Close)
 	return f
 }
+
+// fakeChatReply is what the fake model's chat character says.
+const fakeChatReply = "I'm the SynapseOS assistant; ask me to do something on this computer."
 
 func (f *fakeModel) env() []string { return []string{"SYNAPSE_OLLAMA=" + f.srv.URL} }
 
