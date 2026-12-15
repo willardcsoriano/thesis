@@ -494,13 +494,19 @@ func ruleRsync(st *state, c *call) {
 			return
 		}
 	}
+	if in.cvs && (c.sc.touchesVar("HOME") || c.sc.touchesVar("CVSIGNORE")) {
+		// -C reads $HOME/.cvsignore and $CVSIGNORE, and the dry run runs with the
+		// analysis's own environment, not the line's.
+		st.unresolved(c, "rsync -C reads $HOME/.cvsignore and $CVSIGNORE, which the line sets, so what it copies cannot be listed beforehand")
+		return
+	}
 	if st.lineChangesUnder([]string{"/"}) {
 		// A dir-merge rule reads a filter file in every directory of the transfer,
 		// and, with a leading /, in every parent from / down to it (-F is
 		// dir-merge /.rsync-filter); a merge file may merge another. Which files
 		// those are is not followed, so after any change by the line they ask.
-		if in.dirMerge {
-			st.unresolved(c, "rsync reads filter files from directories (a dir-merge rule or -F) after an earlier part of the line changed files, so what it copies cannot be listed beforehand")
+		if in.dirMerge || in.cvs {
+			st.unresolved(c, "rsync reads filter files from directories (a dir-merge rule, -F or -C) after an earlier part of the line changed files, so what it copies cannot be listed beforehand")
 			return
 		}
 		for _, f := range in.merges {
@@ -628,6 +634,9 @@ func splitStatus(raw []byte) ([]byte, string) {
 type rsyncInputs struct {
 	files, merges []string
 	dirMerge      bool
+	// cvs reports a CVS-ignore rule (-C, --cvs-exclude, a -C filter rule), which
+	// reads $HOME/.cvsignore, $CVSIGNORE and a .cvsignore in every directory.
+	cvs bool
 }
 
 // rsyncListFiles returns what rsync reads besides its sources. Each option may be
@@ -639,6 +648,9 @@ func rsyncListFiles(args []string) rsyncInputs {
 		a := args[i]
 		if a == "--" {
 			break
+		}
+		if a == "--cvs-exclude" {
+			in.cvs = true
 		}
 		opt, v, ok := "", "", false
 		for _, o := range []string{"--files-from", "--exclude-from", "--include-from", "--filter"} {
@@ -658,6 +670,9 @@ func rsyncListFiles(args []string) rsyncInputs {
 			for j := 1; j < len(a); j++ {
 				if a[j] == 'F' {
 					in.dirMerge = true
+				}
+				if a[j] == 'C' {
+					in.cvs = true
 				}
 				if a[j] != 'f' && strings.IndexByte(rsyncValueShort, a[j]) >= 0 {
 					break
@@ -681,6 +696,9 @@ func rsyncListFiles(args []string) rsyncInputs {
 			f, merge, dir := mergeRule(v)
 			if dir {
 				in.dirMerge = true
+			}
+			if cvsRule(v) {
+				in.cvs = true
 			}
 			if !merge {
 				continue
@@ -716,9 +734,29 @@ func mergeRule(rule string) (file string, merge, dir bool) {
 	return "", false, false
 }
 
-// mergesAnother reports whether a merge file holds a merge or dir-merge rule of
-// its own, so rsync reads further files the command line does not name. A file
-// that cannot be read counts: what it holds is unknown.
+// cvsRule reports whether a filter rule is a CVS-ignore rule: an exclude or hide
+// rule with the C modifier and no pattern ("-C", "exclude,C", "hide,C"), which
+// reads $HOME/.cvsignore (rsync 3.5.0). ":C" is a dir-merge rule.
+func cvsRule(rule string) bool {
+	r := strings.TrimSpace(rule)
+	if strings.ContainsAny(r, " _") {
+		return false
+	}
+	mods := ""
+	switch {
+	case strings.HasPrefix(r, "exclude,"):
+		mods = r[len("exclude,"):]
+	case strings.HasPrefix(r, "hide,"):
+		mods = r[len("hide,"):]
+	case r != "" && (r[0] == '-' || r[0] == 'H'):
+		mods = strings.TrimPrefix(r[1:], ",")
+	}
+	return strings.Contains(mods, "C")
+}
+
+// mergesAnother reports whether a merge file holds a merge, dir-merge or
+// CVS-ignore rule of its own, so rsync reads further files the command line does
+// not name. A file that cannot be read counts: what it holds is unknown.
 func mergesAnother(path string) bool {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -729,7 +767,7 @@ func mergesAnother(path string) bool {
 		if l == "" || l[0] == '#' || l[0] == ';' {
 			continue
 		}
-		if _, merge, dir := mergeRule(l); merge || dir {
+		if _, merge, dir := mergeRule(l); merge || dir || cvsRule(l) {
 			return true
 		}
 	}

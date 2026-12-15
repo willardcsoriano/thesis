@@ -321,6 +321,14 @@ func (s *scope) clone() *scope {
 // state.assign, which also applies the attributes the line gave k.
 func (s *scope) set(k, v string) { s.vars[k] = v; delete(s.unset, k); delete(s.unknown, k) }
 
+// touchesVar reports whether the line has set, unset or made unknown variable k,
+// so its value differs from the environment the analysis runs with.
+func (s *scope) touchesVar(k string) bool {
+	_, set := s.vars[k]
+	_, unknown := s.unknown[k]
+	return set || unknown || s.unset[k]
+}
+
 // drop makes k unset, as `unset k` does. A variable whose value is not known is
 // forgotten instead (assign.go).
 func (s *scope) drop(k string) { delete(s.vars, k); delete(s.unknown, k); s.unset[k] = true }
