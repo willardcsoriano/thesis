@@ -2,6 +2,8 @@ package effects
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -435,6 +437,12 @@ func ruleRsync(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
+	if rsyncHasPoptAliases() {
+		// An alias can redefine any option, -n and the dry run's own flags
+		// included: rsync -n with "rsync alias -n -a" in ~/.popt copies for real.
+		st.unresolved(c, "popt aliases for rsync are defined ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of its options")
+		return
+	}
 	o := parseOpts(c.args, rsyncValueShort, rsyncValueLong...)
 	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
 		st.unresolved(c, "rsync option that changes the source or runs a remote command")
@@ -735,6 +743,31 @@ func mergeRule(rule string) (file string, merge, dir bool) {
 		return strings.TrimSpace(rule[sep+1:]), true, false
 	}
 	return "", false, false
+}
+
+// rsyncHasPoptAliases reports whether a file libpopt reads aliases from (popt
+// 1.19: /etc/popt, every file in /etc/popt.d, $HOME/.popt) mentions rsync. A file
+// that exists but cannot be read counts: what it holds is unknown. HOME is the
+// analysis's own, which is the line's unless the line changes it, and then rsync
+// asks anyway (envDiffers).
+func rsyncHasPoptAliases() bool {
+	files := []string{"/etc/popt"}
+	if d, err := filepath.Glob("/etc/popt.d/*"); err == nil {
+		files = append(files, d...)
+	}
+	if home := os.Getenv("HOME"); home != "" {
+		files = append(files, filepath.Join(home, ".popt"))
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil || bytes.Contains(b, []byte("rsync")) {
+			return true
+		}
+	}
+	return false
 }
 
 // rsyncEnv are the variables rsync reads files or options through, besides the

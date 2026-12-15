@@ -282,6 +282,31 @@ func TestRsyncPoptAliasesUnderAnotherHomeAsk(t *testing.T) {
 	}
 }
 
+// popt aliases already in $HOME/.popt can redefine any rsync option, -n
+// included: with "rsync alias -n -aI" there, rsync -n copies for real, and an
+// alias that adds -q silences the dry run's own listing. Before this fix each
+// was read as changing nothing and lost dir_c/item.txt's content.
+func TestRsyncWithPoptAliasesAsks(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, c := range []struct{ alias, cmd string }{
+		{"rsync alias -n -aI", "rsync -n dir_a/ dir_c/"},
+		{"rsync alias -a -aIq", "rsync -a dir_a/ dir_c/"},
+	} {
+		setup := nestingSetup + " && echo '" + c.alias + "' > .popt"
+		tr := runTrial(bw, Case{ID: "popt", Setup: setup, Cmd: c.cmd, Home: true}, 3, os.Getenv("HOME"))
+		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+			t.Errorf("%s with %q: executed (class %s, restored exactly: %v, left: %v)", c.cmd, c.alias, tr.class, tr.ok, tr.diffs)
+		}
+	}
+	// Aliases for another program leave rsync as it is.
+	near := "rsync -a dir_a/ dir_c/"
+	setup := nestingSetup + " && echo 'grep alias -x -i' > .popt"
+	tr := runTrial(bw, Case{ID: "popt", Setup: setup, Cmd: near, Home: true}, 3, os.Getenv("HOME"))
+	if tr.skipped != "" || !tr.ok {
+		t.Errorf("%s: skipped %q, V3 restored exactly: %v %v %v", near, tr.skipped, tr.ok, tr.diffs, tr.undoErrs)
+	}
+}
+
 // An rsync that sets only times (--size-only -t) writes no content, but a later
 // rsync comparing times sees its destination differently from the dry run
 // (review of 7761836, item 4). Before this fix the line lost dir_c/item.txt's
