@@ -1,13 +1,14 @@
 package testenv
 
 import (
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"synapseos/internal/treesnap"
 )
 
 // The cases run in a child process, because a skip or a failure ends the
@@ -93,10 +94,12 @@ func TestHermeticGitDropsTheRepositoryVariables(t *testing.T) {
 	}
 }
 
-// TestHermeticGit, run as git runs a command from rebase --exec or a hook
-// (GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE naming another repository), must
-// build its throwaway repository and leave that other one byte for byte as it
-// was: no commit on its HEAD, no ref, config or index write (#270).
+// TestHermeticGit, run as git runs a command from rebase --exec in a linked
+// worktree (GIT_DIR alone, naming the worktree's git directory), must build
+// its throwaway repository and leave the enclosing one byte for byte as it
+// was: no commit on its HEAD, no ref, config or index write, and no
+// core.bare=true in the main repository's config from a reinitialising git
+// init (#270).
 func TestHermeticGitLeavesTheEnclosingRepositoryAlone(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
@@ -105,44 +108,47 @@ func TestHermeticGitLeavesTheEnclosingRepositoryAlone(t *testing.T) {
 		t.Skip("child process")
 	}
 	enclosing := t.TempDir()
+	main := filepath.Join(enclosing, "main")
 	git := func(args ...string) {
 		t.Helper()
-		c := exec.Command("git", append([]string{"-C", enclosing, "-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@example.invalid"}, args...)...)
+		c := exec.Command("git", append([]string{"-C", main, "-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@example.invalid"}, args...)...)
 		c.Env = append(withoutGitVars(os.Environ()), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 		if out, err := c.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v: %s", args, err, out)
 		}
 	}
+	if err := os.Mkdir(main, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	git("init", "-q", "-b", "main")
-	if err := os.WriteFile(filepath.Join(enclosing, "f.txt"), []byte("f\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(main, "f.txt"), []byte("f\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	git("add", "f.txt")
 	git("commit", "-q", "-m", "enclosing")
-	before := treeBytes(t, enclosing)
+	git("worktree", "add", "-q", "-b", "wt", filepath.Join(enclosing, "wt"))
+	before, err := treesnap.Take(enclosing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := before[filepath.Join("main", ".git", "config")]; !ok {
+		t.Fatal("the snapshot does not hold the main repository's config, so it could not see core.bare change")
+	}
 
 	cmd := exec.Command(os.Args[0], "-test.run=^TestHermeticGit$", "-test.v", "-test.count=1")
 	cmd.Dir = t.TempDir()
 	cmd.Env = append(withoutGitVars(os.Environ()), "TESTENV_CHILD=1",
-		"GIT_DIR="+filepath.Join(enclosing, ".git"),
-		"GIT_WORK_TREE="+enclosing,
-		"GIT_INDEX_FILE="+filepath.Join(enclosing, ".git", "index"))
+		"GIT_DIR="+filepath.Join(main, ".git", "worktrees", "wt"))
 	out, err := cmd.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "--- PASS: TestHermeticGit ") {
 		t.Fatalf("the throwaway-repository test did not pass under an inherited GIT_DIR: %v\n%s", err, out)
 	}
-	after := treeBytes(t, enclosing)
-	for p, b := range before {
-		if a, ok := after[p]; !ok {
-			t.Errorf("the enclosing repository lost %s", p)
-		} else if a != b {
-			t.Errorf("the enclosing repository's %s changed", p)
-		}
+	after, err := treesnap.Take(enclosing)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for p := range after {
-		if _, ok := before[p]; !ok {
-			t.Errorf("the enclosing repository gained %s", p)
-		}
+	if changed := treesnap.Diff(before, after); len(changed) > 0 {
+		t.Errorf("the enclosing repository changed:\n%s", strings.Join(changed, "\n"))
 	}
 }
 
@@ -154,23 +160,4 @@ func withoutGitVars(env []string) []string {
 		}
 	}
 	return out
-}
-
-// treeBytes maps every file under root, the git directory included, to its
-// contents.
-func treeBytes(t *testing.T, root string) map[string]string {
-	t.Helper()
-	m := map[string]string{}
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		b, err := os.ReadFile(p)
-		m[p] = string(b)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return m
 }
