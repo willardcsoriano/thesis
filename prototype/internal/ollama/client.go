@@ -415,3 +415,37 @@ func (c *Client) Ping(ctx context.Context) error {
 	}
 	return nil
 }
+
+// maxTagsBody bounds the /api/tags reply read by Models: a list of installed
+// models is a few kilobytes, and a server that sends more is not trusted with
+// memory.
+const maxTagsBody = 4 << 20
+
+// Models lists the names of the installed models, from /api/tags.
+func (c *Client) Models(ctx context.Context) ([]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/api/tags", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("ollama not reachable at %s: %w", c.DisplayURL(), err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("listing models at %s returned %s", c.DisplayURL(), resp.Status)
+	}
+	var tags struct {
+		Models []struct {
+			Name string `json:"name"`
+		} `json:"models"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxTagsBody)).Decode(&tags); err != nil {
+		return nil, fmt.Errorf("decode the model list: %w", err)
+	}
+	names := make([]string, 0, len(tags.Models))
+	for _, m := range tags.Models {
+		names = append(names, m.Name)
+	}
+	return names, nil
+}
