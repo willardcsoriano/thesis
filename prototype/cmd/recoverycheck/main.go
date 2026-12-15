@@ -359,7 +359,14 @@ func runTrial(bw string, c Case, variant int, origHome string) *trial {
 	an := effects.New(wd)
 	an.Env = envWithHome(homeForAnalysis)
 	an.Run = effects.DefaultRunner(10 * time.Second)
+	// The resolvers inherit this process's environment, and a tool reads HOME
+	// itself (rsync -C reads $HOME/.cvsignore). In use the analysis and the
+	// command share one HOME, so here the resolvers get the command's.
+	if sandboxHome != "" {
+		os.Setenv("HOME", sandboxHome)
+	}
 	res := an.Analyze(context.Background(), c.Cmd)
+	os.Setenv("HOME", origHome)
 	v := res.Verdict()
 	plan := res.Plan()
 	analysisSecs := time.Since(analysisStart).Seconds()
