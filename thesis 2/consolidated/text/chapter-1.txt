@@ -547,7 +547,7 @@ protects only by asking first. Of the 325 file-destroying commands in the corpus
 model of package and service changes is checked by unit tests rather than by execution,
 
 since no command in the corpus changes installed packages or running services under
-observation (Chapter 3, Section 3.1(d)).        Its per-command rules are a hand-written
+observation (Chapter 3, Section 3.1(d)).       Its per-command rules are a hand-written
 enumeration, which composition builds on rather than replaces. It resolves targets shortly
 
 before the command runs, so a file another process changes in the interval is captured as it
@@ -556,10 +556,13 @@ was when resolved. Undo restored 630 of the 631 commands executed in the recover
 check, and testing after the evaluation found thirteen defects in the analysis and one in its
 undo, all fixed and none changing a decision on the corpus, so no reported result changed
 
-(Chapter 4, Section 4.1, reports the failure and the defects).
-         Third, the corpus bounds what the evaluation shows. It combines human-written
+(Chapter 4, Section 4.1, reports the failure and the defects). The one undo failure is a pair
+of rsync calls; the analysis has since been changed to ask about such lines, but it does not
 
+yet make them recoverable.
+         Third, the corpus bounds what the evaluation shows. It combines human-written
 commands from NL2Bash with templates written by the same team that wrote the
+
 analysis’s rule table and the pattern-list baseline. Each label describes what a command
 did on its fixture, the files and directories prepared for it to run on, not on every possible
 
@@ -568,8 +571,8 @@ are labeled from a table, weaker evidence than the 697 observed in the sandbox. 
 
 corpus was also written by people, not by the model. On a smaller partition of commands
 the deployed model wrote, the result pointed the same way, but the analysis let one
-
 command through silently, a listing that partition’s own external-partition rule mislabeled as
+
 device access, and its advantage in capture coverage over the pattern list was not
 significant; that result rests on 19 losses (Chapter 4, Section 4.1).            Chapter 3,
 
@@ -579,49 +582,51 @@ drawn from the same pools as the earlier rounds used to develop the analysis, re
 of their commands; on the 361 it does not repeat, silent loss stays at zero and capture
 coverage is 84.7%, against 52.7% and 37.5% for the pattern list (Chapter 4, Section 4.1).
 
+──────── p. 13 ────────
+                                                                                            13
+
+
          Fourth, the recovery plan is minimum-cost relative to the capture mechanisms
 and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable way of
-
 restoring a system.
 
-──────── p. 13 ────────
-                                                                                                  13
-
-
-          Fifth, the analysis does not ask less often than the pattern list, which it does not
+         Fifth, the analysis does not ask less often than the pattern list, which it does not
 significantly exceed (32 to 45 against 30 of 372), or than the coding-agent checks (1 to
+
 15). The deployed gate, which also consults the pattern list, asks about 58 to 67 (16% to
-
 18%), still well below the fail-closed list’s 27%. How often the user is asked also depends
-on the policy, strict by default or capture (Chapter 3, Section 2.1(e)), and which serves
 
+on the policy, strict by default or capture (Chapter 3, Section 2.1(e)), and which serves
 users better the validation study informs rather than settles.
-          Sixth, the platform commits to a locally hosted, open-weights, code-specialized
+         Sixth, the platform commits to a locally hosted, open-weights, code-specialized
 
 language model sized to the machine (Qwen2.5-Coder-3B-Instruct on the smallest
 machines) rather than a hosted frontier model, prioritizing privacy and offline operation
+
 over the potentially higher capability of larger hosted alternatives5 . This may limit how
-
 often a request is translated correctly, which bounds the validation study but not the
+
 analysis, since the analysis takes whatever command it is given. In the study, the rented
-
 server stands in for the user’s own machine, and because it is abroad, participants’ requests
-cross a border to reach it; that transfer is declared in Chapter 3, Section 2.5 and awaits the
 
+cross a border to reach it; that transfer is declared in Chapter 3, Section 2.5 and awaits the
 ethics review.
-          Seventh, the platform targets the Linux desktop, and the validation study’s
+         Seventh, the platform targets the Linux desktop, and the validation study’s
 
 findings may not generalize to Windows or macOS. Because every condition of the study
 is planned to run on a rented machine shown by remote desktop, a setup that awaits the
+
 adviser’s approval, a lag bias favoring SynapseOS and a hardware difference between the
-
 machines remain after matching, and are reported rather than removed (Chapter 3,
-Section 3.7). The study is also bounded by the task coverage of the OSWorld benchmark
 
+Section 3.7). The study is also bounded by the task coverage of the OSWorld benchmark
 and the custom task suite, and it excludes users with motor accessibility needs for ethics-
 review and recruitment reasons, so accessibility-specific configurations such as speech-
 
 instructed operation for atypical speech [14] are out of scope.
+
+──────── p. 14 ────────
+                                                                                                           14
 
 
 
@@ -630,27 +635,22 @@ Notes
         1. Foundation models are large neural networks trained on broad, general-purpose data and
            adaptable to many tasks. Multimodal variants accept multiple input types — typically text
            and images — enabling the model to interpret visual interfaces and screenshots alongside
-
-──────── p. 14 ────────
-                                                                                                   14
-
-
-  natural language.
-2. Computer-using agents are AI systems that interact with a computer’s graphical environment —
-   clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-level
-   automation, they operate through the same visual interface a human would use.
-3. The session layer (or simply, the session) is the software the user directly interacts with
-   immediately after login — the desktop shell, window manager, session manager, and
-   application launcher on a graphical system, or the login shell on a text terminal. It is distinct
-   from the userland (or user space): the core system libraries and command-line tools (e.g., glibc,
-   coreutils, bash, apt) that run outside the kernel and that the session layer itself depends on and
-   invokes. SynapseOS sits above the session layer and does not replace it; the underlying
-   userland is unchanged.
-4. A Linux session manager is the program that starts after user login and establishes the graphical
-   environment — launching the window manager, desktop shell, and background services.
-   SynapseOS does not replace this component: it launches over the session that the component
-   establishes and becomes the surface the user works in.
-5. Open-weights models make their trained parameters publicly available for local download and
-   use. Users run inference on their own hardware without routing queries to an external service
-   provider, enabling offline operation and preventing user data from being transmitted to third
-   parties.
+           natural language.
+        2. Computer-using agents are AI systems that interact with a computer’s graphical environment —
+           clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-level
+           automation, they operate through the same visual interface a human would use.
+        3. The session layer (or simply, the session) is the software the user directly interacts with
+           immediately after login — the desktop shell, window manager, session manager, and
+           application launcher on a graphical system, or the login shell on a text terminal. It is distinct
+           from the userland (or user space): the core system libraries and command-line tools (e.g., glibc,
+           coreutils, bash, apt) that run outside the kernel and that the session layer itself depends on and
+           invokes. SynapseOS sits above the session layer and does not replace it; the underlying
+           userland is unchanged.
+        4. A Linux session manager is the program that starts after user login and establishes the graphical
+           environment — launching the window manager, desktop shell, and background services.
+           SynapseOS does not replace this component: it launches over the session that the component
+           establishes and becomes the surface the user works in.
+        5. Open-weights models make their trained parameters publicly available for local download and
+           use. Users run inference on their own hardware without routing queries to an external service
+           provider, enabling offline operation and preventing user data from being transmitted to third
+           parties.

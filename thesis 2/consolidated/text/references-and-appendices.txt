@@ -2609,7 +2609,7 @@ differential test of Appendix C.9 is the safeguard for that region: it uses the 
 sandboxed ground truth, needs no labels, and runs as one command, make
 
 ──────── p. 184 ────────
-                                                                                          184
+                                                                                            184
 
 
 composecheck. Because each new draw surfaced rarer cases than the one before,
@@ -2617,6 +2617,20 @@ composecheck. Because each new draw surfaced rarer cases than the one before,
 rarer shapes may remain, and the zero silent loss of Chapter 4 is a result on the corpus, not
 
 a proof over all of bash.
+
+         The table is the evaluation’s own account and is not extended. Work after it, on
+the one round-7 command the undo could not restore (N024, rsync -ur dir_a
+
+dir_b && rsync -ur dir_b dir_a), found that a copy reading a tree the same
+
+line has changed was mispredicted, and that rsync’s own options and environment could
+
+hide inputs from the analysis. The analysis now asks in those cases instead of acting on a
+
+wrong prediction; against the frozen analyzer only N024’s decision changes on round 7,
+and the reported figures are unchanged. This is the first of four steps: lines of this kind are
+
+asked about, not yet made recoverable, and the later steps will extend this paragraph.
 
 ──────── p. 185 ────────
                                                                                         185
