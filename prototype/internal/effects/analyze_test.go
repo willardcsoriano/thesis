@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -521,5 +522,344 @@ func TestRedirectOntoAFolderIsNotAWrite(t *testing.T) {
 		if v := res.Verdict(); v.Class != Unrecoverable {
 			t.Errorf("%q: %v %v, want unrecoverable (asks)", cmd, v.Class, v.Reasons)
 		}
+	}
+}
+
+// A copy of a tree that an earlier part of the line added to is listed from the
+// disk as it is now, so what the line put there first would be copied unlisted and
+// left behind by undo (round 7's N024). Until the analysis can follow it, the line
+// asks. A write or removal under the source, or an addition under the destination
+// alone, adds nothing the copy misses, and stays resolved.
+func TestCopyOfATreeTheLineAddedToAsks(t *testing.T) {
+	wd := fixture(t)
+	for _, d := range []string{"dir_a", "dir_b", "dir_c", "dir_ab"} {
+		os.MkdirAll(filepath.Join(wd, d), 0o755)
+		os.WriteFile(filepath.Join(wd, d, "item.txt"), []byte(d+"\n"), 0o644)
+	}
+	os.Symlink("dir_a", filepath.Join(wd, "L"))                                            // the same tree by another name
+	os.Symlink("../dir_a", filepath.Join(wd, "dir_b", "link"))                             // a link inside a copied tree
+	exec.Command("cp", "-a", filepath.Join(wd, "dir_a"), filepath.Join(wd, "dir_d")).Run() // a copy rsync would update
+	for _, cmd := range []string{
+		"rsync -ur dir_a dir_b && rsync -ur dir_b dir_a", // N024
+		"rsync -ur dir_b dir_a && rsync -ur dir_a dir_b", // the reverse order
+		"rsync -a dir_a dir_b && rsync -a dir_b dir_a",
+		"cp -r dir_a dir_b && cp -r dir_b dir_a",
+		"cp -a dir_a dir_b; cp -a dir_b dir_a",                        // after ; the first copy is only possible
+		"cp -r dir_a dir_b && cp -r dir_b dir_c && cp -r dir_c dir_a", // three-way chain
+		"rsync -a dir_a dir_b && cp -r dir_b dir_c",                   // mixed tools
+		"touch dir_a/new.txt && rsync -a dir_a/ dir_b/",               // contents, with a path the line added
+		"touch dir_a/new.txt && cp -r dir_a dir_c",                    // any addition, not only a copy
+		"mkdir dir_a/sub && rsync -a dir_a dir_c",
+		"mv a.txt dir_a/ && cp -r dir_a dir_c",              // moved in
+		"mkdir fresh && cp -r fresh dir_c",                  // the source itself is new
+		"touch dir_b/new.txt && rsync -a dir_a dir_b dir_c", // a changed source that is not the first
+		"touch dir_a/new.txt && rsync -a dir_a dir_b dir_c", // nor the last
+		"touch dir_a/new.txt && cp -r dir_a dir_b dir_c",
+		"touch L/new.txt && cp -r dir_a dir_c",         // added through a link to the source
+		"touch dir_a/new.txt && rsync -a L/ dir_c/",    // copied through a link to it
+		"touch dir_a/new.txt && rsync -aL dir_b dir_c", // reached through a link inside the tree
+		"touch dir_a/new.txt && cp -rL dir_b dir_c",
+		"touch dir_a/new.txt; false && rm dir_a/new.txt; cp -r dir_a dir_c", // a removal that may not have happened
+	} {
+		a := analyze(t, wd, cmd, true)
+		if v := a.Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: %v %v, want it to ask", cmd, v.Class, v.Reasons)
+			continue
+		}
+		found := false
+		for _, is := range a.Issues {
+			found = found || strings.Contains(is.Reason, "adds to the tree it copies")
+		}
+		if !found {
+			t.Errorf("%s: asks for another reason: %+v", cmd, a.Issues)
+		}
+	}
+	// rsync --delete prunes its destination by what the dry run saw there, before
+	// the line: what an earlier part added would be deleted unlisted.
+	for _, cmd := range []string{
+		"mkdir dir_c/sub && rsync -a --delete dir_a/ dir_c/",
+		"touch dir_c/new.txt && rsync -a --del dir_a/ dir_c/",
+	} {
+		a := analyze(t, wd, cmd, true)
+		found := false
+		for _, is := range a.Issues {
+			found = found || strings.Contains(is.Reason, "adds to the destination rsync prunes")
+		}
+		if a.Verdict().Class != Unrecoverable || !found {
+			t.Errorf("%s: %+v, want it to ask because the destination grew", cmd, a.Issues)
+		}
+	}
+	// rsync chooses what to transfer by size, time or presence, so a write, a removal
+	// or a touch under its source changes what it overwrites or deletes: lost, not
+	// just left behind.
+	for _, cmd := range []string{
+		"echo more >> dir_a/item.txt && rsync -a dir_a/ dir_d/",
+		"rm dir_a/item.txt && rsync -a --delete dir_a/ dir_d/",
+		"touch -d 2031-01-01 dir_a/item.txt && rsync -au dir_a/ dir_d/",
+	} {
+		a := analyze(t, wd, cmd, true)
+		if v := a.Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: %v %v, want it to ask", cmd, v.Class, v.Reasons)
+			continue
+		}
+		found := false
+		for _, is := range a.Issues {
+			found = found || strings.Contains(is.Reason, "changes the tree it copies")
+		}
+		if !found {
+			t.Errorf("%s: asks for another reason: %+v", cmd, a.Issues)
+		}
+	}
+	for _, cmd := range []string{
+		"cp -r dir_a dir_b && cp -r dir_a dir_c",                         // the same unchanged source twice
+		"touch dir_ab/new.txt && cp -r dir_a dir_c",                      // a sibling whose name starts with the source's
+		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/", // the destination changed, but grew nothing
+		"rsync -a dir_a/ dir_b/ && rsync -a dir_b/ dir_a/",               // contents only: no path is added, and the files match in size and time, so nothing is transferred
+		"mkdir out && cp -r dir_a out",                                   // added to the destination only
+		"echo more >> dir_a/item.txt && cp -r dir_a dir_c",               // a write adds no path
+		"rm dir_a/item.txt && cp -r dir_a dir_c",                         // a removal adds no path
+		"rsync -a dir_a dir_b && rsync -a dir_c dir_b",                   // a second source that the line left alone
+	} {
+		if v := analyze(t, wd, cmd, true).Verdict(); v.Class == Unrecoverable {
+			t.Errorf("%s: asks (%v), but nothing it copies was added by the line", cmd, v.Reasons)
+		}
+	}
+}
+
+// rsyncListFiles finds every file rsync will read a list or filter rules from, in
+// each spelling rsync 3.5.0 accepts, and nothing else, and every dir-merge rule,
+// whose files it does not name (review of 7761836, item 2).
+func TestRsyncListFiles(t *testing.T) {
+	r := []string{"r"}
+	for _, tc := range []struct {
+		args []string
+		want rsyncInputs
+	}{
+		{[]string{"-a", "--filter=merge_r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-a", "--filter=._r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-a", "-fmerge r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-a", "-f._r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-avf", "merge r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-a", "-f", "merge,- r", "a/", "b/"}, rsyncInputs{files: r, merges: r}},
+		{[]string{"-a", "--filter", ". r", "--files-from=l", "--exclude-from", "e", "--include-from=i", "a/", "b/"},
+			rsyncInputs{files: []string{"r", "l", "e", "i"}, merges: r}},
+		{[]string{"-a", "--filter=- *.o", "-f+ x", "a/", "b/"}, rsyncInputs{}}, // rules, not files
+		{[]string{"-a", "--filter=dir-merge .x", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-a", "-f:_/r", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-a", "-f", ":- .x", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-aF", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-avFF", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-aIC", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "--cvs-exclude", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-f-C", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-fexclude,C", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-f", "hide,C", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-f-C x", "a/", "b/"}, rsyncInputs{cvs: true}}, // rsync ignores the pattern
+		{[]string{"-a", "-f-C_x", "a/", "b/"}, rsyncInputs{cvs: true}}, // the same
+		{[]string{"-a", "--filter=exclude,C_", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-f", "exclude,C x", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-f:C", "a/", "b/"}, rsyncInputs{cvs: true}},   // .cvsignore per directory
+		{[]string{"-a", "-f", "exclude x", "a/", "b/"}, rsyncInputs{}}, // a long name, no modifiers
+		{[]string{"-a", "-f- C", "a/", "b/"}, rsyncInputs{}},           // excludes a file named C
+		{[]string{"-aTC", "a/", "b/"}, rsyncInputs{}},                  // C is -T's value
+		{[]string{"-ae", "ssh -f x", "a/", "b/"}, rsyncInputs{}},       // -e takes the next argument
+		{[]string{"-aTf. r", "a/", "b/"}, rsyncInputs{}},               // -T takes the rest of the cluster
+		{[]string{"-aTF", "a/", "b/"}, rsyncInputs{}},                  // F is -T's value
+		{[]string{"-a", "--", "-fmerge r", "b/"}, rsyncInputs{}},       // an operand after --
+		{[]string{"-a", "--", "-F", "b/"}, rsyncInputs{}},              // the same
+	} {
+		if got := rsyncListFiles(tc.args); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%q: %+v, want %+v", tc.args, got, tc.want)
+		}
+	}
+}
+
+// A glob through a directory that can be traversed but not listed expands as bash
+// expands it: a literal step through the directory goes on, and a pattern in it
+// matches nothing (review of 5361bc0, item 3). The shell library alone dropped the
+// path, so the glob stayed a literal name and the copy it fed was misread.
+func TestGlobThroughAnUnlistableDirectory(t *testing.T) {
+	wd := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(wd, "locked", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wd, "locked", "sub", "item.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(wd, "out"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(wd, "locked"), 0o311); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(wd, "locked"), 0o755) })
+	if _, err := os.ReadDir(filepath.Join(wd, "locked")); err == nil {
+		t.Skip("a directory without read permission can still be listed here (running as root?)")
+	}
+	for _, tc := range []struct {
+		pattern string
+		want    []string
+	}{
+		{"locked/sub/*", []string{"create out/item.txt"}},
+		{wd + "/locked/sub/*", []string{"create out/item.txt"}},
+		{"locked/*", nil}, // nothing matches in bash either, and cp of the literal name fails
+	} {
+		bash, err := exec.Command("bash", "-c", "cd \"$1\" && echo "+tc.pattern, "_", wd).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := analyze(t, wd, "cp "+tc.pattern+" out", true)
+		if got := rel(wd, a); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("cp %s out (bash expands it to %q): %v %+v", tc.pattern, strings.TrimSpace(string(bash)), got, a.Issues)
+		}
+	}
+}
+
+// rsync's dry run is judged by its exit status, which a wrapper prints after its
+// output: a dry run that failed, or whose status never arrived, lists only what it
+// got to and is unresolved, never read as "transfers nothing" (review of 5361bc0).
+func TestRsyncDryRunStatus(t *testing.T) {
+	wd := t.TempDir()
+	for _, d := range []string{"a", "b"} {
+		if err := os.Mkdir(filepath.Join(wd, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		out  string
+		want Class
+	}{
+		{"", Unrecoverable},                   // killed before the status line
+		{rsyncStatus + "11\n", Unrecoverable}, // rsync failed
+		{rsyncStatus + "0\n", Recoverable},    // nothing to transfer
+	} {
+		a := New(wd)
+		a.Run = func(context.Context, string, []string) ([]byte, error) { return []byte(tc.out), nil }
+		if v := a.Analyze(context.Background(), "rsync -a a/ b/").Verdict(); v.Class != tc.want {
+			t.Errorf("dry run output %q: %s, want %s", tc.out, v.Class, tc.want)
+		}
+	}
+}
+
+// An rsync dry run still reaches a remote host or runs a remote shell, so a
+// dry-run flag is read only after those checks. Round 7's E005 (-avzn -e ssh)
+// read as having no effects when it came first (a regression in the fix for
+// defect 22, caught by the round-7 decision comparison).
+func TestRsyncDryRunStillReachesRemoteHosts(t *testing.T) {
+	wd := t.TempDir()
+	for _, cmd := range []string{
+		"rsync -avzn -e ssh u@h:/x/ /tmp/d",
+		"rsync -avn u@h:/x/ d",
+		"rsync -n u@h:/x/",
+		"rsync -naves ssh a/ b/",
+		"rsync --dry-run --rsh=ssh a/ b/",
+	} {
+		var ran [][]string
+		a := New(wd)
+		a.Run = recorder(&ran)
+		if v := a.Analyze(context.Background(), cmd).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: %s, want %s", cmd, v.Class, Unrecoverable)
+		}
+		if len(ran) > 0 {
+			t.Errorf("%s: ran %q", cmd, ran)
+		}
+	}
+}
+
+func TestPoptMayApplyTo(t *testing.T) {
+	for _, tc := range []struct {
+		content string
+		want    bool
+	}{
+		{"", false},
+		{"\n  \n", false},
+		{"grep alias -x -i\n", false},
+		{"rsyncx alias -x -a\n", false}, // another program's name
+		{"rsync alias -n -a\n", true},
+		{"  rsync\talias -n -a\n", true},
+		{"rs\\\nync alias -n -aI\n", true}, // joined by libpopt
+		{"r*c alias -n -a\n", true},        // a glob
+		{"@x alias -n -a\n", true},         // not a plain name
+		{"# a comment\n", true},            // not known to be ignored
+	} {
+		if got := poptMayApplyTo(tc.content, "rsync"); got != tc.want {
+			t.Errorf("%q: %v, want %v", tc.content, got, tc.want)
+		}
+	}
+}
+
+// env -a takes the next word as the program's zeroth argument, so the program is
+// the word after it, in either spelling.
+func TestEnvArgv0TakesAValue(t *testing.T) {
+	wd := t.TempDir()
+	for _, cmd := range []string{"env -a x touch newfile", "env --argv0 x touch newfile", "env --argv x touch newfile"} {
+		a := analyze(t, wd, cmd, true)
+		if got := rel(wd, a); !reflect.DeepEqual(got, []string{"create newfile"}) {
+			t.Errorf("%s: %v %+v", cmd, got, a.Issues)
+		}
+	}
+}
+
+func TestLongPrefix(t *testing.T) {
+	names := []string{"ignore-environment", "ignore-signal", "unset", "null"}
+	for _, tc := range []struct {
+		in, want string
+		ok       bool
+	}{
+		{"--ignore-env", "--ignore-environment", true},
+		{"--uns=HOME", "--unset=HOME", true},
+		{"--unset", "--unset", true},
+		{"--n", "--null", true},
+		{"--i", "", false},      // ambiguous, as env says
+		{"--ignore", "", false}, // the same
+		{"--bogus", "", false},  // no such option
+		{"--", "", false},       // no name
+		{"--=x", "", false},     // no name
+	} {
+		got, ok := longPrefix(tc.in, names)
+		if got != tc.want || ok != tc.ok {
+			t.Errorf("%s: %q %v, want %q %v", tc.in, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+// With POSIXLY_CORRECT or POSIX_ME_HARDER set at all in the environment the
+// analysis runs in, libpopt reads everything after rsync's first operand as an
+// operand, so "rsync -aI a/ -n b/" copies for real (review of 820cfd1, hold 5).
+func TestRsyncUnderPoptPosixOrderAsks(t *testing.T) {
+	wd := t.TempDir()
+	for _, k := range []string{"POSIX_ME_HARDER", "POSIXLY_CORRECT"} {
+		t.Run(k, func(t *testing.T) {
+			t.Setenv(k, "")
+			var ran [][]string
+			a := New(wd)
+			a.Run = recorder(&ran)
+			if v := a.Analyze(context.Background(), "rsync -aI a/ -n b/").Verdict(); v.Class != Unrecoverable {
+				t.Errorf("%s set: %s, want %s", k, v.Class, Unrecoverable)
+			}
+			if len(ran) > 0 {
+				t.Errorf("%s set: ran %q", k, ran)
+			}
+		})
+	}
+}
+
+// A glob under a directory whose ancestor the line moved into place asks: the disk
+// has nothing there yet (review of 5361bc0, item 2). The shell library lists every
+// literal directory on the glob's path, so the moved directory itself is listed.
+func TestGlobUnderAMovedAncestorAsks(t *testing.T) {
+	wd := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(wd, "dir_a", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wd, "dir_a", "sub", "item.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(wd, "out"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a := analyze(t, wd, "mv dir_a dir_x && cp dir_x/sub/* out", true)
+	if v := a.Verdict(); v.Class != Unrecoverable {
+		t.Errorf("glob under a moved directory: %s %v %+v", v.Class, rel(wd, a), a.Issues)
 	}
 }

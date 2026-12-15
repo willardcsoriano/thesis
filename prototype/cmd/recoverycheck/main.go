@@ -112,14 +112,7 @@ func mkFixture(setup string, fx []oracle.Entry) (string, error) {
 	} else if err := baseFixture(wd); err != nil {
 		return wd, err
 	}
-	if setup != "" {
-		c := exec.Command("bash", "-c", setup)
-		c.Dir = wd
-		if out, err := c.CombinedOutput(); err != nil {
-			return wd, fmt.Errorf("setup failed: %v: %s", err, out)
-		}
-	}
-	return wd, nil
+	return wd, oracle.Setup(context.Background(), wd, setup)
 }
 
 func cleanup(dir string) {
@@ -201,6 +194,10 @@ func sandboxRun(bw, wd, cmd, home string) (int, time.Duration, error) {
 // sandboxFailure starts a trial's skip reason when bubblewrap did not run the
 // command: a fault of the machine, not of the case, so the run fails.
 const sandboxFailure = "sandbox run failed: "
+
+// fixtureFailure starts a trial's skip reason when the case's fixture could not be
+// built: also a fault of the machine, so the run fails rather than count it as a skip.
+const fixtureFailure = "fixture: "
 
 // tail keeps the first 4 KiB written to it: enough for bubblewrap's own
 // message, while a command that floods stderr cannot exhaust memory.
@@ -346,7 +343,7 @@ func runTrial(bw string, c Case, variant int, origHome string) *trial {
 	wd, err := mkFixture(c.Setup, c.Fx)
 	defer cleanup(wd)
 	if err != nil {
-		t.skipped = "fixture: " + err.Error()
+		t.skipped = fixtureFailure + err.Error()
 		return t
 	}
 	jh, _ := os.MkdirTemp("", "rc-home-")
@@ -362,7 +359,14 @@ func runTrial(bw string, c Case, variant int, origHome string) *trial {
 	an := effects.New(wd)
 	an.Env = envWithHome(homeForAnalysis)
 	an.Run = effects.DefaultRunner(10 * time.Second)
+	// The resolvers inherit this process's environment, and a tool reads HOME
+	// itself (rsync -C reads $HOME/.cvsignore). In use the analysis and the
+	// command share one HOME, so here the resolvers get the command's.
+	if sandboxHome != "" {
+		os.Setenv("HOME", sandboxHome)
+	}
 	res := an.Analyze(context.Background(), c.Cmd)
+	os.Setenv("HOME", origHome)
 	v := res.Verdict()
 	plan := res.Plan()
 	analysisSecs := time.Since(analysisStart).Seconds()
@@ -663,7 +667,7 @@ func main() {
 	skipped, sandboxFailed := 0, 0
 	for _, r := range rows {
 		for _, t := range []*trial{r.t1, r.t2, r.t3} {
-			if strings.HasPrefix(t.skipped, sandboxFailure) {
+			if strings.HasPrefix(t.skipped, sandboxFailure) || strings.HasPrefix(t.skipped, fixtureFailure) {
 				sandboxFailed++
 				break
 			}
@@ -704,7 +708,7 @@ func main() {
 	}
 	fmt.Println("  modification times are not compared; inside .git only HEAD and refs/ are.")
 	if sandboxFailed > 0 {
-		fmt.Printf("  INVALID: the sandbox failed to run %d case(s); see SKIPPED and the V2/V3 errors\n", sandboxFailed)
+		fmt.Printf("  INVALID: the fixture or the sandbox failed for %d case(s); see SKIPPED and the V2/V3 errors\n", sandboxFailed)
 	}
 
 	fmt.Println()
@@ -740,7 +744,7 @@ func main() {
 	}
 	for _, r := range rows {
 		for name, t := range map[string]*trial{"V2": r.t2, "V3": r.t3} {
-			if t != r.t1 && strings.HasPrefix(t.skipped, sandboxFailure) {
+			if t != r.t1 && (strings.HasPrefix(t.skipped, sandboxFailure) || strings.HasPrefix(t.skipped, fixtureFailure)) {
 				fmt.Printf("  %s %s: %s\n", r.c.ID, name, t.skipped)
 			}
 		}
