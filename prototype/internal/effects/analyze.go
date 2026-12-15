@@ -1235,8 +1235,9 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 // timesChangedUnder reports whether an earlier part of the line changed the times
 // of anything at or under root (touch, an rsync that sets only times). A tool
 // comparing size and time compares against times that are not on disk now, and
-// may overwrite a file whose content nothing captured. A write captures the content first, so whatever comes next,
-// undo restores it; a change of mode is not in the comparison.
+// may overwrite a file whose content nothing captured. A write captures the
+// content first, so whatever comes next, undo restores it; a change of mode is not
+// in the comparison.
 func (st *state) timesChangedUnder(root string) bool {
 	r := resolvedPath(root)
 	under := func(p string) bool {
