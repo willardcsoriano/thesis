@@ -313,19 +313,20 @@ that a glob, a change of times, and a list or filter file the line wrote are rea
 (20), and that rsync’s own resolver misread options and configuration it was given (21 to
 
 25); each such line now asks. A separate defect, 19, was found by a generator of single
-copies written to test the repair: a copy of a directory’s contents, cp -r SRC/. DST, or rsync
+copies written to test the repair: a copy of a directory’s contents, cp -r SRC/. DST, was
 
-into a directory that already exists, was listed as a copy of the directory itself, so its files
-landed unlisted and an existing file was overwritten without a capture. Undo now restores
+listed as a copy of SRC into DST/SRC, so its files landed unlisted and an existing file was
+overwritten without a capture; rsync into an existing directory whose mode differed did not
 
-them: 71 of 71 distinct single copies were restored exactly, against 6 of 71 before, a figure
-on the generator’s first development seed, where the defect was found, and so not held-
+record the mode change, and the directory rsync created was left behind. Undo now
+restores them: 71 of 71 distinct single copies were restored exactly, against 6 of 71 before,
 
-out. Against the frozen analyzer only defect 15 changes a decision: N024 now asks.
-Today’s analyzer differs from the frozen one on 3 of the 5,439 decisions, through
-extensions made after the run rather than through the fixes, and all three err toward
+a figure on the generator’s first development seed, where the defect was found, and so not
+held-out. Of all the fixes only defect 15’s changes a decision. Today’s analyzer differs
+from the frozen one on 6 of the 5,439 decisions, all toward protection: 3 through
 
-protection; the reported figures are the frozen analyzer’s.
+extensions made after the run, and 3 through defect 15’s fix, which makes N024 ask under
+three systems; the reported figures are the frozen analyzer’s.
 
 ──────── p. 115 ────────
                                                                                            115
