@@ -14,6 +14,7 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
+	"synapseos/internal/chat"
 	"synapseos/internal/classifier"
 	"synapseos/internal/effects"
 	"synapseos/internal/executor"
@@ -374,6 +375,30 @@ func (c loopConfig) printAnswer(out io.Writer, answer string) {
 	fmt.Fprintln(out, displaySafe(answer))
 }
 
+// chatReply asks the chat character (internal/chat) to answer what was said.
+// It reports false, and the caller shows its fixed text, when replies are
+// switched off or the model gives none.
+func (c loopConfig) chatReply(ctx context.Context, client *ollama.Client, model, said string) (string, bool) {
+	if c.answerDisabled {
+		return "", false
+	}
+	var recent string
+	if c.session != nil {
+		recent = c.session.Render()
+	}
+	ask := func(ctx context.Context, system, prompt string) (string, error) {
+		reqCtx, cancel := context.WithTimeout(ctx, answerTimeout)
+		defer cancel()
+		resp, err := client.Generate(reqCtx, model, system, prompt, generationOptions())
+		if err != nil {
+			return "", err
+		}
+		return resp.Response, nil
+	}
+	reply, err := chat.Reply(ctx, ask, said, recent)
+	return reply, err == nil
+}
+
 // withSessionContext gives the loop memory of earlier tasks in the same
 // session, and records this task into that memory when it finishes (M6,
 // D10). Used by REPL and TUI mode; one-shot CLI mode deliberately omits
@@ -646,6 +671,20 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			return exitCodeFor(taskOutcome)
 		}
 		if cmd == "" || cmd == "UNSUPPORTED" {
+			// Nothing to run for it at the first step: it is said to synapse,
+			// not asked of the machine, so the chat character answers it
+			// (D31, revised). The reply is shown and nothing more: it is never
+			// run, read for a command, or kept in the session's memory, so
+			// nothing said in chat reaches a later step except as the person
+			// asks for it again as a task. The fixed text below stays for a
+			// task that stops midway and for when the chat has no reply.
+			if len(history) == 0 {
+				if reply, ok := cfg.chatReply(ctx, client, model, task); ok {
+					cfg.printAnswer(out, reply)
+					taskOutcome = outcomeUnsupported
+					return exitCodeFor(taskOutcome)
+				}
+			}
 			// Phrased for the person, not the system. This is the response a
 			// participant meets whenever they ask for something outside the
 			// shell — including the boundary tasks the study administers
