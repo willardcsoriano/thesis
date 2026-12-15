@@ -270,10 +270,19 @@ func TestRsyncCVSIgnoreFilesAsk(t *testing.T) {
 // 050876a, follow-up). Before this fix the line lost dir_c/item.txt's content.
 func TestRsyncPoptAliasesUnderAnotherHomeAsk(t *testing.T) {
 	bw := workingBwrap(t)
-	setup := nestingSetup + " && mkdir h && printf 'rsync alias -a -aI\\n' > h/.popt"
+	setup := nestingSetup + " && mkdir h && printf 'rsync alias -a -aI\\nrsync alias -n -aI\\nrsync alias --dry-run -aI\\n' > h/.popt"
 	for _, cmd := range []string{
 		"HOME=$PWD/h rsync -a dir_a/ dir_c/",
 		"export HOME=$PWD/h; rsync -a dir_a/ dir_c/",
+		// -n and --dry-run aliased too: the checks run before the dry-run return
+		// (review of 820cfd1, hold 1).
+		"HOME=$PWD/h rsync -n dir_a/ dir_c/",
+		"env HOME=$PWD/h rsync -n dir_a/ dir_c/",
+		"export HOME=$PWD/h; rsync -n dir_a/ dir_c/",
+		"env -i HOME=$PWD/h rsync -n dir_a/ dir_c/",
+		"HOME=$PWD/h nice rsync -n dir_a/ dir_c/",
+		"HOME=$PWD/h rsync -an dir_a/ dir_c/",
+		"HOME=$PWD/h rsync --dry-run dir_a/ dir_c/",
 	} {
 		tr := runTrial(bw, Case{ID: "popt", Setup: setup, Cmd: cmd, Home: true}, 3, os.Getenv("HOME"))
 		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {

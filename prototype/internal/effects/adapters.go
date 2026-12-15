@@ -449,6 +449,18 @@ func ruleRsync(st *state, c *call) {
 		st.unresolved(c, "an earlier part of the line changes a file popt reads aliases from ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of rsync's options")
 		return
 	}
+	// The environment and popt checks come before every early return below: an
+	// alias or a changed environment can make -n, or a line with one operand, do
+	// anything (review of 820cfd1, hold 1).
+	if c.sc.envDiffers(rsyncEnv, "POPT_", "RSYNC_") {
+		// rsync reads files named by its environment: $HOME/.popt (aliases that can
+		// redefine any option) and, for a CVS-ignore rule from the command line or
+		// any filter file, $HOME/.cvsignore and $CVSIGNORE. The dry run runs with the
+		// analysis's own environment, so a line that sets, unsets, clears or loses
+		// track of any of these asks, whatever rules rsync is given.
+		st.unresolved(c, "rsync runs with HOME, CVSIGNORE, a POPT_ or RSYNC_ variable or its whole environment changed by the line, and reads files and options from it, so what it copies cannot be listed beforehand")
+		return
+	}
 	o := parseOpts(c.args, rsyncValueShort, rsyncValueLong...)
 	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
 		st.unresolved(c, "rsync option that changes the source or runs a remote command")
@@ -507,15 +519,6 @@ func ruleRsync(st *state, c *call) {
 			st.unresolved(c, "rsync reads a list or filter file an earlier part of the line writes, so what it copies cannot be listed beforehand")
 			return
 		}
-	}
-	if c.sc.envDiffers(rsyncEnv, "POPT_", "RSYNC_") {
-		// rsync reads files named by its environment: $HOME/.popt (aliases that can
-		// redefine any option) and, for a CVS-ignore rule from the command line or
-		// any filter file, $HOME/.cvsignore and $CVSIGNORE. The dry run runs with the
-		// analysis's own environment, so a line that sets, unsets, clears or loses
-		// track of any of these asks, whatever rules rsync is given.
-		st.unresolved(c, "rsync runs with HOME, CVSIGNORE, a POPT_ or RSYNC_ variable or its whole environment changed by the line, and reads files and options from it, so what it copies cannot be listed beforehand")
-		return
 	}
 	if st.lineChangesUnder([]string{"/"}) {
 		// A dir-merge rule reads a filter file in every directory of the transfer,
