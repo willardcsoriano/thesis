@@ -61,7 +61,7 @@ pip	pypdf	-	no	build: page stamping in tools/venv (tools/requirements.txt; Debia
 pip	reportlab	-	no	build: page numbers in tools/venv (tools/requirements.txt; Debian's python3-reportlab is not visible in the venv)
 apt	chromium	chromium	no	build: renders the paper to PDF (SYNAPSE_CHROMIUM=/usr/bin/chromium); also the browser of the everyday desktop load the model timings run under (tools/desktop-load)
 apt	poppler-utils	pdftotext	no	build: page labels and the per-chapter text of the paper (tools/pagelabels.py, tools/export_text.py)
-apt	poppler-utils	pdfinfo	no	build: Layer 7 checks that a merged PDF holds both pages (cmd/synapse/layer7_corpus_test.go, mergedPDF)
+apt	poppler-utils	pdfinfo	no	build: Layer 7 checks that a merged PDF holds both pages (cmd/synapse/layer7_corpus_test.go, mergedPDF); tools/strip_metadata.py reads tracked PDFs' author metadata
 apt	make	make	no	build: build and test entry points
 apt	curl	curl	no	build: fetches the Go toolchain, the Ollama archive and installer, and the Claude Code installer
 apt	jq	jq	no	build: hoard.sh's toolchain checksum and model manifests; the guard hook and its tests; tools/model-box/run.sh reads Ollama's JSON replies

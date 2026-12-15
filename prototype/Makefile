@@ -119,12 +119,16 @@ ci: fmt-check vet test-gated cover-check bench-sandbox-check tools-check
 
 # The rented-box scripts that read results: what they report and keep is the
 # evidence for the live layers and the tier timings, so their self-tests run
-# with everything else.
+# with everything else. strip_metadata.py also checks that no tracked document
+# names a person in its metadata (#195), the backstop for commits made without
+# .githooks/pre-commit.
 .PHONY: tools-check
 tools-check:
 	python3 ../tools/layer-box/compare_aids.py --selftest
 	python3 ../tools/rent/keep.py --selftest
 	python3 pilot/parallel_rc.py --selftest
+	python3 -I ../tools/strip_metadata.py --selftest
+	cd .. && python3 -I tools/strip_metadata.py --check
 
 # model-bench.sh's sandbox: hostile commands (~, $$HOME, bare cd, ~user, an
 # absolute path, XDG and TMPDIR) must not reach the operator's home. Runs inside
