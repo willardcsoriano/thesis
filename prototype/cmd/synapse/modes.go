@@ -151,12 +151,24 @@ func runAdHoc(ctx context.Context, client *ollama.Client, model, task string, as
 	tel, closeTel := studyLogger(os.Stderr)
 	outcome := outcomeIncomplete
 	opts := []loopOption{withTelemetry(tel, newTaskTracker().current()), withOutcome(func(o string) { outcome = o }), withRequireUndo()}
+	// An open asks a person, and is never approved by a piped answer (D54).
+	if isTerminal(os.Stdin) {
+		opts = append(opts, withPersonToAsk())
+	}
 	if emitter != nil {
 		opts = append(opts, withEvents(emitter.Emit))
 	}
 	code := runLoop(ctx, client, model, task, confirmFn, stdout, os.Stderr, journalPath, opts...)
 	closeTel()
 	finish(outcome, code)
+}
+
+// terminalReader is a reader that says whether a person types into it. Only
+// *os.File is checked for real; a test that plays the person at the keyboard
+// declares it this way rather than having every unknown reader count as one.
+type terminalReader interface {
+	io.Reader
+	IsTerminal() bool
 }
 
 // runREPL is M4's persistent CLI loop: instead of one process per task
@@ -225,9 +237,13 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 	// the next task, not an answer: reading it as one silently dropped that
 	// task (findings atk1-04, atk4-12). Such a session declines and says so;
 	// approving in a script is what `synapse run` with a piped y is for.
-	interactive := true
-	if f, ok := in.(*os.File); ok {
-		interactive = isTerminal(f)
+	// Only a terminal is someone to ask; any other reader fails closed.
+	interactive := false
+	switch r := in.(type) {
+	case *os.File:
+		interactive = isTerminal(r)
+	case terminalReader:
+		interactive = r.IsTerminal()
 	}
 	confirmFn := func(ctx context.Context, prompt string) bool {
 		if !interactive {
@@ -288,6 +304,9 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 			if sc != nil {
 				opts = append(opts, withSessionContext(sc))
 			}
+			if interactive {
+				opts = append(opts, withPersonToAsk())
+			}
 			runTaskInterruptibly(ctx, client, model, task, confirmFn, out, errOut, journalPath, opts...)
 			fmt.Fprintln(out)
 		}
@@ -323,6 +342,9 @@ func tuiRunner(client *ollama.Client, model, journalPath string, sc *session.Con
 		// decides how to show them. That is presentation only: the command
 		// is still parsed from the whole response and classified exactly as
 		// before.
+		//
+		// The TUI's own dialog asks, so a person is there to answer an open.
+		opts = append(opts, withPersonToAsk())
 		return runLoop(taskCtx, client, model, task, confirmFn, out, errOut, journalPath, opts...)
 	}
 }
