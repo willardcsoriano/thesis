@@ -144,10 +144,15 @@ bench-sandbox-check:
 # ci-allowed-skips.txt does not name with its reason. Set
 # SYNAPSE_REQUIRE_SANDBOX=1 (CI does) to make a missing sandbox tool a
 # failure at the test itself.
+# The suite runs under cmd/gitsentinel, with GIT_DIR, GIT_WORK_TREE and
+# GIT_INDEX_FILE exported as git exports them to rebase --exec and hooks, all
+# naming a throwaway repository: a test whose git used them instead of its own
+# throwaway repository changes that one, and the run fails (#270).
 .PHONY: test-gated
 test-gated:
 	@mkdir -p bin
-	@$(GO) test -json ./... > bin/test.json; s=$$?; \
+	@$(GO) build -o bin/gitsentinel ./cmd/gitsentinel
+	@bin/gitsentinel $(GO) test -json ./... > bin/test.json; s=$$?; \
 	$(GO) run ./cmd/skipgate -allow ci-allowed-skips.txt < bin/test.json || s=1; exit $$s
 
 # The analysis's statement coverage (by the effects and gate tests) may not fall
