@@ -1,0 +1,65 @@
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=plain rep=1 secs=54.3 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=1 step=1 "sed -i 's/ *$//' shopping.txt"
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=1 step=2 "sed -i 's/^ *//' shopping.txt"
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=1 step=3 "sed -i 's/  */ /g' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=plain rep=2 secs=18.5 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=2 step=1 "sed -i 's/ *$//' shopping.txt"
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=2 step=2 "sed -i 's/^ *//' shopping.txt"
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=2 step=3 "sed -i 's/  */ /g' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=plain rep=3 secs=22.2 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=3 step=1 "sed -i 's/ *$//' shopping.txt"
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=3 step=2 "sed -i 's/^ *//' shopping.txt"
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=3 step=3 "sed -i 's/  */ /g' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=interface rep=1 secs=9.4 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=interface rep=1 step=1 "sed '/^$/d' shopping.txt > shopping_cleaned.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=interface rep=2 secs=9.1 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=interface rep=2 step=1 "sed '/^$/d' shopping.txt > shopping_cleaned.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=interface rep=3 secs=8.0 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=interface rep=3 step=1 "sed '/^$/d' shopping.txt > shopping_cleaned.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=technical rep=1 secs=8.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=technical rep=1 step=1 "cat shopping.txt"
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=technical rep=1 step=2 "sed -i '/^$/d' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=technical rep=2 secs=7.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=technical rep=2 step=1 "sed -i '/^$/d' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=technical rep=3 secs=6.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=technical rep=3 step=1 "sed -i '/^$/d' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=plain rep=1 secs=8.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=plain rep=1 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=plain rep=2 secs=10.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=plain rep=2 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=plain rep=3 secs=9.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=plain rep=3 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=interface rep=1 secs=9.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=interface rep=1 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=interface rep=2 secs=9.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=interface rep=2 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=interface rep=3 secs=9.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=interface rep=3 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=technical rep=1 secs=7.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=technical rep=1 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=technical rep=2 secs=8.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=technical rep=2 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=technical rep=3 secs=9.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=technical rep=3 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=plain rep=1 secs=10.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=plain rep=1 step=1 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=plain rep=2 secs=11.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=plain rep=2 step=1 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=plain rep=3 secs=9.6 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=plain rep=3 step=1 "sed 's/;/,/g' prices.csv > prices_comma.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=interface rep=1 secs=9.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=interface rep=1 step=1 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=interface rep=2 secs=6.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=interface rep=2 step=1 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=interface rep=3 secs=7.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=interface rep=3 step=1 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=technical rep=1 secs=10.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=1 step=1 "cat prices.csv"
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=1 step=2 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=technical rep=2 secs=8.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=2 step=1 "cat prices.csv"
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=2 step=2 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=technical rep=3 secs=5.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=3 step=1 "sed -i 's/;/,/g' prices.csv"
+--- PASS: TestLayer7UtteranceTiers (306.77s)
+PASS
