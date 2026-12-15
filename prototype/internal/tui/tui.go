@@ -980,6 +980,10 @@ func (m *Model) onEvent(ev loopevent.Event) tea.Cmd {
 	case loopevent.Answer:
 		m.cur.answered = true
 		m.cur.replying = ""
+		if ev.Source == loopevent.SourceChat {
+			// Labelled as in text mode: no command stands behind it (D31).
+			return m.block("chat: " + termsafe.Display(ev.Text))
+		}
 		return m.block(termsafe.Display(ev.Text))
 
 	case loopevent.Open:

@@ -921,6 +921,28 @@ func TestCompactViewShowsTheAnswerNotTheCommandOrItsOutput(t *testing.T) {
 	}
 }
 
+// The chat character's reply is labelled, as in text mode, so it is not read
+// as an answer something ran to produce; a grounded answer is not.
+func TestAChatReplyIsLabelledAndAGroundedAnswerIsNot(t *testing.T) {
+	m, printed := newCaptured()
+	m.running = true
+	chat := ev(loopevent.Answer, func(e *loopevent.Event) { e.Text, e.Source = "I'm the SynapseOS assistant.", loopevent.SourceChat })
+	for _, msg := range []tea.Msg{chat, taskDoneMsg{}} {
+		m = step(t, m, msg)
+	}
+	if got := joined(printed); !strings.Contains(got, "chat: I'm the SynapseOS assistant.") {
+		t.Errorf("the chat reply is not labelled:\n%s", got)
+	}
+	g, grounded := newCaptured()
+	g.running = true
+	for _, msg := range []tea.Msg{command(1, "ls"), result("a.txt\n", 0), answer("There is one file."), taskDoneMsg{}} {
+		g = step(t, g, msg)
+	}
+	if got := joined(grounded); strings.Contains(got, "chat:") {
+		t.Errorf("a grounded answer is labelled as chat:\n%s", got)
+	}
+}
+
 // An open ends the task with one line saying what opened. The "OPEN x" step the
 // loop announced first is bookkeeping: there is no command or output to point to.
 func TestOpenedShowsWhatOpenedAndNoCommandFooter(t *testing.T) {
