@@ -139,7 +139,7 @@ func runAdHoc(ctx context.Context, client *ollama.Client, model, task string, as
 	// Also answered on the one-shot path, not only in the session loops:
 	// `synapse run hello` is as likely a first contact as typing it at the prompt.
 	var reply strings.Builder
-	if answerConversational(task, &reply) {
+	if answerConversational(task, model, &reply) {
 		if emitter != nil {
 			emitter.Emit(loopevent.Event{Kind: loopevent.Answer, Text: strings.TrimRight(reply.String(), "\n")})
 		} else {
@@ -294,7 +294,7 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 				}
 				continue
 			}
-			if handled := handleSessionCommand(task, sc, tracker, out); handled {
+			if handled := handleSessionCommand(task, model, sc, tracker, out); handled {
 				if readErr != nil {
 					return 0
 				}
@@ -323,7 +323,7 @@ func tuiRunner(client *ollama.Client, model, journalPath string, sc *session.Con
 	return func(taskCtx context.Context, task string, confirmFn func(string) bool, out, errOut io.Writer) int {
 		// Session commands are answered locally, never generated — see
 		// handleSessionCommand.
-		if handleSessionCommand(task, sc, tracker, out) {
+		if handleSessionCommand(task, model, sc, tracker, out) {
 			return 0
 		}
 		// "undo" means synapse's undo here too, as in the REPL: sent to the
@@ -455,7 +455,7 @@ func (t *taskTracker) current() string {
 // handleSessionCommand answers the inputs that are resolved locally rather
 // than sent to the model: session memory (context, clear) and the study task
 // pointer (task <id>). It reports whether it consumed the input.
-func handleSessionCommand(task string, sc *session.Context, tr *taskTracker, out io.Writer) bool {
+func handleSessionCommand(task, model string, sc *session.Context, tr *taskTracker, out io.Writer) bool {
 	trimmed := strings.TrimSpace(task)
 	// The prefix is matched case-insensitively, but the identifier is taken
 	// from the original text: task ids are case-sensitive labels from the
@@ -472,7 +472,7 @@ func handleSessionCommand(task string, sc *session.Context, tr *taskTracker, out
 		fmt.Fprintf(out, "Current task: %s\n", tr.current())
 		return true
 	}
-	if answerConversational(task, out) {
+	if answerConversational(task, model, out) {
 		return true
 	}
 	return handleMemoryCommand(task, sc, out)
@@ -493,7 +493,7 @@ func handleSessionCommand(task string, sc *session.Context, tr *taskTracker, out
 // substring: "hi" is a greeting, but "hi, delete the logs" is a task with a
 // greeting attached, and swallowing the latter would be far worse than
 // failing to recognise it.
-func answerConversational(task string, out io.Writer) bool {
+func answerConversational(task, model string, out io.Writer) bool {
 	norm := normaliseChatter(task)
 	switch norm {
 	case "hello", "hi", "hey", "yo", "hello there", "good morning", "good afternoon", "good evening":
@@ -506,7 +506,7 @@ func answerConversational(task string, out io.Writer) bool {
 		// Identity questions are about the system, so the system answers
 		// them — and answers them locally, because the one thing worse than
 		// refusing is letting a 3B coder model improvise its own identity.
-		fmt.Fprintf(out, "I'm SynapseOS — a program on this machine, not a person. I use a local language model (%s) running on your own hardware through Ollama; nothing you type leaves this computer.\n", envOr("SYNAPSE_MODEL", defaultModel))
+		fmt.Fprintf(out, "I'm SynapseOS — a program on this machine, not a person. I use a local language model (%s) running on your own hardware through Ollama; nothing you type leaves this computer.\n", model)
 		fmt.Fprintln(out, "What I actually do is turn what you say into shell commands and run them here. Type help for what I can reach.")
 		return true
 	case "help", "what can you do", "what can you do?", "who are you", "what are you", "what is this":

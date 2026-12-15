@@ -34,6 +34,8 @@ import (
 	"synapseos/internal/undo"
 )
 
+// defaultModel is the small model: the choice on machines below the large
+// model's thresholds (modelchoice.go), and the model the experiment tests name.
 const defaultModel = "qwen2.5-coder:3b"
 
 // sampleSuite is a first pass across the four task categories the study covers
@@ -51,7 +53,6 @@ var sampleSuite = []struct{ category, task string }{
 }
 
 func main() {
-	model := envOr("SYNAPSE_MODEL", defaultModel)
 	client := ollama.New(os.Getenv("SYNAPSE_OLLAMA"))
 
 	ctx := context.Background()
@@ -100,11 +101,9 @@ func main() {
 	case modeVersion:
 		fmt.Println(versionString())
 		return
-	case modeTUIScratch:
-		runTUI(ctx, client, model, true)
-		return
-	case modeTUI:
-		runTUI(ctx, client, model, false)
+	case modeTUI, modeTUIScratch:
+		// The TUI starts before the connectivity check below, so it chooses its model here.
+		runTUI(ctx, client, resolveModel(ctx, client.Models).model, inv.mode == modeTUIScratch)
 		return
 	case modeUndo:
 		journalPath, err := undo.DefaultJournalPath()
@@ -119,8 +118,12 @@ func main() {
 		os.Exit(code)
 	}
 
-	// Everything below this point actually calls the model, so a failed
-	// connectivity check here is a genuine, actionable precondition failure.
+	// Everything below this point actually calls the model, so the model is
+	// chosen only now (help, version and undo never read the hardware or ask
+	// Ollama for its models), and a failed connectivity check here is a
+	// genuine, actionable precondition failure.
+	choice := resolveModel(ctx, client.Models)
+	model := choice.model
 	if err := client.Ping(ctx); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n\nIs Ollama running? Start it with:\n  ollama serve\nand pull the model with:\n  ollama pull %s\n", err, model)
 		if inv.json {
@@ -130,7 +133,7 @@ func main() {
 	}
 
 	// Diagnostics go to stderr so stdout carries only the task's own output.
-	fmt.Fprintf(os.Stderr, "model: %s   endpoint: %s\n\n", model, client.DisplayURL())
+	fmt.Fprintf(os.Stderr, "model: %s (%s)   endpoint: %s\n\n", model, choice.reason, client.DisplayURL())
 
 	switch inv.mode {
 	case modeREPL, modeScratch:

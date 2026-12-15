@@ -61,7 +61,7 @@ Exit codes:
   143  stopped by SIGTERM, as timeout and supervisors send
 
 Environment:
-  SYNAPSE_MODEL         Ollama model to use (default qwen2.5-coder:3b)
+  SYNAPSE_MODEL         Ollama model to use; unset, qwen2.5-coder:14b with 15 GiB of memory and 8 cores, if installed, else qwen2.5-coder:3b
   SYNAPSE_OLLAMA        Ollama endpoint (default http://localhost:11434)
   SYNAPSE_NUM_CTX       model context window, in tokens (at least 4096) (default 8192)
   SYNAPSE_KEEP_ALIVE    how long Ollama keeps the model loaded ("10m", seconds, or -1 for always) (default 30m)
@@ -82,6 +82,7 @@ Environment:
 | A declined confirmation exits 3; only `y` or `yes` approves; a closed stdin declines | `TestExitCodeDeclinedWhenStdinIsClosed`, `TestOnlyAnExplicitYesApproves` |
 | Each exit code comes from the task's recorded outcome, the same value the study log's `task_end` holds | `exitCodeFor` in `cmd/synapse/outcome.go`; the `TestExitCode*` tests |
 | stdout carries only results; the model banner, step-time notice and prompts go to stderr | `TestStdoutCarriesOnlyResults` |
+| The model is chosen at each start from the machine (D58): `qwen2.5-coder:14b` with 15 GiB of installed memory and 8 cores when Ollama has it, else `qwen2.5-coder:3b`; `SYNAPSE_MODEL` always wins. The stderr line `model: NAME (REASON)` names the model every request uses and why; help, version and undo choose none and never contact Ollama | `TestChooseModel`, `TestTheModelLineNamesTheModelUsedAndWhy`, `TestCommandsWithoutTheModelNeverAskOllama` |
 | Every `--json` line parses, and the last is `end` with the outcome and the same exit code the process returns | `TestJSONStreamEndsWithTheProcessOutcome`, `TestJSONWhenTheModelIsUnreachable` |
 | Ctrl+C stops the running command, or ends a wait at a confirmation prompt at once, records the outcome, and exits 130; nothing waiting for approval runs | `TestInterruptStopsTheTaskAndExits130`, `TestInterruptAtAConfirmationPromptExitsAtOnce`, `TestDoubleInterruptEndsPromptly` |
 | In `repl` and `scratch`, Ctrl+C at a prompt cancels only that task, and the next line typed reaches the session as a new task | `TestRunREPLInterruptAtAConfirmationPromptIsImmediate`, `TestLineSourceCancelledWaitDoesNotLoseTheLine` |
