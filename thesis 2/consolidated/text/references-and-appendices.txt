@@ -2215,13 +2215,13 @@ D                           cov for per-function
                             code
 
 ──────── p. 180 ────────
-                                                                                           180
+                                                                                                    180
 
 
 
-                                     APPENDIX D
+                                         APPENDIX D
 
-                          Defects Found After the Evaluation
+                            Defects Found After the Evaluation
 
          After the held-out run of round 7, twenty-five defects were found and fixed:
 twenty-four in the analysis and one in undo (the eighth), the last including the one failure
@@ -2235,491 +2235,394 @@ eleven after them (Table D.2) only the first changed any, turning the one comman
 
 7 could not restore into a question, which changes no reported figure. Every fix carries a
 
-regression test, and after each fix round 7 was scored again and every decision compared
-with the one reported.
+regression test, and after each of the first fourteen fixes round 7 was scored again and
+every decision compared with the one reported; for the eleven in Table D.2 the decisions
+
+were compared before and after each fix.
 
 Table D.1. Defects found after the round-7 evaluation.
 
-  #   Found       Command              What it would         Fix                 Effect
-      by          shape                have done                                 on re‐
-                                                                                 ported
-                                                                                 results
+#     Found by        Command shape         What it would have      Fix                 Effect on
+                                            done                                        reported
+                                                                                        results
 
-  1   Writin      cd -; rm             Let rm run as         A command at        None:
-      g rule-     a.txt, or a cd       harmless: at the      an unknown          0 of
-      by-         to a path that       unknown work‐         working direc‐      3,885
-      rule        could not be         ing directory ev‐     tory is unre‐       deci‐
-      unit        expanded, fol‐       ery rule found        solved and          sions
-      tests       lowed by a de‐       no target             asks                change
-                  structive                                                      d (777
-                  command                                                        com‐
-                                                                                 mands
-  2   Writin      wget of a URL        Recorded a cre‐       The rule fol‐       ×5
-      g rule-     onto a name          ation of the          lows wget’s         sys‐
-      by-         that already         name, though          naming              tems)
-      rule        exists               wget saves to
-      unit                             the name with
-      tests                            .1 appended;
-                                       undo would
-                                       have deleted the
-                                       user’s original
+1     Writing rule-   cd -; rm              Let rm run as           A command at an     None: 0 of
+      by-rule unit    a.txt, or a cd to a   harmless: at the        unknown working     3,885
+      tests           path that could not   unknown working         directory is        decisions
+                      be expanded,          directory every rule    unresolved and      changed (777
+                      followed by a         found no target         asks                commands ×
+                      destructive                                                       5 systems)
+                      command
 
-  3   Writin      rsync --             The resolver’s        Such options
-      g rule-     dry-run with         dry run wrote         make rsync
-      by-         --log-file           the log file, so it   unresolved; a
-                                       was not read-         property test
-                                       only; bub‐            now checks
+2     Writing rule-   wget of a URL         Recorded a creation     The rule follows
+      by-rule unit    onto a name that      of the name, though     wget’s naming
+      tests           already exists        wget saves to the
+                                            name with .1
+                                            appended; undo
+                                            would have deleted
+                                            the user’s original
+
+3     Writing rule-   rsync --dry-          The resolver’s dry      Such options make
+      by-rule unit    run with --log-       run wrote the log       rsync
+      tests           file                  file, so it was not     unresolved; a
+                                            read-only;              property test now
+                                            bubblewrap blocked      checks that every
+                                            the write wherever it   resolver is read-
+                                            was used, but the       only
+                                            evaluation tools
+                                            would also resolve
+                                            without it
 
 ──────── p. 181 ────────
-                                                                              181
+                                                                                                       181
 
 
-#   Found    Command        What it would        Fix                Effect
-    by       shape          have done                               on re‐
-                                                                    ported
-                                                                    results
-    rule                    blewrap blocked      that every re‐
-    unit                    the write wher‐      solver is read-
-    tests                   ever it was used,    only
-                            but the evalua‐
-                            tion tools would
-                            also resolve
-                            without it
+#   Found by         Command shape        What it would have       Fix                    Effect on
+                                          done                                            reported
+                                                                                          results
 
-4   Mutati   curl -o        The archive did      Extraction asks
-    on       x.tar of a     not exist when it    when the ar‐
-    test‐    URL && tar     was listed, the      chive does not
-    ing,     xf x.tar       empty listing        yet exist or the
-    first                   read as “extracts    line creates or
-    sample                  nothing,” and        rewrites it
-                            the extraction
-                            could overwrite
-                            files with noth‐
-                            ing captured
+4   Mutation         curl -o x.tar        The archive did not      Extraction asks
+    testing, first   of a URL && tar      exist when it was        when the archive
+    sample           xf x.tar             listed, the empty        does not yet exist
+                                          listing read as          or the line creates
+                                          “extracts nothing,”      or rewrites it
+                                          and the extraction
+                                          could overwrite files
+                                          with nothing
+                                          captured
 
-5   Mutati   unset HOME;    A variable           A variable         None:
-    on       rm -r          changed by a         named by un‐       0 of
-    test‐    "$HOME/x";     builtin kept its     set, read, or      3,885
-    ing,     read f; rm     environment          mapfile be‐        deci‐
-    second   "$f"           value, so the        comes un‐          sions
-    sample                  capture was          known and the      change
-                            taken at the         command asks       d
-                            wrong path
+5   Mutation         unset HOME;          A variable changed       A variable named       None: 0 of
+    testing,         rm -r                by a builtin kept its    by unset, read,        3,885
+    second sample    "$HOME/x";           environment value,       or mapfile             decisions
+                     read f; rm           so the capture was       becomes unknown        changed
+                     "$f"                 taken at the wrong       and the command
+                                          path                     asks
 
-6   Revie    mv a.txt       find listed the      find refuses       None:
-    w of     logs/ &&       tree as it was be‐   to resolve a       0 of
-    Chapte   find logs -    fore the line,       tree the line      5,439
-    r3       delete; mv     missing the          changed, and       deci‐
-             a.txt logs/    moved file, and      such a move        sions
-             && rm -r       the move was         becomes a          change
-             logs           still treated as     captured           d (777
-                            undone by mov‐       removal            com‐
-                            ing back, though                        mands
-                            the file had been                       ×7
-                            deleted                                 sys‐
-                                                                    tems)
-7   Revie    cd logs ||     The line was         After a point
-    w of     rm a.txt; mv   read as if every     where an ear‐
-    Chapte   a.txt tmp/     part succeeded       lier part may
-    r 3,     || echo x >    and as if            have failed (;,
-    ex‐      a.txt; cd      branches left no     ||, a pipe
-    tended   logs; rm *;                         stage, !, an
-             x=a; if c;                          else branch, a
+6   Review of        mv a.txt             find listed the tree     find refuses to        None: 0 of
+    Chapter 3        logs/ && find        as it was before the     resolve a tree the     5,439
+                     logs -delete;        line, missing the        line changed, and      decisions
+                     mv a.txt             moved file, and the      such a move            changed (777
+                     logs/ && rm -        move was still           becomes a              commands ×
+                     r logs               treated as undone by     captured removal       7 systems)
+                                          moving back,
+                                          though the file had
+                                          been deleted
+
+7   Review of        cd logs || rm        The line was read as     After a point where
+    Chapter 3,       a.txt; mv            if every part            an earlier part may
+    extended by a    a.txt tmp/ ||        succeeded and as if      have failed (;, ||,
+    later review     echo x >             branches left no         a pipe stage, !, an
+                     a.txt; cd            trace; each shape        else branch, a loop
+                     logs; rm *;          lost a file with         pass), an earlier
+                     x=a; if c;           nothing captured         removal or re-
+                     then x=b; fi;                                 creation is only
+                     rm $x; a cd inside                            possible, so a later
+                     a loop; rm a.txt                              write to the path is
+                     && touch                                      captured, and an
+                     a.txt; echo x                                 earlier cd leaves
+                     > a.txt                                       the directory
+                                                                   unknown; after a
+                                                                   branch or loop, a
+                                                                   variable or
+                                                                   directory on which
+                                                                   the paths disagree
+                                                                   is unknown
+
+8   Differential     test -f              In undo, not the         Moves are              None: 0 of
+    test of          nosuch && mv         analysis: undo           recorded with the      5,439
+    composition      a.txt b.txt;         assumed every            moved file’s           decisions
+    (Appendix C.9    rm a.txt ||          recorded effect had      identity and           changed, and
+    )                exit 1 ; cp          happened, so after a     reversed by            the recovery
+                     b.txt a.txt;         part failed or did not   identity in            check on
+                     if rm -r             run it could replay      whatever order the     round 7 is
+                     logs; then           an effect that never     parts ran; a
+                     mkdir logs;                                   directory made
 
 ──────── p. 182 ────────
-                                                                                     182
+                                                                                                              182
 
 
-#   Found     Command               What it would       Fix                Effect
-    by        shape                 have done                              on re‐
-                                                                           ported
-                                                                           results
-    by a      then x=b;             trace; each shape   loop pass), an
-    later     fi; rm $x; a          lost a file with    earlier removal
-    review    cd inside a           nothing captured    or re-creation
-              loop; rm                                  is only possi‐
-              a.txt &&                                  ble, so a later
-              touch                                     write to the
-              a.txt; echo                               path is cap‐
-              x > a.txt                                 tured, and an
-                                                        earlier cd
-                                                        leaves the di‐
-                                                        rectory un‐
-                                                        known; after a
-                                                        branch or
-                                                        loop, a vari‐
-                                                        able or direc‐
-                                                        tory on which
-                                                        the paths dis‐
-                                                        agree is
-                                                        unknown
+#    Found by           Command shape              What it would have      Fix                   Effect on
+                                                   done                                          reported
+                                                                                                 results
+                        fi; a second mv            occurred, and in        again is merged      identical row
+                        that fails after a first   several cases itself    into; re-creations   for row (630
+                        succeeds; two              destroyed a file        are removed before of 631)
+                        moves racing in a                                  restoring, and a
+                        pipeline                                           restored or pre-
+                                                                           existing original is
+                                                                           never removed
 
-8   Differe   test -f no‐           In undo, not the    Moves are          None:
-    ntial     such && mv            analysis: undo      recorded with      0 of
-    test of   a.txt                 assumed every       the moved          5,439
-    com‐      b.txt; rm             recorded effect     file’s identity    deci‐
-    posi‐     a.txt ||              had happened,       and reversed       sions
-    tion      exit 1 ; cp           so after a part     by identity in     change
-    (Appe     b.txt                 failed or did not   whatever order     d, and
-    ndix C    a.txt; if rm          run it could re‐    the parts ran; a   the re‐
-    .9)                             play an effect      directory made     covery
-              -r logs;
-                                    that never oc‐      again is           check
-              then mkdir
-                                    curred, and in      merged into;       on
-              logs; fi; a
-                                    several cases it‐   re-creations       round 7
-              second mv that        self destroyed a    are removed        is iden‐
-              fails after a first   file                before restor‐     tical
-              succeeds; two                             ing, and a re‐     row for
-              moves racing in                           stored or pre-     row
-              a pipeline                                existing origi‐    (630 of
-                                                        nal is never       631)
-                                                        removed
+9    Running GNU        tar -xf a.tar              tar replaces the file   A file standing       None: no fix
+     tar on a           where the archive          with the directory;     where a directory     changed a
+     fixture            holds a directory          the analysis saw        is extracted is a     decision (2 of
+                        d/ and a file d            only the archive’s      captured removal      5,439 differ
+                        exists                     members and                                   from the
+                                                   captured nothing for                          frozen
+                                                   d                                             analyzer,
+                                                                                                 both N331,
+10   Reading the        tar -c dir --              The removals were       Removals are          now captured
+     tar rule           remove-files               skipped when the        captured wherever     through a
+                        | gzip >                   archive went to         the archive goes,     later
+                        x.tgz; tar -cf             standard output, or     and each -C           extension)
+                        x.tar a.txt -              placed under the        applies to the
+                        C src b --                 wrong directory         names after it
+                        remove-files
 
-9   Runni     tar -xf               tar replaces the    A file standing    None:
-    ng        a.tar where           file with the di‐   where a direc‐     no fix
-    GNU       the archive           rectory; the        tory is ex‐        change
-    tar       holds a direc‐        analysis saw        tracted is a       d a de‐
-    on a      tory d/ and a         only the            captured           cision
-    fixture   file d exists         archive’s mem‐      removal            (2 of
-                                                                           5,439
+11   A test whose   curl -s URL |                  The resolver runs       A network client’s
+     producer was a xargs rm; rm                   without the network,    output is never
+     network client $(wget -qO-                    so the producer’s       resolved, so the
+                    URL)                           output was empty        command asks
+                                                   and read as “nothing
+                                                   to remove”
+
+12   Differential       rm -f b.txt |              The pipeline’s stages   A move whose
+     test of            mv a.txt                   run at once; when       destination
+     composition,       b.txt                      mv finished first, rm   another stage
+     intermittently                                deleted the moved       overwrites or
+                                                   data, and undo          removes is a
+                                                   moved back from         captured removal
+                                                   nothing                 of its source
+
+13   Fuzzing the        xargs -a, or               The analysis read       The line is read as   None: 0 of
+     command-line       another xargs              past the end of the     xargs reads it,       5,439
+     interface, after   option that takes a        arguments and           which runs            decisions
+     about 2.6          value, at the end of       crashed, stopping       nothing;              changed
+     million inputs     the line                   synapse mid-task        independently,
+                                                                           any crash in the
+                                                                           analysis now
+                                                                           becomes a
+                                                                           confirmation
+
+14   Differential       if x=logs;                 The redirect onto the   A redirect onto a
+     test of            then echo y >              folder was read as a    path known to be a
+     composition,       $x; fi ; rm -              write, so the folder    folder is
+     on a fresh seed    r $x, where logs           was protected by a      unresolved and
+                        is a folder                content capture,        asks
+                                                   which cannot restore
+                                                   a folder; the folder
+                                                   was lost
 
 ──────── p. 183 ────────
-                                                                                    183
-
-
-#   Found      Command             What it would        Fix               Effect
-    by         shape               have done                              on re‐
-                                                                          ported
-                                                                          results
-                                   bers and cap‐                          differ
-                                   tured nothing for                      from
-                                   d                                      the
-                                                                          frozen
-1   Readin     tar -c dir          The removals         Removals are      ana‐
-0   g the      --remove-           were skipped         captured wher‐    lyzer,
-    tar        files |             when the archive     ever the ar‐      both
-    rule       gzip >              went to standard     chive goes,       N331,
-               x.tgz; tar -        output, or placed    and each -C       now
-               cf x.tar            under the wrong      applies to the    cap‐
-               a.txt -C            directory            names after it    tured
-               src b --re‐                                                through
-               move-files                                                 a later
-                                                                          exten‐
-1   A test     curl -s URL         The resolver         A network         sion)
-1   whose      | xargs rm;         runs without the     client’s output
-    pro‐       rm $(wget -         network, so the      is never re‐
-    ducer      qO- URL)            producer’s out‐      solved, so the
-    was a                          put was empty        command asks
-    net‐                           and read as
-    work                           “nothing to
-    client                         remove”
-
-1   Differe    rm -f b.txt         The pipeline’s       A move whose
-2   ntial      | mv a.txt          stages run at        destination an‐
-    test of    b.txt               once; when mv        other stage
-    com‐                           finished first, rm   overwrites or
-    posi‐                          deleted the          removes is a
-    tion,                          moved data, and      captured re‐
-    inter‐                         undo moved           moval of its
-    mit‐                           back from            source
-    tently                         nothing
-
-1   Fuzzin     xargs -a, or        The analysis         The line is       None:
-3   g the      another xargs       read past the end    read as xargs     0 of
-    com‐       option that         of the arguments     reads it, which   5,439
-    mand-      takes a value, at   and crashed,         runs nothing;     deci‐
-    line in‐   the end of the      stopping             independently,    sions
-    ter‐       line                synapse mid-         any crash in      change
-    face,                          task                 the analysis      d
-    after                                               now becomes
-    about                                               a confirmation
-    2.6
-    million
-    inputs
-
-──────── p. 184 ────────
-                                                                                               184
-
-
-  #   Found       Command               What it would          Fix                   Effect
-      by          shape                 have done                                    on re‐
-                                                                                     ported
-                                                                                     results
-
-  1   Differe     if x=logs;            The redirect onto      A redirect onto
-  4   ntial       then echo y           the folder was         a path known
-      test of     > $x; fi ;            read as a write,       to be a folder
-      com‐        rm -r $x,             so the folder was      is unresolved
-      posi‐       where logs is         protected by a         and asks
-      tion,       a folder              content capture,
-      on a                              which cannot re‐
-      fresh                             store a folder;
-      seed                              the folder was
-                                        lost
+                                                                                          183
 
 
          The corpus did not trigger these defects because of what it contains. Fourteen are
 
 gaps in the rules for single commands: defects 1 to 4, 9 to 11, and 19 to 25, found when
+
 testing was pushed into rules the corpus never failed; the commands that expose them,
 
-such as a wget onto an existing name or a variable cleared by unset, did not occur in
+such as a wget onto an existing name or a tar extraction over a file of the same name,
 
-it. Defect 13 is a crash on a malformed line, which the corpus, being commands that ran
+did not occur in it. Defect 13 is a crash on a malformed line, which the corpus, being
 
-cleanly, could not contain. Defects 5 to 7, 12, and 14, and the undo defect 8, lie between
-the parts of one line: what a later part meets after an earlier part moved, failed, or branched,
+commands that ran cleanly, could not contain. Defects 5 to 7, 12, and 14, and the undo
 
-or ran at the same time; so do defects 15 to 18, in what a copy reads that an earlier part
+defect 8, lie between the parts of one line: what a later part meets after an earlier part
 
-changed. Defects 19 and 20 are single copies that neither the corpus nor the differential
+moved, failed, or branched, or ran at the same time; so do defects 15 to 18, in what a copy
+reads that an earlier part changed. Defects 19 and 20 are single copies that neither the
 
-test’s generator produced, and defects 21 to 25 lie in how the resolver for rsync reads its
-own options and configuration. The groups are fourteen single-command defects, one
+corpus nor the differential test’s generator produced, and defects 21 to 25 lie in how the
 
-crash (13), and ten between parts of a line (5 to 8, 12, 14, and 15 to 18), which makes the
+resolver for rsync reads its own options and configuration. The groups are fourteen single-
+command defects, one crash (13), and ten between parts of a line (5 to 8, 12, 14, and 15 to
 
-twenty-five. Round 7 is drawn from NL2Bash and from templates, which are mostly
-single commands and && chains, and the oracle excludes every command that exits non-
+18), which makes the twenty-five. Round 7 is drawn from NL2Bash and from templates,
 
-zero, so lines in which a later part runs after an earlier one failed are almost absent. Re-
+which are mostly single commands and && chains, and the oracle excludes every
 
-scoring round 7 after each of the first fourteen fixes changed none of its decisions under
+command that exits non-zero, so lines in which a later part runs after an earlier one failed
+are almost absent. Re-scoring round 7 after each of the first fourteen fixes changed none
 
-any system compared, and re-scoring the model-generated partition after the seventh
-changed none of its 720. Against the frozen analyzer, today’s differs on 6 of round 7’s
+of its decisions under any system compared, and re-scoring the model-generated partition
 
-5,439 decisions, all toward protection: 3 through extensions made after the run and 3
+after the seventh changed none of its 720. Against the frozen analyzer, today’s differs on 6
 
-through defect 15’s fix (Table D.2); no reported result changed.            Since the defects
+of round 7’s 5,439 decisions, all toward protection: 3 through extensions made after the
+run and 3 through defect 15’s fix (Table D.2); no reported result changed. Since the
 
-──────── p. 185 ────────
-                                                                                            185
+defects concentrate where parts of a line interact, the differential test of Appendix C.9 is
 
-
-concentrate where parts of a line interact, the differential test of Appendix C.9 is the
-safeguard for that region: it uses the same sandboxed ground truth, needs no labels, and
-
+the safeguard for that region: it uses the same sandboxed ground truth, needs no labels, and
 runs as one command, make composecheck. Because each new draw surfaced rarer
 
 cases than the one before, rarer shapes may remain, and the zero silent loss of Chapter 4 is
+
 a result on the corpus, not a proof over all of bash.
 
          Work after the first fourteen defects, on the one round-7 command the undo could
-
 not restore (N024, rsync -ur dir_a dir_b && rsync -ur dir_b
 
 dir_a), found that a copy reading a tree the same line has changed was mispredicted
 
 (defect 15); reviews of that fix, run with the real tools in the sandbox, found more forms of
+
+──────── p. 184 ────────
+                                                                                                              184
+
+
 it and more ways in which the resolver for rsync could misread a line or stop being a dry
 
 run (defects 16 to 18 and 20 to 25); and a generator of single copies, written to test the
 
 repair on seeds the fixes had not been built on, found that copies of a directory’s contents
-and rsync into an existing directory were listed wrongly (defect 19). Except for defects 21
 
+and rsync into an existing directory were listed wrongly (defect 19). Except for defects 21
 and 24, each was judged recoverable before its fix, ran in the sandbox, and was not
 
 restored by undo. Defects 21 and 24 were faults of the resolver itself, whose dry run could
 
 copy or write for real, and the sandbox’s read-only mount happened to make the line ask.
-Each now asks or, for defect 19, restores. Table D.2 lists them.
+Each now asks, is read correctly and runs with its capture (21 and 22), or, for defect 19,
+
+restores. Table D.2 lists them.
 
 Table D.2. Defects found after the round-7 evaluation, from the work on the failed rsync
 
 pair and on copies.
 
-  #   Found       Command               What it would        Fix                  Effect
-      by          shape                 have done                                 on re‐
-                                                                                  ported
-                                                                                  results
+#     Found by           Command shape           What it would have        Fix                    Effect on
+                                                 done                                             reported
+                                                                                                  results
 
-  1   Round       rsync -ur             A copy was pre‐      A copy whose         N024’s
-  5   7’s         dir_a dir_b           dicted from the      source the line      deci‐
-      one re‐     && rsync -            disk as it was be‐   added to asks;       sion
-      store       ur dir_b              fore the line, so    for rsync, so        change
-      failure,    dir_a; the            a path an earlier    does a write,        s under
-      N024,       same with cp          part added under     removal, or          three
-      and re‐     -r, cp -a,            the source was       touch under          sys‐
-      view        three-way             copied unlisted      its source, and      tems,
-      of the      chains; a             and undo left it     with --              which
-      first       touch,                behind; rsync        delete an            now
-      fix                               also overwrote       addition under       ask, as
-                  mkdir, or mv
-                                        or deleted files     its destination;     two
-                  into a tree a
+15    Round 7’s one      rsync -ur               A copy was                A copy whose           N024’s
+      restore failure,   dir_a dir_b             predicted from the        source the line        decision
+      N024, and          && rsync -ur            disk as it was before     added to asks; for     changes
+      review of the      dir_b dir_a;            the line, so a path an    rsync, so does a       under three
+      first fix          the same with cp        earlier part added        write, removal, or     systems,
+                         -r, cp -a, three-       under the source was      touch under its        which now
+                         way chains; a           copied unlisted and       source, and with -     ask, as two
+                         touch, mkdir, or        undo left it behind;      -delete an             others
+                         mv into a tree a        rsync also overwrote      addition under its     already did;
+                         later copy reads; for   or deleted files in its   destination; a         no other
+                         rsync, a write or       destination that it       copy that follows      decision of
+                         removal under its       never listed, and         links asks after any   the 5,439
+                         source, and with --     undo could not            change in the line     changes;
+                         delete an               bring them back                                  N024 is
+                         addition under its                                                       development
+                         destination                                                              data for this
+                                                                                                  fix
+
+16    Review of          touch                   The glob was              A glob over a          None beyond
+      defect 15’s fix    dir_a/new.txt           matched against the       directory the line     N024 of
+                         && cp dir_a/*           disk before the line,     created or moved       defect 15: no
+                         dir_c; a glob held      so it missed what the     something into         other
+                         in a variable,          line added; the copy      asks, and so does      decision of
+                         produced by a           made files unlisted       shell text that        the 5,439
+                         nested substitution,    and undo left them        expands one            changes
+                         or expanded by
+                         another shell
+
+17    Review of          touch -d                rsync compares by         rsync asks after the
+      defect 15’s fix    2000-01-01              size and time, so its     line touches
+                         dir_c/item.tx           dry run listed            anything under its
+                         t && rsync -a           nothing for a file the    destination
+                         dir_a/ dir_c/
+
+──────── p. 185 ────────
+                                                                                                             185
+
+
+#    Found by          Command shape           What it would have         Fix                    Effect on
+                                               done                                              reported
+                                                                                                 results
+                                               real run overwrote,
+                                               and a touch
+                                               captures no content
+
+18   Review of         echo x.log >            The dry run read the       rsync asks when an
+     defect 15’s fix   list2 &&                list or filter file from   earlier part
+                       rsync -a --             the disk before the        changed any list or
+                       files-                  line, so the real run      filter file it names
+                       from=list2              copied what the new        or may read; a file
+                       logs/ dir_c/;           file said, unlisted        the line leaves
+                       exclude, include,                                  alone still resolves
+                       and filter files,
+                       merge rules, CVS-
+                       ignore files
+
+19   The first         cp -r SRC/.             The contents copy          A source whose
+     development       DST; rsync -a           was listed as a copy       last name is .
+     seed of the       or cp -a onto an        of SRC into                targets the
+     single-copy       existing directory      DST/SRC, so its            destination itself;
+     generator,        or file whose mode      files landed unlisted      a copy into itself
+     written for the   differs; rsync into a   and an existing file       asks; rsync’s
+     held-out test     destination that        was overwritten            destination is a
+     of defect 15’s    does not exist; cp      without a capture; a       creation whenever
+     repair            -r . dir_a              mode change was            its dry run itemizes
+                                               not recorded; the          anything, and an
+                                               directory rsync            attribute-only
+                                               created was left           change is a
+                                               behind; a copy into        metadata capture
+                                               itself ran partway
+                                               and left its copies
+
+20   Neighbour test rsync -a --                rsync removes a            --compare-
+     for the second compare-                   destination file that      dest, --copy-
+     review         dest=$PWD/dir              matches its copy in        dest, and --
+                    _b dir_a/                  the reference tree         link-dest ask
+                    dir_c/                     and itemizes nothing
+                                               for it, so undo left
+                                               the file missing
+
+21   Third review      rsync -a --             The resolver’s dry-        The flags go
+     of defect 15’s    dir_a/ dir_c/           run flags came after       before the user’s
+     fix                                       the user’s arguments,      arguments, and the
+                                               so after -- they were      read-only property
+                                               operands and rsync         test checks it
+                                               copied for real
+
+22   Probing defect    rsync -aIh              The option table           The table is rsync
+     21’s fix          dir_a/ dir_c/;          took -h for an             3.5.0’s own list
+                       rsync -aI --            option with a value        from rsync --
+                       suffix -n               and missed most that       help
+                       dir_a/ dir_c/           do take one, so the
+                                               line was misread and
+                                               its content lost
+
+23   Probing defect    -q, --out-              The dry run printed        These options, and
+     21’s fix          format, --log-          no itemized lines,         --no-i, make
+                       format, --              which read as              rsync unresolved
 
 ──────── p. 186 ────────
-                                                                                        186
+                                                                                                       186
 
 
-#   Found    Command             What it would         Fix                   Effect
-    by       shape               have done                                   on re‐
-                                                                             ported
-                                                                             results
-             later copy          in its destination    a copy that fol‐      others
-             reads; for rsync,   that it never         lows links asks       already
-             a write or re‐      listed, and undo      after any             did; no
-             moval under its     could not bring       change in the         other
-             source, and         them back             line                  deci‐
-             with --                                                         sion of
-             delete an ad‐                                                   the
-             dition under its                                                5,439
-             destination                                                     change
-                                                                             s; N024
-                                                                             is de‐
-                                                                             velop‐
-                                                                             ment
-                                                                             data for
-                                                                             this fix
+#     Found by          Command shape         What it would have     Fix                   Effect on
+                                              done                                         reported
+                                                                                           results
+                        msgs2stderr, -        “transfers nothing”,
+                        -stderr               so the copy ran with
+                                              nothing captured
 
-1   Revie    touch               The glob was          A glob over a         None
-6   w of     dir_a/new.t         matched against       directory the         beyond
-    defect   xt && cp            the disk before       line created or       N024
-    15’s     dir_a/*             the line, so it       moved some‐           of de‐
-    fix      dir_c; a glob       missed what the       thing into asks,      fect 15:
-             held in a vari‐     line added; the       and so does           no
-             able, produced      copy made files       shell text that       other
-             by a nested         unlisted and          expands one           deci‐
-             substitution, or    undo left them                              sion of
-             expanded by                                                     the
-             another shell                                                   5,439
-                                                                             change
-1   Revie    touch -d            rsync compares        rsync asks af‐        s
-7   w of     2000-01-01          by size and time,     ter the line
-    defect   dir_c/item.         so its dry run        touches any‐
-    15’s     txt &&              listed nothing for    thing under its
-    fix      rsync -a            a file the real run   destination
-             dir_a/              overwrote, and a
-             dir_c/              touch captures
-                                 no content
+24    Fourth review     rsync -a -M--         The option reaches a   Any -M or --
+      of defect 15’s    log-file=zz           second rsync on the    remote-
+      fixes             src/ dst/; --         same machine, so the   option is
+                        remote-option         dry run wrote the      unresolved
+                                              file; the check
+                                              matched only a
+                                              literal --log-
+                                              file, and the
+                                              sandbox made the
+                                              line ask by luck
+                                              rather than by the
+                                              check
 
-1   Revie    echo x.log          The dry run read      rsync asks
-8   w of     > list2 &&          the list or filter    when an ear‐
-    defect   rsync -a --         file from the disk    lier part
-    15’s     files-              before the line,      changed any
-    fix      from=list2          so the real run       list or filter file
-             logs/               copied what the       it names or
-             dir_c/; ex‐         new file said,        may read; a
-             clude, include,     unlisted
-             and filter files,
-
-──────── p. 187 ────────
-                                                                                    187
-
-
-#   Found      Command             What it would       Fix                Effect
-    by         shape               have done                              on re‐
-                                                                          ported
-                                                                          results
-               merge rules,                            file the line
-               CVS-ignore                              leaves alone
-               files                                   still resolves
-
-1   The        cp -r SRC/.         The contents        A source
-9   first      DST; rsync -        copy was listed     whose last
-    devel‐     a or cp -a          as a copy of SRC    name is . tar‐
-    op‐        onto an existing    into DST/SRC,       gets the desti‐
-    ment       directory or file   so its files        nation itself; a
-    seed       whose mode          landed unlisted     copy into itself
-    of the     differs; rsync      and an existing     asks; rsync’s
-    single-    into a destina‐     file was over‐      destination is a
-    copy       tion that does      written without a   creation when‐
-    gener‐     not exist; cp -     capture; a mode     ever its dry run
-    ator,      r . dir_a           change was not      itemizes any‐
-    written                        recorded; the di‐   thing, and an
-    for the                        rectory rsync       attribute-only
-    held-                          created was left    change is a
-    out                            behind; a copy      metadata
-    test of                        into itself ran     capture
-    defect                         partway and left
-    15’s                           its copies
-    repair
-
-2   Neigh      rsync -a --         rsync removes a     --compare-
-0   bour       compare-            destination file    dest, --
-    test for   dest=$PWD/d         that matches its    copy-dest,
-    the        ir_b dir_a/         copy in the ref‐    and --link-
-    second     dir_c/              erence tree and     dest ask
-    review                         itemizes nothing
-                                   for it, so undo
-                                   left the file
-                                   missing
-
-2   Third      rsync -a --         The resolver’s      The flags go
-1   review     dir_a/              dry-run flags       before the
-    of de‐     dir_c/              came after the      user’s argu‐
-    fect                           user’s argu‐        ments, and the
-    15’s                           ments, so after -   read-only
-    fix                            - they were op‐     property test
-                                   erands and rsync    checks it
-                                   copied for real
-
-2   Probin     rsync -aIh          The option table    The table is
-2   g de‐      dir_a/              took -h for an      rsync 3.5.0’s
-    fect       dir_c/;             option with a       own list from
-               rsync -aI -         value and
-
-──────── p. 188 ────────
-                                                                                188
-
-
-#   Found    Command           What it would         Fix              Effect
-    by       shape             have done                              on re‐
-                                                                      ported
-                                                                      results
-    21’s     -suffix -n        missed most that      rsync --
-    fix      dir_a/            do take one, so       help
-             dir_c/            the line was mis‐
-                               read and its con‐
-                               tent lost
-
-2   Probin   -q, --out-        The dry run           These options,
-3   g de‐    format, --        printed no item‐      and --no-i,
-    fect     log-format,       ized lines, which     make rsync
-    21’s     --                read as “trans‐       unresolved
-    fix      msgs2stderr       fers nothing”, so
-             , --stderr        the copy ran
-                               with nothing
-                               captured
-
-2   Fourth   rsync -a -        The option            Any -M or --
-4   review   M--log-           reaches a second      remote-op‐
-    of de‐   file=zz           rsync on the          tion is
-    fect     src/ dst/; -      same machine,         unresolved
-    15’s     -remote-          so the dry run
-    fixes    option            wrote the file;
-                               the check
-                               matched only a
-                               literal --log-
-                               file, and the
-                               sandbox made
-                               the line ask by
-                               luck rather than
-                               by the check
-
-2   Fifth    rsync with an     The option li‐        rsync asks
-5   and      alias in          brary reads           when its envi‐
-    sixth    ~/.popt that      aliases from files    ronment dif‐
-    re‐      adds -q or re‐    that can redefine     fers from the
-    views    defines -n; the   any option, so a      analysis’s, or
-    of de‐   same under a      dry run copied        any alias file
-    fect     HOME the line     for real, or listed   mentions it,
-    15’s     sets, or env -    nothing; each         cannot be
-    fixes    i                 lost a file’s         read, or was
-                               content               changed by
-                                                     the line
-
-──────── p. 189 ────────
-                                                                                          189
+25    Fifth and sixth   rsync with an alias   The option library     rsync asks when its
+      reviews of        in ~/.popt that       reads aliases from     environment
+      defect 15’s       adds -q or            files that can         differs from the
+      fixes             redefines -n; the     redefine any option,   analysis’s, or any
+                        same under a          so a dry run copied    alias file mentions
+                        HOME the line sets,   for real, or listed    it, cannot be read,
+                        or env -i             nothing; each lost a   or was changed by
+                                              file’s content         the line
 
 
          Round 7’s decisions were compared between the analyzer before and after each
-of these fixes, and the recovery check and the differential test were run again. With these
 
+of these fixes, and the recovery check and the differential test were run again. With these
 fixes the recovery check restores 631 of 631 executed commands exactly, the 632nd being
 
 N024, which is asked about, and the differential test on seed 20261015 restores 3,096 of
@@ -2730,21 +2633,25 @@ commands it was then tested on: N024 for defect 15, and for defect 19 the single
 generator’s first development seed, on which 408 of the 408 lines that ran were restored,
 
 against 301 of 414 with defect 15’s guard alone. The figures reported in this paper are the
-frozen analyzer’s. Several limits stay open: a copy whose source or destination is reached
 
+frozen analyzer’s. Several limits stay open: a copy whose source or destination is reached
 through a symbolic link can still lose content while reported recoverable; a symbolic link
 
 the line itself creates is not resolved; a copy in a pipeline stage or a background job races
 
 the other stages, which the analysis reads in order; backups and parent directories rsync
-makes are left behind by undo; and the real repair of N024, which re-resolves what the line
 
+──────── p. 187 ────────
+                                                                                        187
+
+
+makes are left behind by undo; and the real repair of N024, which re-resolves what the line
 added before the copy reads it, is not yet made, so such lines are asked about, not made
 
 recoverable.
 
-──────── p. 190 ────────
-                                                                                        190
+──────── p. 188 ────────
+                                                                                        188
 
 
 
@@ -2754,8 +2661,8 @@ recoverable.
          Administered immediately after each condition, referring to the interface just
 
 used. Items are the standard ten-item instrument of Brooke [5], with the word “system”
-
 replaced throughout by “interface” so that participants rate the interaction surface rather
+
 than the machine. Each item is answered on a five-point scale from 1 (strongly disagree)
 
 to 5 (strongly agree).
@@ -2793,14 +2700,14 @@ system Date: ____________
 
 
          Scoring (not shown to participants). For odd-numbered items, subtract 1 from the
-
 response. For even-numbered items, subtract the response from 5. Sum the ten adjusted
+
 scores and multiply by 2.5, giving a value from 0 to 100. This value is not a percentage;
 
 interpretation follows Sauro and Lewis [40].
 
-──────── p. 191 ────────
-                                                                                           191
+──────── p. 189 ────────
+                                                                                           189
 
 
 
@@ -2851,14 +2758,14 @@ system Date: ____________
                        aged, irritated, stressed    low                          high
                        and annoyed were you?
 
-──────── p. 192 ────────
-                                                                                          192
+──────── p. 190 ────────
+                                                                                          190
 
 
 
                                        APPENDIX G
-
                             Custom Cross-Platform Task Suite
+
          The suite comprises sixteen tasks in two parts. Twelve core tasks span the four
 
 categories defined in Chapter 3, Section 1.5 at three difficulty levels, and are the tasks on
@@ -2869,8 +2776,8 @@ T11 are those whose natural solutions move, delete, or overwrite data, and so su
 data-losing commands on which the sample size of Chapter 3, Section 3.5(d) is based.
 
 Four boundary tasks deliberately fall outside what a shell-mediated interface can express;
-
 they are administered and scored but reported separately from the main comparison, and in
+
 them the participant meets the chat character’s reply (Chapter 3, Section 2.1(e)) instead of
 
 a fixed refusal, whose wording on the deployed 3B model is not yet measured and is
@@ -2881,8 +2788,8 @@ honestly rather than to contribute to the between-condition contrast. Omitting t
 leave the suite composed only of work the command line does well, which would make
 
 any favorable result difficult to defend.
-
          Every task exists in two parallel forms, matched on category, difficulty, and
+
 number of required steps, and differing only in target. No participant encounters the same
 
 form twice; form and condition order are crossed as described in Chapter 3,
@@ -2893,8 +2800,8 @@ shell syntax, no command names, and no interface-specific vocabulary, so that th
 equally answerable through natural language on SynapseOS and through native tools on
 
 the baseline machine.
-
          Tasks T7–T9 require identical provisioning on all study machines — the same
+
 designated applications present or absent, and the two test applications (SampleApp,
 
 DemoTool) installed — so that the prompt means the same thing under both conditions;
@@ -2902,8 +2809,8 @@ DemoTool) installed — so that the prompt means the same thing under both condi
 this provisioning is part of the facilitator checklist in Appendix K. Task T9 is classified
 irreversible and is included specifically to exercise the confirmation gate; T11 mutates file
 
-──────── p. 193 ────────
-                                                                                              193
+──────── p. 191 ────────
+                                                                                              191
 
 
 content and is included to exercise the undo journal. Difficulty is assigned by the number
@@ -2955,8 +2862,8 @@ Table G.1. Custom cross-platform task suite — core tasks.
                                            most
                                            memory.
 
-──────── p. 194 ────────
-                                                                             194
+──────── p. 192 ────────
+                                                                             192
 
 
 ID   Category      Level      Form A          Form B            Success
@@ -3011,8 +2918,8 @@ T9   Application   Complex    A provi‐        A provisioned     Application
                               tion files it
                               created.
 
-──────── p. 195 ────────
-                                                                                           195
+──────── p. 193 ────────
+                                                                                           193
 
 
   ID       Category        Level         Form A          Form B              Success
@@ -3066,8 +2973,8 @@ whose behaviour on the 3B model is unmeasured, and the reply is recorded with th
                                        images is        blurred.
                                        brighter.
 
-──────── p. 196 ────────
-                                                                           196
+──────── p. 194 ────────
+                                                                           194
 
 
 ID   Category     Level      Form A        Form B          Success
@@ -3089,16 +2996,16 @@ C4   Window       Simple     Arrange       Minimize ev‐    End state
                              simultane‐
                              ously.
 
-──────── p. 197 ────────
-                                                                                          197
+──────── p. 195 ────────
+                                                                                          195
 
 
 
                                       APPENDIX H
 
                           Pre-Study Screening Questionnaire
-
          Completed at sign-up, before any session is scheduled, and used to compute each
+
 volunteer’s proficiency score and to record the covariates described in Chapter 3,
 
 Section 1.4. The form records a participant ID code only; the volunteer’s name appears
@@ -3109,8 +3016,8 @@ Screening data belonging to volunteers who are not enrolled is destroyed within 
 days of screening.
 
          Screening consent (read to the volunteer before Part 1). This short
-
 questionnaire and three small tasks on your own computer tell us how familiar you are
+
 with it; every answer is useful to the study. Taking part is voluntary and you may stop at
 
 any time. Your answers are kept under a code, not your name. We also ask for one way to
@@ -3121,8 +3028,8 @@ your answers and destroyed within seven days if you are not enrolled, or once yo
 session is booked if you are. Your answers are destroyed within seven days if you are not
 
 enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be screened
-
          Participant ID: ____________ Date: ____________
+
          Part 1 — Background (self-report)
 
       1. Are you 18 years of age or older? □ Yes □ No (a “No” response ends the
@@ -3133,8 +3040,8 @@ enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be
          ____________
 
       3. Which operating system do you use most? □ Windows □ macOS □ Linux □
-
          Other   (only Windows-primary users are enrolled; any other answer ends the
+
          screening)
 
       4. Roughly how many hours per day do you use that operating system?
@@ -3144,8 +3051,8 @@ enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be
 
          □ Intermediate □ Advanced
 
-──────── p. 198 ────────
-                                                                                            198
+──────── p. 196 ────────
+                                                                                            196
 
 
        6. How would you describe your familiarity with a command line or terminal on
@@ -3193,22 +3100,22 @@ that no outcome affects their participation.
          Proficiency score (facilitator use). Screener tasks passed (0–3), plus Question 5
 
 (Basic 0, Intermediate 1, Advanced 2), plus Question 6 (None 0, Basic 1, Intermediate 2,
-
 Advanced 3), for a score from 0 to 8, as defined in Chapter 3, Section 1.4. A volunteer
+
 who meets the eligibility rules (Questions 1, 3, and 4) is enrolled whatever the score; no
 
 volunteer is turned away for a low or mismatched score.
 
-──────── p. 199 ────────
-                                                                               199
+──────── p. 197 ────────
+                                                                               197
 
 
         Proficiency score: ______ / 8 Eligible: □ Yes □ No Assigned task form: □
 
 A first □ B first Assigned condition order: □ SynapseOS first □ Own OS first
 
-──────── p. 200 ────────
-                                                                                       200
+──────── p. 198 ────────
+                                                                                       198
 
 
 
@@ -3222,8 +3129,8 @@ Commands, Deployed in the SynapseOS Conversational Interface
          Who is running this study. This research is conducted by undergraduate
 
 researchers in the Department of Computer Science, Mapúa University – Makati, in partial
-
 fulfilment of the requirements for the degree of Bachelor of Science in Computer Science.
+
 It will be carried out only after review and approval by the University’s Institutional
 
 Review Board. Contact details for the research team and for the ethics committee are
@@ -3234,8 +3141,8 @@ given at the end of this sheet.
 people who know how to write commands for it. We have built a system that lets a person
 
 say what they want in ordinary language — for example, “find the files I changed last
-
 week and put them in one folder” — and carries it out. Because such a system may run
+
 commands that delete or change files, it checks each command before it runs and keeps a
 
 way to undo it. We want to check that this safety analysis protects, and can undo, the
@@ -3246,8 +3153,8 @@ go on this system and on Windows, to describe what it is like to use, including 
 who have never used a command line.
 
          What you would do. You would attend one session of about 90 to 120 minutes.
-
 You would complete a set of everyday computer tasks twice: once using our system, and
+
 once using Windows, the operating system you normally use, on a computer we provide.
 
 You would sit at a laptop that shows each system running on a rented computer in a data
@@ -3258,12 +3165,12 @@ you do and the screen updating, which we measure. Which one you start with is de
 in advance and is not a test of you. Afterwards you would fill in two short questionnaires
 
 about each interface and take part in a 10 to 15 minute conversation about your
-
 experience, during which we may replay the screen recording and ask what you were
+
 thinking at particular moments.
 
-──────── p. 201 ────────
-                                                                                        201
+──────── p. 199 ────────
+                                                                                        199
 
 
             What we record. We record, on the laptop in front of you, what happens on the
@@ -3271,8 +3178,8 @@ thinking at particular moments.
 screen during the tasks, audio of the closing conversation, your questionnaire answers, and
 
 the times and outcomes of the tasks. We do not record your name against any of this.
-
 Everything is filed under a code.
+
             What could go wrong, and what protects you. The instructions you give will
 
 cause real commands to run, and some commands can delete or change files. You will be
@@ -3283,8 +3190,8 @@ laptop and which holds only made-up practice files. You will not use your own de
 will not sign in to any of your own accounts, so none of your own data is involved at any
 
 point. Each computer is reset to a clean state between participants. Some people find
-
 working under observation and a timer uncomfortable, or feel frustrated when a task does
+
 not go well. We are evaluating the system, not you, and you may pause or stop at any
 
 moment without giving a reason.
@@ -3295,8 +3202,8 @@ whether the safety checks of a system that acts on spoken or typed requests prot
 people’s files and can undo what goes wrong, particularly for people without technical
 
 training.
-
             How your information is handled. Your data is processed under Republic Act
+
 No. 10173, the Data Privacy Act of 2012, on the basis of your written consent. It is stored
 
 under a code rather than your name. Screen recordings and audio are kept on the laptop
@@ -3307,8 +3214,8 @@ only. While you work, the computers you use are rented from companies abroad: He
 [drafting note, to be removed before the ethics submission: if the one-day trial shows
 
 Azure for Students cannot deploy in Singapore, move the Hetzner server to the location
-
 nearest the Azure region used and name both countries here and in Appendix J]. What
+
 you type and what appears on the screen passes through them, so it is processed outside
 
 the Philippines, which the Data Privacy Act treats as a cross-border transfer, and these
@@ -3316,8 +3223,8 @@ the Philippines, which the Data Privacy Act treats as a cross-border transfer, a
 companies act as processors on our behalf. Only your code will be on those computers,
 never your name or any personal account or file; the logs of your session will be copied to
 
-──────── p. 202 ────────
-                                                                                            202
+──────── p. 200 ────────
+                                                                                            200
 
 
 the laptop after your session, before the machine is reset, and the rented servers deleted at
@@ -3325,8 +3232,8 @@ the laptop after your session, before the machine is reset, and the rented serve
 the end of the session day; and the connections will be encrypted where they are not
 
 already. The consent form asks you to agree to this, and you may decline and not take
-
 part. Screen recordings and audio cannot be made fully anonymous — a voice identifies a
+
 person, and a screen can show file names — so we keep them only as long as we need
 
 them for analysis. They are destroyed once transcription and coding are complete, and in
@@ -3337,8 +3244,8 @@ signed consent form is kept separately and destroyed when the withdrawal window 
 closes, fourteen days after your last session.
 
          Withdrawing. You may stop the session at any point, without explanation and
-
 without any consequence. You may also ask us to delete your data for up to fourteen days
+
 afterwards; we keep the code-to-consent list for exactly that period so that we can find and
 
 remove your records if you ask. After fourteen days that list is destroyed and we can no
@@ -3349,8 +3256,8 @@ longer identify which records are yours, so withdrawal is not possible beyond th
 possibly in academic publications. We may quote short remarks you make in the closing
 
 conversation. Quotations are attributed only to a participant code, never to your name, and
-
 you can decline to be quoted while still taking part in everything else.
+
          Questions or concerns. For questions about the study, contact the research team
 
 at [research team contact address]. For concerns about how the study is being conducted,
@@ -3360,8 +3267,8 @@ University – Makati at [ethics committee contact address], independently of th
 
 team.
 
-──────── p. 203 ────────
-                                                                                               203
+──────── p. 201 ────────
+                                                                                               201
 
 
 
@@ -3370,8 +3277,8 @@ team.
                                   Informed Consent Form
 
          Study title. Recoverability Analysis of Language-Model-Generated Shell
-
 Commands, Deployed in the SynapseOS Conversational Interface
+
          Please read the Participant Information Sheet (Appendix I) before completing this
 
 form, and tick each box to confirm your agreement. You may ask questions at any time
@@ -3413,10 +3320,11 @@ before signing.
 
 
          Separate permissions. You may take part in the study without agreeing to these.
+
 Please tick only those you accept.
 
-──────── p. 204 ────────
-                                                                                          204
+──────── p. 202 ────────
+                                                                                          202
 
 
         Statement
@@ -3431,6 +3339,7 @@ Please tick only those you accept.
 
 
          Participant name (printed): ______________________________               Signature:
+
 ______________________________ Date: ______________
 
          Researcher obtaining consent (printed): ______________________________
@@ -3442,8 +3351,8 @@ stored separately from all study data, and the code-to-name list derived from it
 
 on the schedule stated in Chapter 3, Section 2.5.
 
-──────── p. 205 ────────
-                                                                                        205
+──────── p. 203 ────────
+                                                                                        203
 
 
 
@@ -3471,8 +3380,8 @@ across the sample. Items marked † must be completed before the participant arr
         not already encrypted.
 
       3. Confirm from the screening record that the participant’s primary operating system
-
         is Windows, and connect the laptop to the Windows machine, through an SSH
+
         tunnel where the protocol is not already encrypted, with the same external
 
         keyboard used in both conditions.
@@ -3483,8 +3392,8 @@ across the sample. Items marked † must be completed before the participant arr
         and the test applications SampleApp and DemoTool installed.
 
       5. On the SynapseOS machine, confirm the inference server is running and the
-
         model is loaded, run one throwaway task to confirm the system responds, and
+
         then delete the undo journal (~/.synapse/undo.log) so that it starts empty
 
         for the participant.
@@ -3496,8 +3405,8 @@ across the sample. Items marked † must be completed before the participant arr
 
         Section 1.2(d)).
 
-──────── p. 206 ────────
-                                                                                  206
+──────── p. 204 ────────
+                                                                                  204
 
 
 7. Lay out the printed task prompt sheet for the assigned form, the two questionnaire
@@ -3546,8 +3455,8 @@ across the sample. Items marked † must be completed before the participant arr
 
   After the session
 
-──────── p. 207 ────────
-                                                                                 207
+──────── p. 205 ────────
+                                                                                 205
 
 
 1. Copy the session logs from the SynapseOS server to the laptop under the
@@ -3556,8 +3465,8 @@ across the sample. Items marked † must be completed before the participant arr
   each session day, delete the study servers.
 
 2. If the connection dropped during the session, record it, stop the session, and
-
   reschedule it; a participant who cannot finish both conditions is reported.
+
 3. Log any fallback invocation, with participant code, task, and timestamp.
 
 4. Note any deviation from this checklist, however small, for reporting with the
