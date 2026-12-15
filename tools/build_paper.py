@@ -12,6 +12,7 @@ from a modified temporary file) is built as given and never touches the parts.
 
 Usage: SYNAPSE_CHROMIUM=/usr/bin/chromium tools/venv/bin/python tools/build_paper.py [paper.html] [paper.pdf]
 """
+import hashlib
 import subprocess
 import sys
 import tempfile
@@ -24,13 +25,43 @@ from stamp_pages import stamp  # noqa: E402
 
 CONSOLIDATED = TOOLS.parent / "thesis 2/consolidated/SynapseOS_Paper.html"
 PARTS = sorted((CONSOLIDATED.parent / "src").glob("[0-9][0-9]-*.html"))
+STAMP = CONSOLIDATED.parent / ".generated.sha256"  # git-ignored: hash of what the last build wrote
 html = Path(sys.argv[1] if len(sys.argv) > 1 else CONSOLIDATED).resolve()
 from_parts = html == CONSOLIDATED.resolve()
 if from_parts:
     if not PARTS:
         raise SystemExit(f"no source parts in {CONSOLIDATED.parent / 'src'}")
     FRONT, REST = PARTS[0], "".join(p.read_text(encoding="utf-8") for p in PARTS[1:])
-    html.write_text(FRONT.read_text(encoding="utf-8") + REST, encoding="utf-8")
+    joined = FRONT.read_text(encoding="utf-8") + REST
+    # The generated file is overwritten below. Refuse if it was edited directly, so an edit there is
+    # never silently lost. It is safe to overwrite when it is what the last build wrote (STAMP holds
+    # its hash, refreshed after every TOC pass, so a build that stopped part-way is covered) or what
+    # is committed (the parts were edited since).
+    if html.exists():
+        current = html.read_text(encoding="utf-8")
+        digest = hashlib.sha256(html.read_bytes()).hexdigest()
+        committed = subprocess.run(
+            ["git", "-C", str(TOOLS.parent), "show", "HEAD:" + str(CONSOLIDATED.relative_to(TOOLS.parent))],
+            capture_output=True, text=True,
+        )
+        safe = (
+            (STAMP.exists() and STAMP.read_text().strip() == digest)
+            or (committed.returncode == 0 and current == committed.stdout)
+        )
+        if not safe:
+            raise SystemExit(
+                f"{html} was edited directly; edit the parts in {CONSOLIDATED.parent / 'src'} instead"
+                " (move the edit there, or restore the file with git restore, then rebuild)"
+            )
+    html.write_text(joined, encoding="utf-8")
+
+
+def restamp():
+    STAMP.write_text(hashlib.sha256(html.read_bytes()).hexdigest() + "\n")
+
+
+if from_parts:
+    restamp()
 pdf = Path(sys.argv[2] if len(sys.argv) > 2 else html.with_suffix(".pdf")).resolve()
 
 with tempfile.TemporaryDirectory() as td:
@@ -38,6 +69,8 @@ with tempfile.TemporaryDirectory() as td:
     for attempt in range(1, 6):
         export_pdf.export(html, raw)
         out = subprocess.run([sys.executable, str(TOOLS / "fix_toc.py"), str(html), str(raw)], capture_output=True, text=True, check=True).stdout
+        if from_parts:
+            restamp()
         print(f"pass {attempt}: {out.strip().splitlines()[-1]}")
         if out.strip().splitlines()[-1] == "0 page numbers changed":
             break
