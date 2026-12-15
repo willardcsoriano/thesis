@@ -30,7 +30,7 @@ The ambition of this project is to win that bet as a product: **a distribution p
 
 Everything above collapses to one testable claim, and it is about the algorithm, not the interface (D57):
 
-> A recoverability analysis of language-model-generated shell commands protects a person from silent loss and restores more of what a command destroys than a pattern list does, and it does so on the commands real users actually cause, without asking needlessly.
+> A recoverability analysis of language-model-generated shell commands protects a person from silent loss and restores more of what a command destroys than a pattern list does, and it does so on the commands real users actually cause, at a cost in questions that is measured and reported: on the corpus it asks about 9% to 12% of harmless commands, which is no less often than the pattern list asks.
 
 This is falsifiable on two grounds. First, on a labelled corpus, the analysis is measured against a pattern list and the other baselines (`algorithms.md`, `experiments.md`). Second, in use: the user study replays and scores the commands Windows-primary participants cause, and its primary outcome is the analysis's behaviour on them: silent loss, verified restoration, and needless confirmation (D57). If the analysis lets data loss through unnoticed or interrupts people for nothing, the hypothesis is wrong and the thesis says so. That is what makes it research rather than advocacy.
 
