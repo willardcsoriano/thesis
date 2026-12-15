@@ -9,7 +9,8 @@ import (
 
 // Each case runs a real command under gitsentinel from a working folder that
 // is not the sentinel, the way a test's throwaway repository sits in a
-// t.TempDir while git's variables point elsewhere.
+// t.TempDir while git's variables point elsewhere. Each write names the path
+// it changed in the main repository, the one a stray write damages most.
 func TestTheSentinelCatchesAWriteThroughAnInheritedGitDir(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed")
@@ -21,16 +22,18 @@ func TestTheSentinelCatchesAWriteThroughAnInheritedGitDir(t *testing.T) {
 		code         int
 		names        string // in the report of what changed
 	}{
-		{"a commit", git + "commit -q --allow-empty -m first", 1, "refs/heads/main"},
-		{"a config write", git + "config core.bare true", 1, "changed .git/config"},
-		{"an index write", git + "rm -q --cached tracked.txt", 1, "changed .git/index"},
-		{"a reset", git + "reset -q --hard HEAD && rm -f \"$GIT_WORK_TREE/tracked.txt\"", 1, "removed tracked.txt"},
-		{"a tag deletion", git + "tag -d t >/dev/null", 1, "refs/tags/t"},
+		{"a commit", git + "commit -q --allow-empty -m first", 1, "changed main/.git/refs/heads/wt"},
+		{"a bare git init (the incident)", git + "init -q repo", 1, "changed main/.git/config"},
+		{"a config write", git + "config core.bare true", 1, "changed main/.git/config"},
+		{"an index write", git + "rm -q --cached tracked.txt", 1, "changed main/.git/worktrees/wt/index"},
+		{"a branch deletion", git + "branch -q -D other", 1, "removed main/.git/refs/heads/other"},
+		{"a tag deletion", git + "tag -d t >/dev/null", 1, "removed main/.git/refs/tags/t"},
 		{"a read", git + "log --oneline >/dev/null", 0, ""},
-		{"a fixture repository of its own", "env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE " + git + "init -q . && " +
-			"env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE " + git + "commit -q --allow-empty -m init", 0, ""},
+		{"a fixture repository of its own", "env -u GIT_DIR -u GIT_INDEX_FILE " + git + "init -q . && " +
+			"env -u GIT_DIR -u GIT_INDEX_FILE " + git + "commit -q --allow-empty -m init", 0, ""},
 		{"the command's own failure", "exit 3", 3, ""},
-		{"variables that name the sentinel", `test -f "$GIT_INDEX_FILE" && test -f "$GIT_WORK_TREE/tracked.txt" && test "$(git rev-parse --git-dir)" = "$GIT_DIR"`, 0, ""},
+		{"variables in the shape a linked worktree's hook gets", `test -f "$GIT_INDEX_FILE" && test -z "${GIT_WORK_TREE+set}" && ` +
+			`case "$GIT_DIR" in */main/.git/worktrees/wt) ;; *) exit 9 ;; esac && test "$(git rev-parse --git-dir)" = "$GIT_DIR"`, 0, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var out, errOut bytes.Buffer
