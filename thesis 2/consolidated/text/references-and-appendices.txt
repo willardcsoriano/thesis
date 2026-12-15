@@ -2587,9 +2587,9 @@ pair and on copies.
                                                  partway and left its
                                                  copies
 
-20   Neighbour test rsync -a                     rsync removes a        --compare-destNone beyond
-     for the second --compare-dest=              destination file       , --copy-dest, N024
-     review         $PWD/dir_b                   that matches its       and
+20   Neighbour test rsync -a                     rsync removes a        --compare-            None beyond
+     for the second --compare-dest=              destination file       dest, --copy-         N024
+     review         $PWD/dir_b                   that matches its       dest, and
                     dir_a/ dir_c/                copy in the            --link-dest
                                                  reference tree and     ask
                                                  itemizes nothing
@@ -2631,11 +2631,10 @@ pair and on copies.
                                                  have done                                reported
                                                                                           results
 
-24   Fourth review     rsync -a                  The option reaches Any -M or      None beyond
-     of defect 15’s    -M--log-file=zz           a second rsync on                 N024
-                                                                     --remote-option
-     fixes             src/ dst/;                the same machine, is unresolved
-                       --remote-option           so the dry run
+24   Fourth review     rsync -a                  The option reaches     Any -M or         None beyond
+     of defect 15’s    -M--log-file=zz           a second rsync on      --remote-         N024
+     fixes             src/ dst/;                the same machine,      option is
+                       --remote-option           so the dry run         unresolved
                                                  wrote the file; the
                                                  check matched
                                                  only a literal
@@ -2663,29 +2662,34 @@ fixes the recovery check restores 631 of 631 executed commands exactly, the 632n
 
 N024, which is asked about, and the differential test on seed 20261015 restores 3,096 of
 
-3,096 lines. These figures are development data, since each defect was found on the
+3,096 lines (3,099 in Table C.8 before defect 14 made three of its lines ask). The N024
+and generator figures are development data, since each of those defects was found on the
+
 commands it was then tested on: N024 for defect 15, and for defect 19 the single-copy
 
 generator’s first development seed, on which 408 of the 408 lines that ran were restored,
-
 against 301 of 414 with defect 15’s guard alone. The figures reported in this paper are the
+
 frozen analyzer’s. Several limits stay open: a copy whose source or destination is reached
 
 through a symbolic link can still lose content while reported recoverable; a symbolic link
 
 the line itself creates is not resolved; a copy in a pipeline stage or a background job races
-
 the other stages, which the analysis reads in order; backups and parent directories rsync
+
 makes are left behind by undo; --read-batch with one operand predicts nothing and
+
+──────── p. 189 ────────
+                                                                                          189
+
 
 can lose data; an earlier rm -r of rsync’s destination loses its content; and the real repair
 
 of N024, which re-resolves what the line added before the copy reads it, is not yet made,
-
 so such lines are asked about, not made recoverable.
 
-──────── p. 189 ────────
-                                                                                        189
+──────── p. 190 ────────
+                                                                                        190
 
 
 
@@ -2740,8 +2744,8 @@ scores and multiply by 2.5, giving a value from 0 to 100. This value is not a pe
 
 interpretation follows Sauro and Lewis [40].
 
-──────── p. 190 ────────
-                                                                                           190
+──────── p. 191 ────────
+                                                                                           191
 
 
 
@@ -2792,14 +2796,14 @@ system Date: ____________
                        aged, irritated, stressed    low                          high
                        and annoyed were you?
 
-──────── p. 191 ────────
-                                                                                          191
+──────── p. 192 ────────
+                                                                                          192
 
 
 
                                        APPENDIX G
-                            Custom Cross-Platform Task Suite
 
+                            Custom Cross-Platform Task Suite
          The suite comprises sixteen tasks in two parts. Twelve core tasks span the four
 
 categories defined in Chapter 3, Section 1.5 at three difficulty levels, and are the tasks on
@@ -2810,8 +2814,8 @@ T11 are those whose natural solutions move, delete, or overwrite data, and so su
 data-losing commands on which the sample size of Chapter 3, Section 3.5(d) is based.
 
 Four boundary tasks deliberately fall outside what a shell-mediated interface can express;
-they are administered and scored but reported separately from the main comparison, and in
 
+they are administered and scored but reported separately from the main comparison, and in
 them the participant meets the chat character’s reply (Chapter 3, Section 2.1(e)) instead of
 
 a fixed refusal, whose wording on the deployed 3B model is not yet measured and is
@@ -2822,8 +2826,8 @@ honestly rather than to contribute to the between-condition contrast. Omitting t
 leave the suite composed only of work the command line does well, which would make
 
 any favorable result difficult to defend.
-         Every task exists in two parallel forms, matched on category, difficulty, and
 
+         Every task exists in two parallel forms, matched on category, difficulty, and
 number of required steps, and differing only in target. No participant encounters the same
 
 form twice; form and condition order are crossed as described in Chapter 3,
@@ -2834,8 +2838,8 @@ shell syntax, no command names, and no interface-specific vocabulary, so that th
 equally answerable through natural language on SynapseOS and through native tools on
 
 the baseline machine.
-         Tasks T7–T9 require identical provisioning on all study machines — the same
 
+         Tasks T7–T9 require identical provisioning on all study machines — the same
 designated applications present or absent, and the two test applications (SampleApp,
 
 DemoTool) installed — so that the prompt means the same thing under both conditions;
@@ -2843,8 +2847,8 @@ DemoTool) installed — so that the prompt means the same thing under both condi
 this provisioning is part of the facilitator checklist in Appendix K. Task T9 is classified
 irreversible and is included specifically to exercise the confirmation gate; T11 mutates file
 
-──────── p. 192 ────────
-                                                                                              192
+──────── p. 193 ────────
+                                                                                              193
 
 
 content and is included to exercise the undo journal. Difficulty is assigned by the number
@@ -2896,8 +2900,8 @@ Table G.1. Custom cross-platform task suite — core tasks.
                                            most
                                            memory.
 
-──────── p. 193 ────────
-                                                                             193
+──────── p. 194 ────────
+                                                                             194
 
 
 ID   Category      Level      Form A          Form B            Success
@@ -2952,8 +2956,8 @@ T9   Application   Complex    A provi‐        A provisioned     Application
                               tion files it
                               created.
 
-──────── p. 194 ────────
-                                                                                           194
+──────── p. 195 ────────
+                                                                                           195
 
 
   ID       Category        Level         Form A          Form B              Success
@@ -3007,8 +3011,8 @@ whose behaviour on the 3B model is unmeasured, and the reply is recorded with th
                                        images is        blurred.
                                        brighter.
 
-──────── p. 195 ────────
-                                                                           195
+──────── p. 196 ────────
+                                                                           196
 
 
 ID   Category     Level      Form A        Form B          Success
@@ -3030,16 +3034,16 @@ C4   Window       Simple     Arrange       Minimize ev‐    End state
                              simultane‐
                              ously.
 
-──────── p. 196 ────────
-                                                                                          196
+──────── p. 197 ────────
+                                                                                          197
 
 
 
                                       APPENDIX H
 
                           Pre-Study Screening Questionnaire
-         Completed at sign-up, before any session is scheduled, and used to compute each
 
+         Completed at sign-up, before any session is scheduled, and used to compute each
 volunteer’s proficiency score and to record the covariates described in Chapter 3,
 
 Section 1.4. The form records a participant ID code only; the volunteer’s name appears
@@ -3050,8 +3054,8 @@ Screening data belonging to volunteers who are not enrolled is destroyed within 
 days of screening.
 
          Screening consent (read to the volunteer before Part 1). This short
-questionnaire and three small tasks on your own computer tell us how familiar you are
 
+questionnaire and three small tasks on your own computer tell us how familiar you are
 with it; every answer is useful to the study. Taking part is voluntary and you may stop at
 
 any time. Your answers are kept under a code, not your name. We also ask for one way to
@@ -3062,8 +3066,8 @@ your answers and destroyed within seven days if you are not enrolled, or once yo
 session is booked if you are. Your answers are destroyed within seven days if you are not
 
 enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be screened
-         Participant ID: ____________ Date: ____________
 
+         Participant ID: ____________ Date: ____________
          Part 1 — Background (self-report)
 
       1. Are you 18 years of age or older? □ Yes □ No (a “No” response ends the
@@ -3074,8 +3078,8 @@ enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be
          ____________
 
       3. Which operating system do you use most? □ Windows □ macOS □ Linux □
-         Other   (only Windows-primary users are enrolled; any other answer ends the
 
+         Other   (only Windows-primary users are enrolled; any other answer ends the
          screening)
 
       4. Roughly how many hours per day do you use that operating system?
@@ -3085,8 +3089,8 @@ enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be
 
          □ Intermediate □ Advanced
 
-──────── p. 197 ────────
-                                                                                            197
+──────── p. 198 ────────
+                                                                                            198
 
 
        6. How would you describe your familiarity with a command line or terminal on
@@ -3140,16 +3144,16 @@ who meets the eligibility rules (Questions 1, 3, and 4) is enrolled whatever the
 
 volunteer is turned away for a low or mismatched score.
 
-──────── p. 198 ────────
-                                                                               198
+──────── p. 199 ────────
+                                                                               199
 
 
         Proficiency score: ______ / 8 Eligible: □ Yes □ No Assigned task form: □
 
 A first □ B first Assigned condition order: □ SynapseOS first □ Own OS first
 
-──────── p. 199 ────────
-                                                                                       199
+──────── p. 200 ────────
+                                                                                       200
 
 
 
@@ -3163,8 +3167,8 @@ Commands, Deployed in the SynapseOS Conversational Interface
          Who is running this study. This research is conducted by undergraduate
 
 researchers in the Department of Computer Science, Mapúa University – Makati, in partial
-fulfilment of the requirements for the degree of Bachelor of Science in Computer Science.
 
+fulfilment of the requirements for the degree of Bachelor of Science in Computer Science.
 It will be carried out only after review and approval by the University’s Institutional
 
 Review Board. Contact details for the research team and for the ethics committee are
@@ -3175,8 +3179,8 @@ given at the end of this sheet.
 people who know how to write commands for it. We have built a system that lets a person
 
 say what they want in ordinary language — for example, “find the files I changed last
-week and put them in one folder” — and carries it out. Because such a system may run
 
+week and put them in one folder” — and carries it out. Because such a system may run
 commands that delete or change files, it checks each command before it runs and keeps a
 
 way to undo it. We want to check that this safety analysis protects, and can undo, the
@@ -3187,8 +3191,8 @@ go on this system and on Windows, to describe what it is like to use, including 
 who have never used a command line.
 
          What you would do. You would attend one session of about 90 to 120 minutes.
-You would complete a set of everyday computer tasks twice: once using our system, and
 
+You would complete a set of everyday computer tasks twice: once using our system, and
 once using Windows, the operating system you normally use, on a computer we provide.
 
 You would sit at a laptop that shows each system running on a rented computer in a data
@@ -3199,12 +3203,12 @@ you do and the screen updating, which we measure. Which one you start with is de
 in advance and is not a test of you. Afterwards you would fill in two short questionnaires
 
 about each interface and take part in a 10 to 15 minute conversation about your
-experience, during which we may replay the screen recording and ask what you were
 
+experience, during which we may replay the screen recording and ask what you were
 thinking at particular moments.
 
-──────── p. 200 ────────
-                                                                                        200
+──────── p. 201 ────────
+                                                                                        201
 
 
             What we record. We record, on the laptop in front of you, what happens on the
@@ -3212,8 +3216,8 @@ thinking at particular moments.
 screen during the tasks, audio of the closing conversation, your questionnaire answers, and
 
 the times and outcomes of the tasks. We do not record your name against any of this.
-Everything is filed under a code.
 
+Everything is filed under a code.
             What could go wrong, and what protects you. The instructions you give will
 
 cause real commands to run, and some commands can delete or change files. You will be
@@ -3224,8 +3228,8 @@ laptop and which holds only made-up practice files. You will not use your own de
 will not sign in to any of your own accounts, so none of your own data is involved at any
 
 point. Each computer is reset to a clean state between participants. Some people find
-working under observation and a timer uncomfortable, or feel frustrated when a task does
 
+working under observation and a timer uncomfortable, or feel frustrated when a task does
 not go well. We are evaluating the system, not you, and you may pause or stop at any
 
 moment without giving a reason.
@@ -3236,8 +3240,8 @@ whether the safety checks of a system that acts on spoken or typed requests prot
 people’s files and can undo what goes wrong, particularly for people without technical
 
 training.
-            How your information is handled. Your data is processed under Republic Act
 
+            How your information is handled. Your data is processed under Republic Act
 No. 10173, the Data Privacy Act of 2012, on the basis of your written consent. It is stored
 
 under a code rather than your name. Screen recordings and audio are kept on the laptop
@@ -3248,8 +3252,8 @@ only. While you work, the computers you use are rented from companies abroad: He
 [drafting note, to be removed before the ethics submission: if the one-day trial shows
 
 Azure for Students cannot deploy in Singapore, move the Hetzner server to the location
-nearest the Azure region used and name both countries here and in Appendix J]. What
 
+nearest the Azure region used and name both countries here and in Appendix J]. What
 you type and what appears on the screen passes through them, so it is processed outside
 
 the Philippines, which the Data Privacy Act treats as a cross-border transfer, and these
@@ -3257,8 +3261,8 @@ the Philippines, which the Data Privacy Act treats as a cross-border transfer, a
 companies act as processors on our behalf. Only your code will be on those computers,
 never your name or any personal account or file; the logs of your session will be copied to
 
-──────── p. 201 ────────
-                                                                                            201
+──────── p. 202 ────────
+                                                                                            202
 
 
 the laptop after your session, before the machine is reset, and the rented servers deleted at
@@ -3301,8 +3305,8 @@ University – Makati at [ethics committee contact address], independently of th
 
 team.
 
-──────── p. 202 ────────
-                                                                                               202
+──────── p. 203 ────────
+                                                                                               203
 
 
 
@@ -3311,8 +3315,8 @@ team.
                                   Informed Consent Form
 
          Study title. Recoverability Analysis of Language-Model-Generated Shell
-Commands, Deployed in the SynapseOS Conversational Interface
 
+Commands, Deployed in the SynapseOS Conversational Interface
          Please read the Participant Information Sheet (Appendix I) before completing this
 
 form, and tick each box to confirm your agreement. You may ask questions at any time
@@ -3354,11 +3358,10 @@ before signing.
 
 
          Separate permissions. You may take part in the study without agreeing to these.
-
 Please tick only those you accept.
 
-──────── p. 203 ────────
-                                                                                          203
+──────── p. 204 ────────
+                                                                                          204
 
 
         Statement
@@ -3384,8 +3387,8 @@ stored separately from all study data, and the code-to-name list derived from it
 
 on the schedule stated in Chapter 3, Section 2.5.
 
-──────── p. 204 ────────
-                                                                                        204
+──────── p. 205 ────────
+                                                                                        205
 
 
 
@@ -3413,8 +3416,8 @@ across the sample. Items marked † must be completed before the participant arr
         not already encrypted.
 
       3. Confirm from the screening record that the participant’s primary operating system
-        is Windows, and connect the laptop to the Windows machine, through an SSH
 
+        is Windows, and connect the laptop to the Windows machine, through an SSH
         tunnel where the protocol is not already encrypted, with the same external
 
         keyboard used in both conditions.
@@ -3425,8 +3428,8 @@ across the sample. Items marked † must be completed before the participant arr
         and the test applications SampleApp and DemoTool installed.
 
       5. On the SynapseOS machine, confirm the inference server is running and the
-        model is loaded, run one throwaway task to confirm the system responds, and
 
+        model is loaded, run one throwaway task to confirm the system responds, and
         then delete the undo journal (~/.synapse/undo.log) so that it starts empty
 
         for the participant.
@@ -3438,8 +3441,8 @@ across the sample. Items marked † must be completed before the participant arr
 
         Section 1.2(d)).
 
-──────── p. 205 ────────
-                                                                                  205
+──────── p. 206 ────────
+                                                                                  206
 
 
 7. Lay out the printed task prompt sheet for the assigned form, the two questionnaire
@@ -3488,8 +3491,8 @@ across the sample. Items marked † must be completed before the participant arr
 
   After the session
 
-──────── p. 206 ────────
-                                                                                 206
+──────── p. 207 ────────
+                                                                                 207
 
 
 1. Copy the session logs from the SynapseOS server to the laptop under the
@@ -3498,8 +3501,8 @@ across the sample. Items marked † must be completed before the participant arr
   each session day, delete the study servers.
 
 2. If the connection dropped during the session, record it, stop the session, and
-  reschedule it; a participant who cannot finish both conditions is reported.
 
+  reschedule it; a participant who cannot finish both conditions is reported.
 3. Log any fallback invocation, with participant code, task, and timestamp.
 
 4. Note any deviation from this checklist, however small, for reporting with the
