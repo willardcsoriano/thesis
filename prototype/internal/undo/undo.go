@@ -159,9 +159,12 @@ type MetadataBackup struct {
 // commit HEAD pointed at in the repository at Dir immediately before a
 // confirmed git reset --hard ran there — empty when not applicable.
 type Entry struct {
-	Timestamp       time.Time        `json:"timestamp"`
-	Command         string           `json:"command"`
-	Dir             string           `json:"dir"`
+	Timestamp time.Time `json:"timestamp"`
+	Command   string    `json:"command"`
+	Dir       string    `json:"dir"`
+	// Session is the session the step ran in (CurrentSession); empty in an
+	// entry written before it was recorded, which undo treats as another one.
+	Session         string           `json:"session,omitempty"`
 	Moves           []Move           `json:"moves,omitempty"`
 	Created         []string         `json:"created,omitempty"`
 	Unhandled       []string         `json:"unhandled,omitempty"`

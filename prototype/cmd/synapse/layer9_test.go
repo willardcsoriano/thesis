@@ -106,7 +106,7 @@ func runLayer9Set(t *testing.T, client *ollama.Client, model, setName string, co
 				var transcript string
 				if isUndoRequest(turn.say) {
 					var out, errOut strings.Builder
-					code = runUndo(func(string) bool { return true }, &out, &errOut, journal, nil, "")
+					code = runUndo(func(string) bool { return true }, true, &out, &errOut, journal, nil, "")
 					said, outcome, transcript = out.String(), "undo", out.String()+errOut.String()
 				} else {
 					rec := &layer7Recorder{}

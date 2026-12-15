@@ -212,15 +212,19 @@ func (l *Logger) ConfirmationTriggered(taskID string, step int, command, verdict
 	})
 }
 
-// UndoOutcome distinguishes the three ways an undo attempt ends. Logging only
+// UndoOutcome distinguishes the four ways an undo attempt ends. Logging only
 // successes would bias the record toward the system working: "the participant
 // tried to recover and could not" is exactly what the study needs to see.
+// Declined is a person's choice not to recover; refused is an undo of a step
+// from another folder or session that no one was there to confirm (D56), which
+// is not a choice and must not be counted as one.
 type UndoOutcome string
 
 const (
 	UndoApplied  UndoOutcome = "applied"
 	UndoDeclined UndoOutcome = "declined"
 	UndoFailed   UndoOutcome = "failed"
+	UndoRefused  UndoOutcome = "refused"
 )
 
 func (l *Logger) UndoInvoked(taskID, command string, outcome UndoOutcome, detail string) error {

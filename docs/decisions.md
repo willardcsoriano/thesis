@@ -954,7 +954,7 @@ So the yes, not the index, is what protects, and what it protects is narrower th
 
 ### D55 — The user study runs every condition on rented cloud machines, shown on one display
 
-**Status:** Decided 2026-12-14 by the owner. It revises D9's machines; the expert baseline design itself is unchanged. The adviser has not yet approved it, and the paper changes only after he does. The paper changes owed: every Chapter 3 passage on the laboratory, the machines, screen capture and the reset between participants (Table 3.1 and its paragraph, and the passages that say the study takes place in a laboratory with dedicated machines, that screen capture records both machines, and that each machine is restored to a clean image); Section 3.7, which must state the limitations below; Chapter 3's data-security text, the information sheet (Appendix E) and the consent form, which still say data stays on university infrastructure. A one-day trial (`scope.md`, "Infrastructure — Hardware") settles the open points below before the ethics application.
+**Status:** Decided 2026-12-14 by the owner. It revises D9's machines; the expert baseline design itself is unchanged. The adviser has not yet approved it. The owner decided on 2026-12-14 that the draft paper describes it as the planned method, marked as awaiting the adviser's approval and the ethics review, so that the adviser reviews it in the draft. The paper changes owed: every Chapter 3 passage on the laboratory, the machines, screen capture and the reset between participants (Table 3.1 and its paragraph, and the passages that say the study takes place in a laboratory with dedicated machines, that screen capture records both machines, and that each machine is restored to a clean image); Section 3.7, which must state the limitations below; Chapter 3's data-security text, the information sheet (Appendix I) and the consent form (Appendix J), which still say data stays on university infrastructure. A one-day trial (`scope.md`, "Infrastructure — Hardware") settles the open points below before the ethics application.
 
 **Context.** D9 needs three physical machines: one for SynapseOS, a Windows 11 / Linux dual-boot machine, and a Mac. The team has none of them and no budget to buy them. The only machine available is the researcher's 2015 MacBook Air (`stack.md`), which runs Debian 13 and has no macOS left on its disk. The full 40-participant study is still the goal (D36 left it time-permitting; the owner chose to attempt it, and pays for the rentals).
 
@@ -984,7 +984,7 @@ Matching the lag removes only its unequal part. By the same reasoning, equal lag
 **Participant data.** Some of it is processed and stored abroad: every screen frame and keystroke passes through the rented machines, and SynapseOS's session log (participant ID, task ID, the typed requests, the commands and their output, D20 fallback events) is written on its server. The handling:
 
 - Only pseudonymous participant IDs will be on any server, and no personal accounts or files.
-- Session logs will be copied to the laptop at the end of each session day, and the servers then deleted.
+- Each participant's session logs will be copied to the laptop after their session, before the machine is reset, and the servers deleted at the end of the session day.
 - Screen recordings, and the audio of the closing interview, will be made on the laptop only.
 - On the Mac, each participant's user account and files will be deleted after their session, and the machine is returned to the provider at the end of the lease.
 - Remote desktop connections will run through SSH tunnels (`ssh -L`) where the protocol is not already encrypted, so no VNC or RDP port is opened to the internet.
@@ -1012,3 +1012,30 @@ Matching the lag removes only its unequal part. By the same reasoning, equal lag
 - The trial: lag that cannot be matched, a reset that takes too long, shortcuts that cannot be fixed, or an Azure for Students subscription that cannot deploy Windows 11 in a usable region. Then fall back to the SynapseOS-only study.
 - The adviser or the ethics board rejecting the change.
 - Access to physical machines. Then D9's machines return.
+
+### D56 — Undo asks before reverting a step done in another folder or session, and refuses one with no one to ask
+
+**Status:** Decided 2026-12-14 by the owner (issue #218, option B). It replaces the warning #124 added.
+
+**Context.** `synapse undo` reverts the newest entry in one journal shared by every synapse process, wherever that step ran. A request that changes nothing records nothing, so the newest entry can be older, and in another folder, than the person expects (finding r2-atk5-03). Another terminal's synapse writes to the same journal. #124 added a note to the plan ("this step was done in a different folder"), but the question was still the general "apply this undo?", and a script piping `y` undid the step without anyone reading the note.
+
+**Decision.** A journal entry records the session it ran in, beside the folder it already recorded. Before undoing, `synapse undo` compares both with where it runs now.
+- **Same folder, same session:** unchanged. It shows the plan and asks "apply this undo?", and a piped `y` still answers it.
+- **Another folder or another session, with a person at the terminal:** the plan says where the step was done, and the question itself names it: "this step was done in another folder (…). Undo it anyway?" A no leaves the step undoable.
+- **Another folder or another session, with no terminal** (the answers come from a file or another program): nothing is undone, the entry stays, stderr says why, and the exit code is 3, as for a declined confirmation. A script undoes such a step by running from the step's folder in its session, or a person does from a terminal. In a REPL fed by a pipe, the same refusal applies.
+
+**What a session is.** The Unix session the process runs in: one terminal window or tab, one SSH login, one desktop chat window. A chat window that closes and reopens is a new session; synapse restarted in the same shell is not. It is recorded as the boot ID, the session ID and the start time of the session's leader, so a session ID reused by a later process, or one from before a reboot, never matches. Folders are compared after resolving symlinks.
+
+**What it protects against, and what it does not.** It guards a person against undoing the wrong step by mistake, or a script against undoing one blindly. It does not guard against the model. A program can supply a terminal (`yes | script -qec 'synapse undo' /dev/null` answers the question), and the commands the model runs share synapse's session, which is the user's terminal session. What stands between the model and an undo is still the command gate, as for any other command. The study log records a refusal as its own outcome, `refused`, apart from `declined`, which is a person's choice not to recover.
+
+**Fail closed.** A folder or session that cannot be told counts as another one: an entry with no recorded session (every entry written before this change), a session or working folder that cannot be read, or a recorded folder that no longer exists. A standard input that cannot be examined counts as no terminal.
+
+**Rejected.**
+- *Keep the warning (option A).* Cheaper, but a scripted yes still reverts another folder's step, which is what made the finding.
+- *Refuse outright outside the folder and session.* The person can still mean it (they changed directory after a task), so asking keeps that path open.
+- *A new exit code.* 3 already means "a confirmation was not given", and #217 takes 8; a script that checks for 0 sees the refusal either way.
+- *Session as the synapse process.* Every `synapse run` is its own process, so `synapse run …` followed by `synapse undo` in the same terminal would always count as another session.
+
+**What would change it.** A study observation that the scope question is answered yes without being read, or that participants undo from another terminal on purpose and the extra question gets in their way.
+
+**Enforced by:** `cmd/synapse/undo_scope_test.go`, which undoes for real and reads what is left on disk and in the journal. Its cases are a scripted yes from another folder, from another Unix session (`setsid`), and on an entry with no session, each refused with the entry kept; the same scripted yes from the step's folder, reached through a symlink, undone; and a person's yes and no on a step from another folder. `internal/undo/scope_test.go` checks the session key (a reused session number, another boot, an unreadable process table) and that every unknown counts as elsewhere.

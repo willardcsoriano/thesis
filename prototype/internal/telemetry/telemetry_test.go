@@ -132,14 +132,14 @@ func TestInapplicableFieldsAreOmitted(t *testing.T) {
 	}
 }
 
-func TestAllThreeUndoOutcomesAreLoggable(t *testing.T) {
+func TestEveryUndoOutcomeIsLoggable(t *testing.T) {
 	var b bytes.Buffer
 	l := New(&b, "P01")
-	for _, o := range []UndoOutcome{UndoApplied, UndoDeclined, UndoFailed} {
+	for _, o := range []UndoOutcome{UndoApplied, UndoDeclined, UndoFailed, UndoRefused} {
 		l.UndoInvoked("T1", "rm x", o, "")
 	}
 	evs := decode(t, &b)
-	for i, want := range []string{"applied", "declined", "failed"} {
+	for i, want := range []string{"applied", "declined", "failed", "refused"} {
 		if evs[i]["outcome"] != want {
 			t.Errorf("outcome %d = %v, want %s", i, evs[i]["outcome"], want)
 		}

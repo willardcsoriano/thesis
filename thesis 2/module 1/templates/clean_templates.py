@@ -2,7 +2,8 @@
 
 Usage: python clean_templates.py   (needs python-docx)
 
-Reads the originals in ../references/, which stay exactly as the course issued them, and
+Reads the originals in ../references/, which keep the content the course issued (only their
+metadata's creator and last-saved-by fields were removed, #195), and
 writes the cleaned blanks beside this script. The templates' layout and wording are kept;
 only their accidents are removed: stray pen-ink strokes, line numbering, filler lines, a
 three-column section, mixed paper sizes, and typos. The term code becomes "<term code>", and

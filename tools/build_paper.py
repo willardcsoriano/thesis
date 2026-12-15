@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory() as td:
         export_pdf.export(html, raw)
         out = subprocess.run([sys.executable, str(TOOLS / "fix_toc.py"), str(html), str(raw)], capture_output=True, text=True, check=True).stdout
         print(f"pass {attempt}: {out.strip().splitlines()[-1]}")
-        if out.strip().endswith("0 page numbers changed"):
+        if out.strip().splitlines()[-1] == "0 page numbers changed":
             break
     else:
         raise SystemExit("table of contents did not settle")
