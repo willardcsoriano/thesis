@@ -162,6 +162,12 @@ app, file, folder or web address also asks, and only a person at a terminal
 can answer that: with stdin from a pipe or a file, it opens nothing (exit 3).
 Prompts and diagnostics go to stderr; stdout carries only results.
 
+What is not a task for this machine (small talk, a question about synapse, how
+to do something in Linux) gets a short reply from a chat character on the same
+local model, printed as one line starting "chat:" (in --json, an answer event
+with "source":"chat"). The chat cannot run or open anything and nothing it
+says is run; the task ends unsupported (exit 4).
+
 --json writes one JSON object per line to stdout: command, result, answer,
 notice, problem, note, approval, and open events, then a final
 {"type":"end","outcome":...,"exit_code":...}.
@@ -171,7 +177,7 @@ Exit codes:
   1    failed: a command could not run or kept failing, or undo failed
   2    the command line or environment was not accepted; nothing ran
   3    a confirmation was declined, or no one was there to answer it
-  4    the request cannot be done with a shell command
+  4    no command fits the request (a chat reply may answer it); nothing ran
   5    the step limit was reached before the task finished
   6    the model backend could not be reached or did not answer
   7    done, but a step could not be recorded for undo, so it cannot be undone
