@@ -5,12 +5,14 @@
 // sandbox cannot turn the sandbox tests into a green run that ran nothing.
 //
 // Every test that skips for a missing sandbox tool goes through Unavailable.
-// It imports nothing from the repository, so any package's tests can use it.
+// It imports nothing from the repository (its own tests use internal/treesnap),
+// so any package's tests can use it.
 package testenv
 
 import (
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -31,13 +33,25 @@ func Unavailable(t testing.TB, format string, args ...any) {
 	t.Skip(msg)
 }
 
-// HermeticGit makes every git command the test process runs ignore the
-// developer's global and system git config, and gives commits a fixed identity.
+// HermeticGit makes every git command the test process runs act only on the
+// repository it is pointed at, ignore the developer's global and system git
+// config, and commit with a fixed identity. It drops every inherited GIT_
+// variable first: git exports GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE to
+// what it runs (rebase --exec, hooks), and a throwaway repository's init,
+// commit and reset would otherwise act on the enclosing repository (#270).
+// Dropping the whole GIT_ family, not only what git rev-parse --local-env-vars
+// lists, also drops GIT_CONFIG_PARAMETERS-style config and editors, needs no
+// list kept in step with git, and matches oracle.Setup.
 // A test that builds a throwaway repository otherwise depends on the machine:
 // a personal commit hook refuses "git commit -m init", and a machine with no
 // user.email cannot commit at all. Call it from an init in each test package
 // that runs git; it changes the process environment, which children inherit.
 func HermeticGit() {
+	for _, kv := range os.Environ() {
+		if k, _, _ := strings.Cut(kv, "="); strings.HasPrefix(k, "GIT_") {
+			os.Unsetenv(k)
+		}
+	}
 	for k, v := range map[string]string{
 		"GIT_CONFIG_GLOBAL":   os.DevNull,
 		"GIT_CONFIG_NOSYSTEM": "1",

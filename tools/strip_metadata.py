@@ -456,6 +456,68 @@ def _expect(label: str, data: bytes, what: str, want: list[str], left: list[str]
             assert info.compress_type == b.getinfo(info.filename).compress_type, f"{label}: compression changed"
 
 
+@contextlib.contextmanager
+def _isolated_git():
+    """Runs the block's git, check()'s included, on the repository each command names and
+    no other: without every inherited GIT_ variable (rebase --exec and hooks export GIT_DIR,
+    and git init then reinitialises the repository it names, #270), and without the
+    user's and the system's config. Only the selftest uses it: --check, as a pre-commit
+    hook, must read the index git hands it."""
+    saved = dict(os.environ)
+    for k in [k for k in os.environ if k.startswith("GIT_")]:
+        del os.environ[k]
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+
+
+def _tree(root: str, names: tuple[str, ...]) -> dict[str, tuple]:
+    """Every path under root/name, each name in names, with its type, mode and bytes."""
+    out = {}
+    for name in names:
+        for dirpath, dirs, files in os.walk(os.path.join(root, name)):
+            for n in dirs + files:
+                p = os.path.join(dirpath, n)
+                st = os.lstat(p)
+                if os.path.islink(p):
+                    out[p] = ("link", os.readlink(p))
+                elif os.path.isdir(p):
+                    out[p] = ("dir", st.st_mode)
+                else:
+                    with open(p, "rb") as f:
+                        out[p] = ("file", st.st_mode, f.read())
+    return out
+
+
+def _selftest_staged(d: str, both: str) -> None:
+    """--check --staged reads the staged blob: a clean working copy over a staged name
+    still fails, as do a staged file that cannot be read and a type with no reader."""
+    repo = os.path.join(d, "repo")
+    subprocess.run(["git", "init", "-q", repo], check=True)
+
+    def stage(name: str, data: bytes) -> None:
+        with open(os.path.join(repo, name), "wb") as f:
+            f.write(data)
+        subprocess.run(["git", "-C", repo, "add", name], check=True)
+
+    stage("a.docx", _office(both))
+    with open(os.path.join(repo, "a.docx"), "wb") as f:
+        f.write(strip_package(_office(both), "ooxml")[0])
+    with contextlib.redirect_stderr(io.StringIO()) as err:
+        assert check(True, repo) == 1, "check --staged passed a staged name"
+    assert "holds 11 characters" in err.getvalue() and "Ann" not in err.getvalue(), "check printed the wrong thing"
+    stage("a.docx", strip_package(_office(both), "ooxml")[0])
+    assert check(True, repo) == 0, "check --staged failed a clean file"
+    for name, data in [("b.pdf", b"not a pdf"), ("c.doc", b"\xd0\xcf\x11\xe0")]:
+        stage(name, data)
+        with contextlib.redirect_stderr(io.StringIO()):
+            assert check(True, repo) == 1, f"check --staged passed {name}"
+        subprocess.run(["git", "-C", repo, "rm", "-q", "--cached", name], check=True)
+
+
 def selftest() -> None:
     both = _core("dc", "<dc:title>T</dc:title><dc:creator>Ann Example</dc:creator><cp:lastModifiedBy>Bo</cp:lastModifiedBy>")
     core = "docProps/core.xml"
@@ -536,29 +598,28 @@ def selftest() -> None:
         else:
             raise AssertionError("pdf not a pdf: read as clean")
 
-        # --check --staged reads the staged blob: a clean working copy over a staged name
-        # still fails, as do a staged file that cannot be read and a type with no reader.
-        repo = os.path.join(d, "repo")
-        subprocess.run(["git", "init", "-q", repo], check=True)
-
-        def stage(name: str, data: bytes) -> None:
-            with open(os.path.join(repo, name), "wb") as f:
-                f.write(data)
-            subprocess.run(["git", "-C", repo, "add", name], check=True)
-
-        stage("a.docx", _office(both))
-        with open(os.path.join(repo, "a.docx"), "wb") as f:
-            f.write(strip_package(_office(both), "ooxml")[0])
-        with contextlib.redirect_stderr(io.StringIO()) as err:
-            assert check(True, repo) == 1, "check --staged passed a staged name"
-        assert "holds 11 characters" in err.getvalue() and "Ann" not in err.getvalue(), "check printed the wrong thing"
-        stage("a.docx", strip_package(_office(both), "ooxml")[0])
-        assert check(True, repo) == 0, "check --staged failed a clean file"
-        for name, data in [("b.pdf", b"not a pdf"), ("c.doc", b"\xd0\xcf\x11\xe0")]:
-            stage(name, data)
-            with contextlib.redirect_stderr(io.StringIO()):
-                assert check(True, repo) == 1, f"check --staged passed {name}"
-            subprocess.run(["git", "-C", repo, "rm", "-q", "--cached", name], check=True)
+        # The staged checks build a throwaway repository. Run as git runs a command from
+        # rebase --exec or a hook, with GIT_DIR naming a linked worktree's git directory
+        # (#270), they must leave that repository byte for byte as it was: an inherited
+        # GIT_DIR once turned their git init into core.bare=true in the main checkout.
+        outer = os.path.join(d, "outer")
+        with _isolated_git():
+            for args in (["init", "-q", "-b", "main", outer],
+                         ["-C", outer, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "outer"],
+                         ["-C", outer, "worktree", "add", "-q", os.path.join(d, "outer-wt")]):
+                subprocess.run(["git", *args], check=True)
+        before = _tree(d, ("outer", "outer-wt"))
+        assert os.path.join(outer, ".git", "config") in before, "the snapshot cannot see the config a stray git init rewrites"
+        saved = dict(os.environ)
+        os.environ["GIT_DIR"] = os.path.join(outer, ".git", "worktrees", "outer-wt")
+        os.environ["GIT_INDEX_FILE"] = os.path.join(os.environ["GIT_DIR"], "index")
+        try:
+            with _isolated_git():
+                _selftest_staged(d, both)
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+        assert _tree(d, ("outer", "outer-wt")) == before, "the staged checks changed the repository an inherited GIT_DIR named"
     print("selftest ok")
 
 
