@@ -375,23 +375,50 @@ func (c loopConfig) printAnswer(out io.Writer, answer string) {
 	fmt.Fprintln(out, displaySafe(answer))
 }
 
+// printChat writes the chat character's reply, marked as chat's so it is never
+// read as an answer that something ran to produce: with events, an Answer
+// whose Source is chat; in text, one line labelled "chat:", so a reply cannot
+// print lines that pass for steps.
+func (c loopConfig) printChat(out io.Writer, reply string) {
+	if c.events != nil {
+		c.events(loopevent.Event{Kind: loopevent.Answer, Text: reply, Source: loopevent.SourceChat})
+		return
+	}
+	fmt.Fprintln(out, "chat: "+strings.Join(strings.Fields(displaySafe(reply)), " "))
+}
+
+// chatReplyTokens caps the chat's reply. The character speaks in one to three
+// short sentences, so a reply that runs past this is rambling, and is taken as
+// no reply rather than waited on until answerTimeout.
+const chatReplyTokens = 160
+
+// errChatCutOff marks a chat reply the token cap ended.
+var errChatCutOff = errors.New("the chat reply ran past its token cap")
+
 // chatReply asks the chat character (internal/chat) to answer what was said.
 // It reports false, and the caller shows its fixed text, when replies are
-// switched off or the model gives none.
+// switched off or the model gives none. The record it is given leaves out
+// what commands printed (session.RenderCommands), so text a file or a program
+// wrote never steers what the character says.
 func (c loopConfig) chatReply(ctx context.Context, client *ollama.Client, model, said string) (string, bool) {
 	if c.answerDisabled {
 		return "", false
 	}
 	var recent string
 	if c.session != nil {
-		recent = c.session.Render()
+		recent = c.session.RenderCommands()
 	}
 	ask := func(ctx context.Context, system, prompt string) (string, error) {
 		reqCtx, cancel := context.WithTimeout(ctx, answerTimeout)
 		defer cancel()
-		resp, err := client.Generate(reqCtx, model, system, prompt, generationOptions())
+		opts := generationOptions()
+		opts["num_predict"] = chatReplyTokens
+		resp, err := client.Generate(reqCtx, model, system, prompt, opts)
 		if err != nil {
 			return "", err
+		}
+		if resp.DoneReason == "length" {
+			return "", errChatCutOff
 		}
 		return resp.Response, nil
 	}
@@ -679,8 +706,17 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			// asks for it again as a task. The fixed text below stays for a
 			// task that stops midway and for when the chat has no reply.
 			if len(history) == 0 {
-				if reply, ok := cfg.chatReply(ctx, client, model, task); ok {
-					cfg.printAnswer(out, reply)
+				reply, ok := cfg.chatReply(ctx, client, model, task)
+				if ctx.Err() != nil {
+					// Ctrl+C or a cancelled session while the chat was
+					// answering: a cancel, not the model's verdict (atk4-04).
+					taskOutcome = outcomeInterrupted
+					cfg.problem(errOut, "Stopped because you interrupted.", ctx.Err().Error(), "stopped: interrupted\n")
+					return exitCodeFor(taskOutcome)
+				}
+				if ok {
+					cfg.printChat(out, reply)
+					cfg.telemetry.TaskAnswered(cfg.taskID, reply)
 					taskOutcome = outcomeUnsupported
 					return exitCodeFor(taskOutcome)
 				}
