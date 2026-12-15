@@ -291,6 +291,25 @@ func TestRsyncPoptAliasesUnderAnotherHomeAsk(t *testing.T) {
 	}
 }
 
+// libpopt reads options after the first operand as operands when
+// POSIX_ME_HARDER is set at all, so a late -n is an operand and rsync copies for
+// real (review of 820cfd1, hold 5). Before this fix each lost dir_c/item.txt's
+// content.
+func TestRsyncUnderPosixMeHarderAsks(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"POSIX_ME_HARDER=1 rsync -aI dir_a/ -n dir_c/",
+		"POSIX_ME_HARDER= rsync -aI dir_a/ -n dir_c/",
+		"env POSIX_ME_HARDER=1 rsync -aI dir_a/ -n dir_c/",
+		"export POSIX_ME_HARDER=1; rsync -aI dir_a/ -n dir_c/",
+	} {
+		tr := runTrial(bw, Case{ID: "posix", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
+		}
+	}
+}
+
 // A line that writes or removes $HOME/.popt before rsync runs gives the run
 // aliases its dry run did not have (review of 050876a, follow-up): with -n
 // aliased to -aI, rsync -n copies for real. Before this fix each line lost

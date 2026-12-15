@@ -452,14 +452,25 @@ func ruleRsync(st *state, c *call) {
 	// The environment and popt checks come before every early return below: an
 	// alias or a changed environment can make -n, or a line with one operand, do
 	// anything (review of 820cfd1, hold 1).
-	if c.sc.envDiffers(rsyncEnv, "POPT_", "RSYNC_") {
+	if c.sc.envDiffers(rsyncEnv, "RSYNC_") {
 		// rsync reads files named by its environment: $HOME/.popt (aliases that can
 		// redefine any option) and, for a CVS-ignore rule from the command line or
-		// any filter file, $HOME/.cvsignore and $CVSIGNORE. The dry run runs with the
-		// analysis's own environment, so a line that sets, unsets, clears or loses
-		// track of any of these asks, whatever rules rsync is given.
-		st.unresolved(c, "rsync runs with HOME, CVSIGNORE, a POPT_ or RSYNC_ variable or its whole environment changed by the line, and reads files and options from it, so what it copies cannot be listed beforehand")
+		// any filter file, $HOME/.cvsignore and $CVSIGNORE; libpopt stops reading
+		// options at the first operand under POSIXLY_CORRECT or POSIX_ME_HARDER. The
+		// dry run runs with the analysis's own environment, so a line that sets,
+		// unsets, clears or loses track of any of these asks, whatever rules rsync is
+		// given.
+		st.unresolved(c, "rsync runs with HOME, CVSIGNORE, POSIXLY_CORRECT, POSIX_ME_HARDER, an RSYNC_ variable or its whole environment changed by the line, and reads files and options from it, so what it copies cannot be listed beforehand")
 		return
+	}
+	for _, k := range []string{"POSIXLY_CORRECT", "POSIX_ME_HARDER"} {
+		if _, set := os.LookupEnv(k); set {
+			// Set at all, libpopt treats everything after the first operand as
+			// operands (libpopt 1.19), so "rsync a/ -n b/" copies, while the
+			// options here are read as rsync reads them without it.
+			st.unresolved(c, k+" is set, so rsync reads options after its first operand as operands, which is not modelled")
+			return
+		}
 	}
 	o := parseOpts(c.args, rsyncValueShort, rsyncValueLong...)
 	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
@@ -789,9 +800,10 @@ func poptPaths() []string {
 	return p
 }
 
-// rsyncEnv are the variables rsync reads files or options through, besides the
-// POPT_ and RSYNC_ families.
-var rsyncEnv = []string{"HOME", "CVSIGNORE"}
+// rsyncEnv are the variables rsync and libpopt read files or options through
+// (libpopt 1.19 reads HOME, POSIXLY_CORRECT and POSIX_ME_HARDER), besides rsync's
+// RSYNC_ family.
+var rsyncEnv = []string{"HOME", "CVSIGNORE", "POSIXLY_CORRECT", "POSIX_ME_HARDER"}
 
 // cvsRule reports whether a filter rule carries the C modifier, as a CVS-ignore
 // rule does ("-C", "exclude,C", "hide,C"), which reads $HOME/.cvsignore. rsync

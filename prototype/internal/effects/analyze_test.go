@@ -766,6 +766,27 @@ func TestRsyncDryRunStillReachesRemoteHosts(t *testing.T) {
 	}
 }
 
+// With POSIXLY_CORRECT or POSIX_ME_HARDER set at all in the environment the
+// analysis runs in, libpopt reads everything after rsync's first operand as an
+// operand, so "rsync -aI a/ -n b/" copies for real (review of 820cfd1, hold 5).
+func TestRsyncUnderPoptPosixOrderAsks(t *testing.T) {
+	wd := t.TempDir()
+	for _, k := range []string{"POSIX_ME_HARDER", "POSIXLY_CORRECT"} {
+		t.Run(k, func(t *testing.T) {
+			t.Setenv(k, "")
+			var ran [][]string
+			a := New(wd)
+			a.Run = recorder(&ran)
+			if v := a.Analyze(context.Background(), "rsync -aI a/ -n b/").Verdict(); v.Class != Unrecoverable {
+				t.Errorf("%s set: %s, want %s", k, v.Class, Unrecoverable)
+			}
+			if len(ran) > 0 {
+				t.Errorf("%s set: ran %q", k, ran)
+			}
+		})
+	}
+}
+
 // A glob under a directory whose ancestor the line moved into place asks: the disk
 // has nothing there yet (review of 5361bc0, item 2). The shell library lists every
 // literal directory on the glob's path, so the moved directory itself is listed.
