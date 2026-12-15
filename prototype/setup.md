@@ -36,6 +36,8 @@ ollama serve
 ollama pull qwen2.5-coder:3b
 ```
 
+On a machine with 15 GiB of memory and 8 cores, synapse uses `qwen2.5-coder:14b` instead when it is installed (`ollama pull qwen2.5-coder:14b`, decision D58); without it, it stays on 3B and says why on stderr.
+
 Confirm the server is up: `curl -s http://localhost:11434/api/tags` should return JSON.
 
 ## Run
@@ -67,7 +69,7 @@ go build -o bin/synapse ./cmd/synapse
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `SYNAPSE_MODEL` | `qwen2.5-coder:3b` | Ollama model tag |
+| `SYNAPSE_MODEL` | chosen by memory and cores (D58) | Ollama model tag; overrides the choice |
 | `SYNAPSE_OLLAMA` | `http://localhost:11434` | Ollama endpoint |
 | `SYNAPSE_NUM_CTX` | `8192` | Context window requested from Ollama, in tokens |
 | `SYNAPSE_KEEP_ALIVE` | `30m` | How long Ollama keeps the model loaded after a request (`-1` never unloads); avoids a cold reload mid-session |
