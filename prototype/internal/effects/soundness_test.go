@@ -23,6 +23,7 @@ var seedCommands = []string{
 	"cat $(find . -name '*.go' -exec rm {} +)", "rm $(rm b.txt; echo a.txt)",
 	"find . | xargs -I{} sh -c 'rm {}'", "ls $(touch x)", "echo $(cat a.txt > b.txt)",
 	"rsync -a --log-file=r.log src/ dest/", "find . -fprint out -exec rm {} +",
+	"rsync -a -- src/ dest/", "rsync -a -M--log-file=zz src/ dest/", "rsync -a --remote-option=--log-file=zz src/ dest/",
 }
 
 // recorder is a Runner that executes nothing: it records each argv it is handed and
@@ -46,6 +47,11 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 			ok := len(argv) >= 6 && (argv[4] == "rename" || argv[4] == "prename") && argv[5] == "-n"
 			return ok, "rename adapter without a leading -n"
 		}
+		if len(argv) >= 5 && argv[1] == "-c" && argv[2] == `"$@"; echo "`+rsyncStatus+`$?"` && argv[3] == "_" && argv[4] == "rsync" {
+			// rsync's adapter: the wrapper only reports the exit status, so the
+			// command inside must pass rsync's own checks.
+			return readOnlyResolver(t, wd, argv[4:])
+		}
 		if len(argv) != 3 || argv[1] != "-c" {
 			return false, "unexpected bash form"
 		}
@@ -64,11 +70,24 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 		}
 		return true, ""
 	case "rsync":
-		if !hasAny(argv, "--dry-run") {
-			return false, "rsync without --dry-run"
+		dry := -1
+		for i, a := range argv {
+			if a == "--" {
+				break
+			}
+			if a == "--dry-run" {
+				dry = i
+				break
+			}
+		}
+		if dry < 0 {
+			return false, "rsync without --dry-run before any --"
 		}
 		if hasPrefixAny(argv, "--log-file", "--write-batch", "--only-write-batch", "--remove-source-files") {
 			return false, "rsync option that writes even in a dry run"
+		}
+		if o := parseOpts(argv[1:], rsyncValueShort, rsyncValueLong...); o.has("M", "remote-option") {
+			return false, "rsync passing options to its receiving side, which may write"
 		}
 		return true, ""
 	case "tar":

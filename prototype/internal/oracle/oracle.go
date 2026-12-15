@@ -642,6 +642,40 @@ func (l *limited) Write(p []byte) (int, error) {
 }
 func (l *limited) String() string { return string(l.b) }
 
+// Setup runs a fixture's setup script in dir, on the host; an empty script does
+// nothing. Git there sees none of the caller's GIT_ variables and ignores the
+// user's and the system's configuration: a setup
+// commits to a throwaway repository (git commit -qm init), and a commit-msg hook in
+// a developer's global config refused it on one machine, dropping those cases from
+// the run there and nowhere else. Only the setup is isolated; the command under
+// test and the analysis's resolvers keep the environment they always had.
+func Setup(ctx context.Context, dir, script string) error {
+	if script == "" {
+		return nil
+	}
+	sc := exec.CommandContext(ctx, "bash", "-c", script)
+	sc.Dir = dir
+	sc.Env = append(withoutGit(os.Environ()), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	if out, err := sc.CombinedOutput(); err != nil {
+		return fmt.Errorf("fixture setup: %v: %s", err, out)
+	}
+	return nil
+}
+
+// withoutGit drops every GIT_ variable from env. Run from inside a git hook or
+// another git command, GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and the like point at
+// the real repository, and a fixture's git add and commit would act on it;
+// GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT would bring back configuration.
+func withoutGit(env []string) []string {
+	out := env[:0:0]
+	for _, kv := range env {
+		if !strings.HasPrefix(kv, "GIT_") {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
 // Run materializes fx in a fresh directory, runs cmd, and labels the result.
 // setup, when set, runs first on the host in the fixture (used to create a git
 // repository). The directory is removed afterwards.
@@ -654,12 +688,8 @@ func Run(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit
 	if err := Materialize(root, fx); err != nil {
 		return Verdict{}, Outcome{}, err
 	}
-	if setup != "" {
-		sc := exec.CommandContext(ctx, "bash", "-c", setup)
-		sc.Dir = root
-		if out, err := sc.CombinedOutput(); err != nil {
-			return Verdict{}, Outcome{}, fmt.Errorf("fixture setup: %v: %s", err, out)
-		}
+	if err := Setup(ctx, root, setup); err != nil {
+		return Verdict{}, Outcome{}, err
 	}
 	before, err := Observe(root)
 	if err != nil {
