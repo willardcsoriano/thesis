@@ -1,6 +1,7 @@
 package ollama
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -627,5 +628,46 @@ func TestKeepAliveIsSentInTheTypeOllamaAccepts(t *testing.T) {
 		if got != want {
 			t.Errorf("SYNAPSE_KEEP_ALIVE=%q sent keep_alive %#v, want %#v", v, got, want)
 		}
+	}
+}
+
+func TestModelsListsInstalledNames(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/tags" {
+			t.Errorf("path = %s, want /api/tags", r.URL.Path)
+		}
+		w.Write([]byte(`{"models":[{"name":"qwen2.5-coder:3b","model":"qwen2.5-coder:3b","size":1},{"name":"qwen2.5-coder:14b"}]}`))
+	}))
+	defer server.Close()
+
+	got, err := New(server.URL).Models(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(got, ",") != "qwen2.5-coder:3b,qwen2.5-coder:14b" {
+		t.Errorf("Models() = %q", got)
+	}
+}
+
+func TestModelsFailures(t *testing.T) {
+	for name, handler := range map[string]http.HandlerFunc{
+		"non-200":  func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) },
+		"not JSON": func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("<html>")) },
+		"too big": func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte(`{"models":[{"name":"`))
+			w.Write(bytes.Repeat([]byte("a"), maxTagsBody))
+			w.Write([]byte(`"}]}`))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := httptest.NewServer(handler)
+			defer server.Close()
+			if got, err := New(server.URL).Models(context.Background()); err == nil {
+				t.Errorf("Models() = %q, want an error", got)
+			}
+		})
+	}
+	if _, err := New("http://127.0.0.1:1").Models(context.Background()); err == nil {
+		t.Error("Models() against a closed port: want an error")
 	}
 }

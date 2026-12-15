@@ -35,7 +35,7 @@ var (
 )
 
 var envVars = []envVar{
-	{"SYNAPSE_MODEL", defaultModel, "Ollama model to use", checkModelName},
+	{"SYNAPSE_MODEL", "", "Ollama model to use; unset, " + largeModel + " with 15 GiB of memory and " + strconv.Itoa(largeMinCores) + " cores, if installed, else " + defaultModel, checkModelName},
 	{"SYNAPSE_OLLAMA", ollama.DefaultBaseURL, "Ollama endpoint", checkURL},
 	{"SYNAPSE_NUM_CTX", strconv.Itoa(defaultNumCtx), "model context window, in tokens (at least " + strconv.Itoa(minNumCtx) + ")", checkNumCtx},
 	{"SYNAPSE_KEEP_ALIVE", ollama.DefaultKeepAlive, "how long Ollama keeps the model loaded (\"10m\", seconds, or -1 for always)", checkKeepAlive},

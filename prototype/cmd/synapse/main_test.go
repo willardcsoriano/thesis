@@ -337,7 +337,7 @@ func TestAnswerConversational(t *testing.T) {
 	t.Run("greetings are answered", func(t *testing.T) {
 		for _, in := range []string{"hello", "Hello", "  hi  ", "hey", "Good morning", "hello!", "hi."} {
 			var b strings.Builder
-			if !answerConversational(in, &b) {
+			if !answerConversational(in, defaultModel, &b) {
 				t.Errorf("%q was not recognised as a greeting", in)
 			}
 			if b.Len() == 0 {
@@ -348,7 +348,7 @@ func TestAnswerConversational(t *testing.T) {
 
 	t.Run("capability questions are answered without the model", func(t *testing.T) {
 		var b strings.Builder
-		if !answerConversational("what can you do", &b) {
+		if !answerConversational("what can you do", defaultModel, &b) {
 			t.Fatal("capability question not handled")
 		}
 		got := b.String()
@@ -367,10 +367,15 @@ func TestAnswerConversational(t *testing.T) {
 		// one subject the system should be authoritative about.
 		for _, in := range []string{"what ai model are you", "are you human", "are you an ai", "are you chatgpt"} {
 			var b strings.Builder
-			if !answerConversational(in, &b) {
+			// The reply names the model this run chose (#179), not the
+			// default: on a 14B machine it must not say 3B.
+			if !answerConversational(in, largeModel, &b) {
 				t.Errorf("%q was not answered locally", in)
 			}
 			got := b.String()
+			if !strings.Contains(got, "("+largeModel+")") || strings.Contains(got, defaultModel) {
+				t.Errorf("%q: reply does not name the model in use, %s:\n%s", in, largeModel, got)
+			}
 			if !strings.Contains(got, "not a person") {
 				t.Errorf("%q: reply does not say it is a program:\n%s", in, got)
 			}
@@ -390,7 +395,7 @@ func TestAnswerConversational(t *testing.T) {
 			"thx", "thanks a lot!", "bye", "goodbye!",
 		} {
 			var b strings.Builder
-			if !answerConversational(in, &b) {
+			if !answerConversational(in, defaultModel, &b) {
 				t.Errorf("%q should be answered locally without the model", in)
 				continue
 			}
@@ -407,7 +412,7 @@ func TestAnswerConversational(t *testing.T) {
 			"wait for the download then unzip it", "sorry, put the notes in a folder",
 		} {
 			var b strings.Builder
-			if answerConversational(in, &b) {
+			if answerConversational(in, defaultModel, &b) {
 				t.Errorf("%q was swallowed as conversation; it is a task", in)
 			}
 		}
@@ -424,7 +429,7 @@ func TestAnswerConversational(t *testing.T) {
 			"what can you do about the disk space",
 		} {
 			var b strings.Builder
-			if answerConversational(in, &b) {
+			if answerConversational(in, defaultModel, &b) {
 				t.Errorf("%q was swallowed as conversation; it is a task", in)
 			}
 		}

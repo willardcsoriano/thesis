@@ -63,6 +63,7 @@ This file records architectural and research design decisions that have been mad
   - [D55 — The user study runs every condition on rented cloud machines, shown on one display](#d55--the-user-study-runs-every-condition-on-rented-cloud-machines-shown-on-one-display)
   - [D56 — Undo asks before reverting a step done in another folder or session, and refuses one with no one to ask](#d56--undo-asks-before-reverting-a-step-done-in-another-folder-or-session-and-refuses-one-with-no-one-to-ask)
   - [D57 — The algorithm is the thesis's one contribution; the user study validates it in use, with Windows-primary participants on two machines](#d57--the-algorithm-is-the-thesiss-one-contribution-the-user-study-validates-it-in-use-with-windows-primary-participants-on-two-machines)
+  - [D58 — synapse chooses its model from the machine's memory and cores at each start](#d58--synapse-chooses-its-model-from-the-machines-memory-and-cores-at-each-start)
 
 ## Decisions
 
@@ -1077,3 +1078,29 @@ Matching the lag removes only its unequal part. By the same reasoning, equal lag
 - *Keeping macOS (cost) and Linux-primary participants (too rare on campus).*
 
 **What would change it.** The adviser or the ethics board rejecting the sample or the scope; too few data-losing commands in the pilot to support the measures at n = 40; funding and recruits for macOS or Linux-primary participants.
+
+---
+
+### D58 — synapse chooses its model from the machine's memory and cores at each start
+
+**Status:** Decided 2026-12-15 by the owner (issue #179, options b, a, a, b). The image carrying both models is #280.
+
+**Context.** synapse always used `qwen2.5-coder:3b`. 3B depends on the harness: on the second held-out sets with every aid on it passes 88 of 108 Layer 7 runs and 36 of 36 Layer 9 turns. 14B passes 99–100 of 108 and 36 of 36 almost without help, but only the 8-core, 16 GB tier ran it in time ("The final round" and "Tier timing, repeated" in `experiments.md`). 7B is no better than 3B on held-out data (83 → 81 against 88), so the ladder skips it.
+
+**Decision.**
+- **14B on a machine with at least 15 GiB of installed memory and 8 cores, when Ollama has it; otherwise 3B.** The cores are those the process may use (`runtime.NumCPU`), and the memory is `MemTotal` in `/proc/meminfo`. The 16 GB tier reports 15,615 MiB, so a 16 GiB threshold would rule out the very tier 14B was timed on (8.7–10.0 s a run there, idle and under the desktop load). Installed memory, not free memory: the tier timings ran with the desktop load open, so installed memory is the figure the evidence supports, and free memory would depend on what happens to be open.
+- **Chosen at each start,** only by the commands that use the model. Reading `/proc` costs nothing, there is no saved value to go stale, and a hardware change is picked up. help, version and undo choose nothing and never contact Ollama.
+- **`SYNAPSE_MODEL` always wins,** as given, installed or not; the pull hint covers a missing one. The experiment tests name their model, so they stay reproducible.
+- **Anything unknown falls back to 3B:** memory that cannot be read or parsed, no cores reported, a model list Ollama cannot give, or 14B not installed. 3B ran in time on every tier measured.
+- **It says what it chose and why,** on the stderr line that already named the model: `model: qwen2.5-coder:14b (15.2 GiB, 8 cores)`, `model: qwen2.5-coder:3b (7.6 GiB, 4 cores; qwen2.5-coder:14b needs 15 GiB and 8 cores)`, or `(set by SYNAPSE_MODEL)`. Memory is shown in GiB rounded down, so a machine just under the threshold never reads as at it. The "what model are you" reply names the same model.
+
+**Rejected.**
+- *A 16 GB threshold:* excludes the 16 GB tier itself.
+- *Free memory:* not readable at first boot before the desktop starts, and unstable after it.
+- *Choosing once at first boot and saving it:* nothing in synapse saves a setting to a file, and a saved choice goes stale when the hardware changes.
+- *32B on the 32 GB tier:* its accuracy on Layers 7 and 9 was never measured, 14B leaves little room above it, and it would add about 20 GB to the image.
+- *7B as a middle step:* no better than 3B on held-out data.
+
+**What would change it.** A measured tier where 14B misses its time on 8 cores and 15 GiB, or one where it fits on fewer; 32B measured on Layers 7 and 9 and found better; a study observation that participants on 14B machines wait too long.
+
+**Enforced by:** `TestChooseModel` (each threshold and its boundary, the cpx42 value, 2 cores with plenty of memory, the missing 14B, an unavailable model list, unreadable memory, zero cores, and the override winning in every case without asking Ollama), `TestParseMemTotal` (odd `/proc/meminfo` text), `TestTheModelLineNamesTheModelUsedAndWhy` (the stderr line names the model every request uses), `TestCommandsWithoutTheModelNeverAskOllama`, and `TestAnswerConversational` (the reply names the chosen model).
