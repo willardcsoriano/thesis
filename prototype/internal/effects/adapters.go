@@ -443,6 +443,12 @@ func ruleRsync(st *state, c *call) {
 		st.unresolved(c, "popt aliases for rsync are defined ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of its options")
 		return
 	}
+	if st.lineChangesUnder(poptPaths()) {
+		// The same files written, moved or removed earlier on the line give the
+		// run aliases its dry run did not have.
+		st.unresolved(c, "an earlier part of the line changes a file popt reads aliases from ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of rsync's options")
+		return
+	}
 	o := parseOpts(c.args, rsyncValueShort, rsyncValueLong...)
 	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
 		st.unresolved(c, "rsync option that changes the source or runs a remote command")
@@ -768,6 +774,16 @@ func rsyncHasPoptAliases() bool {
 		}
 	}
 	return false
+}
+
+// poptPaths are where libpopt reads aliases from, as paths a line's changes are
+// compared with: /etc/popt, the /etc/popt.d directory, and $HOME/.popt.
+func poptPaths() []string {
+	p := []string{"/etc/popt", "/etc/popt.d"}
+	if home := os.Getenv("HOME"); home != "" {
+		p = append(p, filepath.Join(home, ".popt"))
+	}
+	return p
 }
 
 // rsyncEnv are the variables rsync reads files or options through, besides the

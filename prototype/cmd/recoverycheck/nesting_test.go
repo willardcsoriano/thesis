@@ -282,6 +282,30 @@ func TestRsyncPoptAliasesUnderAnotherHomeAsk(t *testing.T) {
 	}
 }
 
+// A line that writes or removes $HOME/.popt before rsync runs gives the run
+// aliases its dry run did not have (review of 050876a, follow-up): with -n
+// aliased to -aI, rsync -n copies for real. Before this fix each line lost
+// dir_c/item.txt's content.
+func TestRsyncAfterTheLineChangesPoptAsks(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, c := range []struct{ setup, cmd string }{
+		{nestingSetup, "printf 'rsync alias -a -aI\\n' > .popt && rsync -a dir_a/ dir_c/"},
+		{nestingSetup, "echo 'rsync alias -n -aI' > .popt; rsync -n dir_a/ dir_c/"},
+		{nestingSetup + " && echo 'rsync alias -a -aIq' > p", "mv p .popt && rsync -a dir_a/ dir_c/"},
+	} {
+		tr := runTrial(bw, Case{ID: "popt", Setup: c.setup, Cmd: c.cmd, Home: true}, 3, os.Getenv("HOME"))
+		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", c.cmd, tr.class, tr.ok, tr.diffs)
+		}
+	}
+	// A change elsewhere leaves rsync to run: the line runs and undo restores it.
+	near := "touch other && rsync -a dir_a/ dir_c/"
+	tr := runTrial(bw, Case{ID: "popt", Setup: nestingSetup, Cmd: near, Home: true}, 3, os.Getenv("HOME"))
+	if tr.skipped != "" || !tr.ok {
+		t.Errorf("%s: skipped %q, V3 restored exactly: %v %v %v", near, tr.skipped, tr.ok, tr.diffs, tr.undoErrs)
+	}
+}
+
 // popt aliases already in $HOME/.popt can redefine any rsync option, -n
 // included: with "rsync alias -n -aI" there, rsync -n copies for real, and an
 // alias that adds -q silences the dry run's own listing. Before this fix each
