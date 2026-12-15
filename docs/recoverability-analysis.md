@@ -912,7 +912,9 @@ The fixes made on 2026-10-09 and 2026-10-10 (section 11) were each checked again
 
 **Parser fidelity bounds everything.** A correct analysis of a mis-parsed command is still wrong, which is why the parser is adopted rather than written.
 
-**Known open bugs:** bidirectional `rsync` nesting one level deeper than resolved (#208, 1 of 777); undo is not scoped to the current folder, though it now says when the step it will undo was done in another folder.
+**Undo reverts the newest step, wherever it ran.** The journal is shared by every synapse process, so the newest entry can belong to another folder or another terminal. Undo asks about such a step by name, and refuses it when no one is at a terminal to answer; a folder or session that cannot be told counts as another one (D56).
+
+**Known open bugs:** bidirectional `rsync` nesting one level deeper than resolved (#208, 1 of 777).
 
 **Evaluation limits.** The oracle observes a small fixture for a few seconds; about 75% of NL2Bash candidates do not run cleanly in a fixture and are excluded, biasing the corpus toward commands that do; the external-effects partition is labelled by construction, not observed; the rule table and the templates share an author, which the NL2Bash partition and the held-out draw are there to offset.
 

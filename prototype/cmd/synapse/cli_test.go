@@ -142,6 +142,9 @@ type synapseRun struct {
 	home        string // $HOME; a fresh temp dir when empty
 	// started, when set, is called with the running process, e.g. to signal it.
 	started func(p *os.Process)
+	// newSession starts synapse in a Unix session of its own, as another
+	// terminal would.
+	newSession bool
 }
 
 type synapseResult struct {
@@ -172,6 +175,9 @@ func execSynapse(t *testing.T, r synapseRun) synapseResult {
 	}
 	cmd.Env = append(cmd.Env, "HOME="+home)
 	cmd.Env = append(cmd.Env, r.env...)
+	if r.newSession {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	}
 	cmd.Dir = r.dir
 	if cmd.Dir == "" {
 		cmd.Dir = t.TempDir()

@@ -30,7 +30,11 @@ import (
 // runUndo takes an optional telemetry logger because M7 folded the former
 // M8's undo telemetry into this path. A nil logger is a no-op, so ordinary
 // non-study use passes nil and records nothing.
-func runUndo(confirmFn func(string) bool, out, errOut io.Writer, journalPath string, tel *telemetry.Logger, taskID string) int {
+//
+// interactive says whether a person is there to answer: false when the answers
+// would come from a file or another program. A step from another folder or
+// session is then refused rather than undone on a scripted yes (D56).
+func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Writer, journalPath string, tel *telemetry.Logger, taskID string) int {
 	entry, ok, err := undo.PeekLastJournal(journalPath)
 	if err != nil {
 		fmt.Fprintf(errOut, "error: %v\n", err)
@@ -61,12 +65,6 @@ func runUndo(confirmFn func(string) bool, out, errOut io.Writer, journalPath str
 		return 1
 	}
 	fmt.Fprintf(out, "Undoing: %s\n  (ran in %s, %s)\n", d(entry.Command), d(entry.Dir), ago(entry.Timestamp))
-	// The newest step may belong to another folder: a request that changed
-	// nothing records nothing, so undo reaches further back than the person
-	// expects (finding r2-atk5-03).
-	if cwd, err := os.Getwd(); err == nil && entry.Dir != "" && cwd != entry.Dir {
-		fmt.Fprintf(out, "  Note: this step was done in a different folder from the one you are in now.\n")
-	}
 	for _, m := range entry.Moves {
 		fmt.Fprintf(out, "  move back: %s -> %s\n", d(m.NewPath), d(m.OldPath))
 	}
@@ -100,7 +98,23 @@ func runUndo(confirmFn func(string) bool, out, errOut io.Writer, journalPath str
 		fmt.Fprintln(out, "  Any changes you have not committed are saved first (see git stash list).")
 	}
 
-	if !confirmFn("apply this undo?") {
+	// The newest step may belong to another folder or another session: a
+	// request that changed nothing records nothing, so undo reaches further
+	// back than the person expects (finding r2-atk5-03), and every synapse
+	// shares one journal. Undo then asks about that, by name, and with no one
+	// to ask it does nothing (D56). A folder or session that cannot be told
+	// counts as another one.
+	question := "apply this undo?"
+	if where := elsewhere(entry); where != "" {
+		fmt.Fprintf(out, "  This step was done %s.\n", where)
+		if !interactive {
+			fmt.Fprintf(errOut, "Not undone: this step was done %s, and there is no one here to confirm undoing it (the answers are coming from a file or another program). Run synapse undo from a terminal to be asked.\n", where)
+			tel.UndoInvoked(taskID, entry.Command, telemetry.UndoRefused, "no one at a terminal to confirm a step done "+where)
+			return exitDeclined
+		}
+		question = "this step was done " + where + ". Undo it anyway?"
+	}
+	if !confirmFn(question) {
 		fmt.Fprintln(out, "Cancelled.")
 		// A declined undo is a finding, not a non-event: it says the
 		// participant reached for recovery and then chose not to take it.
@@ -150,6 +164,26 @@ func runUndo(confirmFn func(string) bool, out, errOut io.Writer, journalPath str
 	fmt.Fprintln(out, "Undo complete.")
 	tel.UndoInvoked(taskID, entry.Command, telemetry.UndoApplied, "")
 	return 0
+}
+
+// elsewhere says where the entry was recorded relative to here, in words, or
+// "" when it was this folder in this session.
+func elsewhere(e undo.Entry) string {
+	cwd, _ := os.Getwd() // "" when unknown, which counts as another folder
+	folder, session := e.Elsewhere(cwd, undo.CurrentSession())
+	dir := "a folder that was not recorded"
+	if e.Dir != "" {
+		dir = displaySafe(e.Dir)
+	}
+	switch {
+	case folder && session:
+		return "in another folder (" + dir + ") and in another session (another terminal, or a chat window that has since closed)"
+	case folder:
+		return "in another folder (" + dir + ")"
+	case session:
+		return "in another session (another terminal, or a chat window that has since closed)"
+	}
+	return ""
 }
 
 // ago says how long ago t was, in words a person reads at a glance.

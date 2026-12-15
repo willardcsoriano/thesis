@@ -265,7 +265,7 @@ func TestCorruptJournalLineDoesNotDisableUndo(t *testing.T) {
 	if err := os.WriteFile(jp, append([]byte("{\"garbage\n"), good...), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r := execSynapse(t, synapseRun{args: []string{"undo"}, home: home, stdin: "y\n"})
+	r := execSynapse(t, synapseRun{args: []string{"undo"}, dir: dir, home: home, stdin: "y\n"})
 	if r.code != exitOK || fileExists(filepath.Join(dir, "x.txt")) {
 		t.Fatalf("undo exit %d, x.txt exists=%v; stderr:\n%s", r.code, fileExists(filepath.Join(dir, "x.txt")), r.stderr)
 	}
