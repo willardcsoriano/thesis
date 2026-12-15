@@ -564,7 +564,7 @@ failure and the defects). The one undo failure is a pair of rsync calls; the ana
 
 been changed to ask about such lines, but it does not yet make them recoverable. A copy
 whose source or destination is reached through a symbolic link can still be reported
-recoverable when undo would not restore it, an open defect.
+recoverable when undo would not restore it, an open limitation.
 
          Third, the corpus bounds what the evaluation shows. It combines human-written
 commands from NL2Bash with templates written by the same team that wrote the

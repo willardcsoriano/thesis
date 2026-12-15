@@ -108,7 +108,7 @@ round 7 only this command’s decision changes, to a question, and the sandboxed
 check then restores every command it executes, N024 no longer being one of them. That
 is a safeguard, not a restoration: such lines are still not made recoverable, which is the
 
-work of the later steps of the repair.
+work of the real fix, still open.
          The two also differ in how often they ask. The fail-closed list asked on every one
 
 of the 325 executable losses, capturing nothing for any of them, and on 101 of the 372

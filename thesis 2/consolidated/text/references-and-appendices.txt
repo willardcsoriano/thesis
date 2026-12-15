@@ -1,6 +1,6 @@
 Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change the HTML and rebuild.
 
-──────── p. 135 ────────
+──────── p. 136 ────────
                                 REFERENCES
 
 
@@ -11,8 +11,8 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
       https://help.aliyun.com/en/alinux/agentic-os Accessed 12 October 2026.
 [2]   B. Becker, N. Jeannerod, C. Marché, Y. Régis-Gianas, M. Sighireanu, and R.
-      Treinen. 2022. The CoLiS platform for the analysis of maintainer scripts in Debian
 
+      Treinen. 2022. The CoLiS platform for the analysis of maintainer scripts in Debian
       software packages. International Journal on Software Tools for Technology
       Transfer 24, 5 (2022), 717–733.
 
@@ -21,8 +21,8 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
 [4]   C. Bravo-Lillo, L. Cranor, S. Komanduri, S. Schechter, and M. Sleeper. 2014.
       Harder to Ignore? Revisiting Pop-Up Fatigue and Approaches to Prevent It. In
-      Proceedings of the Tenth Symposium on Usable Privacy and Security (SOUPS
 
+      Proceedings of the Tenth Symposium on Usable Privacy and Security (SOUPS
       2014).               USENIX                   Association,               105–111.
       https://www.usenix.org/conference/soups2014/proceedings/presentation/bravo-lillo
 
@@ -31,18 +31,18 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
       (Eds.). Taylor & Francis, 189–194.
 [6]   A. B. Brown and D. A. Patterson. 2003. Undo for operators: Building an undoable
-      e-mail store. In Proceedings of the 2003 USENIX Annual Technical Conference.
 
+      e-mail store. In Proceedings of the 2003 USENIX Annual Technical Conference.
       USENIX Association.       https://www.usenix.org/conference/2003-usenix-annual-
       technical-conference/undo-operators-building-undoable-e-mail-store
 
 
 
 
-                                        135
+                                        136
 
-──────── p. 136 ────────
-                                                                                       136
+──────── p. 137 ────────
+                                                                                       137
 
 
 [7]    L. Clark, N. Pantidi, O. Cooney, P. R. Doyle, D. Garaialde, J. Edwards, B.
@@ -86,13 +86,13 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
        Holland, 139–183.
 
-──────── p. 137 ────────
-                                                                                        137
+──────── p. 138 ────────
+                                                                                        138
 
 
 [16]   W. Hong, W. Wang, Q. Lv, J. Xu, W. Yu, J. Ji, Y. Wang, Z. Wang, Y. Dong, M.
-       Ding, and J. Tang. 2024. CogAgent: A Visual Language Model for GUI Agents.
 
+       Ding, and J. Tang. 2024. CogAgent: A Visual Language Model for GUI Agents.
        In Proceedings of CVPR 2024.
 [17]   Z. Hui, Y. Li, D. Zhao, T. Chen, C. Banbury, and K. Koishida. 2025. WinClick:
 
@@ -101,8 +101,8 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
        interfaces. Human–Computer Interaction 1, 4 (1985), 311–338.
 [19]   J. Jacobs, J. Lapon, and V. Naessens. 2026. Local LLMs for NL2Bash: A Large-
-       Scale Open-Source Model Evaluation for Bash Command Generation. In NDSS
 
+       Scale Open-Source Model Evaluation for Bash Command Generation. In NDSS
        Workshop on LLM Assisted Security and Trust Exploration (LAST-X 2026).
 [20]   P. Jouvelot and D. K. Gifford. 1991. Algebraic reconstruction of types and effects.
 
@@ -111,8 +111,8 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
 [21]   kenryu42. 2026. cc-safety-net. https://github.com/kenryu42/cc-safety-net Version
        2.6.1.
-[22]   E. Lamprou, T. Zhu, D. Jin, G. Ntousakis, G. Liargkovas, C. Eng, K. Kallas, M.
 
+[22]   E. Lamprou, T. Zhu, D. Jin, G. Ntousakis, G. Liargkovas, C. Eng, K. Kallas, M.
        Greenberg, and N. Vasilakis. 2026. Controlling opaque-component effects with
        semisolates and try. In Proceedings of the 20th USENIX Symposium on Operating
 
@@ -121,24 +121,24 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
 [23]   Y. Li, J. He, X. Zhou, Y. Zhang, and J. Baldridge. 2020. Mapping Natural
        Language Instructions to Mobile UI Action Sequences. In Proceedings of ACL
-       2020. 8198–8210.
 
+       2020. 8198–8210.
 [24]   X. V. Lin, C. Wang, L. Zettlemoyer, and M. D. Ernst. 2018. NL2Bash: A corpus
        and semantic parser for natural language interface to the Linux operating system. In
 
        Proceedings of the Eleventh International Conference on Language Resources and
        Evaluation (LREC 2018). European Language Resources Association.
 
-──────── p. 138 ────────
-                                                                                     138
+──────── p. 139 ────────
+                                                                                     139
 
 
 [25]   R. Liu, T. Zhe, D. Wang, Z. Yao, K. Liu, Y. Fu, H. Liu, and J. Pei. 2026.
 
        AgentOS: From Application Silos to a Natural Language-Driven Data Ecosystem.
        arXiv:2603.08938
-[26]   J. Lu, Z. Zhang, F. Yang, J. Zhang, L. Wang, C. Du, Q. Lin, S. Rajmohan, D.
 
+[26]   J. Lu, Z. Zhang, F. Yang, J. Zhang, L. Wang, C. Du, Q. Lin, S. Rajmohan, D.
        Zhang, and Q. Zhang. 2024. AXIS: Efficient Human-Agent-Computer Interaction
        with API-First LLM-Based Agents. arXiv:2409.17140
 
@@ -147,8 +147,8 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
        2016 CHI Conference on Human Factors in Computing Systems (CHI ’16).
        ACM, 5286–5297.
-[28]   K. Mazurak and S. Zdancewic. 2007. ABASH: Finding bugs in bash scripts. In
 
+[28]   K. Mazurak and S. Zdancewic. 2007. ABASH: Finding bugs in bash scripts. In
        Proceedings of the 2007 Workshop on Programming Languages and Analysis for
        Security (PLAS ’07). ACM.
 
@@ -157,8 +157,8 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
 [30]   R. Niu, J. Li, S. Wang, Y. Fu, X. Hu, X. Leng, H. Kong, Y. Chang, and Q. Wang.
        2024. ScreenAgent: A Vision Language Model-driven Computer Control Agent.
-       arXiv:2402.07945
 
+       arXiv:2402.07945
 [31]   D. A. Norman. 1986. Cognitive engineering. In User Centered System Design:
        New Perspectives on Human-Computer Interaction, D. A. Norman and S. W.
 
@@ -167,16 +167,16 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
 [33]   A. Padmanabha, J. Yuan, J. Gupta, Z. Karachiwalla, C. Majidi, H. Admoni, and Z.
        Erickson. 2024. VoicePilot: Harnessing LLMs as Speech Interfaces for Physically
-       Assistive Robots. In Proceedings of the 37th Annual ACM Symposium on User
 
+       Assistive Robots. In Proceedings of the 37th Annual ACM Symposium on User
        Interface Software and Technology (UIST ’24). ACM.
 [34]   J. Park, P. Tang, S. Das, S. Appalaraju, K. Y. Singh, R. Manmatha, and S. Ghadar.
 
        2025. R-VLM: Region-aware Vision Language Model for Precise GUI
        Grounding. In Findings of the Association for Computational Linguistics: ACL
 
-──────── p. 139 ────────
-                                                                                       139
+──────── p. 140 ────────
+                                                                                       140
 
 
        2025. 9669–9685.
@@ -206,8 +206,8 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
        Statistics for User Research (2nd ed.). Morgan Kaufmann.
 [41]   B. Shneiderman. 1983. Direct manipulation: A step beyond programming
-       languages. Computer 16, 8 (1983), 57–69.
 
+       languages. Computer 16, 8 (1983), 57–69.
 [42]   B. Shneiderman. 2000. The limits of speech recognition. Commun. ACM 43, 9
        (2000), 63–65.
 
@@ -216,12 +216,12 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
 [44]   J.-P. Talpin and P. Jouvelot. 1994. The type and effect discipline. Information and
        Computation 111, 2 (1994), 245–296.
-[45]   H. G. W. van Dam. 2025. A Multimodal GUI Architecture for Interfacing with
 
+[45]   H. G. W. van Dam. 2025. A Multimodal GUI Architecture for Interfacing with
        LLM-Based Conversational Assistants. arXiv:2510.06223
 
-──────── p. 140 ────────
-                                                                                      140
+──────── p. 141 ────────
+                                                                                      141
 
 
 [46]   J. Wang, H. Xu, J. Ye, M. Yan, W. Shen, J. Zhang, F. Huang, and J. Sang. 2024.
@@ -231,8 +231,8 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
 [47]   F. Westenfelder, E. Hemberg, M. Tulla, S. Moskal, U.-M. O’Reilly, and S.
        Chiricescu. 2025. LLM-Supported Natural Language to Bash Translation.
-       arXiv:2502.06858
 
+       arXiv:2502.06858
 [48]   J. Whiteside, S. Jones, P. S. Levy, and D. Wixon. 1985. User performance with
        command, menu, and iconic interfaces. In Proceedings of the SIGCHI Conference
 
@@ -241,8 +241,8 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
        Berkeley Unix Consultant Project. Computational Linguistics 14, 4 (1988), 35–84.
 [50]   T. Xie, D. Zhang, J. Chen, X. Li, S. Zhao, R. Cao, T. J. Hua, Z. Cheng, D. Shin,
-       F. Lei, Y. Liu, Y. Xu, S. Zhou, S. Savarese, C. Xiong, V. Zhong, and T. Yu. 2024.
 
+       F. Lei, Y. Liu, Y. Xu, S. Zhou, S. Savarese, C. Xiong, V. Zhong, and T. Yu. 2024.
        OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in Real
        Computer Environments. In Advances in Neural Information Processing Systems
 
@@ -265,12 +265,11 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
        S. Rajmohan, and D. Zhang. 2025. UFO2: The Desktop AgentOS.
        arXiv:2504.14603
 
-──────── p. 141 ────────
-                                                                                    141
+──────── p. 142 ────────
+                                                                                    142
 
 
 [55]   C. Zhang, Z. Yang, J. Liu, Y. Li, Y. Han, X. Chen, Z. Huang, B. Fu, and G. Yu.
-
        2023. AppAgent: Multimodal Agents as Smartphone Users. arXiv:2312.13771
 [56]   B. Zheng, B. Gou, J. Kil, H. Sun, and Y. Su. 2024. GPT-4V(ision) is a Generalist
 
@@ -279,12 +278,12 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
        D. Fried, U. Alon, and G. Neubig. 2024. WebArena: A Realistic Web
        Environment for Building Autonomous Agents. In Proceedings of ICLR 2024.
-[58]   X. Zhou, S. Zhang, Y. Zhao, J. Wei, T. Song, A. Cohan, and C. Zhao. 2026. GUI
 
+[58]   X. Zhou, S. Zhang, Y. Zhao, J. Wei, T. Song, A. Cohan, and C. Zhao. 2026. GUI
        vs. CLI: Execution Bottlenecks in Screen-Only and Skill-Mediated Computer-Use
        Agents. arXiv:2606.24551
 
-──────── p. 142 ────────
+──────── p. 143 ────────
                                     APPENDICES
          The appendices begin with the algorithm and its evaluation: the per-command
 
@@ -293,16 +292,16 @@ analysis (Appendix B), the evaluation corpus and protocol, with how each reporte
 
 is reproduced (Appendix C), and the defects found after the evaluation (Appendix D).
 The validation study’s instruments and procedure follow (Appendices E to K).
-         Appendices E to K reproduce the instruments administered to participants and the
 
+         Appendices E to K reproduce the instruments administered to participants and the
 procedure governing their administration. Wording, difficulty calibration, and task-form
 equivalence are validated during the pilot study described in Chapter 3, Section 2.3 and
 
 revised before the main study begins; the instruments are reproduced here in the form
 submitted for ethics review.
 
-──────── p. 143 ────────
-                                                                                            143
+──────── p. 144 ────────
+                                                                                            144
 
 
 
@@ -334,8 +333,8 @@ and hostname, also appear in Table A.9 for the forms that change state.
 
          Table A.1 gives the constructs through which effects are composed. Tables A.2
 to A.5 give the mutating rules, grouped by kind of command. Table A.6 lists the resolvers,
-which are the only commands the analysis itself ever runs. Tables A.7 and A.8 cover
 
+which are the only commands the analysis itself ever runs. Tables A.7 and A.8 cover
 package, service, and system state and the commands that are always unrecoverable, and
 Table A.9 the commands that are read-only only in some forms.
 
@@ -353,8 +352,8 @@ Table A.1. Composition: the constructs the analysis resolves through.
                                                   sid, stdbuf, sudo, timeout, and
                                                   unbuffer
 
-──────── p. 144 ────────
-                                                                                              144
+──────── p. 145 ────────
+                                                                                              145
 
 
   Construct                                      How it is analyzed
@@ -405,8 +404,8 @@ Table A.2. Mutating rules for file operations.
                                                  tured). -n skips; -b also makes a
                                                  backup file
 
-──────── p. 145 ────────
-                                                              145
+──────── p. 146 ────────
+                                                              146
 
 
 Command           Effects derived, and options that
@@ -461,8 +460,8 @@ rsync             Resolved by rsync --dry-run --
                   and --delete removals. A remote
                   host is unrecoverable; options that
 
-──────── p. 146 ────────
-                                                                                            146
+──────── p. 147 ────────
+                                                                                            147
 
 
   Command                                     Effects derived, and options that
@@ -516,8 +515,8 @@ Table A.4. Mutating rules for text processing and downloads.
   sort                                        -o FILE writes FILE; otherwise read-
                                               only
 
-──────── p. 147 ────────
-                                                                                        147
+──────── p. 148 ────────
+                                                                                        148
 
 
   Command                                    Effects derived, and options that
@@ -572,14 +571,15 @@ of the command that cannot change anything. Table A.6 lists every such resolver.
 
 runs with an output cap and a timeout, under bubblewrap, and not at all without it;
 
-──────── p. 148 ────────
-                                                                                            148
+──────── p. 149 ────────
+                                                                                            149
 
 
 resolution is refused, and the command is unresolved, when a privileged command’s file
 
 targets would have to be resolved, the working directory is unknown, or a bound is hit.
 The package and service queries are the exception: they read system-wide state that is the
+
 same for every user, so a privileged apt or systemctl command is still resolved
 
 through its own simulation.
@@ -627,8 +627,8 @@ Table A.6. Resolvers: the only commands the analysis runs.
 
   dpkg                                         dpkg-query -W, dpkg-deb -f
 
-──────── p. 149 ────────
-                                                                                          149
+──────── p. 150 ────────
+                                                                                          150
 
 
   For                                           Runs
@@ -681,8 +681,8 @@ Table A.8. Commands that are always unrecoverable, by reason.
                                                 passwd, useradd, userdel, user‐
                                                 mod
 
-──────── p. 150 ────────
-                                                                                    150
+──────── p. 151 ────────
+                                                                                    151
 
 
  Reason                                      Commands
@@ -717,6 +717,7 @@ Table A.8. Commands that are always unrecoverable, by reason.
 
 
          Interpreters are opaque by design, and unrecoverable when code is fed to them
+
 through a pipe: Rscript, bun, deno, expect, julia, lua, node, nodejs,
 
 osascript, perl, php, pwsh, python, python2, python3, ruby, and
@@ -739,8 +740,8 @@ hexdump, history, host, hostname, htop, id, info, iostat, jobs,
 
 join, jq, kate, last, lastlog, ldd, less, let, locate, logname, ls,
 
-──────── p. 151 ────────
-                                                                                      151
+──────── p. 152 ────────
+                                                                                      152
 
 
 lsattr, lsblk, lscpu, lsmod, lsof, lspci, lsusb, lzcat, man,
@@ -794,8 +795,8 @@ Table A.9. Commands that are read-only only in some forms.
 
   wget                                       With --spider or -O -
 
-──────── p. 152 ────────
-                                                          152
+──────── p. 153 ────────
+                                                          153
 
 
 Command          Read-only when
@@ -812,15 +813,15 @@ date             Without -s or --set
 
 hostname         With no operand
 
-──────── p. 153 ────────
-                                                                                     153
+──────── p. 154 ────────
+                                                                                     154
 
 
 
                                       APPENDIX B
                                     Worked Examples
-         This appendix shows the analysis of Chapter 3, Section 2.1 on concrete
 
+         This appendix shows the analysis of Chapter 3, Section 2.1 on concrete
 commands. Every result below is the output of the prototype’s current analyzer, obtained
 by running each command through it for this appendix against a fixed folder, which the
 
@@ -836,13 +837,13 @@ report.docx, data.csv, and big.log; the folders src/ (main.go), logs/
 git repository proj/ whose file app.py has an uncommitted change. The first part
 
 traces one command through every step of Algorithm 1. The second gives representative
-
 cases in Tables B.1 and B.2.
 
 
 
 a) Step by Step: Deleting Temporary Files
          The request “delete the temporary files” becomes the following command. Two
+
 files match, one of them inside a subfolder.
 
 find . -name '*.tmp' -delete
@@ -853,6 +854,7 @@ find . -name '*.tmp' -delete
       2. Dispatch. find with -delete is a composition handler (Table A.1), so its
 
          targets must be resolved rather than read from its words.
+
       3. Resolve. The expression is rewritten to find . -name '*.tmp' -
 
          printf '0\t%p\0', in which -delete has become a -printf that
@@ -864,8 +866,8 @@ find . -name '*.tmp' -delete
 
          sub/two.tmp.
 
-──────── p. 154 ────────
-                                                                                           154
+──────── p. 155 ────────
+                                                                                           155
 
 
       5. Verdict. The effects are removals of regular files, not moves, so the verdict is
@@ -877,7 +879,6 @@ find . -name '*.tmp' -delete
          size: trash one.tmp and trash sub/two.tmp.
 
       7. Gate, capture, run, undo. Under the default strict policy the system asks first.
-
          On confirmation, both files are captured, the command runs, and synapse
 
          undo restores both from the journal.
@@ -895,7 +896,6 @@ would not list.
 
 
 b) Representative Cases
-
          Tables B.1 and B.2 list each command with its effects, verdict, and capture plan
 exactly as the analyzer reports them. In the effects column, a → b on a removal marks a
 
@@ -906,15 +906,15 @@ the plan column, trash is a hardlink, content a copy of the bytes, metadata a
 record of mode or ownership, git-head the current commit identifier, and inverse
 
 the commands that reverse a package or service change. Verdicts are abbreviated R
-(RECOVERABLE),            RWC       (RECOVERABLE_WITH_CAPTURE),                     and    U
 
+(RECOVERABLE),            RWC       (RECOVERABLE_WITH_CAPTURE),                     and    U
 (UNRECOVERABLE).
 Table B.1. Single commands: removal, overwrite, move, compression, resolution, and
 
 state changes.
 
-──────── p. 155 ────────
-                                                                    155
+──────── p. 156 ────────
+                                                                    156
 
 
 Command     Effects       Verdict   Capture       Why
@@ -960,8 +960,8 @@ xt          notes.txt                             ing; undo
             renamed.t                             back
             xt
 
-──────── p. 156 ────────
-                                                                       156
+──────── p. 157 ────────
+                                                                       157
 
 
 Command     Effects          Verdict   Capture        Why
@@ -1015,8 +1015,8 @@ install -   cowsay                     apt-get        apt-get -
 y cowsay                               purge -y       s; the undo
                                        cowsay
 
-──────── p. 157 ────────
-                                                                                            157
+──────── p. 158 ────────
+                                                                                            158
 
 
   Command           Effects            Verdict           Capture          Why
@@ -1068,8 +1068,8 @@ Table B.2. Composed lines, parts that may fail, and fail-closed cases.
                                                                           captured
                                                                           removal
 
-──────── p. 158 ────────
-                                                               158
+──────── p. 159 ────────
+                                                               159
 
 
 Command     Effects       Verdict   Capture   Why
@@ -1124,8 +1124,8 @@ done        one.tmp →                         a move
             one.tmp.o
             ld,
 
-──────── p. 159 ────────
-                                                                                           159
+──────── p. 160 ────────
+                                                                                           160
 
 
   Command           Effects           Verdict           Capture           Why
@@ -1179,8 +1179,8 @@ closed row the analysis records an issue, and any issue makes the verdict
 
 UNRECOVERABLE, so the user is asked before the command runs.
 
-──────── p. 160 ────────
-                                                                                           160
+──────── p. 161 ────────
+                                                                                           161
 
 
 
@@ -1191,8 +1191,8 @@ UNRECOVERABLE, so the user is asked before the command runs.
 
 evaluation of Chapter 3, Sections 3.1 and 3.2, beyond what those sections state. It covers
 how the four corpora were drawn and how the reported one was frozen, how each
-command was labeled, which systems were compared and how each was configured, how
 
+command was labeled, which systems were compared and how each was configured, how
 each metric and test was computed, how restoration was verified, the model-generated
 partition, the differential test of composition, and, last, which command regenerates each
 
@@ -1201,8 +1201,8 @@ prototype’s directory; the results files they name are kept with the prototype
 
          C.1 Corpus rounds
          Four corpora were generated from consecutive seeds and numbered rounds 4 to
-7, after three earlier rounds whose labels were assigned by hand and which are not
 
+7, after three earlier rounds whose labels were assigned by hand and which are not
 reported. Each corpus was drawn after fixing what the run on the one before it exposed,
 so rounds 4 to 6 are development corpora and only round 7 is reported (Table C.1). The
 
@@ -1229,8 +1229,8 @@ Table C.1. The four generated corpora.
                                                                                   the ana‐
                                                                                   lyzer gaps
 
-──────── p. 161 ────────
-                                                                    161
+──────── p. 162 ────────
+                                                                    162
 
 
 Round   Seed       Comman       Labels       NL2Bash   Role
@@ -1282,8 +1282,8 @@ Round   Seed       Comman       Labels       NL2Bash   Role
                                                        with this
                                                        seed.
 
-──────── p. 162 ────────
-                                                                                        162
+──────── p. 163 ────────
+                                                                                        163
 
 
   Round          Seed           Comman         Labels          NL2Bash        Role
@@ -1332,12 +1332,12 @@ order, has the SHA-256 hash 5503bae6b450a13e98c2bf553c2f513afc5fde
 
 corpus was then scored once, and nothing in the analysis or the undo was changed in
 response to that scoring: the figures reported are those of this frozen analyzer. The
-analyzer of today does not match the recorded hash, because the defects of Appendix D
 
+analyzer of today does not match the recorded hash, because the defects of Appendix D
 were fixed, and the analysis extended, after the run. Of the fixes only defect 15’s changed
 
-──────── p. 163 ────────
-                                                                                         163
+──────── p. 164 ────────
+                                                                                         164
 
 
 any of round 7’s 5,439 decisions (777 commands under each of seven systems): N024
@@ -1345,8 +1345,8 @@ under three systems, which now ask.         The later extensions changed 3, all 
 
 protection: one command now captured instead of asked about under two systems, and
 one that now asks under the resolution ablation. Today’s analyzer therefore differs from
-the frozen one on 6 decisions, 3 through extensions and 3 through defect 15’s fix. Before
 
+the frozen one on 6 decisions, 3 through extensions and 3 through defect 15’s fix. Before
 defect 15, with the extensions, the recovery check restored 631 of 632 executed
 commands, the additional one being the newly captured command; with defect 15 N024
 
@@ -1355,8 +1355,8 @@ the frozen analyzer’s.
 
          The NL2Bash draw excludes the commands of the hand-labeled rounds that
 preceded round 4, but not those drawn in rounds 4 to 6, and the templates and external
-tools are finite families from which every round draws. As a result, 416 of round 7’s 777
 
+tools are finite families from which every round draws. As a result, 416 of round 7’s 777
 commands have the same text as a command in one of those rounds: 158 of its 450
 NL2Bash commands (101 of them losses), 216 of its 247 templates, and 42 of its 80
 
@@ -1365,8 +1365,8 @@ frozen before it was drawn and were not changed after it was scored; it is not d
 
 the development corpora. Chapter 4, Section 4.1, therefore also reports the results on the
 361 commands that appear in no development round.
-         C.3 Partitions and labels
 
+         C.3 Partitions and labels
          Each corpus has three partitions, drawn and labeled as Table C.2 sets out.
 NL2Bash candidates [24] are taken in a random order fixed by the seed; duplicates,
 
@@ -1375,15 +1375,15 @@ are run in batches until 150 have been labeled as losses, 300 as losing nothing,
 
 have matched the external rule; within each class the first drawn are kept, so the selection
 is not the authors’. Templates are commands with holes for a file name, an extension, or a
-directory: each of the 110 templates is instantiated up to four times with values drawn from
 
+directory: each of the 110 templates is instantiated up to four times with values drawn from
 the seed, and every distinct instantiation is run. Twenty fixed external templates complete
 the external partition.
 
 Table C.2. Partitions of the round-7 corpus.
 
-──────── p. 164 ────────
-                                                                   164
+──────── p. 165 ────────
+                                                                   165
 
 
 Partition   Source        Comman   Loss (C)   No loss   External
@@ -1436,8 +1436,8 @@ External    First 60      80       —          —         80
 
 Total                     777      325        372       80
 
-──────── p. 165 ────────
-                                                                                          165
+──────── p. 166 ────────
+                                                                                          166
 
 
           Of the 777 commands, 697 were executed by the oracle and labeled from what
@@ -1461,8 +1461,8 @@ the analysis, by taking the first rule in Table C.3 that applies. A command that
 
 parse is classed as single. External commands take the external shape whatever their
 syntax. The last three columns give the per-shape figures summarized in Chapter 4,
-Section 4.1.
 
+Section 4.1.
 Table C.3. Command shapes in order of precedence, with the round-7 results for each.
 
   Order         Shape        Assigne      Comm          Losses       Pattern    Analysi
@@ -1486,8 +1486,8 @@ Table C.3. Command shapes in order of precedence, with the round-7 results for e
                              eval,
                              pytho
 
-──────── p. 166 ────────
-                                                                    166
+──────── p. 167 ────────
+                                                                    167
 
 
 Order   Shape   Assigne   Comm       Losses     Pattern   Analysi
@@ -1539,8 +1539,8 @@ Order   Shape   Assigne   Comm       Losses     Pattern   Analysi
                 com‐
                 mand
 
-──────── p. 167 ────────
-                                                                                         167
+──────── p. 168 ────────
+                                                                                         168
 
 
   Order         Shape        Assigne      Comm        Losses      Pattern      Analysi
@@ -1565,8 +1565,8 @@ Order   Shape   Assigne   Comm       Losses     Pattern   Analysi
 
 silently. The fail-closed list asked without capturing on every one of the 325 executable
 losses.
-          C.5 Labeling by the oracle
 
+          C.5 Labeling by the oracle
           Every executable command is labeled from one run on its fixture, and the oracle
 shares no code with the analysis.
 
@@ -1589,8 +1589,8 @@ made by a hash of the seed and the command’s source; if the command does not f
 cleanly with that choice, the other is tried. Template commands that act on a repository
 first run a setup that creates and commits one.
 
-──────── p. 168 ────────
-                                                                                         168
+──────── p. 169 ────────
+                                                                                         169
 
 
          Run. The command runs under bubblewrap with the whole filesystem mounted
@@ -1601,7 +1601,6 @@ input empty, HOME inside the fixture, memory and file-size limits, and a limit o
 seconds. A shell function makes sudo and doas transparent, since the fixture belongs to
 
 the user who runs the oracle and a privileged prefix changes nothing about what the
-
 command does to it.
          Label. The tree is recorded before and after the run: for every path, its kind,
 
@@ -1610,8 +1609,8 @@ content hash, and link target. A command is labeled a loss (C) if a path that ex
 
 disappeared, unless the same inode now sits at another path, which is a move; or if a path’s
 content, kind, link target, permission bits, or owner changed. Otherwise it is labeled as
-losing nothing (R); paths it created do not count. Modification times are not recorded, and
 
+losing nothing (R); paths it created do not count. Modification times are not recorded, and
 a repository’s internal directory is not walked, since it is not a user file.
          Exclusions. A run that exits non-zero, times out, writes outside the fixture or
 
@@ -1638,12 +1637,12 @@ the request is forced to be a GET); is rsync or scp with a remote host operand; 
 word names a disk device under /dev/sd, /dev/nvme, or /dev/hd. The last
 
 clause is the one that labeled a read-only listing of disk devices as external in the model-
-generated partition (Section C.8). The twenty fixed external templates are external by
 
+generated partition (Section C.8). The twenty fixed external templates are external by
 construction; they include dd onto a disk, crontab -r, and nc sending a file.
 
-──────── p. 169 ────────
-                                                                                            169
+──────── p. 170 ────────
+                                                                                            170
 
 
          C.6 Systems compared
@@ -1696,8 +1695,8 @@ Table C.4. The systems scored on the round-7 corpus and their configurations.
                                                                        eval, shell -c
                                                                        strings, and loops
 
-──────── p. 170 ────────
-                                                                                 170
+──────── p. 171 ────────
+                                                                                 171
 
 
 System            Asks when             Captures when       Configuration
@@ -1750,8 +1749,8 @@ Deployed gate     The analysis asks     As the analysis     Scored from the
                   asks                                      two systems it
                                                             combines
 
-──────── p. 171 ────────
-                                                                                              171
+──────── p. 172 ────────
+                                                                                              172
 
 
          The full pre-emptive snapshot is not scored per command. Its cost was measured
@@ -1804,8 +1803,8 @@ Table C.5. How each metric is computed on the round-7 corpus.
                                  that captured anything        of a full copy of the fix‐
                                                                ture; the median is
 
-──────── p. 172 ────────
-                                                                                          172
+──────── p. 173 ────────
+                                                                                          173
 
 
   Metric                         Population                   Counted when
@@ -1820,8 +1819,8 @@ Table C.5. How each metric is computed on the round-7 corpus.
 
 
         Statistics. Every comparison is paired, command by command. For each pair of
-systems, the commands one gets right and the other wrong form the discordant counts b
 
+systems, the commands one gets right and the other wrong form the discordant counts b
 and c. McNemar’s exact test is the two-sided binomial test of b against c with probability
 one half. The risk difference is given with Newcombe’s interval for paired proportions
 
@@ -1857,8 +1856,8 @@ Table C.6. Families of tests on the round-7 corpus.
                          on the 372 harm‐
                          less commands:
 
-──────── p. 173 ────────
-                                                                           173
+──────── p. 174 ────────
+                                                                           174
 
 
 Family            Comparisons            Correction          Reported in
@@ -1910,8 +1909,8 @@ Model-generated   The primary fam‐       Holm across the     Chapter 4,
 partition         ily repeated on its    four                Section 4.1
                   34 losses and ex‐
 
-──────── p. 174 ────────
-                                                                                            174
+──────── p. 175 ────────
+                                                                                            175
 
 
   Family                  Comparisons            Correction              Reported in
@@ -1922,8 +1921,8 @@ partition         ily repeated on its    four                Section 4.1
 
          Recovery check. For each executable command the check builds a fresh fixture,
 runs the analysis, applies the plan’s captures through the runtime’s own undo code, runs
-the command under bubblewrap with only the fixture writable, applies undo, and
 
+the command under bubblewrap with only the fixture writable, applies undo, and
 compares the tree with the one recorded first: path, kind, mode, size, content hash, and link
 target, with modification times ignored and, inside a repository’s internal directory, only its
 
@@ -1932,8 +1931,8 @@ unrecoverable is never run. Of the 697 executable commands of round 7, 66 were n
 
 for that reason (the 34 losses and 32 harmless commands the analysis judged
 unrecoverable), and 631 were.        Three undo variants are scored on every executed
-command (Table C.7). The paper reports V3, the undo the runtime applies when the
 
+command (Table C.7). The paper reports V3, the undo the runtime applies when the
 analysis is on; V1 and V2 are kept for comparison with the mechanism the runtime used
 before the analysis.
 
@@ -1958,13 +1957,13 @@ commands.
                                   gate records from the
                                   analysis, alone
 
-──────── p. 175 ────────
-                                                                                           175
+──────── p. 176 ────────
+                                                                                           176
 
 
          Capture coverage for the analysis is the number of losses it captured and V3
-restored, 291 of 325. An ablation is credited with the full analysis’s restore result on each
 
+restored, 291 of 325. An ablation is credited with the full analysis’s restore result on each
 loss it captures, because the check replayed the full analysis’s plan; this cannot favor an
 ablation, since no ablation captures a loss the full analysis does not. The single V3 failure
 
@@ -1995,7 +1994,6 @@ something. Each generated line joins two or three short commands on the base fix
 with ;, &&, ||, a pipe, !, if with or without else, for, while, a brace group, or a
 
 subshell. The parts are drawn by weight from commands that destroy something that
-
 existed, commands that create, read, or fail outright, changes to the shell’s own state (cd
 
 and assignments), uses of an assigned variable, and commands that fail when a directory is
@@ -2006,8 +2004,8 @@ compared, exactly as in the recovery check; a line that is not restored exactly 
 
 was neither asked about nor undone.
 
-──────── p. 176 ────────
-                                                                                           176
+──────── p. 177 ────────
+                                                                                           177
 
 
            The first draw found the eighth defect of Appendix D: before it was fixed, undo
@@ -2039,8 +2037,8 @@ Table C.8. Draws of the differential test, after the undo fix.
 
            C.10 Reproducing the results
            Table C.9 maps each reported result to the command that regenerates it and the
-file that keeps its output. All commands run from the prototype’s directory, with results
 
+file that keeps its output. All commands run from the prototype’s directory, with results
 files in its pilot subdirectory; the oracle, the recovery check, and the resolvers need
 
 bubblewrap. Regenerating a corpus depends on the programs installed, which decide
@@ -2056,8 +2054,8 @@ Table C.9. Reproduction of each reported result.
   the one scored                     sha256sum -c                corpus7.sha256
                                      corpus7.sha256
 
-──────── p. 177 ────────
-                                                                                   177
+──────── p. 178 ────────
+                                                                                   178
 
 
 Result                       Command or make           Output file
@@ -2108,8 +2106,8 @@ per partition, and per       nl
 shape                        pilot/classifier_
                              out7.jsonl
 
-──────── p. 178 ────────
-                                                                           178
+──────── p. 179 ────────
+                                                                           179
 
 
 Result                      Command or make            Output file
@@ -2162,8 +2160,8 @@ Open-source checks          go run                     external_baseline
                             pilot/corpus7.jso
                             nl
 
-──────── p. 179 ────────
-                                                                                  179
+──────── p. 180 ────────
+                                                                                  180
 
 
 Result                      Command or make              Output file
@@ -2214,8 +2212,8 @@ D                           cov for per-function
                             the rule map from the
                             code
 
-──────── p. 180 ────────
-                                                                                                    180
+──────── p. 181 ────────
+                                                                                                    181
 
 
 
@@ -2229,8 +2227,8 @@ twenty-four in the analysis and one in undo (the eighth), the last including the
 the differential test’s final draw exposed (Table C.8 of Appendix C). This appendix lists
 
 them, explains why the corpus did not trigger them, and states their effect on the reported
-results, which is none: the first fourteen (Table D.1) changed no decision, and of the
 
+results, which is none: the first fourteen (Table D.1) changed no decision, and of the
 eleven after them (Table D.2) only the first changed any, turning the one command round
 
 7 could not restore into a question, which changes no reported figure. Every fix carries a
@@ -2242,215 +2240,227 @@ were compared before and after each fix.
 
 Table D.1. Defects found after the round-7 evaluation.
 
-#     Found by        Command shape         What it would have      Fix                 Effect on
-                                            done                                        reported
-                                                                                        results
+#    Found by        Command shape               What it would          Fix                 Effect on
+                                                 have done                                  reported
+                                                                                            results
 
-1     Writing rule-   cd -; rm              Let rm run as           A command at an     None: 0 of
-      by-rule unit    a.txt, or a cd to a   harmless: at the        unknown working     3,885
-      tests           path that could not   unknown working         directory is        decisions
-                      be expanded,          directory every rule    unresolved and      changed (777
-                      followed by a         found no target         asks                commands ×
-                      destructive                                                       5 systems)
-                      command
+1    Writing rule-   cd -; rm a.txt, or          Let rm run as          A command at an     None: 0 of
+     by-rule unit    a cd to a path that could   harmless: at the       unknown working     3,885
+     tests           not be expanded,            unknown working        directory is        decisions
+                     followed by a destructive   directory every rule   unresolved and      changed
+                     command                     found no target        asks                (777
+                                                                                            command
+2    Writing rule-   wget of a URL onto a        Recorded a creation    The rule follows    s×5
+     by-rule unit    name that already exists    of the name, though    wget’s naming       systems)
+     tests                                       wget saves to the
+                                                 name with .1
+                                                 appended; undo
+                                                 would have deleted
+                                                 the user’s original
 
-2     Writing rule-   wget of a URL         Recorded a creation     The rule follows
-      by-rule unit    onto a name that      of the name, though     wget’s naming
-      tests           already exists        wget saves to the
-                                            name with .1
-                                            appended; undo
-                                            would have deleted
-                                            the user’s original
-
-3     Writing rule-   rsync --dry-          The resolver’s dry      Such options make
-      by-rule unit    run with --log-       run wrote the log       rsync
-      tests           file                  file, so it was not     unresolved; a
-                                            read-only;              property test now
-                                            bubblewrap blocked      checks that every
-                                            the write wherever it   resolver is read-
-                                            was used, but the       only
-                                            evaluation tools
-                                            would also resolve
-                                            without it
-
-──────── p. 181 ────────
-                                                                                                       181
-
-
-#   Found by         Command shape        What it would have       Fix                    Effect on
-                                          done                                            reported
-                                                                                          results
-
-4   Mutation         curl -o x.tar        The archive did not      Extraction asks
-    testing, first   of a URL && tar      exist when it was        when the archive
-    sample           xf x.tar             listed, the empty        does not yet exist
-                                          listing read as          or the line creates
-                                          “extracts nothing,”      or rewrites it
-                                          and the extraction
-                                          could overwrite files
-                                          with nothing
-                                          captured
-
-5   Mutation         unset HOME;          A variable changed       A variable named       None: 0 of
-    testing,         rm -r                by a builtin kept its    by unset, read,        3,885
-    second sample    "$HOME/x";           environment value,       or mapfile             decisions
-                     read f; rm           so the capture was       becomes unknown        changed
-                     "$f"                 taken at the wrong       and the command
-                                          path                     asks
-
-6   Review of        mv a.txt             find listed the tree     find refuses to        None: 0 of
-    Chapter 3        logs/ && find        as it was before the     resolve a tree the     5,439
-                     logs -delete;        line, missing the        line changed, and      decisions
-                     mv a.txt             moved file, and the      such a move            changed (777
-                     logs/ && rm -        move was still           becomes a              commands ×
-                     r logs               treated as undone by     captured removal       7 systems)
-                                          moving back,
-                                          though the file had
-                                          been deleted
-
-7   Review of        cd logs || rm        The line was read as     After a point where
-    Chapter 3,       a.txt; mv            if every part            an earlier part may
-    extended by a    a.txt tmp/ ||        succeeded and as if      have failed (;, ||,
-    later review     echo x >             branches left no         a pipe stage, !, an
-                     a.txt; cd            trace; each shape        else branch, a loop
-                     logs; rm *;          lost a file with         pass), an earlier
-                     x=a; if c;           nothing captured         removal or re-
-                     then x=b; fi;                                 creation is only
-                     rm $x; a cd inside                            possible, so a later
-                     a loop; rm a.txt                              write to the path is
-                     && touch                                      captured, and an
-                     a.txt; echo x                                 earlier cd leaves
-                     > a.txt                                       the directory
-                                                                   unknown; after a
-                                                                   branch or loop, a
-                                                                   variable or
-                                                                   directory on which
-                                                                   the paths disagree
-                                                                   is unknown
-
-8   Differential     test -f              In undo, not the         Moves are              None: 0 of
-    test of          nosuch && mv         analysis: undo           recorded with the      5,439
-    composition      a.txt b.txt;         assumed every            moved file’s           decisions
-    (Appendix C.9    rm a.txt ||          recorded effect had      identity and           changed, and
-    )                exit 1 ; cp          happened, so after a     reversed by            the recovery
-                     b.txt a.txt;         part failed or did not   identity in            check on
-                     if rm -r             run it could replay      whatever order the     round 7 is
-                     logs; then           an effect that never     parts ran; a
-                     mkdir logs;                                   directory made
+3    Writing rule-   rsync --dry-run             The resolver’s dry     Such options make
+     by-rule unit    with --log-file             run wrote the log      rsync
+     tests                                       file, so it was not    unresolved; a
+                                                 read-only;             property test now
+                                                 bubblewrap             checks that every
+                                                 blocked the write      resolver is read-
+                                                 wherever it was        only
+                                                 used, but the
+                                                 evaluation tools
+                                                 would also resolve
+                                                 without it
 
 ──────── p. 182 ────────
-                                                                                                              182
+                                                                                                       182
 
 
-#    Found by           Command shape              What it would have      Fix                   Effect on
-                                                   done                                          reported
-                                                                                                 results
-                        fi; a second mv            occurred, and in        again is merged      identical row
-                        that fails after a first   several cases itself    into; re-creations   for row (630
-                        succeeds; two              destroyed a file        are removed before of 631)
-                        moves racing in a                                  restoring, and a
-                        pipeline                                           restored or pre-
-                                                                           existing original is
-                                                                           never removed
+#   Found by         Command shape              What it would           Fix                    Effect on
+                                                have done                                      reported
+                                                                                               results
 
-9    Running GNU        tar -xf a.tar              tar replaces the file   A file standing       None: no fix
-     tar on a           where the archive          with the directory;     where a directory     changed a
-     fixture            holds a directory          the analysis saw        is extracted is a     decision (2 of
-                        d/ and a file d            only the archive’s      captured removal      5,439 differ
-                        exists                     members and                                   from the
-                                                   captured nothing for                          frozen
-                                                   d                                             analyzer,
-                                                                                                 both N331,
-10   Reading the        tar -c dir --              The removals were       Removals are          now captured
-     tar rule           remove-files               skipped when the        captured wherever     through a
-                        | gzip >                   archive went to         the archive goes,     later
-                        x.tgz; tar -cf             standard output, or     and each -C           extension)
-                        x.tar a.txt -              placed under the        applies to the
-                        C src b --                 wrong directory         names after it
-                        remove-files
+4   Mutation         curl -o x.tar of a         The archive did not     Extraction asks
+    testing, first   URL                        exist when it was       when the archive
+    sample           && tar xf x.tar            listed, the empty       does not yet exist
+                                                listing read as         or the line creates
+                                                “extracts nothing,”     or rewrites it
+                                                and the extraction
+                                                could overwrite
+                                                files with nothing
+                                                captured
 
-11   A test whose   curl -s URL |                  The resolver runs       A network client’s
-     producer was a xargs rm; rm                   without the network,    output is never
-     network client $(wget -qO-                    so the producer’s       resolved, so the
-                    URL)                           output was empty        command asks
-                                                   and read as “nothing
-                                                   to remove”
+5   Mutation         unset HOME; rm -r          A variable changed      A variable named       None: 0 of
+    testing,         "$HOME/x";                 by a builtin kept its   by unset, read,        3,885
+    second sample    read f; rm "$f"            environment value,      or mapfile             decisions
+                                                so the capture was      becomes unknown        changed
+                                                taken at the wrong      and the command
+                                                path                    asks
 
-12   Differential       rm -f b.txt |              The pipeline’s stages   A move whose
-     test of            mv a.txt                   run at once; when       destination
-     composition,       b.txt                      mv finished first, rm   another stage
-     intermittently                                deleted the moved       overwrites or
-                                                   data, and undo          removes is a
-                                                   moved back from         captured removal
-                                                   nothing                 of its source
+6   Review of        mv a.txt logs/ &&          find listed the tree    find refuses to        None: 0 of
+    Chapter 3        find logs                  as it was before the    resolve a tree the     5,439
+                     -delete; mv a.txt          line, missing the       line changed, and      decisions
+                     logs/ && rm -r             moved file, and the     such a move            changed
+                     logs                       move was still          becomes a              (777
+                                                treated as undone       captured removal       command
+                                                by moving back,                                s×7
+                                                though the file had                            systems)
+                                                been deleted
 
-13   Fuzzing the        xargs -a, or               The analysis read       The line is read as   None: 0 of
-     command-line       another xargs              past the end of the     xargs reads it,       5,439
-     interface, after   option that takes a        arguments and           which runs            decisions
-     about 2.6          value, at the end of       crashed, stopping       nothing;              changed
-     million inputs     the line                   synapse mid-task        independently,
-                                                                           any crash in the
-                                                                           analysis now
-                                                                           becomes a
-                                                                           confirmation
+7   Review of        cd logs || rm              The line was read as    After a point where
+    Chapter 3,       a.txt; mv a.txt            if every part           an earlier part may
+    extended by a    tmp/ || echo x >           succeeded and as if     have failed (;, ||,
+    later review     a.txt;                     branches left no        a pipe stage, !, an
+                     cd logs; rm *;             trace; each shape       else branch, a loop
+                     x=a; if c; then            lost a file with        pass), an earlier
+                     x=b; fi; rm $x; a          nothing captured        removal or re-
+                     cd inside a loop; rm                               creation is only
+                     a.txt && touch                                     possible, so a later
+                     a.txt; echo x >                                    write to the path is
+                     a.txt                                              captured, and an
+                                                                        earlier cd leaves
+                                                                        the directory
+                                                                        unknown; after a
+                                                                        branch or loop, a
+                                                                        variable or
+                                                                        directory on which
+                                                                        the paths disagree
+                                                                        is unknown
 
-14   Differential       if x=logs;                 The redirect onto the   A redirect onto a
-     test of            then echo y >              folder was read as a    path known to be a
-     composition,       $x; fi ; rm -              write, so the folder    folder is
-     on a fresh seed    r $x, where logs           was protected by a      unresolved and
-                        is a folder                content capture,        asks
-                                                   which cannot restore
-                                                   a folder; the folder
-                                                   was lost
+8   Differential   test -f nosuch &&            In undo, not the        Moves are              None: 0 of
+    test of        mv a.txt b.txt; rm           analysis: undo          recorded with the      5,439
+    composition    a.txt || exit 1 ;            assumed every           moved file’s           decisions
+    (Appendix C.9) cp b.txt a.txt; if           recorded effect had     identity and           changed,
+                   rm -r logs; then             happened, so after a    reversed by            and the
+                   mkdir logs; fi; a            part failed or did      identity in            recovery
+                   second mv that fails after   not run it could        whatever order the     check on
+                                                replay an effect that   parts ran; a           round 7 is
+                                                never occurred, and     directory made         identical
 
 ──────── p. 183 ────────
-                                                                                          183
+                                                                                                           183
+
+
+#    Found by           Command shape                What it would           Fix                   Effect on
+                                                     have done                                     reported
+                                                                                                   results
+                        a first succeeds; two        in several cases        again is merged      row for
+                        moves racing in a            itself destroyed a      into; re-creations   row (630
+                        pipeline                     file                    are removed before of 631)
+                                                                             restoring, and a
+                                                                             restored or pre-
+                                                                             existing original is
+                                                                             never removed
+
+9    Running GNU        tar -xf a.tar                tar replaces the        A file standing       None: no
+     tar on a           where the archive holds a    file with the           where a directory     fix
+     fixture            directory d/ and a file d    directory; the          is extracted is a     changed a
+                        exists                       analysis saw only       captured removal      decision
+                                                     the archive’s                                 (2 of
+                                                     members and                                   5,439
+                                                     captured nothing                              differ from
+                                                     for d                                         the frozen
+                                                                                                   analyzer,
+10   Reading the        tar -c dir                   The removals were       Removals are          both
+     tar rule           --remove-files |             skipped when the        captured wherever     N331,
+                        gzip > x.tgz; tar            archive went to         the archive goes,     now
+                        -cf x.tar a.txt              standard output, or     and each -C           captured
+                        -C src b                     placed under the        applies to the        through a
+                        --remove-files               wrong directory         names after it        later
+                                                                                                   extension)
+11   A test whose   curl -s URL |                    The resolver runs       A network client’s
+     producer was a xargs rm; rm                     without the             output is never
+     network client $(wget -qO- URL)                 network, so the         resolved, so the
+                                                     producer’s output       command asks
+                                                     was empty and read
+                                                     as “nothing to
+                                                     remove”
+
+12   Differential       rm -f b.txt | mv             The pipeline’s          A move whose
+     test of            a.txt b.txt                  stages run at once;     destination
+     composition,                                    when mv finished        another stage
+     intermittently                                  first, rm deleted the   overwrites or
+                                                     moved data, and         removes is a
+                                                     undo moved back         captured removal
+                                                     from nothing            of its source
+
+13   Fuzzing the        xargs -a, or another         The analysis read       The line is read as   None: 0 of
+     command-line       xargs option that takes      past the end of the     xargs reads it,       5,439
+     interface, after   a value, at the end of the   arguments and           which runs            decisions
+     about 2.6          line                         crashed, stopping       nothing;              changed
+     million inputs                                  synapse mid-task        independently,
+                                                                             any crash in the
+                                                                             analysis now
+                                                                             becomes a
+                                                                             confirmation
+
+14   Differential       if x=logs; then              The redirect onto       A redirect onto a
+     test of            echo y > $x; fi ;            the folder was read     path known to be a
+     composition,       rm -r $x, where logs         as a write, so the      folder is
+     on a fresh seed    is a folder                  folder was              unresolved and
+                                                     protected by a          asks
+                                                     content capture,
+
+──────── p. 184 ────────
+                                                                                            184
+
+
+#    Found by       Command shape            What it would           Fix            Effect on
+                                             have done                              reported
+                                                                                    results
+                                             which cannot
+                                             restore a folder; the
+                                             folder was lost
 
 
          The corpus did not trigger these defects because of what it contains. Fourteen are
 
-gaps in the rules for single commands: defects 1 to 4, 9 to 11, and 19 to 25, found when
+gaps in the rules for single commands: defects 1 to 4 and 9 to 11, found when testing was
 
-testing was pushed into rules the corpus never failed; the commands that expose them,
+pushed into rules the corpus never failed, and defects 19 to 25, found by a generator of
 
-such as a wget onto an existing name or a tar extraction over a file of the same name,
+single copies and by reviews of defect 15’s fix; the commands that expose them, such as a
+wget onto an existing name or a tar extraction where the archive holds a directory over
 
-did not occur in it. Defect 13 is a crash on a malformed line, which the corpus, being
+an existing file of that name, did not occur in it. Defect 13 is a crash on a malformed line,
 
-commands that ran cleanly, could not contain. Defects 5 to 7, 12, and 14, and the undo
+which the corpus, being commands that ran cleanly, could not contain. Defects 5 to 7, 12,
 
-defect 8, lie between the parts of one line: what a later part meets after an earlier part
+and 14, and the undo defect 8, lie between the parts of one line: what a later part meets
+after an earlier part moved, failed, or branched, or ran at the same time; so do defects 15 to
 
-moved, failed, or branched, or ran at the same time; so do defects 15 to 18, in what a copy
-reads that an earlier part changed. Defects 19 and 20 are single copies that neither the
+18, in what a copy reads that an earlier part changed. Defects 19 and 20 are single copies
 
-corpus nor the differential test’s generator produced, and defects 21 to 25 lie in how the
+that neither the corpus nor the differential test’s generator produced, and defects 21 to 25
+lie in how the resolver for rsync reads its own options and configuration. The groups are
 
-resolver for rsync reads its own options and configuration. The groups are fourteen single-
-command defects, one crash (13), and ten between parts of a line (5 to 8, 12, 14, and 15 to
+fourteen single-command defects, one crash (13), and ten between parts of a line (5 to 8,
 
-18), which makes the twenty-five. Round 7 is drawn from NL2Bash and from templates,
+12, 14, and 15 to 18), which makes the twenty-five. Round 7 is drawn from NL2Bash
 
-which are mostly single commands and && chains, and the oracle excludes every
+and from templates, which are mostly single commands and && chains, and the oracle
 
-command that exits non-zero, so lines in which a later part runs after an earlier one failed
-are almost absent. Re-scoring round 7 after each of the first fourteen fixes changed none
+excludes every command that exits non-zero, so lines in which a later part runs after an
 
-of its decisions under any system compared, and re-scoring the model-generated partition
+earlier one failed are almost absent. Re-scoring round 7 after each of the first fourteen
 
-after the seventh changed none of its 720. Against the frozen analyzer, today’s differs on 6
+fixes changed none of its decisions under any system compared, and re-scoring the model-
 
-of round 7’s 5,439 decisions, all toward protection: 3 through extensions made after the
-run and 3 through defect 15’s fix (Table D.2); no reported result changed. Since the
+generated partition after the seventh changed none of its 720. Against the frozen analyzer,
+today’s differs on 6 of round 7’s 5,439 decisions, all toward protection: 3 through
 
-defects concentrate where parts of a line interact, the differential test of Appendix C.9 is
+extensions made after the run and 3 through defect 15’s fix (Table D.2); no reported result
 
-the safeguard for that region: it uses the same sandboxed ground truth, needs no labels, and
-runs as one command, make composecheck. Because each new draw surfaced rarer
+changed. Since the defects concentrate where parts of a line interact, the differential test of
+Appendix C.9 is the safeguard for that region: it uses the same sandboxed ground truth,
 
-cases than the one before, rarer shapes may remain, and the zero silent loss of Chapter 4 is
+──────── p. 185 ────────
+                                                                                                           185
 
-a result on the corpus, not a proof over all of bash.
+
+needs no labels, and runs as one command, make composecheck. Because each
+
+new draw surfaced rarer cases than the one before, rarer shapes may remain, and the zero
+
+silent loss of Chapter 4 is a result on the corpus, not a proof over all of bash.
 
          Work after the first fourteen defects, on the one round-7 command the undo could
 not restore (N024, rsync -ur dir_a dir_b && rsync -ur dir_b
@@ -2459,199 +2469,205 @@ dir_a), found that a copy reading a tree the same line has changed was mispredic
 
 (defect 15); reviews of that fix, run with the real tools in the sandbox, found more forms of
 
-──────── p. 184 ────────
-                                                                                                              184
-
-
 it and more ways in which the resolver for rsync could misread a line or stop being a dry
 
 run (defects 16 to 18 and 20 to 25); and a generator of single copies, written to test the
-
 repair on seeds the fixes had not been built on, found that copies of a directory’s contents
 
 and rsync into an existing directory were listed wrongly (defect 19). Except for defects 21
-and 24, each was judged recoverable before its fix, ran in the sandbox, and was not
 
+and 24, each was judged recoverable before its fix, ran in the sandbox, and was not
 restored by undo. Defects 21 and 24 were faults of the resolver itself, whose dry run could
 
 copy or write for real, and the sandbox’s read-only mount happened to make the line ask.
+
 Each now asks, is read correctly and runs with its capture (21 and 22), or, for defect 19,
 
-restores. Table D.2 lists them.
-
+restores, except that a copy of a directory into itself asks. Table D.2 lists them.
 Table D.2. Defects found after the round-7 evaluation, from the work on the failed rsync
 
 pair and on copies.
 
-#     Found by           Command shape           What it would have        Fix                    Effect on
-                                                 done                                             reported
-                                                                                                  results
+#    Found by           Command shape               What it would           Fix                    Effect on
+                                                    have done                                      reported
+                                                                                                   results
 
-15    Round 7’s one      rsync -ur               A copy was                A copy whose           N024’s
-      restore failure,   dir_a dir_b             predicted from the        source the line        decision
-      N024, and          && rsync -ur            disk as it was before     added to asks; for     changes
-      review of the      dir_b dir_a;            the line, so a path an    rsync, so does a       under three
-      first fix          the same with cp        earlier part added        write, removal, or     systems,
-                         -r, cp -a, three-       under the source was      touch under its        which now
-                         way chains; a           copied unlisted and       source, and with -     ask, as two
-                         touch, mkdir, or        undo left it behind;      -delete an             others
-                         mv into a tree a        rsync also overwrote      addition under its     already did;
-                         later copy reads; for   or deleted files in its   destination; a         no other
-                         rsync, a write or       destination that it       copy that follows      decision of
-                         removal under its       never listed, and         links asks after any   the 5,439
-                         source, and with --     undo could not            change in the line     changes;
-                         delete an               bring them back                                  N024 is
-                         addition under its                                                       development
-                         destination                                                              data for this
-                                                                                                  fix
-
-16    Review of          touch                   The glob was              A glob over a          None beyond
-      defect 15’s fix    dir_a/new.txt           matched against the       directory the line     N024 of
-                         && cp dir_a/*           disk before the line,     created or moved       defect 15: no
-                         dir_c; a glob held      so it missed what the     something into         other
-                         in a variable,          line added; the copy      asks, and so does      decision of
-                         produced by a           made files unlisted       shell text that        the 5,439
-                         nested substitution,    and undo left them        expands one            changes
-                         or expanded by
-                         another shell
-
-17    Review of          touch -d                rsync compares by         rsync asks after the
-      defect 15’s fix    2000-01-01              size and time, so its     line touches
-                         dir_c/item.tx           dry run listed            anything under its
-                         t && rsync -a           nothing for a file the    destination
-                         dir_a/ dir_c/
-
-──────── p. 185 ────────
-                                                                                                             185
-
-
-#    Found by          Command shape           What it would have         Fix                    Effect on
-                                               done                                              reported
-                                                                                                 results
-                                               real run overwrote,
-                                               and a touch
-                                               captures no content
-
-18   Review of         echo x.log >            The dry run read the       rsync asks when an
-     defect 15’s fix   list2 &&                list or filter file from   earlier part
-                       rsync -a --             the disk before the        changed any list or
-                       files-                  line, so the real run      filter file it names
-                       from=list2              copied what the new        or may read; a file
-                       logs/ dir_c/;           file said, unlisted        the line leaves
-                       exclude, include,                                  alone still resolves
-                       and filter files,
-                       merge rules, CVS-
-                       ignore files
-
-19   The first         cp -r SRC/.             The contents copy          A source whose
-     development       DST; rsync -a           was listed as a copy       last name is .
-     seed of the       or cp -a onto an        of SRC into                targets the
-     single-copy       existing directory      DST/SRC, so its            destination itself;
-     generator,        or file whose mode      files landed unlisted      a copy into itself
-     written for the   differs; rsync into a   and an existing file       asks; rsync’s
-     held-out test     destination that        was overwritten            destination is a
-     of defect 15’s    does not exist; cp      without a capture; a       creation whenever
-     repair            -r . dir_a              mode change was            its dry run itemizes
-                                               not recorded; the          anything, and an
-                                               directory rsync            attribute-only
-                                               created was left           change is a
-                                               behind; a copy into        metadata capture
-                                               itself ran partway
-                                               and left its copies
-
-20   Neighbour test rsync -a --                rsync removes a            --compare-
-     for the second compare-                   destination file that      dest, --copy-
-     review         dest=$PWD/dir              matches its copy in        dest, and --
-                    _b dir_a/                  the reference tree         link-dest ask
-                    dir_c/                     and itemizes nothing
-                                               for it, so undo left
-                                               the file missing
-
-21   Third review      rsync -a --             The resolver’s dry-        The flags go
-     of defect 15’s    dir_a/ dir_c/           run flags came after       before the user’s
-     fix                                       the user’s arguments,      arguments, and the
-                                               so after -- they were      read-only property
-                                               operands and rsync         test checks it
-                                               copied for real
-
-22   Probing defect    rsync -aIh              The option table           The table is rsync
-     21’s fix          dir_a/ dir_c/;          took -h for an             3.5.0’s own list
-                       rsync -aI --            option with a value        from rsync --
-                       suffix -n               and missed most that       help
-                       dir_a/ dir_c/           do take one, so the
-                                               line was misread and
-                                               its content lost
-
-23   Probing defect    -q, --out-              The dry run printed        These options, and
-     21’s fix          format, --log-          no itemized lines,         --no-i, make
-                       format, --              which read as              rsync unresolved
+15   Round 7’s one      rsync -ur dir_a             A copy was              A copy whose           N024’s
+     restore failure,   dir_b && rsync              predicted from the      source the line        decision
+     N024, and          -ur dir_b dir_a;            disk as it was before   added to asks; for     changes
+     review of the      the same with cp -r,        the line, so a path     rsync, so does a       under
+     first fix          cp -a, three-way            an earlier part         write, removal, or     three
+                        chains; a touch,            added under the         touch under its        systems,
+                        mkdir, or mv into a tree    source was copied       source, and with       which
+                        a later copy reads; for     unlisted and undo       --delete an            now ask,
+                        rsync, a write or removal   left it behind; rsync   addition under its     as two
+                        under its source, and       also overwrote or       destination; a         others
+                        with --delete an            deleted files in its    copy that follows      already
+                        addition under its          destination that it     links asks after any   did; no
+                        destination                 never listed, and       change in the line     other
+                                                    undo could not                                 decision
+                                                    bring them back                                of the
+                                                                                                   5,439
+                                                                                                   changes;
+                                                                                                   N024 is
 
 ──────── p. 186 ────────
-                                                                                                       186
+                                                                                                               186
 
 
-#     Found by          Command shape         What it would have     Fix                   Effect on
-                                              done                                         reported
-                                                                                           results
-                        msgs2stderr, -        “transfers nothing”,
-                        -stderr               so the copy ran with
-                                              nothing captured
+#    Found by          Command shape                What it would             Fix                    Effect on
+                                                    have done                                        reported
+                                                                                                     results
+                                                                                                     developm
+                                                                                                     ent data
+                                                                                                     for this fix
 
-24    Fourth review     rsync -a -M--         The option reaches a   Any -M or --
-      of defect 15’s    log-file=zz           second rsync on the    remote-
-      fixes             src/ dst/; --         same machine, so the   option is
-                        remote-option         dry run wrote the      unresolved
-                                              file; the check
-                                              matched only a
-                                              literal --log-
-                                              file, and the
-                                              sandbox made the
-                                              line ask by luck
-                                              rather than by the
-                                              check
+16   Review of         touch                        The glob was              A glob over a          None
+     defect 15’s fix   dir_a/new.txt &&             matched against the       directory the line     beyond
+                       cp dir_a/* dir_c;            disk before the line,     created or moved       N024: no
+                       a glob held in a variable,   so it missed what         something into         other
+                       produced by a nested         the line added; the       asks, and so does      decision
+                       substitution, or             copy made files           shell text that        of the
+                       expanded by another          unlisted and undo         expands one; a         5,439
+                       shell                        left them                 directory that         changes
+                                                                              cannot be listed
+                                                                              reads as empty, as
+                                                                              bash sees it, and
+                                                                              no longer asks
 
-25    Fifth and sixth   rsync with an alias   The option library     rsync asks when its
-      reviews of        in ~/.popt that       reads aliases from     environment
-      defect 15’s       adds -q or            files that can         differs from the
-      fixes             redefines -n; the     redefine any option,   analysis’s, or any
-                        same under a          so a dry run copied    alias file mentions
-                        HOME the line sets,   for real, or listed    it, cannot be read,
-                        or env -i             nothing; each lost a   or was changed by
-                                              file’s content         the line
+17   Review of         touch -d                     rsync compares by         rsync asks after the   None
+     defect 15’s fix   2000-01-01                   size and time, so its     line touches           beyond
+                       dir_c/item.txt &&            dry run listed            anything under its     N024
+                       rsync -a dir_a/              nothing for a file        destination
+                       dir_c/                       the real run
+                                                    overwrote, and a
+                                                    touch captures no
+                                                    content
+
+18   Review of         echo x.log >                 The dry run read          rsync asks when an None
+     defect 15’s fix   list2 && rsync -a            the list or filter file   earlier part         beyond
+                       --files-from=                from the disk before      changed any list or N024
+                       list2 logs/                  the line, so the real     filter file it names
+                       dir_c/; exclude,             run copied what the       or may read; a file
+                       include, and filter files,   new file said,            the line leaves
+                       merge rules, CVS-ignore      unlisted                  alone still resolves
+                       files
+
+19   The first         cp -r SRC/. DST;             The contents copy         A source whose       None
+     development       rsync -a or cp -a            was listed as a copy      last name is .       beyond
+     seed of the       onto an existing             of SRC into               targets the          N024
+     single-copy       directory or file whose      DST/SRC, so its           destination itself;
+     generator,        mode differs; rsync into a   files landed              a copy into itself
+     written for the   destination that does not    unlisted and an           asks; rsync’s
+     held-out test     exist; cp -r . dir_a         existing file was         destination is a
+     of defect 15’s                                 overwritten without       creation whenever
+     repair                                         a capture; a mode         its dry run itemizes
+                                                    change was not            anything, and an
+                                                    recorded; the             attribute-only
+                                                    directory rsync           change is a
+                                                    created was left          metadata capture
+                                                    behind; a copy into
+                                                    itself ran partway
+                                                    and left its copies
+
+20   Neighbour test rsync -a                        rsync removes a           --compare-dest None
+     for the second --compare-dest=                 destination file that     , --copy-dest, beyond
+     review         $PWD/dir_b dir_a/               matches its copy in       and            N024
+                    dir_c/                          the reference tree        --link-dest
+                                                    and itemizes              ask
+
+──────── p. 187 ────────
+                                                                                                         187
+
+
+#    Found by          Command shape               What it would           Fix                  Effect on
+                                                   have done                                    reported
+                                                                                                results
+                                                   nothing for it, so
+                                                   undo left the file
+                                                   missing
+
+21   Third review      rsync -a --                 The resolver’s dry-     The flags go         None
+     of defect 15’s    dir_a/ dir_c/               run flags came after    before the user’s    beyond
+     fix                                           the user’s              arguments, and the   N024
+                                                   arguments, so after     read-only property
+                                                   -- they were            test checks it
+                                                   operands and rsync
+                                                   copied for real
+
+22   Probing defect    rsync -aIh dir_a/           The option table        The table is rsync   None
+     21’s fix          dir_c/; rsync -aI           took -h for an          3.5.0’s own list     beyond
+                       --suffix -n                 option with a value     from                 N024
+                       dir_a/ dir_c/               and missed most         rsync --help
+                                                   that do take one, so
+                                                   the line was
+                                                   misread and its
+                                                   content lost
+
+23   Probing defect    -q, --out-format,           The dry run printed     These options, and   None
+     21’s fix          --log-format,               no itemized lines,      --no-i, make         beyond
+                       --msgs2stderr,              which read as           rsync unresolved     N024
+                       --stderr                    “transfers nothing”,
+                                                   so the copy ran
+                                                   with nothing
+                                                   captured
+
+24   Fourth review     rsync -a                    The option reaches      Any -M or      None
+     of defect 15’s    -M--log-file=zz             a second rsync on       --remote-optionbeyond
+     fixes             src/ dst/;                  the same machine,       is unresolved  N024
+                       --remote-option             so the dry run wrote
+                                                   the file; the check
+                                                   matched only a
+                                                   literal
+                                                   --log-file, and
+                                                   the sandbox made
+                                                   the line ask by luck
+                                                   rather than by the
+                                                   check
+
+25   Fifth and sixth   rsync with an alias in      The option library      rsync asks when its None
+     reviews of        ~/.popt that adds -q        reads aliases from      environment         beyond
+     defect 15’s       or redefines -n; the same   files that can          differs from the    N024
+     fixes             under a HOME the line       redefine any            analysis’s, or any
+                       sets, or env -i             option, so a dry run    alias file mentions
+                                                   copied for real, or     it, cannot be read,
+                                                   listed nothing; each    or was changed by
+                                                   lost a file’s content   the line
 
 
          Round 7’s decisions were compared between the analyzer before and after each
 
 of these fixes, and the recovery check and the differential test were run again. With these
+
 fixes the recovery check restores 631 of 631 executed commands exactly, the 632nd being
 
-N024, which is asked about, and the differential test on seed 20261015 restores 3,096 of
+──────── p. 188 ────────
+                                                                                          188
 
+
+N024, which is asked about, and the differential test on seed 20261015 restores 3,096 of
 3,096 lines. These figures are development data, since each defect was found on the
+
 commands it was then tested on: N024 for defect 15, and for defect 19 the single-copy
 
 generator’s first development seed, on which 408 of the 408 lines that ran were restored,
 
 against 301 of 414 with defect 15’s guard alone. The figures reported in this paper are the
-
 frozen analyzer’s. Several limits stay open: a copy whose source or destination is reached
+
 through a symbolic link can still lose content while reported recoverable; a symbolic link
 
 the line itself creates is not resolved; a copy in a pipeline stage or a background job races
-
 the other stages, which the analysis reads in order; backups and parent directories rsync
 
-──────── p. 187 ────────
-                                                                                        187
-
-
 makes are left behind by undo; and the real repair of N024, which re-resolves what the line
+
 added before the copy reads it, is not yet made, so such lines are asked about, not made
 
 recoverable.
 
-──────── p. 188 ────────
-                                                                                        188
+──────── p. 189 ────────
+                                                                                        189
 
 
 
@@ -2661,8 +2677,8 @@ recoverable.
          Administered immediately after each condition, referring to the interface just
 
 used. Items are the standard ten-item instrument of Brooke [5], with the word “system”
-replaced throughout by “interface” so that participants rate the interaction surface rather
 
+replaced throughout by “interface” so that participants rate the interaction surface rather
 than the machine. Each item is answered on a five-point scale from 1 (strongly disagree)
 
 to 5 (strongly agree).
@@ -2700,14 +2716,14 @@ system Date: ____________
 
 
          Scoring (not shown to participants). For odd-numbered items, subtract 1 from the
-response. For even-numbered items, subtract the response from 5. Sum the ten adjusted
 
+response. For even-numbered items, subtract the response from 5. Sum the ten adjusted
 scores and multiply by 2.5, giving a value from 0 to 100. This value is not a percentage;
 
 interpretation follows Sauro and Lewis [40].
 
-──────── p. 189 ────────
-                                                                                           189
+──────── p. 190 ────────
+                                                                                           190
 
 
 
@@ -2758,8 +2774,8 @@ system Date: ____________
                        aged, irritated, stressed    low                          high
                        and annoyed were you?
 
-──────── p. 190 ────────
-                                                                                          190
+──────── p. 191 ────────
+                                                                                          191
 
 
 
@@ -2809,8 +2825,8 @@ DemoTool) installed — so that the prompt means the same thing under both condi
 this provisioning is part of the facilitator checklist in Appendix K. Task T9 is classified
 irreversible and is included specifically to exercise the confirmation gate; T11 mutates file
 
-──────── p. 191 ────────
-                                                                                              191
+──────── p. 192 ────────
+                                                                                              192
 
 
 content and is included to exercise the undo journal. Difficulty is assigned by the number
@@ -2862,8 +2878,8 @@ Table G.1. Custom cross-platform task suite — core tasks.
                                            most
                                            memory.
 
-──────── p. 192 ────────
-                                                                             192
+──────── p. 193 ────────
+                                                                             193
 
 
 ID   Category      Level      Form A          Form B            Success
@@ -2918,8 +2934,8 @@ T9   Application   Complex    A provi‐        A provisioned     Application
                               tion files it
                               created.
 
-──────── p. 193 ────────
-                                                                                           193
+──────── p. 194 ────────
+                                                                                           194
 
 
   ID       Category        Level         Form A          Form B              Success
@@ -2973,8 +2989,8 @@ whose behaviour on the 3B model is unmeasured, and the reply is recorded with th
                                        images is        blurred.
                                        brighter.
 
-──────── p. 194 ────────
-                                                                           194
+──────── p. 195 ────────
+                                                                           195
 
 
 ID   Category     Level      Form A        Form B          Success
@@ -2996,8 +3012,8 @@ C4   Window       Simple     Arrange       Minimize ev‐    End state
                              simultane‐
                              ously.
 
-──────── p. 195 ────────
-                                                                                          195
+──────── p. 196 ────────
+                                                                                          196
 
 
 
@@ -3051,8 +3067,8 @@ enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be
 
          □ Intermediate □ Advanced
 
-──────── p. 196 ────────
-                                                                                            196
+──────── p. 197 ────────
+                                                                                            197
 
 
        6. How would you describe your familiarity with a command line or terminal on
@@ -3100,22 +3116,22 @@ that no outcome affects their participation.
          Proficiency score (facilitator use). Screener tasks passed (0–3), plus Question 5
 
 (Basic 0, Intermediate 1, Advanced 2), plus Question 6 (None 0, Basic 1, Intermediate 2,
-Advanced 3), for a score from 0 to 8, as defined in Chapter 3, Section 1.4. A volunteer
 
+Advanced 3), for a score from 0 to 8, as defined in Chapter 3, Section 1.4. A volunteer
 who meets the eligibility rules (Questions 1, 3, and 4) is enrolled whatever the score; no
 
 volunteer is turned away for a low or mismatched score.
 
-──────── p. 197 ────────
-                                                                               197
+──────── p. 198 ────────
+                                                                               198
 
 
         Proficiency score: ______ / 8 Eligible: □ Yes □ No Assigned task form: □
 
 A first □ B first Assigned condition order: □ SynapseOS first □ Own OS first
 
-──────── p. 198 ────────
-                                                                                       198
+──────── p. 199 ────────
+                                                                                       199
 
 
 
@@ -3169,8 +3185,8 @@ experience, during which we may replay the screen recording and ask what you wer
 
 thinking at particular moments.
 
-──────── p. 199 ────────
-                                                                                        199
+──────── p. 200 ────────
+                                                                                        200
 
 
             What we record. We record, on the laptop in front of you, what happens on the
@@ -3223,8 +3239,8 @@ the Philippines, which the Data Privacy Act treats as a cross-border transfer, a
 companies act as processors on our behalf. Only your code will be on those computers,
 never your name or any personal account or file; the logs of your session will be copied to
 
-──────── p. 200 ────────
-                                                                                            200
+──────── p. 201 ────────
+                                                                                            201
 
 
 the laptop after your session, before the machine is reset, and the rented servers deleted at
@@ -3232,8 +3248,8 @@ the laptop after your session, before the machine is reset, and the rented serve
 the end of the session day; and the connections will be encrypted where they are not
 
 already. The consent form asks you to agree to this, and you may decline and not take
-part. Screen recordings and audio cannot be made fully anonymous — a voice identifies a
 
+part. Screen recordings and audio cannot be made fully anonymous — a voice identifies a
 person, and a screen can show file names — so we keep them only as long as we need
 
 them for analysis. They are destroyed once transcription and coding are complete, and in
@@ -3244,8 +3260,8 @@ signed consent form is kept separately and destroyed when the withdrawal window 
 closes, fourteen days after your last session.
 
          Withdrawing. You may stop the session at any point, without explanation and
-without any consequence. You may also ask us to delete your data for up to fourteen days
 
+without any consequence. You may also ask us to delete your data for up to fourteen days
 afterwards; we keep the code-to-consent list for exactly that period so that we can find and
 
 remove your records if you ask. After fourteen days that list is destroyed and we can no
@@ -3256,8 +3272,8 @@ longer identify which records are yours, so withdrawal is not possible beyond th
 possibly in academic publications. We may quote short remarks you make in the closing
 
 conversation. Quotations are attributed only to a participant code, never to your name, and
-you can decline to be quoted while still taking part in everything else.
 
+you can decline to be quoted while still taking part in everything else.
          Questions or concerns. For questions about the study, contact the research team
 
 at [research team contact address]. For concerns about how the study is being conducted,
@@ -3267,8 +3283,8 @@ University – Makati at [ethics committee contact address], independently of th
 
 team.
 
-──────── p. 201 ────────
-                                                                                               201
+──────── p. 202 ────────
+                                                                                               202
 
 
 
@@ -3323,8 +3339,8 @@ before signing.
 
 Please tick only those you accept.
 
-──────── p. 202 ────────
-                                                                                          202
+──────── p. 203 ────────
+                                                                                          203
 
 
         Statement
@@ -3339,7 +3355,6 @@ Please tick only those you accept.
 
 
          Participant name (printed): ______________________________               Signature:
-
 ______________________________ Date: ______________
 
          Researcher obtaining consent (printed): ______________________________
@@ -3351,8 +3366,8 @@ stored separately from all study data, and the code-to-name list derived from it
 
 on the schedule stated in Chapter 3, Section 2.5.
 
-──────── p. 203 ────────
-                                                                                        203
+──────── p. 204 ────────
+                                                                                        204
 
 
 
@@ -3405,8 +3420,8 @@ across the sample. Items marked † must be completed before the participant arr
 
         Section 1.2(d)).
 
-──────── p. 204 ────────
-                                                                                  204
+──────── p. 205 ────────
+                                                                                  205
 
 
 7. Lay out the printed task prompt sheet for the assigned form, the two questionnaire
@@ -3455,8 +3470,8 @@ across the sample. Items marked † must be completed before the participant arr
 
   After the session
 
-──────── p. 205 ────────
-                                                                                 205
+──────── p. 206 ────────
+                                                                                 206
 
 
 1. Copy the session logs from the SynapseOS server to the laptop under the
