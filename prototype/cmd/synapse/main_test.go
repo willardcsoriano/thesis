@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"synapseos/internal/executor"
+	"synapseos/internal/launch"
 	"synapseos/internal/ollama"
 )
 
@@ -437,8 +438,16 @@ func TestAnswerConversational(t *testing.T) {
 // With runMainEnv set, the test binary runs synapse's own main() instead of the
 // tests, so a test can execute the real program, command line and all (see
 // runSynapse in cli_test.go).
+// testSystemDirEnv names the folder that a synapse started by a test treats
+// as a system-wide install (launch.SystemFoldersForTesting).
+const testSystemDirEnv = "LAUNCH_TEST_SYSTEM_DIR"
+
 func TestMain(m *testing.M) {
 	if os.Getenv(runMainEnv) == "1" {
+		// Only this test binary reads it; the synapse binary has no such switch.
+		if dir := os.Getenv(testSystemDirEnv); dir != "" {
+			launch.SystemFoldersForTesting(dir)
+		}
 		os.Args = append([]string{"synapse"}, os.Args[1:]...)
 		main()
 		os.Exit(0)
@@ -455,8 +464,20 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	os.Setenv("HOME", home)
+	// Nor may any test read the machine's installed applications or depend on
+	// its graphical session: an empty applications directory and no display.
+	// Tests that need entries or a display set their own (newOpenBox).
+	apps, err := os.MkdirTemp("", "synapse-test-apps-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("XDG_DATA_HOME", apps)
+	os.Setenv("XDG_DATA_DIRS", apps)
+	os.Unsetenv("DISPLAY")
+	os.Unsetenv("WAYLAND_DISPLAY")
 	code := m.Run()
 	os.RemoveAll(home)
+	os.RemoveAll(apps)
 	os.Exit(code)
 }
 

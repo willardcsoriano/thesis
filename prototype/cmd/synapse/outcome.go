@@ -32,6 +32,14 @@ const (
 	outcomeNotUndoable = "not_undoable"
 	// outcomeNoWorkingDir: the working folder no longer exists; nothing ran.
 	outcomeNoWorkingDir = "no_working_directory"
+	// outcomeOpened: the task was to open an app, file, folder or address, and it
+	// was started. Exits 0; nothing ran as a command and nothing needed undo.
+	outcomeOpened = "opened"
+	// outcomeAmbiguous: the name matched several apps, so none was opened and the
+	// person was asked which one. Exits 1: the request was not carried out.
+	outcomeAmbiguous = "ambiguous"
+	// outcomeNoDisplay: there is no graphical session to open anything on.
+	outcomeNoDisplay = "no_display"
 	// outcomeModelUnavailable is the pre-flight check failing, before any
 	// task starts; it never appears in the study log.
 	outcomeModelUnavailable = "model_unavailable"
@@ -50,6 +58,9 @@ const (
 	// undo. Not 1, which would say the command failed (it did not), and not
 	// 0, which would say undo can take it back (it cannot).
 	exitNotUndoable = 7
+	// exitNoDisplay: an open was asked for with no display to open it on. Its
+	// own code, so a script can tell "there is no screen" from "it failed".
+	exitNoDisplay   = 8
 	exitInterrupted = 130
 )
 
@@ -57,7 +68,7 @@ const (
 // know is a failure, never success.
 func exitCodeFor(outcome string) int {
 	switch outcome {
-	case outcomeComplete, outcomeNothingToDo, outcomeRepeatedSuccess, outcomeReversedStep:
+	case outcomeComplete, outcomeNothingToDo, outcomeOpened, outcomeRepeatedSuccess, outcomeReversedStep:
 		return exitOK
 	case outcomeDeclined:
 		return exitDeclined
@@ -71,6 +82,8 @@ func exitCodeFor(outcome string) int {
 		return exitInterrupted
 	case outcomeNotUndoable:
 		return exitNotUndoable
+	case outcomeNoDisplay:
+		return exitNoDisplay
 	}
 	return exitFailed
 }

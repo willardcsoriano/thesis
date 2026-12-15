@@ -194,7 +194,7 @@ func TestRunREPLSharesOneReaderBetweenTasksAndConfirmations(t *testing.T) {
 	// "y" answers the confirmation runLoop raises for the rm step; the
 	// second task line follows immediately after, exactly as a user typing
 	// into one continuous terminal session would produce it.
-	in := strings.NewReader("delete doomed.txt\ny\ncreate second.txt\n")
+	in := typed(strings.NewReader("delete doomed.txt\ny\ncreate second.txt\n"))
 
 	code := runREPL(context.Background(), client, "m", sessionJournal(t), in, &out, &errOut)
 
@@ -206,6 +206,27 @@ func TestRunREPLSharesOneReaderBetweenTasksAndConfirmations(t *testing.T) {
 	}
 	if _, err := os.Stat(second); err != nil {
 		t.Errorf("expected the second task (typed right after the confirmation answer) to have run: %v", err)
+	}
+}
+
+// A reader that is neither a terminal nor says it is one is no one to ask: the
+// "y" in it is not an answer, and the rm is not run.
+func TestRunREPLTreatsAnUnknownReaderAsNoOneToAsk(t *testing.T) {
+	dir := t.TempDir()
+	doomed := filepath.Join(dir, "doomed.txt")
+	if err := os.WriteFile(doomed, []byte("data"), 0o644); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	server := scriptedOllamaServer(t, []string{fmt.Sprintf("rm %q", doomed), "DONE", "DONE", "DONE"})
+	defer server.Close()
+	var out, errOut bytes.Buffer
+	in := strings.NewReader("delete doomed.txt\ny\n")
+	runREPL(context.Background(), ollama.New(server.URL), "m", sessionJournal(t), in, &out, &errOut)
+	if _, err := os.Stat(doomed); err != nil {
+		t.Fatalf("the rm ran on an answer from a reader no one types into: %v\n%s", err, errOut.String())
+	}
+	if !strings.Contains(errOut.String(), "no one here to answer") {
+		t.Errorf("the refusal was not explained:\n%s", errOut.String())
 	}
 }
 
@@ -231,7 +252,7 @@ func TestRunREPLDeclinedConfirmationDoesNotLeakIntoNextTask(t *testing.T) {
 
 	client := ollama.New(server.URL)
 	var out, errOut bytes.Buffer
-	in := strings.NewReader("delete kept.txt\nn\ncreate second.txt\n")
+	in := typed(strings.NewReader("delete kept.txt\nn\ncreate second.txt\n"))
 
 	code := runREPL(context.Background(), client, "m", sessionJournal(t), in, &out, &errOut)
 
@@ -566,7 +587,7 @@ func TestRunREPLInterruptAtAConfirmationPromptIsImmediate(t *testing.T) {
 	out, errOut := &lockedBuffer{}, &lockedBuffer{}
 	done := make(chan int, 1)
 	go func() {
-		done <- runREPL(context.Background(), ollama.New(server.URL), "m", sessionJournal(t), in, out, errOut)
+		done <- runREPL(context.Background(), ollama.New(server.URL), "m", sessionJournal(t), typed(in), out, errOut)
 	}()
 
 	typing.Write([]byte("delete keep.txt\n"))
@@ -656,3 +677,11 @@ func TestTUIUndoIsAnsweredLocally(t *testing.T) {
 		t.Errorf("made.txt is still there after undo:\n%s", out.String())
 	}
 }
+
+// typed marks a test's input as a person typing at a terminal, which the REPL
+// otherwise refuses to assume of anything but a real terminal.
+func typed(r io.Reader) io.Reader { return typedReader{r} }
+
+type typedReader struct{ io.Reader }
+
+func (typedReader) IsTerminal() bool { return true }

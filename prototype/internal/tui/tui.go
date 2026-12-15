@@ -982,6 +982,17 @@ func (m *Model) onEvent(ev loopevent.Event) tea.Cmd {
 		m.cur.replying = ""
 		return m.block(termsafe.Display(ev.Text))
 
+	case loopevent.Open:
+		// What the task was for: told like an answer, since nothing else follows.
+		m.cur.answered = true
+		m.status = ""
+		// The step announced for it was never a command that ran, so it is not
+		// counted in "Ran N commands".
+		if n := len(m.cur.steps); n > 0 && m.cur.steps[n-1].step == ev.Step {
+			m.cur.steps = m.cur.steps[:n-1]
+		}
+		return m.block(termsafe.Display(ev.Text))
+
 	case loopevent.Notice:
 		return sequence(m.hiddenBefore(), m.block(termsafe.Display(ev.Text)))
 
@@ -1002,6 +1013,12 @@ func (m *Model) onEvent(ev loopevent.Event) tea.Cmd {
 		// The command is always shown before asking: an approval that hides
 		// what is being approved is not consent.
 		if m.verbose {
+			// The step's command is already on screen, but an open's approval
+			// names a different one, the launcher command that will run
+			// (D54), and that is what the yes is for.
+			if r := m.lastStep(); r == nil || r.command != ev.Command {
+				return m.block("$ " + termsafe.Display(ev.Command) + "\n" + termsafe.Display(ev.Text))
+			}
 			return m.raw(termsafe.Display(ev.Text))
 		}
 		if r := m.lastStep(); r != nil {

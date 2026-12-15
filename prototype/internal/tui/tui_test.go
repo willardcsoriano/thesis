@@ -921,6 +921,41 @@ func TestCompactViewShowsTheAnswerNotTheCommandOrItsOutput(t *testing.T) {
 	}
 }
 
+// An open ends the task with one line saying what opened. The "OPEN x" step the
+// loop announced first is bookkeeping: there is no command or output to point to.
+func TestOpenedShowsWhatOpenedAndNoCommandFooter(t *testing.T) {
+	m, printed := newCaptured()
+	m.running = true
+	opened := ev(loopevent.Open, func(e *loopevent.Event) { e.Step, e.Command, e.Text = 1, "mousepad", "Opened Mousepad." })
+	for _, msg := range []tea.Msg{command(1, "OPEN mousepad"), opened, taskDoneMsg{}} {
+		m = step(t, m, msg)
+	}
+	got := joined(printed)
+	if !strings.Contains(got, "Opened Mousepad.") {
+		t.Errorf("what opened was not shown:\n%s", got)
+	}
+	for _, hidden := range []string{"OPEN mousepad", "Ran 1 command", "tokens"} {
+		if strings.Contains(got, hidden) {
+			t.Errorf("%q leaked into the view:\n%s", hidden, got)
+		}
+	}
+	if m.status != "" {
+		t.Errorf("status %q left showing after the task opened something", m.status)
+	}
+}
+
+// What an app is called comes from a file on disk, so it is made safe like any
+// other text before it reaches the terminal.
+func TestOpenedTextIsMadeTerminalSafe(t *testing.T) {
+	m, printed := newCaptured()
+	m.running = true
+	opened := ev(loopevent.Open, func(e *loopevent.Event) { e.Text = "Opened Evil\x1b]0;pwn\x07." })
+	m = step(t, m, opened)
+	if got := joined(printed); strings.ContainsAny(got, "\x1b\x07") {
+		t.Errorf("control characters reached the screen: %q", got)
+	}
+}
+
 // With no answer the raw output is the only result, so it must show.
 func TestCompactViewFallsBackToRawOutputWhenThereIsNoAnswer(t *testing.T) {
 	m, printed := newCaptured()
@@ -966,6 +1001,38 @@ func TestApprovalAlwaysShowsTheCommand(t *testing.T) {
 	got := joined(printed)
 	if !strings.Contains(got, "$ rm keep.txt") || !strings.Contains(got, "can't be undone") {
 		t.Errorf("the approval did not show what is being approved:\n%s", got)
+	}
+}
+
+// An open's approval names the launcher command, not the step's OPEN line, so
+// the details view must show it too: a launcher hijacked through PATH is only
+// visible there (D54).
+func TestVerboseApprovalOfAnOpenShowsTheLauncherCommand(t *testing.T) {
+	m, printed := newCaptured()
+	m.verbose = true
+	m.running = true
+	m = step(t, m, command(1, "OPEN mousepad"))
+	m = step(t, m, ev(loopevent.Approval, func(e *loopevent.Event) {
+		e.Command, e.Text = "/home/u/.local/bin/gtk-launch pad", "This opens Mousepad by running the command above."
+	}))
+	got := joined(printed)
+	if !strings.Contains(got, "$ /home/u/.local/bin/gtk-launch pad") || !strings.Contains(got, "This opens Mousepad") {
+		t.Errorf("the details view hid the launcher command being approved:\n%s", got)
+	}
+}
+
+// An ordinary command's approval in the details view does not repeat the
+// command its step line already shows.
+func TestVerboseApprovalOfACommandDoesNotRepeatIt(t *testing.T) {
+	m, printed := newCaptured()
+	m.verbose = true
+	m.running = true
+	m = step(t, m, command(1, "rm keep.txt"))
+	m = step(t, m, ev(loopevent.Approval, func(e *loopevent.Event) {
+		e.Command, e.Text = "rm keep.txt", "This can't be undone."
+	}))
+	if got := joined(printed); strings.Count(got, "rm keep.txt") != 1 {
+		t.Errorf("want the command shown once:\n%s", got)
 	}
 }
 
