@@ -38,7 +38,10 @@ Mapúa publishes almost nothing about its ethics review. Each requirement below 
 | Debrief script | Outline only, in Section 2.4 step 7 (p. 84) | Missing |
 | Data-handling policy | Rules stated in Section 2.5 (pp. 84–86): pseudonymization, 14-day withdrawal window, recordings destroyed within 90 days | Missing as a standalone document; the rules exist |
 | Recruitment announcement | Section 1.2 (p. 63) says recruitment is through university channels | Missing |
+| Command-replay scoring | Instrument for the study's primary outcome (D57): participants' logged commands are replayed in a sandbox and scored for silent loss, verified restoration and needless confirmation. It reads only the pseudonymous session logs the consent form already covers | To be built (`docs/scope.md`, "Command replay and scoring") |
 | Researchers' CVs | None | Missing; holds names, so kept outside git |
+
+Participants are Windows-primary users recruited on campus (D57), so the screening questionnaire excludes other primary OSes and the recruitment announcement says so; macOS and Linux users are a stated limitation. The study runs on two rented machines, SynapseOS and Windows 11 (D55).
 
 The scope of the study, and so of this package, waits on the adviser's answer to #145 step 2. A smaller study changes the protocol, the sample size and the task suite, not the list of documents.
 
