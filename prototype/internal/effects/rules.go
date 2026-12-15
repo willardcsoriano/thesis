@@ -615,6 +615,12 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 	if !o.has("r", "R", "a", "recursive", "archive") {
 		return
 	}
+	if target == sp || strings.HasPrefix(target, sp+"/") {
+		// cp refuses a copy into the directory it copies, but only after copying
+		// the entries it reached first, which cannot be listed beforehand.
+		st.unrec(c, "copies a directory into itself")
+		return
+	}
 	if st.copyReadsChangedTree(c, false, o.has("L", "dereference"), sp) {
 		return
 	}
@@ -632,6 +638,9 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 		if d.IsDir() {
 			if _, exists := st.lstat(dst); !exists {
 				st.add(c, Effect{Kind: Create, Path: dst, Dir: true})
+			} else if o.has("a", "p", "archive", "preserve") {
+				// An existing directory takes the source's mode and owner.
+				st.add(c, Effect{Kind: Meta, Path: dst})
 			}
 			return nil
 		}
@@ -680,7 +689,10 @@ func ruleCp(st *state, c *call) {
 	for _, s := range srcs {
 		sp := c.abs(s)
 		target := dest
-		if destIsDir || len(srcs) > 1 {
+		// A source naming a directory's contents (dir/. or .) is copied into the
+		// destination itself, not into a subdirectory named after it.
+		contents := filepath.Base(s) == "." // Base keeps a final "." and drops trailing slashes
+		if (destIsDir || len(srcs) > 1) && !contents {
 			target = filepath.Join(dest, filepath.Base(sp))
 		}
 		if hasAny(c.args, "--parents") {

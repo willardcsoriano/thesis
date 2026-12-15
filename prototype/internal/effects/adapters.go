@@ -598,7 +598,22 @@ func ruleRsync(st *state, c *call) {
 			return
 		}
 	}
-	for _, l := range lines(out) {
+	ls := lines(out)
+	// rsync makes the destination it was given when that does not exist. Its dry
+	// run says so in a "created directory" line, but not for an empty source
+	// directory (rsync 3.5.0), so the destination is listed whenever the dry run
+	// itemizes anything at all.
+	for _, l := range ls {
+		if strings.HasPrefix(l, "created directory ") || itemizeLine.MatchString(l) {
+			st.makeDirs(c, dest)
+			break
+		}
+	}
+	for _, l := range ls {
+		if made, ok := strings.CutPrefix(l, "created directory "); ok {
+			st.makeDirs(c, c.abs(made))
+			continue
+		}
 		if strings.HasPrefix(l, "*deleting") {
 			name := strings.TrimSpace(strings.TrimPrefix(l, "*deleting"))
 			st.add(c, Effect{Kind: Remove, Path: filepath.Join(dest, strings.TrimSuffix(name, "/"))})
@@ -611,7 +626,7 @@ func ruleRsync(st *state, c *call) {
 		name := strings.TrimSpace(strings.SplitN(m[2], " -> ", 2)[0])
 		p := filepath.Join(dest, strings.TrimSuffix(name, "/"))
 		if name == "./" || name == "." {
-			continue
+			p = dest
 		}
 		if m[1][0] == '.' && m[1][1] == 'f' && strings.ContainsAny(m[1][4:5], "tT") {
 			// Only the file's times change ("--size-only -t"): no content is
@@ -619,9 +634,16 @@ func ruleRsync(st *state, c *call) {
 			st.virt.touched[p] = true
 		}
 		if strings.HasPrefix(m[1][2:], "++") {
+			if p == dest {
+				continue // made by the "created directory" line above
+			}
 			st.add(c, Effect{Kind: Create, Path: p})
 		} else if m[1][0] == '>' || m[1][0] == '<' || m[1][0] == 'c' && !strings.HasSuffix(name, "/") {
 			st.add(c, Effect{Kind: Write, Path: p})
+		} else if attrsChange(m[1]) {
+			// An existing entry whose content stays: rsync changes its permissions,
+			// owner, group, ACL or extended attributes.
+			st.add(c, Effect{Kind: Meta, Path: p})
 		}
 	}
 }
@@ -868,6 +890,19 @@ func mergesAnother(path string) bool {
 			continue
 		}
 		if _, merge, dir := mergeRule(l); merge || dir || cvsRule(l) {
+			return true
+		}
+	}
+	return false
+}
+
+// attrsChange reports whether an itemized change sets an existing entry's
+// permissions (p), owner (o), group (g), ACL (a) or extended attributes (x), the
+// 6th to 8th and 10th to 11th letters of rsync's YXcstpoguax. Times are left out:
+// undo does not restore them, and a directory's change whenever its entries do.
+func attrsChange(flags string) bool {
+	for _, i := range []int{5, 6, 7, 9, 10} {
+		if i < len(flags) && flags[i] != '.' && flags[i] != ' ' && flags[i] != '+' {
 			return true
 		}
 	}
