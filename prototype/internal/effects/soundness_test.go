@@ -23,7 +23,7 @@ var seedCommands = []string{
 	"cat $(find . -name '*.go' -exec rm {} +)", "rm $(rm b.txt; echo a.txt)",
 	"find . | xargs -I{} sh -c 'rm {}'", "ls $(touch x)", "echo $(cat a.txt > b.txt)",
 	"rsync -a --log-file=r.log src/ dest/", "find . -fprint out -exec rm {} +",
-	"rsync -a -- src/ dest/",
+	"rsync -a -- src/ dest/", "rsync -a -M--log-file=zz src/ dest/", "rsync -a --remote-option=--log-file=zz src/ dest/",
 }
 
 // recorder is a Runner that executes nothing: it records each argv it is handed and
@@ -85,6 +85,9 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 		}
 		if hasPrefixAny(argv, "--log-file", "--write-batch", "--only-write-batch", "--remove-source-files") {
 			return false, "rsync option that writes even in a dry run"
+		}
+		if o := parseOpts(argv[1:], rsyncValueShort, rsyncValueLong...); o.has("M", "remote-option") {
+			return false, "rsync passing options to its receiving side, which may write"
 		}
 		return true, ""
 	case "tar":

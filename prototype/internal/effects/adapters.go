@@ -442,8 +442,10 @@ func ruleRsync(st *state, c *call) {
 	}
 	// These write their file even under --dry-run, so the dry run that resolves the
 	// targets would not be read-only.
-	if hasPrefixAny(c.args, "--log-file", "--write-batch", "--only-write-batch") {
-		st.unresolved(c, "rsync option that writes a file even in a dry run")
+	// -M passes an option to the receiving side, which in a local copy is a second
+	// rsync on this machine: -M--log-file=F writes F during the dry run.
+	if hasPrefixAny(c.args, "--log-file", "--write-batch", "--only-write-batch") || o.has("M", "remote-option") {
+		st.unresolved(c, "rsync option that writes a file even in a dry run, or passes options to the receiving side")
 		return
 	}
 	ops := o.operands
