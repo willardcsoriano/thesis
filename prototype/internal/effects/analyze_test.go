@@ -766,6 +766,28 @@ func TestRsyncDryRunStillReachesRemoteHosts(t *testing.T) {
 	}
 }
 
+func TestPoptMayApplyTo(t *testing.T) {
+	for _, tc := range []struct {
+		content string
+		want    bool
+	}{
+		{"", false},
+		{"\n  \n", false},
+		{"grep alias -x -i\n", false},
+		{"rsyncx alias -x -a\n", false}, // another program's name
+		{"rsync alias -n -a\n", true},
+		{"  rsync\talias -n -a\n", true},
+		{"rs\\\nync alias -n -aI\n", true}, // joined by libpopt
+		{"r*c alias -n -a\n", true},        // a glob
+		{"@x alias -n -a\n", true},         // not a plain name
+		{"# a comment\n", true},            // not known to be ignored
+	} {
+		if got := poptMayApplyTo(tc.content, "rsync"); got != tc.want {
+			t.Errorf("%q: %v, want %v", tc.content, got, tc.want)
+		}
+	}
+}
+
 func TestLongPrefix(t *testing.T) {
 	names := []string{"ignore-environment", "ignore-signal", "unset", "null"}
 	for _, tc := range []struct {

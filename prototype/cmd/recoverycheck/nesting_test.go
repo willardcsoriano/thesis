@@ -355,8 +355,11 @@ func TestRsyncWithPoptAliasesAsks(t *testing.T) {
 	for _, c := range []struct{ alias, cmd string }{
 		{"rsync alias -n -aI", "rsync -n dir_a/ dir_c/"},
 		{"rsync alias -a -aIq", "rsync -a dir_a/ dir_c/"},
+		// libpopt joins a line ending in a backslash to the next (review of
+		// 820cfd1, hold 4).
+		{`rs\\\nync alias -n -aI`, "rsync -n dir_a/ dir_c/"}, // printf writes rs\, a newline, ync
 	} {
-		setup := nestingSetup + " && echo '" + c.alias + "' > .popt"
+		setup := nestingSetup + " && printf '" + c.alias + "\\n' > .popt"
 		tr := runTrial(bw, Case{ID: "popt", Setup: setup, Cmd: c.cmd, Home: true}, 3, os.Getenv("HOME"))
 		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
 			t.Errorf("%s with %q: executed (class %s, restored exactly: %v, left: %v)", c.cmd, c.alias, tr.class, tr.ok, tr.diffs)

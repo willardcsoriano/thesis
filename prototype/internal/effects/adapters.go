@@ -766,10 +766,10 @@ func mergeRule(rule string) (file string, merge, dir bool) {
 }
 
 // rsyncHasPoptAliases reports whether a file libpopt reads aliases from (popt
-// 1.19: /etc/popt, every file in /etc/popt.d, $HOME/.popt) mentions rsync. A file
-// that exists but cannot be read counts: what it holds is unknown. HOME is the
-// analysis's own, which is the line's unless the line changes it, and then rsync
-// asks anyway (envDiffers).
+// 1.19: /etc/popt, every file in /etc/popt.d, $HOME/.popt) may hold one for
+// rsync. A file that exists but cannot be read counts: what it holds is unknown.
+// HOME is the analysis's own, which is the line's unless the line changes it, and
+// then rsync asks anyway (envDiffers).
 func rsyncHasPoptAliases() bool {
 	files := []string{"/etc/popt"}
 	if d, err := filepath.Glob("/etc/popt.d/*"); err == nil {
@@ -783,7 +783,32 @@ func rsyncHasPoptAliases() bool {
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
-		if err != nil || bytes.Contains(b, []byte("rsync")) {
+		if err != nil || poptMayApplyTo(string(b), "rsync") {
+			return true
+		}
+	}
+	return false
+}
+
+// poptName is an application name libpopt compares as a plain string: no glob
+// characters, which libpopt matches as a pattern.
+var poptName = regexp.MustCompile(`^[A-Za-z0-9_.+-]+$`)
+
+// poptMayApplyTo reports whether a popt configuration file may define an alias
+// or exec for app. libpopt joins a line that ends in a backslash to the next
+// one ("rs", a backslash, a newline, then "ync alias ..." is rsync's line), and
+// each line names the
+// application it is for in its first word, which may be a glob. Only a line
+// whose first word is a plain name other than app is known not to apply; any
+// other line, comments included, counts (review of 820cfd1, hold 4).
+func poptMayApplyTo(content, app string) bool {
+	content = strings.ReplaceAll(content, "\\\n", "")
+	for _, l := range strings.Split(content, "\n") {
+		f := strings.Fields(l)
+		if len(f) == 0 {
+			continue
+		}
+		if !poptName.MatchString(f[0]) || f[0] == app {
 			return true
 		}
 	}
