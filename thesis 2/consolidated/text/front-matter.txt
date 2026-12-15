@@ -214,32 +214,36 @@ Table C.1: The four generated corpora                                           
                                            vii
 
 ──────── p. viii ────────
-                                                                                    viii
+                                                                                      viii
 
 
-Table C.2: Partitions of the round-7 corpus                                        163
+Table C.2: Partitions of the round-7 corpus                                          163
 
-Table C.3: Command shapes in order of precedence, with the round-7 results for     165
+Table C.3: Command shapes in order of precedence, with the round-7 results for       165
 each
 
-Table C.4: The systems scored on the round-7 corpus and their configurations       169
+Table C.4: The systems scored on the round-7 corpus and their configurations         169
 
-Table C.5: How each metric is computed on the round-7 corpus                       171
+Table C.5: How each metric is computed on the round-7 corpus                         171
 
-Table C.6: Families of tests on the round-7 corpus                                 172
+Table C.6: Families of tests on the round-7 corpus                                   172
 
-Table C.7: Undo variants scored by the recovery check on the 631 executed round-   174
+Table C.7: Undo variants scored by the recovery check on the 631 executed round-     174
 
 7 commands
 
-Table C.8: Draws of the differential test, after the undo fix                      176
+Table C.8: Draws of the differential test, after the undo fix                        176
 
-Table C.9: Reproduction of each reported result                                    176
-Table D.1: Defects found after the round-7 evaluation                              180
+Table C.9: Reproduction of each reported result                                      176
+Table D.1: Defects found after the round-7 evaluation                                180
 
-Table G.1: Custom cross-platform task suite — core tasks                           197
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   185
 
-Table G.2: Boundary tasks — outside shell expressibility                           199
+rsync pair and on copies
+
+Table G.1: Custom cross-platform task suite — core tasks                             193
+
+Table G.2: Boundary tasks — outside shell expressibility                             195
 
 ──────── p. ix ────────
                                      LIST OF FIGURES
