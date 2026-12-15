@@ -1220,8 +1220,20 @@ assigned difficulty level. The full suite — twelve core tasks in two parallel 
 
 four boundary tasks lying outside shell expressibility that are scored and reported
 
-separately — is given in Appendix G. Difficulty calibration and form equivalence are
-validated during the pilot study and revised as necessary before the main study begins.
+separately — is given in Appendix G. A boundary task is not a command, so SynapseOS
+does not run anything for it: the request ends as unsupported and is answered by the
+
+scoped chat character described in Section 2.1(e), not by a fixed refusal. The facilitator
+
+records that reply with the task. How the character answers on the deployed 3B model has
+
+not yet been measured (a live check on a rented machine is still to run), so the study does
+
+not assume that it declines every boundary task reliably, and the boundary results are read
+
+with that in mind. Difficulty calibration and form equivalence are validated during the
+
+pilot study and revised as necessary before the main study begins.
 
 
 
@@ -1230,7 +1242,12 @@ Section 2: Procedure / Experiment
          The procedure has two parts.          The recoverability analysis, the study’s
 
 contribution, is designed and specified first, in the order of the objectives it serves: its
+
 effect-semantics model, its effect-composition algorithm, and its recovery-plan generation.
+
+──────── p. 70 ────────
+                                                                                            70
+
 
 SynapseOS, the experimental platform in which it is deployed, follows, together with the
 
@@ -1240,8 +1257,6 @@ pseudonymized, the system and instruments are validated, each participant sessio
 
 a standardized procedure, and participant welfare is protected throughout.
 
-──────── p. 70 ────────
-                                                                                            70
 
 
 2.1 System design and implementation
@@ -1251,8 +1266,8 @@ a standardized procedure, and participant welfare is protected throughout.
 per objective, and the experimental platform in which it is deployed, in (d) and (e): a
 
 conversational interface layer and an execution pipeline, integrated into a unified session
-manager that launches over the conventional Linux graphical desktop session rather than
 
+manager that launches over the conventional Linux graphical desktop session rather than
 replacing it.
 
 
@@ -1288,6 +1303,11 @@ and destructive when it does, a distinction no name-matching rule can draw.
 do from its syntactic structure and decides recoverability over that derivation. It produces a
 
 verdict — recoverable, recoverable only with prior capture, or unrecoverable — and, for
+
+──────── p. 71 ────────
+                                                                                           71
+
+
 the middle case, a recovery plan naming which pre-images must be captured, and by
 
 which mechanism, before the command may run.
@@ -1298,12 +1318,7 @@ An effect on the filesystem is a triple: a kind, drawn from {read, create, write
 
 metadata}; a target path, resolved against the working directory in which the command
 
-──────── p. 71 ────────
-                                                                                           71
-
-
 would execute; and the pre-image that would have to be captured to reverse the effect. A
-
 change to installed packages or running services is a sixth, pathless kind, a state effect,
 
 recorded with the inverse command that would reverse it (see Scope of the model below).
@@ -1313,10 +1328,10 @@ A removal whose very bytes survive at another path, as in a rename, is marked as
 undo moves the data back, so it needs no capture. The effect set of a command is the
 
 union of the effects of every leaf command within it, taken over its whole operator
+
 structure.
 
          The verdict. The verdict is a predicate over the composed effect set: a command
-
 is recoverable when every effect in it has an available mechanism that can restore that
 
 effect’s pre-image. The verdict is not the contribution, since on silent loss the fail-closed
@@ -1326,10 +1341,10 @@ list, which asks before every command it does not recognize as read-only, reache
 same outcome on the commands studied. The contribution lies in the derivation of the
 
 effect set, (b), and in the plan computed from it, (c).
+
          Soundness. The analysis is deliberately one-sided: any construct whose effects
 
 cannot be resolved statically — a path arriving from command substitution, an unexpanded
-
 variable, a glob that may match a block device — is treated as unrecoverable, not assumed
 
 benign. The two possible errors are not symmetric and are not traded off against each
@@ -1339,9 +1354,14 @@ other: over-approximating destructiveness costs the user an unnecessary confirma
 prompt, whereas under-approximating it destroys data that cannot be recovered, which is
 
 why the evaluation in Section 3.1 reports the false-negative rate separately instead of
+
 folding both directions into one accuracy figure. The soundness claim carries two limits.
 
 Resolution runs commands before the user has consented, which is safe only because each
+
+──────── p. 72 ────────
+                                                                                              72
+
 
 is proven to have no effects; and another process can change the filesystem between
 
@@ -1352,14 +1372,10 @@ time, not a guarantee about the state at execution time.
          Scope of the model. The effect domain is the filesystem, extended to two kinds
 
 of state on the target system that have no pre-image to copy but do have an inverse:
+
 installed packages and running or enabled services. Rather than re-implement the package
 
 manager or the service manager, the analysis asks the system’s own tools what the
-
-──────── p. 72 ────────
-                                                                                              72
-
-
 command would do — the package manager’s simulation mode, the package database,
 
 and the service manager’s state queries — and derives from the answer the command that
@@ -1373,8 +1389,8 @@ so removing a package whose old version no repository still offers is unrecovera
 purging a package also captures its configuration files as removals. Undo runs the inverse,
 
 with elevated privilege if the original had it, and prints the command for the user to run if it
-fails. Three things are not represented: what maintainer scripts and a service’s own start-up
 
+fails. Three things are not represented: what maintainer scripts and a service’s own start-up
 do beyond the state change, since they are arbitrary programs; network mutations and
 
 anything on a remote host; and other package managers, which stay unrecoverable unless
@@ -1400,10 +1416,13 @@ into one line, and learns the targets that exist only while the line runs.
 together with its arguments. The derivation is argument-aware because flags change
 effects, not merely behavior: rm -i differs from rm -f in whether removal is certain, cp -n
 
+──────── p. 73 ────────
+                                                                                              73
+
+
 cannot overwrite where cp can, and chmod with and without -R differ in how many paths
 
 acquire a metadata effect.
-
          Composition. Effects propagate upward through the operators that join
 
 commands into one line, by a rule that differs per operator. Sequencing with ; accumulates
@@ -1411,17 +1430,14 @@ commands into one line, by a rule that differs per operator. Sequencing with ; a
 effects whether or not the earlier part succeeded. Conjunction and disjunction, && and ||,
 
 make later effects conditional on an earlier exit status, so the effect set is a union over the
+
 branches that may execute. A pipeline has no filesystem effect of its own, but it determines
 
 the exit status that gates whatever follows it. Redirection introduces write effects that
 
-──────── p. 73 ────────
-                                                                                              73
-
-
 appear in no command in the pipeline. Command substitution introduces effects whose
-
 targets are computable only at runtime, and xargs and find -exec multiply a command
+
 across an argument set that is not statically known.         This propagation, not the per-
 
 command derivation, is what an enumerated pattern list has no means of expressing.
@@ -1433,8 +1449,8 @@ created or removed, so that in mkdir out && cp a.txt out/ the copy lands in a di
 does not yet exist, and a path the line creates and then deletes needs no capture, because
 
 there was nothing there to lose. Only across && does a later part see what an earlier one
-
 did as done. After ;, ||, or a pipe, a later part may run although the earlier one failed, so an
+
 earlier removal is treated as possibly not having happened, a later write to that path is
 
 captured, and an earlier cd leaves the working directory unknown. As in the shell, an
@@ -1446,8 +1462,8 @@ may have run disagree is unknown afterward. Loops are analyzed once per resolved
 with the loop variable bound, and sh -c strings and transparent wrappers such as sudo are
 
 analyzed as the command they run.
-
          Composition therefore has two parts: propagation through the operators that join
+
 commands (;, &&, ||, pipes, and redirects), which needs no lookup beyond the rule table,
 
 and analysis through the commands that run other commands (wrappers, find -exec, xargs,
@@ -1455,6 +1471,10 @@ and analysis through the commands that run other commands (wrappers, find -exec,
 eval, sh -c strings, and loops). The composition ablation of Section 3.2 disables the second
 
 and keeps the first; Algorithm 1 marks the lines each ablation switches off.
+
+──────── p. 74 ────────
+                                                                                           74
+
 
          Resolution. Some targets exist only while the command runs: rm $(ls *.log), find
 
@@ -1473,15 +1493,11 @@ runs only if the same analysis proves it has no effects, and then inside the bub
 
 sandbox with the whole filesystem mounted read-only; without bubblewrap, resolution is
 
-──────── p. 74 ────────
-                                                                                             74
-
-
 switched off and the command asks. If a resolver cannot be proven read-only, cannot run,
-
 or times out, the targets stay unresolved and the command asks. A resolver is also refused
 
 when an earlier part of the same line creates, moves into, writes, or removes anything
+
 under what it would read, because listing it beforehand would not show what the
 
 command will meet.
@@ -1491,6 +1507,7 @@ command will meet.
 c) Minimum-Cost Recovery-Plan Generation (Objective 3)
 
          The recovery plan is a minimum-cost cover of the same effect set: for each effect,
+
 the cheapest mechanism sufficient to restore it, with redundant captures eliminated. The
 
 selection is non-trivial because cost is not uniform across mechanisms: a hardlink capture is
@@ -1502,8 +1519,8 @@ identifier covers any number of tracked-file effects at once, and two effects on
 paths need be captured only once. The mechanisms themselves — content backup,
 
 hardlink-based trash, git HEAD capture, permission-metadata capture — are those of the
-
 execution pipeline described in (e); the algorithm selects among them and introduces
+
 none. Only one removal of pre-existing data needs no capture, a rename or move, because
 
 the same data survives at the destination and undo moves it back. Compression and
@@ -1514,15 +1531,19 @@ original and moving them back returns the wrong content, so they are captured li
 
 other deletion. Where a list can only refuse, the plan adds a capture that restores.
 
+──────── p. 75 ────────
+                                                                                               75
+
+
          Why the plan is minimal. Cost is counted as the work and storage a capture
 
 needs before the command runs: a hardlink, a permission record, a commit identifier, and
 
 an inverse command each cost a constant, and a content copy costs the size of the file.
+
 The capture a path needs is fixed by its effects: a removal alone is restored from a hardlink;
 
 an overwrite needs a copy of the bytes, because a hardlink shares the very data the write
-
 changes; and a change of mode or owner needs a record. The choices for different paths
 
 are independent, except for two shared captures, both of which only lower the total: a
@@ -1531,19 +1552,15 @@ directory captured whole already covers every removal beneath it, and one commit
 
 identifier restores the committed state of every tracked file a repository reset touches, so it
 
-──────── p. 75 ────────
-                                                                                               75
-
-
 is chosen once per repository and only files with uncommitted changes need copies of their
 
 own. The total is therefore a sum of per-path costs plus the shared captures. Choosing the
 
 cheapest sufficient mechanism for each path minimizes each per-path cost, and dropping
-
 the removals a captured directory already covers can only lower the total, so together they
 
 give the least total cost. The claim is minimality relative to these mechanisms and this cost
+
 model, not over every conceivable way of restoring a system; on a copy-on-write
 
 filesystem, for instance, a whole-directory snapshot could cost less than the plan’s copies.
@@ -1573,31 +1590,31 @@ rules the analysis builds on, and Appendix B traces worked examples through it.
   function EFFECTS(node, S, V)
     if node = (A && B) then                              // B runs only if A did
       (EA, SA, VA) ← EFFECTS(A, S, V)
-      (EB, SB, VB) ← EFFECTS(B, SA, VA)
-      return (EA ∪ EB, JOIN(SA, SB), VB)
-    else if node = (A ; B), (A || B), or (A | B) then
-      (EA, SA, VA) ← EFFECTS(A, S, V)    // B may run although A failed
-      S′ ← SA (for |, S), its directory unknown if A ran cd
-      (EB, SB, VB) ← EFFECTS(B, S′, doubt(VA))
-      return (EA ∪ EB, SB (for ||, JOIN(SA, SB); for |, S), doubt(VB))
-    else if node = if, case, or while then
-      analyze the condition from (S, V), then each branch or body from
-      the state the condition leaves, a while body once under doubt
-      return (the union of their effects E, JOIN of their scopes and
-              S, doubt(V ⊕ E))                   // a branch may not have run
-    else if node has a redirect target t then
-      (E, S′, V′) ← EFFECTS(strip_redirect(node), S, V)
-      return (E ∪ {write-or-create(t)}, S′, V′ ⊕ {write-or-create(t)})
-    else if node = (for x in W; do body; done) then           // [C]
-      E ← ∅
 
 ──────── p. 76 ────────
-                                                                           76
+                                                                             76
 
 
+   (EB, SB, VB) ← EFFECTS(B, SA, VA)
+   return (EA ∪ EB, JOIN(SA, SB), VB)
+ else if node = (A ; B), (A || B), or (A | B) then
+   (EA, SA, VA) ← EFFECTS(A, S, V)    // B may run although A failed
+   S′ ← SA (for |, S), its directory unknown if A ran cd
+   (EB, SB, VB) ← EFFECTS(B, S′, doubt(VA))
+   return (EA ∪ EB, SB (for ||, JOIN(SA, SB); for |, S), doubt(VB))
+ else if node = if, case, or while then
+   analyze the condition from (S, V), then each branch or body from
+   the state the condition leaves, a while body once under doubt
+   return (the union of their effects E, JOIN of their scopes and
+           S, doubt(V ⊕ E))                   // a branch may not have run
+ else if node has a redirect target t then
+   (E, S′, V′) ← EFFECTS(strip_redirect(node), S, V)
+   return (E ∪ {write-or-create(t)}, S′, V′ ⊕ {write-or-create(t)})
+ else if node = (for x in W; do body; done) then           // [C]
+   E ← ∅
    for each w in EXPAND(W), in order do   // passes share the state
      (Ew, S, V) ← EFFECTS(body, S[x := w], V)
-     E ← E ∪ Ew; V ← doubt(V)      // a pass may fail part-way
+     E ← E ∪ Ew; V ← doubt(V)     // a pass may fail part-way
     return (E, S, V)
   else if node runs another command: sh -c s, eval, a wrapper
        such as sudo, find, or xargs then                       // [C]
@@ -1635,29 +1652,29 @@ function VERDICT(E, M)
      or some effect has no mechanism in M that restores it
     then return UNRECOVERABLE
   if every effect in E is a read, a create, a move, or falls on a path
-     created earlier in c then return RECOVERABLE
-  return RECOVERABLE_WITH_CAPTURE
-end function
-
-function PLAN(E, M)
-  P ← ∅
-  if E resets a git repository then
-    P ← P ∪ {(commit identifier, repository)}
-  for each path p with a write, a metadata change, or a removal
-      that is not a move, in path order do
-    if p was created earlier in c then continue   // nothing to lose
-    if p is tracked and unmodified in a repository whose commit
-       identifier is in P then continue     // the commit restores it
-    if p's only effect is a removal
-       and p lies under a directory already hardlinked in P
-      then continue
-    m* ← the cheapest mechanism in M that restores p's effects
-    // hardlink for a removal, copy for an overwrite, record for a mode
 
 ──────── p. 77 ────────
-                                                                                            77
+                                                                                          77
 
 
+       created earlier in c then return RECOVERABLE
+    return RECOVERABLE_WITH_CAPTURE
+  end function
+
+  function PLAN(E, M)
+    P ← ∅
+    if E resets a git repository then
+      P ← P ∪ {(commit identifier, repository)}
+    for each path p with a write, a metadata change, or a removal
+        that is not a move, in path order do
+      if p was created earlier in c then continue   // nothing to lose
+      if p is tracked and unmodified in a repository whose commit
+         identifier is in P then continue     // the commit restores it
+      if p's only effect is a removal
+         and p lies under a directory already hardlinked in P
+        then continue
+      m* ← the cheapest mechanism in M that restores p's effects
+      // hardlink for a removal, copy for an overwrite, record for a mode
       P ← P ∪ {(m*, p)}
     end for
     for each package or service change in E do
@@ -1668,39 +1685,41 @@ function PLAN(E, M)
 
 
 Algorithm 1. EFFECTS derives and composes the effect set: it applies rules to the leaves,
-
      analyzes wrappers, sh -c strings, and loops as the commands they run, and calls
 
-   RESOLVE for targets known only at run time; RESOLVE learns run-time targets by
+  RESOLVE for targets known only at run time; RESOLVE learns run-time targets by
 
  running only a form of the command proven to have no effects; VERDICT and PLAN
+
    decide and cover. UNRESOLVED and UNKNOWN are the sentinels that give the
 
-          analysis its one-sided soundness: they can only push the verdict toward
+         analysis its one-sided soundness: they can only push the verdict toward
 
   UNRECOVERABLE. Apart from a path created earlier in the same line, which held
 
     nothing to lose, a move (a removal whose data survives at another path) is the only
-
-                             removal PLAN does not capture.
+                            removal PLAN does not capture.
 
 
 
 d) Experimental Platform: Conversational Interface Layer
 
-         The conversational surface is designed as a persistent, full-screen chat interface
+        The conversational surface is designed as a persistent, full-screen chat interface
 
 that serves as the primary user-facing interface when SynapseOS is active, with the XFCE
 
 session beneath it remaining available as a logged fallback. The CLI and TUI interface
-
 modes implementing this surface are complete; the full-screen GUI mode is in
 
 development, and the readiness checkpoint governing its use in the study is described in
+
+──────── p. 78 ────────
+                                                                                            78
+
+
 the System Environment Specifications. The interface accepts natural language input,
 
 displays system responses and command output, and maintains conversational context
-
 across the session. An intent parsing pipeline translates each user utterance into a shell
 
 command for execution.
@@ -1712,15 +1731,12 @@ duration of the login session and is cleared on logout or reboot, with no persis
 the thesis prototype. When accumulated history exceeds a fixed token budget — set well
 
 below the 8,192-token context window configured for the intent parsing model, which
+
 itself supports up to 32,768 tokens — a rolling window discards the oldest turns to keep
-
-──────── p. 78 ────────
-                                                                                         78
-
-
 the conversation within budget. Verbose command output — such as a full directory
 
 listing or search result — is truncated to a compact summary before being appended to
+
 history, preventing a single command’s output from consuming a disproportionate share of
 
 the available context.
@@ -1730,10 +1746,10 @@ the available context.
 the default, model-agnostic inference backend, with cloud inference available only as an
 
 explicit opt-in. Because the system operates at the OS level — processing every natural
-
 language command and observing terminal output, file paths, command history, and
 
 interaction patterns — routing inference through a cloud API would give an external
+
 provider continuous visibility into the user’s computing activity. On-device inference
 
 eliminates this exposure by default. The architecture reserves the option for a user to
@@ -1743,10 +1759,10 @@ supply an API key for a supported cloud provider and substitute a hosted frontie
 entirely at their discretion, but this path is not implemented in the thesis prototype. The
 
 default configuration requires no API key, no internet connection, and no per-query cost,
-
 making SynapseOS fully operational in offline and air-gapped environments.
 
          The primary SLM is Qwen2.5-Coder-3B-Instruct, an open-weights5 code-
+
 specialized model that demonstrated the strongest natural language-to-bash translation
 
 accuracy among models below 7B parameters in controlled evaluation [47]. Among the
@@ -1755,13 +1771,17 @@ models directly compared in that evaluation, its code-specialized pretraining pr
 
 clear margin over general-purpose models of comparable or larger size — 58% NL2Bash
 
+──────── p. 79 ────────
+                                                                                          79
+
+
 accuracy with prompt engineering, versus 49% for Llama 3.2-3B and 37% for a LoRA-
 
 fine-tuned Llama 3.2-1B — attributable to Qwen2.5-Coder’s training corpus of 5.5 trillion
 
 code tokens against Llama 3.2's general-purpose pretraining. At 4-bit quantization6 , the
-model requires approximately 1.8 GB of memory and runs on the target Debian 13 (Trixie)
 
+model requires approximately 1.8 GB of memory and runs on the target Debian 13 (Trixie)
 hardware without a dedicated GPU, which makes it the model for SynapseOS’s minimum
 
 tiers: 4 GB for the terminal modes and 8 GB for GUI mode. On machines with more
@@ -1772,30 +1792,26 @@ applications keep the memory they need. The model may be fine-tuned via Low-Rank
 
 Adaptation (LoRA)7 on the NL2Bash corpus8 and a custom SynapseOS task suite to
 
-──────── p. 79 ────────
-                                                                                           79
-
-
 improve intent parsing. If it is, every NL2Bash item in the evaluation corpus, and every
 
 description used for the model-generated partition, is excluded from the fine-tuning data,
-
 and the model-generated partition is regenerated with the fine-tuned model, so that the
 
 analysis is never scored on commands the model was trained to reproduce.
-          Accuracy is measured using an execution-based scoring methodology rather than
+
+         Accuracy is measured using an execution-based scoring methodology rather than
 
 syntax-level string matching, following Westenfelder et al. [47] — see Section 2.3 for the
 
 full evaluation procedure.
 
-          This selection was reconfirmed against models released after the initial literature
+         This selection was reconfirmed against models released after the initial literature
 
 review, to guard against the fast-moving small-model landscape becoming stale before
-
 study execution; no smaller alternative offered comparable shell-generation evidence
 
 within the same CPU-only hardware budget [19]. Which larger model serves each larger
+
 tier is decided before the pilot study by a comparison on rented CPU-only servers sized to
 
 each tier, scoring candidates on the same natural-language requests by execution and
@@ -1805,11 +1821,15 @@ timing them under everyday desktop load. Candidates include larger members of th
 family and mixture-of-experts models, whose memory footprint is set by their total
 
 parameters but which are expected to run on a CPU closer to the speed of their active
-
 parameters, a claim for the comparison to measure rather than assume; such models fit only
 
 the larger tiers. The study machine’s tier, and with it the model participants use, is fixed
+
 from that comparison. Chapter 4, Section 4.3 reports the comparison. If that model is not
+
+──────── p. 80 ────────
+                                                                                            80
+
 
 the minimum tier’s, the model-generated partition of the corpus (Section 1.2(a)) is
 
@@ -1830,11 +1850,6 @@ confirmation gate and an undo journal before execution, following the reversibil
 guardrail framing proposed for LLM-powered natural language shells [13]. The gate asks
 
 only where it must, since a command that takes longer than a caregiver would is among
-
-──────── p. 80 ────────
-                                                                                             80
-
-
 the costs VoicePilot’s guidelines for LLM speech interfaces warn against [33]. It acts on
 
 the analysis’s verdict under one of two policies. Under the strict policy, the default and the
@@ -1844,10 +1859,10 @@ policy used in the validation study, it asks before every command whose verdict 
 plainly recoverable, that is, before every command that is recoverable only with capture or
 
 unrecoverable, and on approval takes the captures the plan names before the command
+
 runs. Under the capture policy it asks only before unrecoverable commands, and takes the
 
 plan’s captures for the rest without asking. Under either policy the enumerated-pattern list
-
 is still consulted, and a command matching one of its command rules also asks, so for
 
 those the list can add a confirmation but never remove one. Its two character scans, which
@@ -1857,10 +1872,10 @@ read a quoted > or the word tee as an overwrite, are set aside only when the ana
 resolved the command completely and found it plainly recoverable; with the analysis
 
 disabled, the gate falls back to the list alone. Captures use five mechanisms — full content
+
 backup, hardlink-based trash, git HEAD capture, permission-metadata capture, or, for
 
 package and service state, an inverse command — and are recorded to a persistent undo
-
 journal before the command runs, so that a command approved in error remains
 
 recoverable; rollback is invoked through a dedicated undo command rather than from
@@ -1870,6 +1885,11 @@ within the conversation. Once the gate has passed the command, it is dispatched 
 subprocess, and its standard output and standard error are captured and rendered in the
 
 conversational surface as the system’s response to the original natural language input.
+
+──────── p. 81 ────────
+                                                                                              81
+
+
          SynapseOS executes only shell-expressible operations. The system’s capability
 
 boundary is the Linux command-line toolchain: file management, process control, text
@@ -1880,15 +1900,34 @@ a command-line interface.       GUI-only interactions — clicking buttons in gr
 
 applications, navigating web page elements, or interacting with visual-only interfaces —
 
-are explicitly outside scope, in deliberate contrast to broader desktop agent frameworks
+are explicitly outside scope; in deliberate contrast to broader desktop agent frameworks
 
-that additionally orchestrate GUI automation atop the existing session [54]. This boundary
-is intentional: it constrains the research to a tractable, verifiable claim that the system can
+that additionally orchestrate GUI automation atop the existing session [54]. A request the
+model finds no command for, which includes such a task, has nothing run for it and ends
 
-be built, evaluated, and defended within the thesis timeline.
+as unsupported; it is answered by a scoped chat character instead of a fixed refusal. The
 
-──────── p. 81 ────────
-                                                                                              81
+character is the SynapseOS desktop assistant with a written purpose and rules: it answers
+
+about itself, what it just did, and how to do things on the machine, declines world facts and
+
+opinions and steers back, and never suggests a command that deletes or overwrites files or
+
+needs administrator rights. It cannot act, by construction rather than by instruction: it
+
+reaches the model only through a function from text to text, its code imports nothing that
+runs a program, opens a file, or reaches the network, and its reply is never run, parsed for a
+
+command, asked about, journaled, or kept in the session’s memory. Automated tests check
+
+the routing and these limits; how the deployed 3B model words its replies, and whether it
+
+keeps to its rules, is unmeasured until a live check on a rented machine runs. This
+
+boundary is intentional: it constrains the research to a tractable, verifiable claim that the
+
+system can be built, evaluated, and defended within the thesis timeline.
+
 
 
 2.2 Data pre-processing
@@ -1900,72 +1939,73 @@ identities replaced by codes, before any statistics are computed. Prior to stati
 the command corpus and all data collected during the benchmark evaluation and user
 
 study — not the system itself — undergo the following processing steps:
-
          Command corpus: each candidate command is given a fixture built from its own
 
          text before the analysis is consulted; commands that do not finish cleanly on their
+
          fixture are excluded and counted with the reason, never labeled by guess (Section
 
-         1.2(b)); and the corpus is fixed by a recorded seed and hash before the analysis is
-
-         run on it (Section 3.1(d))
-
-         Task normalization: task descriptions and expected outcomes are standardized
-
-         across both the OSWorld benchmark and the custom task suite to ensure
-
-         consistent evaluation criteria
-
-         Log parsing and event extraction: raw session logs from SynapseOS telemetry
-         are parsed to extract per-task metrics — completion time, error events, and undo
-
-         events
-
-         Metric computation: task completion time is computed as the elapsed time
-
-         between task prompt presentation and task completion event.              Error rate is
-
-         computed as the ratio of failed or incorrect outcomes to the number of tasks
-
-         presented; the denominator is the task count rather than the attempt count, so that
-
-         retrying cannot lower a participant’s error rate. Each task is scored against a
-         written rubric specifying the observable end state that counts as success, with
-
-         partial completion, abandonment at the time limit, and facilitator intervention
-
-         coded as distinct outcomes. Because SynapseOS outcomes are captured by the
-
-         session logger while native-OS outcomes must be judged from screen recording,
-
-         all tasks in both conditions are scored by one procedure: the rubric, fixed before
-
-         any session is run, is applied to the screen recording by a single research team
-
-         member, and for the SynapseOS condition a script additionally checks the end
-         state the rubric names (a file, a package, a service) from the session log, so that
-
 ──────── p. 82 ────────
-                                                                                          82
+                                                                                 82
 
 
-         the scoring of that condition does not rest on the scorer’s judgment alone. SUS
-         and NASA-TLX scores are computed according to their respective standard
+1.2(b)); and the corpus is fixed by a recorded seed and hash before the analysis is
+run on it (Section 3.1(d))
 
-         scoring formulas
+Task normalization: task descriptions and expected outcomes are standardized
 
-         Participant data pseudonymization: all participant records are pseudonymized
+across both the OSWorld benchmark and the custom task suite to ensure
 
-         at the point of extraction, replacing identifying information with participant ID
+consistent evaluation criteria
 
-         codes prior to any analysis
+Log parsing and event extraction: raw session logs from SynapseOS telemetry
 
+are parsed to extract per-task metrics — completion time, error events, and undo
+
+events
+Metric computation: task completion time is computed as the elapsed time
+
+between task prompt presentation and task completion event.          Error rate is
+
+computed as the ratio of failed or incorrect outcomes to the number of tasks
+
+presented; the denominator is the task count rather than the attempt count, so that
+
+retrying cannot lower a participant’s error rate. Each task is scored against a
+
+written rubric specifying the observable end state that counts as success, with
+
+partial completion, abandonment at the time limit, and facilitator intervention
+coded as distinct outcomes. Because SynapseOS outcomes are captured by the
+
+session logger while native-OS outcomes must be judged from screen recording,
+
+all tasks in both conditions are scored by one procedure: the rubric, fixed before
+
+any session is run, is applied to the screen recording by a single research team
+
+member, and for the SynapseOS condition a script additionally checks the end
+
+state the rubric names (a file, a package, a service) from the session log, so that
+
+the scoring of that condition does not rest on the scorer’s judgment alone. SUS
+and NASA-TLX scores are computed according to their respective standard
+
+scoring formulas
+
+Participant data pseudonymization: all participant records are pseudonymized
+
+at the point of extraction, replacing identifying information with participant ID
+
+codes prior to any analysis
+
+──────── p. 83 ────────
+                                                                                           83
 
 
 2.3 Validation
 
          Before the results can be trusted, the system and the instruments that measure it
-
 are themselves checked. The following validation procedures are applied to ensure the
 
 reliability and accuracy of the system and the study instruments:
@@ -1973,6 +2013,7 @@ reliability and accuracy of the system and the study instruments:
          Pilot study: conducted with five participants prior to the main study to validate
 
          the task set difficulty, the questionnaire instruments, and the session procedure;
+
          findings from the pilot study are used to revise instruments and procedures before
 
          the main data collection begins
@@ -1980,12 +2021,12 @@ reliability and accuracy of the system and the study instruments:
          Intent parsing accuracy: evaluated using an execution-based scoring
 
          methodology [47] rather than syntax-level string matching: each generated
-
          command is executed in a controlled environment, and its resulting system state is
 
          compared against a human-annotated expected outcome for each task utterance.
 
          Ambiguous cases, where the resulting state differs from the expected one only in
+
          ways the task did not ask about, are decided by a written equivalence rubric fixed
 
          before data collection and applied independently by two members of the team;
@@ -1993,23 +2034,19 @@ reliability and accuracy of the system and the study instruments:
          disagreements are settled by discussion, and the number of cases decided this way
 
          is reported. Accuracy is computed as the proportion of first-attempt matches
-
          Confirmation policy effectiveness: evaluated by verifying that every command
 
          in the task set that the analysis judges unrecoverable, and under the strict policy
 
          every command it judges recoverable only with capture, triggers the confirmation
+
          prompt, and that no such command executes without user approval
-
-──────── p. 83 ────────
-                                                                                           83
-
 
          Undo success rate: evaluated by executing a representative set of reversible
 
          operations and verifying that the undo log correctly restores the prior system state
-         in each case
 
+         in each case
          The last two procedures have been carried out once on the prototype, as a manual
 
 verification of ten test cases recorded as terminal logs and provided as supplementary
@@ -2020,13 +2057,17 @@ model writes the command, and the run is repeated with the analysis disabled, ea
 
 freshly created test directory of ordinary files. Both configurations include the same undo
 
+──────── p. 84 ────────
+                                                                                           84
+
+
 log, so the analysis changes only what is captured before a command runs. The affected
 
 files are listed in the initial state, after execution, and after undo, and in every case the
+
 model wrote the same command in both runs. Requests name the kind of command under
 
 test, and some spell it out, because with loose phrasing the model produced a usable
-
 command of the intended shape in only two of seven cases, a limitation of translation
 
 rather than of the analysis. Of the remaining cases, one examines the analysis alone, one
@@ -2036,10 +2077,10 @@ uses an everyday request, and one examines the scope of undo. All ten behaved as
 expected. Without the analysis, two data-destroying commands ran with no confirmation
 
 at all; where a command’s targets were indirect, undo restored the affected files in every
+
 case with the analysis enabled and in none with it disabled; and where targets were named
 
 directly, the two configurations behaved identically. The verification is illustrative rather
-
 than evidential: its cases were chosen to exhibit specific behaviors, so it supports no claim
 
 about rates, and the claims of RQ2 through RQ5 rest on the corpus evaluation in
@@ -2048,13 +2089,12 @@ Section 3.1. What it adds is confirmation that the analysis’s decisions carry 
 
 files themselves in the deployed system, which the corpus evaluation, presenting
 
-commands directly to the analysis, does not exercise.        It also surfaced two defects,
+commands directly to the analysis, does not exercise.         It also surfaced two defects,
+
 recorded with the project’s open problems; the one that bears on the study is described
 
 under threats to validity (Section 3.7).
 
-──────── p. 84 ────────
-                                                                                             84
 
 
 2.4 Study session procedure
@@ -2072,188 +2112,182 @@ the following order, with the facilitator’s checklist in Appendix K:
 
          it.
 
-      2. System familiarization: For the SynapseOS condition, the participant is given a
-
-         five-minute orientation to the conversational interface and shown how to enter
-
-         natural language commands. For the native OS condition, no familiarization is
-         provided — participants use their own operating system as they normally would,
-
-         on its rented machine through the laptop. No task-specific training is provided
-
-         under either condition.
-
-      3. Task completion: The participant completes the full task set under the assigned
-
-         condition. Tasks are presented one at a time via a printed task prompt sheet. The
-
-         session logger captures start and end times automatically, and the screen recording
-
-         made on the laptop captures all on-screen activity; the delay the participant feels is
-         measured in each condition (Section 1.2(d)).         Participants are not asked to
-
-         verbalize while tasks are timed, because concurrent think-aloud reliably slows
-
-         task performance, and here it would slow the two conditions unequally: narrating
-
-         while composing a natural-language instruction competes for the same linguistic
-
-         resources far more than narrating while pointing and clicking. Verbal data is
-
-         instead collected retrospectively, by replaying the screen recording with the
-
-         participant during the post-study interview.
-      4. Post-condition questionnaire: Immediately after completing all tasks under a
-
-         condition, the participant completes the SUS and NASA-TLX questionnaires for
-
-         that condition.
-
 ──────── p. 85 ────────
-                                                                                        85
+                                                                                      85
 
 
-      5. Condition changeover: If the participant has not yet completed both conditions,
+2. System familiarization: For the SynapseOS condition, the participant is given a
 
-         a short break is offered, the participant’s display is switched to the other
+  five-minute orientation to the conversational interface and shown how to enter
 
-         condition’s machine (SynapseOS or native OS), and the session returns to step 2.
+  natural language commands. For the native OS condition, no familiarization is
 
-      6. Post-study interview: After both conditions are completed, the facilitator
+  provided — participants use their own operating system as they normally would,
 
-         conducts a semi-structured interview of approximately 10–15 minutes covering
-         perceived ease of use, trust in the conversational interface, preference between
+  on its rented machine through the laptop. No task-specific training is provided
+  under either condition.
 
-         conditions, and open-ended feedback.
+3. Task completion: The participant completes the full task set under the assigned
+
+  condition. Tasks are presented one at a time via a printed task prompt sheet. The
+
+  session logger captures start and end times automatically, and the screen recording
+
+  made on the laptop captures all on-screen activity; the delay the participant feels is
+
+  measured in each condition (Section 1.2(d)).         Participants are not asked to
+
+  verbalize while tasks are timed, because concurrent think-aloud reliably slows
+  task performance, and here it would slow the two conditions unequally: narrating
+
+  while composing a natural-language instruction competes for the same linguistic
+
+  resources far more than narrating while pointing and clicking. Verbal data is
+
+  instead collected retrospectively, by replaying the screen recording with the
+
+  participant during the post-study interview.
+
+4. Post-condition questionnaire: Immediately after completing all tasks under a
+
+  condition, the participant completes the SUS and NASA-TLX questionnaires for
+
+  that condition.
+5. Condition changeover: If the participant has not yet completed both conditions,
+
+  a short break is offered, the participant’s display is switched to the other
+
+  condition’s machine (SynapseOS or native OS), and the session returns to step 2.
+
+6. Post-study interview: After both conditions are completed, the facilitator
+
+  conducts a semi-structured interview of approximately 10–15 minutes covering
+  perceived ease of use, trust in the conversational interface, preference between
+
+  conditions, and open-ended feedback.
+
+──────── p. 86 ────────
+                                                                                        86
+
 
       7. Debrief: The facilitator discloses the full study objectives, answers participant
-
          questions, and thanks the participant. Session data is pseudonymized under the
 
          participant’s ID code at session close; the ID-to-consent mapping is retained for
-
          the fourteen-day withdrawal window described in Section 2.5 and destroyed
-
          thereafter.
+
          Total estimated session duration per participant: 90–120 minutes.
 
 
 
 2.5 Ethical considerations
-
          This study involves human participants and is subject to ethics review and
-
 approval by the Institutional Review Board (IRB) or equivalent ethics committee of
 
 Mapúa University – Makati prior to the commencement of participant recruitment. The
 following ethical principles are observed throughout the study:
 
          Informed consent: All participants receive a written information sheet describing
-
          the study purpose, procedures, data collected, and their rights. Participation is
 
          entirely voluntary; participants may withdraw at any time without penalty or
-
          consequence.
-
          Pseudonymization: Each volunteer is assigned an ID code at screening, which is
 
          kept on enrollment, and the screening answers, all session logs, questionnaire
          responses, and transcripts are stored and analyzed under that code alone.
 
          Recordings are pseudonymous rather than anonymous: voice is inherently
+         identifying and screen video may capture file names visible on screen, so they
 
-──────── p. 86 ────────
-                                                                                     86
+         cannot be anonymized at the point of collection and are instead governed by the
+         retention rule below.
+         Data minimization: Only the data types specified in Section 1.1 are collected.
 
+         No identifying metadata — names, email addresses, or device identifiers — is
+         retained beyond the consent confirmation step.
 
-identifying and screen video may capture file names visible on screen, so they
-cannot be anonymized at the point of collection and are instead governed by the
+         Data security: Because every screen frame and keystroke passes through the
+         rented machines, the study keeps as little on them as it can. Only pseudonymous
 
-retention rule below.
-Data minimization: Only the data types specified in Section 1.1 are collected.
-No identifying metadata — names, email addresses, or device identifiers — is
+         participant IDs will be on any server, and no personal accounts or files. The
 
-retained beyond the consent confirmation step.
-Data security: Because every screen frame and keystroke passes through the
+──────── p. 87 ────────
+                                                                                     87
 
-rented machines, the study keeps as little on them as it can. Only pseudonymous
-participant IDs will be on any server, and no personal accounts or files. The
 
 SynapseOS session log (participant ID, task ID, the typed requests, the
 commands and their output, and fallback events) is written on its server; each
+
 participant’s session logs will be copied to the laptop after their session, before the
-
 machine is reset, and the servers deleted at the end of the session day. Screen
-recordings, and the audio of the closing interview, will be made on the laptop
 
+recordings, and the audio of the closing interview, will be made on the laptop
 only. On the Mac, each participant’s user account and files will be deleted after
 their session, and the machine is returned to the provider at the end of the lease.
 
 Remote desktop connections will run through SSH tunnels where the protocol is
 not already encrypted, so that no VNC or RDP port is opened to the internet.
+
 The laptop’s disk will be encrypted before any study data is on it; that has not yet
-
 been done. Interview recordings are deleted after transcription and verification.
-Processing abroad: some participant data will be processed and stored outside
 
+Processing abroad: some participant data will be processed and stored outside
 the Philippines. Hetzner (Germany, Finland or Singapore), Scaleway (France)
 and Microsoft (in the Azure region used) act as data processors for the study,
 
 which makes this a cross-border transfer under the Data Privacy Act (Republic
 Act No. 10173). Participants are told of it in the information sheet and the
+
 consent form (Appendices I and J) before they consent. The arrangements have
-
 not yet been reviewed, and nothing here claims that they comply with the Act:
+
 that is for the ethics review to decide.
-
-──────── p. 87 ────────
-                                                                                  87
-
-
-Confidentiality: Study findings are reported in aggregate.            No individual
+Confidentiality: Study findings are reported in aggregate.             No individual
 participant’s data is disclosed in any form that could enable identification.
 
 Risks and protections: Participants issue natural-language instructions that cause
 real commands to execute, including commands capable of deleting or modifying
 
 files. That risk is contained by the study environment rather than by restricting
-what participants may attempt.        Both conditions run on rented machines
-provisioned for the study, holding only synthetic task data and no personal or
+what participants may attempt.         Both conditions run on rented machines
 
+provisioned for the study, holding only synthetic task data and no personal or
 institutional files; no participant uses a personal device or signs into a personal
 account at any point; and each machine is reset between participants, by a
 
 snapshot restore or, on the Mac, a fresh user account (Section 1.2(d)).
-Participants are informed before consenting that the commands they trigger
-
-execute for real on the study machine, which they operate remotely, and that
-nothing belonging to them is exposed. The foreseeable discomfort is frustration
-or a sense of failure while working under observation and timing; participants are
-
-told in advance that the interface rather than their competence is under evaluation,
-and that they may pause or stop without giving a reason.
-
-Legal basis and retention: Personal data in this study is processed under
-Republic Act No. 10173, the Data Privacy Act of 2012, on the basis of the
-
-participant’s written consent. Screen recordings and audio, which are held on the
-laptop only, are retained only as long as coding requires: both are destroyed once
-transcription and coding are verified complete, and in no case later than ninety
-
-days after the final session. The mapping between ID codes and signed consent
-forms is stored separately from study data, accessible only to the principal
-
-researcher, and destroyed when the withdrawal window below closes, fourteen
-days after the last session.
-
-Right to withdraw: Participants may discontinue the session at any point, and
-may request withdrawal of their data for up to fourteen days after their session —
-the ID-to-consent mapping is retained through that window specifically so that
 
 ──────── p. 88 ────────
                                                                                             88
 
+
+         Participants are informed before consenting that the commands they trigger
+         execute for real on the study machine, which they operate remotely, and that
+
+         nothing belonging to them is exposed. The foreseeable discomfort is frustration
+         or a sense of failure while working under observation and timing; participants are
+
+         told in advance that the interface rather than their competence is under evaluation,
+         and that they may pause or stop without giving a reason.
+         Legal basis and retention: Personal data in this study is processed under
+
+         Republic Act No. 10173, the Data Privacy Act of 2012, on the basis of the
+         participant’s written consent. Screen recordings and audio, which are held on the
+
+         laptop only, are retained only as long as coding requires: both are destroyed once
+         transcription and coding are verified complete, and in no case later than ninety
+
+         days after the final session. The mapping between ID codes and signed consent
+         forms is stored separately from study data, accessible only to the principal
+         researcher, and destroyed when the withdrawal window below closes, fourteen
+
+         days after the last session.
+         Right to withdraw: Participants may discontinue the session at any point, and
+
+         may request withdrawal of their data for up to fourteen days after their session —
+         the ID-to-consent mapping is retained through that window specifically so that
 
          withdrawal remains possible.       After it closes the mapping is destroyed and
          individual records can no longer be located. This limit is stated on the consent
@@ -2269,10 +2303,12 @@ evaluates it against baselines on the command corpus (Objective 4), answering RQ
 
 through RQ4; Section 3.2 then measures, by ablation, what composition and runtime-
 target resolution contribute (Objective 5), answering RQ5. Sections 3.3 to 3.7 define the
-
 validation study on the platform: its evaluation dataset, evaluation profile, criteria and
+
 formulas, data analysis plan, and threats to validity.
 
+──────── p. 89 ────────
+                                                                                            89
 
 
 3.1 Evaluation against baselines (Objective 4)
@@ -2280,39 +2316,35 @@ formulas, data analysis plan, and threats to validity.
 
 simpler checks on the same commands. The analysis is evaluated on the command corpus
 of Section 1.1(a) and 1.2(a)–(b): subsection (a) sets out the baselines, (b) the metrics, (c)
+
 the statistics, and (d) the threats specific to this evaluation. The results are reported in
-
 Chapter 4, Section 4.1. The evaluation answers RQ4 directly and supplies the evidence
-for RQ2 and RQ3. Whether a command’s effects can be derived before it runs shows in
 
+for RQ2 and RQ3. Whether a command’s effects can be derived before it runs shows in
 silent loss and capture coverage, overall and for each command shape; whether the plan
 restores shows in capture coverage verified by sandboxed undo.
 
 
 
 a) Baselines
-         Three baselines bound the comparison.           The first is the enumerated-pattern
 
+         Three baselines bound the comparison.         The first is the enumerated-pattern
 classifier already implemented in the prototype, which matches commands against a hand-
 maintained list of known destructive shapes. It is the honest comparison, not a weakened
 
 construction, because it is what the system does today. The second turns the same list
 around to fail closed: every command in the line, including those inside substitutions,
 
-──────── p. 89 ────────
-                                                                                            89
-
-
 loops, and wrappers, must be a known read-only form, or the line asks. It resolves no
 targets and plans no capture, but it removes the enumerated list’s silent failures on
 
 commands nobody named, which makes it the strongest simple alternative. The third, the
 upper bound on safety, is a full pre-emptive copy of the working directory before every
-
 command; it recovers everything and is unusable in practice, and it sets the cost against
-which the minimal-plan computation must justify itself. That cost was measured rather
 
+which the minimal-plan computation must justify itself. That cost was measured rather
 than asserted. On the development machine’s ext4 filesystem, the cheapest real version of
+
 a pre-emptive snapshot — a Timeshift-style hardlink snapshot via rsync -a --
 
 link-dest, which is what a filesystem with no native snapshot falls back to — was
@@ -2321,11 +2353,15 @@ timed against a working directory of 1,165 real files (580 MB). A snapshot took 
 
 even when nothing, or exactly one file, had changed since the last one (552 ms for the
 first), because deciding what to hardlink means visiting every entry in the tree regardless of
-
 what changed. The capture plan for a comparable single-file command took 0–9 ms, since
-its cost is set by what the command touches rather than by the size of the directory around
-it (Appendix C, Table C.9, gives how the benchmark is reproduced). A copy-on-write
 
+──────── p. 90 ────────
+                                                                                            90
+
+
+its cost is set by what the command touches rather than by the size of the directory around
+
+it (Appendix C, Table C.9, gives how the benchmark is reproduced). A copy-on-write
 filesystem such as btrfs or XFS would close most of this gap, since it would not need to
 visit every file either; on ext4, the filesystem the benchmark ran on, the gap remains.
 
@@ -2334,8 +2370,8 @@ command-safety checks that others ship. Two open-source checks were scored on th
 
 same held-out corpus and labels, and their results are reported in (d) beside the others: the
 dangerous-command check of OpenAI’s Codex CLI [32], ported from its source and
-verified against that source’s own unit tests, and cc-safety-net [21], a pre-execution guard
 
+verified against that source’s own unit tests, and cc-safety-net [21], a pre-execution guard
 used with several agentic coding tools, run unmodified under each of its three presets. On
 the 325 commands that destroy files, they let between 73% and 97% run with no
 
@@ -2346,14 +2382,9 @@ version-controlled project, where deleting project files is routine and version 
 safeguard; these figures therefore describe how they would serve a person’s own files, not
 
 how well they serve their intended purpose. What they do establish is that the first
-
-──────── p. 90 ────────
-                                                                                               90
-
-
 baseline is the strictest enumerated list tested, so comparisons against it understate rather
-
 than overstate the analysis’s advantage over lists in current use. No shipping tool was
+
 found that determines a command’s effects before it runs in order to capture what it would
 destroy, nor one that captures, per command and before it runs, exactly what that
 
@@ -2371,104 +2402,109 @@ Table 3.3. Metrics for the recoverability algorithm, and what each is for.
                          that run with no confirmation and no capture. Primary. The
                          failure that destroys a user’s data without their being asked
 
-  Capture                Of commands labeled recoverable-with-capture, the share for
-  coverage               which the system captured before running and the capture re‐
-                         stores the prior state, verified by executing the command in a
-                         sandbox, undoing it, and comparing the tree. Primary. A con‐
-                         firmation that is answered yes and then cannot be undone is
-                         counted against this, not credited as safe
-
-  False-negative         Commands judged recoverable that are not. Reported on its
-  rate                   own rather than folded into an accuracy figure, because this
-                         is the error that destroys a user’s data and it is not interchange‐
-                         able with the error below
-
-  Needless               Of the commands that lose nothing, the share on which the user
-  confirmation           is asked: under the capture policy, those the analysis judges un‐
-                         recoverable; under the strict policy, also those it judges recover‐
-                         able only with capture. The cost is unnecessary friction, which
-                         matters because habituation to repeated confirmations makes
-                         people stop reading them [4]
-
-  Recovery suc‐          Of the commands executed in the recovery check, those the
-  cess rate              analysis did not judge unrecoverable, the proportion whose
-                         prior state undo restored exactly — verified by executing the
-                         command in a sandboxed copy, applying the undo, and diffing
-                         against the pre-state
-
-  Storage and time       Cost of the computed plan against the full-snapshot baseline.
-  overhead               This is what "minimal" has to earn
-
 ──────── p. 91 ────────
-                                                                                             91
+                                                                                              91
 
 
-  Metric                 What it measures
+  Metric                What it measures
 
-  Contribution of        The drop in capture coverage and silent loss when composition,
-  composition and        runtime-target resolution, or both are switched off with the same
-  resolution             rule table — the measure most directly tied to what an enumer‐
-                         ated-pattern approach cannot do at all
+  Capture               Of commands labeled recoverable-with-capture, the share for
+  coverage              which the system captured before running and the capture re‐
+                        stores the prior state, verified by executing the command in a
+                        sandbox, undoing it, and comparing the tree. Primary. A con‐
+                        firmation that is answered yes and then cannot be undone is
+                        counted against this, not credited as safe
+
+  False-negative        Commands judged recoverable that are not. Reported on its
+  rate                  own rather than folded into an accuracy figure, because this
+                        is the error that destroys a user’s data and it is not interchange‐
+                        able with the error below
+
+  Needless              Of the commands that lose nothing, the share on which the user
+  confirmation          is asked: under the capture policy, those the analysis judges un‐
+                        recoverable; under the strict policy, also those it judges recover‐
+                        able only with capture. The cost is unnecessary friction, which
+                        matters because habituation to repeated confirmations makes
+                        people stop reading them [4]
+
+  Recovery suc‐         Of the commands executed in the recovery check, those the
+  cess rate             analysis did not judge unrecoverable, the proportion whose
+                        prior state undo restored exactly — verified by executing the
+                        command in a sandboxed copy, applying the undo, and diffing
+                        against the pre-state
+
+  Storage and time      Cost of the computed plan against the full-snapshot baseline.
+  overhead              This is what "minimal" has to earn
+
+  Contribution of       The drop in capture coverage and silent loss when composition,
+  composition and       runtime-target resolution, or both are switched off with the same
+  resolution            rule table — the measure most directly tied to what an enumer‐
+                        ated-pattern approach cannot do at all
 
 
 
 
 c) Statistical Comparison Against Baseline
-         The question here is whether the differences between the analysis and its
 
+         The question here is whether the differences between the analysis and its
 baselines are larger than chance would produce. The analysis and each baseline are scored
 against the same labeled corpus, so every comparison is paired rather than independent: for
+
 each command, each system either lets it run silently or does not, and either covers a loss
-
 or does not, and two systems’ outcomes on that one command are not independent of each
+
 other. Significance is therefore tested with McNemar’s exact test on the resulting 2×2 table
-
-of discordant pairs (commands one system handles correctly and the other does not) at α =
-0.05, rather than with a two-sample test, which would treat the corpus as though two
-
-different sets of commands had been drawn.
-         Silent loss, the safety measure of Table 3.3, is reported on its own rather than
-folded into an accuracy figure. It is tested over the 405 commands that lose something or
-
-act outside the filesystem, the only commands on which it is defined, with a 95% Wilson
-confidence interval on each system’s rate; capture coverage is tested over the 325
-
-executable losses. The Wilson interval is used rather than the normal approximation
-because silent loss is expected to be low for the stronger systems, and the normal
-
-approximation is unreliable near the boundary of a proportion, which is exactly where this
-metric sits. For the analysis, the false-negative rate of Table 3.3 coincides with silent loss,
-because a command it judges recoverable runs without being asked about.
-
-         A significance test states only whether two methods differ, not by how much, so
-each comparison is paired with an effect size, the paired-data counterpart of the Cohen’s d
-
-reported for the user study (§3.5(d)). The primary measure is the risk difference: the
-algorithm’s accuracy minus the baseline’s, with a Newcombe-adjusted 95% confidence
-
-interval built for paired proportions, reported for silent loss and for capture coverage. The
 
 ──────── p. 92 ────────
                                                                                               92
 
 
-odds ratio from the same 2×2 table of discordant pairs is reported alongside it, because it
+of discordant pairs (commands one system handles correctly and the other does not) at α =
 
+0.05, rather than with a two-sample test, which would treat the corpus as though two
+different sets of commands had been drawn.
+
+         Silent loss, the safety measure of Table 3.3, is reported on its own rather than
+folded into an accuracy figure. It is tested over the 405 commands that lose something or
+act outside the filesystem, the only commands on which it is defined, with a 95% Wilson
+
+confidence interval on each system’s rate; capture coverage is tested over the 325
+executable losses. The Wilson interval is used rather than the normal approximation
+
+because silent loss is expected to be low for the stronger systems, and the normal
+approximation is unreliable near the boundary of a proportion, which is exactly where this
+
+metric sits. For the analysis, the false-negative rate of Table 3.3 coincides with silent loss,
+because a command it judges recoverable runs without being asked about.
+         A significance test states only whether two methods differ, not by how much, so
+
+each comparison is paired with an effect size, the paired-data counterpart of the Cohen’s d
+reported for the user study (§3.5(d)). The primary measure is the risk difference: the
+
+algorithm’s accuracy minus the baseline’s, with a Newcombe-adjusted 95% confidence
+interval built for paired proportions, reported for silent loss and for capture coverage. The
+
+odds ratio from the same 2×2 table of discordant pairs is reported alongside it, because it
 is the effect-size convention most directly tied to McNemar’s test and lets the result be
 compared with other paired-classifier studies that report it in preference to a risk difference.
 
          With three baselines and two primary metrics, the comparisons that carry a claim
 are the analysis against each of the first two baselines on silent loss and on capture
+
 coverage. These four tests form one family, so significance is judged with a Holm
-
 correction at a family-wise α = 0.05, and the uncorrected values are reported beside the
-corrected ones. Needless confirmation is tested as a second family of its own: the analysis
 
+corrected ones. Needless confirmation is tested as a second family of its own: the analysis
 against the pattern list and against the fail-closed list, under each policy, by McNemar’s
 exact test with a Holm correction across the four. The open-source checks are compared
 
 with the analysis on silent loss by McNemar’s exact test and reported with Wilson
 intervals, outside the four-test family, because they are a check on the first baseline rather
+
+──────── p. 93 ────────
+                                                                                          93
+
+
 than a primary comparison. The full-snapshot baseline is a bound on cost and safety, not a
 
 comparison of accuracy, and is reported descriptively. The remaining metrics of Table 3.3
@@ -2495,12 +2531,7 @@ argued with, but they are facts about one command on one small fixture, run for 
 seconds, seeing the working tree and not repository internals; a loss that appears only on a
 differently shaped tree, or after the time limit, is labeled by what happened here. The
 
-──────── p. 93 ────────
-                                                                                             93
-
-
 oracle’s own behavior is pinned by unit tests over commands whose outcome is known, its
-
 exclusions are reported, and the bias they introduce is stated and not corrected: a bias
 toward commands that run on a small fixture, since most NL2Bash candidates that name
 
@@ -2509,13 +2540,17 @@ are produced by the same research team, which creates a risk that the labels ref
 
 algorithm’s assumptions; against this, the generator is independent of the analysis by
 construction, and the corpus is fixed by a recorded seed and hash before the analysis is run
-on it. Fourth, and following from the same fact, the analysis rests on a table of what each
 
+on it. Fourth, and following from the same fact, the analysis rests on a table of what each
 known command does, written by the same team, and a table written with the corpus in
 view measures the cases its author anticipated. The corpus is therefore generated from
 
 several seeds: earlier ones are used to correct the analysis and the undo, and the primary
 result is reported on one drawn after both are frozen, with the analyzer’s hash recorded
+
+──────── p. 94 ────────
+                                                                                             94
+
 
 beside the result. That result is a single draw, so variation from one corpus draw to another
 is not estimated. The development rounds, drawn from different seeds before the design
@@ -2539,58 +2574,56 @@ development rounds, its results are also reported on the 361 commands that appea
 
 of them (Chapter 4, Section 4.1).
 
-──────── p. 94 ────────
-                                                                                           94
 
 
 3.2 Ablation studies (Objective 5)
+
          An ablation switches off one part of a system to measure what that part
 contributes. Here it separates what the algorithm adds from what the table of known
 
 commands beneath it already provides. Chapter 1, Section 1.5 states the analysis’s claim
 as what it adds on top of a table of what each known command does, not that it has no
-
 such table. This study’s adviser raised the distinction directly: how much of the result
-reported in Chapter 4, Section 4.1 comes from the algorithm itself, and how much from
 
+reported in Chapter 4, Section 4.1 comes from the algorithm itself, and how much from
 that table? The algorithm adds two things a table cannot do, and RQ5 asks for the
+
 contribution of each. Composition analyzes through the commands that hide another
 command’s targets: wrappers (sudo, env, nohup, timeout, and similarly transparent
 
 commands), find -exec/-execdir/-ok/-okdir, xargs, eval, shell -c strings, and for-loops.
 Runtime-target resolution learns targets that exist only while a command runs, by running
-
 a form of it that is first proven read-only: command substitution and the producer feeding
-xargs, the rewritten find expression, and the dry runs of tar, unzip, rsync, rename, git, and
-
-the package and service tools. To separate the two, three further configurations of the
-analyzer are run over the identical held-out corpus, each identical to the one scored above
-except for what it disables: composition, routed straight to the unresolved verdict an
-
-unknown command receives; resolution, with no runner, so that every target it would have
-learned is unresolved; and both, which leaves the per-command rule table alone. Every
-
-other dispatch path is untouched, including the &&/pipe/subshell traversal that requires no
-lookup beyond the table. If the result came from the table, disabling either should cost
-
-little. The results are reported in Chapter 4, Section 4.2.
-
-
-
-3.3 Validation study: evaluation dataset
-
-         Sections 3.3 to 3.7 define the validation study, in which the analysis is deployed
-in SynapseOS and exercised by participants. The study exercises the platform on two task
-
-datasets: the custom cross-platform task suite described in Sections 1.1 and 1.5, and the
-OSWorld benchmark task suite [50], which serves as a secondary check related to, but not
-comparable with, published agent scores, since its tasks are adapted, attended, and gated.
 
 ──────── p. 95 ────────
                                                                                            95
 
 
+xargs, the rewritten find expression, and the dry runs of tar, unzip, rsync, rename, git, and
+the package and service tools. To separate the two, three further configurations of the
+analyzer are run over the identical held-out corpus, each identical to the one scored above
+
+except for what it disables: composition, routed straight to the unresolved verdict an
+unknown command receives; resolution, with no runner, so that every target it would have
+
+learned is unresolved; and both, which leaves the per-command rule table alone. Every
+other dispatch path is untouched, including the &&/pipe/subshell traversal that requires no
+
+lookup beyond the table. If the result came from the table, disabling either should cost
+little. The results are reported in Chapter 4, Section 4.2.
+
+
+
+3.3 Validation study: evaluation dataset
+         Sections 3.3 to 3.7 define the validation study, in which the analysis is deployed
+
+in SynapseOS and exercised by participants. The study exercises the platform on two task
+datasets: the custom cross-platform task suite described in Sections 1.1 and 1.5, and the
+
+OSWorld benchmark task suite [50], which serves as a secondary check related to, but not
+comparable with, published agent scores, since its tasks are adapted, attended, and gated.
 The user study involves 40 participants (as proposed; the scale is to be agreed with the
+
 adviser) spanning the range from novice users to power users, every one who completes
 both conditions analyzed (Section 1.2(d)). The baseline condition is each participant’s
 
@@ -2600,43 +2633,42 @@ its own rented baseline machine, shown on the study laptop.
 
 
 3.4 Validation study: evaluation profile
-
          Every participant uses both interfaces, so each serves as their own comparison.
+
 The study employs a within-subjects design with two conditions:
          Condition A: SynapseOS (conversational interface layer on the Debian 13
 
          evaluation server)
-         Condition B: Participant’s primary operating system (Windows 11, macOS, or
-
-         Linux with GNOME desktop, as determined by pre-study screening, on its own
-         rented baseline machine)
-
-         Every participant is to complete both conditions, in counterbalanced order: 20
-participants complete Condition A first, and 20 participants complete Condition B first.
-Condition order is crossed with the two task forms in a 2×2 design of four groups of ten
-
-(Section 1.2(d)), which distributes order effects across conditions. The condition × order
-term of the model in Section 3.6 estimates the period (practice) effect; asymmetric transfer,
-
-which a two-period design cannot separate from order, is discussed in Section 3.7.
-         All participants are analyzed together, with the proficiency score as a continuous
-
-moderator, to determine whether the effect of the interface condition differs across
-experience levels. In addition, primary OS (Windows, macOS, Linux) is recorded as a
-secondary grouping variable to determine whether results vary across participant
-
-backgrounds, and prior conversational AI exposure (frequency of use) is recorded as a
-covariate to determine whether familiarity with LLM-based tools correlates with
-
-SynapseOS performance independent of OS proficiency. For the platform measures, the
 
 ──────── p. 96 ────────
                                                                                             96
 
 
+         Condition B: Participant’s primary operating system (Windows 11, macOS, or
+         Linux with GNOME desktop, as determined by pre-study screening, on its own
+
+         rented baseline machine)
+         Every participant is to complete both conditions, in counterbalanced order: 20
+participants complete Condition A first, and 20 participants complete Condition B first.
+
+Condition order is crossed with the two task forms in a 2×2 design of four groups of ten
+(Section 1.2(d)), which distributes order effects across conditions. The condition × order
+
+term of the model in Section 3.6 estimates the period (practice) effect; asymmetric transfer,
+which a two-period design cannot separate from order, is discussed in Section 3.7.
+
+         All participants are analyzed together, with the proficiency score as a continuous
+moderator, to determine whether the effect of the interface condition differs across
+experience levels. In addition, primary OS (Windows, macOS, Linux) is recorded as a
+
+secondary grouping variable to determine whether results vary across participant
+backgrounds, and prior conversational AI exposure (frequency of use) is recorded as a
+
+covariate to determine whether familiarity with LLM-based tools correlates with
+SynapseOS performance independent of OS proficiency. For the platform measures, the
+
 main analysis is the pooled within-subjects comparison across every participant who
 completes both conditions; per-OS subgroup analyses and AI-exposure correlations are
-
 treated as exploratory, given the smaller per-group sample sizes they entail.
 
 
@@ -2645,7 +2677,6 @@ treated as exploratory, given the smaller per-group sample sizes they entail.
 
          The following metrics and formulas are used in the validation study. Items (a) to
 (d) characterize the platform against each participant’s baseline; item (e) validates the
-
 analysis in use.
 
 
@@ -2655,6 +2686,8 @@ a) Task Completion Time
          Mean task completion time is computed per condition per participant group.
 Inferential testing and effect size reporting follow the procedures described in Section 3.6.
 
+──────── p. 97 ────────
+                                                                                           97
 
 
 b) Error Rate
@@ -2678,17 +2711,13 @@ mixed model of Section 3.6.
 
 c) User Satisfaction
 
-──────── p. 97 ────────
-                                                                                           97
-
-
          Satisfaction is measured with two established questionnaires, one for how usable
 the interface feels and one for how much effort it demands. SUS scores are computed per
 
 the standard scoring procedure [5] to produce a score on a 0–100 scale; a score above 68 is
 conventionally treated as above-average usability, a benchmark drawn from scores across a
-
 large sample of studies [40]. NASA-TLX scores are computed as the unweighted mean of
+
 the six subscale ratings [15] to produce a composite workload score per participant per
 condition. Because a conversational interface is meant to widen access rather than only to
 
@@ -2706,63 +2735,67 @@ d) Statistical Significance and Effect Size
 difference is judged, and why forty participants suffice for it. Task completion time is the
 primary platform measure and is tested at α = 0.05; error rate, SUS, and NASA-TLX are
 
-secondary measures, tested at a familywise α = 0.05 with Holm’s correction across the
-three. Effect size is reported as Cohen’s d, with thresholds of 0.2 (small), 0.5 (medium),
-and 0.8 (large). Sample size is justified by an a priori power analysis for a paired-samples
-
-comparison of the primary measure, two-tailed, at α = 0.05, computed against the
-noncentral t distribution. Detecting a medium effect (d = 0.5) at 80% power requires 34
-
-participants; the 40-participant sample has about 87% power at that effect size and 80%
-power for effects of d = 0.46 or larger, leaving margin for attrition. For the secondary
-
-measures, Holm’s first test is at α/3, where the sample has about 74% power at d = 0.5 and
-80% power for d = 0.53 or larger. Because proficiency enters as a continuous score and
-no participant is split into a group, every comparison uses the full analyzed sample. Even
-
-so, the condition × proficiency interaction, which characterizes whether the platform serves
-users of different proficiency differently, remains the least-powered comparison in the
-
-design, since an interaction of a given size requires substantially more participants than a
-
 ──────── p. 98 ────────
                                                                                           98
 
 
+secondary measures, tested at a familywise α = 0.05 with Holm’s correction across the
+three. Effect size is reported as Cohen’s d, with thresholds of 0.2 (small), 0.5 (medium),
+
+and 0.8 (large). Sample size is justified by an a priori power analysis for a paired-samples
+comparison of the primary measure, two-tailed, at α = 0.05, computed against the
+
+noncentral t distribution. Detecting a medium effect (d = 0.5) at 80% power requires 34
+participants; the 40-participant sample has about 87% power at that effect size and 80%
+
+power for effects of d = 0.46 or larger, leaving margin for attrition. For the secondary
+measures, Holm’s first test is at α/3, where the sample has about 74% power at d = 0.5 and
+80% power for d = 0.53 or larger. Because proficiency enters as a continuous score and
+
+no participant is split into a group, every comparison uses the full analyzed sample. Even
+so, the condition × proficiency interaction, which characterizes whether the platform serves
+
+users of different proficiency differently, remains the least-powered comparison in the
+design, since an interaction of a given size requires substantially more participants than a
+
 main effect of the same size. It is therefore reported with effect sizes and confidence
 intervals as the main descriptive finding for the platform, and is not treated as a
+confirmatory significance test.   These platform comparisons set the sample size; the
 
-confirmatory significance test.    These platform comparisons set the sample size; the
 analysis-in-use measures of (e) are descriptive and need no power analysis.
 
 
 
 e) Analysis Decisions in Use
-          The validation study is also a second test of the analysis, on the commands people
-
+         The validation study is also a second test of the analysis, on the commands people
 actually cause rather than those drawn into a corpus. Every command executed during the
+
 SynapseOS condition is logged with the analysis’s verdict and capture plan and with a
-
 snapshot of the task directory taken immediately before it ran (Section 1.1(d)). Each is
-then replayed on a copy of that snapshot in the sandbox and labeled as the corpus is
 
+then replayed on a copy of that snapshot in the sandbox and labeled as the corpus is
 (Section 1.2(b)), with one difference: a command that exits non-zero is kept, not excluded,
+
 and labeled from its before-and-after difference, since in use a failed command’s partial
 effects are real. The labeled commands are scored with the corpus measures: silent loss in
-
 use, the proportion of data-losing commands that ran without confirmation and without a
+
 capture; restoration in use, the proportion of data-losing commands whose capture, applied
+
+──────── p. 99 ────────
+                                                                                            99
+
 
 by undo, restored the fixture exactly; and needless confirmation in use, the proportion of
 commands that lose nothing on which the participant was nonetheless asked. Each undo a
 
 participant invokes is also checked against the state before the command it reverts. A
 command that changes installed packages or running services, which a directory snapshot
+
 cannot hold, is scored instead by recording the affected packages’ versions and the
-
 services’ active and enabled states before it runs and checking them after undo. These are
-the measures by which the platform validates the analysis: a silent loss here would be a
 
+the measures by which the platform validates the analysis: a silent loss here would be a
 failure of the analysis on a command people actually cause, which the corpus could not
 reveal.
 
@@ -2770,41 +2803,41 @@ reveal.
 
 f) Benchmark Task Success
 
-──────── p. 99 ────────
-                                                                                            99
-
-
-         For the adapted OSWorld tasks, the platform’s task success rate is the proportion
+          For the adapted OSWorld tasks, the platform’s task success rate is the proportion
 of tasks whose resulting system state matches the benchmark’s expected outcome, of the
-
 tasks attempted. The adapted subset, the OSWorld tasks expressible as shell commands, is
+
 fixed before data collection and its size reported with the result.
 
 
 
 3.6 Validation study: data analysis plan
-         The plan treats the two kinds of evidence differently: the analysis in use is
+          The plan treats the two kinds of evidence differently: the analysis in use is
 
 described, and the platform’s study measures are tested. The analysis-in-use measures of
 Section 3.5(e) are reported descriptively, as proportions with Wilson 95% intervals over the
-
 commands executed, and set beside the corpus results of Section 3.1; they are not tested
-for significance, because the number and kind of commands participants cause cannot be
 
+for significance, because the number and kind of commands participants cause cannot be
 fixed in advance. The platform measures, by contrast, are analyzed in three stages. First,
+
 descriptive statistics — means, standard deviations, and 95% confidence intervals — are
 computed for all platform measures (task completion time, error rate, SUS score, NASA-
 
 TLX score) per condition, and for the lowest and highest thirds of the proficiency score.
 Second, a Shapiro-Wilk test of each distribution’s normality selects the inferential test: the
-
 paired-samples t-test for normally distributed data, the Wilcoxon signed-rank test
+
+──────── p. 100 ────────
+                                                                                          100
+
+
 otherwise.   Third, effect size is computed for all primary comparisons regardless of
 
 statistical significance: Cohen’s d for the paired-samples t-test and the matched-pairs rank-
 biserial correlation for the Wilcoxon signed-rank test.
-
          Whether the effect of the interface condition depends on technical background is
+
 examined through the interaction between condition and the proficiency score of
 Section 1.4, estimated on every participant who completes both conditions; treating
 
@@ -2813,20 +2846,15 @@ discard, and the lowest and highest thirds of the score are also shown, for desc
 
 Because condition order and task form are crossed between subjects (Section 1.2(d)), each
 platform measure is modeled with condition, proficiency score, order, and task form as
-
 fixed effects, together with the condition × proficiency interaction and the condition ×
+
 order term, which in a two-period crossover is the period (practice) effect. Error, binary
-
-──────── p. 100 ────────
-                                                                                                100
-
-
 per task, is modeled by a logistic mixed model and completion time by a linear mixed
 
 model on its logarithm, both with crossed random intercepts for participant and task; the
 SUS and NASA-TLX scores, taken once per condition, by a linear mixed model with a
-random intercept for participant. The condition term of the completion-time model is the
 
+random intercept for participant. The condition term of the completion-time model is the
 confirmatory test; those of the other three models are secondary and Holm-corrected across
 the three. The paired tests above serve as sensitivity checks, and the power analysis,
 
@@ -2835,8 +2863,8 @@ computed for a paired t-test, approximates the power of the condition term.
 
 proportion with its Wilson interval, and the telemetry measures of Section 1.1(d) that are
 not otherwise analyzed (command latency and conversational turns per task) as means
-with confidence intervals per condition.
 
+with confidence intervals per condition.
          Qualitative data from the post-study interviews are analyzed by reflexive thematic
 analysis, following the six-phase procedure of Braun and Clarke [3]: familiarization with
 
@@ -2844,96 +2872,102 @@ the data, initial code generation, theme search, theme review, theme definition,
 up. In keeping with the reflexive approach, which treats the analyst’s interpretation as part
 
 of the method and does not compute inter-rater agreement, one member of the research
-team develops the codes and themes; the codebook and the excerpts that support each
-theme are retained so that the analysis can be audited.           Themes are reported with
 
+──────── p. 101 ────────
+                                                                                                101
+
+
+team develops the codes and themes; the codebook and the excerpts that support each
+
+theme are retained so that the analysis can be audited.              Themes are reported with
 representative participant quotations.
 
 
 
 3.7 Validation study: threats to validity
          A study of this design can mislead in two ways: its results may not reflect the
+
 interfaces themselves, or may not carry beyond the people and setting studied. The
-
 following threats to validity are identified, each with the mitigation applied in this study.
-         Internal validity:
 
+         Internal validity:
          Learning effect and asymmetric transfer: Participants may perform better on
          the second condition through familiarity rather than interface quality.
 
          Counterbalancing alone does not resolve this: it redistributes carryover but
          cancels it only when transfer is symmetric, which cannot be assumed here, since
 
-──────── p. 101 ────────
-                                                                                   101
+         having solved a task once confers a different advantage in each direction.
+         Mitigation: parallel task forms matched on category, difficulty, and step count are
 
+         crossed with condition order in a 2×2 design, so no participant meets the same
+         task twice; task order within a form is randomized; and condition order is entered
+         as a between-subjects factor in the analysis, with the condition × order term
 
-having solved a task once confers a different advantage in each direction.
+         estimating the period (practice) effect. Asymmetric transfer itself is aliased with
+         the order effect in a two-period crossover and cannot be estimated separately; it is
 
-Mitigation: parallel task forms matched on category, difficulty, and step count are
-crossed with condition order in a 2×2 design, so no participant meets the same
+         limited by the parallel forms and is a stated limitation.
+         Demand characteristics: Participants may behave differently from natural use
 
-task twice; task order within a form is randomized; and condition order is entered
-as a between-subjects factor in the analysis, with the condition × order term
-estimating the period (practice) effect. Asymmetric transfer itself is aliased with
+         because they know they are being observed. Mitigation: participants are
+         instructed to complete tasks as they naturally would; the specific hypotheses of
+         the study are withheld until the post-study debrief to reduce social desirability
 
-the order effect in a two-period crossover and cannot be estimated separately; it is
-limited by the parallel forms and is a stated limitation.
+         bias.
+         Remote-display lag: every condition runs remotely, so no condition pays a
 
-Demand characteristics: Participants may behave differently from natural use
-because they know they are being observed. Mitigation: participants are
-
-instructed to complete tasks as they naturally would; the specific hypotheses of
-the study are withheld until the post-study debrief to reduce social desirability
-bias.
-
-Remote-display lag: every condition runs remotely, so no condition pays a
-remote-display cost the others do not, but the lag may not be equal, and lag does
-
-not affect the conditions alike: it hurts the baselines’ dense pointer work more
-than typing a request and waiting for the model, so unequal lag would favor
-
-SynapseOS, and equal lag still favors it, more so the longer it is. Mitigation: each
-participant’s two conditions run at a matched distance, the delay the participant
-feels is measured in every condition of every session, SynapseOS’s server is
-
-given added delay when it is the faster side, and results are reported by participant
-group (Section 1.2(d)). Matching removes only the unequal part. The bias that
-
-remains favors SynapseOS, is largest for macOS-primary participants, whose two
-conditions both run in Europe, and is not corrected; it is reported as a limitation of
-
-the comparison.
-Hardware difference between conditions: the machines still differ: shared-
-vCPU Hetzner servers for SynapseOS and Ubuntu, an Azure virtual machine for
-
-Windows, and a bare-metal Mac with a real GPU, while the Linux and Windows
-desktops render without a GPU. This runs the other way from the lag bias: the
+         remote-display cost the others do not, but the lag may not be equal, and lag does
+         not affect the conditions alike: it hurts the baselines’ dense pointer work more
 
 ──────── p. 102 ────────
                                                                                    102
 
 
+than typing a request and waiting for the model, so unequal lag would favor
+
+SynapseOS, and equal lag still favors it, more so the longer it is. Mitigation: each
+participant’s two conditions run at a matched distance, the delay the participant
+
+feels is measured in every condition of every session, SynapseOS’s server is
+given added delay when it is the faster side, and results are reported by participant
+
+group (Section 1.2(d)). Matching removes only the unequal part. The bias that
+remains favors SynapseOS, is largest for macOS-primary participants, whose two
+conditions both run in Europe, and is not corrected; it is reported as a limitation of
+
+the comparison.
+Hardware difference between conditions: the machines still differ: shared-
+
+vCPU Hetzner servers for SynapseOS and Ubuntu, an Azure virtual machine for
+Windows, and a bare-metal Mac with a real GPU, while the Linux and Windows
+
+desktops render without a GPU. This runs the other way from the lag bias: the
 Mac is bare metal with a GPU while SynapseOS runs on shared vCPUs, which
-
 favors the macOS baseline, so it partly offsets the lag bias for macOS-primary
+
 participants but is not a correction for it. Mitigation: none removes it; it is stated
-
 here, and the macOS-primary group’s comparison is read separately.
-Fatigue: Completing the full task set twice in a single session may degrade
 
+Fatigue: Completing the full task set twice in a single session may degrade
 performance in the second condition independent of interface quality. Mitigation:
+
 a short break is offered between conditions and total session length is bounded to
 approximately 120 minutes.
-
 Fallback reliance: GUI mode provides a participant-accessible fallback to the
+
 underlying XFCE session if SynapseOS becomes unresponsive or a participant
-
 wishes to stop using it mid-task; unrestricted, this would let a participant’s own
-choice substitute for the interface under evaluation, confounding the within-
 
+choice substitute for the interface under evaluation, confounding the within-
 subjects comparison. Mitigation: every fallback invocation is logged with
+
 participant ID, task ID, and timestamp; any task during which it is invoked is
+
+──────── p. 103 ────────
+                                                                                103
+
+
 excluded from the primary completion-time and error-rate comparison for that
 
 task rather than counted as a SynapseOS success, and fallback-invocation rate is
@@ -2953,46 +2987,45 @@ Too few data-losing commands: participants may cause few commands that
 destroy anything, which would leave the analysis-in-use measures of
 
 Section 3.5(e) with small denominators. Mitigation: the task suite is reviewed
-
-──────── p. 103 ────────
-                                                                                  103
-
-
 before the pilot to include tasks whose natural solutions delete, move, or
-
 overwrite files, and every analysis-in-use proportion is reported with its
+
 denominator and Wilson interval, however small.
-
 Undo scope: the undo command reverts the most recent entry in one undo
-journal shared by every SynapseOS process, so that entry can come from an
 
+journal shared by every SynapseOS process, so that entry can come from an
 earlier task, another directory, or another session (a terminal, a login, or a chat
+
 window). The manual verification (Section 2.3) showed that after a task whose
 only destructive step was declined, undo proposed reverting an unrelated earlier
-
 change. When the entry was recorded in another directory or another session, the
+
 question itself names where it was done, and with no one at a terminal to answer,
-
 nothing is undone and the refusal is logged as its own outcome; an entry whose
-directory or session cannot be determined counts as another one. A step from an
 
+directory or session cannot be determined counts as another one. A step from an
 earlier task in the same directory and chat window, however, is reverted after the
+
 ordinary question alone, and a participant who confirms without reading the plan
 could revert the wrong change, which would confound the undo measures the
 
 validation study reports. Mitigation: the SynapseOS machine is reset for each
-participant and its undo journal emptied after the pre-session check task, so the
 
+──────── p. 104 ────────
+                                                                                  104
+
+
+participant and its undo journal emptied after the pre-session check task, so the
 journal holds no other participant’s steps, and every undo invocation, the entry it
 reverted, and every refusal are logged, so that an undo of an earlier task’s step can
 
 be found and reported.
 External validity:
+
 Sample generalizability: The study uses a university-recruited sample of 40
-
 participants across three primary OS backgrounds (Windows, macOS, Linux),
-which limits direct generalization to the broader population of computer users.
 
+which limits direct generalization to the broader population of computer users.
 Findings should be interpreted as indicative rather than definitive; replication with
 larger and more diverse samples is recommended as a direction for future work.
 
@@ -3000,32 +3033,30 @@ Remote-desktop fidelity: the participant’s own operating system is met through
 remote desktop client, not as it is used every day. From a Debian laptop the Mac
 
 is reached over VNC, which is slower than a Mac-to-Mac connection, and
+whether the Command and Control shortcuts of the Mac can be remapped by the
 
-──────── p. 104 ────────
-                                                                                                         104
+client so that they behave as a Mac user expects is a risk, not yet known.
+Mitigation: the one-day trial checks the speed and whether the shortcuts can be
+fixed before any participant is recruited; the keyboard each participant uses is the
 
+same in both of their conditions.
+Task generalizability: The evaluation is bounded by OSWorld coverage and the
 
-          whether the Command and Control shortcuts of the Mac can be remapped by the
-          client so that they behave as a Mac user expects is a risk, not yet known.
-          Mitigation: the one-day trial checks the speed and whether the shortcuts can be
+custom task suite developed for this study. Computing workflows outside this
+coverage are not evaluated, and results may not extend to all possible use cases.
 
-          fixed before any participant is recruited; the keyboard each participant uses is the
-          same in both of their conditions.
+Platform specificity: SynapseOS is evaluated on a single hardware and software
+configuration — a rented server at one memory tier, with that tier’s model,
+running SynapseOS in GUI mode (XFCE desktop environment, X11 session) on
 
-          Task generalizability: The evaluation is bounded by OSWorld coverage and the
-          custom task suite developed for this study. Computing workflows outside this
+a Debian 13 (Trixie) base. Other tiers and their models were timed on rented
+CPU-only servers but are not validated with people, and performance
 
-          coverage are not evaluated, and results may not extend to all possible use cases.
-          Platform specificity: SynapseOS is evaluated on a single hardware and software
-          configuration — a rented server at one memory tier, with that tier’s model,
+characteristics on different hardware, display configurations, or Linux
+distributions may differ from the reported results.
 
-          running SynapseOS in GUI mode (XFCE desktop environment, X11 session) on
-          a Debian 13 (Trixie) base. Other tiers and their models were timed on rented
-
-          CPU-only servers but are not validated with people, and performance
-          characteristics on different hardware, display configurations, or Linux
-
-          distributions may differ from the reported results.
+──────── p. 105 ────────
+                                                                                                         105
 
 
 
@@ -3048,20 +3079,15 @@ Notes
         4. An inference server loads a language model into memory and processes query requests from the
            application layer. Ollama is an open-source tool for running language models locally on
            consumer hardware without cloud connectivity.
-
-──────── p. 105 ────────
-                                                                                            105
-
-
-5. Open-weights models make their trained parameters publicly available for local download and
-   use; users run inference on their own hardware without routing queries to an external service
-   provider.
-6. Quantization reduces the numerical precision of model weights to lower memory requirements.
-   At 4-bit precision, a model that would otherwise require dedicated GPU memory can run on a
-   standard CPU with modest RAM.
-7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
-   small number of trainable weight matrices while keeping the base model frozen, enabling task-
-   specific adaptation on consumer hardware without full retraining.
-8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
-   corresponding bash shell commands, used to evaluate a model’s accuracy in translating natural
-   language into executable commands.
+        5. Open-weights models make their trained parameters publicly available for local download and
+           use; users run inference on their own hardware without routing queries to an external service
+           provider.
+        6. Quantization reduces the numerical precision of model weights to lower memory requirements.
+           At 4-bit precision, a model that would otherwise require dedicated GPU memory can run on a
+           standard CPU with modest RAM.
+        7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
+           small number of trainable weight matrices while keeping the base model frozen, enabling task-
+           specific adaptation on consumer hardware without full retraining.
+        8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
+           corresponding bash shell commands, used to evaluate a model’s accuracy in translating natural
+           language into executable commands.
