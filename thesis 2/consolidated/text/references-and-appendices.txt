@@ -3350,14 +3350,14 @@ across the sample. Items marked † must be completed before the participant arr
         snapshot restore on Hetzner and on Azure); confirm no data remains from the
         previous participant, and that only the participant code is on any server.
 
-      2. Place the SynapseOS server in Singapore, where the Azure machine is, as the
+      2. Place the SynapseOS server in the same location as the Azure machine:
 
-        one-day trial confirmed (if it could not deploy there, the server is in the Hetzner
-        location nearest the Azure region used, and the forms were updated to name both
+        Singapore if the one-day trial confirmed Azure can deploy there, otherwise the
+        Hetzner location nearest the Azure region used (the forms then name both
 
-        countries), and connect the laptop to it, through an SSH tunnel where the protocol
+        countries); connect the laptop to it, through an SSH tunnel where the protocol is
 
-        is not already encrypted.
+        not already encrypted.
 
       3. Confirm from the screening record that the participant’s primary operating system
         is Windows, and connect the laptop to the Windows machine, through an SSH

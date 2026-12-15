@@ -2779,30 +2779,29 @@ command changes packages under observation.)
 data-losing commands runs silently, the one-sided 95% upper bound on the silent-loss rate
 
 is about 3/k (the rule of three; exactly 1 − 0.051/k): for k = 120, about 2.5% (2.47%
-exactly). If every capture restores, the Wilson 95% interval for restoration in use over the
+exactly). If every one of them is captured and restores, the Wilson 95% interval for
+restoration in use over the 80 expected file-destroying commands is 95.4% to 100%
 
-80 expected file-destroying commands is 95.4% to 100% (80/(80 + 1.962) = 0.954 as its
+(80/(80 + 1.962) = 0.954 as its lower end), and 93.3% to 99.8% if one of the 80 fails to
 
-lower end), and 93.3% to 99.8% if one of the 80 fails to restore. For needless confirmation
-
-over 320 commands, a Wilson 95% interval is at most about ±5.5 percentage points wide
-on either side of any proportion (at one half; narrower for the smaller proportions
+restore. For needless confirmation over 320 commands, a Wilson 95% interval is at most
+about ±5.5 percentage points wide on either side of any proportion (at one half; narrower
 
 ──────── p. 99 ────────
                                                                                             99
 
 
-expected), for example 3.1% to 8.0% for 16 of 320.            This is the limit of what 40
-participants can show: the study cannot support a silent-loss rate below about 2.5%, and a
+for the smaller proportions expected), for example 3.1% to 8.0% for 16 of 320. This is the
+limit of what 40 participants can show: the study cannot support a silent-loss rate below
 
-bound near 1% would need about 300 data-losing commands, or about 100 participants at
-three each. The precise estimate of silent loss therefore rests on the corpus evaluation
+about 2.5%, and a bound near 1% would need about 300 data-losing commands, or about
+100 participants at three each. The precise estimate of silent loss therefore rests on the
 
-(Section 3.1), whose 325 file-destroying commands exceed the study’s expected count
-(Chapter 4, Section 4.1), and the study checks that the corpus result holds on commands
+corpus evaluation (Section 3.1), whose 405 commands that lose something or act outside
+the filesystem exceed the study’s expected count (Chapter 4, Section 4.1), and the study
 
-people cause. A smaller sample trades precision for time: 30 participants would yield 90
-commands and a bound of about 3.3%.
+checks that the corpus result holds on commands people cause. A smaller sample trades
+precision for time: 30 participants would yield 90 commands and a bound of about 3.3%.
          The platform measures (task completion time, error rate, SUS, and NASA-TLX)
 
 are secondary and descriptive. They are reported with means, 95% confidence intervals,
@@ -2848,20 +2847,20 @@ counterpart of the corpus’s executable losses, whose capture, applied by undo,
 fixture exactly (a file loss the analysis only asked about, without capturing it, counts as not
 restored; package and service changes are excluded, as the corpus excludes its external
 
-commands, and are scored by recorded versions as described below); and needless
-confirmation in use, the proportion of commands that lose nothing on which the participant
+commands, and are scored by recorded versions and service states as described below);
+and needless confirmation in use, the proportion of commands that lose nothing on which
 
-was nonetheless asked. Each undo a participant invokes is also checked against the state
-before the command it reverts. A command that changes installed packages or running
-services, which a directory snapshot cannot hold, is scored instead by recording the
+the participant was nonetheless asked. Each undo a participant invokes is also checked
+against the state before the command it reverts. A command that changes installed
+packages or running services, which a directory snapshot cannot hold, is scored instead by
 
-affected packages’ versions and the services’ active and enabled states before it runs and
-checking them after undo. These three measures are the study’s primary outcomes, and the
+recording the affected packages’ versions and the services’ active and enabled states before
+it runs and checking them after undo. These three measures are the study’s primary
 
-sample size of (d) is set from them: they are how the platform validates the analysis, and a
-silent loss here would be a failure of the analysis on a command people actually cause,
+outcomes, and the sample size of (d) is set from them: they are how the platform validates
+the analysis, and a silent loss here would be a failure of the analysis on a command people
 
-which the corpus could not reveal.
+actually cause, which the corpus could not reveal.
 
 
 
