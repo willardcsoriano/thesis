@@ -3083,7 +3083,7 @@ affects their participation.
 (Basic 0, Intermediate 1, Advanced 2), plus Question 6 (None 0, Basic 1, Intermediate 2,
 Advanced 3), for a score from 0 to 8, as defined in Chapter 3, Section 1.4. A volunteer
 
-who meets the eligibility rules (Questions 1 and 4) is enrolled whatever the score; no
+who meets the eligibility rules (Questions 1, 3, and 4) is enrolled whatever the score; no
 
 volunteer is turned away for falling between groups.
 
@@ -3190,58 +3190,60 @@ No. 10173, the Data Privacy Act of 2012, on the basis of your written consent. I
 under a code rather than your name. Screen recordings and audio are kept on the laptop
 only. While you work, the computers you use are rented from companies abroad: Hetzner
 
-(in Singapore, or the Hetzner location nearest the Azure region used) and Microsoft (in the
+(in Singapore) and Microsoft (also in Singapore, in its Azure Southeast Asia data center)
 
-region of its Azure data center). What you type and what appears on the screen passes
+[drafting note: if the one-day trial shows Azure for Students cannot deploy in Singapore,
 
-through them, so it is processed outside the Philippines, which the Data Privacy Act treats
-as a cross-border transfer, and these companies act as processors on our behalf. Only your
+name the region used here and in Appendix J before the ethics submission]. What you
+type and what appears on the screen passes through them, so it is processed outside the
 
-code will be on those computers, never your name or any personal account or file; the logs
+Philippines, which the Data Privacy Act treats as a cross-border transfer, and these
 
-of your session will be copied to the laptop after your session, before the machine is reset,
-and the rented servers deleted at the end of the session day; and the connections will be
+companies act as processors on our behalf. Only your code will be on those computers,
+never your name or any personal account or file; the logs of your session will be copied to
 
-encrypted where they are not already. The consent form asks you to agree to this, and you
+the laptop after your session, before the machine is reset, and the rented servers deleted at
 
 ──────── p. 198 ────────
                                                                                             198
 
 
-may decline and not take part.       Screen recordings and audio cannot be made fully
+the end of the session day; and the connections will be encrypted where they are not
 
-anonymous — a voice identifies a person, and a screen can show file names — so we
+already. The consent form asks you to agree to this, and you may decline and not take
 
-keep them only as long as we need them for analysis.              They are destroyed once
-transcription and coding are complete, and in any case no later than ninety days after the
+part. Screen recordings and audio cannot be made fully anonymous — a voice identifies a
+person, and a screen can show file names — so we keep them only as long as we need
 
-last session. The list linking your code to your signed consent form is kept separately and
+them for analysis. They are destroyed once transcription and coding are complete, and in
 
-destroyed when the withdrawal window below closes, fourteen days after your last
-session.
+any case no later than ninety days after the last session. The list linking your code to your
+signed consent form is kept separately and destroyed when the withdrawal window below
 
-           Withdrawing. You may stop the session at any point, without explanation and
+closes, fourteen days after your last session.
+
+         Withdrawing. You may stop the session at any point, without explanation and
 
 without any consequence. You may also ask us to delete your data for up to fourteen days
-
 afterwards; we keep the code-to-consent list for exactly that period so that we can find and
+
 remove your records if you ask. After fourteen days that list is destroyed and we can no
 
 longer identify which records are yours, so withdrawal is not possible beyond that point.
+         How the results are used. Results are reported in aggregate in a thesis and
 
-           How the results are used. Results are reported in aggregate in a thesis and
 possibly in academic publications. We may quote short remarks you make in the closing
 
 conversation. Quotations are attributed only to a participant code, never to your name, and
 
 you can decline to be quoted while still taking part in everything else.
+         Questions or concerns. For questions about the study, contact the research team
 
-           Questions or concerns. For questions about the study, contact the research team
 at [research team contact address]. For concerns about how the study is being conducted,
 
 or about your rights as a participant, contact the Institutional Review Board of Mapúa
-
 University – Makati at [ethics committee contact address], independently of the research
+
 team.
 
 ──────── p. 199 ────────
@@ -3277,10 +3279,11 @@ before signing.
         own devices, accounts, or files are involved.
 
   □     I understand that, while I use them, what I type and what appears on my screen
-        passes through computers rented from Hetzner (in Singapore, or the Hetzner lo‐
-        cation nearest the Azure region used) and Microsoft (in the region of its Azure
-        data center), which process it on the researchers’ behalf outside the Philippines,
-        that only my code is on those computers, and I agree to this transfer.
+        passes through computers rented from Hetzner (in Singapore) and Microsoft
+        (also in Singapore, in its Azure Southeast Asia data center) [drafting note: up‐
+        date with Appendix I if the trial shows Azure cannot deploy there], which
+        process it on the researchers’ behalf outside the Philippines, that only my code
+        is on those computers, and I agree to this transfer.
 
   □     I understand that my data is stored under a code, that the list linking that code to
         my name is kept separately, and that I may request deletion of my data for up to
@@ -3297,15 +3300,13 @@ before signing.
 
 Please tick only those you accept.
 
-        Statement
-
-  □     I agree to the screen being recorded while I complete the tasks.
-
 ──────── p. 200 ────────
                                                                                           200
 
 
         Statement
+
+  □     I agree to the screen being recorded while I complete the tasks.
 
   □     I agree to the closing conversation being audio-recorded, and understand the
         recording is destroyed once it has been transcribed and checked.
@@ -3346,27 +3347,28 @@ across the sample. Items marked † must be completed before the participant arr
         snapshot restore on Hetzner and on Azure); confirm no data remains from the
         previous participant, and that only the participant code is on any server.
 
-      2. Place the SynapseOS server in Singapore, or wherever the Azure machine can be
+      2. Place the SynapseOS server in Singapore, where the Azure machine is, as the
 
-        matched, and connect the laptop to it, through an SSH tunnel where the protocol
-        is not already encrypted.
+        one-day trial confirmed (if it could not deploy there, the forms were updated
+        before the ethics submission), and connect the laptop to it, through an SSH tunnel
+
+        where the protocol is not already encrypted.
 
       3. Confirm from the screening record that the participant’s primary operating system
 
         is Windows, and connect the laptop to the Windows machine, through an SSH
-
         tunnel where the protocol is not already encrypted, with the same external
+
         keyboard used in both conditions.
 
       4. Provision the task environment identically on both machines: practice file set in
-
         place, the applications referenced by tasks T7–T9 present or absent as specified,
+
         and the test applications SampleApp and DemoTool installed.
 
       5. On the SynapseOS machine, confirm the inference server is running and the
 
         model is loaded, run one throwaway task to confirm the system responds, and
-
         then delete the undo journal (~/.synapse/undo.log) so that it starts empty
 
         for the participant.
@@ -3374,12 +3376,11 @@ across the sample. Items marked † must be completed before the participant arr
       6. Confirm the screen recording on the laptop works and has free storage for the full
 
         session, and measure the delay the participant feels in each condition; if a gap
-
         remains and SynapseOS is the faster side, add delay to its server (Chapter 3,
+
         Section 1.2(d)).
 
       7. Lay out the printed task prompt sheet for the assigned form, the two questionnaire
-
         sets, the information sheet, and the consent form.
 
 ──────── p. 202 ────────

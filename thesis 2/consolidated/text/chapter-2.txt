@@ -1735,8 +1735,10 @@ setting in which that gap arises. SynapseOS, the conversational interface layer 
 
 Linux desktop built as the analysis’s experimental platform, is where the analysis is
 
-deployed and validated in use, in a controlled, within-subjects comparison against each
-participant’s own operating system. Chapter 3 sets out that methodology.
+deployed and validated in use, on the commands participants cause, in a controlled study;
+the same participants also do the tasks on Windows, their own operating system, for a
+
+secondary, descriptive comparison. Chapter 3 sets out that methodology.
 
 
 
