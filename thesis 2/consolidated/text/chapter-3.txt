@@ -555,11 +555,11 @@ all sessions:
 
          subprocess completion
 
-         Undo log events: count and type of operations logged to the undo stack
+         Undo log events: count and type of operations logged to the undo journal
 
-         Confirmation prompts triggered: count of irreversible operations that required user
+         Confirmation prompts triggered: count of questions asked before a step ran, by
 
-         confirmation
+         kind: a command the analysis could not make recoverable, an open, and an undo
          Analysis decisions: for every command executed, the analysis’s verdict and
 
          capture plan, whether the participant was asked, the task fixture it ran against, and
@@ -2912,7 +2912,7 @@ participants but is not a correction for it. Mitigation: none removes it; it is 
 here, and the macOS-primary group’s comparison is read separately.
 
 ──────── p. 102 ────────
-                                                                               102
+                                                                                102
 
 
 Fatigue: Completing the full task set twice in a single session may degrade
@@ -2954,32 +2954,35 @@ overwrite files, and every analysis-in-use proportion is reported with its
 denominator and Wilson interval, however small.
 
 Undo scope: the undo command reverts the most recent entry in one undo
-journal shared by every SynapseOS process, so that entry can come from another
-directory or an earlier session. The manual verification (Section 2.3) showed that
+journal shared by every SynapseOS process, so that entry can come from an
+earlier task, another directory, or another session (a terminal, a login, or a chat
 
 ──────── p. 103 ────────
                                                                                   103
 
 
-after a task whose only destructive step was declined, undo proposed reverting an
+window). The manual verification (Section 2.3) showed that after a task whose
 
-unrelated earlier change. Undo now asks a separate question for such a step:
-when the entry was recorded in another directory or another terminal session, the
+only destructive step was declined, undo proposed reverting an unrelated earlier
+change. When the entry was recorded in another directory or another session, the
 
-question names where it was done, and with no one at a terminal to answer,
+question itself names where it was done, and with no one at a terminal to answer,
 nothing is undone and the refusal is logged as its own outcome; an entry whose
 
-directory or session cannot be determined counts as another one. A participant
-who confirms without reading the question could still revert the wrong change,
-which would confound the undo measures the validation study reports.
+directory or session cannot be determined counts as another one. A step from an
+earlier task in the same directory and chat window, however, is reverted after the
+ordinary question alone, and a participant who confirms without reading the plan
 
-Mitigation: each session starts on a machine reset for that participant, so the
-journal holds only that session’s steps, and every undo invocation, the entry it
+could revert the wrong change, which would confound the undo measures the
+validation study reports. Mitigation: the SynapseOS machine is reset for each
 
-reverted, and every refusal are logged.
+participant after its check task, so the journal holds no other participant’s steps,
+and every undo invocation, the entry it reverted, and every refusal are logged, so
+
+that an undo of an earlier task’s step can be found and reported.
 External validity:
-
 Sample generalizability: The study uses a university-recruited sample of 40
+
 participants across three primary OS backgrounds (Windows, macOS, Linux),
 which limits direct generalization to the broader population of computer users.
 
@@ -2988,8 +2991,8 @@ larger and more diverse samples is recommended as a direction for future work.
 
 Remote-desktop fidelity: the participant’s own operating system is met through a
 remote desktop client, not as it is used every day. From a Debian laptop the Mac
-
 is reached over VNC, which is slower than a Mac-to-Mac connection, and
+
 whether the Command and Control shortcuts of the Mac can be remapped by the
 client so that they behave as a Mac user expects is a risk, not yet known.
 
@@ -2997,22 +3000,22 @@ Mitigation: the one-day trial checks the speed and whether the shortcuts can be
 fixed before any participant is recruited; the keyboard each participant uses is the
 
 same in both of their conditions.
-Task generalizability: The evaluation is bounded by OSWorld coverage and the
-
-custom task suite developed for this study. Computing workflows outside this
-coverage are not evaluated, and results may not extend to all possible use cases.
 
 ──────── p. 104 ────────
-                                                                                                        104
+                                                                                                       104
 
+
+          Task generalizability: The evaluation is bounded by OSWorld coverage and the
+          custom task suite developed for this study. Computing workflows outside this
+          coverage are not evaluated, and results may not extend to all possible use cases.
 
           Platform specificity: SynapseOS is evaluated on a single hardware and software
           configuration — a rented server at one memory tier, with that tier’s model,
+
           running SynapseOS in GUI mode (XFCE desktop environment, X11 session) on
-
           a Debian 13 (Trixie) base. Other tiers and their models were timed on rented
-          CPU-only servers but are not validated with people, and performance
 
+          CPU-only servers but are not validated with people, and performance
           characteristics on different hardware, display configurations, or Linux
           distributions may differ from the reported results.
 
@@ -3023,10 +3026,10 @@ Notes
         1. Command-Line Interface mode: a single non-interactive invocation, with no session persisting
            between separate calls, that runs a bounded multi-step loop toward one natural-language
            request — each step proposed, classified for reversibility, executed (immediately if reversible,
-           after confirmation if not) through the same gate as the other interface modes, and its result fed
-           back so the model can propose the next step or signal completion — up to a fixed step limit,
-           before the invocation exits. Distinct from TUI mode’s persistent interactive chat session;
-           intended for scripting, automation, and one-off remote commands.
+           after confirmation if not; an open always asks) through the same gate as the other interface
+           modes, and its result fed back so the model can propose the next step or signal completion —
+           up to a fixed step limit, before the invocation exits. Distinct from TUI mode’s persistent
+           interactive chat session; intended for scripting, automation, and one-off remote commands.
         2. Terminal User Interface: a text-based interactive interface that runs in a command-line
            terminal. TUI mode requires no graphical display server or desktop environment and can be
            accessed remotely over SSH.
@@ -3045,6 +3048,11 @@ Notes
         7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
            small number of trainable weight matrices while keeping the base model frozen, enabling task-
            specific adaptation on consumer hardware without full retraining.
-        8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
-           corresponding bash shell commands, used to evaluate a model’s accuracy in translating natural
-           language into executable commands.
+
+──────── p. 105 ────────
+                                                                                            105
+
+
+8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
+   corresponding bash shell commands, used to evaluate a model’s accuracy in translating natural
+   language into executable commands.
