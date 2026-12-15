@@ -1598,52 +1598,56 @@ users, but they are rare in this literature and, where present, confined to a si
 
 rather than the operating system as a whole.
 
-         These limitations motivate a design grounded in established human-computer-
-interaction practice. It is within-subjects: each participant completes tasks under both
+         The primary outcome of the study is the analysis’s behavior on the commands
+participants cause (Chapter 3, Section 3.5(e)).        Its design serves that outcome and,
 
-SynapseOS and their own operating system, serving as their own control so that between-
+secondarily, a descriptive characterization of the platform, for which it borrows established
 
-person variance is removed as a confound, with the order of conditions counterbalanced to
+human-computer-interaction practice.      It is within-subjects: each participant completes
 
-distribute learning effects evenly. Its expert baseline is each participant’s most familiar
+tasks under both SynapseOS and their own operating system, serving as their own control
 
-environment rather than a fixed, possibly unfamiliar alternative, so no participant is
+so that between-person variance is removed as a confound, with the order of conditions
 
-measured on an environment they have not used. This strengthens the ecological validity
+counterbalanced to distribute learning effects evenly.          Its expert baseline is each
 
-that the surveyed benchmark-only evaluations lack; because familiarity then favors the
+participant’s most familiar environment rather than a fixed, possibly unfamiliar alternative,
 
-baseline, however, the comparison characterizes the platform against each participant’s
-practiced environment rather than isolating interface quality (Chapter 3, Section 1.2(d)).
+so no participant is measured on an environment they have not used. This strengthens the
+ecological validity that the surveyed benchmark-only evaluations lack; because familiarity
 
-The instruments are established rather than constructed for the study: the System Usability
+then favors the baseline, however, the comparison characterizes the platform against each
 
-Scale [5] for perceived usability, interpreted through subsequent large-sample analysis
+participant’s practiced environment rather than isolating interface quality (Chapter 3,
 
-[40], and the NASA Task Load Index [15] for perceived workload. A convergent mixed-
+Section 1.2(d)). The instruments are established rather than constructed for the study: the
 
-methods structure in the sense of Creswell and Plano Clark [9] collects the quantitative
+System Usability Scale [5] for perceived usability, interpreted through subsequent large-
 
-measures of task completion time and error rate and the qualitative evidence of user
+sample analysis [40], and the NASA Task Load Index [15] for perceived workload. A
 
-experience concurrently and integrates them at interpretation. The qualitative data, from
-retrospective think-aloud over the screen recording and a semi-structured interview, are
+convergent mixed-methods structure in the sense of Creswell and Plano Clark [9] collects
+the quantitative measures of task completion time and error rate and the qualitative
 
-analyzed with Braun and Clarke’s thematic analysis [3], a widely adopted six-phase
+evidence of user experience concurrently and integrates them at interpretation.            The
 
-approach for identifying and reporting patterns in qualitative data. Finally, the reviewed
+qualitative data, from retrospective think-aloud over the screen recording and a semi-
 
-systems shape what is measured: the reversibility-and-guardrail framing of NaSh [13] and
+structured interview, are analyzed with Braun and Clarke’s thematic analysis [3], a widely
+
+adopted six-phase approach for identifying and reporting patterns in qualitative data.
+
+Finally, the reviewed systems shape what is measured: the reversibility-and-guardrail
 
 ──────── p. 45 ────────
                                                                                             45
 
 
-VoicePilot’s guideline that a command should take no longer than a caregiver would [33]
+framing of NaSh [13] and VoicePilot’s guideline that a command should take no longer
 
-together motivate measuring both what the confirmation gate and undo protect and what
+than a caregiver would [33] together motivate measuring both what the confirmation gate
 
-they cost the participant.
+and undo protect and what they cost the participant.
          Chapter 3 details how this methodology is instantiated: the benchmark and
 
 custom task suite, the participant profile and screening criteria, the session procedure, the
