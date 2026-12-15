@@ -23,6 +23,7 @@ import (
 	"synapseos/internal/ollama"
 	"synapseos/internal/session"
 	"synapseos/internal/telemetry"
+	"synapseos/internal/termsafe"
 	"synapseos/internal/undo"
 )
 
@@ -384,7 +385,7 @@ func (c loopConfig) printChat(out io.Writer, reply string) {
 		c.events(loopevent.Event{Kind: loopevent.Answer, Text: reply, Source: loopevent.SourceChat})
 		return
 	}
-	fmt.Fprintln(out, "chat: "+strings.Join(strings.Fields(displaySafe(reply)), " "))
+	fmt.Fprintln(out, "chat: "+termsafe.Line(reply))
 }
 
 // chatReplyTokens caps the chat's reply. The character speaks in one to three

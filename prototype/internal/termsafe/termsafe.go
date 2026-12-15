@@ -51,3 +51,11 @@ func Display(s string) string {
 	}
 	return b.String()
 }
+
+// Line is Display on one line: every run of whitespace, line breaks of any
+// kind included (CR, VT, FF, NEL, U+2028, U+2029), becomes one space. It is for
+// text that must not print lines of its own, such as the chat character's
+// reply, which could otherwise print lines that pass for steps.
+func Line(s string) string {
+	return strings.Join(strings.Fields(Display(s)), " ")
+}
