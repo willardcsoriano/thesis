@@ -980,3 +980,30 @@ Matching the lag removes only its unequal part. By the same reasoning, equal lag
 - The trial: lag that cannot be matched, a reset that takes too long, shortcuts that cannot be fixed, or an Azure for Students subscription that cannot deploy Windows 11 in a usable region. Then fall back to the SynapseOS-only study.
 - The adviser or the ethics board rejecting the change.
 - Access to physical machines. Then D9's machines return.
+
+### D56 — Undo asks before reverting a step done in another folder or session, and refuses one with no one to ask
+
+**Status:** Decided 2026-12-14 by the owner (issue #218, option B). It replaces the warning #124 added.
+
+**Context.** `synapse undo` reverts the newest entry in one journal shared by every synapse process, wherever that step ran. A request that changes nothing records nothing, so the newest entry can be older, and in another folder, than the person expects (finding r2-atk5-03). Another terminal's synapse writes to the same journal. #124 added a note to the plan ("this step was done in a different folder"), but the question was still the general "apply this undo?", and a script piping `y` undid the step without anyone reading the note.
+
+**Decision.** A journal entry records the session it ran in, beside the folder it already recorded. Before undoing, `synapse undo` compares both with where it runs now.
+- **Same folder, same session:** unchanged. It shows the plan and asks "apply this undo?", and a piped `y` still answers it.
+- **Another folder or another session, with a person at the terminal:** the plan says where the step was done, and the question itself names it: "this step was done in another folder (…). Undo it anyway?" A no leaves the step undoable.
+- **Another folder or another session, with no terminal** (the answers come from a file or another program): nothing is undone, the entry stays, stderr says why, and the exit code is 3, as for a declined confirmation. A script undoes such a step by running from the step's folder in its session, or a person does from a terminal. In a REPL fed by a pipe, the same refusal applies.
+
+**What a session is.** The Unix session the process runs in: one terminal window or tab, one SSH login, one desktop chat window. A chat window that closes and reopens is a new session; synapse restarted in the same shell is not. It is recorded as the boot ID, the session ID and the start time of the session's leader, so a session ID reused by a later process, or one from before a reboot, never matches. Folders are compared after resolving symlinks.
+
+**What it protects against, and what it does not.** It guards a person against undoing the wrong step by mistake, or a script against undoing one blindly. It does not guard against the model. A program can supply a terminal (`yes | script -qec 'synapse undo' /dev/null` answers the question), and the commands the model runs share synapse's session, which is the user's terminal session. What stands between the model and an undo is still the command gate, as for any other command. The study log records a refusal as its own outcome, `refused`, apart from `declined`, which is a person's choice not to recover.
+
+**Fail closed.** A folder or session that cannot be told counts as another one: an entry with no recorded session (every entry written before this change), a session or working folder that cannot be read, or a recorded folder that no longer exists. A standard input that cannot be examined counts as no terminal.
+
+**Rejected.**
+- *Keep the warning (option A).* Cheaper, but a scripted yes still reverts another folder's step, which is what made the finding.
+- *Refuse outright outside the folder and session.* The person can still mean it (they changed directory after a task), so asking keeps that path open.
+- *A new exit code.* 3 already means "a confirmation was not given", and #217 takes 8; a script that checks for 0 sees the refusal either way.
+- *Session as the synapse process.* Every `synapse run` is its own process, so `synapse run …` followed by `synapse undo` in the same terminal would always count as another session.
+
+**What would change it.** A study observation that the scope question is answered yes without being read, or that participants undo from another terminal on purpose and the extra question gets in their way.
+
+**Enforced by:** `cmd/synapse/undo_scope_test.go`, which undoes for real and reads what is left on disk and in the journal. Its cases are a scripted yes from another folder, from another Unix session (`setsid`), and on an entry with no session, each refused with the entry kept; the same scripted yes from the step's folder, reached through a symlink, undone; and a person's yes and no on a step from another folder. `internal/undo/scope_test.go` checks the session key (a reused session number, another boot, an unreadable process table) and that every unknown counts as elsewhere.

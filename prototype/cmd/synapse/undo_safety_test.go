@@ -43,9 +43,9 @@ func readFile(t *testing.T, p string) string {
 	return string(b)
 }
 
-func undoYes(t *testing.T, home string) synapseResult {
+func undoYes(t *testing.T, dir, home string) synapseResult {
 	t.Helper()
-	return execSynapse(t, synapseRun{args: []string{"undo"}, home: home, stdin: "y\n"})
+	return execSynapse(t, synapseRun{args: []string{"undo"}, dir: dir, home: home, stdin: "y\n"})
 }
 
 func TestUndoOfACreationKeepsWhatWasWrittenSince(t *testing.T) {
@@ -55,7 +55,7 @@ func TestUndoOfACreationKeepsWhatWasWrittenSince(t *testing.T) {
 		t.Fatalf("setup: %d %s", r.code, r.stderr)
 	}
 	writeFile(t, filepath.Join(dir, "todo.txt"), "buy milk\n")
-	r := undoYes(t, home)
+	r := undoYes(t, dir, home)
 	if !strings.Contains(r.stdout, "will not be lost") {
 		t.Errorf("the undo plan did not say the current file is kept:\n%s", r.stdout)
 	}
@@ -76,7 +76,7 @@ func TestUndoOfAMoveKeepsANewerFileAtTheOriginalName(t *testing.T) {
 		t.Fatalf("setup: %d %s", r.code, r.stderr)
 	}
 	writeFile(t, filepath.Join(dir, "essay.txt"), "second draft\n")
-	r := undoYes(t, home)
+	r := undoYes(t, dir, home)
 	if got := readFile(t, filepath.Join(dir, "essay.txt")); got != "first draft\n" {
 		t.Errorf("essay.txt = %q after undo, want the moved original (exit %d) %s", got, r.code, r.stderr)
 	}
@@ -93,7 +93,7 @@ func TestUndoOfAnOverwriteKeepsAnEditMadeSince(t *testing.T) {
 		t.Fatalf("setup: %d %s", r.code, r.stderr)
 	}
 	writeFile(t, filepath.Join(dir, "a.txt"), "my edit\n")
-	r := undoYes(t, home)
+	r := undoYes(t, dir, home)
 	if got := readFile(t, filepath.Join(dir, "a.txt")); got != "original\n" {
 		t.Errorf("a.txt = %q after undo, want the original (exit %d) %s", got, r.code, r.stderr)
 	}
@@ -112,7 +112,7 @@ func TestUndoOfADeletionIntoARecreatedFolderRestoresAndKeeps(t *testing.T) {
 	}
 	os.Mkdir(filepath.Join(dir, "docs"), 0o755)
 	writeFile(t, filepath.Join(dir, "docs", "README.md"), "my new readme\n")
-	r := undoYes(t, home)
+	r := undoYes(t, dir, home)
 	if got := readFile(t, filepath.Join(dir, "docs", "README.md")); got != "original readme\n" {
 		t.Errorf("docs/README.md = %q after undo, want the original (exit %d) %s", got, r.code, r.stderr)
 	}
@@ -148,7 +148,7 @@ func TestAFailedCreationIsNotJournaledAsACreation(t *testing.T) {
 	// And the person's own file made later under that name survives undo.
 	os.Chmod(dir, 0o755)
 	writeFile(t, filepath.Join(dir, "new.txt"), "mine\n")
-	undoYes(t, home)
+	undoYes(t, dir, home)
 	if got := readFile(t, filepath.Join(dir, "new.txt")); got != "mine\n" && !inTrash(t, home, "mine\n") {
 		t.Fatalf("new.txt = %q and not kept: undo destroyed a file the failed command never made", got)
 	}
@@ -172,7 +172,7 @@ func TestUndoThroughASymlinkRestoresTheTargetAndTheLink(t *testing.T) {
 			if r := execSynapse(t, synapseRun{args: []string{"run", "change notes"}, env: m.env(), dir: dir, home: home, stdin: "y\n"}); r.code != exitOK {
 				t.Fatalf("setup: %d %s", r.code, r.stderr)
 			}
-			r := undoYes(t, home)
+			r := undoYes(t, dir, home)
 			if got := readFile(t, filepath.Join(dir, "real", "secret.txt")); got != "secret data\n" {
 				t.Errorf("target = %q after undo, want the original (exit %d) %s", got, r.code, r.stderr)
 			}
@@ -312,7 +312,7 @@ func TestUndoOfACreatedFolderWithAddedFilesFinishes(t *testing.T) {
 		t.Fatalf("setup: %d %s", r.code, r.stderr)
 	}
 	writeFile(t, filepath.Join(dir, "out", "mine.txt"), "added later\n")
-	r := undoYes(t, home)
+	r := undoYes(t, dir, home)
 	if r.code != exitOK || fileExists(filepath.Join(dir, "out")) {
 		t.Fatalf("undo exit %d, out/ exists=%v; want the folder removed; stderr:\n%s", r.code, fileExists(filepath.Join(dir, "out")), r.stderr)
 	}
@@ -335,7 +335,7 @@ func TestUndoWithAMissingCopyChangesNothing(t *testing.T) {
 			os.Remove(cb.BackupPath)
 		}
 	}
-	r := undoYes(t, home)
+	r := undoYes(t, dir, home)
 	if r.code != exitFailed || !strings.Contains(r.stderr, "is missing") {
 		t.Fatalf("undo exit %d; want %d and a missing-copy error; stderr:\n%s", r.code, exitFailed, r.stderr)
 	}
@@ -375,7 +375,7 @@ func TestUndoOfAGitResetStashesOnlyRealEdits(t *testing.T) {
 			if edit {
 				writeFile(t, filepath.Join(dir, "f.txt"), "my edit\n")
 			}
-			r := undoYes(t, home)
+			r := undoYes(t, dir, home)
 			if got := readFile(t, filepath.Join(dir, "f.txt")); got != "two\n" {
 				t.Errorf("f.txt = %q after undo, want the commit's content (exit %d) %s", got, r.code, r.stderr)
 			}
@@ -390,7 +390,8 @@ func TestUndoOfAGitResetStashesOnlyRealEdits(t *testing.T) {
 	}
 }
 
-// Undo says when the step it is about to undo was done in another folder,
+// Undo says when the step it is about to undo was done in another folder
+// (and, with no one to ask, does not undo it: undo_scope_test.go),
 // and a step with nothing to restore is reported and dropped, not "complete"
 // (findings r2-atk5-03, r2-atk5-08).
 func TestUndoPlanSaysWhereAndWhetherAnythingCanComeBack(t *testing.T) {
@@ -398,7 +399,7 @@ func TestUndoPlanSaysWhereAndWhetherAnythingCanComeBack(t *testing.T) {
 	m := newFakeModel(t, runStep("touch made.txt"))
 	execSynapse(t, synapseRun{args: []string{"run", "make a file"}, env: m.env(), dir: dir, home: home})
 	r := execSynapse(t, synapseRun{args: []string{"undo"}, dir: elsewhere, home: home})
-	if !strings.Contains(r.stdout, "different folder") || !strings.Contains(r.stdout, "ago") && !strings.Contains(r.stdout, "just now") {
+	if !strings.Contains(r.stdout, "in another folder") || !strings.Contains(r.stdout, "ago") && !strings.Contains(r.stdout, "just now") {
 		t.Errorf("the plan does not say where or when the step was done:\n%s", r.stdout)
 	}
 }
@@ -417,7 +418,7 @@ func TestAFailedMoveLeavesNoPhantomUndo(t *testing.T) {
 			t.Errorf("a failed mv left an undo entry: %+v", e)
 		}
 	}
-	r := undoYes(t, home)
+	r := undoYes(t, dir, home)
 	if strings.Contains(r.stdout, "Undo complete") {
 		t.Errorf("undo reported success for a command that did nothing:\n%s", r.stdout)
 	}
@@ -446,7 +447,7 @@ func TestSelfTruncationIsWarnedBeforeAndAfter(t *testing.T) {
 	if !strings.Contains(r.stdout, "is now empty") {
 		t.Errorf("the run does not say data.txt is now empty:\n%s", r.stdout)
 	}
-	undoYes(t, home)
+	undoYes(t, dir, home)
 	if got := readFile(t, filepath.Join(dir, "data.txt")); got != "b\na\n" {
 		t.Errorf("undo left data.txt = %q", got)
 	}
@@ -513,7 +514,7 @@ func TestAnUndoThatCannotClearAPathChangesNothingAndCanBeRetried(t *testing.T) {
 	}
 	t.Cleanup(func() { os.Chmod(dir, 0o755) })
 
-	r := undoYes(t, home)
+	r := undoYes(t, dir, home)
 	if r.code == exitOK {
 		t.Errorf("an undo that could not clear a.txt exited 0:\n%s%s", r.stdout, r.stderr)
 	}
@@ -522,7 +523,7 @@ func TestAnUndoThatCannotClearAPathChangesNothingAndCanBeRetried(t *testing.T) {
 	}
 
 	os.Chmod(dir, 0o755)
-	r = undoYes(t, home)
+	r = undoYes(t, dir, home)
 	if got := readFile(t, filepath.Join(dir, "a.txt")); got != "original\n" {
 		t.Errorf("a.txt = %q after the retried undo, want the original: the entry was lost (exit %d)\n%s%s", got, r.code, r.stdout, r.stderr)
 	}
@@ -559,7 +560,7 @@ func TestUndoFollowsAChainOfMoves(t *testing.T) {
 			if r := execSynapse(t, synapseRun{args: []string{"run", "do it"}, env: m.env(), dir: dir, home: home, stdin: "y\n"}); r.code != exitOK {
 				t.Fatalf("setup: %d %s", r.code, r.stderr)
 			}
-			r := undoYes(t, home)
+			r := undoYes(t, dir, home)
 			for p, want := range c.want {
 				full := filepath.Join(dir, p)
 				switch {
