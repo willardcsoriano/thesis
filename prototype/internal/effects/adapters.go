@@ -494,10 +494,13 @@ func ruleRsync(st *state, c *call) {
 			return
 		}
 	}
-	if in.cvs && (c.sc.touchesVar("HOME") || c.sc.touchesVar("CVSIGNORE")) {
-		// -C reads $HOME/.cvsignore and $CVSIGNORE, and the dry run runs with the
-		// analysis's own environment, not the line's.
-		st.unresolved(c, "rsync -C reads $HOME/.cvsignore and $CVSIGNORE, which the line sets, so what it copies cannot be listed beforehand")
+	if c.sc.envDiffers(rsyncEnv, "POPT_", "RSYNC_") {
+		// rsync reads files named by its environment: $HOME/.popt (aliases that can
+		// redefine any option) and, for a CVS-ignore rule from the command line or
+		// any filter file, $HOME/.cvsignore and $CVSIGNORE. The dry run runs with the
+		// analysis's own environment, so a line that sets, unsets, clears or loses
+		// track of any of these asks, whatever rules rsync is given.
+		st.unresolved(c, "rsync runs with HOME, CVSIGNORE, a POPT_ or RSYNC_ variable or its whole environment changed by the line, and reads files and options from it, so what it copies cannot be listed beforehand")
 		return
 	}
 	if st.lineChangesUnder([]string{"/"}) {
@@ -733,6 +736,10 @@ func mergeRule(rule string) (file string, merge, dir bool) {
 	}
 	return "", false, false
 }
+
+// rsyncEnv are the variables rsync reads files or options through, besides the
+// POPT_ and RSYNC_ families.
+var rsyncEnv = []string{"HOME", "CVSIGNORE"}
 
 // cvsRule reports whether a filter rule carries the C modifier, as a CVS-ignore
 // rule does ("-C", "exclude,C", "hide,C"), which reads $HOME/.cvsignore. rsync
