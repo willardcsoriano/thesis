@@ -26,7 +26,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -116,13 +115,9 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
-		if r.Setup != "" {
-			cmd := exec.Command("bash", "-c", r.Setup)
-			cmd.Dir = wd
-			if out, err := cmd.CombinedOutput(); err != nil {
-				fmt.Fprintf(os.Stderr, "setup for %s failed: %v\n%s\n", r.ID, err, out)
-				os.Exit(1)
-			}
+		if err := oracle.Setup(context.Background(), wd, r.Setup); err != nil {
+			fmt.Fprintf(os.Stderr, "setup for %s failed: %v\n", r.ID, err)
+			os.Exit(1)
 		}
 		if r.CmdFx != "" {
 			r.Command = r.CmdFx

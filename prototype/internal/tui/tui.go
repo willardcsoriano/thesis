@@ -830,6 +830,17 @@ func (m *Model) block(text string) tea.Cmd {
 	return sequence(pre, m.emit(styleLines(text)))
 }
 
+// plainBlock is block without styleLines, for text whose lines must never be
+// styled as a command or as the person's task.
+func (m *Model) plainBlock(text string) tea.Cmd {
+	pre := m.closePartial()
+	if m.blockOpen {
+		text = "\n" + text
+	}
+	m.blockOpen = true
+	return sequence(pre, m.emit(text))
+}
+
 // raw prints text directly under whatever was printed last, with no gap.
 func (m *Model) raw(text string) tea.Cmd {
 	return sequence(m.closePartial(), m.emit(styleLines(text)))
@@ -980,6 +991,12 @@ func (m *Model) onEvent(ev loopevent.Event) tea.Cmd {
 	case loopevent.Answer:
 		m.cur.answered = true
 		m.cur.replying = ""
+		if ev.Source == loopevent.SourceChat {
+			// Labelled and on one unstyled line, as in text mode: no command
+			// stands behind it, and no line of it may be drawn as a step or
+			// as the person's task (D31).
+			return m.plainBlock("chat: " + termsafe.Line(ev.Text))
+		}
 		return m.block(termsafe.Display(ev.Text))
 
 	case loopevent.Open:

@@ -2,6 +2,8 @@ package effects
 
 import (
 	"bytes"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -435,35 +437,148 @@ func ruleRsync(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	if hasAny(c.args, "-n", "--dry-run") {
+	if rsyncHasPoptAliases() {
+		// An alias can redefine any option, -n and the dry run's own flags
+		// included: rsync -n with "rsync alias -n -a" in ~/.popt copies for real.
+		st.unresolved(c, "popt aliases for rsync are defined ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of its options")
 		return
 	}
-	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") {
+	if st.lineChangesUnder(poptPaths()) {
+		// The same files written, moved or removed earlier on the line give the
+		// run aliases its dry run did not have.
+		st.unresolved(c, "an earlier part of the line changes a file popt reads aliases from ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of rsync's options")
+		return
+	}
+	// The environment and popt checks come before every early return below: an
+	// alias or a changed environment can make -n, or a line with one operand, do
+	// anything (review of 820cfd1, hold 1).
+	if c.sc.envDiffers(rsyncEnv, "RSYNC_") {
+		// rsync reads files named by its environment: $HOME/.popt (aliases that can
+		// redefine any option) and, for a CVS-ignore rule from the command line or
+		// any filter file, $HOME/.cvsignore and $CVSIGNORE; libpopt stops reading
+		// options at the first operand under POSIXLY_CORRECT or POSIX_ME_HARDER. The
+		// dry run runs with the analysis's own environment, so a line that sets,
+		// unsets, clears or loses track of any of these asks, whatever rules rsync is
+		// given.
+		st.unresolved(c, "rsync runs with HOME, CVSIGNORE, POSIXLY_CORRECT, POSIX_ME_HARDER, an RSYNC_ variable or its whole environment changed by the line, and reads files and options from it, so what it copies cannot be listed beforehand")
+		return
+	}
+	for _, k := range []string{"POSIXLY_CORRECT", "POSIX_ME_HARDER"} {
+		if _, set := os.LookupEnv(k); set {
+			// Set at all, libpopt treats everything after the first operand as
+			// operands (libpopt 1.19), so "rsync a/ -n b/" copies, while the
+			// options here are read as rsync reads them without it.
+			st.unresolved(c, k+" is set, so rsync reads options after its first operand as operands, which is not modelled")
+			return
+		}
+	}
+	o := parseOpts(c.args, rsyncValueShort, rsyncValueLong...)
+	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
 		st.unresolved(c, "rsync option that changes the source or runs a remote command")
 		return
 	}
 	// These write their file even under --dry-run, so the dry run that resolves the
 	// targets would not be read-only.
-	if hasPrefixAny(c.args, "--log-file", "--write-batch", "--only-write-batch") {
-		st.unresolved(c, "rsync option that writes a file even in a dry run")
+	// -M passes an option to the receiving side, which in a local copy is a second
+	// rsync on this machine: -M--log-file=F writes F during the dry run.
+	if hasPrefixAny(c.args, "--log-file", "--write-batch", "--only-write-batch") || o.has("M", "remote-option") {
+		st.unresolved(c, "rsync option that writes a file even in a dry run, or passes options to the receiving side")
 		return
 	}
-	o := parseOpts(c.args, "ehfBT", "rsh", "exclude", "include", "filter", "files-from", "backup-dir", "log-file", "port",
-		"bwlimit", "partial-dir", "temp-dir", "link-dest", "compare-dest", "copy-dest", "timeout", "chmod", "chown", "exclude-from", "include-from")
 	ops := o.operands
-	if len(ops) < 2 {
-		return
-	}
 	for _, op := range ops {
 		if strings.Contains(op, ":") {
 			st.unrec(c, "rsync to or from a remote host")
 			return
 		}
 	}
-	argv := append([]string{"rsync"}, c.args...)
-	argv = append(argv, "--dry-run", "--itemize-changes")
-	out, ok := st.dry(c, argv)
+	// A dry run of the user's own changes nothing here. It is read only after the
+	// checks above: a remote command or host runs even in a dry run.
+	if o.has("n", "dry-run") {
+		return
+	}
+	// With a reference tree rsync removes a destination file that matches its copy
+	// there, and the dry run itemizes nothing for it (rsync 3.5.0); it also reads a
+	// tree the analysis does not follow.
+	if hasPrefixAny(c.args, "--compare-dest", "--copy-dest", "--link-dest") {
+		st.unrec(c, "rsync with a reference tree (--compare-dest, --copy-dest, --link-dest) removes destination files its dry run does not list")
+		return
+	}
+	// The dry run's itemized output is what is read: these silence it, turn it
+	// off, replace its format or send it to standard error, and an empty listing
+	// reads as "transfers nothing". On main's analyzer -q and --out-format did so.
+	if o.has("q", "quiet", "no-itemize-changes", "no-i", "out-format", "log-format", "msgs2stderr", "stderr") {
+		st.unresolved(c, "rsync option that changes its output, so the dry run's listing cannot be read")
+		return
+	}
+	if len(ops) < 2 {
+		return
+	}
+	srcs := make([]string, 0, len(ops)-1)
+	for _, op := range ops[:len(ops)-1] {
+		srcs = append(srcs, c.abs(op))
+	}
+	follows := o.has("L", "copy-links", "k", "copy-dirlinks", "copy-unsafe-links")
+	if st.copyReadsChangedTree(c, true, follows, srcs...) {
+		return
+	}
+	in := rsyncListFiles(c.args)
+	for _, f := range in.files {
+		if f != "-" && st.lineChangesUnder([]string{c.abs(f)}) {
+			// rsync reads the list when it runs, and the dry run read it from the
+			// disk before the line.
+			st.unresolved(c, "rsync reads a list or filter file an earlier part of the line writes, so what it copies cannot be listed beforehand")
+			return
+		}
+	}
+	if st.lineChangesUnder([]string{"/"}) {
+		// A dir-merge rule reads a filter file in every directory of the transfer,
+		// and, with a leading /, in every parent from / down to it (-F is
+		// dir-merge /.rsync-filter); a merge file may merge another. Which files
+		// those are is not followed, so after any change by the line they ask.
+		if in.dirMerge || in.cvs {
+			st.unresolved(c, "rsync reads filter files from directories (a dir-merge rule, -F or -C) after an earlier part of the line changed files, so what it copies cannot be listed beforehand")
+			return
+		}
+		for _, f := range in.merges {
+			if f == "-" || mergesAnother(c.abs(f)) {
+				st.unresolved(c, "rsync reads a merge file that merges further files after an earlier part of the line changed files, so what it copies cannot be listed beforehand")
+				return
+			}
+		}
+	}
+	if st.timesChangedUnder(c.abs(ops[len(ops)-1])) {
+		// rsync compares each file with the one at the destination by size and
+		// time, and the dry run compared it with the destination before the line.
+		st.unresolved(c, "an earlier part of the line changes the times of a file in rsync's destination, so what it overwrites cannot be listed beforehand")
+		return
+	}
+	if hasPrefixAny(c.args, "--del") {
+		// --delete prunes the destination by what the dry run sees in it, which is
+		// the disk before the line: whatever an earlier part added there would be
+		// deleted unlisted.
+		if added, _ := st.changesUnder([]string{c.abs(ops[len(ops)-1])}); added {
+			st.unrec(c, "an earlier part of the line adds to the destination rsync prunes, so what it deletes cannot be listed beforehand")
+			return
+		}
+	}
+	// The resolver reports output, not exit status, and a dry run that failed (a
+	// filter file it could not read, a source it could not open) lists only what it
+	// got to, which reads as "transfers nothing". So the shell reports rsync's
+	// status after its output, and any failure is unresolved.
+	//
+	// --dry-run and --itemize-changes go first: after a "--" they would be operands,
+	// and the run would be real. Placed first they can be undone by an option that
+	// follows, and rsync has no --no-dry-run; the options that turn itemizing off
+	// or move rsync's output away are refused above.
+	argv := append([]string{"bash", "-c", `"$@"; echo "` + rsyncStatus + `$?"`, "_", "rsync", "--dry-run", "--itemize-changes"}, c.args...)
+	raw, ok := st.dry(c, argv)
 	if !ok {
+		return
+	}
+	out, status := splitStatus(raw)
+	if status != "0" {
+		st.unresolved(c, "rsync's dry run failed (exit status "+status+"), so what it transfers cannot be listed beforehand")
 		return
 	}
 	dest := c.abs(ops[len(ops)-1])
@@ -498,12 +613,265 @@ func ruleRsync(st *state, c *call) {
 		if name == "./" || name == "." {
 			continue
 		}
+		if m[1][0] == '.' && m[1][1] == 'f' && strings.ContainsAny(m[1][4:5], "tT") {
+			// Only the file's times change ("--size-only -t"): no content is
+			// written, but a later tool comparing times sees the file differently.
+			st.virt.touched[p] = true
+		}
 		if strings.HasPrefix(m[1][2:], "++") {
 			st.add(c, Effect{Kind: Create, Path: p})
 		} else if m[1][0] == '>' || m[1][0] == '<' || m[1][0] == 'c' && !strings.HasSuffix(name, "/") {
 			st.add(c, Effect{Kind: Write, Path: p})
 		}
 	}
+}
+
+// rsyncValueShort and rsyncValueLong are the options rsync 3.5.0 reads a value
+// for (rsync --help): the value may be the next argument, so an option missing
+// here would make its value read as a flag or an operand (-h, which takes none,
+// swallowed the source in -ah; -n as the value of --suffix read as a dry run).
+const rsyncValueShort = "eBT@fM"
+
+var rsyncValueLong = []string{
+	"info", "debug", "stderr", "backup-dir", "suffix", "confine-root", "chmod", "checksum-choice",
+	"block-size", "rsh", "rsync-path", "max-delete", "max-size", "min-size", "max-alloc",
+	"partial-dir", "usermap", "groupmap", "chown", "timeout", "contimeout", "modify-window",
+	"temp-dir", "compare-dest", "copy-dest", "link-dest", "compress-choice", "compress-level",
+	"compress-threads", "skip-compress", "filter", "exclude", "exclude-from", "include",
+	"include-from", "files-from", "copy-as", "address", "port", "sockopts", "outbuf",
+	"remote-option", "out-format", "log-file", "log-file-format", "password-file",
+	"early-input", "bwlimit", "stop-after", "stop-at", "write-batch", "only-write-batch",
+	"read-batch", "protocol", "iconv", "checksum-seed",
+}
+
+// rsyncStatus marks the line the dry run's wrapper prints with rsync's exit status.
+const rsyncStatus = "\x1frsync-status:"
+
+// splitStatus separates the wrapper's status line from rsync's output. A missing
+// status line (the wrapper was killed) counts as a failure.
+func splitStatus(raw []byte) ([]byte, string) {
+	s := string(raw)
+	i := strings.LastIndex(s, rsyncStatus)
+	if i < 0 {
+		return raw, "unknown"
+	}
+	return []byte(s[:i]), strings.TrimSpace(s[i+len(rsyncStatus):])
+}
+
+// rsyncInputs is what rsync reads besides its sources: files holds every list or
+// filter file (--files-from, --exclude-from, --include-from, and the file of a
+// --filter merge rule), merges the merge-rule files among them, and dirMerge
+// whether a dir-merge rule (or -F, which is one) is given.
+type rsyncInputs struct {
+	files, merges []string
+	dirMerge      bool
+	// cvs reports a CVS-ignore rule (-C, --cvs-exclude, a -C filter rule), which
+	// reads $HOME/.cvsignore, $CVSIGNORE and a .cvsignore in every directory.
+	cvs bool
+}
+
+// rsyncListFiles returns what rsync reads besides its sources. Each option may be
+// given more than once, joined by =, as the next argument, or, for -f, attached to
+// it or at the end of a cluster (-fmerge r, -avf 'merge r').
+func rsyncListFiles(args []string) rsyncInputs {
+	var in rsyncInputs
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			break
+		}
+		if a == "--cvs-exclude" {
+			in.cvs = true
+		}
+		opt, v, ok := "", "", false
+		for _, o := range []string{"--files-from", "--exclude-from", "--include-from", "--filter"} {
+			if rest, cut := strings.CutPrefix(a, o+"="); cut {
+				opt, v, ok = o, rest, true
+			} else if a == o && i+1 < len(args) {
+				i++
+				opt, v, ok = o, args[i], true
+			}
+			if ok {
+				break
+			}
+		}
+		if !ok && len(a) > 1 && a[0] == '-' && a[1] != '-' {
+			// A cluster of short options: one that takes a value ends it, with
+			// the rest of the cluster or the next argument as its value.
+			for j := 1; j < len(a); j++ {
+				if a[j] == 'F' {
+					in.dirMerge = true
+				}
+				if a[j] == 'C' {
+					in.cvs = true
+				}
+				if a[j] != 'f' && strings.IndexByte(rsyncValueShort, a[j]) >= 0 {
+					break
+				}
+				if a[j] != 'f' {
+					continue
+				}
+				if j+1 < len(a) {
+					opt, v, ok = "--filter", a[j+1:], true
+				} else if i+1 < len(args) {
+					i++
+					opt, v, ok = "--filter", args[i], true
+				}
+				break
+			}
+		}
+		if !ok {
+			continue
+		}
+		if opt == "--filter" {
+			f, merge, dir := mergeRule(v)
+			if dir {
+				in.dirMerge = true
+			}
+			if cvsRule(v) {
+				in.cvs = true
+			}
+			if !merge {
+				continue
+			}
+			in.merges = append(in.merges, f)
+			v = f
+		}
+		in.files = append(in.files, v)
+	}
+	return in
+}
+
+// mergeRule reads a filter rule: a merge rule gives the file it merges, and dir
+// reports a dir-merge rule. A rule is its name, then optional modifiers (after a
+// comma, or attached to a one-character name), then a space or an underscore,
+// then its argument: "merge r", "merge,- r", "merge_r", ". r", "._r", ":_/r".
+func mergeRule(rule string) (file string, merge, dir bool) {
+	rule = strings.TrimSpace(rule)
+	sep := strings.IndexAny(rule, " _")
+	if sep < 0 {
+		return "", false, false
+	}
+	name := rule[:sep]
+	if c := strings.IndexByte(name, ','); c >= 0 {
+		name = name[:c]
+	}
+	switch {
+	case name == "dir-merge" || strings.HasPrefix(name, ":"):
+		return "", false, true
+	case name == "merge" || strings.HasPrefix(name, "."):
+		return strings.TrimSpace(rule[sep+1:]), true, false
+	}
+	return "", false, false
+}
+
+// rsyncHasPoptAliases reports whether a file libpopt reads aliases from (popt
+// 1.19: /etc/popt, every file in /etc/popt.d, $HOME/.popt) may hold one for
+// rsync. A file that exists but cannot be read counts: what it holds is unknown.
+// HOME is the analysis's own, which is the line's unless the line changes it, and
+// then rsync asks anyway (envDiffers).
+func rsyncHasPoptAliases() bool {
+	files := []string{"/etc/popt"}
+	if d, err := filepath.Glob("/etc/popt.d/*"); err == nil {
+		files = append(files, d...)
+	}
+	if home := os.Getenv("HOME"); home != "" {
+		files = append(files, filepath.Join(home, ".popt"))
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil || poptMayApplyTo(string(b), "rsync") {
+			return true
+		}
+	}
+	return false
+}
+
+// poptName is an application name libpopt compares as a plain string: no glob
+// characters, which libpopt matches as a pattern.
+var poptName = regexp.MustCompile(`^[A-Za-z0-9_.+-]+$`)
+
+// poptMayApplyTo reports whether a popt configuration file may define an alias
+// or exec for app. libpopt joins a line that ends in a backslash to the next
+// one ("rs", a backslash, a newline, then "ync alias ..." is rsync's line), and
+// each line names the
+// application it is for in its first word, which may be a glob. Only a line
+// whose first word is a plain name other than app is known not to apply; any
+// other line, comments included, counts (review of 820cfd1, hold 4).
+func poptMayApplyTo(content, app string) bool {
+	content = strings.ReplaceAll(content, "\\\n", "")
+	for _, l := range strings.Split(content, "\n") {
+		f := strings.Fields(l)
+		if len(f) == 0 {
+			continue
+		}
+		if !poptName.MatchString(f[0]) || f[0] == app {
+			return true
+		}
+	}
+	return false
+}
+
+// poptPaths are where libpopt reads aliases from, as paths a line's changes are
+// compared with: /etc/popt, the /etc/popt.d directory, and $HOME/.popt.
+func poptPaths() []string {
+	p := []string{"/etc/popt", "/etc/popt.d"}
+	if home := os.Getenv("HOME"); home != "" {
+		p = append(p, filepath.Join(home, ".popt"))
+	}
+	return p
+}
+
+// rsyncEnv are the variables rsync and libpopt read files or options through
+// (libpopt 1.19 reads HOME, POSIXLY_CORRECT and POSIX_ME_HARDER), besides rsync's
+// RSYNC_ family.
+var rsyncEnv = []string{"HOME", "CVSIGNORE", "POSIXLY_CORRECT", "POSIX_ME_HARDER"}
+
+// cvsRule reports whether a filter rule carries the C modifier, as a CVS-ignore
+// rule does ("-C", "exclude,C", "hide,C"), which reads $HOME/.cvsignore. rsync
+// 3.5.0 reads the rule that way whatever follows the modifiers ("-C x", "-C_",
+// "exclude,C_x"), so only the rule's name and modifiers are looked at: the text
+// before the first space or underscore, with the modifiers after a comma or after
+// a one-character name. Any rule with C counts, which also takes in ":C", a
+// dir-merge rule, and "+C", which asks more than it needs to.
+func cvsRule(rule string) bool {
+	r := strings.TrimSpace(rule)
+	if i := strings.IndexAny(r, " _"); i >= 0 {
+		r = r[:i]
+	}
+	if r == "" {
+		return false
+	}
+	if i := strings.IndexByte(r, ','); i >= 0 {
+		return strings.Contains(r[i+1:], "C")
+	}
+	if r[0] >= 'a' && r[0] <= 'z' {
+		return false // a long rule name with no modifiers
+	}
+	return strings.Contains(r[1:], "C")
+}
+
+// mergesAnother reports whether a merge file holds a merge, dir-merge or
+// CVS-ignore rule of its own, so rsync reads further files the command line does
+// not name. A file that cannot be read counts: what it holds is unknown.
+func mergesAnother(path string) bool {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return true
+	}
+	for _, l := range strings.Split(string(b), "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" || l[0] == '#' || l[0] == ';' {
+			continue
+		}
+		if _, merge, dir := mergeRule(l); merge || dir || cvsRule(l) {
+			return true
+		}
+	}
+	return false
 }
 
 // ---- rename ----

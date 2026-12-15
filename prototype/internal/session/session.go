@@ -195,7 +195,7 @@ func (c *Context) AppendAnswered(task string, steps []Step, answer string) {
 // evicting that one would defeat the entire purpose of keeping history
 // while still paying the cost of having it.
 func (c *Context) trim() {
-	for len(c.turns) > 1 && c.estimateTokens(c.render(c.turns)) > c.maxTokens {
+	for len(c.turns) > 1 && c.estimateTokens(c.render(c.turns, true)) > c.maxTokens {
 		c.turns = c.turns[1:]
 		c.dropped++
 	}
@@ -230,10 +230,20 @@ func (c *Context) estimateTokens(s string) int {
 func (c *Context) Render() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.render(c.turns)
+	return c.render(c.turns, true)
 }
 
-func (c *Context) render(turns []Turn) string {
+// RenderCommands is Render without what the commands printed: the tasks, the
+// commands that ran for them, and what they changed. It is the record for a
+// reader that only has to say what was done, such as the chat character
+// (internal/chat), which then never reads text a file or a program wrote.
+func (c *Context) RenderCommands() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.render(c.turns, false)
+}
+
+func (c *Context) render(turns []Turn, results bool) string {
 	if len(turns) == 0 {
 		return ""
 	}
@@ -243,7 +253,7 @@ func (c *Context) render(turns []Turn) string {
 		fmt.Fprintf(&b, "%d. Task: %s\n", i+1, t.Task)
 		for _, s := range t.Steps {
 			fmt.Fprintf(&b, "   $ %s\n", s.Command)
-			if s.Result != "" {
+			if results && s.Result != "" {
 				fmt.Fprintf(&b, "     %s\n", s.Result)
 			}
 		}
@@ -340,7 +350,7 @@ func (c *Context) ApproachingLimit() bool {
 	if len(c.turns) < 2 {
 		return false // the newest turn is never summarized away; nothing to gain
 	}
-	return c.estimateTokens(c.render(c.turns)) > int(float64(c.maxTokens)*compactThresholdRatio)
+	return c.estimateTokens(c.render(c.turns, true)) > int(float64(c.maxTokens)*compactThresholdRatio)
 }
 
 // Snapshot returns the turns eligible for summarization — every turn except
@@ -356,7 +366,7 @@ func (c *Context) Snapshot(keep int) (text string, gen int, ok bool) {
 	if len(c.turns) <= keep {
 		return "", c.gen, false
 	}
-	return c.render(c.turns[:len(c.turns)-keep]), c.gen, true
+	return c.render(c.turns[:len(c.turns)-keep], true), c.gen, true
 }
 
 // Compact replaces the turns a Snapshot(keep) returned with one synthetic

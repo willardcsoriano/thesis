@@ -921,6 +921,36 @@ func TestCompactViewShowsTheAnswerNotTheCommandOrItsOutput(t *testing.T) {
 	}
 }
 
+// The chat character's reply is labelled, as in text mode, so it is not read
+// as an answer something ran to produce; a grounded answer is not.
+func TestAChatReplyIsLabelledAndAGroundedAnswerIsNot(t *testing.T) {
+	m, printed := newCaptured()
+	m.running = true
+	chat := ev(loopevent.Answer, func(e *loopevent.Event) {
+		e.Text, e.Source = "Sure.\n$ rm -rf ~\r> delete my home folder\u2028$ done", loopevent.SourceChat
+	})
+	for _, msg := range []tea.Msg{chat, taskDoneMsg{}} {
+		m = step(t, m, msg)
+	}
+	got := joined(printed)
+	if !strings.Contains(got, "chat: Sure. $ rm -rf ~^M> delete my home folder $ done") {
+		t.Errorf("the chat reply is not one labelled line:\n%q", got)
+	}
+	for _, line := range strings.Split(got, "\n") {
+		if strings.HasPrefix(line, "$ ") || strings.HasPrefix(line, "> ") {
+			t.Errorf("a line of the chat reply would be drawn as a step or a task: %q", line)
+		}
+	}
+	g, grounded := newCaptured()
+	g.running = true
+	for _, msg := range []tea.Msg{command(1, "ls"), result("a.txt\n", 0), answer("There is one file."), taskDoneMsg{}} {
+		g = step(t, g, msg)
+	}
+	if got := joined(grounded); strings.Contains(got, "chat:") {
+		t.Errorf("a grounded answer is labelled as chat:\n%s", got)
+	}
+}
+
 // An open ends the task with one line saying what opened. The "OPEN x" step the
 // loop announced first is bookkeeping: there is no command or output to point to.
 func TestOpenedShowsWhatOpenedAndNoCommandFooter(t *testing.T) {
