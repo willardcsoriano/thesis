@@ -2733,7 +2733,7 @@ system Date: ____________
 
 
                                        APPENDIX G
-                            Custom Cross-Platform Task Suite
+                           Custom Cross-Platform Task Suite
 
          The suite comprises sixteen tasks in two parts. Twelve core tasks span the four
 
@@ -2742,38 +2742,42 @@ main platform comparison. Four boundary tasks deliberately fall outside what a s
 
 mediated interface can express; they are administered and scored but reported separately
 
-from the main comparison, because their purpose is to characterize the capability boundary
+from the main comparison, and in them the participant meets the chat character’s reply
 
-honestly rather than to contribute to the between-condition contrast. Omitting them would
-leave the suite composed only of work the command line does well, which would make
+(Chapter 3, Section 2.1(e)) instead of a fixed refusal, whose wording on the deployed 3B
+model is not yet measured and is recorded as it occurs, because their purpose is to
 
-any favorable result difficult to defend.
+characterize the capability boundary honestly rather than to contribute to the between-
+
+condition contrast. Omitting them would leave the suite composed only of work the
+command line does well, which would make any favorable result difficult to defend.
 
          Every task exists in two parallel forms, matched on category, difficulty, and
+
 number of required steps, and differing only in target. No participant encounters the same
 
 form twice; form and condition order are crossed as described in Chapter 3,
-
 Section 1.2(d). All prompts are phrased as human goals in plain language, containing no
 
 shell syntax, no command names, and no interface-specific vocabulary, so that they are
-equally answerable through natural language on SynapseOS and through native tools on
 
+equally answerable through natural language on SynapseOS and through native tools on
 the baseline machine.
 
          Tasks T7–T9 require identical provisioning on all study machines — the same
+
 designated applications present or absent, and the two test applications (SampleApp,
 
 DemoTool) installed — so that the prompt means the same thing under both conditions and
-
 on all three baseline operating systems; this provisioning is part of the facilitator checklist
 
 in Appendix K. Task T9 is classified irreversible and is included specifically to exercise
-the confirmation gate; T11 mutates file content and is included to exercise the undo
 
+the confirmation gate; T11 mutates file content and is included to exercise the undo
 journal. Difficulty is assigned by the number of distinct operations required and the
 
 specificity of the target, and is validated during the pilot study described in Chapter 3,
+
 Section 2.3.
 
 Table G.1. Custom cross-platform task suite — core tasks.
@@ -2892,69 +2896,80 @@ T11   Text & data   Moderate   In              In log.txt, re‐   All occur‐
                                ery occur‐                        other content
 
 ──────── p. 190 ────────
-                                                                                            190
+                                                                                           190
 
 
-  ID       Category        Level          Form A          Form B              Success
-                                          prompt          prompt              criterion
-                                          rence of        “WARN” with         altered.
-                                          “draft”         “WARNING”.          Content-
-                                          with                                mutating —
-                                          “final”.                            exercises
-                                                                              undo.
+  ID       Category        Level         Form A          Form B              Success
+                                         prompt          prompt              criterion
+                                         rence of        “WARN” with         altered.
+                                         “draft”         “WARNING”.          Content-
+                                         with                                mutating —
+                                         “final”.                            exercises
+                                                                             undo.
 
-  T12      Text & data     Complex        From            From                Correct ag‐
-           processing                     sales.csv,      orders.csv, re‐     gregation
-                                          report total    port order          and
-                                          revenue         count per cus‐      ordering.
-                                          per region,     tomer, highest
-                                          highest         first.
-                                          first.
+  T12      Text & data     Complex       From            From                Correct ag‐
+           processing                    sales.csv,      orders.csv, re‐     gregation
+                                         report total    port order          and
+                                         revenue         count per cus‐      ordering.
+                                         per region,     tomer, highest
+                                         highest         first.
+                                         first.
 
 
-Table G.2. Boundary tasks — outside shell expressibility, reported separately.
+Table G.2. Boundary tasks — outside shell expressibility, reported separately. SynapseOS
 
-  ID      Category       Level          Form A           Form B             Success
-                                        prompt           prompt             criterion
+runs nothing for these requests; the participant is answered by the scoped chat character,
 
-  C1      Visual         Moderate       Crop the         Rotate the         Result judged
-          editing                       supplied         supplied pho‐      correct by the
-                                        photo‐           tograph so         facilitator
-                                        graph to         the horizon is     against a ref‐
-                                        the person       level.             erence
-                                        on the left.                        image.
+whose behaviour on the 3B model is unmeasured, and the reply is recorded with the task.
 
-  C2      Visual         Simple         State            State which        Correct im‐
-          compari‐                      which of         of the two         age
-          son                           the two          supplied im‐       identified.
-                                        supplied         ages is more
-                                        images is        blurred.
-                                        brighter.
+  ID     Category        Level         Form A           Form B             Success
+                                       prompt           prompt             criterion
 
-  C3      Document       Moderate       Make the         Change the         Formatting
-          formatting                    heading of       supplied           applied cor‐
-                                        the sup‐         document’s         rectly, veri‐
-                                        plied docu‐      body font to       fied in the
-                                        ment bold        14 point.          saved file.
-                                        and
-                                        centered.
+  C1     Visual          Moderate      Crop the         Rotate the         Result judged
+         editing                       supplied         supplied pho‐      correct by the
+                                       photo‐           tograph so         facilitator
+                                       graph to         the horizon is     against a ref‐
+                                       the person       level.             erence
+                                       on the left.                        image.
 
-  C4      Window         Simple         Arrange          Minimize ev‐       End state
-          manage‐                       the four         ery open win‐      matches the
-          ment                          open win‐        dow except         requested
-                                        dows so all      the text           arrangement.
-                                        are visible      editor.
-                                        simultane‐
-                                        ously.
+  C2     Visual          Simple        State            State which        Correct im‐
+         compari‐                      which of         of the two         age
+         son                           the two          supplied im‐       identified.
+                                       supplied         ages is more
+                                       images is        blurred.
+                                       brighter.
+
+  C3     Document        Moderate      Make the         Change the         Formatting
+         formatting                    heading of       supplied           applied cor‐
+                                       the sup‐         document’s         rectly, veri‐
+                                       plied docu‐      body font to       fied in the
+                                       ment bold        14 point.          saved file.
+                                       and
+                                       centered.
 
 ──────── p. 191 ────────
-                                                                                          191
+                                                                      191
+
+
+ID   Category   Level    Form A        Form B          Success
+                         prompt        prompt          criterion
+
+C4   Window     Simple   Arrange       Minimize ev‐    End state
+     manage‐             the four      ery open win‐   matches the
+     ment                open win‐     dow except      requested
+                         dows so all   the text        arrangement.
+                         are visible   editor.
+                         simultane‐
+                         ously.
+
+──────── p. 192 ────────
+                                                                                          192
 
 
 
                                       APPENDIX H
-                          Pre-Study Screening Questionnaire
 
+                          Pre-Study Screening Questionnaire
          Completed at sign-up, before any session is scheduled, and used to compute each
 
 volunteer’s proficiency score and to record the covariates described in Chapter 3,
@@ -2965,8 +2980,8 @@ solely on the consent form (Appendix J), which is stored separately from all stu
 Screening data belonging to volunteers who are not enrolled is destroyed within seven
 
 days of screening.
-         Screening consent (read to the volunteer before Part 1). This short
 
+         Screening consent (read to the volunteer before Part 1). This short
 questionnaire and three small tasks on your own computer tell us how familiar you are
 
 with it; every answer is useful to the study. Taking part is voluntary and you may stop at
@@ -2977,8 +2992,8 @@ contact you, used only to arrange the screening call and your session; it is kep
 your answers and destroyed within seven days if you are not enrolled, or once your
 
 session is booked if you are. Your answers are destroyed within seven days if you are not
-enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be screened
 
+enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be screened
          Participant ID: ____________ Date: ____________
 
          Part 1 — Background (self-report)
@@ -2989,8 +3004,8 @@ enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be
       2. Approximately how many years have you used a computer regularly?
 
          ____________
-      3. Which operating system do you use most? □ Windows □ macOS □ Linux
 
+      3. Which operating system do you use most? □ Windows □ macOS □ Linux
       4. Roughly how many hours per day do you use that operating system?
 
          ____________ (four or more hours is required for enrolment)
@@ -3002,8 +3017,8 @@ enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be
 
          any platform? □ None □ Basic □ Intermediate □ Advanced
 
-──────── p. 192 ────────
-                                                                                              192
+──────── p. 193 ────────
+                                                                                              193
 
 
        7. How often do you use conversational AI tools such as chat assistants or AI
@@ -3014,8 +3029,8 @@ enrolled. Nothing on your screen is recorded during the tasks. □ I agree to be
          Part 2 — Behavioural screener
 
          Three short tasks performed unaided on the volunteer’s own primary operating
-system using its native tools, one from each of three of the four system-task categories used
 
+system using its native tools, one from each of three of the four system-task categories used
 in the main study. The screener exists because self-reported proficiency is an unreliable
 
 classifier: fluency with an operating system’s own tools is the property being measured, not
@@ -3058,8 +3073,8 @@ volunteer is turned away for falling between groups.
 
 A first □ B first Assigned condition order: □ SynapseOS first □ Own OS first
 
-──────── p. 193 ────────
-                                                                                        193
+──────── p. 194 ────────
+                                                                                        194
 
 
 
@@ -3095,8 +3110,8 @@ difference for people who have never used a command line.
 You would complete a set of everyday computer tasks twice: once using our system, and
 
 once using the operating system you normally use, on a computer we provide. You would
-sit at a laptop that shows each system running on a rented computer in a data center
 
+sit at a laptop that shows each system running on a rented computer in a data center
 elsewhere, which you operate remotely; you may notice a small delay between what you
 
 do and the screen updating, which we measure. Which one you start with is decided in
@@ -3107,14 +3122,14 @@ about each interface and take part in a 10 to 15 minute conversation about your
 experience, during which we may replay the screen recording and ask what you were
 
 thinking at particular moments.
-         What we record. We record, on the laptop in front of you, what happens on the
 
+         What we record. We record, on the laptop in front of you, what happens on the
 screen during the tasks, audio of the closing conversation, your questionnaire answers, and
 
 the times and outcomes of the tasks. We do not record your name against any of this.
 
-──────── p. 194 ────────
-                                                                                           194
+──────── p. 195 ────────
+                                                                                           195
 
 
 Everything is filed under a code.
@@ -3167,15 +3182,15 @@ may decline and not take part.       Screen recordings and audio cannot be made 
 
 anonymous — a voice identifies a person, and a screen can show file names — so we
 
-──────── p. 195 ────────
-                                                                                            195
+──────── p. 196 ────────
+                                                                                            196
 
 
 keep them only as long as we need them for analysis.              They are destroyed once
 
 transcription and coding are complete, and in any case no later than ninety days after the
-last session. The list linking your code to your signed consent form is kept separately and
 
+last session. The list linking your code to your signed consent form is kept separately and
 destroyed when the withdrawal window below closes, fourteen days after your last
 
 session.
@@ -3186,8 +3201,8 @@ without any consequence. You may also ask us to delete your data for up to fourt
 afterwards; we keep the code-to-consent list for exactly that period so that we can find and
 
 remove your records if you ask. After fourteen days that list is destroyed and we can no
-longer identify which records are yours, so withdrawal is not possible beyond that point.
 
+longer identify which records are yours, so withdrawal is not possible beyond that point.
            How the results are used. Results are reported in aggregate in a thesis and
 
 possibly in academic publications. We may quote short remarks you make in the closing
@@ -3198,22 +3213,22 @@ you can decline to be quoted while still taking part in everything else.
            Questions or concerns. For questions about the study, contact the research team
 
 at [research team contact address]. For concerns about how the study is being conducted,
-or about your rights as a participant, contact the Institutional Review Board of Mapúa
 
+or about your rights as a participant, contact the Institutional Review Board of Mapúa
 University – Makati at [ethics committee contact address], independently of the research
 
 team.
 
-──────── p. 196 ────────
-                                                                                               196
+──────── p. 197 ────────
+                                                                                               197
 
 
 
                                         APPENDIX J
 
                                   Informed Consent Form
-         Study title. Recoverability Analysis of Language-Model-Generated Shell
 
+         Study title. Recoverability Analysis of Language-Model-Generated Shell
 Commands, Deployed in the SynapseOS Conversational Interface
 
          Please read the Participant Information Sheet (Appendix I) before completing this
@@ -3258,8 +3273,8 @@ before signing.
 
 Please tick only those you accept.
 
-──────── p. 197 ────────
-                                                                                          197
+──────── p. 198 ────────
+                                                                                          198
 
 
         Statement
@@ -3283,10 +3298,11 @@ Signature: ______________________________ Date: ______________
          Filing note: this is the only study document bearing the participant’s name. It is
 
 stored separately from all study data, and the code-to-name list derived from it is destroyed
+
 on the schedule stated in Chapter 3, Section 2.5.
 
-──────── p. 198 ────────
-                                                                                        198
+──────── p. 199 ────────
+                                                                                        199
 
 
 
@@ -3341,8 +3357,8 @@ across the sample. Items marked † must be completed before the participant arr
         remains and SynapseOS is the faster side, add delay to its server (Chapter 3,
         Section 1.2(d)).
 
-──────── p. 199 ────────
-                                                                                  199
+──────── p. 200 ────────
+                                                                                  200
 
 
 7. Lay out the printed task prompt sheet for the assigned form, the two questionnaire
@@ -3392,8 +3408,8 @@ across the sample. Items marked † must be completed before the participant arr
 
   After the session
 
-──────── p. 200 ────────
-                                                                                    200
+──────── p. 201 ────────
+                                                                                    201
 
 
 1. Copy the session logs from the SynapseOS server to the laptop under the
@@ -3401,8 +3417,8 @@ across the sample. Items marked † must be completed before the participant arr
   participant code; recordings and interview audio stay on the laptop. At the end of
 
   each session day, delete the study servers; on the Mac, delete the participant’s user
-  account and files.
 
+  account and files.
 2. If the connection dropped during the session, record it, stop the session, and
 
   reschedule it; a participant who cannot finish both conditions is reported.
@@ -3413,4 +3429,5 @@ across the sample. Items marked † must be completed before the participant arr
   results.
 
 5. Reset the machines to a clean state before the next participant.
+
 6. Record the participant’s fourteen-day withdrawal deadline.
