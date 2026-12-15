@@ -41,3 +41,13 @@ jobs:
       # display is needed (distro/README.md, GUI-mode session).
       - name: Session process logic
         run: bash distro/test-session.sh
+
+  paper:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The paper's source is the parts in src/; SynapseOS_Paper.html is
+      # generated from them by tools/build_paper.py. A direct edit to the
+      # generated file, or parts edited without a rebuild, fails here.
+      - name: Generated paper matches its source parts
+        run: cat "thesis 2/consolidated/src/"[0-9][0-9]-*.html | cmp - "thesis 2/consolidated/SynapseOS_Paper.html"
