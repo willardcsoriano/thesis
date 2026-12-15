@@ -145,7 +145,7 @@ Chapter 5: CONCLUSIONS AND RECOMMENDATIONS   126
      5.1 Summary of Findings                 126
      5.2 Conclusions                         128
 
-     5.3 Limitations                         129
+     5.3 Limitations                         130
 
      5.4 Recommendations                     132
 
@@ -237,13 +237,13 @@ Table C.8: Draws of the differential test, after the undo fix                   
 Table C.9: Reproduction of each reported result                                      176
 Table D.1: Defects found after the round-7 evaluation                                180
 
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   185
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   184
 
 rsync pair and on copies
 
-Table G.1: Custom cross-platform task suite — core tasks                             193
+Table G.1: Custom cross-platform task suite — core tasks                             191
 
-Table G.2: Boundary tasks — outside shell expressibility                             195
+Table G.2: Boundary tasks — outside shell expressibility                             193
 
 ──────── p. ix ────────
                                      LIST OF FIGURES
