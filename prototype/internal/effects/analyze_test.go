@@ -654,13 +654,19 @@ func TestRsyncListFiles(t *testing.T) {
 		{[]string{"-a", "-f-C", "a/", "b/"}, rsyncInputs{cvs: true}},
 		{[]string{"-a", "-fexclude,C", "a/", "b/"}, rsyncInputs{cvs: true}},
 		{[]string{"-a", "-f", "hide,C", "a/", "b/"}, rsyncInputs{cvs: true}},
-		{[]string{"-a", "-f- C", "a/", "b/"}, rsyncInputs{}},     // excludes a file named C
-		{[]string{"-aTC", "a/", "b/"}, rsyncInputs{}},            // C is -T's value
-		{[]string{"-ae", "ssh -f x", "a/", "b/"}, rsyncInputs{}}, // -e takes the next argument
-		{[]string{"-aTf. r", "a/", "b/"}, rsyncInputs{}},         // -T takes the rest of the cluster
-		{[]string{"-aTF", "a/", "b/"}, rsyncInputs{}},            // F is -T's value
-		{[]string{"-a", "--", "-fmerge r", "b/"}, rsyncInputs{}}, // an operand after --
-		{[]string{"-a", "--", "-F", "b/"}, rsyncInputs{}},        // the same
+		{[]string{"-a", "-f-C x", "a/", "b/"}, rsyncInputs{cvs: true}}, // rsync ignores the pattern
+		{[]string{"-a", "-f-C_x", "a/", "b/"}, rsyncInputs{cvs: true}}, // the same
+		{[]string{"-a", "--filter=exclude,C_", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-f", "exclude,C x", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-f:C", "a/", "b/"}, rsyncInputs{cvs: true}},   // .cvsignore per directory
+		{[]string{"-a", "-f", "exclude x", "a/", "b/"}, rsyncInputs{}}, // a long name, no modifiers
+		{[]string{"-a", "-f- C", "a/", "b/"}, rsyncInputs{}},           // excludes a file named C
+		{[]string{"-aTC", "a/", "b/"}, rsyncInputs{}},                  // C is -T's value
+		{[]string{"-ae", "ssh -f x", "a/", "b/"}, rsyncInputs{}},       // -e takes the next argument
+		{[]string{"-aTf. r", "a/", "b/"}, rsyncInputs{}},               // -T takes the rest of the cluster
+		{[]string{"-aTF", "a/", "b/"}, rsyncInputs{}},                  // F is -T's value
+		{[]string{"-a", "--", "-fmerge r", "b/"}, rsyncInputs{}},       // an operand after --
+		{[]string{"-a", "--", "-F", "b/"}, rsyncInputs{}},              // the same
 	} {
 		if got := rsyncListFiles(tc.args); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%q: %+v, want %+v", tc.args, got, tc.want)
