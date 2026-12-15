@@ -1,4 +1,4 @@
-.PHONY: build test test-gated run task cli repl scratch tui tui-scratch undo ollama-serve ollama-serve-bg ollama-pull ollama-status pilot pilot3 clean ci fmt-check vet corpus4 round4 deps-check deps-hoard manualtest
+.PHONY: build test test-gated gitsentinel run task cli repl scratch tui tui-scratch undo ollama-serve ollama-serve-bg ollama-pull ollama-status pilot pilot3 clean ci fmt-check vet corpus4 round4 deps-check deps-hoard manualtest
 
 # Falls back to the user-local toolchain (no sudo required) if `go` isn't
 # already on PATH — see ../setup.md.
@@ -121,13 +121,14 @@ ci: fmt-check vet test-gated cover-check bench-sandbox-check tools-check
 # evidence for the live layers and the tier timings, so their self-tests run
 # with everything else. strip_metadata.py also checks that no tracked document
 # names a person in its metadata (#195), the backstop for commits made without
-# .githooks/pre-commit.
+# .githooks/pre-commit. The selftests run under the git sentinel (see
+# test-gated); --check does not, since it reads the repository's own index.
 .PHONY: tools-check
-tools-check:
-	python3 ../tools/layer-box/compare_aids.py --selftest
-	python3 ../tools/rent/keep.py --selftest
-	python3 pilot/parallel_rc.py --selftest
-	python3 -I ../tools/strip_metadata.py --selftest
+tools-check: gitsentinel
+	$(SENTINEL) python3 ../tools/layer-box/compare_aids.py --selftest
+	$(SENTINEL) python3 ../tools/rent/keep.py --selftest
+	$(SENTINEL) python3 pilot/parallel_rc.py --selftest
+	$(SENTINEL) python3 -I ../tools/strip_metadata.py --selftest
 	cd .. && python3 -I tools/strip_metadata.py --check
 
 # model-bench.sh's sandbox: hostile commands (~, $$HOME, bare cd, ~user, an
@@ -135,8 +136,8 @@ tools-check:
 # a throwaway containment, so a broken sandbox never touches the real home.
 # Skips without bubblewrap, and fails then under SYNAPSE_REQUIRE_SANDBOX=1.
 .PHONY: bench-sandbox-check
-bench-sandbox-check:
-	bash manual-tests/bench-sandbox_test.sh
+bench-sandbox-check: gitsentinel
+	$(SENTINEL) bash manual-tests/bench-sandbox_test.sh
 
 # The tests, through the skip gate: go test counts a skip as a pass, so a
 # host without a working sandbox would pass having run none of the sandbox
@@ -144,15 +145,20 @@ bench-sandbox-check:
 # ci-allowed-skips.txt does not name with its reason. Set
 # SYNAPSE_REQUIRE_SANDBOX=1 (CI does) to make a missing sandbox tool a
 # failure at the test itself.
-# The suite runs under cmd/gitsentinel, with GIT_DIR, GIT_WORK_TREE and
-# GIT_INDEX_FILE exported as git exports them to rebase --exec and hooks, all
-# naming a throwaway repository: a test whose git used them instead of its own
-# throwaway repository changes that one, and the run fails (#270).
-.PHONY: test-gated
-test-gated:
+# The suite runs under cmd/gitsentinel, with GIT_DIR and GIT_INDEX_FILE
+# exported as git exports them to a linked worktree's hooks, naming a
+# throwaway repository's worktree: a test whose git used them instead of its
+# own throwaway repository changes that one, and the run fails (#270). So do
+# the selftests in tools-check and bench-sandbox-check.
+SENTINEL := bin/gitsentinel
+.PHONY: gitsentinel
+gitsentinel:
 	@mkdir -p bin
-	@$(GO) build -o bin/gitsentinel ./cmd/gitsentinel
-	@bin/gitsentinel $(GO) test -json ./... > bin/test.json; s=$$?; \
+	@$(GO) build -o $(SENTINEL) ./cmd/gitsentinel
+
+.PHONY: test-gated
+test-gated: gitsentinel
+	@$(SENTINEL) $(GO) test -json ./... > bin/test.json; s=$$?; \
 	$(GO) run ./cmd/skipgate -allow ci-allowed-skips.txt < bin/test.json || s=1; exit $$s
 
 # The analysis's statement coverage (by the effects and gate tests) may not fall
