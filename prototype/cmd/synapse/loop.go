@@ -1034,7 +1034,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				cfg.notice(out, fmt.Sprintf("Note: %s is now empty. If that is not what you wanted, synapse undo brings back what was in it.", displaySafe(p)))
 			}
 			if gateEntry.Restorable() {
-				if err := undo.AppendJournal(journalPath, *gateEntry); err != nil {
+				if err := journalStep(journalPath, *gateEntry); err != nil {
 					cfg.problem(errOut, "I couldn't record this step for undo, so it cannot be undone.", err.Error(), fmt.Sprintf("warning: could not record undo entry: %v\n", err))
 					journalFailed = true
 				}
@@ -1043,7 +1043,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			if after, err := undo.Snapshot(wd); err == nil {
 				afterIDs, _ := undo.SnapshotIDs(wd)
 				if entry := undo.BuildEntryIDs(wd, cmd, undoBefore, after, undoBeforeIDs, afterIDs); !entry.IsNoop() {
-					if err := undo.AppendJournal(journalPath, entry); err != nil {
+					if err := journalStep(journalPath, entry); err != nil {
 						cfg.problem(errOut, "I couldn't record this step for undo, so it cannot be undone.", err.Error(), fmt.Sprintf("warning: could not record undo entry: %v\n", err))
 						journalFailed = true
 					}
@@ -1064,7 +1064,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				GitReset:        gitReset,
 				MetadataBackups: metadataBackups,
 			}
-			if err := undo.AppendJournal(journalPath, entry); err != nil {
+			if err := journalStep(journalPath, entry); err != nil {
 				cfg.problem(errOut, "I couldn't record this step for undo, so it cannot be undone.", err.Error(), fmt.Sprintf("warning: could not record undo entry: %v\n", err))
 				journalFailed = true
 			}
@@ -1277,4 +1277,11 @@ func lastFailed(history []loopStep) *loopStep {
 		}
 	}
 	return nil
+}
+
+// journalStep records a step for undo, stamped with the session it ran in, so
+// a later undo can tell a step of this session from another's (D56).
+func journalStep(journalPath string, e undo.Entry) error {
+	e.Session = undo.CurrentSession()
+	return undo.AppendJournal(journalPath, e)
 }

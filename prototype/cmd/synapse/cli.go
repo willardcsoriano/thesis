@@ -170,7 +170,7 @@ Exit codes:
   0    done
   1    failed: a command could not run or kept failing, or undo failed
   2    the command line or environment was not accepted; nothing ran
-  3    a confirmation was declined
+  3    a confirmation was declined, or no one was there to answer it
   4    the request cannot be done with a shell command
   5    the step limit was reached before the task finished
   6    the model backend could not be reached or did not answer
