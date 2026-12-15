@@ -38,15 +38,14 @@ if from_parts:
     # its hash, refreshed after every TOC pass, so a build that stopped part-way is covered) or what
     # is committed (the parts were edited since).
     if html.exists():
-        current = html.read_text(encoding="utf-8")
         digest = hashlib.sha256(html.read_bytes()).hexdigest()
         committed = subprocess.run(
             ["git", "-C", str(TOOLS.parent), "show", "HEAD:" + str(CONSOLIDATED.relative_to(TOOLS.parent))],
-            capture_output=True, text=True,
+            capture_output=True,
         )
         safe = (
             (STAMP.exists() and STAMP.read_text().strip() == digest)
-            or (committed.returncode == 0 and current == committed.stdout)
+            or (committed.returncode == 0 and html.read_bytes() == committed.stdout)
         )
         if not safe:
             raise SystemExit(
