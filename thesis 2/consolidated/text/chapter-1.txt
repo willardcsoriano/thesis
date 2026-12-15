@@ -161,28 +161,28 @@ interface and of the model that wrote the command. The interface used here, Syna
 is a conversational interface layer built for this study over a Linux desktop that keeps
 
 running underneath it, and is the experimental platform on which the analysis is validated
-with people, against each participant’s own primary operating system. The setting has
+with people, who also do the same tasks on Windows, their own operating system, for a
 
 ──────── p. 4 ────────
                                                                                           4
 
 
-gaps of its own (Chapter 2, Section 2.9): no surveyed system, implemented and evaluated,
-places a conversational layer over a whole desktop session for the person using the
+descriptive comparison. The setting has gaps of its own (Chapter 2, Section 2.9): no
+surveyed system, implemented and evaluated, places a conversational layer over a whole
 
-machine [25, 54]; the Linux work that exists serves servers and agents, not an end user’s
-desktop [1, 13]; and controlled comparisons with the conventional graphical workflow
+desktop session for the person using the machine [25, 54]; the Linux work that exists
+serves servers and agents, not an end user’s desktop [1, 13]; and controlled comparisons
 
-cover narrow slices, such as a single application [26]. These gaps are not this study’s
-contribution, but they are why the analysis is validated with people in a working interface
+with the conventional graphical workflow cover narrow slices, such as a single application
+[26]. These gaps are not this study’s contribution, but they are why the analysis is
 
-and not only on a corpus.
+validated with people in a working interface and not only on a corpus.
 
 
 
 1.3 Statement of the Problem
 
-         Language models have made it practical to turn a request in ordinary language
+        Language models have made it practical to turn a request in ordinary language
 into a shell command, and conversational interfaces, coding assistants, and agentic tools
 
 increasingly run what a model writes on the user’s own system. A generated command
@@ -196,21 +196,21 @@ captured beforehand so that it can be. The problem is studied where it is acute 
 who does not read shell syntax, operating a Linux desktop through conversation — but the
 
 analysis applies wherever generated Bash commands run on a system like the one studied.
-         Specifically, the study seeks to answer the following questions:
+        Specifically, the study seeks to answer the following questions:
 
       1. How can the effect of a shell command on a system be represented formally, so
-         that whether the command can be undone is a predicate over that representation,
+        that whether the command can be undone is a predicate over that representation,
 
-         and so that anything the representation cannot determine is treated as
-         unrecoverable rather than safe?
+        and so that anything the representation cannot determine is treated as
+        unrecoverable rather than safe?
       2. Can a command’s effects be derived from its syntactic structure before it runs —
 
-         composed through the operators that join commands and the commands that run
-         other commands, with targets known only at run time (command substitutions,
+        composed through the operators that join commands and the commands that run
+        other commands, with targets known only at run time (command substitutions,
 
-         find matches, xargs input, archive members) resolved by commands first
+        find matches, xargs input, archive members) resolved by commands first
 
-         proven read-only — without executing anything that changes the system?
+        proven read-only — without executing anything that changes the system?
 
 ──────── p. 5 ────────
                                                                                               5
@@ -440,15 +440,16 @@ contribution is deployed and validated in use.
          (as proposed; the scale is to be agreed with the adviser), spanning novice users to
 
          power users and measured by a proficiency score rather than sorted into groups,
-         operate the platform on matched tasks.            It measures silent loss, verified
+         operate the platform on matched tasks. Its primary outcome is how the analysis
 
-         restoration, and needless confirmation on commands people cause, and
-         characterizes the platform through task success, time, error rate, and workload
-         against each participant’s own primary operating system.
+         behaves on the commands people cause: silent loss, verified restoration, and
+         needless confirmation. Secondarily, and only descriptively, it characterizes the
+         platform through task success, time, error rate, and workload, set beside the same
 
+         tasks done on Windows, each participant’s own operating system.
          The research contribution is evaluated on a labeled command corpus,
-independently of any participant, so it is reported separately from the platform and its
 
+independently of any participant, so it is reported separately from the platform and its
 validation, and a negative result on any of the three is reported as such.
 
 ──────── p. 10 ────────
