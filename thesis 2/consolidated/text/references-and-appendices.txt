@@ -3330,14 +3330,12 @@ across the sample. Items marked † must be completed before the participant arr
 
         model is loaded, run one throwaway task to confirm the system responds, and
 
-        then reset the machine again so that its undo journal starts empty for the
-        participant.
-
+        then empty the undo journal so that it starts empty for the participant.
       6. Confirm the screen recording on the laptop works and has free storage for the full
 
         session, and measure the delay the participant feels in each condition; if a gap
-        remains and SynapseOS is the faster side, add delay to its server (Chapter 3,
 
+        remains and SynapseOS is the faster side, add delay to its server (Chapter 3,
         Section 1.2(d)).
 
 ──────── p. 199 ────────

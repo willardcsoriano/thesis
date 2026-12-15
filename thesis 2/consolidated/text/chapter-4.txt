@@ -675,28 +675,28 @@ process logic is tested without a display, but it has not yet been run through a
 Opening applications, files, folders, and web addresses from the chat is implemented. A
 
 command starting an application that stays open would block the chat and be stopped by
-its time limit, so the application is started detached from the chat; every open first shows
+its time limit, so the application is started detached from the chat; every open, whether
 
-the exact command that will start it and waits for the person’s yes, and with no one at a
-terminal to answer, nothing opens. The yes is consent to opening that target; it does not
-prove which program on the machine will handle it. Executables, desktop entries, scripts,
+asked for as an open or written as a plain launcher command, first shows the exact
+command that will start it and waits for the person’s yes, and with no one at a terminal to
+answer, nothing opens. The yes is consent to opening that target; it does not prove which
 
-and other listed program types are never opened by path, a list with known limits rather
-than a guarantee. It is tested automatically, including that the application outlives the chat,
+program on the machine will handle it. Executables, desktop entries, scripts, and other
+listed program types are never opened by path, a list with known limits rather than a
 
 ──────── p. 121 ────────
-                                                                                            121
+                                                                                             121
 
 
-but not yet through a real login. SynapseOS is also to be packaged as a bootable
+guarantee. It is tested automatically, including that the application outlives the chat, but not
 
-Debian 13 image, built offline and carrying its models. The image is not built: the
-dependencies it needs are being collected ahead of time, the tool that builds it is not yet
+yet through a real login. SynapseOS is also to be packaged as a bootable Debian 13
+image, built offline and carrying its models. The image is not built: the dependencies it
 
-chosen, and it waits on the login check and on the choice of models. The study does not
-depend on the image, since its SynapseOS machine is a rented server rather than an
+needs are being collected ahead of time, the tool that builds it is not yet chosen, and it waits
+on the login check and on the choice of models. The study does not depend on the image,
 
-installed one.
+since its SynapseOS machine is a rented server rather than an installed one.
 
 
 
