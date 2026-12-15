@@ -112,9 +112,9 @@ A Linux **distribution** is an integrated, bootable, installable whole. SynapseO
 | Ingredient | Source |
 |---|---|
 | Kernel, bootloader, init, userland, `apt` | Reused from Debian |
-| **Default session = SynapseOS** | **The identity-defining contribution** |
+| **Default session = SynapseOS** | **The identity-defining feature (distro identity, not a thesis contribution, D57)** |
 | GUI host (X session, window management) | Reused from XFCE, unadvertised (D12) |
-| Security/hardening defaults | The contribution — Ubuntu's exact playbook (`notes/future-features.md`, Hardening Profiles) |
+| Security/hardening defaults | Distro identity — Ubuntu's exact playbook (`notes/future-features.md`, Hardening Profiles) |
 | Installable ISO | debian-installer or live-build + an installer |
 | Branding / identity | Name, `/etc/os-release`, artwork |
 | Update + security channel | Own package repo riding on Debian updates |
