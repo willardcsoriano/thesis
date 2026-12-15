@@ -88,7 +88,7 @@ Not documentation — the artifact.
 
 | Path | What it is |
 |---|---|
-| `../thesis 2/consolidated/SynapseOS_Paper.html` | **The sole living document** for the paper. Its paired `.pdf` is what gets graded and must be re-exported after every edit |
+| `../thesis 2/consolidated/src/` | **The living source** of the paper, one part per chapter (front matter, Chapters 1 to 5, references, appendices). `build_paper.py` joins them into the generated `SynapseOS_Paper.html` and its `.pdf`, which is what gets graded and must be rebuilt after every edit |
 | `../research-methods/archive/submitted-2026-07-10/` | The frozen graded snapshot. Historical record — never edited |
 
 ## Where does this belong?
