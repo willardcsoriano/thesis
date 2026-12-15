@@ -63,7 +63,7 @@ End-to-end tests of the real binary (`execSynapse`, the fake model), each with t
 | very long task text, task text with control characters | accepted or refused cleanly | — |
 | a panic inside the analysis | fail closed: unresolved, which asks | no `recover` anywhere |
 
-A finding in the frozen analysis (`internal/effects`, hashed in `pilot/analyser_frozen.sha256`) is not fixed there. It is fixed on the CLI side so that it fails closed, and recorded in `analyzer-defects.md` for after the freeze.
+A finding in the analysis (`internal/effects`) is fixed there, with a regression test, and recorded in `analyzer-defects.md`, as defects 13 to 15 were. The reported numbers belong to the analyzer frozen for round 7 (`pilot/analyser_frozen7.sha256`) and are never regenerated over: a rerun on the fixed analyzer is reported beside them. Where the CLI can also fail closed on its own (a panic in the analysis becomes a confirmation, `decideFailClosed`), it does.
 
 ## Part 2 — live, on a rented box
 
@@ -115,7 +115,7 @@ Box provisioning overlaps with writing Part 1. Part 2 starts after Part 1's fixe
 | Ollama or the model pull fails | the hoarded model under `distro/hoard/models/` is copied up instead; failing that, Part 2 runs with the fake model only and the live round waits |
 | inference on CPU is too slow for four attackers | drop to two, then one; record the measured tokens per second |
 | an agent or SSH action is blocked by a permission rule or classifier | opened as an issue, reported at once, and every branch not needing it continues |
-| a fuzzer finds a panic in `internal/effects` | fail closed on the CLI side (recover, treat as unresolved), record it in `analyzer-defects.md`, leave the frozen package untouched |
+| a fuzzer finds a panic in `internal/effects` | fail closed on the CLI side (recover, treat as unresolved), fix the panic in `internal/effects` with a regression test, record it in `analyzer-defects.md` |
 | a fix needs a change to the contract | help text, `docs/cli.md` and `cli_contract_test.go` change together (D48) |
 | a destructive round damages an attacker's tree | that user's home is deleted and recreated; the box is rebuilt only if the system itself is damaged |
 | the session ends unexpectedly | the server keeps billing: `hcloud server list` and `hcloud server delete synapse-break` from any machine with the CLI |

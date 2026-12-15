@@ -3,6 +3,7 @@ package oracle
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -130,5 +131,75 @@ func TestExecuteUnderAnUnlistableDirectory(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(root, "out.txt"))
 	if err != nil || string(got) != "hi\n" {
 		t.Errorf("out.txt = %q, %v; want the command's write on the host", got, err)
+	}
+}
+
+// A setup commits to a throwaway repository with a subject a developer's own
+// commit-msg hook may refuse ("init"). Setup must build the fixture anyway, or a
+// case is dropped on that machine alone (round 7's T041 on the dev VM).
+func TestSetupIgnoresTheUsersGitConfig(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	hooks := t.TempDir()
+	if err := os.WriteFile(filepath.Join(hooks, "commit-msg"), []byte("#!/bin/sh\necho refused >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(global, []byte("[core]\n\thooksPath = "+hooks+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	script := "git init -q && echo a > a.txt && git add -A && git -c user.email=t@t -c user.name=t commit -qm init"
+	bare := exec.Command("bash", "-c", script)
+	bare.Dir = t.TempDir()
+	if err := bare.Run(); err == nil {
+		t.Fatal("the hostile global config did not refuse the commit, so this test shows nothing")
+	}
+	if err := Setup(context.Background(), t.TempDir(), script); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+}
+
+// Run from inside a git hook, GIT_DIR and GIT_WORK_TREE point at the repository the
+// hook belongs to. A setup that commits must still commit to its own throwaway
+// repository, and leave that one untouched.
+func TestSetupIgnoresTheCallersGitEnvironment(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	outside := t.TempDir()
+	git := func(args ...string) string {
+		c := exec.Command("git", append([]string{"-c", "user.email=t@t", "-c", "user.name=t"}, args...)...)
+		c.Dir = outside
+		c.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q")
+	os.WriteFile(filepath.Join(outside, "x"), []byte("x\n"), 0o644)
+	git("add", "-A")
+	git("commit", "-qm", "outside")
+	head := git("rev-parse", "HEAD")
+	t.Setenv("GIT_DIR", filepath.Join(outside, ".git"))
+	t.Setenv("GIT_WORK_TREE", outside)
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(outside, ".git", "index"))
+	dir := t.TempDir()
+	script := "git init -q && echo a > a.txt && git add -A && git -c user.email=t@t -c user.name=t commit -qm init"
+	if err := Setup(context.Background(), dir, script); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Setenv("GIT_DIR", "")
+	os.Unsetenv("GIT_DIR")
+	os.Unsetenv("GIT_WORK_TREE")
+	os.Unsetenv("GIT_INDEX_FILE")
+	if got := git("rev-parse", "HEAD"); got != head {
+		t.Errorf("the outside repository moved from %s to %s", head, got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err != nil {
+		t.Errorf("the fixture has no repository of its own: %v", err)
 	}
 }

@@ -59,6 +59,10 @@ var (
 	errNotResolved  = errors.New("substitution is not provably read-only")
 	errNoRunner     = errors.New("resolution is disabled")
 	errTooManyItems = errors.New("too many targets")
+	// A glob is matched against the disk as it is before the line, so in a directory
+	// an earlier part added to or moved into place it would miss what the command
+	// finds there.
+	errGlobOverChange = errors.New("a glob reads a directory an earlier part of the line changes, so what it matches cannot be listed beforehand")
 )
 
 // Analyze parses cmd and derives its effects. It never runs a mutating command.
@@ -87,10 +91,15 @@ type overlay struct {
 	// data exists nowhere else, so a later overwrite or removal of the destination
 	// destroys it, and the move can no longer be undone by moving back.
 	movedFrom map[string]string
+	// touched holds existing paths whose times an earlier part of the line changed
+	// and nothing else (touch, an rsync that transfers no content). Times are not captured or restored, so this changes
+	// no plan; it tells a later tool that compares times (rsync -u, its quick check)
+	// that it will not see the tree as it is now.
+	touched map[string]bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -106,6 +115,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.movedFrom {
 		n.movedFrom[k] = v
+	}
+	for k, v := range o.touched {
+		n.touched[k] = v
 	}
 	return n
 }
@@ -309,6 +321,53 @@ func (s *scope) clone() *scope {
 // state.assign, which also applies the attributes the line gave k.
 func (s *scope) set(k, v string) { s.vars[k] = v; delete(s.unset, k); delete(s.unknown, k) }
 
+// touchesVar reports whether the line has set, unset or made unknown variable k,
+// so its value differs from the environment the analysis runs with.
+func (s *scope) touchesVar(k string) bool {
+	_, set := s.vars[k]
+	_, unknown := s.unknown[k]
+	return set || unknown || s.unset[k]
+}
+
+// envDiffers reports whether a command run in s may see an environment other than
+// the analysis's own in any of names or any variable starting with one of prefixes:
+// the line set, unset or lost track of one, cleared or reset the environment (env
+// -i, sudo), or may have changed any variable unseen.
+func (s *scope) envDiffers(names []string, prefixes ...string) bool {
+	if s.envUnknown || s.everything {
+		return true
+	}
+	for _, k := range names {
+		if s.touchesVar(k) {
+			return true
+		}
+	}
+	has := func(k string) bool {
+		for _, p := range prefixes {
+			if strings.HasPrefix(k, p) {
+				return true
+			}
+		}
+		return false
+	}
+	for k := range s.vars {
+		if has(k) {
+			return true
+		}
+	}
+	for k := range s.unknown {
+		if has(k) {
+			return true
+		}
+	}
+	for k := range s.unset {
+		if has(k) {
+			return true
+		}
+	}
+	return false
+}
+
 // drop makes k unset, as `unset k` does. A variable whose value is not known is
 // forgotten instead (assign.go).
 func (s *scope) drop(k string) { delete(s.vars, k); delete(s.unknown, k); s.unset[k] = true }
@@ -319,13 +378,19 @@ type pipeCtx struct {
 }
 
 type state struct {
-	a      *Analyzer
-	ctx    context.Context
-	src    string
-	an     *Analysis
-	depth  int
-	substs map[*syntax.CmdSubst]*Analysis
-	virt   *overlay
+	// globOverChange is set while expanding words when a glob reads a directory
+	// whose names an earlier part of the line changed (see expand).
+	globOverChange bool
+	// globBeforeLine turns that check off for an expansion that only classifies a
+	// command whose words were already expanded at the right point.
+	globBeforeLine bool
+	a              *Analyzer
+	ctx            context.Context
+	src            string
+	an             *Analysis
+	depth          int
+	substs         map[*syntax.CmdSubst]*Analysis
+	virt           *overlay
 }
 
 func (st *state) child(depth int) *state {
@@ -860,7 +925,17 @@ func (st *state) cfg(sc *scope, hit *string) *expand.Config {
 			if !filepath.IsAbs(p) {
 				p = filepath.Join(sc.wd, p)
 			}
-			return os.ReadDir(p)
+			if st.globBeforeLine {
+				return os.ReadDir(p)
+			}
+			// An error here would read as "no match" and leave the pattern standing
+			// as a literal name, so expand is told instead: when the line changed
+			// the names in the directory, and when the directory exists only because
+			// the line made or moved it there.
+			if st.namesChangedIn(p) || st.madeByTheLine(p) {
+				st.globOverChange = true
+			}
+			return readDirLikeBash(p)
 		},
 		CmdSubst:  func(w io.Writer, cs *syntax.CmdSubst) error { return st.runSubst(w, cs, sc) },
 		ProcSubst: func(*syntax.ProcSubst) (string, error) { return "/dev/fd/63", nil },
@@ -869,9 +944,13 @@ func (st *state) cfg(sc *scope, hit *string) *expand.Config {
 
 func (st *state) expand(words []*syntax.Word, sc *scope) ([]string, error) {
 	hit := ""
+	st.globOverChange = false
 	f, err := expand.Fields(st.cfg(sc, &hit), words...)
 	if hit != "" {
 		return nil, unknownVarError(hit)
+	}
+	if st.globOverChange {
+		return nil, errGlobOverChange
 	}
 	return f, err
 }
@@ -881,6 +960,59 @@ func (st *state) expand(words []*syntax.Word, sc *scope) ([]string, error) {
 // read the network are not listed here: a list of names misses every client it does
 // not name (defect 13), so DefaultRunner refuses any resolver that opens a socket.
 var nondeterministic = regexp.MustCompile(`/dev/u?random|\$RANDOM|\$\$|\bshuf\b|\bmktemp\b|\buuidgen\b|\bdate\b|\bopenssl\s+rand\b|\$SRANDOM|\bpgrep\b|\bps\b|\bpidof\b`)
+
+// listsChangedNames reports whether text, shell run to resolve a substitution or the
+// input of a pipeline, may list a directory after an earlier part of the line
+// created, moved or removed a name. The text runs against the disk as it is before
+// the line, so a listing in it (a glob, ls, find) would miss or invent names. Which
+// directory it lists cannot be read reliably ($D, a cd), so any unquoted glob,
+// parameter expansion or command substitution, and any command outside a few
+// that never list a directory, counts.
+func (st *state) listsChangedNames(text string) bool {
+	if len(st.virt.created) == 0 && len(st.virt.removed) == 0 {
+		return false
+	}
+	f, err := syntax.NewParser().Parse(strings.NewReader(text), "")
+	if err != nil {
+		return true
+	}
+	lists := false
+	syntax.Walk(f, func(n syntax.Node) bool {
+		switch n := n.(type) {
+		case *syntax.CallExpr:
+			if len(n.Args) > 0 && !listsNoDirectory[n.Args[0].Lit()] {
+				lists = true
+			}
+		case *syntax.Word:
+			for _, p := range n.Parts {
+				switch p := p.(type) {
+				case *syntax.Lit:
+					if strings.ContainsAny(p.Value, "*?[") {
+						lists = true
+					}
+				case *syntax.ExtGlob:
+					lists = true
+				case *syntax.ParamExp, *syntax.CmdSubst, *syntax.ProcSubst:
+					// An unquoted expansion or substitution is globbed after it
+					// is expanded, and what it holds ($p='dir_a/*', $(cat gf)) is
+					// not read here.
+					lists = true
+				}
+			}
+		}
+		return !lists
+	})
+	return lists
+}
+
+// listsNoDirectory holds commands that read only their arguments and the files
+// named in them, never a directory's names. A file the line writes is caught by
+// readsWhatTheLineWrites.
+var listsNoDirectory = map[string]bool{
+	"basename": true, "dirname": true, "echo": true, "printf": true, "expr": true,
+	"seq": true, "tr": true, "cut": true, "head": true, "tail": true, "sort": true,
+	"uniq": true, "wc": true, "cat": true,
+}
 
 // readsWhatTheLineWrites reports whether text mentions a file an earlier part of the
 // same line writes or creates: what it would read now is not what it will read then.
@@ -927,7 +1059,7 @@ func (st *state) runSubst(w io.Writer, cs *syntax.CmdSubst, sc *scope) error {
 	if hasPrivilege(body.String()) {
 		return errNotResolved
 	}
-	if nondeterministic.MatchString(body.String()) || st.readsWhatTheLineWrites(body.String()) {
+	if nondeterministic.MatchString(body.String()) || st.readsWhatTheLineWrites(body.String()) || st.listsChangedNames(body.String()) {
 		return errNotResolved
 	}
 	out, err := st.a.Run(st.ctx, sc.wd, []string{"bash", "-c", varPrefix(sc) + body.String()})
@@ -1020,6 +1152,9 @@ func (st *state) add(c *call, e Effect) {
 			// content to lose and nothing to capture.
 			if e.Kind == Remove {
 				st.unmake(e.Path)
+				// Recorded, so that if this part may not have run (false && rm new;
+				// ...), the path is known to be possibly still there.
+				st.virt.removed[e.Path] = true
 			}
 			return
 		}
@@ -1090,38 +1225,133 @@ func (st *state) demoteMove(src, dst string) {
 }
 
 // lineChangesUnder reports whether an earlier part of the line created, moved into,
-// removed, or wrote anything at or under one of roots, so that listing the tree now
-// would not show what a later command will find there.
+// removed, wrote, or changed the metadata of anything at or under one of roots, so
+// that listing the tree now would not show what a later command will find there.
 func (st *state) lineChangesUnder(roots []string) bool {
+	_, changed := st.changesUnder(roots)
+	return changed
+}
+
+// changesUnder reports what earlier parts of the line did at or under roots. added
+// is a path that may exist by then and not now: a creation, a move in, or a removal
+// that may not have happened (the removal erased the record of what it removed, which
+// may have been a creation). changed is added, or any removal, write or metadata
+// change: what a tool that compares contents or times (rsync) would see differently.
+// Paths are compared with symlinks above them resolved, so a tree reached through a
+// link is the same tree; a root of "/" covers everything.
+func (st *state) changesUnder(roots []string) (added, changed bool) {
+	real := make([]string, len(roots))
+	for i, r := range roots {
+		real[i] = resolvedPath(r)
+	}
 	under := func(p string) bool {
-		for _, r := range roots {
-			if p == r || strings.HasPrefix(p, r+"/") {
+		p = resolvedPath(p)
+		for _, r := range real {
+			if p == r || r == "/" || strings.HasPrefix(p, r+"/") {
 				return true
 			}
 		}
 		return false
 	}
+	// A move that adds a path also records it as created, so created covers moves.
 	for p := range st.virt.created {
 		if under(p) {
-			return true
+			return true, true
 		}
 	}
-	for p := range st.virt.removed {
+	for p, certain := range st.virt.removed {
 		if under(p) {
-			return true
-		}
-	}
-	for p := range st.virt.movedFrom {
-		if under(p) {
-			return true
+			if !certain {
+				return true, true
+			}
+			changed = true
 		}
 	}
 	for _, e := range st.an.Effects {
-		if e.Kind == Write && under(e.Path) {
+		if (e.Kind == Write || e.Kind == Meta) && under(e.Path) {
+			changed = true
+		}
+	}
+	for p := range st.virt.touched {
+		if under(p) {
+			changed = true
+		}
+	}
+	return false, changed
+}
+
+// timesChangedUnder reports whether an earlier part of the line changed the times
+// of anything at or under root (touch, an rsync that sets only times). A tool
+// comparing size and time compares against times that are not on disk now, and
+// may overwrite a file whose content nothing captured. A write captures the
+// content first, so whatever comes next, undo restores it; a change of mode is not
+// in the comparison.
+func (st *state) timesChangedUnder(root string) bool {
+	r := resolvedPath(root)
+	under := func(p string) bool {
+		p = resolvedPath(p)
+		return p == r || strings.HasPrefix(p, r+"/")
+	}
+	for p := range st.virt.touched {
+		if under(p) {
 			return true
 		}
 	}
 	return false
+}
+
+// readDirLikeBash lists dir for a glob. The library lists every directory on the
+// glob's path, a literal one only to see that it is a directory, and drops the path
+// when that listing fails. Bash lists only a directory a pattern is matched in. So
+// a directory that exists but cannot be listed (mode 0711, as /tmp/user is) reads
+// as empty: a literal step through it goes on, and a pattern in it matches nothing,
+// as in bash.
+func readDirLikeBash(dir string) ([]fs.DirEntry, error) {
+	ents, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if fi, serr := os.Stat(dir); serr == nil && fi.IsDir() {
+			return nil, nil
+		}
+	}
+	return ents, err
+}
+
+// madeByTheLine reports whether dir is one an earlier part of the line created or
+// moved into place: the disk has nothing there yet. Its ancestors need no check,
+// because the shell library lists every literal directory on a glob's path.
+func (st *state) madeByTheLine(dir string) bool {
+	_, ok := st.virt.created[filepath.Clean(dir)]
+	return ok
+}
+
+// namesChangedIn reports whether an earlier part of the line created or moved in
+// an entry directly in dir, which a glob there would miss. A removal only makes
+// the glob match a name the command will not find, which lists more than happens
+// and loses nothing. Paths are compared with symlinks resolved.
+func (st *state) namesChangedIn(dir string) bool {
+	d := resolvedPath(filepath.Clean(dir))
+	in := func(p string) bool { return resolvedPath(filepath.Dir(p)) == d }
+	for p := range st.virt.created {
+		if in(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// resolvedPath is p with every symlink in its longest existing prefix resolved, and
+// the rest, which does not exist yet, kept as written.
+func resolvedPath(p string) string {
+	rest := ""
+	for q := p; ; q = filepath.Dir(q) {
+		if r, err := filepath.EvalSymlinks(q); err == nil {
+			return filepath.Join(r, rest)
+		}
+		if q == "/" || q == "." {
+			return p
+		}
+		rest = filepath.Join(filepath.Base(q), rest)
+	}
 }
 
 func (st *state) unmake(p string) {

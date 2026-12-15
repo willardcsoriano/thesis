@@ -21,7 +21,8 @@ const (
 	Command Kind = iota
 	// Result: what the last Command did; Stdout, Stderr, ExitCode, TimedOut, NotRun.
 	Result
-	// Answer: the plain-language reply to the task; Text.
+	// Answer: the plain-language reply to the task; Text. Source is SourceChat
+	// when the chat character gave it, which no command stands behind.
 	Answer
 	// Notice: something the person should read now; Text.
 	Notice
@@ -62,7 +63,15 @@ type Event struct {
 
 	Tokens  int
 	Latency time.Duration
+
+	// Source says where an Answer came from: empty for a reply grounded in
+	// what ran, SourceChat for the chat character's (D31, revised).
+	Source string
 }
+
+// SourceChat marks an Answer the chat character gave. Its wire value in
+// `synapse run --json` is part of the CLI's contract.
+const SourceChat = "chat"
 
 // Emitter is implemented by a writer whose owner wants events.
 type Emitter interface {

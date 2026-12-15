@@ -27,6 +27,7 @@ type jsonRecord struct {
 	Tokens    int    `json:"tokens,omitempty"`
 	LatencyMS int64  `json:"latency_ms,omitempty"`
 	Outcome   string `json:"outcome,omitempty"`
+	Source    string `json:"source,omitempty"`
 }
 
 // jsonEmitter writes loop events as JSON Lines. It is safe for concurrent use:
@@ -72,6 +73,7 @@ func (j *jsonEmitter) Emit(e loopevent.Event) {
 		NotRun:    e.NotRun,
 		Tokens:    e.Tokens,
 		LatencyMS: e.Latency.Milliseconds(),
+		Source:    e.Source,
 	}
 	if e.Kind == loopevent.Result {
 		code := e.ExitCode
