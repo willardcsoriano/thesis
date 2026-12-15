@@ -854,6 +854,9 @@ func (st *state) declare(variant, src string, items []declItem, sc *scope) {
 	}
 	var targets []target
 	opts := true
+	// unexport is set by export -n and declare/typeset +x: the shell keeps the
+	// value, but the commands it runs no longer see it.
+	unexport := false
 	for _, it := range items {
 		if it.as != nil && it.as.Name != nil {
 			as := it.as
@@ -884,6 +887,9 @@ func (st *state) declare(variant, src string, items []declItem, sc *scope) {
 				if a[0] == '-' || r == 'i' || r == 'l' || r == 'u' || r == 'c' {
 					flags[r] = true
 				}
+				if a[0] == '+' && r == 'x' {
+					unexport = true
+				}
 			}
 			continue
 		}
@@ -909,6 +915,9 @@ func (st *state) declare(variant, src string, items []declItem, sc *scope) {
 	}
 	if flags['f'] || flags['F'] {
 		return // the names are functions
+	}
+	if variant == "export" && flags['n'] {
+		unexport = true
 	}
 	if flags['n'] && variant != "export" {
 		for _, t := range targets {
@@ -954,6 +963,12 @@ func (st *state) declare(variant, src string, items []declItem, sc *scope) {
 			if _, in := sc.vars[t.name]; !in && !sc.unset[t.name] {
 				sc.forget(t.name)
 			}
+		}
+		if unexport {
+			// The analysis does not model the export attribute, so what a later
+			// command sees of the name is unknown and asks (review of 820cfd1,
+			// hold 2).
+			sc.forget(t.name)
 		}
 	}
 }

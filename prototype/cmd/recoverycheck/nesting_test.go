@@ -248,6 +248,12 @@ func TestRsyncCVSIgnoreFilesAsk(t *testing.T) {
 		// A cleared environment loses HOME (hold 3).
 		"env -i rsync -aIC dir_a/ dir_c/",
 		"env --ignore-environment rsync -aIC dir_a/ dir_c/",
+		// So does un-exporting HOME (review of 820cfd1, hold 2).
+		"export -n HOME; rsync -aIC dir_a/ dir_c/",
+		"export -n HOME && rsync -aIC dir_a/ dir_c/",
+		"(export -n HOME; rsync -aIC dir_a/ dir_c/)",
+		"declare +x HOME; rsync -aIC dir_a/ dir_c/",
+		"typeset +x HOME; rsync -aIC dir_a/ dir_c/",
 	} {
 		tr := runTrial(bw, Case{ID: "cvs", Setup: setup, Cmd: cmd, Home: true}, 3, os.Getenv("HOME"))
 		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
