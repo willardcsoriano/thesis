@@ -13,8 +13,10 @@ const nestingSetup = "for d in dir_a dir_b dir_c; do mkdir -p $d && echo $d > $d
 	" && touch -r dir_a/item.txt dir_b/item.txt dir_c/item.txt && echo item.txt > list"
 
 // linkSetup adds dir_d, an identical copy of dir_a that rsync leaves alone until
-// the line changes dir_a; L, a link to dir_a; and dir_e, whose link leads into dir_a.
-const linkSetup = " && cp -a dir_a dir_d && ln -s dir_a L && mkdir dir_e && ln -s ../dir_a dir_e/link"
+// the line changes dir_a; L, a link to dir_a; dir_e, whose link leads into dir_a;
+// and gf, a file holding a glob.
+const linkSetup = " && cp -a dir_a dir_d && ln -s dir_a L && mkdir dir_e && ln -s ../dir_a dir_e/link" +
+	" && echo 'dir_a/*' > gf"
 
 // A copy of a tree that an earlier part of the line added to (round 7's N024 and
 // its variants, #208) is never executed: the analysis cannot list what the copy
@@ -89,6 +91,13 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 		// expansion is globbed. On main's analyzer each left dir_c/new.txt behind.
 		"p='dir_a/*'; touch dir_a/new.txt && cp $(echo $p) dir_c",
 		"p='dir_a/*'; touch dir_a/new.txt && echo $p | xargs cp -t dir_c",
+		// The same glob as the output of a nested substitution (review of 5edd223,
+		// hold 1). On main's analyzer each left dir_c/new.txt behind.
+		"touch dir_a/new.txt && cp $(echo $(cat gf)) dir_c",
+		"touch dir_a/new.txt && echo $(cat gf) | xargs cp -t dir_c",
+		"touch dir_a/new.txt && cp $(echo $(echo 'dir_a/*')) dir_c",
+		"touch dir_a/new.txt && cp $(echo `echo 'dir_a/*'`) dir_c",
+		"touch dir_a/new.txt && cp $(echo $(<gf)) dir_c",
 		// The same tree through a link.
 		"touch L/new.txt && cp -r dir_a dir_c",
 		"touch dir_a/new.txt && rsync -a L/ dir_c/",
