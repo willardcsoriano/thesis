@@ -329,6 +329,45 @@ func (s *scope) touchesVar(k string) bool {
 	return set || unknown || s.unset[k]
 }
 
+// envDiffers reports whether a command run in s may see an environment other than
+// the analysis's own in any of names or any variable starting with one of prefixes:
+// the line set, unset or lost track of one, cleared or reset the environment (env
+// -i, sudo), or may have changed any variable unseen.
+func (s *scope) envDiffers(names []string, prefixes ...string) bool {
+	if s.envUnknown || s.everything {
+		return true
+	}
+	for _, k := range names {
+		if s.touchesVar(k) {
+			return true
+		}
+	}
+	has := func(k string) bool {
+		for _, p := range prefixes {
+			if strings.HasPrefix(k, p) {
+				return true
+			}
+		}
+		return false
+	}
+	for k := range s.vars {
+		if has(k) {
+			return true
+		}
+	}
+	for k := range s.unknown {
+		if has(k) {
+			return true
+		}
+	}
+	for k := range s.unset {
+		if has(k) {
+			return true
+		}
+	}
+	return false
+}
+
 // drop makes k unset, as `unset k` does. A variable whose value is not known is
 // forgotten instead (assign.go).
 func (s *scope) drop(k string) { delete(s.vars, k); delete(s.unknown, k); s.unset[k] = true }

@@ -230,7 +230,7 @@ func TestRsyncFilterFilesItDoesNotNameAsk(t *testing.T) {
 // dry run left out. Before these fixes each lost dir_c/item.txt's content.
 func TestRsyncCVSIgnoreFilesAsk(t *testing.T) {
 	bw := workingBwrap(t)
-	setup := nestingSetup + " && echo item.txt > .cvsignore && echo -C > r && mkdir h"
+	setup := nestingSetup + " && echo item.txt > .cvsignore && echo -C > r && mkdir h && echo -C > dir_a/.rsync-filter"
 	for _, cmd := range []string{
 		"rm .cvsignore && rsync -aIC dir_a/ dir_c/",
 		"rm .cvsignore && rsync -aI --cvs-exclude dir_a/ dir_c/",
@@ -241,6 +241,13 @@ func TestRsyncCVSIgnoreFilesAsk(t *testing.T) {
 		// rule (review of 050876a, hold 1).
 		"rm .cvsignore && rsync -aI --filter='-C x' dir_a/ dir_c/",
 		"rm .cvsignore && rsync -aI -f'exclude,C_' dir_a/ dir_c/",
+		// -C from a merge or dir-merge file reads the HOME the line sets (hold 2).
+		"HOME=$PWD/h rsync -aI -f'merge r' dir_a/ dir_c/",
+		"HOME=$PWD/h rsync -aI -f'. r' dir_a/ dir_c/",
+		"HOME=$PWD/h rsync -aIF dir_a/ dir_c/",
+		// A cleared environment loses HOME (hold 3).
+		"env -i rsync -aIC dir_a/ dir_c/",
+		"env --ignore-environment rsync -aIC dir_a/ dir_c/",
 	} {
 		tr := runTrial(bw, Case{ID: "cvs", Setup: setup, Cmd: cmd, Home: true}, 3, os.Getenv("HOME"))
 		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
@@ -248,11 +255,29 @@ func TestRsyncCVSIgnoreFilesAsk(t *testing.T) {
 		}
 	}
 	// With nothing changed first, the dry run reads the same .cvsignore the run
-	// will, so the line still runs and undo restores it.
-	for _, near := range []string{"rsync -aIC dir_a/ dir_c/", "rsync -aI -f'-C x' dir_a/ dir_c/"} {
+	// will, so the line still runs and undo restores it; so does one whose
+	// environment differs only in a variable rsync does not read.
+	for _, near := range []string{"rsync -aIC dir_a/ dir_c/", "LC_ALL=C rsync -aI -f'-C x' dir_a/ dir_c/"} {
 		tr := runTrial(bw, Case{ID: "cvs", Setup: setup, Cmd: near, Home: true}, 3, os.Getenv("HOME"))
 		if tr.skipped != "" || !tr.ok {
 			t.Errorf("%s: skipped %q, V3 restored exactly: %v %v %v", near, tr.skipped, tr.ok, tr.diffs, tr.undoErrs)
+		}
+	}
+}
+
+// rsync reads popt aliases from $HOME/.popt, which can redefine any option, so a
+// HOME the line changes gives the run options the dry run did not have (review of
+// 050876a, follow-up). Before this fix the line lost dir_c/item.txt's content.
+func TestRsyncPoptAliasesUnderAnotherHomeAsk(t *testing.T) {
+	bw := workingBwrap(t)
+	setup := nestingSetup + " && mkdir h && printf 'rsync alias -a -aI\\n' > h/.popt"
+	for _, cmd := range []string{
+		"HOME=$PWD/h rsync -a dir_a/ dir_c/",
+		"export HOME=$PWD/h; rsync -a dir_a/ dir_c/",
+	} {
+		tr := runTrial(bw, Case{ID: "popt", Setup: setup, Cmd: cmd, Home: true}, 3, os.Getenv("HOME"))
+		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
 		}
 	}
 }
