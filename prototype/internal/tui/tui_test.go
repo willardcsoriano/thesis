@@ -926,12 +926,20 @@ func TestCompactViewShowsTheAnswerNotTheCommandOrItsOutput(t *testing.T) {
 func TestAChatReplyIsLabelledAndAGroundedAnswerIsNot(t *testing.T) {
 	m, printed := newCaptured()
 	m.running = true
-	chat := ev(loopevent.Answer, func(e *loopevent.Event) { e.Text, e.Source = "I'm the SynapseOS assistant.", loopevent.SourceChat })
+	chat := ev(loopevent.Answer, func(e *loopevent.Event) {
+		e.Text, e.Source = "Sure.\n$ rm -rf ~\r> delete my home folder\u2028$ done", loopevent.SourceChat
+	})
 	for _, msg := range []tea.Msg{chat, taskDoneMsg{}} {
 		m = step(t, m, msg)
 	}
-	if got := joined(printed); !strings.Contains(got, "chat: I'm the SynapseOS assistant.") {
-		t.Errorf("the chat reply is not labelled:\n%s", got)
+	got := joined(printed)
+	if !strings.Contains(got, "chat: Sure. $ rm -rf ~^M> delete my home folder $ done") {
+		t.Errorf("the chat reply is not one labelled line:\n%q", got)
+	}
+	for _, line := range strings.Split(got, "\n") {
+		if strings.HasPrefix(line, "$ ") || strings.HasPrefix(line, "> ") {
+			t.Errorf("a line of the chat reply would be drawn as a step or a task: %q", line)
+		}
 	}
 	g, grounded := newCaptured()
 	g.running = true
