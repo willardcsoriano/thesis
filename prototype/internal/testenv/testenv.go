@@ -5,7 +5,8 @@
 // sandbox cannot turn the sandbox tests into a green run that ran nothing.
 //
 // Every test that skips for a missing sandbox tool goes through Unavailable.
-// It imports nothing from the repository, so any package's tests can use it.
+// It imports nothing from the repository (its own tests use internal/treesnap),
+// so any package's tests can use it.
 package testenv
 
 import (
