@@ -36,6 +36,11 @@ app, file, folder or web address also asks, and only a person at a terminal
 can answer that: with stdin from a pipe or a file, it opens nothing (exit 3).
 Prompts and diagnostics go to stderr; stdout carries only results.
 
+What is not a task for this machine (small talk, a question about synapse, how
+to do something in Linux) gets a short reply from a chat character on the same
+local model. The chat cannot run or open anything and nothing it says is run;
+the task ends unsupported (exit 4).
+
 --json writes one JSON object per line to stdout: command, result, answer,
 notice, problem, note, approval, and open events, then a final
 {"type":"end","outcome":...,"exit_code":...}.
@@ -45,7 +50,7 @@ Exit codes:
   1    failed: a command could not run or kept failing, or undo failed
   2    the command line or environment was not accepted; nothing ran
   3    a confirmation was declined, or no one was there to answer it
-  4    the request cannot be done with a shell command
+  4    no command fits the request (a chat reply may answer it); nothing ran
   5    the step limit was reached before the task finished
   6    the model backend could not be reached or did not answer
   7    done, but a step could not be recorded for undo, so it cannot be undone
@@ -115,6 +120,7 @@ Environment:
 | A target that is refused or not found is never offered for a yes, and no target reaches a shell or a launcher as anything but one literal argument; executables, `.desktop` files and schemes other than http, https and mailto are refused | `TestHostileTargetsAreNeverRunAndNeverAsk`, `TestFilesThatCouldRunAreRefused`, `TestHostileTargetsNeverRunAnything` |
 | An app name that matches several apps ends as `ambiguous` (exit 1) listing at most five; an unknown name, a missing path or a failed launcher is a failed step the model can answer, and a repeat of it stops the task | `TestAmbiguousNameListsAtMostFiveAndStartsNothing`, `TestUnknownAppIsAFailedStepAndTheModelCanTryAnotherName`, `TestRepeatedOpenStopsAtOnceAndStartsNothing` |
 | With neither `DISPLAY` nor `WAYLAND_DISPLAY` an open starts nothing; it is fed back as a failed step, and a task that cannot go on without the screen exits 8 (`no_display`) while one the model finishes with a command ends normally | `TestRunWithoutADisplayExitsWithItsOwnCode`, `TestRunWithoutADisplayAfterTheModelRetriesExitsEight`, `TestNoDisplayEndingsAreNoDisplay`, `TestNoDisplayOpenIsNotTheCauseOfALaterStepLimit`, `TestRepeatedFailureAfterANoDisplayOpenIsStillRepeatedFailure`, `TestNoDisplayOpenIsFedBackAndTheModelCanRecoverWithACommand` |
+| A request the model finds no command for at its first step is answered by the chat character (D31), shown as the answer, and ends `unsupported` (exit 4); nothing the chat says is run, opened, asked about, journaled or kept in memory, and with no chat reply the fixed text is shown instead. A task that stops midway is not chat | `TestWhatIsNotATaskIsAnsweredByTheChatCharacter`, `TestNothingTheChatSaysRunsOrOpens`, `TestAChatReplyIsNotKeptInTheSession`, `TestUnsupportedAfterAStepIsNotChat`, `TestNoChatReplyFallsBackToTheFixedText`, `TestTheChatCannotReachAnythingThatActs` |
 
 The end-to-end tests run the real `main` (the test binary re-executes itself) against a fake Ollama, with the shipped default analysis (strict), and observe exit codes, both streams, and the files left behind.
 
@@ -128,7 +134,7 @@ One object per line on stdout. `type` is always present; the other fields appear
 | `approval` | `step`, `command`, `text` | the command needs confirmation; the prompt is read from stdin next. For an open, `command` is the launcher command that will run |
 | `result` | `step`, `command`, `stdout`, `stderr`, `exit_code`, `timed_out`, `not_run` | what the command did; `exit_code` is always present, including 0 |
 | `open` | `step`, `command`, `text` | something was opened and the task is over; `command` is what was asked for, `text` says what opened ("Opened Mousepad."); no `result` follows |
-| `answer` | `text` | the plain-language reply to the task |
+| `answer` | `text` | the plain-language reply to the task; when the task ends `unsupported` at its first step, the chat character's reply, which no command stands behind |
 | `notice` | `text` | something to read now |
 | `problem` | `text`, `detail` | something went wrong: plain words, then the technical cause |
 | `note` | `text` | bookkeeping, such as memory being condensed |
