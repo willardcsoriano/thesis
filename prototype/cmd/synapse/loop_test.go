@@ -30,6 +30,9 @@ import (
 // Distinctive so a test can assert the reply reached the user.
 const testAnswerText = "here is what happened, in plain language."
 
+// testChatText is what the scripted chat character says.
+const testChatText = "I am the SynapseOS assistant; ask me to do something on this computer."
+
 // testAnswerParts is testAnswerText as a streamed reply arrives: in pieces
 // that are not whole words, with the leading space a model's first token
 // often carries.
@@ -74,6 +77,12 @@ func scriptedOllamaServer(t *testing.T, responses []string) *httptest.Server {
 				return
 			}
 			json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: testAnswerText, EvalCount: 1})
+			return
+		}
+		// The chat character (D31, revised) is a third kind, served the same
+		// way: what it says is the test's to check, not a step.
+		if bytes.Contains(body, []byte("You are the SynapseOS desktop assistant")) {
+			json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: testChatText, EvalCount: 1})
 			return
 		}
 		i := int(atomic.AddInt32(&call, 1)) - 1
@@ -291,8 +300,27 @@ func TestRunLoopStepLimitReachedIsReportedNotSilent(t *testing.T) {
 	}
 }
 
+// chatDown wraps a scripted server so the chat character's calls fail, as
+// they do when the model is unreachable or replies with nothing: what is left
+// is the fixed text the loop shows instead.
+func chatDown(t *testing.T, inner *httptest.Server) *httptest.Server {
+	t.Helper()
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if bytes.Contains(body, []byte("You are the SynapseOS desktop assistant")) {
+			http.Error(w, "model unavailable", http.StatusInternalServerError)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		inner.Config.Handler.ServeHTTP(w, r)
+	}))
+}
+
+// With no chat reply to give, an unsupported request gets the fixed text.
 func TestRunLoopUnsupportedRequest(t *testing.T) {
-	server := scriptedOllamaServer(t, []string{"UNSUPPORTED"})
+	scripted := scriptedOllamaServer(t, []string{"UNSUPPORTED"})
+	defer scripted.Close()
+	server := chatDown(t, scripted)
 	defer server.Close()
 
 	client := ollama.New(server.URL)
@@ -1685,8 +1713,9 @@ func TestRunLoopHandlesAStructuredUnsupportedReply(t *testing.T) {
 	if code != exitUnsupported {
 		t.Errorf("exit code = %d, want exitUnsupported (D48)", code)
 	}
-	if !strings.Contains(out.String(), "couldn't work out a command") {
-		t.Errorf("stdout missing the unsupported message, got:\n%s", out.String())
+	// Unsupported at the first step reaches the chat character (D31, revised).
+	if !strings.Contains(out.String(), testChatText) {
+		t.Errorf("stdout missing the chat reply, got:\n%s", out.String())
 	}
 }
 

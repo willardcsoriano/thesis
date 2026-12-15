@@ -14,6 +14,7 @@ import (
 
 	"mvdan.cc/sh/v3/syntax"
 
+	"synapseos/internal/chat"
 	"synapseos/internal/classifier"
 	"synapseos/internal/effects"
 	"synapseos/internal/executor"
@@ -22,6 +23,7 @@ import (
 	"synapseos/internal/ollama"
 	"synapseos/internal/session"
 	"synapseos/internal/telemetry"
+	"synapseos/internal/termsafe"
 	"synapseos/internal/undo"
 )
 
@@ -374,6 +376,57 @@ func (c loopConfig) printAnswer(out io.Writer, answer string) {
 	fmt.Fprintln(out, displaySafe(answer))
 }
 
+// printChat writes the chat character's reply, marked as chat's so it is never
+// read as an answer that something ran to produce: with events, an Answer
+// whose Source is chat; in text, one line labelled "chat:", so a reply cannot
+// print lines that pass for steps.
+func (c loopConfig) printChat(out io.Writer, reply string) {
+	if c.events != nil {
+		c.events(loopevent.Event{Kind: loopevent.Answer, Text: reply, Source: loopevent.SourceChat})
+		return
+	}
+	fmt.Fprintln(out, "chat: "+termsafe.Line(reply))
+}
+
+// chatReplyTokens caps the chat's reply. The character speaks in one to three
+// short sentences, so a reply that runs past this is rambling, and is taken as
+// no reply rather than waited on until answerTimeout.
+const chatReplyTokens = 160
+
+// errChatCutOff marks a chat reply the token cap ended.
+var errChatCutOff = errors.New("the chat reply ran past its token cap")
+
+// chatReply asks the chat character (internal/chat) to answer what was said.
+// It reports false, and the caller shows its fixed text, when replies are
+// switched off or the model gives none. The record it is given leaves out
+// what commands printed (session.RenderCommands), so text a file or a program
+// wrote never steers what the character says.
+func (c loopConfig) chatReply(ctx context.Context, client *ollama.Client, model, said string) (string, bool) {
+	if c.answerDisabled {
+		return "", false
+	}
+	var recent string
+	if c.session != nil {
+		recent = c.session.RenderCommands()
+	}
+	ask := func(ctx context.Context, system, prompt string) (string, error) {
+		reqCtx, cancel := context.WithTimeout(ctx, answerTimeout)
+		defer cancel()
+		opts := generationOptions()
+		opts["num_predict"] = chatReplyTokens
+		resp, err := client.Generate(reqCtx, model, system, prompt, opts)
+		if err != nil {
+			return "", err
+		}
+		if resp.DoneReason == "length" {
+			return "", errChatCutOff
+		}
+		return resp.Response, nil
+	}
+	reply, err := chat.Reply(ctx, ask, said, recent)
+	return reply, err == nil
+}
+
 // withSessionContext gives the loop memory of earlier tasks in the same
 // session, and records this task into that memory when it finishes (M6,
 // D10). Used by REPL and TUI mode; one-shot CLI mode deliberately omits
@@ -646,6 +699,29 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			return exitCodeFor(taskOutcome)
 		}
 		if cmd == "" || cmd == "UNSUPPORTED" {
+			// Nothing to run for it at the first step: it is said to synapse,
+			// not asked of the machine, so the chat character answers it
+			// (D31, revised). The reply is shown and nothing more: it is never
+			// run, read for a command, or kept in the session's memory, so
+			// nothing said in chat reaches a later step except as the person
+			// asks for it again as a task. The fixed text below stays for a
+			// task that stops midway and for when the chat has no reply.
+			if len(history) == 0 {
+				reply, ok := cfg.chatReply(ctx, client, model, task)
+				if ctx.Err() != nil {
+					// Ctrl+C or a cancelled session while the chat was
+					// answering: a cancel, not the model's verdict (atk4-04).
+					taskOutcome = outcomeInterrupted
+					cfg.problem(errOut, "Stopped because you interrupted.", ctx.Err().Error(), "stopped: interrupted\n")
+					return exitCodeFor(taskOutcome)
+				}
+				if ok {
+					cfg.printChat(out, reply)
+					cfg.telemetry.TaskAnswered(cfg.taskID, reply)
+					taskOutcome = outcomeUnsupported
+					return exitCodeFor(taskOutcome)
+				}
+			}
 			// Phrased for the person, not the system. This is the response a
 			// participant meets whenever they ask for something outside the
 			// shell — including the boundary tasks the study administers

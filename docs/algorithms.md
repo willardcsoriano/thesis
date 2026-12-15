@@ -91,6 +91,7 @@ Kept current because it is half the argument: a short contribution list is only 
 | Undo for version-controlled state | git's object store | A captured commit SHA is cheaper and more reliable than any file-level copy (D25) |
 | Capture mechanisms | hardlinks, git, XDG trash, file copies | Each is an adopted primitive. Entry 1's recovery plan chooses *among* them; it does not implement any of them |
 | Sandboxing of resolvers | bubblewrap, where available | A read-only mount of the whole filesystem as defence in depth behind the read-only proof; not written here, and not required for correctness |
+| Open chat (D31, revised) | the same local model, given a written character as its system prompt | A persona over an adopted model is configuration, not an algorithm: what is built is routing and the guarantee that the reply cannot act, recorded in D31, and the prompt set it is judged on |
 
 ## The formal model — an effect semantics for generated shell commands
 
