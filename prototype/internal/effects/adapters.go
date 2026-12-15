@@ -734,24 +734,28 @@ func mergeRule(rule string) (file string, merge, dir bool) {
 	return "", false, false
 }
 
-// cvsRule reports whether a filter rule is a CVS-ignore rule: an exclude or hide
-// rule with the C modifier and no pattern ("-C", "exclude,C", "hide,C"), which
-// reads $HOME/.cvsignore (rsync 3.5.0). ":C" is a dir-merge rule.
+// cvsRule reports whether a filter rule carries the C modifier, as a CVS-ignore
+// rule does ("-C", "exclude,C", "hide,C"), which reads $HOME/.cvsignore. rsync
+// 3.5.0 reads the rule that way whatever follows the modifiers ("-C x", "-C_",
+// "exclude,C_x"), so only the rule's name and modifiers are looked at: the text
+// before the first space or underscore, with the modifiers after a comma or after
+// a one-character name. Any rule with C counts, which also takes in ":C", a
+// dir-merge rule, and "+C", which asks more than it needs to.
 func cvsRule(rule string) bool {
 	r := strings.TrimSpace(rule)
-	if strings.ContainsAny(r, " _") {
+	if i := strings.IndexAny(r, " _"); i >= 0 {
+		r = r[:i]
+	}
+	if r == "" {
 		return false
 	}
-	mods := ""
-	switch {
-	case strings.HasPrefix(r, "exclude,"):
-		mods = r[len("exclude,"):]
-	case strings.HasPrefix(r, "hide,"):
-		mods = r[len("hide,"):]
-	case r != "" && (r[0] == '-' || r[0] == 'H'):
-		mods = strings.TrimPrefix(r[1:], ",")
+	if i := strings.IndexByte(r, ','); i >= 0 {
+		return strings.Contains(r[i+1:], "C")
 	}
-	return strings.Contains(mods, "C")
+	if r[0] >= 'a' && r[0] <= 'z' {
+		return false // a long rule name with no modifiers
+	}
+	return strings.Contains(r[1:], "C")
 }
 
 // mergesAnother reports whether a merge file holds a merge, dir-merge or

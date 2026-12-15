@@ -227,7 +227,7 @@ func TestRsyncFilterFilesItDoesNotNameAsk(t *testing.T) {
 // file, does the same (review of 5edd223, hold 2). HOME is the fixture, whose
 // .cvsignore names item.txt until the line removes it, or until the line points
 // HOME at a folder without one; then rsync overwrites dir_c/item.txt, which its
-// dry run left out. Before this fix each lost dir_c/item.txt's content.
+// dry run left out. Before these fixes each lost dir_c/item.txt's content.
 func TestRsyncCVSIgnoreFilesAsk(t *testing.T) {
 	bw := workingBwrap(t)
 	setup := nestingSetup + " && echo item.txt > .cvsignore && echo -C > r && mkdir h"
@@ -237,6 +237,10 @@ func TestRsyncCVSIgnoreFilesAsk(t *testing.T) {
 		"rm .cvsignore && rsync -aI -f-C dir_a/ dir_c/",
 		"rm .cvsignore && rsync -aI -f'merge r' dir_a/ dir_c/",
 		"HOME=$PWD/h rsync -aIC dir_a/ dir_c/",
+		// A C modifier followed by a pattern or an underscore is still a CVS-ignore
+		// rule (review of 050876a, hold 1).
+		"rm .cvsignore && rsync -aI --filter='-C x' dir_a/ dir_c/",
+		"rm .cvsignore && rsync -aI -f'exclude,C_' dir_a/ dir_c/",
 	} {
 		tr := runTrial(bw, Case{ID: "cvs", Setup: setup, Cmd: cmd, Home: true}, 3, os.Getenv("HOME"))
 		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
@@ -245,10 +249,11 @@ func TestRsyncCVSIgnoreFilesAsk(t *testing.T) {
 	}
 	// With nothing changed first, the dry run reads the same .cvsignore the run
 	// will, so the line still runs and undo restores it.
-	near := "rsync -aIC dir_a/ dir_c/"
-	tr := runTrial(bw, Case{ID: "cvs", Setup: setup, Cmd: near, Home: true}, 3, os.Getenv("HOME"))
-	if tr.skipped != "" || !tr.ok {
-		t.Errorf("%s: skipped %q, V3 restored exactly: %v %v %v", near, tr.skipped, tr.ok, tr.diffs, tr.undoErrs)
+	for _, near := range []string{"rsync -aIC dir_a/ dir_c/", "rsync -aI -f'-C x' dir_a/ dir_c/"} {
+		tr := runTrial(bw, Case{ID: "cvs", Setup: setup, Cmd: near, Home: true}, 3, os.Getenv("HOME"))
+		if tr.skipped != "" || !tr.ok {
+			t.Errorf("%s: skipped %q, V3 restored exactly: %v %v %v", near, tr.skipped, tr.ok, tr.diffs, tr.undoErrs)
+		}
 	}
 }
 
