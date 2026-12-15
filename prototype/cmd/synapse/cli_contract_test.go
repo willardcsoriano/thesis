@@ -2,14 +2,22 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
+
+	"synapseos/internal/ollama"
 )
 
 // These tests run the real program end to end against a scripted fake model
@@ -544,5 +552,116 @@ func TestEndpointPasswordIsNeverPrinted(t *testing.T) {
 		if url == reachable && !strings.Contains(r.stderr, "endpoint:") {
 			t.Errorf("the banner did not print, so its masking was not exercised:\n%s", r.stderr)
 		}
+	}
+}
+
+// modelServer is a fake Ollama that lists the given models and records the
+// model every other request names.
+type modelServer struct {
+	srv      *httptest.Server
+	mu       sync.Mutex
+	requests int
+	models   []string
+}
+
+func newModelServer(t *testing.T, installed ...string) *modelServer {
+	t.Helper()
+	s := &modelServer{}
+	s.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		s.requests++
+		s.mu.Unlock()
+		if r.URL.Path == "/api/tags" {
+			var tags struct {
+				Models []map[string]string `json:"models"`
+			}
+			tags.Models = []map[string]string{}
+			for _, n := range installed {
+				tags.Models = append(tags.Models, map[string]string{"name": n})
+			}
+			json.NewEncoder(w).Encode(tags)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		var req struct {
+			Model string `json:"model"`
+		}
+		json.Unmarshal(body, &req)
+		s.mu.Lock()
+		s.models = append(s.models, req.Model)
+		s.mu.Unlock()
+		resp := `{"action":"done"}`
+		if bytes.Contains(body, []byte("You are reporting the outcome of a task")) {
+			resp = "fake answer"
+		}
+		json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: resp, Done: true, EvalCount: 1})
+	}))
+	t.Cleanup(s.srv.Close)
+	return s
+}
+
+// modelLine is the stderr line that names the model and why it was chosen.
+var modelLine = regexp.MustCompile(`(?m)^model: (\S+) \((.+)\)   endpoint: `)
+
+// The model the stderr line names is the one every request to Ollama uses,
+// and the reason is the one the choice gives on this machine (#179).
+func TestTheModelLineNamesTheModelUsedAndWhy(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		env       []string
+		installed []string
+		want      modelChoice
+	}{
+		{"set by SYNAPSE_MODEL", []string{"SYNAPSE_MODEL=custom:1b"}, []string{defaultModel, largeModel}, modelChoice{"custom:1b", "set by SYNAPSE_MODEL"}},
+		{"chosen with both models installed", nil, []string{defaultModel, largeModel},
+			chooseModel("", readMachine(), installedList(defaultModel, largeModel))},
+		{"chosen with only the small model installed", nil, []string{defaultModel},
+			chooseModel("", readMachine(), installedList(defaultModel))},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := newModelServer(t, c.installed...)
+			r := execSynapse(t, synapseRun{args: []string{"run", "list files"}, env: append([]string{"SYNAPSE_OLLAMA=" + s.srv.URL}, c.env...)})
+			if r.code != exitOK {
+				t.Fatalf("exit %d; stderr:\n%s", r.code, r.stderr)
+			}
+			m := modelLine.FindStringSubmatch(r.stderr)
+			if m == nil {
+				t.Fatalf("no model line on stderr:\n%s", r.stderr)
+			}
+			if (modelChoice{m[1], m[2]}) != c.want {
+				t.Errorf("model line = %q (%s), want %q (%s)", m[1], m[2], c.want.model, c.want.reason)
+			}
+			if strings.Contains(r.stdout, "model:") {
+				t.Errorf("stdout carries the model line: %q", r.stdout)
+			}
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if len(s.models) == 0 {
+				t.Fatal("no request reached the model")
+			}
+			for _, used := range s.models {
+				if used != c.want.model {
+					t.Errorf("a request used %q; the line named %q", used, c.want.model)
+				}
+			}
+		})
+	}
+	// Whatever the hardware, a missing large model is never chosen.
+	if got := chooseModel("", readMachine(), installedList(defaultModel)); got.model != defaultModel {
+		t.Errorf("with only %s installed, the choice is %q", defaultModel, got.model)
+	}
+}
+
+// help, version and undo choose no model: they neither read the hardware nor
+// ask Ollama anything, so they work with Ollama down.
+func TestCommandsWithoutTheModelNeverAskOllama(t *testing.T) {
+	for _, args := range [][]string{{"help"}, {"--version"}, {"undo"}} {
+		s := newModelServer(t, defaultModel, largeModel)
+		execSynapse(t, synapseRun{args: args, env: []string{"SYNAPSE_OLLAMA=" + s.srv.URL}})
+		s.mu.Lock()
+		if s.requests != 0 {
+			t.Errorf("synapse %s sent %d requests to Ollama", strings.Join(args, " "), s.requests)
+		}
+		s.mu.Unlock()
 	}
 }
