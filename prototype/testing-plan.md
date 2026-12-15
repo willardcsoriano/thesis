@@ -73,7 +73,7 @@ This is the rigorous testing plan for SynapseOS's execution engine (`internal/cl
 
 `cmd/synapse/layer7_test.go`, `-tags live`. Added Session 32.
 
-Every other layer feeds the model a phrasing a developer wrote. This layer asks whether the system works for someone who cannot describe what they want in computer vocabulary — which is the population `vision.md` names as the target and the population the study's central claim is about.
+Every other layer feeds the model a phrasing a developer wrote. This layer asks whether the system works for someone who cannot describe what they want in computer vocabulary — which is the population `vision.md` names as the target and the population the study's secondary, descriptive platform characterization is about (D57); the study's primary outcome is the analysis's behaviour on the commands those participants cause.
 
 Each intent is phrased three ways: **plain** (everyday words, no computer vocabulary, names a goal not a mechanism), **interface** (GUI vocabulary — folder, file, application), and **technical** (shell vocabulary, tool names, flags). Scoring is on the fixture's real end state rather than on the command text, since many commands satisfy a request. Every (task, tier) pair gets a fresh fixture so one tier cannot influence the next.
 
