@@ -788,6 +788,18 @@ func TestPoptMayApplyTo(t *testing.T) {
 	}
 }
 
+// env -a takes the next word as the program's zeroth argument, so the program is
+// the word after it, in either spelling.
+func TestEnvArgv0TakesAValue(t *testing.T) {
+	wd := t.TempDir()
+	for _, cmd := range []string{"env -a x touch newfile", "env --argv0 x touch newfile", "env --argv x touch newfile"} {
+		a := analyze(t, wd, cmd, true)
+		if got := rel(wd, a); !reflect.DeepEqual(got, []string{"create newfile"}) {
+			t.Errorf("%s: %v %+v", cmd, got, a.Issues)
+		}
+	}
+}
+
 func TestLongPrefix(t *testing.T) {
 	names := []string{"ignore-environment", "ignore-signal", "unset", "null"}
 	for _, tc := range []struct {
