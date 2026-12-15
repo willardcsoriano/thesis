@@ -649,6 +649,13 @@ func TestRsyncListFiles(t *testing.T) {
 		{[]string{"-a", "-f", ":- .x", "a/", "b/"}, rsyncInputs{dirMerge: true}},
 		{[]string{"-aF", "a/", "b/"}, rsyncInputs{dirMerge: true}},
 		{[]string{"-avFF", "a/", "b/"}, rsyncInputs{dirMerge: true}},
+		{[]string{"-aIC", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "--cvs-exclude", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-f-C", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-fexclude,C", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-f", "hide,C", "a/", "b/"}, rsyncInputs{cvs: true}},
+		{[]string{"-a", "-f- C", "a/", "b/"}, rsyncInputs{}},     // excludes a file named C
+		{[]string{"-aTC", "a/", "b/"}, rsyncInputs{}},            // C is -T's value
 		{[]string{"-ae", "ssh -f x", "a/", "b/"}, rsyncInputs{}}, // -e takes the next argument
 		{[]string{"-aTf. r", "a/", "b/"}, rsyncInputs{}},         // -T takes the rest of the cluster
 		{[]string{"-aTF", "a/", "b/"}, rsyncInputs{}},            // F is -T's value
