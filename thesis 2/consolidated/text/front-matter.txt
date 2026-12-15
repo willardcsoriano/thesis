@@ -241,9 +241,9 @@ Table D.2: Defects found after the round-7 evaluation, from the work on the fail
 
 rsync pair and on copies
 
-Table G.1: Custom cross-platform task suite — core tasks                             192
+Table G.1: Custom cross-platform task suite — core tasks                             193
 
-Table G.2: Boundary tasks — outside shell expressibility                             194
+Table G.2: Boundary tasks — outside shell expressibility                             195
 
 ──────── p. ix ────────
                                      LIST OF FIGURES
