@@ -641,7 +641,7 @@ requires ethics approval before any participant is recruited, and the applicatio
 been compiled; its instruments are drafted in the appendices. The scale of the study, which
 
 ──────── p. 119 ────────
-                                                                                              119
+                                                                                             119
 
 
 as proposed is 40 participants and a 5-person pilot, is to be agreed with the adviser, since
@@ -678,21 +678,25 @@ files, folders, and web addresses from the chat is implemented. A command that s
 
 application that stays open would block the chat and be stopped by its time limit, so the
 application is started detached from the chat; every open first shows the exact command
-that will start it and waits for the person’s yes. It is tested automatically, including that the
+that will start it and waits for the person’s yes, and with no one at a terminal to answer,
 
-application outlives the chat, but not yet through a real login. SynapseOS is also to be
-packaged as a bootable Debian 13 image, built offline and carrying its models. The image
+nothing opens. The yes is consent to opening that target; it does not prove which program
+on the machine will handle it. Files that could run code, such as executables and desktop
 
-is not built: the dependencies it needs are being collected ahead of time, the tool that builds
+entries, are never opened by path. It is tested automatically, including that the application
+outlives the chat, but not yet through a real login. SynapseOS is also to be packaged as a
 
 ──────── p. 120 ────────
                                                                                             120
 
 
-it is not yet chosen, and it waits on the login check and on the choice of models. The
+bootable Debian 13 image, built offline and carrying its models. The image is not built:
 
-study does not depend on the image, since its SynapseOS machine is a rented server rather
-than an installed one.
+the dependencies it needs are being collected ahead of time, the tool that builds it is not yet
+chosen, and it waits on the login check and on the choice of models. The study does not
+
+depend on the image, since its SynapseOS machine is a rented server rather than an
+installed one.
 
 
 
@@ -701,8 +705,8 @@ than an installed one.
 
 predicate over it, with anything undetermined treated as unrecoverable. The effect model
 of Chapter 3, Section 2.1(a) does so, and the results show the one-sided rule doing its
-
 work: across all 405 commands that lose data or act outside the filesystem, and in every
+
 ablated configuration, nothing the analysis could not determine ran without asking. The
 rule is enforced by construction and checked by unit and property tests; it is tested rather
 
@@ -711,8 +715,8 @@ than proved.
 
 it runs. For 291 of the 325 file-destroying commands they were, precisely enough to
 capture what the command would destroy, and the 34 it asked about without a capture are
-
 named by cause in Section 4.1, chiefly interpreters, programs it does not model, variables
+
 with no value, and shred. RQ3 asked whether the plan computed from those effects
 restores the prior state. Undo restored 630 of the 631 commands executed in the recovery
 
@@ -721,21 +725,21 @@ six draws, was restored exactly once the undo defect that test found was fixed
 
 (Section 4.1).
          RQ4 has a two-part answer. Against the pattern list, the analysis lets nothing run
-
 silently that the list lets through (41.2% of losses), restores more than twice as much
+
 (89.5% against at most 41.5%), and asks no more often to a degree the test can detect.
 Against the fail-closed list it is equally safe, as the design predicts, and differs in what
 
 follows a confirmation: the list can only ask, while the analysis captures first and, under the
 capture policy, asks a third as often. Against the shipped checks of coding agents the trade
 
-runs the other way on friction, since they ask about far fewer harmless commands, but they
-let 73% to 97% of file-destroying commands run unasked. RQ5 locates the result: zero
-
 ──────── p. 121 ────────
                                                                                            121
 
 
+runs the other way on friction, since they ask about far fewer harmless commands, but they
+
+let 73% to 97% of file-destroying commands run unasked. RQ5 locates the result: zero
 silent loss is owed to the rule table and the fail-closed default, and the capture that makes
 
 the analysis useful is owed to composition and runtime-target resolution together, neither of
@@ -743,8 +747,8 @@ which achieves much without the other.
 
          The model comparison bears on these answers in one respect. A small local
 model fails on a substantial share of plain requests (Section 4.3), and the person most likely
-
 to make a plain request is the person least able to notice a mistake or repair it. Most of
+
 those failures were wrong answers rather than wrong changes, but where a request
 changes files, a misreading is a change the person did not want. That is the setting the
 
