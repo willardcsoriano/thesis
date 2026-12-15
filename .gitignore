@@ -328,3 +328,6 @@ distro/hoard/
 # groups, panel and dean names): kept beside their course folder, never in this
 # public repository.
 references-private/
+
+# tools/build_paper.py: hash of the last generated paper HTML
+thesis 2/consolidated/.generated.sha256
