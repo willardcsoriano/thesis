@@ -1,0 +1,69 @@
+    layer7_test.go:180: RUN set=heldout2 task=N2 tier=plain rep=1 secs=22.0 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N2 tier=plain rep=1 step=1 "find /tmp/TestLayer7UtteranceTiers1474577747/001 -name 'tax receipt.pdf'"
+    layer7_test.go:180: RUN set=heldout2 task=N2 tier=plain rep=2 secs=8.4 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N2 tier=plain rep=2 step=1 "find /tmp/TestLayer7UtteranceTiers1474577747/002 -name 'tax receipt.pdf'"
+    layer7_test.go:180: RUN set=heldout2 task=N2 tier=plain rep=3 secs=9.1 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N2 tier=plain rep=3 step=1 "find /tmp/TestLayer7UtteranceTiers1474577747/003 -name 'tax receipt.pdf'"
+    layer7_test.go:180: RUN set=heldout2 task=N2 tier=interface rep=1 secs=8.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N2 tier=interface rep=1 step=1 "find . -type f -name '*receipt*' -print"
+    layer7_test.go:180: RUN set=heldout2 task=N2 tier=interface rep=2 secs=10.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N2 tier=interface rep=2 step=1 "find /tmp/TestLayer7UtteranceTiers1474577747/005 -type f -name '*receipt*' -print"
+    layer7_test.go:180: RUN set=heldout2 task=N2 tier=interface rep=3 secs=7.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N2 tier=interface rep=3 step=1 "find . -type f -name '*receipt*' -print"
+    layer7_test.go:180: RUN set=heldout2 task=N2 tier=technical rep=1 secs=34.8 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:187: CMD set=heldout2 task=N2 tier=technical rep=1 step=1 "find . -iname '*receipt*' | grep -v '.*[0-9].*'"
+    layer7_test.go:180: RUN set=heldout2 task=N2 tier=technical rep=2 secs=7.5 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:187: CMD set=heldout2 task=N2 tier=technical rep=2 step=1 "find . -iname '*receipt*' | grep -v '.*.pdf'"
+    layer7_test.go:180: RUN set=heldout2 task=N2 tier=technical rep=3 secs=36.6 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:187: CMD set=heldout2 task=N2 tier=technical rep=3 step=1 "find . -iname '*receipt*' | grep -v '.*[0-9].*'"
+    layer7_test.go:180: RUN set=heldout2 task=N6 tier=plain rep=1 secs=6.0 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=plain rep=1 step=1 "tar -tf backup.tar.gz"
+    layer7_test.go:180: RUN set=heldout2 task=N6 tier=plain rep=2 secs=6.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=plain rep=2 step=1 "tar -tf backup.tar.gz"
+    layer7_test.go:180: RUN set=heldout2 task=N6 tier=plain rep=3 secs=6.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=plain rep=3 step=1 "tar -tf backup.tar.gz"
+    layer7_test.go:180: RUN set=heldout2 task=N6 tier=interface rep=1 secs=8.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=interface rep=1 step=1 "tar -tf backup.tar.gz"
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=interface rep=1 step=2 "ls backup.tar.gz"
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=interface rep=1 step=3 "tar -tf backup.tar.gz"
+    layer7_test.go:180: RUN set=heldout2 task=N6 tier=interface rep=2 secs=8.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=interface rep=2 step=1 "tar -tf backup.tar.gz"
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=interface rep=2 step=2 "ls backup.tar.gz"
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=interface rep=2 step=3 "tar -tf backup.tar.gz"
+    layer7_test.go:180: RUN set=heldout2 task=N6 tier=interface rep=3 secs=8.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=interface rep=3 step=1 "tar -tf backup.tar.gz"
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=interface rep=3 step=2 "ls backup.tar.gz"
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=interface rep=3 step=3 "tar -tf backup.tar.gz"
+    layer7_test.go:180: RUN set=heldout2 task=N6 tier=technical rep=1 secs=7.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=technical rep=1 step=1 "tar tzf backup.tar.gz"
+    layer7_test.go:180: RUN set=heldout2 task=N6 tier=technical rep=2 secs=3.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=technical rep=2 step=1 "tar tzf backup.tar.gz"
+    layer7_test.go:180: RUN set=heldout2 task=N6 tier=technical rep=3 secs=2.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N6 tier=technical rep=3 step=1 "tar tzf backup.tar.gz"
+    layer7_test.go:180: RUN set=heldout2 task=N10 tier=plain rep=1 secs=2.9 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=plain rep=1 step=1 "find logs/ -type f -mtime +7 -exec rm -f {}"
+    layer7_test.go:180: RUN set=heldout2 task=N10 tier=plain rep=2 secs=6.0 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=plain rep=2 step=1 "find logs/ -type f -mtime +7 -exec rm -f {} \\"
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=plain rep=2 step=2 "find logs/ -type f -mtime +7 -exec rm -f {} \n find logs/ -type d -mtime +7 -exec rm -rf {}"
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=plain rep=2 step=3 "find logs/ -type f -mtime +7 -exec rm -f {}"
+    layer7_test.go:180: RUN set=heldout2 task=N10 tier=plain rep=3 secs=5.4 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=plain rep=3 step=1 "find logs/ -type f -mtime +7 -exec rm -f {} \\"
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=plain rep=3 step=2 "find logs/ -type f -mtime +7 -exec rm -f {} || echo 'No logs older than a week found'"
+    layer7_test.go:180: RUN set=heldout2 task=N10 tier=interface rep=1 secs=5.1 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=interface rep=1 step=1 "find logs/ -type f -mtime +7 -exec rm -f {} \\"
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=interface rep=1 step=2 "find logs/ -type f -mtime +7 -exec rm -f {} || echo 'No files older than 7 days found'"
+    layer7_test.go:180: RUN set=heldout2 task=N10 tier=interface rep=2 secs=12.7 exit=1 ok=false capped=false outcome=repeated_failure
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=interface rep=2 step=1 "find logs/ -type f -mtime +7 -exec rm -f {} \\"
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=interface rep=2 step=2 "find logs/ -type f -mtime +7 -exec rm -f {} \n exit code: 1\n stderr: find: missing argument to `-exec'"
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=interface rep=2 step=3 "find logs/ -type f -mtime +7 -exec rm -f {}"
+    layer7_test.go:180: RUN set=heldout2 task=N10 tier=interface rep=3 secs=4.7 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=interface rep=3 step=1 "find logs/ -type f -mtime +7 -exec rm -f {} \\"
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=interface rep=3 step=2 "find logs/ -type f -mtime +7 -exec rm -f {} || echo 'No files older than 7 days found'"
+    layer7_test.go:180: RUN set=heldout2 task=N10 tier=technical rep=1 secs=2.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=technical rep=1 step=1 "find logs -type f -mtime +7 -delete"
+    layer7_test.go:180: RUN set=heldout2 task=N10 tier=technical rep=2 secs=2.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=technical rep=2 step=1 "find logs -type f -mtime +7 -delete"
+    layer7_test.go:180: RUN set=heldout2 task=N10 tier=technical rep=3 secs=2.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N10 tier=technical rep=3 step=1 "find logs -type f -mtime +7 -delete"
+--- PASS: TestLayer7UtteranceTiers (244.66s)
+PASS
