@@ -1,7 +1,11 @@
-// Command gitsentinel runs a command as git runs one from rebase --exec or a
-// hook: with GIT_DIR, GIT_WORK_TREE and GIT_INDEX_FILE exported. They point at
-// a throwaway sentinel repository, and gitsentinel fails if the command
-// changed a byte of it. A test that builds a throwaway repository with an
+// Command gitsentinel runs a command as git runs one from a linked worktree's
+// pre-commit hook: with GIT_DIR and GIT_INDEX_FILE exported, naming the
+// worktree's git directory (rebase --exec exports GIT_DIR alone). They name a
+// throwaway sentinel, a repository and a linked worktree of it, and
+// gitsentinel fails if the command changed a byte of either. GIT_WORK_TREE
+// stays unset on purpose: with it set, a stray git init writes nothing, and
+// without it, it sets core.bare=true in the main repository's config, which is
+// the incident this guards against. A test that builds a throwaway repository with an
 // inherited GIT_DIR acts on the enclosing repository instead (#270: commits on
 // a worktree's HEAD, and core.bare=true in the main checkout's config); run
 // under gitsentinel, the suite would change the sentinel and fail here.
@@ -15,16 +19,15 @@
 package main
 
 import (
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
+
+	"synapseos/internal/treesnap"
 )
 
 func main() {
@@ -42,12 +45,12 @@ func run(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 	defer os.RemoveAll(tmp)
-	repo := filepath.Join(tmp, "sentinel")
-	if err := build(repo); err != nil {
+	gitDir, err := build(tmp)
+	if err != nil {
 		fmt.Fprintln(stderr, "gitsentinel: building the sentinel:", err)
 		return 2
 	}
-	before, err := snapshot(repo)
+	before, err := treesnap.Take(tmp)
 	if err != nil {
 		fmt.Fprintln(stderr, "gitsentinel:", err)
 		return 2
@@ -56,9 +59,8 @@ func run(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	cmd := exec.Command(args[0], args[1:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = in, stdout, stderr
 	cmd.Env = append(withoutGit(os.Environ()),
-		"GIT_DIR="+filepath.Join(repo, ".git"),
-		"GIT_WORK_TREE="+repo,
-		"GIT_INDEX_FILE="+filepath.Join(repo, ".git", "index"))
+		"GIT_DIR="+gitDir,
+		"GIT_INDEX_FILE="+filepath.Join(gitDir, "index"))
 	code := 0
 	if err := cmd.Run(); err != nil {
 		var exit *exec.ExitError
@@ -72,12 +74,12 @@ func run(args []string, in io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 
-	after, err := snapshot(repo)
+	after, err := treesnap.Take(tmp)
 	if err != nil {
 		fmt.Fprintln(stderr, "gitsentinel:", err)
 		return 1
 	}
-	if changed := diff(before, after); len(changed) > 0 {
+	if changed := treesnap.Diff(before, after); len(changed) > 0 {
 		fmt.Fprintf(stderr, "gitsentinel: the command changed the repository GIT_DIR named, so something it ran used an inherited GIT_DIR (see testenv.HermeticGit):\n")
 		for _, c := range changed {
 			fmt.Fprintln(stderr, "  "+c)
@@ -87,15 +89,17 @@ func run(args []string, in io.Reader, stdout, stderr io.Writer) int {
 	return code
 }
 
-// build makes the sentinel: one commit, a tracked file, a written index, and
-// a branch and a tag, so a commit, reset, add, checkout, config write or ref
-// change in it each shows in its bytes.
-func build(repo string) error {
-	if err := os.MkdirAll(repo, 0o755); err != nil {
-		return err
+// build makes the sentinel under dir: a repository "main" with a commit, a
+// tracked file, a branch and a tag, and a linked worktree "wt" of it, so a
+// commit, reset, add, init, config write or ref change through the worktree's
+// git directory each shows in the bytes. It returns that git directory.
+func build(dir string) (string, error) {
+	main := filepath.Join(dir, "main")
+	if err := os.MkdirAll(main, 0o755); err != nil {
+		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(repo, "tracked.txt"), []byte("sentinel\n"), 0o644); err != nil {
-		return err
+	if err := os.WriteFile(filepath.Join(main, "tracked.txt"), []byte("sentinel\n"), 0o644); err != nil {
+		return "", err
 	}
 	for _, args := range [][]string{
 		{"git", "init", "-q", "-b", "main"},
@@ -103,18 +107,23 @@ func build(repo string) error {
 		{"git", "commit", "-q", "-m", "sentinel"},
 		{"git", "branch", "other"},
 		{"git", "tag", "t"},
+		{"git", "worktree", "add", "-q", "-b", "wt", filepath.Join(dir, "wt")},
 	} {
 		c := exec.Command(args[0], args[1:]...)
-		c.Dir = repo
+		c.Dir = main
 		c.Env = append(withoutGit(os.Environ()),
 			"GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
 			"GIT_AUTHOR_NAME=sentinel", "GIT_AUTHOR_EMAIL=sentinel@example.invalid",
 			"GIT_COMMITTER_NAME=sentinel", "GIT_COMMITTER_EMAIL=sentinel@example.invalid")
 		if out, err := c.CombinedOutput(); err != nil {
-			return fmt.Errorf("%s: %v: %s", strings.Join(args, " "), err, out)
+			return "", fmt.Errorf("%s: %v: %s", strings.Join(args, " "), err, out)
 		}
 	}
-	return nil
+	gitDir := filepath.Join(main, ".git", "worktrees", "wt")
+	if _, err := os.Stat(filepath.Join(gitDir, "index")); err != nil {
+		return "", fmt.Errorf("the linked worktree has no git directory where git keeps one: %v", err)
+	}
+	return gitDir, nil
 }
 
 // withoutGit drops every GIT_ variable, so gitsentinel's own git, and the
@@ -127,60 +136,5 @@ func withoutGit(env []string) []string {
 			out = append(out, kv)
 		}
 	}
-	return out
-}
-
-// snapshot maps every path under root, the work tree and the git directory
-// alike, to its type, mode and content hash (a symlink's to its target).
-func snapshot(root string) (map[string]string, error) {
-	s := map[string]string{}
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, _ := filepath.Rel(root, p)
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		switch {
-		case d.Type()&fs.ModeSymlink != 0:
-			t, err := os.Readlink(p)
-			if err != nil {
-				return err
-			}
-			s[rel] = "symlink " + t
-		case d.IsDir():
-			s[rel] = fmt.Sprintf("dir %v", info.Mode())
-		default:
-			b, err := os.ReadFile(p)
-			if err != nil {
-				return err
-			}
-			s[rel] = fmt.Sprintf("file %v %x", info.Mode(), sha256.Sum256(b))
-		}
-		return nil
-	})
-	return s, err
-}
-
-// diff names each path added, removed or changed between two snapshots.
-func diff(before, after map[string]string) []string {
-	var out []string
-	for p, b := range before {
-		a, ok := after[p]
-		switch {
-		case !ok:
-			out = append(out, "removed "+p)
-		case a != b:
-			out = append(out, "changed "+p)
-		}
-	}
-	for p := range after {
-		if _, ok := before[p]; !ok {
-			out = append(out, "added "+p)
-		}
-	}
-	sort.Strings(out)
 	return out
 }
