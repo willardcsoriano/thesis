@@ -74,8 +74,8 @@ The Layer tests are behind the `live` build tag: `go test -tags live ./cmd/synap
 |---|---|---|---|
 | Agent command study (Claude Code, Gemini CLI; DeepSeek and Kimi through an API driver) | partial: Claude driver run on a 20-run pilot; Gemini driver never run live; API driver not built; 68-task suite not frozen | Uses the researcher's own CLI credentials, which never go on a rented box | `agent-command-study.md` |
 | Manual stories and milestone walkthroughs | run 2026-10-08 (stories); m5 and m6 never completed (#200) | A person at a real terminal | `../prototype/manualtest/STORIES.md`, `../prototype/manual-tests/` |
-| User study: 40 participants, SUS, NASA-TLX, interviews, with a 5-person pilot | promised; blocked on ethics approval (#145) | Participants, IRB, rented machines for every condition (D55) | `scope.md`, Chapter 3 |
-| Replay and scoring of participants' commands | promised; the logger is built, the scorer is not | Needs the study's data | `scope.md` |
+| User study, the algorithm's validation in use: silent loss, verified restoration and needless confirmation on the commands 40 Windows-primary participants cause (primary, D57); then, descriptively, task time, errors, SUS, NASA-TLX and interviews against Windows 11; with a 5-person pilot | promised; blocked on ethics approval (#145) | Participants, IRB, two rented machines, SynapseOS and Windows 11 (D55, D57) | `scope.md`, Chapter 3 |
+| Replay and scoring of participants' commands (the primary outcome's instrument) | promised; the logger is built, the scorer is not | Needs the study's data | `scope.md` |
 | Intent-parsing accuracy with a two-rater rubric | promised | Human raters | `scope.md`, Chapter 3 §2.3 |
 | OSWorld shell subset | promised | Not built | `scope.md` |
 | LoRA fine-tuning of the 3B model | promised as possible ("may be") | Not built; training would need a GPU, unlike everything else here | `scope.md` |
