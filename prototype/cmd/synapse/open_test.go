@@ -553,7 +553,7 @@ func TestRunOpensDetachedAndTheAppOutlivesSynapse(t *testing.T) {
 	b.app("pad.desktop", "Name=Mousepad\nExec=mousepad\n")
 	m := newFakeModel(t, stepDecision{Action: "open", Command: "mousepad"})
 	// A person at a terminal, who types yes when asked.
-	master, slave := ptyForStdin(t)
+	master, slave := openPTY(t)
 	if _, err := master.WriteString("y\n"); err != nil {
 		t.Fatal(err)
 	}
