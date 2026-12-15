@@ -613,17 +613,18 @@ cross a border to reach it; that transfer is declared in Chapter 3, Section 2.5 
 ethics review.
          Seventh, the platform targets the Linux desktop, and the validation study’s
 
-findings may not generalize to Windows or macOS. Because every condition of the study
-is planned to run on a rented machine shown by remote desktop, a setup that awaits the
+participants are all Windows-primary users recruited on campus, so its findings may not
+generalize to macOS or Linux users. Because every condition of the study is planned to
 
-adviser’s approval, a lag bias favoring SynapseOS and a hardware difference between the
-machines remain after matching, and are reported rather than removed (Chapter 3,
+run on a rented machine shown by remote desktop, a setup that awaits the adviser’s
+approval, a lag bias favoring SynapseOS and a hardware difference between the machines
 
-Section 3.7). The study is also bounded by the task coverage of the OSWorld benchmark
-and the custom task suite, and it excludes users with motor accessibility needs for ethics-
-review and recruitment reasons, so accessibility-specific configurations such as speech-
+remain after matching, and are reported rather than removed (Chapter 3, Section 3.7). The
+study is also bounded by the task coverage of the OSWorld benchmark and the custom
+task suite, and it excludes users with motor accessibility needs for ethics-review and
 
-instructed operation for atypical speech [14] are out of scope.
+recruitment reasons, so accessibility-specific configurations such as speech-instructed
+operation for atypical speech [14] are out of scope.
 
 ──────── p. 14 ────────
                                                                                                            14
