@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"synapseos/internal/probe"
+	"synapseos/internal/racetest"
 )
 
 // Hostile streams. A stream comes from a CLI driven by a remote model, so
@@ -93,6 +94,9 @@ func TestHostileEscapesKeptExact(t *testing.T) {
 
 // A 50 MB command on one line is parsed whole, not cut at a buffer size.
 func TestHostileHugeLine(t *testing.T) {
+	if racetest.Reran(t) { // the detector takes this past the hang deadline
+		return
+	}
 	cmd := "echo " + strings.Repeat("A", 50<<20)
 	s, err := parseHostile(t, lines(initLine,
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"a","name":"Bash","input":{"command":"`+cmd+`"}}]}}`,
