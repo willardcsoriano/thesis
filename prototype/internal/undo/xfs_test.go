@@ -366,3 +366,83 @@ func TestCaptureAcrossFilesystemsKeepsModesTimesAndSymlinks(t *testing.T) {
 		}
 	}
 }
+
+// A line that removes a saved file and makes another at its path, which ext4
+// often gives the old inode number, must get the original back.
+func TestRestoreReplacesAFileMadeWhereACopiedOneWas(t *testing.T) {
+	for name, content := range map[string]string{"different": "new", "same size": "othr1"} {
+		for _, reused := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s reused=%v", name, reused), func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				dir := t.TempDir()
+				p := filepath.Join(dir, "a.txt")
+				if err := os.WriteFile(p, []byte("saved"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				noCopyAcross(t)
+				items, errs := TrashPreserve([]string{p})
+				if len(errs) > 0 {
+					t.Fatal(errs)
+				}
+				when, err := os.Lstat(p)
+				if err != nil {
+					t.Fatal(err)
+				}
+				// Birth times are no finer than the kernel's clock tick.
+				time.Sleep(20 * time.Millisecond)
+				if err := os.Remove(p); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Chtimes(p, when.ModTime(), when.ModTime()); err != nil {
+					t.Fatal(err)
+				}
+				if reused {
+					// Whether the number is reused is the filesystem's choice, so
+					// the record is made to say it was.
+					if items[0].CopiedFrom.Born == 0 {
+						t.Skip("this filesystem records no birth time")
+					}
+					id, _ := IDOf(p)
+					items[0].CopiedFrom.ID = id
+				}
+				otherFilesystem(t)
+
+				if errs := Apply(Entry{Dir: dir, Trashed: items}); len(errs) > 0 {
+					t.Errorf("Apply = %v", errs)
+				}
+				if got, err := os.ReadFile(p); string(got) != "saved" {
+					t.Errorf("a.txt = %q (%v), want the original", got, err)
+				}
+			})
+		}
+	}
+}
+
+// A copy whose group cannot be set must not be setgid to the group it got.
+func TestCopyDropsSetgidWhenTheGroupCannotBeSet(t *testing.T) {
+	dir := t.TempDir()
+	src, dst := filepath.Join(dir, "src"), filepath.Join(dir, "dst")
+	if err := os.WriteFile(src, []byte("x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(src, 0o755|os.ModeSetgid|os.ModeSetuid); err != nil {
+		t.Fatal(err)
+	}
+	prev := chownFunc
+	chownFunc = func(string, int, int) error { return syscall.EPERM }
+	t.Cleanup(func() { chownFunc = prev })
+
+	if err := (&copier{}).copy(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode()&os.ModeSetgid != 0 {
+		t.Errorf("mode %v keeps setgid", info.Mode())
+	}
+}
