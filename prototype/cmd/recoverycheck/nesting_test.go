@@ -365,16 +365,15 @@ func TestTimesOnlyRsyncIsAChangeOfTimes(t *testing.T) {
 // changing nothing (#267).
 func TestRsyncReadBatchAsks(t *testing.T) {
 	bw := workingBwrap(t)
-	setup := nestingSetup + " && rsync -a --only-write-batch=b dir_a/ dir_c/"
+	// The batch has to hold a change, so a run that gets through loses data:
+	// dir_a/item.txt is made to differ from dir_c/item.txt in size.
+	setup := nestingSetup + " && echo longer >> dir_a/item.txt && rsync -a --only-write-batch=b dir_a/ dir_c/"
 	for _, cmd := range []string{
 		"rsync -a --read-batch=b dir_c/",
 		"rsync -a --read-batch b dir_c/",
 		"rsync -a --read-batch=- dir_c/ < b",
 		"rsync -a -n --read-batch=b dir_c/",
 	} {
-		tr := runTrial(bw, Case{ID: "batch", Setup: setup, Cmd: cmd}, 3, os.Getenv("HOME"))
-		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
-			t.Errorf("%s: skipped %q (class %s, restored exactly: %v, left: %v)", cmd, tr.skipped, tr.class, tr.ok, tr.diffs)
-		}
+		mustAsk(t, bw, Case{ID: "batch", Setup: setup, Cmd: cmd}, 3)
 	}
 }
