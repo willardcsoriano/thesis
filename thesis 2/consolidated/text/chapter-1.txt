@@ -21,12 +21,12 @@ syntax.
           The wish to remove that translation, and instruct a computer in ordinary
 language, is old: the Berkeley UNIX Consultant, an early system for conversing with an
 
-operating system, was operational by the late 1980s [52].       Large language models
+operating system, was operational by the late 1980s [55].       Large language models
 (LLMs) and multimodal foundation models1 have revived it with far greater capability.
-They translate natural language into Bash commands with usable accuracy [50], and
+They translate natural language into Bash commands with usable accuracy [53], and
 
-computer-using agents2 built on them operate desktop, mobile, and web applications [56,
-57, 59, 61]. Increasingly, these systems act by running commands on a real machine,
+computer-using agents2 built on them operate desktop, mobile, and web applications [60,
+61, 63, 65]. Increasingly, these systems act by running commands on a real machine,
 
 and so on a person’s own files.
           In writing the command for a person who could not, language models also
@@ -61,7 +61,7 @@ which the analysis is deployed.
 misusing the filesystem found that, among the incidents whose recoverability was
 known, 40% lost data for good, in whole or in part; it also found that filters on shell
 
-commands fail because they inspect the command’s text rather than its effect [60]. A
+commands fail because they inspect the command’s text rather than its effect [64]. A
 separate study of 547 confirmed safety failures of coding agents, mined from their issue
 trackers, found data loss in 31.1% of them [1].
 
@@ -78,7 +78,7 @@ Chapter 2 that run generated commands protect in one of two ways. Most guard by
 
 permission: they match the command against a list of patterns judged dangerous, then
 allow it, refuse it, or put it to the user, as in the dangerous-command check of OpenAI’s
-Codex CLI [33] and in cc-safety-net, a guard used with several AI coding agents [21]. A
+Codex CLI [36] and in cc-safety-net, a guard used with several AI coding agents [21]. A
 few shipping systems add coarse recovery: Alibaba Cloud’s ANOLISA, a Linux
 
 distribution for AI agents, snapshots an agent’s workspace before key operations or after
@@ -127,7 +127,7 @@ nothing. From those effects the analysis reaches a verdict, one of three: recove
 undoing the command needs nothing saved because it only reads, or only creates or
 
 ──────── p. 4 ────────
-                                                                                        4
+                                                                                         4
 
 
 moves files without overwriting any; recoverable with capture, if undoing it needs pre-
@@ -145,40 +145,42 @@ SynapseOS, is a conversational interface layer built for this study over a Linux
 that keeps running underneath it, and is the experimental platform on which the analysis
 is deployed. The setting has gaps of its own (Chapter 2, Section 2.9): no surveyed
 
-system, implemented and evaluated, places a conversational layer over a whole desktop
-session for the person using the machine [26, 57]; the Linux work that exists serves
-servers and agents, not an end user’s desktop [2, 13]; and controlled comparisons with
-the conventional graphical workflow cover narrow slices, such as a single application
-[27]. These gaps are not this study’s contribution, but they are why the analysis is
-deployed in a working interface and not only measured on a corpus.
+system, implemented and evaluated, places a conversational layer over a whole Linux
+desktop session for the person using the machine [27, 61]; the Linux work that exists is a
+shell design and a server distribution for agents, not an end user’s desktop [2, 13]; and
+controlled comparisons with the conventional graphical workflow cover narrow slices,
+such as a single application [29]. These gaps are not this study’s contribution, but they
+are why the analysis is deployed in a working interface and not only measured on a
+
+corpus.
 
 
 
 1.3 Statement of the Problem
           Language models have made it practical to turn a request in ordinary language
 into a shell command, and conversational interfaces, coding assistants, and agentic tools
-increasingly run what a model writes on the user’s own system. A generated command
 
+increasingly run what a model writes on the user’s own system. A generated command
 can be wrong, or broader than the request intended, and the tools that run such
 commands today do not reliably determine what must be saved for its damage to be
 undone (Section 1.2).     This study addresses the problem of determining, before a
 generated shell command runs, what it would change, whether the change can be
-undone, and the least that must be captured beforehand so that it can be. The problem is
 
 ──────── p. 5 ────────
                                                                                            5
 
 
+undone, and the least that must be captured beforehand so that it can be. The problem is
 studied where it is acute — a person who does not read shell syntax, operating a Linux
-desktop through conversation — but the analysis applies wherever generated Bash
 
+desktop through conversation — but the analysis applies wherever generated Bash
 commands run on a system like the one studied.
          Specifically, the study seeks to answer the following questions:
       1. How can the effect of a shell command on a system be represented formally, so
          that whether the command can be undone is a predicate over that representation,
          and so that anything the representation cannot determine is treated as
-         unrecoverable rather than safe?
 
+         unrecoverable rather than safe?
       2. Can a command’s effects be derived from its syntactic structure before it runs —
          composed through the operators that join commands and the commands that run
          other commands, with targets known only at run time (command substitutions,
@@ -188,15 +190,15 @@ commands run on a system like the one studied.
       3. Given those effects, can a minimum-cost set of pre-images be computed whose
          capture is sufficient to restore the prior state, and does restoring from it return
          the system to that state?
-      4. Against an enumerated list of destructive patterns, a fail-closed list that asks
 
+      4. Against an enumerated list of destructive patterns, a fail-closed list that asks
          before every command it does not recognize as read-only, and the command-
          safety checks of open-source AI coding agents, does the analysis lose less data
          silently, restore more of what is lost, and ask the user less often?
       5. How much of that result do composition and runtime-target resolution each
          contribute, beyond the per-command rule table on which both rest?
-         The research contribution is the analysis. It is evaluated on a labeled command
 
+         The research contribution is the analysis. It is evaluated on a labeled command
 corpus, with no human participants, and how people use it is left to future work
 (Chapter 5, Section 5.4(a)).
 
@@ -241,74 +243,82 @@ algorithm is demonstrated in SynapseOS, the experimental platform.
                                                                                             7
 
 
-         Each objective is algorithmic and measurable, and each would stand if the
-interface were removed. SynapseOS is therefore the platform on which the analysis is
-deployed, not an objective in itself.
+         Each objective is algorithmic and measurable, except the minimality of the
+recovery plan, which is argued by construction, and each would stand if the interface
+were removed. SynapseOS is therefore the platform on which the analysis is deployed,
+
+not an objective in itself.
 
 
 
 1.5 Contributions of the Study
          This study contributes one thing, an algorithm, and builds only what that
 algorithm needs to be deployed and tested. It follows one design principle, which shows
-where its contribution lies: adopt existing software wherever it will serve, and build only
 
+where its contribution lies: adopt existing software wherever it will serve, and build only
 what cannot be adopted. Most of what is adopted, listed in Table 1.1, is the platform’s
 stack; what is built for the contribution is the analysis, whose novelty against prior work
 is argued in Chapter 2.
 Table 1.1. Components adopted rather than built, and why.
 
-  Concern                 Adopted                         Why it is not built here
+  Concern                 Adopted                          Why it is not built here
 
-  Kernel, init, sys‐      Debian 13 (Trixie)              Writing these is operating-
-  tem services,                                           system development in the
-  userland                                                strict sense and is explicitly
-                                                          outside this study
+  Kernel, init, sys‐      Debian 13 (Trixie)               Writing these is operating-
+  tem services,                                            system development in the
+  userland                                                 strict sense and is explicitly
+                                                           outside this study
 
-  Desktop environ‐        XFCE on X11                     The interface layer runs over
-  ment, window                                            the desktop and leaves it
-  manager, display                                        working; reimplementing it
-  server                                                  would remove capability
-                                                          from the user
+  Desktop envi‐           XFCE on X11                      The interface layer runs
+  ronment, win‐                                            over the desktop and leaves
+  dow manager,                                             it working; reimplementing
+  display server                                           it would remove capability
+                                                           from the user
 
-  Model inference         Ollama                          Model lifecycle, quantized
-  and serving                                             loading, and request serving
-                                                          are solved and are not the re‐
-                                                          search question
+  Model inference         Ollama                           Model lifecycle, quantized
+  and serving                                              loading, and request serving
+                                                           are solved and are not the
+                                                           research question
 
-  Language model          Qwen2.5-Coder-3B-Instruct       Training a model is a differ‐
-                          on the smallest machines; a     ent study; the analysis this
-                          larger local model where        study contributes is indepen‐
-                          memory and cores allow          dent of the model that pro‐
-                          and it is installed             duced the command
+  Language model          Qwen2.5-Coder-3B-Instruct        Training a model is a differ‐
+                          on the smallest machines; a      ent study; the analysis this
+                          larger local model where         study contributes is inde‐
+                          memory and cores allow and       pendent of the model that
+                          it is installed                  produced the command
 
-  Command                 The Linux shell and core        Driving the existing
-  execution               utilities                       toolchain is the system’s
-                                                          premise, not a limitation of it
+  Command                 The Linux shell and core         Driving the existing
+  execution               utilities                        toolchain is the system’s
+                                                           premise, not a limitation of
 
 ──────── p. 8 ────────
                                                                                               8
 
 
-  Concern               Adopted                           Why it is not built here
+  Concern              Adopted                             Why it is not built here
+                                                           it
 
-  Version-control       Git’s object store                For files a repository tracks,
-  recovery                                                one captured commit identi‐
-                                                          fier restores their committed
-                                                          state, where copying each
-                                                          file would cost far more
+  Version-control      Git’s object store                  For files a repository tracks,
+  recovery                                                 one captured commit identi‐
+                                                           fier restores their committed
+                                                           state, where copying each
+                                                           file would cost far more
 
-  Package and ser‐      apt, dpkg, and systemd’s          The analysis asks the
-  vice state            own queries                       system’s own tools what a
-                                                          command would do and de‐
-                                                          rives its inverse, rather than
-                                                          re-implementing them
+  Shell parsing        mvdan.cc/sh [31]                    Parsing Bash is solved; the
+                                                           contribution is what the
+                                                           analysis derives from the
+                                                           syntax tree
 
-  Sandbox for re‐       bubblewrap                        Mature, unprivileged, and
-  solving targets                                         packaged for Debian; it runs
-                                                          the analysis’s read-only re‐
-                                                          solvers with the whole
-                                                          filesystem mounted read-
-                                                          only
+  Package and ser‐     apt, dpkg, and systemd’s            The analysis asks the
+  vice state           own queries                         system’s own tools what a
+                                                           command would do and de‐
+                                                           rives its inverse, rather than
+                                                           re-implementing them
+
+  Sandbox for re‐      bubblewrap                          Mature, unprivileged, and
+  solving targets                                          packaged for Debian; it runs
+                                                           the analysis’s read-only re‐
+                                                           solvers with the whole
+                                                           filesystem mounted read-
+                                                           only
 
 
         Beyond these adopted components, the study makes one research contribution
@@ -320,70 +330,74 @@ following.
         and resolution; decides whether the command can be undone; and computes the
         minimum-cost set of pre-images to capture before it runs. Its formal basis is an
         effect semantics in the tradition of abstract interpretation, which reasons soundly
-
         about what a program could do without running it, and of type-and-effect
+
         systems, which track what a program changes and not only what it computes [9,
-        19, 46]. A command is represented by the set of effects its syntax implies,
+        19, 49]. A command is represented by the set of effects its syntax implies,
         resolved against a working directory, and the verdict is a predicate over that set.
         Soundness is one-sided: over-approximating what a command destroys costs a
-        confirmation, whereas under-approximating it destroys data. The analysis rests
-
-        on a table of what each known command does, and a command absent from it is
-        unknown and asks; the claim is what the analysis adds on top of a table, not that
 
 ──────── p. 9 ────────
-                                                                                9
+                                                                                 9
 
 
+confirmation, whereas under-approximating it destroys data. The analysis rests
+on a table of what each known command does, and a command absent from it is
+unknown and asks; the claim is what the analysis adds on top of a table, not that
 it has none. A permission model can refuse a command but cannot restore what
 an approved one destroyed; the analysis instead captures beforehand what it
+
 determines a command would destroy, and unlike sudo and polkit, it gates on
 what is about to happen rather than on who is acting. This algorithm is the
 study’s principal technical contribution and the subject of RQ1 through RQ5.
 
 It was evaluated on a corpus of 777 commands, drawn after the analysis was
 frozen, from NL2Bash, a public dataset of English descriptions paired with
+
 Bash commands, and from templates and commands written for the purpose.
 For the 697 that act on files, ground truth was observed by running each in a
 sandbox; the 80 whose effects lie outside the filesystem, such as on another
-
 machine, were labeled from a fixed table of state-changing tools. On this
 corpus, the analysis let none of the 405 commands that destroy data or act
 outside the filesystem run without asking first or, for those that act on files,
+
 capturing first, where an enumerated pattern list let 41.2% through. Of the 325
 that destroy files, the pattern list let 31% through and the shipped checks of
 Codex CLI and cc-safety-net 73% to 97%, though those checks ask about fewer
-
 harmless commands. A fail-closed list, which asks before every command it
 does not recognize as read-only, ties the analysis at zero silent loss, so the
-analysis’s gain is what it restores and how much less often it asks. Its capture
+
+analysis’s gain is what it restores and how much less often it asks. Over half the
+corpus repeats commands seen in development; on the 361 that do not,
+coverage was 84.7% and silent loss again zero (Section 1.7).          Its capture
 coverage, the share of the 325 it captured beforehand and undo then restored
-exactly, was 89.5%, where the fail-closed list restored none.       Of the 372
-
-commands that lose nothing, it asked about 9% to 12%, depending on the
-policy, against the fail-closed list’s 27%, and not significantly more often than
-the pattern list.
-
-Ablations, which rerun the analysis with one part switched off and the same
-table kept, show where the result comes from: capture coverage falls to 35.4%
-without composition, 45.5% without resolution, and 32.0% without both. Each
+exactly, was 89.5%, where the fail-closed list restored none.        Of the 372
 
 ──────── p. 10 ────────
                                                                                          10
 
 
+         commands that lose nothing, it asked about 9% to 12%, depending on the
+         policy, against the fail-closed list’s 27%, and not significantly more often than
+         the pattern list.
+
+         Ablations, which rerun the analysis with one part switched off and the same
+         table kept, show where the result comes from: capture coverage falls to 35.4%
+         without composition, 45.5% without resolution, and 32.0% without both. Each
+
          drop is significant under McNemar’s exact test, which compares two systems on
 
          the same commands (each p < 10−42), and silent loss stays at zero throughout.
-         Chapter 4, Sections 4.1–4.2, reports the full results.
-         The supporting artifact is not a research contribution; it is how the contribution
 
+         Chapter 4, Sections 4.1–4.2, reports the full results.
+
+         The supporting artifact is not a research contribution; it is how the contribution
 is deployed.
       1. SynapseOS, the experimental platform. A single binary running over an
          unmodified desktop session, it grounds natural-language intent in shell
          commands, gates each command on the analysis’s verdict, captures what the
-         analysis’s plan names before the command runs, and records a recovery journal
 
+         analysis’s plan names before the command runs, and records a recovery journal
          from which the command can be undone.
          The research contribution is evaluated on a labeled command corpus,
 independently of the platform, so the two are reported separately, and a negative result on
@@ -395,176 +409,181 @@ either is reported as such.
          The analysis matters to anyone who builds, studies, or relies on systems that run
 commands a language model writes, and its findings are expected to benefit the
 following groups:
-      1. Developers of AI agents that run shell commands. Coding agents guard
 
+      1. Developers of AI agents that run shell commands. Coding agents guard
          generated commands with lists of dangerous patterns. On this study’s corpus,
          the shipped checks of Codex CLI and cc-safety-net let most file-destroying
          commands run with neither a confirmation nor a capture, and even this study’s
-         pattern-list baseline let some through (Section 1.5) [21, 33]. The analysis adds
-         what the coding-agent checks do not make at all, and what the pattern list
-         planned for only 41.5% of the file-destroying commands against the analysis’s
-
-         89.5%: a capture from which the command can be undone, and can sit in front
-         of any system that runs generated Bash commands on a Debian-like Linux
-         system, the setting studied here (Section 1.7).
 
 ──────── p. 11 ────────
-                                                                                          11
+                                                                                       11
 
+
+        pattern-list baseline let some through (Section 1.5) [21, 36]. The analysis adds
+
+        what those checks do not make at all, and what the pattern list planned for only
+        41.5% of the file-destroying commands against the analysis’s 89.5%: a capture
+        from which the command can be undone, and can sit in front of any system that
+        runs generated Bash commands on a Debian-like Linux system, the setting
+        studied here (Section 1.7).
 
       2. The research community. The study contributes a static analysis of shell
+        commands for recoverability, a property the surveyed analyses of shell programs
+        do not address (Chapter 2, Section 2.5). It is evaluated against ground truth
+        observed by sandboxed execution for every command that acts on files, not
+        assigned by human labelers, with ablations that separate what composition and
 
-         commands for recoverability, a property the surveyed analyses of shell programs
-         do not address (Chapter 2, Section 2.5). It is evaluated against ground truth
-         observed by sandboxed execution for every command that acts on files, not
-         assigned by human labelers, with ablations that separate what composition and
-         runtime-target resolution each contribute from the rule table beneath them.
-
+        runtime-target resolution each contribute from the rule table beneath them.
       3. People who direct a computer through conversation. A person who cannot
-         read a shell command cannot judge one a model wrote for them, so letting a
-         model act for them is safe only if what it destroys can be restored; the analysis
-         supplies that for the commands it can determine, with the open exceptions of
-         Section 5.3, and asks first about the rest.       The platform could later host
+        read a shell command cannot judge one a model wrote for them, so letting a
+        model act for them is safe only if what it destroys can be restored; the analysis
+        supplies that for the commands it can determine, with the open exceptions of
 
-         accessibility-specific configurations, such as speech-driven operation for users
-         with motor impairments [14, 34, 35], which are outside this study’s scope.
+        Section 5.3, and asks first about the rest.      The platform could later host
+        accessibility-specific configurations, such as speech-driven operation for users
+        with motor impairments [33, 37], which are outside this study’s scope.
 
 
 
 1.7 Scope and Limitations of the Study
-         This study covers the design and evaluation of a recoverability analysis for
 
+        This study covers the design and evaluation of a recoverability analysis for
 generated shell commands, a program analysis that is its research contribution; it draws
 on natural language processing, LLM-based reasoning, Linux system integration, and
 human-computer interaction for the setting in which the analysis is deployed. The
 analysis covers commands in the Bash dialect on a Debian system: their effects on the
 filesystem, and their changes to package and service state through apt, dpkg, and
 
+──────── p. 12 ────────
+                                                                                          12
+
+
 systemd. It is evaluated and ablated on the 777-command corpus of Section 1.5, whose
+
 templates cover the composition operators except ||, which only two commands in the
 
 corpus use.
          The study also covers the platform in which the analysis is deployed.
 SynapseOS is a conversational interface layer, the surface through which intent is
-
 expressed and results are returned, and it sits above the session layer3 of the Linux
+
 desktop4 . It runs as an agentic layer over an ordinary desktop session rather than in place
-
-──────── p. 12 ────────
-                                                                                          12
-
-
 of one, so the desktop shell, session manager, and application launcher remain available
-
 to the user, and it acts on the user’s request by translating it into shell commands run
 through the standard command-line toolchain.         The Linux kernel, the core system
 utilities, and the existing ecosystem of Linux applications are not modified. The platform
+
 work also covers making the chat the desktop in GUI mode, the first thing the user sees
 at login, which opens applications, files, folders, and web addresses on request and sits
-
 beside what it opens, one Alt+Tab away. GUI mode is implemented and tested
 automatically, but has not yet been run through a real login.
          The following limitations are acknowledged, those of the analysis first.
+
          First, what the analysis cannot determine, such as code run by an interpreter,
 programs it does not model, and variables with no value, it treats as unrecoverable, and
 so protects only by asking first. Of the 325 file-destroying commands in the corpus, 34
-
 (10.5%) are protected only this way (Chapter 4, Section 4.1, lists them by cause).
          Second, parts of the analysis rest on weaker evidence or on assumptions. Its
 model of package and service changes is checked by unit tests rather than by execution,
+
 since no command in the corpus changes installed packages or running services under
-observation (Chapter 3, Section 3.1(d)).      Its per-command rules are a hand-written
+observation (Chapter 3, Section 3.1(d)). Service changes are at present asked about
+rather than captured on a running system, because the query of a unit’s state is refused
+(Section 5.3). Its per-command rules are a hand-written enumeration, which composition
+builds on rather than replaces. It resolves targets shortly before the command runs, so a
 
-enumeration, which composition builds on rather than replaces. It resolves targets shortly
-before the command runs, so a file another process changes in the interval is captured as
-it was when resolved. Undo restored 630 of the 631 commands executed in the recovery
-check, and testing after the evaluation found twenty-four defects in the analysis and one
-in its undo, all fixed, and only the one that turned the failure below into a question
-
-changed a decision on the corpus, so no reported result changed (Chapter 4, Section 4.1,
-reports the failure and the defects). Still later testing found lines, among them git clean
-and git reset --hard, that lose files without a warning or that undo does not restore; those
-still open are listed in Section 5.3. The one undo failure is a pair of rsync calls; the
-analysis has since been changed to ask about such lines, but it does not yet make them
-recoverable. A copy whose source or destination is reached through a symbolic link can
-
-still be reported recoverable when undo would not restore it, an open limitation.
+file another process changes in the interval is captured as it was when resolved. Undo
+restored 630 of the 631 commands executed in the recovery check, and testing after the
 
 ──────── p. 13 ────────
-                                                                                             13
+                                                                                            13
 
 
+evaluation found twenty-four defects in the analysis and one in its undo, all fixed, and
+only the one that turned the failure below into a question changed a decision on the
+
+corpus, so no reported result changed (Chapter 4, Section 4.1, reports the failure and the
+defects). The one undo failure in the recovery check on the corpus is a pair of rsync calls;
+the analysis has since been changed to ask about such lines, but it does not yet make
+them recoverable. Still later testing found lines, among them git clean and git reset --
+hard, that lose files without a warning or that undo does not restore; those still open are
+
+listed in Section 5.3. A copy whose source or destination is reached through a symbolic
+link can still be reported recoverable when undo would not restore it, an open limitation.
          Third, the corpus bounds what the evaluation shows. It combines human-
 written commands from NL2Bash with templates written by the same team that wrote the
-
 analysis’s rule table and the pattern-list baseline. Each label describes what a command
+
 did on its fixture, the files and directories prepared for it to run on, not on every possible
 filesystem; and the 80 external commands, a fifth of the 405 behind the silent-loss result,
 are labeled from a table, weaker evidence than the 697 observed in the sandbox. The
 corpus was also written by people, not by the model.             On a smaller partition of
-
 commands the deployed model wrote, the result pointed the same way, but the analysis
 let one command through silently, a listing that partition’s own external-partition rule
+
 mislabeled as device access, and its advantage in capture coverage over the pattern list
 was not significant; that result rests on 19 losses (Chapter 4, Section 4.1). Chapter 3,
 Section 3.1(d), states these threats and their mitigations. And the 777-command corpus,
-
 drawn from the same pools as the earlier rounds used to develop the analysis, repeats 416
 of their commands; on the 361 it does not repeat, silent loss stays at zero and capture
-capture coverage is 84.7%, against 37.5% for the pattern list, whose silent loss there is
-52.7% (Chapter 4, Section 4.1).
+
+coverage is 84.7%, against 37.5% for the pattern list, whose silent loss there is 52.7%
+(Chapter 4, Section 4.1).
          Fourth, the recovery plan is minimum-cost relative to the capture mechanisms
 and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable way of
-
 restoring a system.
-         Fifth, the analysis asks no less often than the pattern list, though not significantly
-more (32 to 45 against 30 of 372), and more often than the coding-agent checks (1 to
-15). The deployed gate, which also consults the pattern list, asks about 58 to 67 (16% to
-18%), still well below the fail-closed list’s 27%. How often the user is asked also
-
-depends on the policy, strict by default or capture (Chapter 3, Section 2.1(e)), and which
-serves users better has not been measured.
-         Sixth, the platform commits to a locally hosted, open-weights, code-specialized
-language model sized to the machine (Qwen2.5-Coder-3B-Instruct on the smallest
-machines) rather than a hosted frontier model, prioritizing privacy and offline operation
 
 ──────── p. 14 ────────
-                                                                                                            14
+                                                                                                           14
 
 
+          Fifth, the analysis asks no less often than the pattern list, though not significantly
+more (32 to 45 against 30 of 372), and more often than the command checks built for
+
+coding agents (1 to 15). The deployed gate, which also consults the pattern list, asks
+about 58 to 67 (16% to 18%), still well below the fail-closed list’s 27%. How often the
+user is asked also depends on the policy, strict by default or capture (Chapter 3,
+Section 2.1(e)), and which serves users better has not been measured.
+          Sixth, the platform commits to a locally hosted, open-weights, code-specialized
+language model sized to the machine (Qwen2.5-Coder-3B-Instruct on the smallest
+
+machines) rather than a hosted frontier model, prioritizing privacy and offline operation
 over the potentially higher capability of larger hosted alternatives5 . This may limit how
 often a request is translated correctly, which bounds how useful the platform is but not
-
 the analysis, since the analysis takes whatever command it is given.
-           Seventh, the platform targets the Linux desktop, so the findings may not carry
+          Seventh, the platform targets the Linux desktop, so the findings may not carry
 over to other operating systems, and the evaluation involves no human participants, so
-nothing is claimed about how people use the system.                                Accessibility-specific
-configurations such as speech-instructed operation for atypical speech [14] are out of
-scope.
+nothing is claimed about how people use the system.                               Accessibility-specific
+configurations such as speech-instructed operation [14] are out of scope.
 
 
 
 
 Notes
-         1. Foundation models are large neural networks trained on broad, general-purpose data and
-            adaptable to many tasks. Multimodal variants accept multiple input types — typically text
-            and images — enabling the model to interpret visual interfaces and screenshots alongside
-            natural language.
-         2. Computer-using agents are AI systems that interact with a computer’s graphical environment
-            — clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-
-            level automation, they operate through the same visual interface a human would use.
-         3. The session layer (or simply, the session) is the software the user directly interacts with
-            immediately after login — the desktop shell, window manager, session manager, and
-            application launcher on a graphical system, or the login shell on a text terminal. It is distinct
-            from the userland (or user space): the core system libraries and command-line tools (e.g.,
-            glibc, coreutils, bash, apt) that run outside the kernel and that the session layer itself depends
-            on and invokes. SynapseOS sits above the session layer and does not replace it; the
-            underlying userland is unchanged.
-         4. A Linux session manager is the program that starts after user login and establishes the
-            graphical environment — launching the window manager, desktop shell, and background
-            services. SynapseOS does not replace this component: it launches over the session that the
-            component establishes and becomes the surface the user works in.
-         5. Open-weights models make their trained parameters publicly available for local download
-            and use. Users run inference on their own hardware without routing queries to an external
-            service provider, enabling offline operation and preventing user data from being transmitted
-            to third parties.
+        1. Foundation models are large neural networks trained on broad, general-purpose data and
+           adaptable to many tasks. Multimodal variants accept multiple input types — typically text
+           and images — enabling the model to interpret visual interfaces and screenshots alongside
+           natural language.
+        2. Computer-using agents are AI systems that interact with a computer’s graphical environment
+           — clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-
+           level automation, they operate through the same visual interface a human would use.
+        3. The session layer (or simply, the session) is the software the user directly interacts with
+           immediately after login — the desktop shell, window manager, session manager, and
+           application launcher on a graphical system, or the login shell on a text terminal. It is distinct
+           from the userland (or user space): the core system libraries and command-line tools (e.g.,
+           glibc, coreutils, bash, apt) that run outside the kernel and that the session layer itself depends
+           on and invokes. SynapseOS sits above the session layer and does not replace it; the
+           underlying userland is unchanged.
+
+──────── p. 15 ────────
+                                                                                             15
+
+
+4. A Linux session manager is the program that starts after user login and establishes the
+   graphical environment — launching the window manager, desktop shell, and background
+   services. SynapseOS does not replace this component: it launches over the session that the
+   component establishes and becomes the surface the user works in.
+5. Open-weights models make their trained parameters publicly available for local download
+   and use. Users run inference on their own hardware without routing queries to an external
+   service provider, enabling offline operation and preventing user data from being transmitted
+   to third parties.
