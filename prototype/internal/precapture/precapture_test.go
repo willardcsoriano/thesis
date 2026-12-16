@@ -56,6 +56,28 @@ func TestCovered(t *testing.T) {
 	}
 }
 
+// The executor starts bash in the folder under the name it was given, and bash
+// takes "cd .." from that name: not the folder a dry run here would look in.
+func TestCoveredFromASymlinkedFolder(t *testing.T) {
+	base := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(base, "real", "work", "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(base, "link")
+	if err := os.Symlink(filepath.Join(base, "real", "work"), link); err != nil {
+		t.Fatal(err)
+	}
+	for cmd, want := range map[string]bool{
+		"git clean -f":            true,
+		"cd sub && git clean -fd": true,
+		"cd ..; git clean -fd":    false,
+	} {
+		if got := Covered(cmd, link); got != want {
+			t.Errorf("Covered(%q) from a symlink = %v, want %v", cmd, got, want)
+		}
+	}
+}
+
 // Whatever the line, the only thing handed to the runner is a dry run.
 func TestBackupRunsOnlyDryRuns(t *testing.T) {
 	wd := t.TempDir()
