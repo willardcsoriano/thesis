@@ -23,7 +23,7 @@ var seedCommands = []string{
 	"cat $(find . -name '*.go' -exec rm {} +)", "rm $(rm b.txt; echo a.txt)",
 	"find . | xargs -I{} sh -c 'rm {}'", "ls $(touch x)", "echo $(cat a.txt > b.txt)",
 	"rsync -a --log-file=r.log src/ dest/", "find . -fprint out -exec rm {} +",
-	"rsync -a -- src/ dest/", "rsync -a -M--log-file=zz src/ dest/", "rsync -a --remote-option=--log-file=zz src/ dest/",
+	"git clean -fdq -e -n", "git clean -ffx --exclude=a -- b", "rsync -a -- src/ dest/", "rsync -a -M--log-file=zz src/ dest/", "rsync -a --remote-option=--log-file=zz src/ dest/",
 }
 
 // recorder is a Runner that executes nothing: it records each argv it is handed and
@@ -47,9 +47,14 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 			ok := len(argv) >= 6 && (argv[4] == "rename" || argv[4] == "prename") && argv[5] == "-n"
 			return ok, "rename adapter without a leading -n"
 		}
-		if len(argv) >= 5 && argv[1] == "-c" && argv[2] == `"$@"; echo "`+rsyncStatus+`$?"` && argv[3] == "_" && argv[4] == "rsync" {
+		if len(argv) >= 5 && argv[1] == "-c" && argv[2] == `"$@"; echo "`+dryStatus+`$?"` && argv[3] == "_" && argv[4] == "rsync" {
 			// rsync's adapter: the wrapper only reports the exit status, so the
 			// command inside must pass rsync's own checks.
+			return readOnlyResolver(t, wd, argv[4:])
+		}
+		if len(argv) >= 5 && argv[1] == "-c" && argv[2] == `LC_ALL=C "$@"; echo "`+dryStatus+`$?"` && argv[3] == "_" && argv[4] == "git" {
+			// git clean's adapter: the wrapper fixes the language and reports the
+			// exit status, so the command inside must be a dry run.
 			return readOnlyResolver(t, wd, argv[4:])
 		}
 		if len(argv) != 3 || argv[1] != "-c" {
@@ -100,7 +105,7 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 		case "diff", "symbolic-ref", "rev-parse":
 			return true, ""
 		case "clean":
-			return hasAny(rest, "-n"), "git clean without -n"
+			return len(rest) > 0 && rest[0] == "-n", "git clean without a leading -n"
 		}
 		return false, "git subcommand " + sub
 	case "apt-get":
