@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -477,18 +478,34 @@ func ContentMutationTargets(cmd, wd string) []string {
 
 	redirects := readRedirects(cmd)
 	cmd = redirects.args
+	// What the line's redirects overwrite is saved along with anything else.
+	var redirected []string
+	if n := len(redirects.writes); n > 0 {
+		redirected = append(redirected, resolve(redirects.writes[n-1]))
+	}
+	if u := redirects.unread; u != "" && !slices.Contains(redirected, resolve(u)) {
+		redirected = append(redirected, resolve(u))
+	}
+	withRedirected := func(targets []string) []string {
+		for _, r := range redirected {
+			if !slices.Contains(targets, r) {
+				targets = append(targets, r)
+			}
+		}
+		return targets
+	}
 
 	if seg := sedSegment.FindString(cmd); seg != "" && sedInPlaceFlag.MatchString(seg) {
-		return lastNonFlagToken(seg)
+		return withRedirected(lastNonFlagToken(seg))
 	}
 	if seg := awkSegment.FindString(cmd); seg != "" && awkInPlaceFlag.MatchString(seg) {
-		return lastNonFlagToken(seg)
+		return withRedirected(lastNonFlagToken(seg))
 	}
 	if seg := truncateSegment.FindString(cmd); seg != "" {
-		return lastNonFlagToken(seg)
+		return withRedirected(lastNonFlagToken(seg))
 	}
-	if n := len(redirects.writes); n > 0 {
-		return []string{resolve(redirects.writes[n-1])}
+	if len(redirected) > 0 {
+		return redirected
 	}
 	if hasUnsafeTee(cmd) {
 		seg := teeSegment.FindString(cmd)

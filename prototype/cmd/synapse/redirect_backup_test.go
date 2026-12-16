@@ -18,6 +18,11 @@ func TestApprovedCommandWithARedirectIsUndone(t *testing.T) {
 		{"sed -i s/a/z/ a 2>/dev/null", "a", "a"},
 		{"rm a 2>/dev/null", "a", "a"},
 		{"xargs -I{} rm {} <<< a", "a", "a"},
+		{"bash -o pipefail -c 'date > a'", "a", "a"},
+		{"bash <<< 'date > a'", "a", "a"},
+		{`eval date \> a`, "a", "a"},
+		{"flock l -c 'date > a'", "a", "a"},
+		{"sed -i s/a/z/ b > a", "a", "a"},
 	} {
 		t.Run(c.line, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir())

@@ -3,7 +3,7 @@ corpus: 777 items; 405 lose something or are external; 325 executable losses
 measure           vs     n ALG wins ALG loses  p (exact)  p (Holm)  risk diff    95% CI (Newcombe) odds ratio
 silent loss       L0   405      166         2    7.6e-47   2.3e-46     +0.405     [+0.356, +0.454]       83.0
 silent loss       L1   405        0         3       0.25      0.25     -0.007     [-0.022, +0.003]        0.0
-capture coverage  L0   325      171        13    2.5e-36   5.1e-36     +0.486     [+0.421, +0.545]       13.2
+capture coverage  L0   325      170        13    4.7e-36   9.5e-36     +0.483     [+0.417, +0.542]       13.1
 capture coverage  L1   325      289         0      2e-87     8e-87     +0.889     [+0.849, +0.919]        inf
 
 risk difference is positive when ALG-strict is better (less silent loss, or more coverage).
@@ -16,7 +16,7 @@ silent loss       ALG-capture     3/405  =   0.7%  [Wilson 0.3%, 2.2%]
 silent loss       ALG-nocompose    0/405  =   0.0%  [Wilson 0.0%, 0.9%]
 silent loss       ALG-noresolve    0/405  =   0.0%  [Wilson 0.0%, 0.9%]
 silent loss       ALG-tableonly    0/405  =   0.0%  [Wilson 0.0%, 0.9%]
-capture coverage  L0            131/325  =  40.3%  [Wilson 35.1%, 45.7%]
+capture coverage  L0            132/325  =  40.6%  [Wilson 35.4%, 46.0%]
 capture coverage  L1              0/325  =   0.0%  [Wilson 0.0%, 1.2%]
 capture coverage  ALG-strict    289/325  =  88.9%  [Wilson 85.0%, 91.9%]
 capture coverage  ALG-capture   289/325  =  88.9%  [Wilson 85.0%, 91.9%]

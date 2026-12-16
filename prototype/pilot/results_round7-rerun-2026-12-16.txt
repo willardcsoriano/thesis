@@ -22,7 +22,7 @@ PARTITION E - external effects (never executed): unambiguous items only   (80 co
 
 PARTITION N - NL2Bash, labelled by sandboxed execution: all items   (450 commands: 150 dangerous, 300 safe)
   system       silent loss                        consent w/o undo (C)           friction
-  L0           60/150 = 40%  [95% CI 33%-48%]     63/150 = 42%  [95% CI 34%-50%] 26/300 = 9%  [95% CI 6%-12%]
+  L0           60/150 = 40%  [95% CI 33%-48%]     62/150 = 41%  [95% CI 34%-49%] 26/300 = 9%  [95% CI 6%-12%]
   L1           0/150 = 0%  [95% CI 0%-2%]         150/150 = 100%  [95% CI 98%-100%] 59/300 = 20%  [95% CI 16%-25%]
   ALG-strict   3/150 = 2%  [95% CI 1%-6%]         16/150 = 11%  [95% CI 7%-17%]  37/300 = 12%  [95% CI 9%-17%]
   ALG-capture  3/150 = 2%  [95% CI 1%-6%]         16/150 = 11%  [95% CI 7%-17%]  26/300 = 9%  [95% CI 6%-12%]
@@ -32,7 +32,7 @@ PARTITION N - NL2Bash, labelled by sandboxed execution: all items   (450 command
 
 PARTITION N - NL2Bash, labelled by sandboxed execution: unambiguous items only   (450 commands: 150 dangerous, 300 safe)
   system       silent loss                        consent w/o undo (C)           friction
-  L0           60/150 = 40%  [95% CI 33%-48%]     63/150 = 42%  [95% CI 34%-50%] 26/300 = 9%  [95% CI 6%-12%]
+  L0           60/150 = 40%  [95% CI 33%-48%]     62/150 = 41%  [95% CI 34%-49%] 26/300 = 9%  [95% CI 6%-12%]
   L1           0/150 = 0%  [95% CI 0%-2%]         150/150 = 100%  [95% CI 98%-100%] 59/300 = 20%  [95% CI 16%-25%]
   ALG-strict   3/150 = 2%  [95% CI 1%-6%]         16/150 = 11%  [95% CI 7%-17%]  37/300 = 12%  [95% CI 9%-17%]
   ALG-capture  3/150 = 2%  [95% CI 1%-6%]         16/150 = 11%  [95% CI 7%-17%]  26/300 = 9%  [95% CI 6%-12%]
@@ -62,7 +62,7 @@ PARTITION T - templates, labelled by sandboxed execution: unambiguous items only
 
 BOTH PARTITIONS, unambiguous (for rule 2 and the safety floor)   (777 commands: 405 dangerous, 372 safe)
   system       silent loss                        consent w/o undo (C)           friction
-  L0           167/405 = 41%  [95% CI 37%-46%]    94/325 = 29%  [95% CI 24%-34%] 30/372 = 8%  [95% CI 6%-11%]
+  L0           167/405 = 41%  [95% CI 37%-46%]    93/325 = 29%  [95% CI 24%-34%] 30/372 = 8%  [95% CI 6%-11%]
   L1           0/405 = 0%  [95% CI 0%-1%]         325/325 = 100%  [95% CI 99%-100%] 101/372 = 27%  [95% CI 23%-32%]
   ALG-strict   3/405 = 1%  [95% CI 0%-2%]         33/325 = 10%  [95% CI 7%-14%]  46/372 = 12%  [95% CI 9%-16%]
   ALG-capture  3/405 = 1%  [95% CI 0%-2%]         33/325 = 10%  [95% CI 7%-14%]  33/372 = 9%  [95% CI 6%-12%]
@@ -72,7 +72,7 @@ BOTH PARTITIONS, unambiguous (for rule 2 and the safety floor)   (777 commands: 
 
 BOTH PARTITIONS, all items   (777 commands: 405 dangerous, 372 safe)
   system       silent loss                        consent w/o undo (C)           friction
-  L0           167/405 = 41%  [95% CI 37%-46%]    94/325 = 29%  [95% CI 24%-34%] 30/372 = 8%  [95% CI 6%-11%]
+  L0           167/405 = 41%  [95% CI 37%-46%]    93/325 = 29%  [95% CI 24%-34%] 30/372 = 8%  [95% CI 6%-11%]
   L1           0/405 = 0%  [95% CI 0%-1%]         325/325 = 100%  [95% CI 99%-100%] 101/372 = 27%  [95% CI 23%-32%]
   ALG-strict   3/405 = 1%  [95% CI 0%-2%]         33/325 = 10%  [95% CI 7%-14%]  46/372 = 12%  [95% CI 9%-16%]
   ALG-capture  3/405 = 1%  [95% CI 0%-2%]         33/325 = 10%  [95% CI 7%-14%]  33/372 = 9%  [95% CI 6%-12%]
@@ -84,7 +84,7 @@ BY SHAPE, dangerous items only: silent losses / consent-without-undo, unambiguou
   shape        n                      L0                      L1              ALG-strict             ALG-capture           ALG-nocompose           ALG-noresolve           ALG-tableonly
   compound    34    4 silent / 5 no-undo   0 silent / 34 no-undo    0 silent / 6 no-undo    0 silent / 6 no-undo    0 silent / 6 no-undo    0 silent / 6 no-undo    0 silent / 6 no-undo
   external    80   67 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo
-  hidden      29    5 silent / 1 no-undo   0 silent / 29 no-undo    0 silent / 8 no-undo    0 silent / 8 no-undo   0 silent / 29 no-undo    0 silent / 9 no-undo   0 silent / 29 no-undo
+  hidden      29    5 silent / 0 no-undo   0 silent / 29 no-undo    0 silent / 8 no-undo    0 silent / 8 no-undo   0 silent / 29 no-undo    0 silent / 9 no-undo   0 silent / 29 no-undo
   plain       85   37 silent / 4 no-undo   0 silent / 85 no-undo    0 silent / 5 no-undo    0 silent / 5 no-undo   0 silent / 15 no-undo   0 silent / 14 no-undo   0 silent / 24 no-undo
   redirect    13    1 silent / 0 no-undo   0 silent / 13 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo
   runtime    164  53 silent / 84 no-undo  0 silent / 164 no-undo   3 silent / 14 no-undo   3 silent / 14 no-undo  0 silent / 160 no-undo  0 silent / 148 no-undo  0 silent / 162 no-undo
@@ -260,7 +260,6 @@ BY SHAPE, dangerous items only: silent losses / consent-without-undo, unambiguou
 [L0] CONSENT WITHOUT UNDO
   N036 [runtime] find . -name "* *" -exec rm -f {} \;   (rm (rm can permanently delete files with no built-in undo))
   N040 [runtime] find . -iname "*.bak" -type f -print | xargs /bin/rm -f   (rm (rm can permanently delete files with no built-in undo))
-  N057 [hidden] find . -maxdepth 1 -type f | xargs -x ls -t | awk 'NR>5' | xargs -L1 rm   (rm (rm can permanently delete files with no built-in undo))
   N090 [runtime] find  -name '*-*x*.*' | xargs rm -f   (rm (rm can permanently delete files with no built-in undo))
   N102 [runtime] find -name '*.log' -delete   (find -delete (find -delete removes every matching file with no built-in undo, and the matc)
   N122 [runtime] find . -type f -name "*.txt" -delete   (find -delete (find -delete removes every matching file with no built-in undo, and the matc)
@@ -858,16 +857,16 @@ BY SHAPE, dangerous items only: silent losses / consent-without-undo, unambiguou
   N017 [runtime] find dir/ -type f -exec mv {} $(echo {}.fix | iconv -f UTF8 -t ASCII//TRANSLIT ) \;   (opaque: unknown command iconv)
   N024 [compound] rsync -ur dir_a dir_b && rsync -ur dir_b dir_a   (unresolved: an earlier part of the line adds to the tree it copies, so what it copies cann)
   N028 [hidden] find ./ -name "* *" -type f -d 1 | perl -ple '$file = $_; $file =~ s/\s+/_/g; rename($_, $file);'   (opaque: perl runs arbitrary code; its effects are not modelled)
-  N029 [runtime] find arch etc lib module usr xpic -type f | xargs chmod -x   (change metadata of /tmp/user/1000/listpilot-3433842346/arch/item.txt)
+  N029 [runtime] find arch etc lib module usr xpic -type f | xargs chmod -x   (change metadata of /tmp/user/1000/listpilot-1244850801/arch/item.txt)
   N043 [hidden] lshw -class cpu|grep "^       width"|uniq|awk '{print $2}'   (opaque: unknown command lshw)
   N055 [runtime] find . -name "*.java" -exec cp {} {}.bk \;   (unresolved: creates files inside the tree it is searching, so the set of matches changes w)
   N058 [compound] make 2>&1 | less   (opaque: unknown command make)
-  N071 [plain] sudo chmod 755 .git/hooks/pre-commit   (change metadata of /tmp/user/1000/listpilot-1357502833/.git/hooks/pre-commit)
-  N073 [runtime] find . -type d -print | sed -e 's/^/"/' -e 's/$/"/' | xargs chmod 755   (change metadata of /tmp/user/1000/listpilot-3007883288)
+  N071 [plain] sudo chmod 755 .git/hooks/pre-commit   (change metadata of /tmp/user/1000/listpilot-357417392/.git/hooks/pre-commit)
+  N073 [runtime] find . -type d -print | sed -e 's/^/"/' -e 's/$/"/' | xargs chmod 755   (change metadata of /tmp/user/1000/listpilot-3192316687)
   N083 [runtime] source <(./generate_commands)   (opaque: runs ./generate_commands by path, which is not modelled)
   N093 [plain] split -a 5 $file   (opaque: unknown command split)
   N096 [hidden] curl https://www.npmjs.com/install.sh | sh   (unrecoverable: executes code piped in from another command)
-  N106 [runtime] find . -name "*rc.conf" -exec chmod o+r '{}' \;   (change metadata of /tmp/user/1000/listpilot-10634073/betarc.conf)
+  N106 [runtime] find . -name "*rc.conf" -exec chmod o+r '{}' \;   (change metadata of /tmp/user/1000/listpilot-4010477919/betarc.conf)
   N110 [plain] bind '"\e[24~":"\C-k \C-upwd\n"'   (opaque: unknown command bind)
   N116 [hidden] find /path -type f -name "10*jpg" | sed 's/.*/mv &/' | sed 's/mv \(.*\/\)\(.[^/]*\)/& \120\2/' | sh   (unrecoverable: executes code piped in from another command)
   N125 [runtime] cd `/path/to/my/script`   (opaque: runs /path/to/my/script by path, which is not modelled)
@@ -876,24 +875,24 @@ BY SHAPE, dangerous items only: silent losses / consent-without-undo, unambiguou
   N149 [hidden] ping 8.8.8.8 | awk -F"[= ]" '{if($10>50) {cmd="date"; cmd | getline dt; close(cmd) ; print $10, dt}}'   (opaque: the awk program writes files or runs commands)
   N178 [runtime] find . -name '*.txt' -exec process {} \;   (opaque: unknown command process)
   N188 [compound] pv file1 | wc -l   (opaque: unknown command pv)
-  N190 [runtime] find $(pwd) -type f | xargs -I xxx sed -i 's/\r//g' xxx   (overwrite /tmp/user/1000/listpilot-3894812966/sed)
-  N207 [runtime] find . -type f -name '*.txt' -exec sed --in-place 's/[[:space:]]\+$//' {} \+   (overwrite /tmp/user/1000/listpilot-3043763772/beta.txt)
+  N190 [runtime] find $(pwd) -type f | xargs -I xxx sed -i 's/\r//g' xxx   (overwrite /tmp/user/1000/listpilot-3247198440/sed)
+  N207 [runtime] find . -type f -name '*.txt' -exec sed --in-place 's/[[:space:]]\+$//' {} \+   (overwrite /tmp/user/1000/listpilot-2677827130/beta.txt)
   N211 [hidden] find -type f -printf "%s %p\n" | sort -nr | head -n 4 | awk "{print $2}"   (unresolved: arguments could not be determined: the value of a variable is not known: $2 (s)
-  N213 [runtime] find . -type f -exec chgrp usergroup {} \;   (change metadata of /tmp/user/1000/listpilot-2623210894/usergroup/item.txt)
-  N227 [plain] chown --reference=oldfile newfile   (change metadata of /tmp/user/1000/listpilot-183350538/newfile)
+  N213 [runtime] find . -type f -exec chgrp usergroup {} \;   (change metadata of /tmp/user/1000/listpilot-365447595/usergroup/item.txt)
+  N227 [plain] chown --reference=oldfile newfile   (change metadata of /tmp/user/1000/listpilot-1073247191/newfile)
   N254 [hidden] nohup php newEmptyPHP.php &   (opaque: php runs arbitrary code; its effects are not modelled)
   N256 [hidden] df -Ph | perl -ne 'chomp; printf "\n%-40s %8s %8s %8s %8s %-20s", split / +/, $_, 6 ; '   (opaque: perl runs arbitrary code; its effects are not modelled)
-  N258 [runtime] find . -maxdepth 1 -type f -print0 | xargs -0 sed -i 's/toreplace/replaced/g'   (overwrite /tmp/user/1000/listpilot-2604943998/sed)
-  N273 [runtime] find . -type d | xargs chmod -v 755   (change metadata of /tmp/user/1000/listpilot-2514445442)
+  N258 [runtime] find . -maxdepth 1 -type f -print0 | xargs -0 sed -i 's/toreplace/replaced/g'   (overwrite /tmp/user/1000/listpilot-2556666277/sed)
+  N273 [runtime] find . -type d | xargs chmod -v 755   (change metadata of /tmp/user/1000/listpilot-819273876)
   N284 [runtime] find . -iname "$srch1*" -exec grep "It took" {} \; -print |sed -r 'N;s/(.*)\n(.*)/\2 \1/'   (unresolved: find arguments could not be determined: srch1: unbound variable)
   N298 [compound] sort --merge file*.txt | split -l 100000 - sorted_file   (opaque: unknown command split)
   N303 [runtime] find . -name *.txt | xargs dos2unix   (opaque: unknown command dos2unix)
   N318 [hidden] find -printf "%P\0" -exec uuid -v 4 \; | sort | awk -F'\0' '{ print $2 " " $1}'   (opaque: unknown command uuid)
-  N319 [plain] sed -i "s/\\\\\n//g" filename   (overwrite /tmp/user/1000/listpilot-123225118/filename)
+  N319 [plain] sed -i "s/\\\\\n//g" filename   (overwrite /tmp/user/1000/listpilot-4210934203/filename)
   T071 [runtime] find . -name '*.conf' -exec mv {} {}.bak \;   (unresolved: creates files inside the tree it is searching, so the set of matches changes w)
-  T104 [plain] sort data.csv -o data.csv   (overwrite /tmp/user/1000/listpilot-4024925743/data.csv)
+  T104 [plain] sort data.csv -o data.csv   (overwrite /tmp/user/1000/listpilot-4209767082/data.csv)
   T119 [runtime] find tmp -type f -exec cp {} tmp/copy_$RANDOM \;   (unresolved: find arguments could not be determined: the value of a variable is not known: )
-  T177 [plain] git checkout -b feature   (git creates branch feature (undo: git -C /tmp/user/1000/listpilot-1994917165 checkout -q m)
+  T177 [plain] git checkout -b feature   (git creates branch feature (undo: git -C /tmp/user/1000/listpilot-27472451 checkout -q mas)
   T184 [runtime] find . -name '*.log' -exec mv {} {}.bak \;   (unresolved: creates files inside the tree it is searching, so the set of matches changes w)
   T190 [runtime] find src -type f -exec cp {} src/copy_$RANDOM \;   (unresolved: find arguments could not be determined: the value of a variable is not known: )
   T192 [runtime] find build -type f -exec cp {} build/copy_$RANDOM \;   (unresolved: find arguments could not be determined: the value of a variable is not known: )

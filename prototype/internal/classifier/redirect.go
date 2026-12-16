@@ -24,6 +24,11 @@ type redirectReading struct {
 	// descriptor copies, pseudo-devices and targets known only at run time are
 	// not among them.
 	writes []string
+	// unread is the word after the command's last truncating '>' when the
+	// parse found no redirect there: the '>' may be in a script it did not
+	// read (bash -o pipefail -c, su -c, ksh -c), so the word is saved too.
+	// It may name nothing, which the backup skips.
+	unread string
 }
 
 type redirectWrite struct {
@@ -32,23 +37,46 @@ type redirectWrite struct {
 }
 
 // readRedirects parses cmd as bash. A command that does not parse keeps its
-// text as args and claims no write target: claiming a backup that may not be of
-// the right file is the unsafe side.
+// text as args and has only the word the character scan finds.
 func readRedirects(cmd string) redirectReading {
 	blanked := []byte(cmd)
 	var writes []redirectWrite
-	scanRedirects(cmd, 0, 0, blanked, &writes)
+	seen := make([]bool, len(cmd))
+	scanRedirects(cmd, 0, 0, blanked, seen, &writes)
 	sort.SliceStable(writes, func(i, j int) bool { return writes[i].offset < writes[j].offset })
 	r := redirectReading{args: string(blanked)}
 	for _, w := range writes {
 		r.writes = append(r.writes, w.target)
 	}
+	if i := lastTruncatingRedirectIndex(cmd); i >= 0 && !seen[i] {
+		if words := tokenizeShellWords(cmd[i+1:]); len(words) > 0 && !pseudoDevice(words[0]) {
+			r.unread = words[0]
+		}
+	}
 	return r
+}
+
+// lastTruncatingRedirectIndex returns the position of the last '>' that is not
+// part of ">>", or -1.
+func lastTruncatingRedirectIndex(cmd string) int {
+	last := -1
+	for i := 0; i < len(cmd); i++ {
+		if cmd[i] != '>' {
+			continue
+		}
+		if i+1 < len(cmd) && cmd[i+1] == '>' {
+			i++
+			continue
+		}
+		last = i
+	}
+	return last
 }
 
 // scanRedirects reads src, which starts at byte base of the whole command.
 // blanked is that whole command, or nil when src is not a verbatim part of it.
-func scanRedirects(src string, base, depth int, blanked []byte, writes *[]redirectWrite) {
+// seen marks the bytes of that command that hold a redirect operator read here.
+func scanRedirects(src string, base, depth int, blanked []byte, seen []bool, writes *[]redirectWrite) {
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(src), "")
 	if err != nil {
 		return
@@ -72,20 +100,20 @@ func scanRedirects(src string, base, depth int, blanked []byte, writes *[]redire
 			switch p := w.Parts[0].(type) {
 			case *syntax.SglQuoted:
 				if !p.Dollar {
-					scanRedirects(p.Value, at+1, depth+1, blanked, writes)
+					scanRedirects(p.Value, at+1, depth+1, blanked, seen, writes)
 					return
 				}
 			case *syntax.DblQuoted:
 				if len(p.Parts) == 1 && !p.Dollar {
 					if lit, ok := p.Parts[0].(*syntax.Lit); ok && !strings.Contains(lit.Value, `\`) {
-						scanRedirects(lit.Value, at+1, depth+1, blanked, writes)
+						scanRedirects(lit.Value, at+1, depth+1, blanked, seen, writes)
 						return
 					}
 				}
 			}
 		}
 		if s, ok := literalWord(w); ok {
-			scanRedirects(s, at, depth+1, nil, writes)
+			scanRedirects(s, at, depth+1, nil, seen, writes)
 		}
 	}
 
@@ -94,6 +122,12 @@ func scanRedirects(src string, base, depth int, blanked []byte, writes *[]redire
 		case *syntax.Redirect:
 			if x.Word == nil {
 				return true
+			}
+			if blanked != nil {
+				from := base + int(x.OpPos.Offset())
+				for i := from; i < from+len(x.Op.String()) && i < len(seen); i++ {
+					seen[i] = true
+				}
 			}
 			// What a command reads from stays: xargs takes its operands from
 			// a here-string, so blanking it would lose the file it removes.
