@@ -53,18 +53,31 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		return 0
 	}
 
+	// A step cut off in the middle only says what was expected of it; what is
+	// shown and applied is what the disk says happened. The journal is matched
+	// on the entry as recorded.
+	recorded := entry
+	entry = entry.Settled()
+
 	d := displaySafe
 	// A step that only recorded changes it could not save has nothing to put
 	// back; "Undo complete" for it was false (finding r2-atk5-08). It is
 	// dropped from the history so the step before it can be undone.
 	if !entry.Restorable() {
-		fmt.Fprintf(out, "Nothing from the last step (%s) can be put back: the changes it made could not be saved before it ran.\n", d(entry.Command))
-		if err := undo.PopLastJournalIf(journalPath, entry); err == nil {
+		why := "the changes it made could not be saved before it ran"
+		if recorded.Pending {
+			why = "it was stopped before it changed anything"
+		}
+		fmt.Fprintf(out, "Nothing from the last step (%s) can be put back: %s.\n", d(entry.Command), why)
+		if err := undo.PopLastJournalIf(journalPath, recorded); err == nil {
 			fmt.Fprintln(out, "I've removed it from the undo history. Run synapse undo again to undo the step before it.")
 		}
 		return 1
 	}
 	fmt.Fprintf(out, "Undoing: %s\n  (ran in %s, %s)\n", d(entry.Command), d(entry.Dir), ago(entry.Timestamp))
+	if entry.Pending {
+		fmt.Fprintln(out, "  This step did not finish: synapse was stopped while it ran, or it is still running. It may have done only part of this.")
+	}
 	for _, m := range entry.Moves {
 		fmt.Fprintf(out, "  move back: %s -> %s\n", d(m.NewPath), d(m.OldPath))
 	}
@@ -125,7 +138,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	// Removed only if it is still the entry shown: another synapse may have
 	// added or undone something while the person was deciding, and applying
 	// the shown entry after a different one was removed would lose that one.
-	if err := undo.PopLastJournalIf(journalPath, entry); err != nil {
+	if err := undo.PopLastJournalIf(journalPath, recorded); err != nil {
 		if errors.Is(err, undo.ErrJournalChanged) {
 			fmt.Fprintln(errOut, "error: the undo history changed while you were deciding (another synapse was running), so nothing was undone. Run synapse undo again to see the newest entry.")
 		} else {
@@ -137,7 +150,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	res := undo.ApplySafely(entry)
 	if res.Aborted {
 		// Nothing changed, so the entry goes back: it can still be undone.
-		if err := undo.AppendJournal(journalPath, entry); err != nil {
+		if err := undo.AppendJournal(journalPath, recorded); err != nil {
 			fmt.Fprintf(errOut, "error: could not put the entry back in the undo journal: %v\n", err)
 		}
 	}
