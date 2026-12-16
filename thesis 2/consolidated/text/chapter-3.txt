@@ -304,8 +304,8 @@ Table 3.1. Study evaluation machines
                                                   connections and copies of the logs
 
 
-Table 3.2. SynapseOS minimum deployment requirements. SynapseOS is distributed as a
-Linux system based on Debian 13 (Trixie).
+Table 3.2. SynapseOS minimum deployment requirements. SynapseOS runs on Debian
+13 (Trixie).
 
   Component       Minimum Requirement
 

@@ -264,11 +264,11 @@ another and do not describe a particular person’s computer. The rule for choos
 by machine is decided (Section 4.3): the 14B model on a machine with at least 15 GiB of
 installed memory and 8 cores when it is installed, the 3B model otherwise or when
 
-anything is unknown, and a set SYNAPSE_MODEL always wins. No system image
+anything is unknown, and a set SYNAPSE_MODEL always wins. As shipped, every
 
-carries the 14B model yet, so as shipped every machine runs the 3B model, and every
+machine runs the 3B model, and every figure in this paper about the deployed model is
 
-figure in this paper about the deployed model is about the 3B.
+about the 3B.
 
 ──────── p. 132 ────────
                                                                                             132
@@ -288,10 +288,7 @@ is used every day, a threat the one-day trial is to check (Chapter 3, Section 3.
 is bounded by the task coverage of the OSWorld benchmark and the custom task suite, and
 it excludes users with motor accessibility needs for ethics-review and recruitment reasons,
 
-so accessibility-specific configurations are out of scope (Section 1.7).        The bootable
-Debian 13 image, which Section 1.7 puts in scope, is not built (Section 4.4), and the study
-
-does not depend on it.
+so accessibility-specific configurations are out of scope (Section 1.7).
 
 
 
@@ -303,8 +300,8 @@ a) Complete the validation study
 
          The first recommendation is to run the validation study as Chapter 3 plans it,
 since it is the part of the evaluation this paper has not yet carried out. It needs ethics
-approval before any participant is recruited. As Chapter 3 plans, it runs on rented
 
+approval before any participant is recruited. As Chapter 3 plans, it runs on rented
 machines shown to the participant by remote desktop; that plan awaits the adviser’s
 approval, and the study must then state the limitations that follow from it, in particular that
 
@@ -313,105 +310,99 @@ and that every participant is a Windows-primary user (Section 5.3). The gates co
 
 order: the one-day trial of the remote setup, before the ethics application, with the study
 falling back to SynapseOS alone if the trial fails (Chapter 3, Section 1.2(d)); the adviser’s
-approval and then ethics approval; the 5-person pilot; and then the 40 participants, as
 
+approval and then ethics approval; the 5-person pilot; and then the 40 participants, as
 proposed, at a scale still to be agreed. Making the chat the desktop in GUI mode is wanted
 before the study, and if GUI mode is not ready at the readiness checkpoint the study runs
+
+in TUI mode (Chapter 3, System Environment Specifications). The study should report
+the model the participants used and why the rule of Section 4.3 chose it for the study
 
 ──────── p. 133 ────────
                                                                                           133
 
 
-in TUI mode (Chapter 3, System Environment Specifications); the bootable Debian 13
-image is not a prerequisite, since the study’s SynapseOS machine is a rented server
-(Section 4.4). The study should report the model the participants used and why the rule of
+machine, which the system states on its standard error stream, and, if that model is not the
+3B model, regenerate the model-generated partition of the corpus with it, as Chapter 3
+requires. Whatever it finds, including that participants are asked too often, should be
 
-Section 4.3 chose it for the study machine, which the system states on its standard error
-stream, and, if that model is not the 3B model, regenerate the model-generated partition of
-
-the corpus with it, as Chapter 3 requires. Whatever it finds, including that participants are
-asked too often, should be reported as it comes.
+reported as it comes.
 
 
 
 b) Further work on the analysis and the platform
          The 34 commands the analysis asked about without a capture name the next
-
 work, each cause pointing to a different piece: 9 run code in an interpreter or through
-awk’s system(), where the safe answer today is to ask; 8 run a program the analysis does
 
+awk’s system(), where the safe answer today is to ask; 8 run a program the analysis does
 not model, which a rule for each program would address; 5 depend on a variable with no
+
 value in the fixture; 4 are shred; 4 feed xargs from a here-string; 2 are a find -exec gzip
 writing inside the tree it searches; 1 removes its own working directory; and 1 is rsync over
 
 ssh, which acts on another machine. Beyond those, the analysis does not represent
 network mutations, anything on a remote host, what maintainer scripts do, or other
-
 package managers (Chapter 3, Section 2.1(a)), and the 80 external commands behind the
-silent-loss result were labeled from a table of state-changing tools rather than observed, so
 
+silent-loss result were labeled from a table of state-changing tools rather than observed, so
 a model of such effects and observed labels for them would strengthen the result; the
+
 package and service model should be checked by execution and not only by unit test; and
 the one rsync line whose undo failed, which the analysis now asks about and does not yet
 
 make recoverable, should be repaired by the real fix of Section 4.1 and Appendix D,
 which re-resolves what the line added before the copy reads it, and copies reached through
-
 a symbolic link, which the analysis can still report recoverable when undo would lose their
+
 content, should be closed. Because the analysis takes a command as a string, the corpus
-
 could be run again on commands written by another model, such as the 14B model, the
-
-──────── p. 134 ────────
-                                                                                          134
-
 
 one size clearly more accurate than the 3B (Section 4.3), to test whether the analysis holds
 on the differently shaped output of a more accurate model; and the 32B model should be
 
 scored for accuracy before it is offered at all.
+
+──────── p. 134 ────────
+                                                                                          134
+
+
          For the platform, the following are recommended as new work, beyond this
 study’s scope: a conversation that survives a restart; a summoned overlay; a conversation
 
 that is the desktop’s background layer with other windows on top, which goes beyond the
 chat-as-desktop of GUI mode that this study includes (Section 1.7); a setup conversation
-
 on first run; hardening profiles chosen at install; and, once the command-line layer is
-proven, application interfaces and screen-driven actions. Giving the model access to the
 
+proven, application interfaces and screen-driven actions. Giving the model access to the
 network would need the analysis first to represent network mutations and effects on a
+
 remote host, which it does not. Turning SynapseOS into a distribution that people install
 in place of the system they use is a direction after this thesis and not a claim of it.
 
 
 
 c) For builders of systems that run generated commands
-
          Sections 4.1 and 4.2 suggest five practices, each limited to the commands of the
+
 corpus. First, do not rely on a check that matches known-destructive names or patterns
 alone: the shipped checks of Codex CLI [32] and cc-safety-net [21] let 73% to 97% of the
 
 325 file-destroying commands run without asking, and the pattern list let 167 of the 405
 commands that lose something or act outside the filesystem run with no confirmation and
-
 no capture (Sections 4.1 and 5.1). Second, treat what the check cannot determine as
-unsafe: a list that asks about every command it does not recognize as read-only matched
 
+unsafe: a list that asks about every command it does not recognize as read-only matched
 the analysis at zero silent loss, at a higher cost in needless confirmations (Section 5.1).
+
 Third, capture before running and not only ask: a confirmation does not restore what an
 approved command then destroys, whereas a capture taken beforehand can, and a capture
 
 of what the command would destroy is what restored most of the file losses, where the lists
 planned captures for fewer than half, or none. Fourth, read a command’s structure and not
-
 its name, since the ablations of Section 4.2 show that composition and runtime-target
+
 resolution together supplied the capture and neither supplied much alone. Fifth, evaluate
-
-──────── p. 135 ────────
-                                                                                         135
-
-
 by executing the commands in a sandbox against labeled ground truth, on commands
-drawn after the check was frozen, and report friction as well as safety, because habituation
 
+drawn after the check was frozen, and report friction as well as safety, because habituation
 to repeated confirmations makes people stop reading them [4].
