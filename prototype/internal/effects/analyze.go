@@ -96,6 +96,12 @@ type overlay struct {
 	// no plan; it tells a later tool that compares times (rsync -u, its quick check)
 	// that it will not see the tree as it is now.
 	touched map[string]bool
+	// git clean's dry run is made before the line, so these record what an earlier
+	// or concurrent part can have changed about what it will find (gitclean.go).
+	// stale: something other than a plain removal ran. rms: an rm ran. cleans: how
+	// many times a git clean that removes was listed.
+	stale, rms bool
+	cleans     int
 }
 
 func newOverlay() *overlay {
@@ -104,6 +110,7 @@ func newOverlay() *overlay {
 
 func (o *overlay) clone() *overlay {
 	n := newOverlay()
+	n.stale, n.rms, n.cleans = o.stale, o.rms, o.cleans
 	for k, v := range o.created {
 		n.created[k] = v
 	}
@@ -463,6 +470,14 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		return
 	}
 	st.preAssign(s, sc)
+	if s.Background {
+		cleans := st.virt.cleans
+		defer func() {
+			if st.virt.cleans > cleans {
+				st.issue(IssueUnresolved, st.text(s), "git clean runs in the background, so what it removes cannot be listed beforehand")
+			}
+		}()
+	}
 	for _, r := range s.Redirs {
 		st.redirect(r, sc)
 	}
@@ -477,6 +492,8 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			// of them may fail.
 			stages := flattenPipe(x)
 			starts := make([]int, len(stages)+1)
+			cleans, stale, rms := st.virt.cleans, st.virt.stale, st.virt.rms
+			st.virt.stale, st.virt.rms = false, false
 			for i, stage := range stages {
 				if i > 0 {
 					st.virt.doubt()
@@ -486,6 +503,10 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			}
 			starts[len(stages)] = len(st.an.Effects)
 			st.racingMoves(starts)
+			if st.virt.cleans > cleans && (st.virt.stale || st.virt.rms) {
+				st.issue(IssueUnresolved, st.text(s), "git clean runs at the same time as a command that changes files, so what it removes cannot be listed beforehand")
+			}
+			st.virt.stale, st.virt.rms = st.virt.stale || stale, st.virt.rms || rms
 			st.virt.doubt()
 		case syntax.OrStmt:
 			sc.fresh(func() {
@@ -676,6 +697,10 @@ func (st *state) loopBody(body []*syntax.Stmt, sc *scope, prep func(*scope)) {
 	scratch := st.child(st.depth)
 	scratch.virt = st.virt.clone()
 	scratch.stmts(body, once)
+	if scratch.virt.cleans > st.virt.cleans {
+		// A later pass runs git clean after whatever an earlier one did.
+		st.virt.stale = true
+	}
 	pass := sc.clone()
 	pass.join(sc, once)
 	pass.cded = once.cded
@@ -1127,6 +1152,9 @@ type call struct {
 	// targets as the current user could miss what root can reach and read as "nothing
 	// found", so such commands are never resolved.
 	priv bool
+	// cleanOnly is set by git clean, which changes nothing a later git clean reads
+	// beyond what cleans already counts.
+	cleanOnly bool
 }
 
 func (c *call) abs(p string) string { return absIn(c.sc, p) }
@@ -1137,6 +1165,9 @@ func (st *state) add(c *call, e Effect) {
 		return
 	}
 	e.Source = c.src
+	if e.Kind != Remove || e.MovedTo != "" || e.Hint != "" {
+		st.virt.stale = true
+	}
 	if e.Kind == Remove && e.MovedTo == "" && e.Hint == "" && (e.Path == st.a.WD || strings.HasPrefix(st.a.WD, e.Path+"/")) {
 		// The directory the command runs in cannot be moved aside to a holding
 		// directory while the command is running in it.
@@ -1502,6 +1533,14 @@ func (st *state) dispatch(c *call) {
 	}
 	if readOnlyForm(name, c.args, c.aerr == nil) {
 		return
+	}
+	// Set after the rule, so a git clean does not count against itself. A command
+	// with no effects of its own (git reset, git config) still counts.
+	switch name {
+	case "rm", "rmdir", "unlink":
+		defer func() { st.virt.rms = true }()
+	default:
+		defer func() { st.virt.stale = st.virt.stale || !c.cleanOnly }()
 	}
 	if c.sc.wd == unknownWD {
 		// Every rule checks whether its targets exist before recording an effect, and

@@ -1,12 +1,13 @@
 ## Overview
 
-This is the log of every soundness defect found in the recoverability analysis (`prototype/internal/effects`) after the round-7 corpus was frozen on 2026-10-09: twenty-five so far, plus one in undo (defect 8), each with how it was found, the command shape that triggered it, what it would have cost a user, the fix, and its effect on the reported results. Every one has been fixed with a regression test, and before defect 15 none changed a single decision on the round-7 corpus. Defect 15 turns N024, the one command round 7 could not restore, into a question; defects 16 to 18 and 20 to 25, found by the reviews of that fix, change no round-7 decision. No number in the paper moved, because the paper's numbers belong to the frozen analyzer. The pattern matters more than any single entry. Until defect 19 the per-command rules held up, and every defect from the fifth to the eighteenth lies where parts of one command line interact (an earlier part changes what a later part sees, or may fail before it), a shape the corpus almost never contains. Defects 19 and 20 are single copies that neither the corpus nor the differential test's generator ever produced, the same lesson about where the generated lines reach; defects 21 to 25 also need no earlier part of the line, lying in how rsync's resolver reads its own options and configuration. The log ends with why that happened and the test that would find the next one before a reviewer does: differential testing of generated compound lines against the sandbox.
+This is the log of every soundness defect found in the recoverability analysis (`prototype/internal/effects`) after the round-7 corpus was frozen on 2026-10-09: twenty-six so far, plus one in undo (defect 8), each with how it was found, the command shape that triggered it, what it would have cost a user, the fix, and its effect on the reported results. Every one has been fixed with a regression test, and before defect 15 none changed a single decision on the round-7 corpus. Defect 15 turns N024, the one command round 7 could not restore, into a question; defects 16 to 18 and 20 to 25, found by the reviews of that fix, change no round-7 decision. No number in the paper moved, because the paper's numbers belong to the frozen analyzer. The pattern matters more than any single entry. Until defect 19 the per-command rules held up, and every defect from the fifth to the eighteenth lies where parts of one command line interact (an earlier part changes what a later part sees, or may fail before it), a shape the corpus almost never contains. Defects 19 and 20 are single copies that neither the corpus nor the differential test's generator ever produced, the same lesson about where the generated lines reach; defects 21 to 25 also need no earlier part of the line, lying in how rsync's resolver reads its own options and configuration. Defect 26 is again that shape, in the preview of `git clean`. The log ends with why that happened and the test that would find the next one before a reviewer does: differential testing of generated compound lines against the sandbox.
 
 ## Table of Contents
 
 - [Overview](#overview)
 - [The defects](#the-defects)
   - [Defect 7 in detail](#defect-7-in-detail)
+  - [Defect 26: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-26-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Effect on the reported results](#effect-on-the-reported-results)
 - [Why there were seven](#why-there-were-seven)
 - [What would find the next one first](#what-would-find-the-next-one-first)
@@ -227,3 +228,12 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 - **`make composecheck`** on seed 20261015: 3,096 of 3,096.
 - **The generator's first development seed:** 408 of 408 lines it runs restored, against 301 of 414 on defect 15's guard alone. That seed is development data for both defects: it is where they were found.
 
+## Defect 26: `git clean` previewed before the line changed what it reads (2026-12-16, #314)
+
+**Command shape:** `rm .gitignore; git clean -fdq`, or any line whose earlier part changes an ignore file, an exclude file, git's settings, a repository folder or the index.
+
+**Cost:** the analysis asked git what `git clean` would remove before the line ran, so files that stopped being ignored were neither saved nor warned about. Confirm and then undo lost them, with the analysis strict.
+
+**Fix:** not modelled, failed closed. `git clean` is confident only when everything earlier on the line is read-only, a `cd`, or an `rm` of something git does not read. Otherwise the line is shown as one undo may not restore. The same holds for a `git clean` that runs concurrently with such a command.
+
+**Effect:** more lines with `git clean` are warned about. Test: `prototype/cmd/synapse/gitclean_after_test.go`. Not re-measured on the round-7 corpus.
