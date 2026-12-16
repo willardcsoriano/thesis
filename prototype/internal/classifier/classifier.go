@@ -645,11 +645,10 @@ func TrashTargets(cmd, wd string) []string {
 
 // gitResetHardPattern and gitCleanForcePattern are the same patterns the
 // "git reset --hard"/"git clean -f" rules above match, factored out so
-// IsGitResetHard/IsGitCleanForce/GitCleanDryRunCommand can reuse them
+// IsGitResetHard/IsGitCleanForce can reuse them
 // without duplicating or recompiling the pattern.
 var gitResetHardPattern = regexp.MustCompile(`\bgit\s+reset\b[^|;&]*--hard\b`)
 var gitCleanForcePattern = regexp.MustCompile(`\bgit\s+clean\b[^|;&]*-\w*f`)
-var gitCleanSegment = regexp.MustCompile(`\bgit\s+clean\b[^|;&]*`)
 
 // IsGitResetHard reports whether cmd contains a git reset --hard
 // invocation — internal/undo uses this to decide whether to capture the
@@ -661,23 +660,6 @@ func IsGitResetHard(cmd string) bool {
 // IsGitCleanForce reports whether cmd contains a git clean -f invocation.
 func IsGitCleanForce(cmd string) bool {
 	return gitCleanForcePattern.MatchString(cmd)
-}
-
-// GitCleanDryRunCommand returns a dry-run variant of cmd's git clean -f
-// invocation — inserting -n, which git honors as an override even when -f
-// is also present (verified empirically, Session 26: `git clean -n -f`
-// removes nothing, only reports what would be removed) — for
-// internal/undo to learn exactly which untracked paths a confirmed git
-// clean -f would remove before anything is actually removed, the same way
-// TrashTargets already knows rm's targets directly from its argument list.
-// ok is false if cmd has no git clean -f invocation to transform.
-func GitCleanDryRunCommand(cmd string) (string, bool) {
-	seg := gitCleanSegment.FindString(cmd)
-	if seg == "" || !gitCleanForcePattern.MatchString(seg) {
-		return "", false
-	}
-	dryRunSeg := strings.Replace(seg, "clean", "clean -n", 1)
-	return strings.Replace(cmd, seg, dryRunSeg, 1), true
 }
 
 // chmodSegment, chownSegment, and recursiveFlag isolate a chmod/chown

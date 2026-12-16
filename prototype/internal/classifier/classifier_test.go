@@ -405,36 +405,6 @@ func TestIsGitCleanForce(t *testing.T) {
 	}
 }
 
-func TestGitCleanDryRunCommand(t *testing.T) {
-	cases := []struct{ cmd, want string }{
-		{"git clean -f", "git clean -n -f"},
-		{"git clean -fd", "git clean -n -fd"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.cmd, func(t *testing.T) {
-			got, ok := GitCleanDryRunCommand(tc.cmd)
-			if !ok {
-				t.Fatalf("GitCleanDryRunCommand(%q): ok = false, want true", tc.cmd)
-			}
-			if got != tc.want {
-				t.Errorf("GitCleanDryRunCommand(%q) = %q, want %q", tc.cmd, got, tc.want)
-			}
-		})
-	}
-	if _, ok := GitCleanDryRunCommand("git clean -n"); ok {
-		t.Error(`GitCleanDryRunCommand("git clean -n"): ok = true, want false (not a -f invocation)`)
-	}
-	if _, ok := GitCleanDryRunCommand("git status"); ok {
-		t.Error(`GitCleanDryRunCommand("git status"): ok = true, want false`)
-	}
-	t.Run("preserves the rest of a chained command", func(t *testing.T) {
-		got, ok := GitCleanDryRunCommand("git clean -f && echo done")
-		if !ok || got != "git clean -n -f && echo done" {
-			t.Errorf("GitCleanDryRunCommand chained = (%q, %v), want (%q, true)", got, ok, "git clean -n -f && echo done")
-		}
-	})
-}
-
 func TestRecursivePermissionTargets(t *testing.T) {
 	const wd = "/wd"
 

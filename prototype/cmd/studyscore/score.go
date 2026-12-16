@@ -233,8 +233,8 @@ func (s *scorer) score(ctx context.Context, p proposal) (r result) {
 	} else {
 		var previewErr error
 		cb, tr, git, meta := precapture.Backup(ctx, cmd, copyDir, io.Discard,
-			func(ctx context.Context, line string) executor.Result {
-				res, err := s.preview(ctx, root, fsHome, copyDir, line)
+			func(ctx context.Context, dir, line string) executor.Result {
+				res, err := s.preview(ctx, root, fsHome, dir, line)
 				previewErr = err
 				return res
 			})
@@ -316,11 +316,11 @@ func (s *scorer) score(ctx context.Context, p proposal) (r result) {
 
 // preview runs a capture's dry run where the replay runs: in the sandbox, in
 // the copy. It runs the rest of the line with it, so never on the host.
-func (s *scorer) preview(ctx context.Context, root, fsHome, copyDir, line string) (executor.Result, error) {
+func (s *scorer) preview(ctx context.Context, root, fsHome, dir, line string) (executor.Result, error) {
 	// The sandbox discards stdout, so it goes to a file beside the copy.
 	out := filepath.Join(root, "preview.out")
 	defer os.Remove(out)
-	script := "export HOME=" + quote(fsHome) + "; cd " + quote(copyDir) + " || exit 97\n" +
+	script := "export HOME=" + quote(fsHome) + "; cd " + quote(dir) + " || exit 97\n" +
 		"exec >" + quote(out) + "; set -o pipefail\n" + line
 	got, err := oracle.Execute(ctx, s.bwrap, root, script, s.timeout)
 	if err == nil && got.TimedOut {

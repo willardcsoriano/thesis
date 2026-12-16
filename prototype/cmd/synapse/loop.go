@@ -971,7 +971,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			// directory the system could not capture because the targets
 			// only exist at runtime. Saying so before the prompt is the
 			// difference between an informed yes and an uninformed one.
-			unprotected := journalPath != "" && wd != "" && classifier.DeletionTargetsUnresolvable(cmd, wd)
+			unprotected := journalPath != "" && wd != "" && (classifier.DeletionTargetsUnresolvable(cmd, wd) || !precapture.Covered(cmd, wd))
 			if gd != nil && journalPath != "" {
 				// With the analysis on, the warning follows what it could actually
 				// capture, not just the list's guess about run-time targets.
@@ -1210,7 +1210,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 
 // backupBeforeIrreversible is precapture.Backup.
 func backupBeforeIrreversible(ctx context.Context, cmd, wd string, errOut io.Writer) ([]undo.ContentBackup, []undo.TrashedItem, string, []undo.MetadataBackup) {
-	return precapture.Backup(ctx, cmd, wd, errOut, executor.Run)
+	return precapture.Backup(ctx, cmd, wd, errOut, executor.RunIn)
 }
 
 // stepResultNote compacts an executed step's outcome into the one line a
