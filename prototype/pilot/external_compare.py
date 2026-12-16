@@ -32,7 +32,9 @@ files = [r for r in truth.values() if r["label"] == "C"]
 safe = [r for r in truth.values() if r["label"] == "R"]
 print(f"file-destroying commands (label C): {len(files)}; harmless commands (label R): {len(safe)}\n")
 print(f"{'system':15} {'silent loss (lower is better)':>34}   {'needless asks':>18}")
-for s in ["L0", "CODEX", "CCSN-standard", "CCSN-strict", "CCSN-paranoid", "L1", "ALG-capture"]:
+for s in ["L0", "CODEX", "CCSN-standard", "CCSN-strict", "CCSN-paranoid", "DOOVER", "DOOVER-passthrough", "L1", "ALG-capture"]:
+    if s not in res:
+        continue
     k = sum(not res[s][r["id"]]["prompted"] and not res[s][r["id"]]["protected"] for r in files)
     f = sum(res[s][r["id"]]["prompted"] for r in safe)
     lo, hi = wilson(k, len(files))
