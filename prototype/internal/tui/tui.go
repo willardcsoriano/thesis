@@ -501,7 +501,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func inputView(in textinput.Model) string {
 	value, pos := []rune(in.Value()), in.Position()
 	if shown := termsafe.Display(string(value)); shown != string(value) {
+		// The scroll offsets were computed for the raw text, where a control
+		// has no width: rebuild them from an empty box, or part of the task
+		// is left out of the row.
+		in.Reset()
 		in.SetValue(shown)
+		in.CursorStart()
 		in.SetCursor(utf8.RuneCountInString(termsafe.Display(string(value[:pos]))))
 	}
 	return in.View()
