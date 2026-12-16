@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,12 +22,21 @@ import (
 // folder dir. The line holds nothing else from the confirmed command.
 type Runner func(ctx context.Context, dir, line string) executor.Result
 
-// Covered reports whether Backup can save everything cmd removes. It is false
-// only for a line with a git clean that holds a part whose effect cannot be
-// told without running it; the person is told before being asked.
+// Covered reports whether Backup can save everything cmd overwrites or removes.
+// It is false, and the person is told before being asked, for a line that
+// writes a file its text does not name, that moves something and also removes,
+// or that holds a git clean next to a part whose effect cannot be told without
+// running it.
 func Covered(cmd, wd string) bool {
 	plan := planClean(cmd, wd)
-	return plan.complete || (!plan.found && !classifier.IsGitCleanForce(cmd))
+	switch {
+	case plan.unreadable:
+		return false
+	case plan.found:
+		return plan.complete
+	}
+	removes := len(plan.removes) > 0 || len(classifier.TrashTargets(cmd, wd)) > 0
+	return !(plan.moves && removes) && !classifier.IsGitCleanForce(cmd)
 }
 
 // Backup runs every pre-execution backup that applies to
@@ -47,9 +57,9 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 		targets = append(targets, dst)
 	}
 	plan := planClean(cmd, wd)
-	if plan.found {
-		targets = outermost(append(targets, plan.writes...))
-	}
+	targets = append(targets, plan.writes...)
+	slices.Sort(targets)
+	targets = slices.Compact(targets)
 	if len(targets) > 0 {
 		var errs []error
 		contentBackups, errs = undo.BackupContent(targets)
@@ -64,9 +74,8 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 	if !(plan.found && plan.complete) {
 		trashCandidates = classifier.TrashTargets(cmd, wd)
 	}
-	if plan.found {
-		trashCandidates = append(trashCandidates, plan.removes...)
-	}
+	// The plan follows cd, which the classifier does not.
+	trashCandidates = append(trashCandidates, plan.removes...)
 	for _, p := range plan.previews {
 		dryCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		result := run(dryCtx, p.dir, p.line)
@@ -90,7 +99,11 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 	trashCandidates = outermost(trashCandidates)
 	if len(trashCandidates) > 0 {
 		var errs []error
-		trashed, errs = undo.TrashPreserve(trashCandidates)
+		keep := undo.TrashPreserve
+		if plan.other {
+			keep = undo.TrashCopy
+		}
+		trashed, errs = keep(trashCandidates)
 		for _, e := range errs {
 			fmt.Fprintf(errOut, "warning: could not preserve a file before deleting it: %v\n", e)
 		}

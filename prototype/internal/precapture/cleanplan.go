@@ -28,19 +28,36 @@ type cleanPlan struct {
 	removes  []string
 	previews []preview
 	writes   []string // files a redirect writes, copied before the line runs
+
+	other      bool // some part can do more than remove: cd, rm and git clean cannot
+	moves      bool // some part is mv or git mv
+	unreadable bool // a redirect writes a file the text does not name
+
+	seen map[*syntax.Redirect]bool
 }
 
 func planClean(cmd, wd string) cleanPlan {
-	p := &cleanPlan{src: cmd, complete: true}
+	p := &cleanPlan{src: cmd, complete: true, seen: map[*syntax.Redirect]bool{}}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
-		p.complete = false
+		p.complete, p.other = false, true
+		p.unreadable = strings.Contains(cmd, ">")
 		return *p
 	}
 	dir := wd
 	for _, st := range f.Stmts {
 		p.stmt(st, &dir)
 	}
+	// A redirect inside a loop, a condition or a substitution was not met above,
+	// and the folder it runs in is not known. A literal absolute name is still
+	// copied.
+	syntax.Walk(f, func(n syntax.Node) bool {
+		if r, ok := n.(*syntax.Redirect); ok && !p.seen[r] && writesFile(r) {
+			p.unreadable = true
+			p.redirects([]*syntax.Redirect{r}, "")
+		}
+		return true
+	})
 	return *p
 }
 
@@ -104,6 +121,8 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 	name, _, ok := plainWord(c.Args[0])
 	args := c.Args[1:]
 	switch {
+	case ok && filepath.Base(name) == "mv":
+		p.complete, p.other, p.moves = false, true, true
 	case ok && name == "cd":
 		*dir = p.cd(args, *dir)
 	case ok && name == "rm":
@@ -113,13 +132,24 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 			p.gitClean(args[1:], *dir)
 			return
 		}
-		p.complete = false
+		p.complete, p.other = false, true
+		p.moves = p.moves || behindOptions(args) == "mv"
 		// git -C dir clean, git -c k=v clean: a git clean all the same, run
 		// somewhere or some way the dry run here would not copy.
 		p.found = p.found || behindOptions(args) == "clean"
 	default:
-		p.complete = false
+		p.complete, p.other = false, true
 	}
+}
+
+// writesFile reports a redirect that writes into the file it names.
+func writesFile(r *syntax.Redirect) bool {
+	switch r.Op {
+	case syntax.RdrOut, syntax.AppOut, syntax.RdrClob, syntax.RdrAll, syntax.AppAll, syntax.RdrInOut:
+		v, _, ok := plainWord(r.Word)
+		return !ok || v != "/dev/null"
+	}
+	return false
 }
 
 // redirects notes the files written by name. A redirect writes into the file
@@ -127,13 +157,14 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 // content.
 func (p *cleanPlan) redirects(redirs []*syntax.Redirect, dir string) {
 	for _, r := range redirs {
-		switch r.Op {
-		case syntax.RdrOut, syntax.AppOut, syntax.RdrClob, syntax.RdrAll, syntax.AppAll, syntax.RdrInOut:
-		default:
+		p.seen[r] = true
+		if !writesFile(r) {
 			continue
 		}
+		p.other = true
 		v, glob, ok := plainWord(r.Word)
 		if !ok || glob || (dir == "" && !filepath.IsAbs(v)) {
+			p.unreadable = true
 			continue
 		}
 		if !filepath.IsAbs(v) {
