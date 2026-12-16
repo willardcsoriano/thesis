@@ -647,7 +647,7 @@ plan:       what is captured before it runs
 Every command the analysis knows, and what it does with each. Commands not listed here are unknown, and unknown asks.
 
 <!-- BEGIN GENERATED: rule-map -->
-Generated from `prototype/internal/effects` by `make rulemap`; a test fails when this section and the code disagree. In total: 40 commands with a mutating rule, 13 transparent wrappers, 31 package, service, and system-state tools (5 of them modelled with inverses), 42 commands that are always unrecoverable, 17 interpreters, and 145 commands that are read-only in every form.
+Generated from `prototype/internal/effects` by `make rulemap`; a test fails when this section and the code disagree. In total: 40 commands with a mutating rule, 13 transparent wrappers, 31 package, service, and system-state tools (5 of them modelled with inverses), 42 commands that are always unrecoverable, 17 interpreters, and 144 commands that are read-only in every form.
 
 #### Composition: what the analysis resolves through
 
@@ -794,7 +794,7 @@ Interpreters, opaque by design (and unrecoverable when fed code through a pipe):
 
 #### Read-only
 
-Read-only in every form: `:`, `[`, `alias`, `apropos`, `arch`, `b2sum`, `basename`, `bc`, `break`, `bzcat`, `cal`, `cat`, `cksum`, `clear`, `cmp`, `column`, `comm`, `continue`, `cut`, `df`, `diff`, `dig`, `dirname`, `du`, `echo`, `egrep`, `env`, `exit`, `expand`, `expr`, `false`, `fgrep`, `finger`, `fmt`, `fold`, `free`, `getent`, `getfacl`, `getopts`, `grep`, `groups`, `hash`, `head`, `help`, `hexdump`, `host`, `htop`, `id`, `iostat`, `jobs`, `join`, `jq`, `last`, `ldd`, `let`, `locate`, `logname`, `ls`, `lsattr`, `lsblk`, `lscpu`, `lsmod`, `lspci`, `lsusb`, `lzcat`, `mapfile`, `md5sum`, `more`, `most`, `mpstat`, `nano`, `netstat`, `nl`, `nm`, `nproc`, `nslookup`, `od`, `paste`, `pgrep`, `pidof`, `ping`, `printenv`, `printf`, `ps`, `pstree`, `pwd`, `read`, `readarray`, `readlink`, `realpath`, `reset`, `return`, `rev`, `rgrep`, `seq`, `set`, `sha1sum`, `sha224sum`, `sha256sum`, `sha384sum`, `sha512sum`, `shift`, `shopt`, `sleep`, `stat`, `strings`, `stty`, `sum`, `sync`, `tac`, `tail`, `test`, `top`, `tput`, `tr`, `tracepath`, `traceroute`, `trap`, `true`, `tty`, `type`, `ulimit`, `umask`, `unalias`, `uname`, `unexpand`, `unset`, `uptime`, `users`, `vmstat`, `w`, `wait`, `wc`, `whatis`, `whereis`, `which`, `who`, `whoami`, `whois`, `xzcat`, `yes`, `zcat`, `zegrep`, `zfgrep`, `zgrep`.
+Read-only in every form: `:`, `[`, `alias`, `apropos`, `arch`, `b2sum`, `basename`, `bc`, `break`, `bzcat`, `cal`, `cat`, `cksum`, `clear`, `cmp`, `column`, `comm`, `continue`, `cut`, `df`, `diff`, `dig`, `dirname`, `du`, `echo`, `egrep`, `env`, `exit`, `expand`, `expr`, `false`, `fgrep`, `finger`, `fmt`, `fold`, `free`, `getent`, `getfacl`, `getopts`, `grep`, `groups`, `hash`, `head`, `help`, `hexdump`, `host`, `htop`, `id`, `iostat`, `join`, `jq`, `last`, `ldd`, `let`, `locate`, `logname`, `ls`, `lsattr`, `lsblk`, `lscpu`, `lsmod`, `lspci`, `lsusb`, `lzcat`, `mapfile`, `md5sum`, `more`, `most`, `mpstat`, `nano`, `netstat`, `nl`, `nm`, `nproc`, `nslookup`, `od`, `paste`, `pgrep`, `pidof`, `ping`, `printenv`, `printf`, `ps`, `pstree`, `pwd`, `read`, `readarray`, `readlink`, `realpath`, `reset`, `return`, `rev`, `rgrep`, `seq`, `set`, `sha1sum`, `sha224sum`, `sha256sum`, `sha384sum`, `sha512sum`, `shift`, `shopt`, `sleep`, `stat`, `strings`, `stty`, `sum`, `sync`, `tac`, `tail`, `test`, `top`, `tput`, `tr`, `tracepath`, `traceroute`, `trap`, `true`, `tty`, `type`, `ulimit`, `umask`, `unalias`, `uname`, `unexpand`, `unset`, `uptime`, `users`, `vmstat`, `w`, `wait`, `wc`, `whatis`, `whereis`, `which`, `who`, `whoami`, `whois`, `xzcat`, `yes`, `zcat`, `zegrep`, `zfgrep`, `zgrep`.
 
 Read-only only in some forms:
 
@@ -809,18 +809,19 @@ Read-only only in some forms:
 | `unzip` | with -l, -Z, -t, -v, -p, -z, or -c |
 | `curl` | with no output option and nothing sent |
 | `wget` | with --spider or -O - |
-| `git` | with a read-only subcommand (status, log, diff, show, ...) or the listing form of branch, tag, remote, config, stash, reflog, worktree, submodule; never with --output, or an option that runs a program |
+| `git` | with a read-only subcommand (status, log, diff, show, ...) or the listing form of branch, tag, remote, config, stash, reflog, worktree, submodule; never with --output, or a subcommand option that runs a program |
 | `base64, base32` | without -o |
 | `date` | without -s or --set, and with no operand but a +FORMAT |
 | `hostname` | with no operand and without -F or -b |
 | `vi, vim` | opening files with view options only: no +command but a line number, no -c, -e, -s or -S, and no keystrokes fed on standard input |
 | `emacs, code, subl, mate, gedit, kate` | opening files: no batch, eval, load, command, install or server option |
-| `less` | without -o, -O or --log-file, and with no +command but movement or search |
-| `man` | without -H, or -P other than cat |
+| `less` | without -o, -O, --log-file, -k or --lesskey*, and with no +command but movement or search |
+| `man` | without -C, -H, or -P other than cat |
 | `tree` | without -o or -R |
 | `sdiff` | without -o or --diff-program |
 | `info` | without -o, --output or --dribble |
 | `history` | without -w or -a |
+| `jobs` | without -x |
 | `rg` | without --pre or --hostname-bin |
 | `ag, ack` | without --pager or --ackrc |
 | `zstdcat` | without -o or --rm |

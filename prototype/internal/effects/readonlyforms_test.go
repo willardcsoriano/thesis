@@ -67,6 +67,20 @@ func TestWritingFormsAsk(t *testing.T) {
 		"git fetch . +main:side",
 		"git fsck --lost-found",
 		"git push --receive-pack='rm a.txt' . main",
+		"less $'+/a\\r!touch x\\r' a.txt",
+		"less $'--lesskey-content=#env\\nLESSOPEN=|cmd %s' a.txt",
+		"less -k keys a.txt",
+		"man -C cfg ls",
+		"jobs -x rm a.txt",
+		"git notes --ref review remove HEAD",
+		"git branch -v -D side",
+		"git branch -a -C master side",
+		"git branch -v --del side",
+		"git branch -v -u origin/main",
+		"git remote -v remove origin",
+		"date -u -I 010100002030",
+		"date -us 2030-01-01",
+		"hostname --fil=a.txt",
 	} {
 		t.Run(cmd, func(t *testing.T) {
 			an := analyze(t, fixture(t), cmd, true)
@@ -87,6 +101,7 @@ func TestReadingFormsStillRun(t *testing.T) {
 		"git log --oneline", "git diff --output-indicator-new=x", "git grep -n x", "git branch -a",
 		"git tag -l", "git worktree list", "git submodule status", "git fetch origin main",
 		"git branch side", "git tag v2",
+		"jobs -l", "git remote -v", "git branch -v", "git branch -r --contains HEAD", "date -r a.txt +%s", "date -uIseconds",
 	} {
 		t.Run(cmd, func(t *testing.T) {
 			an := analyze(t, fixture(t), cmd, true)
