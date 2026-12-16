@@ -1,6 +1,7 @@
 package undo
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -139,15 +140,38 @@ func TestReplaceJournal(t *testing.T) {
 	if got := commands(); got != "[other session][unreadable]" {
 		t.Fatalf("after remove: %s", got)
 	}
-	// Undone while the command still ran: removing does nothing, and what the
-	// command did afterwards is added again.
+	// Undone while the command still ran: nothing is removed or put back.
 	if err := ReplaceJournal(path, mine, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReplaceJournal(path, mine, &done); err != nil {
+	if err := ReplaceJournal(path, mine, &done); !errors.Is(err, ErrJournalChanged) {
+		t.Fatalf("err = %v, want ErrJournalChanged", err)
+	}
+	if got := commands(); got != "[other session][unreadable]" {
+		t.Fatalf("after the gone entry: %s", got)
+	}
+}
+
+// A git reset that may not have run is not applied: it would drop later commits.
+func TestSettledPendingEntryResetsNoGitHistory(t *testing.T) {
+	e := Entry{Dir: t.TempDir(), Pending: true, GitReset: "0123abc"}
+	if got := e.Settled(); got.GitReset != "" || got.Restorable() {
+		t.Fatalf("settled = %+v, want nothing to undo", got)
+	}
+}
+
+// A name that is not UTF-8 still matches its own entry.
+func TestReplaceJournalMatchesANameThatIsNotUTF8(t *testing.T) {
+	journal := filepath.Join(t.TempDir(), "undo.log")
+	old := Entry{Command: "rm \xff", Dir: "/d", Pending: true}
+	if err := AppendJournal(journal, old); err != nil {
 		t.Fatal(err)
 	}
-	if got := commands(); got != "[other session][unreadable][mine, done]" {
-		t.Fatalf("after append: %s", got)
+	done := Entry{Command: "rm x", Dir: "/d"}
+	if err := ReplaceJournal(journal, old, &done); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := PeekLastJournal(journal); got.Pending || got.Command != "rm x" {
+		t.Fatalf("journal holds %+v", got)
 	}
 }
