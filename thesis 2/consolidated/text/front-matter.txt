@@ -129,29 +129,29 @@ Chapter 3: METHODOLOGY                        49
 
      Section 3: System Testing                82
 
-Chapter 4: RESULTS AND DISCUSSION             97
+Chapter 4: RESULTS AND DISCUSSION             98
 
-     4.1 Evaluation Against Baselines         97
+     4.1 Evaluation Against Baselines         98
 
-     4.2 Ablation Studies                    104
-     4.3 Model-Size Comparison               107
+     4.2 Ablation Studies                    105
+     4.3 Model-Size Comparison               108
 
-     4.4 Validation in Use                   112
+     4.4 Validation in Use                   113
 
-     4.5 Discussion                          114
+     4.5 Discussion                          115
 
-Chapter 5: CONCLUSIONS AND RECOMMENDATIONS   116
+Chapter 5: CONCLUSIONS AND RECOMMENDATIONS   117
 
-     5.1 Summary of Findings                 116
+     5.1 Summary of Findings                 117
 
-     5.2 Conclusions                         119
+     5.2 Conclusions                         120
 
-     5.3 Limitations                         120
-     5.4 Recommendations                     122
+     5.3 Limitations                         121
+     5.4 Recommendations                     123
 
-REFERENCES                                   126
+REFERENCES                                   127
 
-APPENDICES                                   133
+APPENDICES                                   134
 
 ──────── p. vii ────────
                                        LIST OF TABLES
@@ -168,30 +168,30 @@ Table 3.1: Study evaluation machines                                            
 Table 3.2: SynapseOS minimum deployment requirements                                   53
 Table 3.3: Metrics for the recoverability algorithm, and what each is for              84
 
-Table 3.4: What zero silent losses would support                                       91
-Table 4.1: Paired comparisons of the effect analysis against each list on the held-   100
+Table 3.4: What zero silent losses would support                                       92
+Table 4.1: Paired comparisons of the effect analysis against each list on the held-   101
 out corpus, with Holm-corrected significance
 
-Table 4.2: Composition and resolution ablation — the full analysis against the        106
+Table 4.2: Composition and resolution ablation — the full analysis against the        107
 same rule table with composition, resolution, or both disabled
 
-Table 4.3: Accuracy by model size, with the harness aids off and then on              108
-Table 4.4: Seconds per request by tier and model, CPU only                            110
-Table A.1: Composition: the constructs the analysis resolves through                  134
+Table 4.3: Accuracy by model size, with the harness aids off and then on              109
+Table 4.4: Seconds per request by tier and model, CPU only                            111
+Table A.1: Composition: the constructs the analysis resolves through                  135
 
-Table A.2: Mutating rules for file operations                                         135
-Table A.3: Mutating rules for archives and compression                                137
+Table A.2: Mutating rules for file operations                                         136
+Table A.3: Mutating rules for archives and compression                                138
 
-Table A.4: Mutating rules for text processing and downloads                           137
-Table A.5: Mutating rules for version control (git), by subcommand                    138
-Table A.6: Resolvers: the only commands the analysis runs                             139
+Table A.4: Mutating rules for text processing and downloads                           138
+Table A.5: Mutating rules for version control (git), by subcommand                    139
+Table A.6: Resolvers: the only commands the analysis runs                             140
 
-Table A.7: Package, service, and system-state tools, when not used in a read-only     140
+Table A.7: Package, service, and system-state tools, when not used in a read-only     141
 form
-Table A.8: Commands that are always unrecoverable, by reason                          140
+Table A.8: Commands that are always unrecoverable, by reason                          141
 
-Table A.9: Commands that are read-only only in some forms                             142
-Table B.1: Single commands: removal, overwrite, move, compression, resolution,        145
+Table A.9: Commands that are read-only only in some forms                             143
+Table B.1: Single commands: removal, overwrite, move, compression, resolution,        146
 
 and state changes
 
@@ -204,28 +204,28 @@ and state changes
                                                                                       viii
 
 
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                148
-Table C.1: The four generated corpora                                                152
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                149
+Table C.1: The four generated corpora                                                153
 
-Table C.2: Partitions of the round-7 corpus                                          156
-Table C.3: Command shapes in order of precedence, with the round-7 results for       157
+Table C.2: Partitions of the round-7 corpus                                          157
+Table C.3: Command shapes in order of precedence, with the round-7 results for       158
 each
 
-Table C.4: The systems scored on the round-7 corpus and their configurations         161
-Table C.5: How each metric is computed on the round-7 corpus                         163
+Table C.4: The systems scored on the round-7 corpus and their configurations         162
+Table C.5: How each metric is computed on the round-7 corpus                         164
 
-Table C.6: Families of tests on the round-7 corpus                                   165
-Table C.7: Undo variants scored by the recovery check on the 631 executed            167
+Table C.6: Families of tests on the round-7 corpus                                   166
+Table C.7: Undo variants scored by the recovery check on the 631 executed            168
 round-7 commands
 
-Table C.8: Draws of the differential test, after the undo fix                        168
-Table C.9: Reproduction of each reported result                                      169
-Table D.1: Defects found after the round-7 evaluation                                173
+Table C.8: Draws of the differential test, after the undo fix                        169
+Table C.9: Reproduction of each reported result                                      170
+Table D.1: Defects found after the round-7 evaluation                                174
 
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   178
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   179
 rsync pair and on copies
 
-Table E.1: Planned contents of the prepared folder                                   182
+Table E.1: Planned contents of the prepared folder                                   183
 
 ──────── p. ix ────────
                                      LIST OF FIGURES

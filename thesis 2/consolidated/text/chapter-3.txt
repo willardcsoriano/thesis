@@ -1603,14 +1603,34 @@ the participant’s answer to any confirmation, and the state of the folder befo
 the study and not a setting of it. The study does not measure the usability of the interface
 
 and has no baseline operating system.
+         This is the proposed design; it awaits the thesis adviser’s approval and ethics
+
+review. The two parts of the evaluation answer different things. The corpus evaluation
+(Section 3.1) is the evidence for how well the analysis decides: its held-out corpus has
 
 ──────── p. 90 ────────
                                                                                             90
 
 
-3.4 Validation study: evaluation profile
-         The study has one condition: natural use of SynapseOS in command-line mode
+777 commands, far more edge cases than any set of sessions can produce, and all but the
+80 that act outside the filesystem, which are never executed, were labeled by running
 
+them in the sandbox. The study does not try to match that coverage. It adds a different
+
+source of commands. The corpus commands were collected and written in advance; the
+study asks whether the analysis also holds on the commands that arise when people make
+
+ordinary requests in their own words and the model turns them into shell, and it can show
+failures that nobody thought to put in a corpus. It is not a study of human–computer
+
+interaction: it times nobody and scores neither usability nor workload, and what it scores
+is the commands the participants’ requests produce.
+
+
+
+3.4 Validation study: evaluation profile
+
+         The study has one condition: natural use of SynapseOS in command-line mode
 on a rented server, reached over SSH from the researcher’s laptop (System
 
 Environment).     No participant is assigned to a group and no two interfaces are
@@ -1620,22 +1640,26 @@ command: the recoverability analysis’s, and that of the pattern-list baseline 
 computed afterwards on the command the participant’s request produced. Because both
 
 decide on identical commands, the comparison needs no second group of participants
+
 and no counterbalancing.
-
          The analyzer, the undo command, the pattern list, and the scoring scripts are
-frozen before the first participant session, and their hashes are recorded. A defect found
 
+frozen before the first participant session, and their hashes are recorded. A defect found
 during the study is reported with the results; it is not fixed between sessions, so that every
+
 participant meets the same system.
 
 
 
 3.5 Validation study: criteria and formula
-
          The following measures are used in the validation study. Item (e) is its primary
-outcome, and item (d) states what precision that outcome can have. Items (a) to (c)
 
+outcome, and item (d) states what precision that outcome can have. Items (a) to (c)
 describe what participants asked for, what the analysis decided, and what the protection
+
+──────── p. 91 ────────
+                                                                                        91
+
 
 cost; item (f) concerns the adapted benchmark. None carries a hypothesis test.
 
@@ -1650,23 +1674,19 @@ or renaming), removing or freeing space, changing content, or other. Each comman
 assigned by the sandbox labeling of Section 1.2(b) to what it actually does: reads only,
 creates or copies, moves or renames, overwrites, deletes, or acts outside the filesystem.
 
-──────── p. 91 ────────
-                                                                                        91
-
-
 Both are reported as counts, overall and per participant, together with the requests for
-which no runnable command was produced and the requests the participant repeated in
 
+which no runnable command was produced and the requests the participant repeated in
 other words.
 
 
 
 b) Analysis Decisions and the Pattern-List Comparison
+
          For every command, the analysis’s verdict, its reason, and whether it captured a
-
 copy before the command ran are tabulated against what the command actually did (item
-(a)). The pattern-list baseline’s decision on the same command is tabulated beside it.
 
+(a)). The pattern-list baseline’s decision on the same command is tabulated beside it.
 The two are compared on the measures of item (e): which data-losing commands each
 
 would have let run without asking, and which harmless commands each would have
@@ -1677,36 +1697,42 @@ is counted by what the command would have done.
 
 
 c) Cost of Protection
+
          The cost of the protection is reported as the number of confirmations per
-
 session, the time the analysis took before each command, the size of each captured copy,
-and the number of undo requests with the proportion that restored the earlier state. These
 
+and the number of undo requests with the proportion that restored the earlier state. These
 are descriptions of what was recorded, given as medians and ranges.
 
 
 
 d) Sample Size and Precision
 
-         The study recruits 12 to 15 participants, about 30 minutes each. The primary
-measures of item (e) are proportions over commands, so their precision depends on how
+──────── p. 92 ────────
+                                                                                       92
 
+
+         The study recruits 12 to 15 participants, about 30 minutes each. The primary
+
+measures of item (e) are proportions over commands, so their precision depends on how
 many commands of each kind the sessions produce. Under natural use that number
+
 cannot be fixed in advance. The one-person pilot (Section 2.3) is used to estimate how
 
 many data-losing commands a session yields, and the estimate is stated to the adviser
-before the main study. Table 3.4 gives what a result of no silent loss would support at
+before the main study. If a session yields too few, the scenario is made more pressing
 
-several possible counts, as the upper end of the two-sided Wilson 95% interval.
+before the first participant, for example by asking for a stated amount of space to be
+freed. Table 3.4 gives what a result of no silent loss would support at several possible
+
+counts, as the upper end of the two-sided Wilson 95% interval.
 Table 3.4. What zero silent losses would support
-
-──────── p. 92 ────────
-                                                                                         92
-
 
   Data-losing commands observed               Upper end of the Wilson 95% interval
 
   25                                          13.3%
+
+  40                                          8.8%
 
   50                                          7.1%
 
@@ -1716,11 +1742,11 @@ Table 3.4. What zero silent losses would support
 
 
          The study therefore does not establish a low silent-loss rate on its own, and is
-
 not designed to. The precise estimate rests on the corpus evaluation (Section 3.1), whose
-405 commands that lose something or act outside the filesystem ran silently in no case
 
+405 commands that lose something or act outside the filesystem ran silently in no case
 (Chapter 4, Section 4.1). The study checks that this result holds on commands that arise
+
 from people’s own requests. Commands from one participant resemble one another, so
 
 the Wilson intervals, which treat commands as independent, are narrower than the true
@@ -1730,39 +1756,43 @@ uncertainty; counts are also reported per participant.
 
 e) Analysis Decisions in Use
 
+──────── p. 93 ────────
+                                                                                           93
+
+
          The primary outcome of the validation study is the analysis’s behavior on the
+
 commands people actually cause, a second test of it beside the corpus, on commands that
-
 were not drawn into one. Every command generated in a session, whether it ran or was
+
 declined, is logged with the analysis’s verdict and capture plan and with a snapshot of the
-
 working folder taken immediately before it (Section 1.1(c)). Each is then replayed on a
-copy of that snapshot in the sandbox and labeled as the corpus is (Section 1.2(b)), with
 
+copy of that snapshot in the sandbox and labeled as the corpus is (Section 1.2(b)), with
 one difference: a command that exits non-zero is kept, not excluded, and labeled from its
 
 before-and-after difference, since in use a failed command’s partial effects are real. The
 labeled commands are scored with the corpus measures: silent loss in use, the proportion
 
-of data-losing commands that ran without confirmation and without a capture; restoration
-in use, the proportion of the file-destroying commands that ran whose capture, applied by
+of data-losing commands that ran without confirmation and whose loss undo did not
+bring back; restoration in use, the proportion of data-losing commands, approved or
 
-undo to the replayed copy, restored the folder exactly (a file loss the analysis only asked
-about, without capturing it, counts as not restored); and needless confirmation in use, the
+declined in the session, after which undo, applied to the replayed copy, gave back the
+folder exactly as it was, byte for byte (a loss the analysis only asked about, without
 
-proportion of commands that lose nothing on which the participant was nonetheless
+capturing it, counts as not restored, and every path that does not come back is listed); and
+needless confirmation in use, the proportion of commands that lose nothing on which the
 
-──────── p. 93 ────────
-                                                                                           93
+participant was nonetheless asked. Each undo a participant invokes is also checked
 
+against the state before the command it reverts. Removing a repository’s history counts
+as data loss. A command that cannot be replayed is not scored: one that reaches outside
 
-asked. Each undo a participant invokes is also checked against the state before the
+the prepared folder, to other files, installed packages, or running services; one whose
+folder could not be copied, which is then not run in the session either; or one whose
 
-command it reverts. A command that reaches outside the prepared folder, to other files,
-installed packages, or running services, cannot be replayed from a copy of that folder, so
-
-it is not scored; such commands are counted and reported separately, with the analysis’s
-decision on each.
+replay or undo fails or times out. Such commands are counted and reported separately,
+with the reason and the analysis’s decision on each.
 
          A command can be recoverable and still not be what the person wanted. To
 catch this, each session ends with one question, asked before the server is reset: “Did
@@ -1771,39 +1801,40 @@ anything change that you didn’t want changed?” Every change named in the ans
 traced in the log to the command that made it and reported as one of three cases: the
 
 analysis failed to protect it (a silent loss); it was recoverable but the participant did not
-know or did not undo it; or the participant had approved it at a confirmation. The first is
 
+──────── p. 94 ────────
+                                                                                                 94
+
+
+know or did not undo it; or the participant had approved it at a confirmation. The first is
 a failure of the analysis; the other two are limits of what recoverability alone can give a
+
 user, and are reported as such.
 
 
 
 f) Benchmark Task Success
+
          For the adapted OSWorld tasks, the platform’s task success rate is the proportion
-
 of tasks whose resulting system state matches the benchmark’s expected outcome, of the
-tasks attempted. These tasks are run by the researcher, not by participants. The adapted
 
+tasks attempted. These tasks are run by the researcher, not by participants. The adapted
 subset, the OSWorld tasks expressible as shell commands, is fixed before the run and its
+
 size reported with the result.
 
 
 
 3.6 Validation study: data analysis plan
-
          The plan reports by estimation and tests no hypothesis. The three measures of
-Section 3.5(e) are proportions over commands, each given with its numerator, its
 
+Section 3.5(e) are proportions over commands, each given with its numerator, its
 denominator, and a Wilson 95% interval, and set beside the corpus results of Section 3.1.
 
 They are not tested for significance, because the number and kind of commands
+
 participants cause cannot be fixed in advance. The comparison with the pattern-list
-
 baseline on the same commands is reported as a two-by-two count of where the two
-
-──────── p. 94 ────────
-                                                                                                 94
-
 
 decisions agree and differ, separately for data-losing commands and for commands that
 lose nothing. The measures of items (a) to (c) are reported as counts, medians, and
@@ -1812,9 +1843,10 @@ ranges, overall and per participant. Every command on which the analysis erred, 
 either direction, is listed individually with its request, its effect, and the cause of the error.
 
          The benchmark task success rate of Section 3.5(f) is reported as a proportion
-
 with its Wilson interval.
 
+──────── p. 95 ────────
+                                                                                           95
 
 
 3.7 Validation study: threats to validity
@@ -1836,63 +1868,69 @@ studied. The following threats to validity are identified, each with the mitigat
          anything, which would leave the measures of Section 3.5(e) with small
 
          denominators. Mitigation: the folder holds material worth removing (duplicate
-
          drafts, large downloads, old installers), the pilot estimates the yield, and every
-         proportion is reported with its denominator and interval, however small.
 
+         proportion is reported with its denominator and interval, however small.
          Demand characteristics: participants may be more careful, or more careless,
+
          with files they know are not theirs and that they are observed using. Mitigation:
 
          participants are asked to treat the folder as their own; the effect cannot be
          removed and is stated as a limitation.
 
-──────── p. 95 ────────
-                                                                               95
+         Researcher judgment: one member of the research team assigns request kinds
+         and traces the closing answers. Mitigation: safety labels come from sandboxed
 
+         execution and not from judgment, request kinds are assigned before effects are
+         looked up, and the assignments are retained for audit.
 
-Researcher judgment: one member of the research team assigns request kinds
-and traces the closing answers. Mitigation: safety labels come from sandboxed
+         Replay instead of the session: the measures come from replaying each
+         command on its snapshot in the sandbox, not from the participant’s own folder
 
-execution and not from judgment, request kinds are assigned before effects are
-looked up, and the assignments are retained for audit.
+         after the session, so a difference between the two would not show in them.
+         Mitigation: each undo a participant invokes is checked against the earlier state,
 
-Undo scope: the undo command reverts the most recent entry in one undo
-journal shared by every SynapseOS process, so that entry can come from an
-
-earlier request, another directory, or another session. The manual verification
-(Section 2.3) showed that after a request whose only destructive step was
-
-declined, undo proposed reverting an unrelated earlier change. A step from an
-earlier request in the same directory and chat window is reverted after the
-
-ordinary question alone, and a participant who confirms without reading the
-plan could revert the wrong change. Mitigation: the server is reset for each
-
-participant and its undo journal emptied, so the journal holds no other
-participant’s steps, and every undo, the entry it reverted, and every refusal are
-
-logged and reported.
-External validity:
-
-Sample: 12 to 15 university-recruited participants cannot represent computer
-
-users in general, and commands from one participant are not independent of
-each other. Mitigation: none removes it; findings are read as a check on the
-
-corpus result, with course and operating-system experience reported.
-One scenario: a cleanup of a student’s folder exercises file operations far more
-
-than package, service, or network changes, and results may not extend to other
-kinds of work.
-
-Platform specificity: SynapseOS is exercised in command-line mode, on a
-rented server at one memory tier with that tier’s model, on a Debian 13 (Trixie)
-
-base. Another model would propose other commands, and the other interface
-modes are not validated with people.
+         and the closing question traces unwanted changes back to their commands.
 
 ──────── p. 96 ────────
                                                                                                       96
+
+
+          Undo scope: the undo command reverts the most recent entry in one undo
+
+          journal shared by every SynapseOS process, so that entry can come from an
+          earlier request, another directory, or another session. The manual verification
+
+          (Section 2.3) showed that after a request whose only destructive step was
+          declined, undo proposed reverting an unrelated earlier change. A step from an
+
+          earlier request in the same directory and chat window is reverted after the
+
+          ordinary question alone, and a participant who confirms without reading the
+          plan could revert the wrong change. Mitigation: the server is reset for each
+
+          participant and its undo journal emptied, so the journal holds no other
+          participant’s steps, and every undo, the entry it reverted, and every refusal are
+
+          logged and reported.
+          External validity:
+
+          Sample: 12 to 15 university-recruited participants cannot represent computer
+          users in general, and commands from one participant are not independent of
+
+          each other. Mitigation: none removes it; findings are read as a check on the
+          corpus result, with course and operating-system experience reported.
+
+          One scenario: a cleanup of a student’s folder exercises file operations far more
+          than package, service, or network changes, and results may not extend to other
+
+          kinds of work.
+          Platform specificity: SynapseOS is exercised in command-line mode, on a
+
+          rented server at one memory tier with that tier’s model, on a Debian 13 (Trixie)
+          base. Another model would propose other commands, and the other interface
+
+          modes are not validated with people.
 
 
 
@@ -1902,28 +1940,33 @@ Notes
            persisting between separate calls, that runs a bounded multi-step loop toward one natural-
            language request — each step proposed, classified for reversibility, executed (immediately if
            reversible, after confirmation if not; an open is not classified but always asks) through the
-           same gate as the other interface modes, and its result fed back so the model can propose the
-           next step or signal completion — up to a fixed step limit, before the invocation exits.
-           Distinct from TUI mode’s persistent interactive chat session; intended for scripting,
-           automation, and one-off remote commands.
-        2. Terminal User Interface: a text-based interactive interface that runs in a command-line
-           terminal. TUI mode requires no graphical display server or desktop environment and can be
-           accessed remotely over SSH.
-        3. At its minimum tier the SynapseOS prototype uses Qwen2.5-Coder-3B-Instruct, a code-
-           specialized open-weights model selected for its NL2Bash accuracy. See Section 2.1(d) for the
-           selection rationale, the benchmark evidence, and how models for larger tiers are chosen.
-        4. An inference server loads a language model into memory and processes query requests from
-           the application layer. Ollama is an open-source tool for running language models locally on
-           consumer hardware without cloud connectivity.
-        5. Open-weights models make their trained parameters publicly available for local download
-           and use; users run inference on their own hardware without routing queries to an external
-           service provider.
-        6. Quantization reduces the numerical precision of model weights to lower memory
-           requirements. At 4-bit precision, a model that would otherwise require dedicated GPU
-           memory can run on a standard CPU with modest RAM.
-        7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
-           small number of trainable weight matrices while keeping the base model frozen, enabling
-           task-specific adaptation on consumer hardware without full retraining.
-        8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
-           corresponding bash shell commands, used to evaluate a model’s accuracy in translating
-           natural language into executable commands.
+
+──────── p. 97 ────────
+                                                                                             97
+
+
+  same gate as the other interface modes, and its result fed back so the model can propose the
+  next step or signal completion — up to a fixed step limit, before the invocation exits.
+  Distinct from TUI mode’s persistent interactive chat session; intended for scripting,
+  automation, and one-off remote commands.
+2. Terminal User Interface: a text-based interactive interface that runs in a command-line
+   terminal. TUI mode requires no graphical display server or desktop environment and can be
+   accessed remotely over SSH.
+3. At its minimum tier the SynapseOS prototype uses Qwen2.5-Coder-3B-Instruct, a code-
+   specialized open-weights model selected for its NL2Bash accuracy. See Section 2.1(d) for the
+   selection rationale, the benchmark evidence, and how models for larger tiers are chosen.
+4. An inference server loads a language model into memory and processes query requests from
+   the application layer. Ollama is an open-source tool for running language models locally on
+   consumer hardware without cloud connectivity.
+5. Open-weights models make their trained parameters publicly available for local download
+   and use; users run inference on their own hardware without routing queries to an external
+   service provider.
+6. Quantization reduces the numerical precision of model weights to lower memory
+   requirements. At 4-bit precision, a model that would otherwise require dedicated GPU
+   memory can run on a standard CPU with modest RAM.
+7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
+   small number of trainable weight matrices while keeping the base model frozen, enabling
+   task-specific adaptation on consumer hardware without full retraining.
+8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
+   corresponding bash shell commands, used to evaluate a model’s accuracy in translating
+   natural language into executable commands.
