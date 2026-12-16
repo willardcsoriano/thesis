@@ -1108,7 +1108,7 @@ Matching the lag removes only its unequal part. By the same reasoning, equal lag
 
 ### D59 — The user study observes natural use of SynapseOS on one rented server, with no interface comparison
 
-**Status:** Decided 2026-12-16 by the owner (#301). The adviser has not yet approved it. It replaces D57's study design (the comparison with each participant's own OS, the two machines, n=40) and D55's machines; D57's one contribution, the algorithm, stands. D5, D9, D11, D13 and D14 describe the replaced design.
+**Status:** Revised 2026-12-16, the day it was decided (#321): the study does not run as part of this thesis and is future work. Ethics approval cannot be obtained before the defense (the application was never submitted), so the evaluation is the corpus evaluation of D29 (round 7) alone, and Chapter 5 keeps a short outline of this study. The study instruments leave the appendices. Originally decided by the owner (#301). As decided, it replaced D57's study design (the comparison with each participant's own OS, the two machines, n=40) and D55's machines; D57's one contribution, the algorithm, stands. D5, D9, D11, D13 and D14 describe the replaced design.
 
 **Context.** The study validates the analysis, not the interface. A comparison with Windows, usability and workload scales and a proficiency screener measure things the research questions do not ask, and could not be run before the deadline.
 
