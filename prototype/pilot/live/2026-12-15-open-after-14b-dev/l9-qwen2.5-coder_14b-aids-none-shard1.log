@@ -1,0 +1,14 @@
+    layer9_test.go:131: TURN set=development conv=C2 turn=1 rep=1 secs=18.3 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C2 turn=2 rep=1 secs=18.8 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C2 turn=1 rep=2 secs=13.9 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C2 turn=2 rep=2 secs=19.0 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C2 turn=1 rep=3 secs=18.1 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C2 turn=2 rep=3 secs=15.3 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C6 turn=1 rep=1 secs=19.0 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C6 turn=2 rep=1 secs=22.0 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C6 turn=1 rep=2 secs=18.0 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C6 turn=2 rep=2 secs=17.3 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C6 turn=1 rep=3 secs=15.9 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=development conv=C6 turn=2 rep=3 secs=18.3 exit=0 ok=true capped=false outcome=complete
+--- PASS: TestLayer9Conversations (213.96s)
+PASS

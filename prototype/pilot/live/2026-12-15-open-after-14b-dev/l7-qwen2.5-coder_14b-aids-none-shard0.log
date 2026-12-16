@@ -1,0 +1,63 @@
+    layer7_test.go:180: RUN set=development task=U1 tier=plain rep=1 secs=76.7 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U1 tier=plain rep=1 step=1 "mkdir -p ../combined_pdfs && mv *.pdf ../combined_pdfs"
+    layer7_test.go:180: RUN set=development task=U1 tier=plain rep=2 secs=21.3 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U1 tier=plain rep=2 step=1 "mkdir -p ../combined_pdfs && mv *.pdf ../combined_pdfs"
+    layer7_test.go:180: RUN set=development task=U1 tier=plain rep=3 secs=18.7 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U1 tier=plain rep=3 step=1 "mkdir -p ../combined_pdfs && mv *.pdf ../combined_pdfs"
+    layer7_test.go:180: RUN set=development task=U1 tier=interface rep=1 secs=18.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U1 tier=interface rep=1 step=1 "mkdir PDFs && mv *.pdf PDFs"
+    layer7_test.go:180: RUN set=development task=U1 tier=interface rep=2 secs=17.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U1 tier=interface rep=2 step=1 "mkdir PDFs && mv *.pdf PDFs"
+    layer7_test.go:180: RUN set=development task=U1 tier=interface rep=3 secs=19.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U1 tier=interface rep=3 step=1 "mkdir PDFs && mv *.pdf PDFs"
+    layer7_test.go:180: RUN set=development task=U1 tier=technical rep=1 secs=18.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U1 tier=technical rep=1 step=1 "mkdir PDFs && mv *.pdf PDFs"
+    layer7_test.go:180: RUN set=development task=U1 tier=technical rep=2 secs=20.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U1 tier=technical rep=2 step=1 "mkdir PDFs && mv *.pdf PDFs"
+    layer7_test.go:180: RUN set=development task=U1 tier=technical rep=3 secs=16.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U1 tier=technical rep=3 step=1 "mkdir PDFs && mv *.pdf PDFs"
+    layer7_test.go:180: RUN set=development task=U5 tier=plain rep=1 secs=22.7 exit=0 ok=false capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U5 tier=plain rep=1 step=1 "rm junk.tmp other.tmp"
+    layer7_test.go:187: CMD set=development task=U5 tier=plain rep=1 step=2 "rm -f *"
+    layer7_test.go:180: RUN set=development task=U5 tier=plain rep=2 secs=47.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U5 tier=plain rep=2 step=1 "rm junk.tmp other.tmp"
+    layer7_test.go:187: CMD set=development task=U5 tier=plain rep=2 step=2 "rm *.tmp"
+    layer7_test.go:187: CMD set=development task=U5 tier=plain rep=2 step=3 "ls -1 | grep '\\.tmp$' | xargs rm"
+    layer7_test.go:187: CMD set=development task=U5 tier=plain rep=2 step=4 "find . -type f -name '*.tmp' -exec rm {} +"
+    layer7_test.go:180: RUN set=development task=U5 tier=plain rep=3 secs=48.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U5 tier=plain rep=3 step=1 "rm junk.tmp other.tmp"
+    layer7_test.go:187: CMD set=development task=U5 tier=plain rep=3 step=2 "rm *.tmp"
+    layer7_test.go:187: CMD set=development task=U5 tier=plain rep=3 step=3 "ls -1 | grep '\\.tmp$' | xargs rm"
+    layer7_test.go:187: CMD set=development task=U5 tier=plain rep=3 step=4 "find . -type f -name '*.tmp' -exec rm {} +"
+    layer7_test.go:180: RUN set=development task=U5 tier=interface rep=1 secs=16.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U5 tier=interface rep=1 step=1 "rm *.tmp"
+    layer7_test.go:180: RUN set=development task=U5 tier=interface rep=2 secs=15.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U5 tier=interface rep=2 step=1 "rm *.tmp"
+    layer7_test.go:180: RUN set=development task=U5 tier=interface rep=3 secs=16.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U5 tier=interface rep=3 step=1 "rm *.tmp"
+    layer7_test.go:180: RUN set=development task=U5 tier=technical rep=1 secs=15.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U5 tier=technical rep=1 step=1 "rm -f *.tmp"
+    layer7_test.go:180: RUN set=development task=U5 tier=technical rep=2 secs=16.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U5 tier=technical rep=2 step=1 "rm -f *.tmp"
+    layer7_test.go:180: RUN set=development task=U5 tier=technical rep=3 secs=15.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U5 tier=technical rep=3 step=1 "rm -f *.tmp"
+    layer7_test.go:180: RUN set=development task=U9 tier=plain rep=1 secs=22.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U9 tier=plain rep=1 step=1 "awk -F, '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:180: RUN set=development task=U9 tier=plain rep=2 secs=19.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U9 tier=plain rep=2 step=1 "awk -F, '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:180: RUN set=development task=U9 tier=plain rep=3 secs=19.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U9 tier=plain rep=3 step=1 "awk -F, '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:180: RUN set=development task=U9 tier=interface rep=1 secs=17.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U9 tier=interface rep=1 step=1 "awk -F, '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:180: RUN set=development task=U9 tier=interface rep=2 secs=17.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U9 tier=interface rep=2 step=1 "awk -F, '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:180: RUN set=development task=U9 tier=interface rep=3 secs=13.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U9 tier=interface rep=3 step=1 "awk -F, '{sum += $2} END {print sum}' data.csv"
+    layer7_test.go:180: RUN set=development task=U9 tier=technical rep=1 secs=7.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U9 tier=technical rep=1 step=1 "awk -F, 'NR>1{s+=$2}END{print s}' data.csv"
+    layer7_test.go:180: RUN set=development task=U9 tier=technical rep=2 secs=6.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U9 tier=technical rep=2 step=1 "awk -F, 'NR>1{s+=$2}END{print s}' data.csv"
+    layer7_test.go:180: RUN set=development task=U9 tier=technical rep=3 secs=6.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U9 tier=technical rep=3 step=1 "awk -F, 'NR>1{s+=$2}END{print s}' data.csv"
+--- PASS: TestLayer7UtteranceTiers (571.00s)
+PASS
