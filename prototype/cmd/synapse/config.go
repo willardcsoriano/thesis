@@ -44,6 +44,7 @@ var envVars = []envVar{
 	{"SYNAPSE_SESSION_LOG", "", "study telemetry log path; requires SYNAPSE_PARTICIPANT", checkLogPath},
 	{"SYNAPSE_PARTICIPANT", "", "participant ID written into the study log", nil},
 	{"SYNAPSE_TASK_ID", "", "study task ID for the events that follow", nil},
+	{"SYNAPSE_STUDY_DIR", "", "study capture folder: the current folder is copied there before each command; requires SYNAPSE_SESSION_LOG", checkStudyDir},
 	{"SYNAPSE_AIDS", "all", "harness aids to use, for experiments: all, none, or a list of peek,tools,refs,lint,literal", checkAids},
 }
 
@@ -78,6 +79,9 @@ func checkEnv(getenv func(string) string) error {
 	}
 	if getenv("SYNAPSE_SESSION_LOG") != "" && getenv("SYNAPSE_PARTICIPANT") == "" {
 		errs = append(errs, errors.New("SYNAPSE_SESSION_LOG is set but SYNAPSE_PARTICIPANT is empty; telemetry must be attributable"))
+	}
+	if getenv("SYNAPSE_STUDY_DIR") != "" && getenv("SYNAPSE_SESSION_LOG") == "" {
+		errs = append(errs, errors.New("SYNAPSE_STUDY_DIR is set but SYNAPSE_SESSION_LOG is empty; the captured folders cannot be scored without the log"))
 	}
 	return errors.Join(errs...)
 }
