@@ -63,6 +63,9 @@ func FuzzCheckEnv(f *testing.F) {
 		if e.name == "SYNAPSE_SESSION_LOG" {
 			env["SYNAPSE_PARTICIPANT"] = "P01"
 		}
+		if e.name == "SYNAPSE_STUDY_DIR" {
+			env["SYNAPSE_SESSION_LOG"], env["SYNAPSE_PARTICIPANT"] = "/tmp/s.jsonl", "P01"
+		}
 		err := checkEnv(func(k string) string { return env[k] })
 		if err != nil || value == "" {
 			return
