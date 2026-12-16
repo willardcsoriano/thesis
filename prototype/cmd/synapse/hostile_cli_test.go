@@ -23,6 +23,7 @@ import (
 	"synapseos/internal/effects"
 	"synapseos/internal/gate"
 	"synapseos/internal/ollama"
+	"synapseos/internal/racetest"
 	"synapseos/internal/undo"
 )
 
@@ -151,7 +152,7 @@ func TestCommandsStillGetTheDefaultSIGPIPE(t *testing.T) {
 // A command that prints hundreds of megabytes must not make synapse hold
 // them all in memory.
 func TestHugeCommandOutputIsBounded(t *testing.T) {
-	if ranWithoutRace(t) {
+	if racetest.Reran(t, "HOME="+realHome) { // HOME for the build cache
 		return
 	}
 	m := newFakeModel(t, runStep("head -c 300000000 /dev/zero | tr '\\0' a"))
@@ -428,7 +429,7 @@ func TestTermAndHangupJournalWhatRanAndExitCleanly(t *testing.T) {
 
 // stdin from /dev/zero: bounded memory, and the confirmation declines.
 func TestEndlessStdinIsBoundedAndDeclines(t *testing.T) {
-	if ranWithoutRace(t) {
+	if racetest.Reran(t, "HOME="+realHome) { // HOME for the build cache
 		return
 	}
 	dir := t.TempDir()
