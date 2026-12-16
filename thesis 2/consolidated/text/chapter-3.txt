@@ -873,7 +873,7 @@ empties a file before reading it. Captures use five mechanisms — full content 
 hardlink-based trash, git HEAD capture, permission-metadata capture, or, for package
 and service state, an inverse command — and are taken before the command runs and
 written to a persistent undo journal once it has run, so that a command approved in error
-remains recoverable unless the program is cut off in between (Chapter 5, Section 5.3);
+remains recoverable unless the program is cut off in between (Chapter 5, Section 5.4);
 
 ──────── p. 62 ────────
                                                                                           62

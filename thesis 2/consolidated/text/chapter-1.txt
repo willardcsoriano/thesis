@@ -208,7 +208,7 @@ commands run on a system like the one studied.
          The research contribution is the analysis. It is evaluated on a labeled command
 
 corpus, with no human participants, and how people use it is left to future work
-(Chapter 5, Section 5.4(a)).
+(Chapter 5, Section 5.5(a)).
 
 ──────── p. 6 ────────
                                                                                        6
@@ -452,7 +452,7 @@ following groups:
         read a shell command cannot judge one a model wrote for them, so letting a
         model act for them is safe only if what it destroys can be restored; the analysis
         supplies that for the commands it can determine, with the open exceptions of
-        Section 5.3, and asks first about the rest.      The platform could later host
+        Section 5.4, and asks first about the rest.      The platform could later host
         accessibility-specific configurations, such as speech-driven operation for users
 
         with motor impairments [35, 41], which are outside this study’s scope.
@@ -506,7 +506,7 @@ model of package and service changes is checked by unit tests rather than by exe
 since no command in the corpus changes installed packages or running services under
 observation (Chapter 3, Section 3.1(d)). Service changes are at present asked about
 rather than captured on a running system, because the query of a unit’s state is refused
-(Section 5.3). Its per-command rules are a hand-written enumeration, which composition
+(Section 5.4). Its per-command rules are a hand-written enumeration, which composition
 
 builds on rather than replaces. It resolves targets shortly before the command runs, so a
 file another process changes in the interval is captured as it was when resolved. Undo
@@ -515,13 +515,13 @@ pair of rsync calls; the analysis has since been changed to ask about such lines
 does not yet make them recoverable. Testing after the evaluation then found twenty-four
 defects in the analysis and one in its undo, all fixed; more found since are logged, 29 of
 
-them open on 16 December 2026 (Section 5.3); round 7’s sandboxed check found no file
+them open on 16 December 2026 (Section 5.4); round 7’s sandboxed check found no file
 lost unwarned among the commands it executed. Only the one that turned that failure
 into a question changed a decision on the corpus, so no reported result changed (Chapter
 4, Section 4.1, reports the failure and the defects). Still later testing found lines, among
 them git clean and git reset --hard, that lose files without a warning or that undo does not
 
-restore; those still open are summarized in Section 5.3. A copy whose source or
+restore; those still open are summarized in Section 5.4. A copy whose source or
 destination is reached through a symbolic link can still be reported recoverable when
 undo would not restore it, an open limitation.
          Third, the corpus bounds what the evaluation shows. It combines human-

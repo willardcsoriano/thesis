@@ -184,13 +184,14 @@ Chapter 5: CONCLUSIONS AND RECOMMENDATIONS    95
 
      5.2 Conclusions                          98
 
-     5.3 Limitations                          99
+     5.3 Applications of the Study            99
 
-     5.4 Recommendations                     103
+     5.4 Limitations                         100
+     5.5 Recommendations                     104
 
-REFERENCES                                   107
+REFERENCES                                   108
 
-APPENDICES                                   115
+APPENDICES                                   116
 
 ──────── p. vii ────────
                                         LIST OF TABLES
@@ -211,26 +212,26 @@ rule table with composition, resolution, or both disabled
 Table 4.3: Accuracy by model size, with the harness aids off and then on                  86
 Table 4.4: Seconds per request by tier and model, CPU only                                90
 
-Table A.1: Composition: the constructs the analysis resolves through                     116
-Table A.2: Mutating rules for file operations                                            117
+Table A.1: Composition: the constructs the analysis resolves through                     117
+Table A.2: Mutating rules for file operations                                            118
 
-Table A.3: Mutating rules for archives and compression                                   119
-Table A.4: Mutating rules for text processing and downloads                              120
-Table A.5: Mutating rules for version control (git), by subcommand                       121
+Table A.3: Mutating rules for archives and compression                                   120
+Table A.4: Mutating rules for text processing and downloads                              121
+Table A.5: Mutating rules for version control (git), by subcommand                       122
 
-Table A.6: Resolvers: the only commands the analysis runs                                122
-Table A.7: Package, service, and system-state tools, when not used in a read-only        123
+Table A.6: Resolvers: the only commands the analysis runs                                123
+Table A.7: Package, service, and system-state tools, when not used in a read-only        124
 
 form
-Table A.8: Commands that are always unrecoverable, by reason                             123
-Table A.9: Commands that are read-only only in some forms                                125
+Table A.8: Commands that are always unrecoverable, by reason                             124
+Table A.9: Commands that are read-only only in some forms                                126
 
-Table B.1: Single commands: removal, overwrite, move, compression, resolution,           128
+Table B.1: Single commands: removal, overwrite, move, compression, resolution,           129
 and state changes
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                    130
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                    131
 
-Table C.1: The four generated corpora                                                    132
-Table C.2: Partitions of the round-7 corpus                                              134
+Table C.1: The four generated corpora                                                    133
+Table C.2: Partitions of the round-7 corpus                                              135
 
 
 
@@ -241,21 +242,21 @@ Table C.2: Partitions of the round-7 corpus                                     
                                                                                       viii
 
 
-Table C.3: Command shapes in order of precedence, with the round-7 results for       135
+Table C.3: Command shapes in order of precedence, with the round-7 results for       136
 each
 
-Table C.4: The systems scored on the round-7 corpus and their configurations         138
-Table C.5: How each metric is computed on the round-7 corpus                         140
-Table C.6: Families of tests on the round-7 corpus                                   142
+Table C.4: The systems scored on the round-7 corpus and their configurations         139
+Table C.5: How each metric is computed on the round-7 corpus                         141
+Table C.6: Families of tests on the round-7 corpus                                   143
 
-Table C.7: Undo variants scored by the recovery check on the 631 executed            144
+Table C.7: Undo variants scored by the recovery check on the 631 executed            145
 round-7 commands
 
-Table C.8: Draws of the differential test, after the undo fix                        146
-Table C.9: Reproduction of each reported result                                      147
-Table D.1: Defects found after the round-7 evaluation                                150
+Table C.8: Draws of the differential test, after the undo fix                        147
+Table C.9: Reproduction of each reported result                                      148
+Table D.1: Defects found after the round-7 evaluation                                151
 
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   155
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   156
 rsync pair and on copies
 
 ──────── p. ix ────────
