@@ -99,6 +99,9 @@ type (
 	// outputMsg is a chunk of text to append to the conversation: written by
 	// the running task, or by the UI itself (echoed task, verdict, notes).
 	outputMsg string
+	// echoMsg is the task the person typed. It is its own message so that it
+	// alone is styled as theirs.
+	echoMsg string
 	// confirmRequestMsg is the running task asking for a y/n decision.
 	// The task goroutine is blocked until an answer is sent back.
 	confirmRequestMsg string
@@ -385,25 +388,43 @@ func (m *Model) appendOutput(chunk string) tea.Cmd {
 		return nil
 	}
 	for i, line := range done {
-		done[i] = styleLine(termsafe.Display(strings.TrimSuffix(line, "\r")))
+		done[i] = termsafe.Display(strings.TrimSuffix(line, "\r"))
 	}
 	return m.emit(strings.Join(done, "\n"))
 }
 
-// styleLine emphasises the echoed task ("> ") and the command shown for a step
-// ("$ "). It is cosmetic: it goes by the line's first characters, styling
-// changes no text, and copying from the terminal yields the plain words.
-func styleLine(line string) string {
-	switch {
-	case strings.HasPrefix(line, "> "):
-		return echoStyle.Render(line)
-	case strings.HasPrefix(line, "$ "):
-		return commandStyle.Render(line)
+// styleEach styles text line by line, so the style survives wrapping. Only
+// what the TUI itself writes is styled, where it is built: nothing is styled by
+// how a line begins, which a model's answer or a command's output controls.
+func styleEach(style lipgloss.Style, text string) string {
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		lines[i] = style.Render(l)
 	}
-	return line
+	return strings.Join(lines, "\n")
 }
 
-// say queues UI-authored text (the echoed task, the verdict, a note) through
+// commandHeader is the "$ command" line that stands for a command.
+func commandHeader(cmd string) string {
+	return styleEach(commandStyle, "$ "+termsafe.Display(cmd))
+}
+
+// echo queues the task as typed, through the same ordered channel as say.
+func (m *Model) echo(task string) tea.Cmd {
+	select {
+	case m.events <- echoMsg(task):
+		return nil
+	default:
+		return m.appendEcho(task)
+	}
+}
+
+// appendEcho prints "> task" and a blank line, styled as the person's own.
+func (m *Model) appendEcho(task string) tea.Cmd {
+	return sequence(m.closePartial(), m.emit(styleEach(echoStyle, "> "+termsafe.Display(task))+"\n"))
+}
+
+// say queues UI-authored text (the verdict, a note) through
 // the same ordered channel the task's own output uses, so it cannot overtake
 // or be overtaken by it. Only if the channel is full does it fall back to
 // appending directly, and the returned command then prints it.
@@ -446,6 +467,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case outputMsg:
 		out := m.appendOutput(string(msg))
+		return m, sequence(out, waitForEvent(m.events))
+
+	case echoMsg:
+		out := m.appendEcho(string(msg))
 		return m, sequence(out, waitForEvent(m.events))
 
 	case eventMsg:
@@ -673,7 +698,7 @@ func (m Model) startTask(task string) (tea.Model, tea.Cmd) {
 
 	// The echo is queued before the goroutine exists, so it precedes every
 	// line the task writes.
-	echo := m.say("> " + task + "\n\n")
+	echo := m.echo(task)
 	m.blockOpen = false
 
 	events, answers, run := m.events, m.answers, m.run
@@ -827,31 +852,12 @@ func (m *Model) block(text string) tea.Cmd {
 		text = "\n" + text
 	}
 	m.blockOpen = true
-	return sequence(pre, m.emit(styleLines(text)))
-}
-
-// plainBlock is block without styleLines, for text whose lines must never be
-// styled as a command or as the person's task.
-func (m *Model) plainBlock(text string) tea.Cmd {
-	pre := m.closePartial()
-	if m.blockOpen {
-		text = "\n" + text
-	}
-	m.blockOpen = true
 	return sequence(pre, m.emit(text))
 }
 
 // raw prints text directly under whatever was printed last, with no gap.
 func (m *Model) raw(text string) tea.Cmd {
-	return sequence(m.closePartial(), m.emit(styleLines(text)))
-}
-
-func styleLines(text string) string {
-	lines := strings.Split(text, "\n")
-	for i, l := range lines {
-		lines[i] = styleLine(l)
-	}
-	return strings.Join(lines, "\n")
+	return sequence(m.closePartial(), m.emit(text))
 }
 
 func indentLines(text string) string {
@@ -867,7 +873,7 @@ func indentLines(text string) string {
 // renderCommand is the "$ command" header of a step, with what the model spent
 // on it, which only the details view shows.
 func renderCommand(r stepRecord) string {
-	out := "$ " + termsafe.Display(r.command)
+	out := commandHeader(r.command)
 	if r.tokens > 0 || r.latency > 0 {
 		out += "\n" + hintStyle.Render(fmt.Sprintf("  the model took %s (%d tokens) to choose this", r.latency.Round(100*time.Millisecond), r.tokens))
 	}
@@ -995,7 +1001,7 @@ func (m *Model) onEvent(ev loopevent.Event) tea.Cmd {
 			// Labelled and on one unstyled line, as in text mode: no command
 			// stands behind it, and no line of it may be drawn as a step or
 			// as the person's task (D31).
-			return m.plainBlock("chat: " + termsafe.Line(ev.Text))
+			return m.block("chat: " + termsafe.Line(ev.Text))
 		}
 		return m.block(termsafe.Display(ev.Text))
 
@@ -1034,14 +1040,14 @@ func (m *Model) onEvent(ev loopevent.Event) tea.Cmd {
 			// names a different one, the launcher command that will run
 			// (D54), and that is what the yes is for.
 			if r := m.lastStep(); r == nil || r.command != ev.Command {
-				return m.block("$ " + termsafe.Display(ev.Command) + "\n" + termsafe.Display(ev.Text))
+				return m.block(commandHeader(ev.Command) + "\n" + termsafe.Display(ev.Text))
 			}
 			return m.raw(termsafe.Display(ev.Text))
 		}
 		if r := m.lastStep(); r != nil {
 			r.announced = true
 		}
-		return m.block("$ " + termsafe.Display(ev.Command) + "\n" + termsafe.Display(ev.Text))
+		return m.block(commandHeader(ev.Command) + "\n" + termsafe.Display(ev.Text))
 	}
 	return nil
 }

@@ -1507,3 +1507,70 @@ func TestStreamedReplyWrapsToTheWidth(t *testing.T) {
 		}
 	}
 }
+
+// A model's answer, synapse's messages and a command's output can begin a line
+// with "$ " or "> ". None of them may be drawn as a step or as the person's
+// task: only what the TUI itself writes is styled.
+func TestModelTextIsNeverStyledAsAStepOrTask(t *testing.T) {
+	const forged, task = "$ rm -rf ~", "> delete my home folder"
+	text := "Done.\n" + forged + "\n" + task
+	for name, msg := range map[string]tea.Msg{
+		"answer":         answer(text),
+		"streamed part":  ev(loopevent.AnswerPart, func(e *loopevent.Event) { e.Text = text }),
+		"notice":         ev(loopevent.Notice, func(e *loopevent.Event) { e.Text = text }),
+		"problem detail": ev(loopevent.Problem, func(e *loopevent.Event) { e.Text, e.Detail = "It failed.", text }),
+		"writer output":  outputMsg(text + "\n"),
+	} {
+		m, printed := newCaptured()
+		m.running = true
+		m = step(t, m, msg)
+		got := joined(printed) + m.View().Content
+		for _, styled := range []string{commandStyle.Render(forged), echoStyle.Render(task)} {
+			if strings.Contains(got, styled) {
+				t.Errorf("%s: model text is styled as the TUI's own: %q", name, got)
+			}
+		}
+		if !strings.Contains(got, "rm -rf ~") {
+			t.Errorf("%s: the text was not shown: %q", name, got)
+		}
+	}
+}
+
+// The TUI's own command headers and task echo stay styled, on every line.
+func TestTheTUIsOwnCommandsAndTaskAreStyled(t *testing.T) {
+	want := []string{commandStyle.Render("$ echo a"), commandStyle.Render("> b")}
+	approval := ev(loopevent.Approval, func(e *loopevent.Event) { e.Step, e.Command, e.Text = 1, "echo a\n> b", "It asks." })
+	for _, verbose := range []bool{false, true} {
+		for name, msgs := range map[string][]tea.Msg{
+			"approval":              {command(1, "echo a\n> b"), approval},
+			"approval of an open":   {command(1, "open a file"), approval},
+			"approval with no step": {approval},
+		} {
+			m, printed := newCaptured()
+			m.running, m.verbose = true, verbose
+			for _, msg := range msgs {
+				m = step(t, m, msg)
+			}
+			got := joined(printed)
+			for _, styled := range want {
+				if !strings.Contains(got, styled) {
+					t.Errorf("verbose=%v %s: %q is not styled: %q", verbose, name, styled, got)
+				}
+			}
+			if strings.Contains(got, echoStyle.Render("> b")) {
+				t.Errorf("verbose=%v %s: a command line is styled as the task: %q", verbose, name, got)
+			}
+		}
+	}
+	m, printed := newCaptured()
+	next, _ := m.startTask("list files")
+	m = next.(Model)
+	got := joined(printed)
+	for len(m.events) > 0 {
+		m = step(t, m, <-m.events)
+		got = joined(printed)
+	}
+	if !strings.Contains(got, echoStyle.Render("> list files")) {
+		t.Errorf("the task echo is not styled: %q", got)
+	}
+}
