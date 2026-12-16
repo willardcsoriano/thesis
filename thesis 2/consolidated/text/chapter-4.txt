@@ -303,10 +303,10 @@ defect was found, and so not held-out. Of all the fixes only defect 15’s chang
                                                                                             81
 
 
-decision. Today’s analyzer differs from the frozen one on 6 of the 5,439 decisions, all
-toward asking or capturing: 3 through extensions made after the run, and 3 through
-defect 15’s fix, which makes N024 ask under three systems; the reported figures are the
-frozen analyzer’s.
+decision. With those twenty-five fixes and the extensions, the analyzer differs from the
+frozen one on 6 of the 5,439 decisions, all toward asking or capturing: 3 through
+extensions made after the run, and 3 through defect 15’s fix, which makes N024 ask
+under three systems; the reported figures are the frozen analyzer’s.
          Four limits apply to these results. First, the 34 losses the analysis asked about
 without capturing are mostly ones it cannot see into or will not restore (an interpreter or
 an unknown program, a variable with no value in the fixture, input it cannot see, and

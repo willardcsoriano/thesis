@@ -243,10 +243,10 @@ Table A.9: Commands that are read-only only in some forms                       
 
 Table B.1: Single commands: removal, overwrite, move, compression, resolution,           126
 and state changes
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                    129
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                    128
 
-Table C.1: The four generated corpora                                                    133
-Table C.2: Partitions of the round-7 corpus                                              138
+Table C.1: The four generated corpora                                                    130
+Table C.2: Partitions of the round-7 corpus                                              132
 
 
 
@@ -257,21 +257,21 @@ Table C.2: Partitions of the round-7 corpus                                     
                                                                                       viii
 
 
-Table C.3: Command shapes in order of precedence, with the round-7 results for       139
+Table C.3: Command shapes in order of precedence, with the round-7 results for       133
 each
 
-Table C.4: The systems scored on the round-7 corpus and their configurations         143
-Table C.5: How each metric is computed on the round-7 corpus                         146
-Table C.6: Families of tests on the round-7 corpus                                   147
+Table C.4: The systems scored on the round-7 corpus and their configurations         136
+Table C.5: How each metric is computed on the round-7 corpus                         138
+Table C.6: Families of tests on the round-7 corpus                                   140
 
-Table C.7: Undo variants scored by the recovery check on the 631 executed            150
+Table C.7: Undo variants scored by the recovery check on the 631 executed            142
 round-7 commands
 
-Table C.8: Draws of the differential test, after the undo fix                        152
-Table C.9: Reproduction of each reported result                                      153
-Table D.1: Defects found after the round-7 evaluation                                159
+Table C.8: Draws of the differential test, after the undo fix                        144
+Table C.9: Reproduction of each reported result                                      145
+Table D.1: Defects found after the round-7 evaluation                                148
 
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   164
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   153
 rsync pair and on copies
 
 ──────── p. ix ────────

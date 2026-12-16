@@ -193,7 +193,7 @@ not lower than that of a pattern list or of the coding-agent checks. The analysi
 asked about 9% to 12% of harmless commands and the deployed gate, which also
 
 ──────── p. 97 ────────
-                                                                                          97
+                                                                                         97
 
 
 consults the pattern list, about 15.6% to 18.0% (58 to 67 of 372), against 0.3% to 4.0%
@@ -216,27 +216,27 @@ The claims above are also tested, not proved. The one-sided rule is a design req
 checked by unit and property tests, the undo by execution in a sandbox on the corpus
 and on generated compound lines, and a result on a finite corpus bounds what was
 
-tested, not every command. Twenty-five defects were found after the held-out run, only
-one changing a decision on the corpus, the one that turned the failed rsync pair into a
+tested, not every command.         Twenty-five defects found after the held-out run are
+recorded in Appendix D, only one of them changing a decision on the corpus, the one
 
-question (Section 4.1), and further defects are known and listed as open (Section 5.3).
+that turned the failed rsync pair into a question (Section 4.1), and further defects, fixed
+since or still open, are in Section 5.3.
 
 
 
 5.3 Limitations
-
          The limitations below are those the paper has already stated, gathered in one
+
 place. Section 1.7 gives the scope within which they hold.
-
          Known defects still open. The held-out result holds on its corpus. Reviews of
+
 the fixes, of this paper, and of the analyzer’s code have since found further defects, of
-
 which 29 were open on 16 December 2026, besides the twenty-five fixed ones of
+
 Appendix D. Grouped by what they would cost a user, they are as follows.
-
          A file can be lost with no question asked (11). Among them, git clean is
-         previewed before the rest of its line runs (Issue 314), git reset --hard after git
 
+         previewed before the rest of its line runs (Issue 314), git reset --hard after git
          add is not guarded (318), a git config write keeps no copy of the old value
 
 ──────── p. 98 ────────

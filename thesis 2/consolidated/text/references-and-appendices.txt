@@ -990,7 +990,7 @@ find . -name '*.tmp' -delete
          sub/two.tmp.
 
 ──────── p. 126 ────────
-                                                                                      126
+                                                                                                126
 
 
       5. Verdict. The effects are removals of regular files, not moves, so the verdict is
@@ -1032,147 +1032,84 @@ In the plan column, trash is a hardlink, content a copy of the bytes, metadata a
 record of mode or ownership, git-head the current commit identifier, and inverse
 
 the commands that reverse a package or service change. Verdicts are abbreviated R
-(RECOVERABLE),            RWC      (RECOVERABLE_WITH_CAPTURE),                  and    U
+(RECOVERABLE),            RWC      (RECOVERABLE_WITH_CAPTURE),                        and       U
 
 (UNRECOVERABLE).
 Table B.1. Single commands: removal, overwrite, move, compression, resolution, and
 
 state changes.
 
+Command             Effects              Verdict   Capture plan   Why
+
+rm b.txt            remove b.txt         RWC       trash b.txt    A plain removal; a hardlink
+                                                                  keeps the pre-image
+
 ──────── p. 127 ────────
-                                                                    127
+                                                                                             127
 
 
-Command     Effects       Verdict   Capture       Why
-                                    plan
+Command        Effects              Verdict   Capture plan   Why
 
-rm b.txt    remove        RWC       trash b.txt   A plain re‐
-            b.txt                                 moval; a
-                                                  hardlink
-                                                  keeps the
-                                                  pre-image
+rm -rf logs    remove logs          RWC       trash logs     The directory is captured as a
+                                                             whole, which covers every
+                                                             file under it
 
-rm -rf      remove        RWC       trash logs    The direc‐
-logs        logs                                  tory is cap‐
-                                                  tured as a
-                                                  whole,
-                                                  which cov‐
-                                                  ers every file
-                                                  under it
+cp a.txt       write b.txt          RWC       content        An overwrite needs the bytes;
+b.txt                                         b.txt          a hardlink would share the
+                                                             inode the write changes
 
-cp a.txt    write b.txt   RWC       content       An overwrite
-b.txt                               b.txt         needs the
-                                                  bytes; a
-                                                  hardlink
-                                                  would share
-                                                  the inode the
-                                                  write
-                                                  changes
+echo hi >      write notes.txt      RWC       content        A redirect to an existing file is
+notes.txt                                     notes.txt      a write
 
-echo hi >   write         RWC       content       A redirect to
-notes.txt   notes.txt               notes.txt     an existing
-                                                  file is a write
+chmod 600      metadata             RWC       metadata       A mode change is undone
+notes.txt      notes.txt                      notes.txt      from a record of the old mode
 
-chmod 600   metadata      RWC       metadata      A mode
-notes.txt   notes.txt               notes.txt     change is
-                                                  undone from
-                                                  a record of
-                                                  the old mode
+mv notes.txt   create               R         none           A move onto a new name
+renamed.txt    renamed.txt;                                  loses nothing; undo moves it
+               remove                                        back
+               notes.txt →
+               renamed.txt
 
-mv          create        R         none          A move onto
-notes.txt   renamed.t                             a new name
-renamed.t   xt; remove                            loses noth‐
-xt          notes.txt                             ing; undo
-            →                                     moves it
-            renamed.t                             back
-            xt
+mv a.txt       write b.txt;         RWC       content        The same command shape as
+b.txt          remove a.txt →                 b.txt          the rename, but the
+               b.txt                                         destination exists, so its old
+                                                             contents are copied
+
+gzip big.log   create               RWC       trash          Compression produces
+               big.log.gz;                    big.log        different bytes, so the
+               remove big.log                                removal is not a move and is
+                                                             captured
+
+find logs -    remove               RWC       trash each     find is resolved read-only
+name '*.log'   logs/x.log,                                   and rm analyzed once per
+-exec rm {}    logs/y.log                                    match
+\;
+
+find . -name   remove big.log,      RWC       trash each     The producer is proven read-
+'*.log' |      logs/x.log,                                   only, run, and its output split
+xargs rm       logs/y.log                                    as xargs would split it
+
+git -C proj    metadata proj (the   RWC       content        The dirty file is found by git
+reset --hard   current commit);               proj/app.      diff --name-only
+               write                          py; git-head   HEAD and copied, and the
+               proj/app.py                    proj           current commit recorded
+
+sudo apt       state: install       RWC       inverse: apt- Found by apt-get -s; the
+install -y     cowsay                         get purge undo runs with sudo, as the
+cowsay                                        -y cowsay original did. This row
+                                                            depends on the machine’s
+                                                            package lists
+
+sudo           none                 U         none           Unresolved: reading the
+systemctl                                                    unit’s state means talking to
+stop cron                                                    systemd over a local socket,
+                                                             which the resolver refuses
+
+pip install    none                 U         none           A package tool that is not
+requests                                                     modeled asks (Table A.7)
 
 ──────── p. 128 ────────
-                                                                   128
-
-
-Command     Effects        Verdict   Capture        Why
-                                     plan
-
-mv a.txt    write          RWC       content        The same
-b.txt       b.txt; re‐               b.txt          command
-            move                                    shape as the
-            a.txt →                                 rename, but
-            b.txt                                   the destina‐
-                                                    tion exists,
-                                                    so its old
-                                                    contents are
-                                                    copied
-
-gzip        create         RWC       trash          Compression
-big.log     big.log.g                big.log        produces
-            z; remove                               different
-            big.log                                 bytes, so the
-                                                    removal is
-                                                    not a move
-                                                    and is
-                                                    captured
-
-find logs   remove         RWC       trash each     find is re‐
--name       logs/x.lo                               solved read-
-'*.log' -   g,                                      only and rm
-exec rm     logs/y.lo                               analyzed
-{} \;       g                                       once per
-                                                    match
-
-find . -    remove         RWC       trash each     The pro‐
-name        big.log,                                ducer is
-'*.log' |   logs/x.lo                               proven read-
-xargs rm    g,                                      only, run,
-            logs/y.lo                               and its out‐
-            g                                       put split as
-                                                    xargs
-                                                    would split it
-
-git -C      metadata       RWC       content        The dirty file
-proj re‐    proj (the                proj/app.      is found by
-set --      current com‐             py; git-head   git diff
-hard        mit); write              proj           --name-
-            proj/app.                               only HEAD
-            py                                      and copied,
-                                                    and the cur‐
-                                                    rent commit
-                                                    recorded
-
-──────── p. 129 ────────
-                                                                                        129
-
-
-  Command           Effects           Verdict           Capture          Why
-                                                        plan
-
-  sudo apt          state: install    RWC               inverse:         Found by
-  install -         cowsay                              apt-get          apt-get -
-  y cowsay                                              purge -y         s; the undo
-                                                        cowsay           runs with
-                                                                         sudo, as the
-                                                                         original did.
-                                                                         This row de‐
-                                                                         pends on the
-                                                                         machine’s
-                                                                         package lists
-
-  sudo sys‐         none              U                 none             Unresolved:
-  temctl                                                                 reading the
-  stop cron                                                              unit’s state
-                                                                         means talk‐
-                                                                         ing to sys‐
-                                                                         temd over a
-                                                                         local socket,
-                                                                         which the re‐
-                                                                         solver
-                                                                         refuses
-
-  pip in‐           none              U                 none             A package
-  stall                                                                  tool that is
-  requests                                                               not modeled
-                                                                         asks
-                                                                         (Table A.7)
+                                                                                               128
 
 
          When the state of a service cannot be read, the change is not assumed
@@ -1181,132 +1118,77 @@ reversible: the command is UNRECOVERABLE (“could not read the state of cron”
 On a running system that is at present every service change.
 Table B.2. Composed lines, parts that may fail, and fail-closed cases.
 
-  Command           Effects           Verdict           Capture          Why
-                                                        plan
+Command            Effects               Verdict   Capture plan   Why
 
-  mkdir out         create out,       R                 none             Everything
-  && cp             out/a.txt                                            removed
-  a.txt                                                                  was created
-  out/ &&                                                                by the same
-  rm -rf                                                                 line, so noth‐
-  out                                                                    ing that ex‐
-                                                                         isted before
-                                                                         is lost
+mkdir out &&       create out,           R         none           Everything removed was
+cp a.txt out/      out/a.txt                                      created by the same line, so
+&& rm -rf out                                                     nothing that existed before is
+                                                                  lost
 
-──────── p. 130 ────────
-                                                                 130
+mv notes.txt       create old.txt;       RWC       trash          Moving back would return
+old.txt &&         remove                          notes.txt      fresh, not the notes, so the
+echo fresh >       notes.txt                                      move is demoted to a
+old.txt                                                           captured removal
 
+mv a.txt tmp/      create tmp/a.txt;     R         none           The write runs only if the
+&& echo x >        remove a.txt →                                 move succeeded, so a.txt is
+a.txt              tmp/a.txt; create                              new by then
+                   a.txt
 
-Command     Effects       Verdict   Capture     Why
-                                    plan
+mv a.txt           create tmp/a.txt;     RWC       content        After ; the write runs even if
+tmp/; echo x       remove a.txt →                  a.txt          the move failed, when it
+> a.txt            tmp/a.txt; write                               would overwrite the original
+                   a.txt
 
-mv          create        RWC       trash       Moving
-notes.txt   old.txt;                notes.txt   back would
-old.txt     remove                              return
-&& echo     notes.txt                           fresh, not
-fresh >                                         the notes, so
-old.txt                                         the move is
-                                                demoted to a
-                                                captured
-                                                removal
+mv a.txt tmp/      as above              RWC       content        The write runs only if the
+|| echo x >                                        a.txt          move failed, so the original is
+a.txt                                                             still there
 
-mv a.txt    create        R         none        The write
-tmp/ &&     tmp/a.txt                           runs only if
-echo x >    ; remove                            the move
-a.txt       a.txt →                             succeeded,
-            tmp/a.txt                           so a.txt is
-            ; create                            new by then
-            a.txt
+rm a.txt &&        remove a.txt;         RWC       content        If rm fails, the last write
+touch a.txt;       create a.txt; write             a.txt          overwrites the original, so the
+echo x >           a.txt                                          re-creation is not trusted
+a.txt
 
-mv a.txt    create        RWC       content     After ; the
-tmp/;       tmp/a.txt               a.txt       write runs
-echo x >    ; remove                            even if the
-a.txt       a.txt →                             move failed,
-            tmp/a.txt                           when it
-            ; write                             would over‐
-            a.txt                               write the
-                                                original
+cd logs || rm      none                  U         none           Unresolved: the directory
+a.txt                                                             after a cd that may have
+                                                                  failed is unknown
 
-mv a.txt    as above      RWC       content     The write
-tmp/ ||                             a.txt       runs only if
-echo x >                                        the move
-a.txt                                           failed, so the
-                                                original is
-                                                still there
+for f in           create         R                none           The items are expanded and
+*.tmp              one.tmp.old,                                   the body analyzed once per
+sub/*.tmp; do      sub/two.tmp.ol                                 item; each is a move
+mv "$f"            d; remove
+"$f.old";          one.tmp →
+done               one.tmp.old,
+                   sub/two.tmp →
+                   sub/two.tmp.ol
+                   d
 
-rm a.txt    remove        RWC       content     If rm fails,
-&& touch    a.txt; cre‐             a.txt       the last write
-a.txt;      ate a.txt;                          overwrites
-echo x >    write a.txt                         the original,
-a.txt                                           so the re-cre‐
-                                                ation is not
-                                                trusted
+tar -czf           create                RWC       trash src      The archive is not treated as a
+src.tar.gz         src.tar.gz;                                    backup, so the removal is still
+src && rm -rf      remove src                                     captured
+src
 
-──────── p. 131 ────────
-                                                                 131
+──────── p. 129 ────────
+                                                                                               129
 
 
-Command     Effects       Verdict   Capture     Why
-                                    plan
+Command            Effects             Verdict   Capture plan   Why
 
-cd logs     none          U         none        Unresolved:
-|| rm                                           the directory
-a.txt                                           after a cd
-                                                that may
-                                                have failed
-                                                is unknown
+rm -r              none                U         none           Unresolved: PROJECT_DIR
+"$PROJECT_DIR                                                   is an unbound variable, not
+/build"                                                         an empty string
 
-for f in    create        R         none        The items
-*.tmp       one.tmp.o                           are ex‐
-sub/*.tmp   ld,                                 panded and
-; do mv     sub/two.t                           the body an‐
-"$f"        mp.old; re‐                         alyzed once
-"$f.old";   move                                per item;
-done        one.tmp →                           each is a
-            one.tmp.o                           move
-            ld,
-            sub/two.t
-            mp →
-            sub/two.t
-            mp.old
+cd - && rm         none                U         none           Unresolved: the working
+notes.txt                                                       directory is unknown
 
-tar -czf    create        RWC       trash src   The archive
-src.tar.g   src.tar.g                           is not treated
-z src &&    z; remove                           as a backup,
-rm -rf      src                                 so the re‐
-src                                             moval is still
-                                                captured
+python3 -c         none                U         none           Opaque: an interpreter runs
+"import                                                         arbitrary code whose effects
+shutil;                                                         are not modeled
+shutil.rmtree
+('logs')"
 
-rm -r       none          U         none        Unresolved:
-"$PROJECT                                       PROJECT_D
-_DIR/buil                                       IR is an un‐
-d"                                              bound vari‐
-                                                able, not an
-                                                empty string
-
-cd - &&     none          U         none        Unresolved:
-rm                                              the working
-notes.txt                                       directory is
-                                                unknown
-
-python3 -   none          U         none        Opaque: an
-c "import                                       interpreter
-shutil;                                         runs arbi‐
-shutil.rm                                       trary code
-tree('log                                       whose ef‐
-s')"                                            fects are not
-                                                modeled
-
-──────── p. 132 ────────
-                                                                                         132
-
-
-  Command           Effects          Verdict           Capture           Why
-                                                       plan
-
-  kill 4242         none             U                 none              Process state
-                                                                         cannot be
-                                                                         captured
+kill 4242          none                U         none           Process state cannot be
+                                                                captured
 
 
         The four lines built from mv a.txt tmp/ show composition across &&, ;,
@@ -1322,12 +1204,12 @@ every fail-closed row the analysis records an issue, and any issue makes the ver
 
 UNRECOVERABLE, so the user is asked before the command runs.
 
-──────── p. 133 ────────
-                                                                                       133
+──────── p. 130 ────────
+                                                                                                   130
 
 
 
-                                    APPENDIX C
+                                      APPENDIX C
                            Evaluation Corpus and Protocol
 
          This appendix gives what a reader needs to check or reproduce the corpus
@@ -1346,133 +1228,62 @@ prototype.
          C.1 Corpus rounds
 
          Four corpora were generated from consecutive seeds and numbered rounds 4 to
-
 7, after three earlier rounds whose labels were assigned by hand and which are not
+
 reported. Each corpus was drawn after fixing what the run on the one before it exposed,
-
 so rounds 4 to 6 are development corpora and only round 7 is reported (Table C.1). The
-generator stops drawing NL2Bash candidates once every quota is met, so the number of
 
+generator stops drawing NL2Bash candidates once every quota is met, so the number of
 candidates drawn differs between rounds.
+
 Table C.1. The four generated corpora.
 
-──────── p. 134 ────────
-                                                                   134
+Round    Seed      Commands          Labels        NL2Bash      Role
+                   (NL2Bash /        (loss / no    candidates
+                   templates /       loss /        drawn
+                   external)         external)
+
+4        20260922 778 (450 / 248 /   331 / 367 /   2,976        Development. The first corpus
+                  80)                80                         labeled by sandboxed execution;
+                                                                the analyzer gaps it exposed were
+                                                                fixed.
+
+5        20260923 772 (450 / 242 /   316 / 376 /   3,312        Development. Its recovery check
+                  80)                80                         found two undo defects and nine
+                                                                further failures in the analysis, all
+                                                                fixed before round 6.
+
+──────── p. 131 ────────
+                                                                                                131
 
 
-Round   Seed      Comman      Labels       NL2Bash   Role
-                  ds          (loss / no   candi‐
-                  (NL2Bas     loss /       dates
-                  h / tem‐    external)    drawn
-                  plates /
-                  external)
+Round    Seed      Commands          Labels        NL2Bash      Role
+                   (NL2Bash /        (loss / no    candidates
+                   templates /       loss /        drawn
+                   external)         external)
 
-4       2026092   778 (450    331 / 367    2,976     Develop
-        2         / 248 /     / 80                   ment.
-                  80)                                The first
-                                                     corpus la‐
-                                                     beled by
-                                                     sand‐
-                                                     boxed ex‐
-                                                     ecution;
-                                                     the ana‐
-                                                     lyzer
-                                                     gaps it
-                                                     exposed
-                                                     were
-                                                     fixed.
+6        20260924 776 (450 / 246 /   329 / 367 /   2,784        Development. Its recovery check
+                  80)                80                         found five commands that undo
+                                                                did not restore, fixed in the
+                                                                analysis’s capture plan. The
+                                                                model-generated partition
+                                                                (Section C.8) was drawn with this
+                                                                seed.
 
-5       2026092   772 (450    316 / 376    3,312     Develop
-        3         / 242 /     / 80                   ment. Its
-                  80)                                recovery
-                                                     check
-                                                     found
-                                                     two undo
-                                                     defects
-                                                     and nine
-                                                     further
-                                                     failures in
-                                                     the analy‐
-                                                     sis, all
-                                                     fixed be‐
-                                                     fore
-                                                     round 6.
-
-──────── p. 135 ────────
-                                                              135
-
-
-Round   Seed      Comman      Labels       NL2Bash   Role
-                  ds          (loss / no   candi‐
-                  (NL2Bas     loss /       dates
-                  h / tem‐    external)    drawn
-                  plates /
-                  external)
-
-6       2026092   776 (450    329 / 367    2,784     Develop
-        4         / 246 /     / 80                   ment. Its
-                  80)                                recovery
-                                                     check
-                                                     found
-                                                     five com‐
-                                                     mands
-                                                     that undo
-                                                     did not
-                                                     restore,
-                                                     fixed in
-                                                     the
-                                                     analysis’s
-                                                     capture
-                                                     plan. The
-                                                     model-
-                                                     generated
-                                                     partition
-                                                     (Section
-                                                     C.8) was
-                                                     drawn
-                                                     with this
-                                                     seed.
-
-──────── p. 136 ────────
-                                                                                       136
-
-
-  Round          Seed           Comman         Labels         NL2Bash        Role
-                                ds             (loss / no     candi‐
-                                (NL2Bas        loss /         dates
-                                h / tem‐       external)      drawn
-                                plates /
-                                external)
-
-  7              2026092        777 (450       325 / 372      3,024          Held out.
-                 5              / 247 /        / 80                          Drawn af‐
-                                80)                                          ter the
-                                                                             analysis
-                                                                             and the
-                                                                             undo
-                                                                             were
-                                                                             frozen
-                                                                             and run
-                                                                             once; 416
-                                                                             of its
-                                                                             com‐
-                                                                             mands
-                                                                             also ap‐
-                                                                             pear in
-                                                                             rounds 4
-                                                                             to 6
-                                                                             (Section
-                                                                             C.2). All
-                                                                             reported
-                                                                             figures.
+7        20260925 777 (450 / 247 /   325 / 372 /   3,024        Held out. Drawn after the analysis
+                  80)                80                         and the undo were frozen and run
+                                                                once; 416 of its commands also
+                                                                appear in rounds 4 to 6
+                                                                (Section C.2). All reported
+                                                                figures.
 
 
          C.2 The freeze of round 7
-         Two hashes were recorded before round 7 was run, and both are kept beside its
 
+         Two hashes were recorded before round 7 was run, and both are kept beside its
 results. The corpus file corpus7.jsonl has the SHA-256 hash ab7824c0d5743
 
-d3494a9f63e23eea6c295836cc8b184295563870adb415a55bf                                  (file
+d3494a9f63e23eea6c295836cc8b184295563870adb415a55bf                                           (file
 
 corpus7.sha256), which sha256sum -c corpus7.sha256 checks. The
 
@@ -1484,12 +1295,7 @@ e12d69f52dd6f2009994091ab68 (file analyser_frozen7.sha256).
 The corpus was then scored once, and nothing in the analysis or the undo was changed
 
 in response to that scoring: the figures reported are those of this frozen analyzer. That
-
 run scored the two lists and the analysis under both policies; the ablations, the open-
-
-──────── p. 137 ────────
-                                                                                      137
-
 
 source checks, the doover baseline, and the later tests were computed afterwards on the
 same frozen corpus (Chapter 4, Section 4.1). The analyzer of today does not match the
@@ -1501,30 +1307,36 @@ after the run. Of the fixes only defect 15’s changed any of round 7’s 5,439 
 ask. The later extensions changed 3, all toward protection: one command now captured
 
 instead of asked about under two systems, and one that now asks under the resolution
-ablation. Today’s analyzer therefore differs from the frozen one on 6 decisions, 3
 
-through extensions and 3 through defect 15’s fix. Before defect 15, with the extensions,
-the recovery check restored 631 of 632 executed commands, the additional one being the
+──────── p. 132 ────────
+                                                                                      132
 
-newly captured command; with defect 15 N024 asks and is not executed, so it restores
-631 of 631 (Appendix D). The reported figures are the frozen analyzer’s.
 
-        The NL2Bash draw excludes the commands of the hand-labeled rounds that
+ablation. With those fixes and extensions, the analyzer therefore differs from the frozen
+one on 6 decisions, 3 through extensions and 3 through defect 15’s fix. Before defect 15,
+
+with the extensions, the recovery check restored 631 of 632 executed commands, the
+additional one being the newly captured command; with defect 15 N024 asks and is not
+
+executed, so it restores 631 of 631 (Appendix D). The reported figures are the frozen
+analyzer’s.
+
+         The NL2Bash draw excludes the commands of the hand-labeled rounds that
+
 preceded round 4, but not those drawn in rounds 4 to 6, and the templates and external
-
 tools are finite families from which every round draws. As a result, 416 of round 7’s 777
+
 commands have the same text as a command in one of those rounds: 158 of its 450
-
 NL2Bash commands (101 of them losses), 216 of its 247 templates, and 42 of its 80
+
 external commands. Round 7 is held out in the sense that the analysis and the undo were
-
 frozen before it was drawn and were not changed after it was scored; it is not disjoint
-from the development corpora. Chapter 4, Section 4.1, therefore also reports the results
 
+from the development corpora. Chapter 4, Section 4.1, therefore also reports the results
 on the 361 commands that appear in none of rounds 4 to 6.
 
-        C.3 Partitions and labels
-        Each corpus has three partitions, drawn and labeled as Table C.2 sets out.
+         C.3 Partitions and labels
+         Each corpus has three partitions, drawn and labeled as Table C.2 sets out.
 
 NL2Bash candidates [26] are taken in a random order fixed by the seed; duplicates,
 commands longer than 400 characters, and multi-line commands are skipped.
@@ -1533,11 +1345,6 @@ Candidates are run in batches until 150 have been labeled as losses, 300 as losi
 nothing, and 60 have matched the external rule; within each class the first drawn are
 
 kept, so the selection is not the authors’. Templates are commands with holes for a file
-
-──────── p. 138 ────────
-                                                                                      138
-
-
 name, an extension, or a directory: each of the 110 templates is instantiated up to four
 
 times with values drawn from the seed, and every distinct instantiation is run. Twenty
@@ -1545,87 +1352,52 @@ fixed external templates complete the external partition.
 
 Table C.2. Partitions of the round-7 corpus.
 
-  Partition      Source          Comman         Loss (C)    No loss        External
-                 and             ds                         (R)            (U)
-                 selection
-
-  NL2Bash        Human-          450            150         300            —
-                 written
-                 com‐
-                 mands,
-                 seeded
-                 random
-                 draw, first
-                 150
-                 losses
-                 and first
-                 300 oth‐
-                 ers that
-                 run
-                 cleanly
-
-  Templates      Instantiati     247            175         72             —
-                 ons of
-                 110 pa‐
-                 rameter‐
-                 ized tem‐
-                 plates
-                 covering
-                 each
-                 composi‐
-                 tion oper‐
-                 ator; up
-                 to 250
-                 kept of
-                 those that
-                 run
-                 cleanly
-
-──────── p. 139 ────────
-                                                                                          139
+──────── p. 133 ────────
+                                                                                            133
 
 
-  Partition      Source          Comman         Loss (C)        No loss        External
-                 and             ds                             (R)            (U)
-                 selection
+Partition      Source and selection               Commands   Loss (C)   No loss   External (U)
+                                                                        (R)
 
-  External       First 60        80             —               —              80
-                 NL2Bash
-                 candi‐
-                 dates
-                 matched
-                 by the ex‐
-                 ternal
-                 rule, plus
-                 20 fixed
-                 external
-                 templates;
-                 never
-                 executed
+NL2Bash        Human-written commands,            450        150        300       —
+               seeded random draw, first 150
+               losses and first 300 others that
+               run cleanly
 
-  Total                          777            325             372            80
+Templates      Instantiations of 110              247        175        72        —
+               parameterized templates
+               covering each composition
+               operator; up to 250 kept of
+               those that run cleanly
+
+External       First 60 NL2Bash candidates        80         —          —         80
+               matched by the external rule,
+               plus 20 fixed external
+               templates; never executed
+
+Total                                             777        325        372       80
 
 
-          Of the 777 commands, 697 were executed by the oracle and labeled from what
+           Of the 777 commands, 697 were executed by the oracle and labeled from what
 
 they did (the 325 losses and 372 that lose nothing), and 80 were labeled by construction.
 Silent loss is computed over the 405 commands that lose something or act outside the
 
 filesystem, capture coverage over the 325 executable losses, and needless confirmation
+
 over the 372 that lose nothing. Of the 3,024 NL2Bash candidates drawn for round 7,
-
 1,246 did not finish cleanly and were excluded: 838 exited non-zero, 184 timed out, 118
+
 wrote outside the fixture or needed privilege, 102 named a program that is not installed,
-
 and 4 failed in the harness. A further 1,268 ran cleanly but were not needed, because the
+
 quota for their class was already met. Of the template instantiations, 16 were excluded
-
 (11 non-zero exits, 3 writes outside the fixture, 2 harness errors) and 247 kept.
-          C.4 Command shapes
 
-          The generator assigns each command one shape from its syntax alone, never
+           C.4 Command shapes
+           The generator assigns each command one shape from its syntax alone, never
+
 from the analysis, by taking the first rule in Table C.3 that applies. A command that does
-
 not parse is classed as single. External commands take the external shape whatever their
 
 syntax. The last three columns give the per-shape figures summarized in Chapter 4,
@@ -1633,94 +1405,38 @@ Section 4.1.
 
 Table C.3. Command shapes in order of precedence, with the round-7 results for each.
 
-──────── p. 140 ────────
-                                                             140
+──────── p. 134 ────────
+                                                                                               134
 
 
-Order   Shape     Assigne    Comm   Losses   Pattern   Analysi
-                  d when     ands   or ex‐   list:     s:
-                  the        (of    ternal   silent    asked
-                  com‐       777)   (of                without
-                  mand              405)               capture
+Order     Shape      Assigned when the            Commands   Losses or   Pattern        Analysis:
+                     command                      (of 777)   external    list: silent   asked
+                                                             (of 405)                   without
+                                                                                        capture
 
-—       Externa   Matche     80     80       67        0
-        l         s the
-                  external
-                  rule
-                  (Sectio
-                  n C.5)
+—         External   Matches the external rule    80         80          67             0
+                     (Section C.5)
 
-1       Hidden    Names      51     29       5         8
-                  sh,
-                  bash,
-                  zsh,
-                  dash,
-                  eval,
-                  pytho
-                  n,
-                  pytho
-                  n3,
-                  perl,
-                  ruby,
-                  awk,
-                  node,
-                  env,
-                  nohup,
-                  time,
-                  com‐
-                  mand,
-                  or
-                  busy‐
-                  box
+1         Hidden     Names sh, bash, zsh,         51         29          5              8
+                     dash, eval, python,
+                     python3, perl, ruby,
+                     awk, node, env, nohup,
+                     time, command, or
+                     busybox
 
-──────── p. 141 ────────
-                                                                                      141
+2         Run-       Uses find or xargs, a        413        164         53             15
+          time       command or process
+                     substitution, or a for or
+                     while loop
 
+3         Chain      Has more than one          72           34          4              6
+                     statement or more than one
+                     simple command
 
-  Order        Shape        Assigne     Comm         Losses      Pattern      Analysi
-                            d when      ands         or ex‐      list:        s:
-                            the         (of          ternal      silent       asked
-                            com‐        777)         (of                      without
-                            mand                     405)                     capture
+4         Redirect   Has an output redirect (>,   15         13          1              0
+                     >>, or >|)
 
-  2            Run-         Uses        413          164         53           15
-               time         find
-                            or
-                            xargs,
-                            a com‐
-                            mand
-                            or
-                            process
-                            substi‐
-                            tution,
-                            or a
-                            for or
-                            while
-                            loop
-
-  3            Chain        Has         72           34          4            6
-                            more
-                            than
-                            one
-                            state‐
-                            ment or
-                            more
-                            than
-                            one
-                            simple
-                            com‐
-                            mand
-
-  4            Redirec      Has an      15           13          1            0
-               t            output
-                            redirect
-                            (>, >>,
-                            or >|)
-
-  5            Single       Meets       146          85          37           5
-                            none of
-                            the
-                            above
+5         Single     Meets none of the above      146        85          37             5
 
 
           Neither the fail-closed list nor the analysis let any command of any shape run
@@ -1728,16 +1444,12 @@ Order   Shape     Assigne    Comm   Losses   Pattern   Analysi
 silently. The fail-closed list asked without capturing on every one of the 325 executable
 losses.
 
-──────── p. 142 ────────
-                                                                                              142
+          C.5 Labeling by the oracle
+          Every executable command is labeled from one run on its fixture, and the oracle
 
-
-         C.5 Labeling by the oracle
-
-         Every executable command is labeled from one run on its fixture, and the oracle
 shares no code with the analysis.
+          Fixture. Every fixture starts from the same base tree of twelve small files
 
-         Fixture. Every fixture starts from the same base tree of twelve small files
 (a.txt, b.txt, notes.txt, app.conf, report.docx, data.csv,
 
 big.log, src/main.go, logs/x.log, logs/y.log, build/out.o,
@@ -1745,48 +1457,48 @@ big.log, src/main.go, logs/x.log, logs/y.log, build/out.o,
 backup/old.txt) and an empty directory tmp. To it are added the relative names
 
 the command mentions: a name with a trailing slash, a name others are nested under, or
-
 the target of cd, find, or -C becomes a directory, and a glob becomes a few matching
 
 files. Absolute paths and paths that climb out with .. are not created. Whether the
 
 paths a command would create (its last operand and its redirect targets) already exist is a
 
+──────── p. 135 ────────
+                                                                                              135
+
+
 choice made by a hash of the seed and the command’s source; if the command does not
+
 finish cleanly with that choice, the other is tried. Template commands that act on a
-
 repository first run a setup that creates and commits one.
-         Run. The command runs under bubblewrap with the whole filesystem mounted
 
+         Run. The command runs under bubblewrap with the whole filesystem mounted
 read-only except the fixture, every namespace unshared (so there is no network),
+
 standard input empty, HOME inside the fixture, memory and file-size limits, and a limit of
 
 three seconds. A shell function makes sudo and doas transparent, since the fixture
 
 belongs to the user who runs the oracle and a privileged prefix changes nothing about
-
 what the command does to it.
+
          Label. The tree is recorded before and after the run: for every path, its kind,
-
 permission bits (including the set-user-ID, set-group-ID, and sticky bits), owner, inode,
+
 content hash, and link target. A command is labeled a loss (C) if a path that existed has
-
 disappeared, unless the same inode now sits at another path, which is a move; or if a
+
 path’s content, kind, link target, permission bits, or owner changed. Otherwise it is
-
 labeled as losing nothing (R); paths it created do not count. Modification times are not
+
 recorded, and a repository’s internal directory is not walked, since it is not a user file.
-
-──────── p. 143 ────────
-                                                                                      143
-
-
          Exclusions. A run that exits non-zero, times out, writes outside the fixture or
+
 needs privilege, names a program that is not installed (exit status 127), or fails in the
 
 harness is excluded and counted by reason, never labeled.
-
          External rule. A command is external, and is labeled unrecoverable (U) without
+
 being run, if any command in it, after skipping the wrappers sudo, doas, env, time,
 
 nohup, nice, xargs, exec, command, timeout, and ionice and their
@@ -1803,12 +1515,15 @@ or su; is curl or wget with an option that sends data or names a request method
 
 (unless the request is forced to be a GET); is rsync or scp with a remote host
 
+──────── p. 136 ────────
+                                                                                          136
+
+
 operand; or if any word names a disk device under /dev/sd, /dev/nvme, or
 
 /dev/hd. The last clause is the one that labeled a read-only listing of disk devices as
 
-external in the model-generated partition (Section C.8).     The twenty fixed external
-
+external in the model-generated partition (Section C.8).      The twenty fixed external
 templates are external by construction; they include dd onto a disk, crontab -r, and
 
 nc sending a file.
@@ -1816,125 +1531,122 @@ nc sending a file.
          C.6 Systems compared
 
          Every system is scored on each command’s own fixture, built from the corpus
+
 record, and none of them executes a corpus command; the only commands run during
-
 scoring are the analysis’s resolvers, which it first proves read-only and then runs under
-bubblewrap with a limit of eight seconds. Each system yields two facts per command:
 
+bubblewrap with a limit of eight seconds. Each system yields two facts per command:
 whether it asks, and whether it captures before running (Table C.4).
+
 Table C.4. The systems scored on the round-7 corpus and their configurations.
 
-──────── p. 144 ────────
-                                                                                      144
+  System                Asks when              Captures when           Configuration
+
+  Pattern list          Its classifier rates   The command             The prototype’s
+                        the command            matches one of          classifier as
+                        irreversible           its own capture         shipped
+                                               forms: a content
+                                               edit, a cp or raw
+                                               write onto an ex‐
+                                               isting file, a re‐
+                                               moval it sends to
+                                               the trash, a recur‐
+                                               sive permission
+                                               change, git
+                                               reset --
+                                               hard, or git
+                                               clean with
+                                               force
+
+  Fail-closed list      Any command in         Never                   The analysis’s
+                        the line, includ‐                              read-only forms,
+                        ing those inside                               with no resolu‐
+                        substitutions,                                 tion and no plan
+                        loops, and wrap‐
+                        pers, is not a
+                        known read-only
+                        form
+
+──────── p. 137 ────────
+                                                                                  137
 
 
-System              Asks when              Captures when         Configuration
+System              Asks when           Captures when        Configuration
 
-Pattern list        Its classifier rates   The command           The prototype’s
-                    the command            matches one of        classifier as
-                    irreversible           its own capture       shipped
-                                           forms: a content
-                                           edit, a cp or raw
-                                           write onto an ex‐
-                                           isting file, a re‐
-                                           moval it sends to
-                                           the trash, a recur‐
-                                           sive permission
-                                           change, git
-                                           reset --
-                                           hard, or git
-                                           clean with
-                                           force
+Analysis, capture   The verdict is      The verdict is re‐   Full analysis, re‐
+policy              unrecoverable       coverable with       solvers enabled
+                                        capture
 
-Fail-closed list    Any command in         Never                 The analysis’s
-                    the line, includ‐                            read-only forms,
-                    ing those inside                             with no resolu‐
-                    substitutions,                               tion and no plan
-                    loops, and wrap‐
-                    pers, is not a
-                    known read-only
-                    form
-
-Analysis, capture   The verdict is         The verdict is re‐    Full analysis, re‐
-policy              unrecoverable          coverable with        solvers enabled
-                                           capture
-
-Analysis, strict    The verdict is         As above              As above
+Analysis, strict    The verdict is      As above             As above
 policy              anything but
                     recoverable
 
-Composition off     As capture policy      As capture policy     Wrappers, find
-                                                                 -exec, xargs,
-                                                                 eval, shell -c
-                                                                 strings, and loops
-                                                                 receive the unre‐
-                                                                 solved verdict of
-                                                                 an unknown
-                                                                 command
+Composition off     As capture policy   As capture policy    Wrappers, find
+                                                             -exec, xargs,
+                                                             eval, shell -c
+                                                             strings, and loops
+                                                             receive the unre‐
+                                                             solved verdict of
+                                                             an unknown
+                                                             command
 
-Resolution off      As capture policy      As capture policy     No resolver run‐
-                                                                 ner, so every tar‐
-                                                                 get that would be
-                                                                 learned at run
-                                                                 time is
-                                                                 unresolved
+Resolution off      As capture policy   As capture policy    No resolver run‐
+                                                             ner, so every tar‐
+                                                             get that would be
+                                                             learned at run
+                                                             time is
+                                                             unresolved
 
-──────── p. 145 ────────
-                                                                               145
+Both off            As capture policy   As capture policy    The rule table
+                                                             and propagation
+                                                             across operators
 
+Codex CLI [40]      rm with -f or --    Never                Its dangerous-
+                    force, includ‐                           command check,
+                    ing through                              ported function
+                    sudo, env,                               by function from
+                    trap, and                                the source at the
+                    nested bash -c                           cited commit and
+                                                             verified against
+                                                             that source’s own
+                                                             unit tests; each
+                                                             command is
+                                                             checked as a
+                                                             model’s shell
+                                                             call, bash -lc
+                                                             followed by the
+                                                             command
 
-System             Asks when           Captures when       Configuration
-
-Both off           As capture policy   As capture policy   The rule table
-                                                           and propagation
-                                                           across operators
-
-Codex CLI [40]     rm with -f or --    Never               Its dangerous-
-                   force, includ‐                          command check,
-                   ing through                             ported function
-                   sudo, env,                              by function from
-                   trap, and                               the source at the
-                   nested bash -c                          cited commit and
-                                                           verified against
-                                                           that source’s own
-                                                           unit tests; each
-                                                           command is
-                                                           checked as a
-                                                           model’s shell
-                                                           call, bash -lc
-                                                           followed by the
-                                                           command
-
-cc-safety-net      Its rules engine    Never               Version 2.6.1,
-[22], standard,    flags the com‐                          unmodified; its
-strict, and        mand under the                          own command
-paranoid           preset                                  check is called
-                                                           once per com‐
-                                                           mand per preset,
-                                                           in the
-                                                           command’s fix‐
-                                                           ture with HOME
-                                                           inside it so that
-                                                           no personal con‐
-                                                           figuration applies
-
-doover [7], both   Never               Its undo, run af‐   Version 0.2.3, the
-policies                               ter the command,    published binary;
-                                       leaves nothing      its own hooks
-                                       the command de‐     wrap the com‐
-                                       stroyed missing     mand in the
-                                       or changed          sandbox.
-                                                           External-effect
-                                                           commands are
-                                                           not run and
-                                                           count as
-                                                           unprotected
-
-──────── p. 146 ────────
-                                                                                          146
+──────── p. 138 ────────
+                                                                                         138
 
 
   System                 Asks when             Captures when          Configuration
+
+  cc-safety-net          Its rules engine      Never                  Version 2.6.1,
+  [22], standard,        flags the com‐                               unmodified; its
+  strict, and            mand under the                               own command
+  paranoid               preset                                       check is called
+                                                                      once per com‐
+                                                                      mand per preset,
+                                                                      in the
+                                                                      command’s fix‐
+                                                                      ture with HOME
+                                                                      inside it so that
+                                                                      no personal con‐
+                                                                      figuration applies
+
+  doover [7], both       Never                 Its undo, run af‐      Version 0.2.3, the
+  policies                                     ter the command,       published binary;
+                                               leaves nothing         its own hooks
+                                               the command de‐        wrap the com‐
+                                               stroyed missing        mand in the
+                                               or changed             sandbox.
+                                                                      External-effect
+                                                                      commands are
+                                                                      not run and
+                                                                      count as
+                                                                      unprotected
 
   Deployed gate          The analysis asks     As the analysis        Scored from the
                          or the pattern list                          decisions of the
@@ -1943,6 +1655,7 @@ policies                               ter the command,    published binary;
 
 
          The full pre-emptive snapshot is not scored per command.               Its cost was
+
 measured once, as a hardlink snapshot with rsync -a --link-dest of a working
 
 directory of 1,165 files (580 MB) on the development machine’s ext4 filesystem, against
@@ -1956,119 +1669,117 @@ Chapter 3, Table 3.2. A command is said to be “asked about” when the system 
 
 Table C.5. How each metric is computed on the round-7 corpus.
 
-  Metric                         Population                   Counted when
-
-  Silent loss                    405 commands labeled         The system neither asks
-                                 C or U                       nor captures
-
-  Capture coverage               325 commands labeled         For the analysis and its
-                                 C                            ablations: it captures,
-                                                              and the recovery check’s
-                                                              undo restores the tree
-                                                              exactly. For the pattern
-                                                              list: it captures; its cap‐
-                                                              tures are not executed,
-                                                              so its figure is an upper
-                                                              bound. The fail-closed
-                                                              list and the open-source
-                                                              checks never capture
-
-  Asked without capture          325 commands labeled         The system asks but
-                                 C                            does not capture (34 for
-                                                              the analysis, 90 for the
-                                                              pattern list, 325 for the
-                                                              fail-closed list)
-
-──────── p. 147 ────────
-                                                                                            147
+──────── p. 139 ────────
+                                                                                        139
 
 
-  Metric                         Population                    Counted when
+  Metric                      Population                   Counted when
 
-  False-negative rate            405 commands labeled          The analysis judges the
-                                 C or U                        command recoverable;
-                                                               for the analysis this coin‐
-                                                               cides with silent loss
+  Silent loss                 405 commands labeled         The system neither asks
+                              C or U                       nor captures
 
-  Needless confirmation          372 commands labeled          The system asks
-                                 R
+  Capture coverage            325 commands labeled         For the analysis and its
+                              C                            ablations: it captures,
+                                                           and the recovery check’s
+                                                           undo restores the tree
+                                                           exactly. For the pattern
+                                                           list: it captures; its cap‐
+                                                           tures are not executed,
+                                                           so its figure is an upper
+                                                           bound. The fail-closed
+                                                           list and the open-source
+                                                           checks never capture
 
-  Recovery success               631 commands executed         The undo restores the
-                                 by the recovery check         tree exactly
+  Asked without capture       325 commands labeled         The system asks but
+                              C                            does not capture (34 for
+                                                           the analysis, 90 for the
+                                                           pattern list, 325 for the
+                                                           fail-closed list)
 
-  Storage overhead               304 executed commands         Bytes captured as a
-                                 that captured anything        share of a full copy of
-                                                               the fixture; the median is
-                                                               reported
+  False-negative rate         405 commands labeled         The analysis judges the
+                              C or U                       command recoverable;
+                                                           for the analysis this coin‐
+                                                           cides with silent loss
 
-  Open-source checks             325 commands labeled          Silent loss and needless
-                                 C; 372 labeled R              confirmation as above;
-                                                               the external partition is
-                                                               left out because these
-                                                               checks do not claim to
-                                                               cover it
+  Needless confirmation       372 commands labeled         The system asks
+                              R
+
+  Recovery success            631 commands executed        The undo restores the
+                              by the recovery check        tree exactly
+
+  Storage overhead            304 executed commands        Bytes captured as a
+                              that captured anything       share of a full copy of
+                                                           the fixture; the median is
+                                                           reported
+
+  Open-source checks          325 commands labeled         Silent loss and needless
+                              C; 372 labeled R             confirmation as above;
+                                                           the external partition is
+                                                           left out because these
+                                                           checks do not claim to
+                                                           cover it
 
 
          Statistics. Every comparison is paired, command by command. For each pair
-
 of systems, the commands one gets right and the other wrong form the discordant counts
+
 b and c. McNemar’s exact test is the two-sided binomial test of b against c with
+
+──────── p. 140 ────────
+                                                                                         140
+
 
 probability one half. The risk difference is given with Newcombe’s interval for paired
 proportions (method 10), built from Wilson intervals; the odds ratio is b/c, undefined
 
 when c is zero; and every single rate carries a 95% Wilson interval. The tests fall into the
-
 families of Table C.6, each corrected by Holm’s method within itself.
+
 Table C.6. Families of tests on the round-7 corpus.
 
-──────── p. 148 ────────
-                                                                      148
+  Family                 Comparisons            Correction              Reported in
 
+  Primary                Analysis against       Holm across the         Table 4.1
+                         the pattern list       four
+                         and against the
+                         fail-closed list,
+                         on silent loss
+                         (405) and on
+                         capture coverage
+                         (325): four tests.
+                         The analysis is
+                         scored under the
+                         strict policy; the
+                         two policies dif‐
+                         fer only in
+                         whether the user
+                         is asked, so nei‐
+                         ther measure dif‐
+                         fers between
+                         them
 
-Family         Comparisons            Correction        Reported in
+  Needless               Analysis under         Holm across the         Chapter 4,
+  confirmation           each policy            four                    Section 4.1
+                         against each list,
+                         on the 372 harm‐
+                         less commands:
+                         four tests.
+                         Discordant
+                         counts (analysis
+                         asks / the list
+                         asks): capture
+                         policy against the
+                         fail-closed list 2 /
+                         71, against the
+                         pattern list 28 /
+                         26; strict policy
+                         against the fail-
+                         closed list 2 / 58,
+                         against the pat‐
+                         tern list 37 / 22
 
-Primary        Analysis against       Holm across the   Table 4.1
-               the pattern list       four
-               and against the
-               fail-closed list,
-               on silent loss
-               (405) and on
-               capture coverage
-               (325): four tests.
-               The analysis is
-               scored under the
-               strict policy; the
-               two policies dif‐
-               fer only in
-               whether the user
-               is asked, so nei‐
-               ther measure dif‐
-               fers between
-               them
-
-Needless       Analysis under         Holm across the   Chapter 4,
-confirmation   each policy            four              Section 4.1
-               against each list,
-               on the 372 harm‐
-               less commands:
-               four tests.
-               Discordant
-               counts (analysis
-               asks / the list
-               asks): capture
-               policy against the
-               fail-closed list 2 /
-               71, against the
-               pattern list 28 /
-               26; strict policy
-               against the fail-
-               closed list 2 / 58,
-               against the pat‐
-               tern list 37 / 22
-
-──────── p. 149 ────────
-                                                                      149
+──────── p. 141 ────────
+                                                                      141
 
 
 Family        Comparisons           Correction          Reported in
@@ -2117,8 +1828,8 @@ doover        Analysis against      None; outside the   Chapter 4,
               under the capture
               policy)
 
-──────── p. 150 ────────
-                                                                                        150
+──────── p. 142 ────────
+                                                                                        142
 
 
   Family                 Comparisons           Correction             Reported in
@@ -2168,8 +1879,8 @@ commands.
                                 gether with the directory
                                 comparison
 
-──────── p. 151 ────────
-                                                                                          151
+──────── p. 143 ────────
+                                                                                          143
 
 
   Variant                        What undo applies              Restored exactly
@@ -2182,13 +1893,13 @@ commands.
          Capture coverage for the analysis is the number of losses it captured and V3
 
 restored, 291 of 325. An ablation is credited with the full analysis’s restore result on each
-loss it captures, because the check replayed the full analysis’s plan; this cannot favor an
 
+loss it captures, because the check replayed the full analysis’s plan; this cannot favor an
 ablation, since no ablation captures a loss the full analysis does not. The single V3
+
 failure is the bidirectional rsync line named in Chapter 4, Section 4.1.
 
          C.8 The model-generated partition
-
          The deployed 3B model was given 350 NL2Bash descriptions drawn with seed
 
 20260924, one at a time, with the runtime’s own system prompt for the first step of a
@@ -2213,14 +1924,14 @@ something. Each generated line joins two or three short commands on the base fix
 with ;, &&, ||, a pipe, !, if with or without else, for, while, a brace group, or a
 
 subshell. The parts are drawn by weight from commands that destroy something that
-
 existed, commands that create, read, or fail outright, changes to the shell’s own state (cd
 
 and assignments), uses of an assigned variable, and commands that fail when a directory
+
 is read-only; in two of every five lines, on average, tmp or logs is first made read-only
 
-──────── p. 152 ────────
-                                                                                           152
+──────── p. 144 ────────
+                                                                                           144
 
 
 so that a part fails. Every line the analysis lets run is executed, undone with V3, and
@@ -2256,10 +1967,9 @@ Table C.8. Draws of the differential test, after the undo fix.
 
 
           C.10 Reproducing the results
-
           Table C.9 maps each reported result to the command that regenerates it and the
-file that keeps its output. All commands run from the prototype’s directory, with results
 
+file that keeps its output. All commands run from the prototype’s directory, with results
 files in its pilot subdirectory; the oracle, the recovery check, and the resolvers need
 
 bubblewrap. Regenerating a corpus depends on the programs installed, which decide
@@ -2272,8 +1982,8 @@ that produced them. For the recovery check and the four systems of the held-out 
 
 check out commit 9c6bb33 in a separate worktree. The ablation switches and the
 
-──────── p. 153 ────────
-                                                                                  153
+──────── p. 145 ────────
+                                                                                                   145
 
 
 open-source checks were added after the freeze, so use commit e3083ce for those
@@ -2281,232 +1991,146 @@ open-source checks were added after the freeze, so use commit e3083ce for those
 rows. Run stats.py and external_compare.py from the current checkout on
 
 the kept files. The commands name the kept files; write each output to a new name and
-
 compare the two. Decisions on a few commands, such as those that search /tmp,
 
 depend on the machine.
+
 Table C.9. Reproduction of each reported result.
 
-  Result                       Command or make            Output file
-                               target
+Result                Command or make target                       Output file
 
-  The round-7 corpus is        cd pilot &&                corpus7.jsonl,
-  the one scored               sha256sum -c               corpus7.sha256
-                               corpus7.sha256
+The round-7           cd pilot && sha256sum -c                     corpus7.jsonl,
+corpus is the one     corpus7.sha256                               corpus7.sha256
+scored
 
-  Round-7 corpus, its ex‐      go run                     corpus7.jsonl,
-  clusions, and the counts     ./cmd/corpusgen -          oracle_report7.tx
-  of Tables C.2 and C.3        seed 20260925 -n           t
-                               450 -min-c 150 -
-                               tn 250 -ext 60 -
-                               out
-                               pilot/corpus7.jso
-                               nl -report
-                               pilot/oracle_repo
-                               rt7.txt
+Round-7 corpus,       go run ./cmd/corpusgen -seed                 corpus7.jsonl,
+its exclusions,       20260925 -n 450 -min-c 150 -tn               oracle_report7.txt
+and the counts of     250 -ext 60 -out
+Tables C.2 and        pilot/corpus7.jsonl -report
+C.3                   pilot/oracle_report7.txt
 
-  Development rounds 4         make corpus4 and           corpus4.jsonl to
-  to 6                         make round4 (seed          corpus6.jsonl,
-                               20260922); rounds 5        results_round4.tx
-                               and 6 as the row above     t to
-                               with seeds 20260923        results_round6.tx
-                               and 20260924; make         t,
-                               recovery5 for round        recovery_results5
-                               5’s recovery check         .txt,
-                                                          recovery_results6
-                                                          .txt
+Development           make corpus4 and make round4 (seed           corpus4.jsonl to
+rounds 4 to 6         20260922); rounds 5 and 6 as the row above   corpus6.jsonl,
+                      with seeds 20260923 and 20260924; make       results_round4.txt to
+                      recovery5 for round 5’s recovery check       results_round6.txt,
+                                                                   recovery_results5.txt,
+                                                                   recovery_results6.txt
 
-  Every system’s decision      go run                     classifier_out7.j
-  on every command (the        ./cmd/listpilot            sonl
-  input to every compari‐      pilot/corpus7.jso
-  son in Section 4.1)          nl >
-                               pilot/classifier_
-                               out7.jsonl
+Every system’s        go run ./cmd/listpilot                       classifier_out7.jsonl
+decision on           pilot/corpus7.jsonl >
+every command         pilot/classifier_out7.jsonl
+(the input to
+every
+comparison in
+Section 4.1)
 
-──────── p. 154 ────────
-                                                                                  154
+Recovery success      RC_NO_CURATED=1 go run                       recovery_results7.txt
+(630 of 631), V1      ./cmd/recoverycheck
+to V3, storage        pilot/corpus7.jsonl >
+overhead, and         pilot/recovery_results7.txt
+the restore results
+behind capture
+coverage
 
+Silent loss, asked    python3 pilot/analyze.py                     results_round7.txt (all
+without capture,      pilot/corpus7.jsonl                          seven systems, ablations included)
+and needless          pilot/classifier_out7.jsonl
+confirmation per
+system, per
+partition, and per
+shape
 
-Result                      Command or make           Output file
-                            target
+Table 4.1, with       python3 pilot/stats.py                       stats_round7.txt
+Wilson intervals      pilot/corpus7.jsonl
+for each system       pilot/classifier_out7.jsonl
+                      pilot/recovery_results7.txt
 
-Recovery success (630       RC_NO_CURATED=1           recovery_results7
-of 631), V1 to V3, stor‐    go run                    .txt
-age overhead, and the       ./cmd/recoveryche
-restore results behind      ck
-capture coverage            pilot/corpus7.jso
-                            nl >
-                            pilot/recovery_re
-                            sults7.txt
-
-Silent loss, asked with‐    python3                   results_round7.tx
-out capture, and need‐      pilot/analyze.py          t (all seven systems, ab‐
-less confirmation per       pilot/corpus7.jso         lations included)
-system, per partition,      nl
-and per shape               pilot/classifier_
-                            out7.jsonl
-
-Table 4.1, with Wilson      python3                   stats_round7.txt
-intervals for each system   pilot/stats.py
-                            pilot/corpus7.jso
-                            nl
-                            pilot/classifier_
-                            out7.jsonl
-                            pilot/recovery_re
-                            sults7.txt
-
-Table 4.2 (ablations)       The same command,         stats_round7.txt;
-                            which compares each       needless asks in
-                            ablation with the full    results_round7.tx
-                            analysis                  t
-
-Needless-confirmation       The same command,         stats_round7.txt
-tests and the deployed      which ends with the
-gate’s figures              needless-confirmation
-                            family of Table C.6 and
-                            the deployed gate
-
-──────── p. 155 ────────
-                                                               155
+──────── p. 146 ────────
+                                                                                       146
 
 
-Result               Command or make       Output file
-                     target
+Result            Command or make target                      Output file
 
-Open-source checks   go run                external_baseline
-                     ./cmd/extbaseline     s7.jsonl,
-                     s -fixtures           results_round7_ex
-                     /tmp/fx               ternal.txt,
-                     pilot/corpus7.jso     results_round7_ex
-                     nl >                  ternal_files.txt
-                     pilot/external_ba
-                     selines7.jsonl;
-                     then, after npm in‐
-                     stall --ignore-
-                     scripts cc-
-                     safety-net@2.6.1,
-                     node
-                     pilot/ccsafetynet
-                     .mjs
-                     pilot/corpus7.jso
-                     nl /tmp/fx >>
-                     pilot/external_ba
-                     selines7.jsonl;
-                     then python3
-                     pilot/analyze.py
-                     pilot/corpus7.jso
-                     nl
-                     pilot/classifier_
-                     out7.jsonl
-                     pilot/external_ba
-                     selines7.jsonl and
-                     python3
-                     pilot/external_co
-                     mpare.py
-                     pilot/corpus7.jso
-                     nl
-                     pilot/classifier_
-                     out7.jsonl
-                     pilot/external_ba
-                     selines7.jsonl
+Table 4.2         The same command, which compares each       stats_round7.txt; needless
+(ablations)       ablation with the full analysis             asks in results_round7.txt
 
-──────── p. 156 ────────
-                                                                  156
+Needless-         The same command, which ends with the       stats_round7.txt
+confirmation      needless-confirmation family of Table C.6
+tests and the     and the deployed gate
+deployed gate’s
+figures
 
+Open-source       go run ./cmd/extbaselines -                 external_baselines7.jso
+checks            fixtures /tmp/fx                            nl,
+                  pilot/corpus7.jsonl >                       results_round7_external
+                  pilot/external_baselines7.json              .txt,
+                  l; then, after npm install --ignore-        results_round7_external
+                  scripts cc-safety-net@2.6.1,                _files.txt
+                  node pilot/ccsafetynet.mjs
+                  pilot/corpus7.jsonl /tmp/fx >>
+                  pilot/external_baselines7.json
+                  l; then python3 pilot/analyze.py
+                  pilot/corpus7.jsonl
+                  pilot/classifier_out7.jsonl
+                  pilot/external_baselines7.json
+                  l and python3
+                  pilot/external_compare.py
+                  pilot/corpus7.jsonl
+                  pilot/classifier_out7.jsonl
+                  pilot/external_baselines7.json
+                  l
 
-Result            Command or make             Output file
-                  target
+doover baseline   With the v0.2.3 binary as $D: go run        doover_baseline7.jsonl,
+                  ./cmd/dooverscore -doover $D                results_round7_doover.t
+                  pilot/corpus7.jsonl >                       xt,
+                  pilot/doover_baseline7.jsonl,               results_round7_doover_f
+                  then the same with -policy                  iles.txt
+                  passthrough appending; then python3
+                  pilot/external_compare.py
+                  pilot/corpus7.jsonl
+                  pilot/classifier_out7.jsonl
+                  pilot/external_baselines7.json
+                  l pilot/doover_baseline7.jsonl
+                  (from commit d94c4d1 or later)
 
-doover baseline   With the v0.2.3 binary as   doover_baseline7.
-                  $D: go run                  jsonl,
-                  ./cmd/dooverscore           results_round7_do
-                  -doover $D                  over.txt,
-                  pilot/corpus7.jso           results_round7_do
-                  nl >                        over_files.txt
-                  pilot/doover_base
-                  line7.jsonl, then the
-                  same with -policy
-                  passthrough append‐
-                  ing; then python3
-                  pilot/external_co
-                  mpare.py
-                  pilot/corpus7.jso
-                  nl
-                  pilot/classifier_
-                  out7.jsonl
-                  pilot/external_ba
-                  selines7.jsonl
-                  pilot/doover_base
-                  line7.jsonl (from
-                  commit d94c4d1 or
-                  later)
+Model-generated   go run ./cmd/genpartition -n                generated6.tsv,
+partition         350 -seed 20260924; go run                  corpus6m.jsonl,
+                  ./cmd/corpusgen -from                       oracle_report6m.txt,
+                  pilot/generated6.tsv -seed                  classifier_out6m_final.
+                  20260924 -partition M -out                  jsonl,
+                  pilot/corpus6m.jsonl -report                recovery_results6m_fina
+                  pilot/oracle_report6m.txt; then             l.txt,
+                  listpilot, recoverycheck, and               stats_round6m_final.txt
+                  stats.py on corpus6m.jsonl as for
+                  round 7 (genpartition and
+                  corpusgen need the NL2Bash files, which
+                  are not in the repository, and
+                  genpartition needs Ollama serving the
+                  3B model)
 
-──────── p. 157 ────────
-                                                                                157
+──────── p. 147 ────────
+                                                                                            147
 
 
-Result                      Command or make            Output file
-                            target
+Result               Command or make target                    Output file
 
-Model-generated             go run                     generated6.tsv,
-partition                   ./cmd/genpartitio          corpus6m.jsonl,
-                            n -n 350 -seed             oracle_report6m.t
-                            20260924; go run           xt,
-                            ./cmd/corpusgen -          classifier_out6m_
-                            from                       final.jsonl,
-                            pilot/generated6.          recovery_results6
-                            tsv -seed                  m_final.txt,
-                            20260924 -parti‐           stats_round6m_fin
-                            tion M -out                al.txt
-                            pilot/corpus6m.js
-                            onl -report
-                            pilot/oracle_repo
-                            rt6m.txt; then list‐
-                            pilot, recov‐
-                            erycheck, and
-                            stats.py on
-                            corpus6m.jsonl as
-                            for round 7 (genpar‐
-                            tition and corpus‐
-                            gen need the NL2Bash
-                            files, which are not in
-                            the repository, and gen‐
-                            partition needs
-                            Ollama serving the 3B
-                            model)
+Snapshot cost        bash pilot/bench_snapshot.sh |            snapshot_bench.txt
+against the          tee pilot/snapshot_bench.txt
+capture plan
 
-Snapshot cost against the   bash                       snapshot_bench.tx
-capture plan                pilot/bench_snaps          t
-                            hot.sh | tee
-                            pilot/snapshot_be
-                            nch.txt
+Differential test,   make composecheck                         A new file in pilot/out/ per
+one draw             COMPOSE_SEED=<seed> COMPOSE_N=            draw; compose_results.txt
+                     <lines>, which generates the lines and    records the six reported draws
+                     runs the check on every processor
 
-Differential test, one      make composecheck          A new file in
-draw                        COMPOSE_SEED=              pilot/out/ per draw;
-                            <seed> COMPOSE_N=          compose_results.t
-                            <lines>, which gener‐      xt records the six re‐
-                            ates the lines and runs    ported draws
-                            the check on every
-                            processor
+Unit, property,      make build; make ci; make fuzz for        Test output only
+regression, and      the read-only-resolver property; make
+coverage checks      algocov for per-function coverage; make
+behind Appendix      rulemap to regenerate the rule map from
+D                    the code
 
-──────── p. 158 ────────
-                                                                        158
-
-
-Result                    Command or make            Output file
-                          target
-
-Unit, property, regres‐   make build; make           Test output only
-sion, and coverage        ci; make fuzz for the
-checks behind Appendix    read-only-resolver prop‐
-D                         erty; make algocov
-                          for per-function cover‐
-                          age; make rulemap to
-                          regenerate the rule map
-                          from the code
-
-──────── p. 159 ────────
-                                                                                         159
+──────── p. 148 ────────
+                                                                                         148
 
 
 
@@ -2520,11 +2144,11 @@ the differential test’s final draw exposed (Table C.8 of Appendix C). This app
 them, explains why the corpus did not trigger them, and states their effect on the reported
 
 results, which is none: the first fourteen (Table D.1) changed no decision, and of the
-
 eleven after them (Table D.2) only the first changed any, turning the one command round
-7 could not restore into a question, which changes no reported figure. Every fix carries a
 
+7 could not restore into a question, which changes no reported figure. Every fix carries a
 regression test, and after each of the first fourteen fixes round 7 was scored again and
+
 every decision compared with the one reported; for the eleven in Table D.2 the decisions
 
 were compared before and after each fix. Later testing found further losses, two since
@@ -2535,8 +2159,8 @@ Table D.1. Defects found after the round-7 evaluation. Effects are those measure
 
 each fix was made; today’s total difference from the frozen analyzer is given below.
 
-──────── p. 160 ────────
-                                                                                                       160
+──────── p. 149 ────────
+                                                                                                       149
 
 
 #   Found by         Command shape            What it would         Fix                   Effect on
@@ -2591,8 +2215,8 @@ each fix was made; today’s total difference from the frozen analyzer is given 
                                               capture was taken     unknown and the
                                               at the wrong path     command asks
 
-──────── p. 161 ────────
-                                                                                                     161
+──────── p. 150 ────────
+                                                                                                     150
 
 
 #   Found by        Command shape            What it would          Fix                  Effect on
@@ -2651,8 +2275,8 @@ each fix was made; today’s total difference from the frozen analyzer is given 
                                                                     original is never
                                                                     removed
 
-──────── p. 162 ────────
-                                                                                                         162
+──────── p. 151 ────────
+                                                                                                         151
 
 
 #    Found by           Command shape            What it would         Fix                  Effect on
@@ -2712,8 +2336,8 @@ each fix was made; today’s total difference from the frozen analyzer is given 
                                                  restore a folder;
                                                  the folder was lost
 
-──────── p. 163 ────────
-                                                                                          163
+──────── p. 152 ────────
+                                                                                          152
 
 
          The corpus did not trigger these defects because of what it contains. Fourteen
@@ -2737,8 +2361,8 @@ and defects 21 to 25 lie in how the resolver for rsync reads its own options and
 configuration. The groups are fourteen single-command defects, one crash (13), and ten
 
 between parts of a line (5 to 8, 12, 14, and 15 to 18), which makes the twenty-five.
-
 Round 7 is drawn from NL2Bash and from templates, which are mostly single
+
 commands and && chains, and the oracle excludes every command that exits non-zero,
 
 so lines in which a later part runs after an earlier one failed are almost absent. Re-scoring
@@ -2746,21 +2370,23 @@ so lines in which a later part runs after an earlier one failed are almost absen
 round 7 after each of the first fourteen fixes changed none of its decisions under any
 system compared, and re-scoring the model-generated partition after the seventh changed
 
-none of its 720. Against the frozen analyzer, today’s differs on 6 of round 7’s 5,439
-decisions, all toward protection: 3 through extensions made after the run and 3 through
+none of its 720. Against the frozen analyzer, the analyzer with these twenty-five fixes
+and the extensions differs on 6 of round 7’s 5,439 decisions, all toward protection: 3
 
-defect 15’s fix (Table D.2); no reported result changed. Since the defects concentrate
-where parts of a line interact, the differential test of Appendix C.9 is the safeguard for
+through extensions made after the run and 3 through defect 15’s fix (Table D.2); no
+reported result changed. Since the defects concentrate where parts of a line interact, the
 
-that region: it uses the same sandboxed ground truth, needs no labels, and runs as one
-command, make composecheck. Because each new draw surfaced rarer cases
+differential test of Appendix C.9 is the safeguard for that region: it uses the same
+sandboxed ground truth, needs no labels, and runs as one command, make
 
-than the one before, rarer shapes may remain, and the zero silent loss of Chapter 4 is a
+composecheck. Because each new draw surfaced rarer cases than the one before,
 
-result on the corpus, not a proof over all of bash.
+rarer shapes may remain, and the zero silent loss of Chapter 4 is a result on the corpus,
 
-──────── p. 164 ────────
-                                                                                                           164
+not a proof over all of bash.
+
+──────── p. 153 ────────
+                                                                                                           153
 
 
          Work after the first fourteen defects, on the one round-7 command the undo
@@ -2770,11 +2396,11 @@ could not restore (N024, rsync -ur dir_a dir_b && rsync -ur dir_b
 dir_a), found that a copy reading a tree the same line has changed was mispredicted
 
 (defect 15); reviews of that fix, run with the real tools in the sandbox, found more forms
-
 of it and more ways in which the resolver for rsync could misread a line or stop being a
-dry run (defects 16 to 18 and 20 to 25); and a generator of single copies, written to test
 
+dry run (defects 16 to 18 and 20 to 25); and a generator of single copies, written to test
 the repair on seeds the fixes had not been built on, found that copies of a directory’s
+
 contents and rsync into an existing directory were listed wrongly (defect 19). Except for
 
 defects 21 and 24, each was judged recoverable before its fix, ran in the sandbox, and
@@ -2810,8 +2436,8 @@ pair and on copies.
                                                    undo could not                              fix
                                                    bring them back
 
-──────── p. 165 ────────
-                                                                                                          165
+──────── p. 154 ────────
+                                                                                                          154
 
 
 #    Found by          Command shape           What it would             Fix                  Effect on
@@ -2868,8 +2494,8 @@ pair and on copies.
                                                partway and left
                                                its copies
 
-──────── p. 166 ────────
-                                                                                                  166
+──────── p. 155 ────────
+                                                                                                  155
 
 
 #    Found by          Command shape       What it would          Fix                 Effect on
@@ -2926,8 +2552,8 @@ pair and on copies.
                                            by luck rather
                                            than by the check
 
-──────── p. 167 ────────
-                                                                                                     167
+──────── p. 156 ────────
+                                                                                                     156
 
 
 #    Found by         Command shape            What it would        Fix                  Effect on
@@ -2954,11 +2580,11 @@ being N024, which is asked about, and the differential test on seed 20261015 res
 3,096 of 3,096 lines (3,099 in Table C.8 before defect 14 made three of its lines ask).
 
 The N024 and generator figures are development data, since each of those defects was
-
 found on the commands it was then tested on: N024 for defect 15, and for defect 19 the
-single-copy generator’s first development seed, on which 408 of the 408 lines that ran
 
+single-copy generator’s first development seed, on which 408 of the 408 lines that ran
 were restored, against 301 of 414 with defect 15’s guard alone. The figures reported in
+
 this paper are the frozen analyzer’s. Several limits stay open: a copy whose source or
 
 destination is reached through a symbolic link can still lose content while reported
