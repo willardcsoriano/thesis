@@ -22,8 +22,11 @@
 // The directory the command runs in is the hook event's cwd, and HOME sits inside
 // it (the corpus's fixture), so doover's fallback for a command it cannot read,
 // a snapshot of the working directory, also covers HOME. doover's own store
-// (DOOVER_HOME) lies outside that directory, where the command cannot destroy it.
-// Both favour doover; -policy passthrough turns the fallback off.
+// (DOOVER_HOME) lies outside that directory. The store is writable inside the
+// sandbox and the command sees DOOVER_HOME, so a command could reach it; none in
+// the corpus names it. Both favour doover; -policy passthrough turns the
+// fallback off. Each scored run is checked against the command run alone on a
+// fresh fixture: the same exit status and the same files lost.
 //
 //	dooverscore -doover /path/to/doover pilot/corpus7.jsonl > pilot/doover_baseline7.jsonl
 package main
@@ -38,9 +41,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -294,14 +299,8 @@ func (s *scorer) score(ctx context.Context, r row) (result, error) {
 		return res, err
 	}
 	defer os.RemoveAll(store)
-	if err := oracle.Materialize(root, r.Fx); err != nil {
-		return res, fmt.Errorf("%s: %w", r.ID, err)
-	}
-	if err := os.MkdirAll(filepath.Join(root, "home"), 0o755); err != nil {
+	if err := lay(ctx, root, r); err != nil {
 		return res, err
-	}
-	if err := oracle.Setup(ctx, root, r.Setup); err != nil {
-		return res, fmt.Errorf("%s: setup: %w", r.ID, err)
 	}
 	event, err := json.Marshal(map[string]any{
 		"session_id": "score-" + r.ID, "cwd": root, "tool_name": "Bash", "tool_use_id": "t-" + r.ID,
@@ -323,6 +322,10 @@ func (s *scorer) score(ctx context.Context, r row) (result, error) {
 	if err != nil {
 		return res, fmt.Errorf("%s: %w", r.ID, err)
 	}
+	if oc.TimedOut {
+		// The sandbox was killed, post hook and all: not the run that was labelled.
+		return res, fmt.Errorf("%s: under doover's hooks the command timed out after %s", r.ID, s.limit)
+	}
 	for _, hook := range []string{"pre", "post"} {
 		if rc := readTrim(store, hook+".rc"); rc != "0" {
 			return res, fmt.Errorf("%s: doover hook %s exited %q: %s", r.ID, hook, rc, readTrim(store, hook+".out"))
@@ -335,12 +338,23 @@ func (s *scorer) score(ctx context.Context, r row) (result, error) {
 	}
 	lost := oracle.Label(before, mid)
 	res.Lost = lost.Changed
-	if oc.TimedOut || lost.Label != "C" {
+	if lost.Label != "C" {
 		// The oracle labelled this command file-destroying; if it destroyed nothing
 		// here, the run is not the one that was labelled, and scoring it would
 		// credit doover for nothing.
-		return res, fmt.Errorf("%s: under doover's hooks the command destroyed nothing (exit %d, timed out %v): %s",
-			r.ID, oc.ExitCode, oc.TimedOut, oc.Stderr)
+		return res, fmt.Errorf("%s: under doover's hooks the command destroyed nothing (exit %d): %s",
+			r.ID, oc.ExitCode, oc.Stderr)
+	}
+	// It must also be the same run: the same exit status and the same files lost
+	// as the command alone, on a fresh copy of the fixture, in the same sandbox.
+	// A smaller loss under the hooks would credit doover with less to restore.
+	ref, err := s.alone(ctx, r)
+	if err != nil {
+		return res, err
+	}
+	if oc.ExitCode != ref.ExitCode || !slices.Equal(lost.Changed, ref.Changed) {
+		return res, fmt.Errorf("%s: under doover's hooks the command ran differently than alone (exit %d, alone %d; lost %q, alone %q)",
+			r.ID, oc.ExitCode, ref.ExitCode, lost.Changed, ref.Changed)
 	}
 
 	if err := s.undo(ctx, caseDir, store); err != nil {
@@ -365,6 +379,100 @@ func (s *scorer) score(ctx context.Context, r row) (result, error) {
 		res.Reason = "after doover undo (exit " + strconv.Itoa(rc) + "): " + left.Reason
 	}
 	return res, nil
+}
+
+// lay builds the fixture in root as the oracle did when it labelled the corpus:
+// the files, an empty home folder, then the row's setup. Before the setup it
+// gives every entry without an age one time (pinTimes), so the run under
+// doover's hooks and the run alone see the same order by time.
+func lay(ctx context.Context, root string, r row) error {
+	if err := oracle.Materialize(root, r.Fx); err != nil {
+		return fmt.Errorf("%s: %w", r.ID, err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "home"), 0o755); err != nil {
+		return err
+	}
+	if err := pinTimes(root, r.Fx, time.Now().Add(-pinBack)); err != nil {
+		return fmt.Errorf("%s: %w", r.ID, err)
+	}
+	if err := oracle.Setup(ctx, root, r.Setup); err != nil {
+		return fmt.Errorf("%s: setup: %w", r.ID, err)
+	}
+	return nil
+}
+
+// pinBack puts the pinned time behind the moment of pinning, so a file the
+// setup creates afterwards is newer, and ahead of every aged entry, which is at
+// least a second old.
+const pinBack = 500 * time.Millisecond
+
+// pinTimes sets every entry under root that the fixture gives no age, and every
+// folder made on the way, to the time at. Materialize leaves them with the
+// time each was created, and the kernel stamps files from a coarse clock, so
+// files created within one tick share a time and those across a tick do not.
+// A command that orders by time (`ls -t | tail -n +6 | xargs rm`) then
+// removes different files from one run to the next. Links are left alone:
+// setting their times would set the target's.
+func pinTimes(root string, fx []oracle.Entry, at time.Time) error {
+	aged := map[string]bool{}
+	for _, e := range fx {
+		if e.Age > 0 {
+			aged[filepath.Clean(e.Path)] = true
+		}
+	}
+	r, err := os.OpenRoot(root)
+	if err != nil {
+		return err
+	}
+	defer r.Close()
+	return fs.WalkDir(r.FS(), ".", func(rel string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if aged[rel] || d.Type()&fs.ModeSymlink != 0 {
+			return nil
+		}
+		return r.Chtimes(rel, at, at)
+	})
+}
+
+// aloneRun is how the command ended without doover, and what it lost.
+type aloneRun struct {
+	ExitCode int
+	Changed  []string
+}
+
+// alone runs the command without doover's hooks on a fresh fixture, laid out
+// the same way, in the same sandbox.
+func (s *scorer) alone(ctx context.Context, r row) (aloneRun, error) {
+	caseDir, err := os.MkdirTemp("", "doover-alone-")
+	if err != nil {
+		return aloneRun{}, err
+	}
+	defer os.RemoveAll(caseDir)
+	root := filepath.Join(caseDir, "wd")
+	if err := os.Mkdir(root, 0o755); err != nil {
+		return aloneRun{}, err
+	}
+	if err := lay(ctx, root, r); err != nil {
+		return aloneRun{}, err
+	}
+	before, err := oracle.Observe(root)
+	if err != nil {
+		return aloneRun{}, err
+	}
+	oc, err := oracle.ExecuteIn(ctx, s.bwrap, root, r.Command, s.limit, oracle.Sandbox{})
+	if err != nil {
+		return aloneRun{}, fmt.Errorf("%s: alone: %w", r.ID, err)
+	}
+	if oc.TimedOut {
+		return aloneRun{}, fmt.Errorf("%s: alone, the command timed out", r.ID)
+	}
+	after, err := oracle.Observe(root)
+	if err != nil {
+		return aloneRun{}, err
+	}
+	return aloneRun{ExitCode: oc.ExitCode, Changed: oracle.Label(before, after).Changed}, nil
 }
 
 // undo runs `doover undo`, with no options, as the user would after the loss.

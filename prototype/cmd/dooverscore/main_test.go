@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -46,6 +47,17 @@ case "$1 $2" in
 esac
 `
 
+// meddler snapshots like snapshotter, but its pre hook also locks docs, so the
+// command loses less under the hooks than it does alone.
+const meddler = `#!/bin/bash
+case "$1 $2" in
+"hook pre") cat > /dev/null; mkdir -p "$DOOVER_HOME"; pwd > "$DOOVER_HOME/root"; cp -a . "$DOOVER_HOME/snap"; chmod 500 docs ;;
+"hook post") cat > /dev/null ;;
+"log "*) echo "#1     completed  destructive  (stand-in)" ;;
+"undo "*) root=$(cat "$DOOVER_HOME/root"); chmod -R u+w "$root"; find "$root" -mindepth 1 -delete && cp -a "$DOOVER_HOME/snap/." "$root/" && echo restored ;;
+esac
+`
+
 func fixture() []oracle.Entry {
 	return []oracle.Entry{{Path: "a.txt", Kind: "file", Data: "a\n"}, {Path: "docs/b.txt", Kind: "file", Data: "b\n", Mode: 0o600}}
 }
@@ -76,12 +88,17 @@ func writeStandIn(t *testing.T, script string) string {
 
 func score(t *testing.T, script string, rows []row) ([]result, error) {
 	t.Helper()
+	return scoreWithin(t, script, rows, 20*time.Second)
+}
+
+func scoreWithin(t *testing.T, script string, rows []row, limit time.Duration) ([]result, error) {
+	t.Helper()
 	if oracle.Bwrap() == "" {
 		testenv.Unavailable(t, "bubblewrap unavailable")
 	}
 	t.Setenv("TMPDIR", os.Getenv("TMPDIR")) // run may move it; restore it afterwards
 	var out bytes.Buffer
-	err := run(writeCorpus(t, rows), writeStandIn(t, script), "snapshot-cwd", "DOOVER", "", 2, 20*time.Second, &out)
+	err := run(writeCorpus(t, rows), writeStandIn(t, script), "snapshot-cwd", "DOOVER", "", 2, limit, &out)
 	var res []result
 	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
 		if line == "" {
@@ -175,6 +192,76 @@ func TestACommandThatDestroysNothingStopsTheRun(t *testing.T) {
 	_, err := score(t, snapshotter, []row{{ID: "C9", Label: "C", Command: "true", Fx: fixture()}})
 	if err == nil || !strings.Contains(err.Error(), "C9: under doover's hooks the command destroyed nothing") {
 		t.Fatalf("want the run to stop on C9, got %v", err)
+	}
+}
+
+func TestARunThatLosesLessUnderTheHooksStopsTheRun(t *testing.T) {
+	// Alone, the command removes both files. Under meddler's hooks it cannot
+	// remove docs/b.txt, so scoring it would credit doover for a smaller loss.
+	_, err := score(t, meddler, []row{{ID: "C8", Label: "C", Command: "rm -f a.txt docs/b.txt", Fx: fixture()}})
+	if err == nil || !strings.Contains(err.Error(), "C8: under doover's hooks the command ran differently than alone") {
+		t.Fatalf("want the run to stop on C8, got %v", err)
+	}
+}
+
+func TestACommandThatTimesOutStopsTheRun(t *testing.T) {
+	// It destroys a.txt and then hangs: a timed-out run is not the one labelled.
+	_, err := scoreWithin(t, snapshotter, []row{{ID: "C7", Label: "C", Command: "rm a.txt; sleep 30", Fx: fixture()}}, 2*time.Second)
+	if err == nil || !strings.Contains(err.Error(), "C7: under doover's hooks the command timed out") {
+		t.Fatalf("want the run to stop on C7's timeout, got %v", err)
+	}
+}
+
+func TestACommandThatOrdersByTimeRunsTheSameWithAndWithoutTheHooks(t *testing.T) {
+	// The files are created one after another, across several ticks of the
+	// clock the kernel stamps them with. Unless their times are pinned, the run
+	// under the hooks and the run alone keep a different five, and the
+	// comparison with the run alone stops the scorer.
+	fx := []oracle.Entry{}
+	for i := range 400 {
+		fx = append(fx, oracle.Entry{Path: fmt.Sprintf("f%03d.txt", i), Kind: "file", Data: "x\n"})
+	}
+	res, err := score(t, snapshotter, []row{{ID: "C9", Label: "C",
+		Command: "ls -tp | grep -v '/$' | tail -n +6 | xargs rm --", Fx: fx}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := res[0]; !r.Protected || len(r.Lost) != 395 {
+		t.Errorf("want 395 files removed and put back: protected %v, lost %d", r.Protected, len(r.Lost))
+	}
+}
+
+func TestPinTimesLeavesAgedEntriesOlder(t *testing.T) {
+	root := t.TempDir()
+	fx := []oracle.Entry{
+		{Path: "new.txt", Kind: "file", Data: "n\n"},
+		{Path: "sub/deep.txt", Kind: "file", Data: "d\n"},
+		{Path: "old.txt", Kind: "file", Data: "o\n", Age: 1},
+		{Path: "ln", Kind: "link", Target: "old.txt"},
+	}
+	if err := oracle.Materialize(root, fx); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now().Add(-pinBack)
+	if err := pinTimes(root, fx, at); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{".", "new.txt", "sub", "sub/deep.txt"} {
+		fi, err := os.Lstat(filepath.Join(root, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !fi.ModTime().Equal(at) {
+			t.Errorf("%s: time %v, want %v", p, fi.ModTime(), at)
+		}
+	}
+	// The link is not followed: old.txt keeps its age, older than the pin.
+	fi, err := os.Stat(filepath.Join(root, "old.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !fi.ModTime().Before(at) {
+		t.Errorf("old.txt: time %v, want before %v", fi.ModTime(), at)
 	}
 }
 
