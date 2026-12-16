@@ -103,6 +103,9 @@ func build(dir string) (string, error) {
 	}
 	for _, args := range [][]string{
 		{"git", "init", "-q", "-b", "main"},
+		// A commit starts maintenance in the background, which would write
+		// here while the tree is being snapshotted (#305).
+		{"git", "config", "maintenance.auto", "false"},
 		{"git", "add", "tracked.txt"},
 		{"git", "commit", "-q", "-m", "sentinel"},
 		{"git", "branch", "other"},
