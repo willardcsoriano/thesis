@@ -483,7 +483,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, sequence(out, waitForEvent(m.events))
 
 	case confirmRequestMsg:
-		if m.stopping {
+		if m.stopping || m.cancelled {
 			// The task is no longer waiting for this answer.
 			return m, waitForEvent(m.events)
 		}
@@ -592,6 +592,9 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.running && m.cancelTask != nil {
 			m.cancelTask()
 			m.cancelled = true
+			// The task is no longer waiting: a "y" pressed now approves
+			// nothing.
+			m.pendingConfirm = ""
 			// No scrollback line here on purpose: the in-flight step may
 			// still finish, or already have, and a flat "cancelling" printed
 			// now would misreport that. taskDoneMsg has the real picture.
@@ -683,6 +686,9 @@ func (m Model) startTask(task string) (tea.Model, tea.Cmd) {
 	m.running = true
 	m.cancelTask = cancel
 	m.cancelled = false // defensive: taskDoneMsg already clears this, but a new task must never start reading a stale flag
+	// Each task has its own channel: an answer its task never read must not
+	// answer the next task's question.
+	m.answers = make(chan bool, 1)
 	var forceRepaint tea.Cmd
 	if m.neat {
 		// The previous turn stays visible until this moment on purpose — a

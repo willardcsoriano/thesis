@@ -56,10 +56,11 @@ func TestEndSignalStopsTheCommandInASession(t *testing.T) {
 	}
 }
 
-// The TUI, on a pseudo-terminal through the real main, does the same.
+// The TUI, on a pseudo-terminal through the real main, does the same, and ends
+// on a SIGINT sent to it too.
 func TestEndSignalStopsTheCommandInTheTUI(t *testing.T) {
 	for _, mode := range [][]string{{"tui"}, {"tui", "scratch"}} {
-		for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP} {
+		for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP, syscall.SIGINT} {
 			t.Run(strings.Join(mode, " ")+" "+sig.String(), func(t *testing.T) {
 				dir, home := t.TempDir(), t.TempDir()
 				started, late := filepath.Join(dir, "started.txt"), filepath.Join(dir, "late.txt")
