@@ -729,9 +729,9 @@ func TestRsyncDryRunStatus(t *testing.T) {
 		out  string
 		want Class
 	}{
-		{"", Unrecoverable},                   // killed before the status line
-		{rsyncStatus + "11\n", Unrecoverable}, // rsync failed
-		{rsyncStatus + "0\n", Recoverable},    // nothing to transfer
+		{"", Unrecoverable},                 // killed before the status line
+		{dryStatus + "11\n", Unrecoverable}, // rsync failed
+		{dryStatus + "0\n", Recoverable},    // nothing to transfer
 	} {
 		a := New(wd)
 		a.Run = func(context.Context, string, []string) ([]byte, error) { return []byte(tc.out), nil }

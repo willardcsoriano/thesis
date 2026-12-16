@@ -3,6 +3,7 @@ package precapture
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,6 +37,10 @@ type cleanPlan struct {
 	unreadable bool // a redirect writes a file the text does not name
 	unsure     bool // a cd may not get where the plan followed it
 	astray     bool // something is removed or written after such a cd
+	cded       bool // the line holds a cd
+	loose      bool // a removal may run somewhere or name something the plan did not read
+
+	rms [][2]uint // where each rm call that was read stands in src
 
 	seen map[*syntax.Redirect]bool
 }
@@ -54,8 +59,10 @@ func planClean(cmd, wd string) cleanPlan {
 		dir, p.complete = "", false
 	}
 	p.linked = err == nil && dir != filepath.Clean(wd)
-	for _, st := range f.Stmts {
+	for i, st := range f.Stmts {
 		p.stmt(st, &dir)
+		// A cd behind && or || need not have run by the next statement.
+		p.loose = p.loose || i < len(f.Stmts)-1 && conditionalCd(st)
 	}
 	// A redirect inside a loop, a condition or a substitution was not met above,
 	// and the folder it runs in is not known. A literal absolute name is still
@@ -70,12 +77,51 @@ func planClean(cmd, wd string) cleanPlan {
 	return *p
 }
 
+// followsEveryRemoval reports that removes holds what the line's rm calls name,
+// each in the folder it runs in, so a name read against the starting folder
+// instead is another file: keeping that one would put a stale copy back over it.
+func (p *cleanPlan) followsEveryRemoval() bool {
+	if !p.cded || p.unsure || p.loose {
+		return false
+	}
+	rest := []byte(p.src)
+	for _, at := range p.rms {
+		for i := at[0]; i < at[1]; i++ {
+			rest[i] = ' '
+		}
+	}
+	return !rmWord.Match(rest)
+}
+
+var rmWord = regexp.MustCompile(`\brm\b`)
+
+// conditionalCd reports a cd that runs only if something before it in st did, or
+// failed.
+func conditionalCd(st *syntax.Stmt) bool {
+	found := false
+	syntax.Walk(st, func(n syntax.Node) bool {
+		if b, ok := n.(*syntax.BinaryCmd); ok && (b.Op == syntax.AndStmt || b.Op == syntax.OrStmt) {
+			syntax.Walk(b.Y, func(m syntax.Node) bool {
+				if c, ok := m.(*syntax.CallExpr); ok && len(c.Args) > 0 {
+					name, _, ok := plainWord(c.Args[0])
+					found = found || ok && name == "cd"
+				}
+				return true
+			})
+		}
+		return true
+	})
+	return found
+}
+
 // stmt adds st to the plan. dir is the folder it runs in, "" once that can no
 // longer be told.
 func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 	if st.Negated || st.Background || st.Coprocess || len(st.Redirs) > 0 {
 		p.complete = false
 	}
+	// A cd in the background leaves the line where it was.
+	p.loose = p.loose || st.Background || st.Coprocess
 	p.redirects(st.Redirs, *dir)
 	switch c := st.Cmd.(type) {
 	case *syntax.CallExpr:
@@ -108,6 +154,9 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 		}
 	default:
 		p.complete = false
+		if _, ok := st.Cmd.(*syntax.FuncDecl); ok {
+			p.loose = true
+		}
 		if st.Cmd != nil {
 			syntax.Walk(st.Cmd, func(n syntax.Node) bool {
 				if call, ok := n.(*syntax.CallExpr); ok {
@@ -133,8 +182,10 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 	case ok && filepath.Base(name) == "mv":
 		p.complete, p.other, p.moves = false, true, true
 	case ok && name == "cd":
+		p.cded = true
 		*dir = p.cd(args, *dir)
 	case ok && name == "rm":
+		p.rms = append(p.rms, [2]uint{c.Pos().Offset(), c.End().Offset()})
 		p.rm(args, *dir)
 	case ok && name == "git" && len(args) > 0:
 		if sub, _, ok := plainWord(args[0]); ok && sub == "clean" {
@@ -148,6 +199,12 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 		p.found = p.found || behindOptions(args) == "clean"
 	default:
 		p.complete, p.other = false, true
+		// These can change the folder where cd above does not see it.
+		switch name {
+		case "command", "builtin", "eval", "source", ".", "pushd", "popd":
+			p.loose = true
+		}
+		p.loose = p.loose || !ok
 	}
 }
 
@@ -260,7 +317,7 @@ func (p *cleanPlan) rm(args []*syntax.Word, dir string) {
 	for _, w := range args {
 		v, glob, ok := plainWord(w)
 		if !ok {
-			p.complete = false
+			p.complete, p.loose = false, true
 			continue
 		}
 		if !operandsOnly && v == "--" {
