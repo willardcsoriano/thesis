@@ -3,12 +3,15 @@ package effects
 import (
 	"bytes"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // A dry-run adapter learns what a command would touch by running a form of that
@@ -437,13 +440,14 @@ func ruleRsync(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	if rsyncHasPoptAliases() {
-		// An alias can redefine any option, -n and the dry run's own flags
-		// included: rsync -n with "rsync alias -n -a" in ~/.popt copies for real.
-		st.unresolved(c, "popt aliases for rsync are defined ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of its options")
+	// The process's environment and the analysis's own are both looked at: the
+	// dry run gets one and the line may be run with the other.
+	homes := envValues("HOME", os.Environ(), st.a.Env)
+	if why := rsyncPoptReason(homes); why != "" {
+		st.unresolved(c, why)
 		return
 	}
-	if st.lineChangesUnder(poptPaths()) {
+	if st.lineChangesUnder(poptPaths(homes)) {
 		// The same files written, moved or removed earlier on the line give the
 		// run aliases its dry run did not have.
 		st.unresolved(c, "an earlier part of the line changes a file popt reads aliases from ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of rsync's options")
@@ -464,7 +468,7 @@ func ruleRsync(st *state, c *call) {
 		return
 	}
 	for _, k := range []string{"POSIXLY_CORRECT", "POSIX_ME_HARDER"} {
-		if _, set := os.LookupEnv(k); set {
+		if len(envValues(k, os.Environ(), st.a.Env)) > 0 {
 			// Set at all, libpopt treats everything after the first operand as
 			// operands (libpopt 1.19), so "rsync a/ -n b/" copies, while the
 			// options here are read as rsync reads them without it.
@@ -787,29 +791,84 @@ func mergeRule(rule string) (file string, merge, dir bool) {
 	return "", false, false
 }
 
-// rsyncHasPoptAliases reports whether a file libpopt reads aliases from (popt
-// 1.19: /etc/popt, every file in /etc/popt.d, $HOME/.popt) may hold one for
-// rsync. A file that exists but cannot be read counts: what it holds is unknown.
-// HOME is the analysis's own, which is the line's unless the line changes it, and
-// then rsync asks anyway (envDiffers).
-func rsyncHasPoptAliases() bool {
+// poptLimit is the longest popt file that is read.
+const poptLimit = 1 << 20
+
+var errPoptFile = errors.New("not a regular file, or too large")
+
+// rsyncPoptReason says why the files libpopt reads aliases from (popt 1.19:
+// /etc/popt, every file in /etc/popt.d, $HOME/.popt) make rsync ask, or "" when
+// none of them can hold an alias for it. A file that exists but cannot be read
+// asks: what it holds is unknown.
+func rsyncPoptReason(homes []string) string {
 	files := []string{"/etc/popt"}
 	if d, err := filepath.Glob("/etc/popt.d/*"); err == nil {
 		files = append(files, d...)
 	}
-	if home := os.Getenv("HOME"); home != "" {
-		files = append(files, filepath.Join(home, ".popt"))
+	for _, home := range homes {
+		if home != "" {
+			files = append(files, filepath.Join(home, ".popt"))
+		}
 	}
 	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil || poptMayApplyTo(string(b), "rsync") {
-			return true
+		content, err := readPoptFile(f)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			return "a file popt reads aliases from ($HOME/.popt, /etc/popt or /etc/popt.d) cannot be read, is not a regular file or is too large"
+		case poptMayApplyTo(content, "rsync"):
+			// An alias can redefine any option, -n and the dry run's own flags
+			// included: rsync -n with "rsync alias -n -a" in ~/.popt copies for real.
+			return "popt aliases for rsync are defined ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of its options"
 		}
 	}
-	return false
+	return ""
+}
+
+// readPoptFile reads a regular file of at most poptLimit bytes and refuses
+// anything else. The file is looked at before it is opened, since opening a
+// device can act on it, and opened without blocking, in case a FIFO, whose open
+// waits for a writer, has taken its place since.
+func readPoptFile(path string) (string, error) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", errPoptFile
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOCTTY, 0)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if fi, err = f.Stat(); err != nil {
+		return "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", errPoptFile
+	}
+	b, err := io.ReadAll(io.LimitReader(f, poptLimit+1))
+	if err != nil {
+		return "", err
+	}
+	if len(b) > poptLimit {
+		return "", errPoptFile
+	}
+	return string(b), nil
+}
+
+// envValues is every value the environments give name.
+func envValues(name string, envs ...[]string) []string {
+	var out []string
+	for _, env := range envs {
+		for _, kv := range env {
+			if k, v, ok := strings.Cut(kv, "="); ok && k == name && !slices.Contains(out, v) {
+				out = append(out, v)
+			}
+		}
+	}
+	return out
 }
 
 // poptName is an application name libpopt compares as a plain string: no glob
@@ -838,11 +897,13 @@ func poptMayApplyTo(content, app string) bool {
 }
 
 // poptPaths are where libpopt reads aliases from, as paths a line's changes are
-// compared with: /etc/popt, the /etc/popt.d directory, and $HOME/.popt.
-func poptPaths() []string {
+// compared with: /etc/popt, the /etc/popt.d directory, and each $HOME/.popt.
+func poptPaths(homes []string) []string {
 	p := []string{"/etc/popt", "/etc/popt.d"}
-	if home := os.Getenv("HOME"); home != "" {
-		p = append(p, filepath.Join(home, ".popt"))
+	for _, home := range homes {
+		if home != "" {
+			p = append(p, filepath.Join(home, ".popt"))
+		}
 	}
 	return p
 }
