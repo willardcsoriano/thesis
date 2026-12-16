@@ -149,7 +149,7 @@ func repository(repo, dir string, write func(file) error) error {
 		return write(file{filepath.ToSlash(filepath.Join(rel, name)), []byte(s), age})
 	}
 	git := func(day int, args ...string) error {
-		c := exec.Command("git", append([]string{"-C", repo, "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.hooksPath=/dev/null"}, args...)...)
+		c := exec.Command("git", append([]string{"-C", repo, "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.hooksPath=/dev/null", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 		// Nothing inherited from the operator's git setup.
 		for _, kv := range os.Environ() {
 			if !strings.HasPrefix(kv, "GIT_") {

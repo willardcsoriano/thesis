@@ -30,7 +30,7 @@
 // accurately blocked one.
 //
 // For pure deletions — rm, and (via classifier.TrashTargets and
-// GitCleanDryRunCommand) git clean -f — TrashPreserve takes a cheaper
+// internal/precapture's dry run) git clean -f — TrashPreserve takes a cheaper
 // path: a hardlink into a holding directory, not a byte-for-byte copy.
 // Removing a directory entry (what rm actually does, at the syscall level)
 // never touches the target's underlying data, so a hardlink taken
