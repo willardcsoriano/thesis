@@ -20,7 +20,7 @@ import (
 func Reran(t *testing.T, env ...string) bool {
 	t.Helper()
 	exe := filepath.Join(t.TempDir(), "norace.test")
-	build := exec.Command("go", "test", "-c", "-o", exe, ".")
+	build := exec.Command("go", "test", "-c", "-race=false", "-o", exe, ".") // false: GOFLAGS may hold -race
 	build.Env = append(os.Environ(), env...)
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building the tests without -race: %v\n%s", err, out)
