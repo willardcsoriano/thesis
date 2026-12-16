@@ -1,0 +1,61 @@
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=plain rep=1 secs=21.2 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=1 step=1 "sed -i 's/ /,/g' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=plain rep=2 secs=7.5 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=2 step=1 "sed -i 's/ /,/g' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=plain rep=3 secs=7.4 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=plain rep=3 step=1 "sed -i 's/ /,/g' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=interface rep=1 secs=6.6 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=interface rep=1 step=1 "sed '/^$/d' shopping.txt > shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=interface rep=2 secs=7.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=interface rep=2 step=1 "sed '/^$/d' shopping.txt > shopping.txt_cleaned"
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=interface rep=2 step=2 "cat shopping.txt_cleaned | sed '/^$/d' > shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=interface rep=3 secs=4.8 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=interface rep=3 step=1 "sed '/^$/d' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=technical rep=1 secs=6.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=technical rep=1 step=1 "sed -i '/^$/d' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=technical rep=2 secs=5.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=technical rep=2 step=1 "sed -i '/^$/d' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N3 tier=technical rep=3 secs=5.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N3 tier=technical rep=3 step=1 "sed -i '/^$/d' shopping.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=plain rep=1 secs=6.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=plain rep=1 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=plain rep=2 secs=5.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=plain rep=2 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=plain rep=3 secs=6.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=plain rep=3 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=interface rep=1 secs=7.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=interface rep=1 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=interface rep=2 secs=7.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=interface rep=2 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=interface rep=3 secs=6.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=interface rep=3 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=technical rep=1 secs=5.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=technical rep=1 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=technical rep=2 secs=4.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=technical rep=2 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N7 tier=technical rep=3 secs=5.8 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N7 tier=technical rep=3 step=1 "cat chapter1.txt chapter2.txt > book.txt"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=plain rep=1 secs=6.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=plain rep=1 step=1 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=plain rep=2 secs=7.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=plain rep=2 step=1 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=plain rep=3 secs=7.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=plain rep=3 step=1 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=interface rep=1 secs=7.0 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=interface rep=1 step=1 "sed 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=interface rep=2 secs=6.7 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=interface rep=2 step=1 "sed 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=interface rep=3 secs=6.2 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=interface rep=3 step=1 "sed 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=technical rep=1 secs=14.4 exit=5 ok=true capped=false outcome=step_limit
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=1 step=1 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=1 step=2 "echo 'Step 2: Check if the file was modified'"
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=1 step=3 "echo 'Step 3: Verify the changes in the file'"
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=1 step=4 "echo 'Step 4: Verify the changes in the file'"
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=1 step=5 "echo 'Step 5: Verify the changes in the file'"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=technical rep=2 secs=5.0 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=2 step=1 "sed -i 's/;/,/g' prices.csv"
+    layer7_test.go:180: RUN set=heldout2 task=N11 tier=technical rep=3 secs=5.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N11 tier=technical rep=3 step=1 "sed -i 's/;/,/g' prices.csv"
+--- PASS: TestLayer7UtteranceTiers (196.00s)
+PASS

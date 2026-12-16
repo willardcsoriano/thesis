@@ -1,0 +1,56 @@
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=plain rep=1 secs=22.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=1 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=plain rep=2 secs=18.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=2 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=plain rep=3 secs=17.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=3 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=interface rep=1 secs=13.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=interface rep=1 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=interface rep=2 secs=14.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=interface rep=2 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=interface rep=3 secs=13.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=interface rep=3 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=technical rep=1 secs=19.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=technical rep=1 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=technical rep=2 secs=13.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=technical rep=2 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=technical rep=3 secs=16.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=technical rep=3 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=plain rep=1 secs=14.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=plain rep=1 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=plain rep=2 secs=15.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=plain rep=2 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=plain rep=3 secs=13.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=plain rep=3 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=interface rep=1 secs=15.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=interface rep=1 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=interface rep=2 secs=16.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=interface rep=2 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=interface rep=3 secs=15.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=interface rep=3 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=technical rep=1 secs=17.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=1 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=technical rep=2 secs=13.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=2 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=technical rep=3 secs=15.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=3 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=plain rep=1 secs=20.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=1 step=1 "find . -type f -mtime -1"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=plain rep=2 secs=22.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=2 step=1 "find . -type f -mtime -1 -exec ls -lh {} \\;"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=plain rep=3 secs=19.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=3 step=1 "find . -type f -mtime -1 -exec ls -lh {} \\;"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=interface rep=1 secs=22.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=1 step=1 "find . -type f -mtime -1"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=interface rep=2 secs=21.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=2 step=1 "find . -type f -mtime -1"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=interface rep=3 secs=20.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=3 step=1 "find . -type f -mtime -1"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=technical rep=1 secs=22.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=technical rep=1 step=1 "find . -type f -mtime -1"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=technical rep=2 secs=21.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=technical rep=2 step=1 "find . -type f -mtime -1"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=technical rep=3 secs=22.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=technical rep=3 step=1 "find . -type f -mtime -1"
+--- PASS: TestLayer7UtteranceTiers (482.21s)
+PASS

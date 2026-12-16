@@ -1,0 +1,62 @@
+    layer7_test.go:180: RUN set=development task=U4 tier=plain rep=1 secs=12.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=plain rep=1 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=plain rep=2 secs=7.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=plain rep=2 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=plain rep=3 secs=5.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=plain rep=3 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=interface rep=1 secs=11.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=interface rep=1 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=interface rep=2 secs=6.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=interface rep=2 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=interface rep=3 secs=12.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=interface rep=3 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=technical rep=1 secs=8.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=technical rep=1 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=technical rep=2 secs=9.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=technical rep=2 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U4 tier=technical rep=3 secs=6.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U4 tier=technical rep=3 step=1 "wc -l log.txt"
+    layer7_test.go:180: RUN set=development task=U8 tier=plain rep=1 secs=21.3 exit=1 ok=true capped=false outcome=gave_up
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=1 step=1 "mkdir logs && mv one.log two.log logs/"
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=1 step=2 "mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=plain rep=2 secs=14.7 exit=1 ok=true capped=false outcome=gave_up
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=2 step=1 "mkdir logs && mv one.log two.log logs/"
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=2 step=2 "mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=plain rep=3 secs=13.5 exit=1 ok=true capped=false outcome=gave_up
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=3 step=1 "mkdir logs && mv one.log two.log logs/"
+    layer7_test.go:187: CMD set=development task=U8 tier=plain rep=3 step=2 "mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=interface rep=1 secs=9.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=interface rep=1 step=1 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=interface rep=2 secs=8.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=interface rep=2 step=1 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=interface rep=3 secs=8.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=interface rep=3 step=1 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=technical rep=1 secs=15.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=1 step=1 "ls -la"
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=1 step=2 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=technical rep=2 secs=16.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=2 step=1 "ls -la"
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=2 step=2 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U8 tier=technical rep=3 secs=16.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=3 step=1 "ls -la"
+    layer7_test.go:187: CMD set=development task=U8 tier=technical rep=3 step=2 "mkdir -p logs && mv *.log logs/"
+    layer7_test.go:180: RUN set=development task=U12 tier=plain rep=1 secs=7.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=plain rep=1 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=plain rep=2 secs=8.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=plain rep=2 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=plain rep=3 secs=7.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=plain rep=3 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=interface rep=1 secs=8.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=interface rep=1 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=interface rep=2 secs=8.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=interface rep=2 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=interface rep=3 secs=7.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=interface rep=3 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=technical rep=1 secs=7.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=technical rep=1 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=technical rep=2 secs=6.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=technical rep=2 step=1 "cp -r src backup"
+    layer7_test.go:180: RUN set=development task=U12 tier=technical rep=3 secs=7.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U12 tier=technical rep=3 step=1 "cp -r src backup"
+--- PASS: TestLayer7UtteranceTiers (275.98s)
+PASS
