@@ -513,61 +513,62 @@ file another process changes in the interval is captured as it was when resolved
 restored 630 of the 631 commands executed in the recovery check. The one failure is a
 pair of rsync calls; the analysis has since been changed to ask about such lines, but it
 does not yet make them recoverable. Testing after the evaluation then found twenty-four
-defects in the analysis and one in its undo, all fixed. Only the one that turned that failure
+defects in the analysis and one in its undo, all fixed; more found since are logged, 30 of
 
-into a question changed a decision on the corpus, so no reported result changed (Chapter
-4, Section 4.1, reports the failure and the defects). Still later testing found lines, among
-them git clean and git reset --hard, that lose files without a warning or that undo does not
-restore; those still open are summarized in Section 5.3. A copy whose source or
-destination is reached through a symbolic link can still be reported recoverable when
+them open on 16 December 2026, outside what round 7 executed (Section 5.3). Only the
+one that turned that failure into a question changed a decision on the corpus, so no
+reported result changed (Chapter 4, Section 4.1, reports the failure and the defects). Still
+later testing found lines, among them git clean and git reset --hard, that lose files without
+a warning or that undo does not restore; those still open are summarized in Section 5.3.
 
-undo would not restore it, an open limitation.
+A copy whose source or destination is reached through a symbolic link can still be
+reported recoverable when undo would not restore it, an open limitation.
          Third, the corpus bounds what the evaluation shows. It combines human-
 written commands from NL2Bash with templates written by the same team that wrote the
 analysis’s rule table and the pattern-list baseline. Each label describes what a command
-did on its fixture, the files and directories prepared for it to run on, not on every possible
 
+did on its fixture, the files and directories prepared for it to run on, not on every possible
 filesystem; and the 80 external commands, a fifth of the 405 behind the silent-loss result,
 are labeled from a table, weaker evidence than the 697 observed in the sandbox. The
 corpus was also written by people, not by the model.             On a smaller partition of
 commands the deployed model wrote, the result pointed the same way, but the analysis
 let one command through silently, a listing that partition’s own external-partition rule
-mislabeled as device access, and its advantage in capture coverage over the pattern list
 
-was not significant; that result rests on 19 losses (Chapter 4, Section 4.1). Chapter 3,
+mislabeled as device access, and its advantage in capture coverage over the pattern list
 
 ──────── p. 14 ────────
                                                                                              14
 
 
+was not significant; that result rests on 19 losses (Chapter 4, Section 4.1). Chapter 3,
 Section 3.1(d), states these threats and their mitigations. And the 777-command corpus,
-drawn from the same pools as the earlier rounds used to develop the analysis, repeats 416
 
+drawn from the same pools as the earlier rounds used to develop the analysis, repeats 416
 of their commands; on the 361 it does not repeat, silent loss stays at zero and capture
 coverage is 84.7%, against 37.5% for the pattern list, whose silent loss there is 52.7%
 (Chapter 4, Section 4.1).
          Fourth, the recovery plan is minimum-cost relative to the capture mechanisms
-and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable way of
 
+and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable way of
 restoring a system.
          Fifth, the analysis asks no less often than the pattern list, though not significantly
 more (32 to 45 against 30 of 372), and more often than the command checks built for
 coding agents (1 to 15). The deployed gate, which also consults the pattern list, asks
-about 58 to 67 (16% to 18%), still well below the fail-closed list’s 27%. How often the
 
+about 58 to 67 (16% to 18%), still well below the fail-closed list’s 27%. How often the
 user is asked also depends on the policy, strict by default or capture (Chapter 3,
 Section 2.1(e)), and which serves users better has not been measured.
          Sixth, the platform commits to a locally hosted, open-weights, code-specialized
 language model sized to the machine (Qwen2.5-Coder-3B-Instruct on the smallest
 machines) rather than a hosted frontier model, prioritizing privacy and offline operation
-over the potentially higher capability of larger hosted alternatives5 . This may limit how
 
+over the potentially higher capability of larger hosted alternatives5 . This may limit how
 often a request is translated correctly, which bounds how useful the platform is but not
 the analysis, since the analysis takes whatever command it is given.
          Seventh, the platform targets the Linux desktop, so the findings may not carry
 over to other operating systems, and the evaluation involves no human participants, so
-nothing is claimed about how people use the system.                     Accessibility-specific
 
+nothing is claimed about how people use the system.                     Accessibility-specific
 configurations such as speech-instructed operation [14] are out of scope.
 
 ──────── p. 15 ────────
