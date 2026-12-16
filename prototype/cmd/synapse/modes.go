@@ -578,7 +578,7 @@ func handleMemoryCommand(task string, sc *session.Context, out io.Writer) bool {
 			fmt.Fprintln(out, "no memory is kept in this mode — every task starts fresh.")
 			return true
 		}
-		fmt.Fprintln(out, sc.Summary())
+		fmt.Fprintln(out, displaySafe(sc.Summary()))
 		return true
 	case "clear":
 		if sc == nil {
