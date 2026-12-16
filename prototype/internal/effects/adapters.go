@@ -1043,11 +1043,16 @@ func ruleGit(st *state, c *call) {
 		if root == "" {
 			return
 		}
-		st.add(c, Effect{Kind: Meta, Path: root, Hint: "git-head"})
 		sc := c.sc.clone()
 		sc.wd = wd
 		cc := *c
 		cc.sc = sc
+		// Checked before this command's own effects, which would count against it.
+		if why := st.previewStale(&cc, root); why != "" {
+			st.unresolved(c, why+", so what git reset --hard overwrites and removes cannot be listed beforehand")
+		}
+		st.virt.previews++
+		st.add(c, Effect{Kind: Meta, Path: root, Hint: "git-head"})
 		if out, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "HEAD")); ok {
 			for _, f := range bytes.Split(out, []byte{0}) {
 				if len(f) == 0 {
@@ -1158,6 +1163,10 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 	sc.wd = wd
 	cc := *c
 	cc.sc = sc
+	if why := st.previewStale(&cc, repoRoot(wd)); why != "" {
+		st.unresolved(c, why+", so what git puts back cannot be listed beforehand")
+	}
+	st.virt.previews++
 	argv := append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--relative", "--no-ext-diff", "--no-textconv", "HEAD", "--")
 	out, ok := st.dry(&cc, append(argv, paths...))
 	if !ok {
