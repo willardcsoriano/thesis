@@ -704,10 +704,10 @@ request changes files, a misreading is a change the person did not want. That is
 setting the analysis was designed for: it does not make the model more accurate, but it is
 
 designed so that when the model is wrong about a destructive request, the user is asked
-first or the loss can be undone; the known exceptions are listed in Chapter 5, Section 5.3,
+first or the loss can be undone; the known exceptions are summarized in Chapter 5,
 
-and Appendix D. The evaluation does not measure how often real users cause such
-commands.
+Section 5.3, and Appendix D. The evaluation does not measure how often real users
+cause such commands.
 
          These answers hold for the corpora and tests reported here. Testing beyond
 
