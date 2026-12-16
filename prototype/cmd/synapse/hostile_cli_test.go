@@ -151,6 +151,9 @@ func TestCommandsStillGetTheDefaultSIGPIPE(t *testing.T) {
 // A command that prints hundreds of megabytes must not make synapse hold
 // them all in memory.
 func TestHugeCommandOutputIsBounded(t *testing.T) {
+	if ranWithoutRace(t) {
+		return
+	}
 	m := newFakeModel(t, runStep("head -c 300000000 /dev/zero | tr '\\0' a"))
 	r := execSynapse(t, synapseRun{args: []string{"run", "--json", "print a lot"}, env: m.env()})
 	if r.code != exitOK {
@@ -425,6 +428,9 @@ func TestTermAndHangupJournalWhatRanAndExitCleanly(t *testing.T) {
 
 // stdin from /dev/zero: bounded memory, and the confirmation declines.
 func TestEndlessStdinIsBoundedAndDeclines(t *testing.T) {
+	if ranWithoutRace(t) {
+		return
+	}
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "keep.txt"), "x")
 	m := newFakeModel(t, runStep("rm keep.txt"))

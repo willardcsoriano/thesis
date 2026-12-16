@@ -447,6 +447,9 @@ func TestAnswerConversational(t *testing.T) {
 // as a system-wide install (launch.SystemFoldersForTesting).
 const testSystemDirEnv = "LAUNCH_TEST_SYSTEM_DIR"
 
+// realHome is HOME as go test found it, before TestMain replaced it.
+var realHome string
+
 func TestMain(m *testing.M) {
 	if os.Getenv(runMainEnv) == "1" {
 		// Only this test binary reads it; the synapse binary has no such switch.
@@ -468,6 +471,7 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
+	realHome = os.Getenv("HOME")
 	os.Setenv("HOME", home)
 	// Nor may any test read the machine's installed applications or depend on
 	// its graphical session: an empty applications directory and no display.
