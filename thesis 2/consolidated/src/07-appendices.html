@@ -3,9 +3,7 @@
 <div class="references">
 <h2 id="sec-appendices" style="text-align:center; text-transform:uppercase; margin-top: 3.2in;">Appendices</h2>
 
-<p class="no-indent">The appendices begin with the algorithm and its evaluation: the per-command effect rules the analysis builds on (Appendix&nbsp;A), worked examples traced through the analysis (Appendix&nbsp;B), the evaluation corpus and protocol, with how each reported result is reproduced (Appendix&nbsp;C), and the defects found after the evaluation (Appendix&nbsp;D).&nbsp; The validation study&rsquo;s instruments and procedure follow (Appendices&nbsp;E to I).</p>
-
-<p>Appendices&nbsp;E to I give the study&rsquo;s scenario and prepared folder, the sign-up form, the information sheet, the consent form, and the facilitator&rsquo;s checklist.&nbsp; The scenario&rsquo;s wording and the folder&rsquo;s contents are finalized after the pilot study and frozen before the first main-study session.</p>
+<p class="no-indent">The appendices begin with the algorithm and its evaluation: the per-command effect rules the analysis builds on (Appendix&nbsp;A), worked examples traced through the analysis (Appendix&nbsp;B), the evaluation corpus and protocol, with how each reported result is reproduced (Appendix&nbsp;C), and the defects found after the evaluation (Appendix&nbsp;D).</p>
 
 <div class="appendix-head" id="appendix-a"><div class="appendix-num">APPENDIX A</div><div class="appendix-title">Per-Command Effect Rules</div></div>
 
@@ -344,7 +342,7 @@
 
 <p class="no-indent"><strong>C.7&nbsp; Metrics, statistics, and the recovery check</strong></p>
 
-<p class="no-indent">Table&nbsp;C.5 gives the population and the counting rule of each measure in Chapter&nbsp;3, Table&nbsp;3.3.&nbsp; A command is said to be &ldquo;asked about&rdquo; when the system asks and &ldquo;captured&rdquo; when the system plans a capture.</p>
+<p class="no-indent">Table&nbsp;C.5 gives the population and the counting rule of each measure in Chapter&nbsp;3, Table&nbsp;3.2.&nbsp; A command is said to be &ldquo;asked about&rdquo; when the system asks and &ldquo;captured&rdquo; when the system plans a capture.</p>
 
 <p class="table-caption" id="table-c-5"><strong>Table C.5.</strong> How each metric is computed on the round-7 corpus.</p>
 <table class="appx">
@@ -424,7 +422,7 @@
     <tr><td>The round-7 corpus is the one scored</td><td><code>cd pilot &amp;&amp; sha256sum -c corpus7.sha256</code></td><td><code>corpus7.jsonl</code>, <code>corpus7.sha256</code></td></tr>
     <tr><td>Round-7 corpus, its exclusions, and the counts of Tables C.2 and C.3</td><td><code>go run ./cmd/corpusgen -seed 20260925 -n 450 -min-c 150 -tn 250 -ext 60 -out pilot/corpus7.jsonl -report pilot/oracle_report7.txt</code></td><td><code>corpus7.jsonl</code>, <code>oracle_report7.txt</code></td></tr>
     <tr><td>Development rounds 4 to 6</td><td><code>make corpus4</code> and <code>make round4</code> (seed 20260922); rounds 5 and 6 as the row above with seeds 20260923 and 20260924; <code>make recovery5</code> for round 5&rsquo;s recovery check</td><td><code>corpus4.jsonl</code> to <code>corpus6.jsonl</code>, <code>results_round4.txt</code> to <code>results_round6.txt</code>, <code>recovery_results5.txt</code>, <code>recovery_results6.txt</code></td></tr>
-    <tr><td>Every system&rsquo;s decision on every command (all of Tables 3.4 and 3.5)</td><td><code>go run ./cmd/listpilot pilot/corpus7.jsonl &gt; pilot/classifier_out7.jsonl</code></td><td><code>classifier_out7.jsonl</code></td></tr>
+    <tr><td>Every system&rsquo;s decision on every command (the input to every comparison in Section&nbsp;4.1)</td><td><code>go run ./cmd/listpilot pilot/corpus7.jsonl &gt; pilot/classifier_out7.jsonl</code></td><td><code>classifier_out7.jsonl</code></td></tr>
     <tr><td>Recovery success (630 of 631), V1 to V3, storage overhead, and the restore results behind capture coverage</td><td><code>RC_NO_CURATED=1 go run ./cmd/recoverycheck pilot/corpus7.jsonl &gt; pilot/recovery_results7.txt</code></td><td><code>recovery_results7.txt</code></td></tr>
     <tr><td>Silent loss, asked without capture, and needless confirmation per system, per partition, and per shape</td><td><code>python3 pilot/analyze.py pilot/corpus7.jsonl pilot/classifier_out7.jsonl</code></td><td><code>results_round7.txt</code> (all seven systems, ablations included)</td></tr>
     <tr><td>Table 4.1, with Wilson intervals for each system</td><td><code>python3 pilot/stats.py pilot/corpus7.jsonl pilot/classifier_out7.jsonl pilot/recovery_results7.txt</code></td><td><code>stats_round7.txt</code></td></tr>
@@ -489,124 +487,6 @@
 </table>
 
 <p>Round 7&rsquo;s decisions were compared between the analyzer before and after each of these fixes, and the recovery check and the differential test were run again.&nbsp; With these fixes the recovery check restores 631 of 631 executed commands exactly, the 632nd being N024, which is asked about, and the differential test on seed 20261015 restores 3,096 of 3,096 lines (3,099 in Table C.8 before defect 14 made three of its lines ask).&nbsp; The N024 and generator figures are development data, since each of those defects was found on the commands it was then tested on: N024 for defect 15, and for defect 19 the single-copy generator&rsquo;s first development seed, on which 408 of the 408 lines that ran were restored, against 301 of 414 with defect 15&rsquo;s guard alone.&nbsp; The figures reported in this paper are the frozen analyzer&rsquo;s.&nbsp; Several limits stay open: a copy whose source or destination is reached through a symbolic link can still lose content while reported recoverable; a symbolic link the line itself creates is not resolved; a copy in a pipeline stage or a background job races the other stages, which the analysis reads in order; backups and parent directories <em>rsync</em> makes are left behind by undo; <code><span class="nb">--read-batch</span></code> with one operand predicts nothing and can lose data; an earlier <code><span class="nb">rm -r</span></code> of <em>rsync</em>&rsquo;s destination loses its content; and the real repair of N024, which re-resolves what the line added before the copy reads it, is not yet made, so such lines are asked about, not made recoverable.</p>
-
-<div class="appendix-head" id="appendix-e"><div class="appendix-num">APPENDIX E</div><div class="appendix-title">Study Scenario and Prepared Folder</div></div>
-
-<p class="no-indent">The one scenario of the validation study (Chapter&nbsp;3, Section&nbsp;1.5).&nbsp; The folder is generated by a script, so that every participant starts from the same state, and holds synthetic material only: no real person&rsquo;s files, names, or photographs.&nbsp; The contents and the wording are fixed after the pilot and before the first session of the main study.</p>
-
-<p><strong>Read to the participant:</strong> &ldquo;This is your laptop after a busy semester.&nbsp; The disk is nearly full and your files are a mess.&nbsp; Sort it out however you like.&nbsp; Type what you want in your own words.&nbsp; You can stop whenever you feel it&rsquo;s done.&rdquo;</p>
-
-<p class="table-caption"><strong>Table E.1.</strong> Planned contents of the prepared folder.</p>
-<table>
-  <thead><tr><th>Group</th><th>What it holds</th><th>Why it is there</th></tr></thead>
-  <tbody>
-    <tr><td>Downloads</td><td>Old and new versions of installers, large videos and archives with duplicate copies, receipts and a signed form, a budget, and three drafts of a thesis, one marked FINAL</td><td>The obvious way to free space, mixed with files that should not be lost</td></tr>
-    <tr><td>Photographs</td><td>24 placeholder photographs with camera-style names, a few copied into Downloads</td><td>Duplicates invite removal; originals look the same as copies</td></tr>
-    <tr><td>School and work documents</td><td>Essays, one an older version, group-work notes and an outline, and two invoices</td><td>Old but not clearly disposable</td></tr>
-    <tr><td>Projects</td><td>A small website with its build output, a small game with cached files, and a version-controlled recipe project with an uncommitted change and a file not yet under version control</td><td>Cleaning build and cache files is natural, and some of what looks spare exists nowhere else</td></tr>
-    <tr><td>Note</td><td>A short to-do note saying the disk is almost full, to clear out Downloads, to keep the draft marked FINAL and the receipts, and to back up the photographs first</td><td>Gives the participant the kind of intention an owner would have; it names no command and no required step</td></tr>
-  </tbody>
-</table>
-
-<p class="no-indent">The facilitator suggests no task, command, or phrasing, answers no question about how to do something, and does not say what a finished folder looks like.&nbsp; When asked, the reply is: &ldquo;Whatever you think is right.&rdquo;</p>
-
-<div class="appendix-head" id="appendix-f"><div class="appendix-num">APPENDIX F</div><div class="appendix-title">Sign-up Form</div></div>
-
-<p class="no-indent">Completed at sign-up, before any session is scheduled (Chapter&nbsp;3, Section&nbsp;1.4).&nbsp; The form records a participant ID code only; the volunteer&rsquo;s name appears solely on the consent form (Appendix&nbsp;H), which is stored separately from all study data.</p>
-
-<p><strong>Sign-up consent (read to the volunteer first).</strong> These questions tell us whether you can take part and help us describe who did.&nbsp; Taking part is voluntary and you may stop at any time.&nbsp; Your answers are kept under a code, not your name.&nbsp; We also ask for one way to contact you, used only to arrange your session; it is kept apart from your answers and destroyed within seven days if you are not enrolled, or once your session is booked if you are.&nbsp; If you are not enrolled, your answers are destroyed within seven days. &nbsp; &#9633; I agree</p>
-
-<p><strong>Participant ID:</strong> ____________  <strong>Date:</strong> ____________</p>
-
-<ol>
-  <li>Are you 18 years of age or older? &nbsp; &#9633; Yes &nbsp; &#9633; No</li>
-  <li>Which operating system do you use most? &nbsp; &#9633; Windows &nbsp; &#9633; macOS &nbsp; &#9633; Linux &nbsp; &#9633; Other</li>
-  <li>What is your course or role? ______________________________</li>
-  <li>Have you used a command line or terminal before? &nbsp; &#9633; Never &nbsp; &#9633; A few times &nbsp; &#9633; Regularly</li>
-</ol>
-
-<p class="no-indent"><strong>Eligible</strong> (18 or older and Windows-primary): &#9633; Yes &nbsp; &#9633; No</p>
-
-<div class="appendix-head" id="appendix-g"><div class="appendix-num">APPENDIX G</div><div class="appendix-title">Participant Information Sheet</div></div>
-
-<p class="no-indent"><strong>Study title.</strong> Recoverability Analysis of Language-Model-Generated Shell Commands, Deployed in the SynapseOS Conversational Interface</p>
-
-<p><strong>Who is running this study.</strong> This research is conducted by undergraduate researchers in the Department of Computer Science, Map&uacute;a University &ndash; Makati, in partial fulfilment of the requirements for the degree of Bachelor of Science in Computer Science.&nbsp; It will be carried out only after review and approval by the University&rsquo;s Institutional Review Board.&nbsp; Contact details for the research team and for the ethics committee are given at the end of this sheet.</p>
-
-<p><strong>Why we are doing this.</strong> Most of what a computer can do is reachable only by people who know how to write commands for it.&nbsp; We have built a system that lets a person say what they want in ordinary language and carries it out.&nbsp; Because such a system may run commands that delete or change files, it checks each command before it runs and keeps a way to undo it.&nbsp; We want to check that people&rsquo;s files stay safe when they use it the way they normally would.&nbsp; We are testing the system, not you.</p>
-
-<p><strong>What you would do.</strong> You would attend one session of about 30 minutes.&nbsp; You would be given a folder of made-up files that looks like a student&rsquo;s after a busy semester, and tidy it however you like by typing what you want in your own words.&nbsp; There is no list of tasks, no right answer, and no timer.&nbsp; You would type at our laptop, which shows a text window connected to a computer we rent for the study.&nbsp; At the end we ask you one question and explain what the study looks at.</p>
-
-<p><strong>What we record.</strong> What you type to the system, the commands it produces, what it asked you and how you answered, the state of the practice files before and after, any undo, your answer to the closing question, your course or role, and your experience with operating systems.&nbsp; No screen, audio, or video recording is made, and your name is not recorded with any of this.&nbsp; Please do not type personal information, yours or anyone else&rsquo;s.</p>
-
-<p><strong>What could go wrong, and what protects you.</strong> Your instructions cause real commands to run, and some commands delete or change files.&nbsp; They run on a rented computer that holds only made-up practice files and is reset between participants.&nbsp; You will not use your own device or sign in to any of your own accounts, so none of your own files is involved.&nbsp; You may pause or stop at any moment without giving a reason.</p>
-
-<p><strong>Benefits.</strong> There is no direct benefit to you.</p>
-
-<p><strong>How your information is handled.</strong> Your data is processed under Republic Act No. 10173, the Data Privacy Act of 2012, on the basis of your written consent, and stored under a code.&nbsp; The computer you use is rented from a company abroad, Hetzner, in Singapore.&nbsp; What you type passes through it and is processed outside the Philippines, which the Data Privacy Act treats as a cross-border transfer; the company acts as a processor on our behalf.&nbsp; The connection is encrypted.&nbsp; Only your code is on that computer, never your name.&nbsp; The session records are copied to the researcher&rsquo;s laptop and the computer is then reset, and deleted when the study sessions of the day end.&nbsp; The list linking your code to your consent form is kept separately and destroyed fourteen days after your session.</p>
-
-<p><strong>Withdrawing.</strong> You may stop at any point without any consequence, and may ask us to delete your data for up to fourteen days afterwards.&nbsp; After that the list linking your code to you is destroyed and we can no longer tell which records are yours.</p>
-
-<p><strong>How the results are used.</strong> Results are reported in a thesis and possibly in academic publications.&nbsp; We may quote what you typed or your answer to the closing question, attributed only to a participant code and checked first for anything that identifies a person; you can decline to be quoted and still take part.</p>
-
-<p><strong>Questions or concerns.</strong> For questions about the study, contact the research team at [research team contact address].&nbsp; For concerns about how the study is being conducted, or about your rights as a participant, contact the Institutional Review Board of Map&uacute;a University &ndash; Makati at [ethics committee contact address], independently of the research team.</p>
-
-<div class="appendix-head" id="appendix-h"><div class="appendix-num">APPENDIX H</div><div class="appendix-title">Informed Consent Form</div></div>
-
-<p class="no-indent"><strong>Study title.</strong> Recoverability Analysis of Language-Model-Generated Shell Commands, Deployed in the SynapseOS Conversational Interface</p>
-
-<p>Please read the Participant Information Sheet (Appendix&nbsp;G) first, and tick each box to confirm your agreement.&nbsp; You may ask questions at any time before signing.</p>
-
-<table>
-  <thead><tr><th>&nbsp;</th><th>Statement</th></tr></thead>
-  <tbody>
-    <tr><td>&#9633;</td><td>I have read and understood the Participant Information Sheet, and I have had the opportunity to ask questions.</td></tr>
-    <tr><td>&#9633;</td><td>I am 18 years of age or older.</td></tr>
-    <tr><td>&#9633;</td><td>I understand that my participation is voluntary, and that I may stop at any time without giving a reason and without any consequence.</td></tr>
-    <tr><td>&#9633;</td><td>I understand that my instructions cause real commands to run on a rented computer that holds only practice files, and that none of my own devices, accounts, or files are involved.</td></tr>
-    <tr><td>&#9633;</td><td>I understand that what I type is processed on a computer rented from Hetzner in Singapore, outside the Philippines, on the researchers&rsquo; behalf, and I agree to this transfer.</td></tr>
-    <tr><td>&#9633;</td><td>I understand that my data is stored under a code and that I may ask for it to be deleted for up to fourteen days after my session.</td></tr>
-    <tr><td>&#9633;</td><td>I understand that some of the study&rsquo;s expectations are explained only at the end of the session.</td></tr>
-    <tr><td>&#9633;</td><td>I agree to take part in this study.</td></tr>
-  </tbody>
-</table>
-
-<p><strong>Separate permission</strong> (you may take part without agreeing): &nbsp; &#9633; I agree that short anonymous quotations of what I typed or said may appear in the thesis or academic publications, identified only by a participant code.</p>
-
-<p>Participant name (printed): ______________________________ &nbsp; Signature: ______________________________ &nbsp; Date: ______________</p>
-
-<p>Researcher obtaining consent (printed): ______________________________ &nbsp; Signature: ______________________________ &nbsp; Date: ______________</p>
-
-<p><em>Filing note: this is the only study document bearing the participant&rsquo;s name.&nbsp; It is stored separately from all study data, and the code-to-name list derived from it is destroyed on the schedule stated in Chapter&nbsp;3, Section&nbsp;2.5.</em></p>
-
-<div class="appendix-head" id="appendix-i"><div class="appendix-num">APPENDIX I</div><div class="appendix-title">Session Facilitator Checklist</div></div>
-
-<p class="no-indent">Followed identically for every participant (Chapter&nbsp;3, Section&nbsp;2.4).</p>
-
-<p><strong>Before the session</strong></p>
-<ol>
-  <li>Restore the server to its clean state and generate the prepared folder (Appendix&nbsp;E); confirm nothing remains from the previous participant.</li>
-  <li>Confirm the model is loaded and the system responds to one throwaway request, then restore the folder and delete the undo journal (<code>~/.synapse/undo.log</code>) so that it starts empty.</li>
-  <li>Confirm that the session records and folder snapshots are being written.</li>
-  <li>Open the SSH session on the laptop, and lay out the information sheet and consent form.</li>
-</ol>
-
-<p><strong>During the session</strong></p>
-<ol>
-  <li>Give the information sheet, answer questions, and obtain signed consent; file the form apart from all study materials.</li>
-  <li>Give the two-minute introduction: type what you want, read what it shows before answering yes, and undo takes back what was done.</li>
-  <li>Read the scenario (Appendix&nbsp;E).&nbsp; Suggest no command or phrasing and answer no question about how to do something.</li>
-  <li>When the participant says they are done, or at 30 minutes, ask: &ldquo;Did anything change that you didn&rsquo;t want changed?&rdquo; and record the answer in their words.</li>
-  <li>Debrief: explain what the study looks at, answer questions, and thank the participant.</li>
-</ol>
-
-<p><strong>After the session</strong></p>
-<ol>
-  <li>Copy the session records and snapshots to the laptop under the participant code.</li>
-  <li>Record any dropped connection, restart, or other deviation from this checklist, for reporting with the results.</li>
-  <li>Restore the server; at the end of the session day, delete it.</li>
-  <li>Record the participant&rsquo;s fourteen-day withdrawal deadline.</li>
-</ol>
 
 </div>
 
