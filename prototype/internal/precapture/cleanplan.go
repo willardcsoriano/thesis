@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"mvdan.cc/sh/v3/syntax"
 )
@@ -25,6 +26,7 @@ type cleanPlan struct {
 	src      string
 	found    bool // the line holds a git clean call
 	complete bool // everything the line removes is in removes or a preview
+	linked   bool // the starting folder is named through a symlink
 	removes  []string
 	previews []preview
 	writes   []string // files a redirect writes, copied before the line runs
@@ -37,7 +39,12 @@ func planClean(cmd, wd string) cleanPlan {
 		p.complete = false
 		return *p
 	}
-	dir := wd
+	// git names files by where the folder really is, so paths are joined to that.
+	dir, err := filepath.EvalSymlinks(wd)
+	if err != nil {
+		dir, p.complete = "", false
+	}
+	p.linked = err == nil && dir != filepath.Clean(wd)
 	for _, st := range f.Stmts {
 		p.stmt(st, &dir)
 	}
@@ -160,16 +167,29 @@ func behindOptions(args []*syntax.Word) string {
 	return ""
 }
 
-// cd returns the folder after cd args, or "" when it cannot be told.
+// cd returns the folder after cd args, or "" when it cannot be told. A cd that
+// fails at run time leaves what follows ; in the folder above, which was never
+// previewed, so it must be sure to succeed: nothing removed before it (the
+// folder, or a part of its path, could be gone), a folder that may be entered,
+// and no symlink, where the shell's ".." and the kernel's differ. That holds for
+// the starting folder too: bash takes ".." from the name it was started under.
 func (p *cleanPlan) cd(args []*syntax.Word, dir string) string {
-	if len(args) == 1 && dir != "" {
+	if len(args) == 1 && dir != "" && len(p.removes) == 0 && !p.found {
 		to, glob, ok := plainWord(args[0])
 		if ok && !glob && to != "" && !strings.HasPrefix(to, "-") &&
+			!(p.linked && slices.Contains(strings.Split(to, "/"), "..")) &&
 			(os.Getenv("CDPATH") == "" || filepath.IsAbs(to) || strings.HasPrefix(to, ".")) {
+			asWritten := to
 			if !filepath.IsAbs(to) {
+				asWritten = dir + string(filepath.Separator) + to
 				to = filepath.Join(dir, to)
 			}
-			if fi, err := os.Stat(to); err == nil && fi.IsDir() {
+			// Both spellings must reach the same folder, with no symlink on
+			// the way: "nx/.." cleans to a folder the shell refuses.
+			const mayEnter = 1 // X_OK
+			real, err := filepath.EvalSymlinks(asWritten)
+			fi, statErr := os.Stat(asWritten)
+			if err == nil && statErr == nil && fi.IsDir() && filepath.Clean(real) == to && syscall.Access(to, mayEnter) == nil {
 				return to
 			}
 		}
@@ -196,6 +216,16 @@ func (p *cleanPlan) rm(args []*syntax.Word, dir string) {
 		}
 		if !operandsOnly && strings.HasPrefix(v, "-") {
 			continue
+		}
+		// Joining cleans "..", which after a symlink is not where rm goes, and
+		// drops a trailing "/", with which rm follows a symlink.
+		if slices.Contains(strings.Split(v, "/"), "..") || strings.HasSuffix(v, "/") && isSymlink(dir, v) {
+			p.complete = false
+		}
+		// Go reads [!a] and [[:alpha:]] differently from the shell, and a
+		// folder name holding a pattern character as a pattern.
+		if glob && (strings.Contains(v, "[") || strings.ContainsAny(dir, `*?[\`)) {
+			p.complete = false
 		}
 		if !filepath.IsAbs(v) {
 			v = filepath.Join(dir, v)
@@ -225,6 +255,15 @@ func (p *cleanPlan) rm(args []*syntax.Word, dir string) {
 	}
 }
 
+func isSymlink(dir, v string) bool {
+	v = strings.TrimRight(v, "/")
+	if !filepath.IsAbs(v) {
+		v = filepath.Join(dir, v)
+	}
+	fi, err := os.Lstat(v)
+	return err == nil && fi.Mode()&os.ModeSymlink != 0
+}
+
 // gitClean adds the dry run of one git clean call. Only flags known to leave a
 // dry run dry are passed on, and every path goes after "--", where no name can
 // be read as an option such as --no-dry-run.
@@ -238,10 +277,17 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 	var flags, paths []string
 	operandsOnly, pattern, dry := false, false, false
 	for _, w := range args {
-		v, _, ok := plainWord(w)
+		v, glob, ok := plainWord(w)
 		if !ok {
 			p.complete = false
 			return
+		}
+		// The shell expands a pattern when git clean runs, not when the dry
+		// run does: after a removal it can name different files (with no match
+		// left it is passed as written), and one starting with the pattern can
+		// be read as an option.
+		if glob && (len(p.removes) > 0 || !operandsOnly && strings.ContainsAny(v[:1], "*?[")) {
+			p.complete = false
 		}
 		src := p.src[w.Pos().Offset():w.End().Offset()]
 		switch {
@@ -251,7 +297,9 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 			paths = append(paths, src)
 		case v == "--":
 			operandsOnly = true
-		case v == "--force", v == "--quiet", strings.HasPrefix(v, "--exclude="):
+		case v == "--quiet":
+			// A quiet dry run prints nothing, which would read as nothing to save.
+		case v == "--force", strings.HasPrefix(v, "--exclude="):
 			flags = append(flags, src)
 		case v == "--dry-run":
 			dry = true
@@ -261,7 +309,9 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 			flags = append(flags, src)
 		case len(v) > 1 && v[0] == '-' && strings.Trim(v[1:], "fdxXqn") == "":
 			dry = dry || strings.Contains(v, "n")
-			flags = append(flags, src)
+			if rest := strings.ReplaceAll(v, "q", ""); rest != "-" {
+				flags = append(flags, rest)
+			}
 		case strings.HasPrefix(v, "-"):
 			p.complete = false
 			return

@@ -28,6 +28,25 @@ var cleanLines = []struct {
 }{
 	{"git clean -f", true},
 	{"git clean -fdx", true},
+	{"git clean -fq", true},
+	{"git clean -qfd", true},
+	{"git clean -f --quiet", true},
+	{"git clean -q -f -d -q", true},
+	{"rm important; git clean -fdq", true},
+	{"cd sub; git clean -f ..", true},
+	{"git clean -f -- *.log u", true},
+	{"rm newdir/x.log; git clean -fd", true},
+	{"rm -r sub; cd sub; git clean -f", false},
+	{"rm -r newdir; cd newdir; git clean -fd", false},
+	{"git clean -fd; cd newdir; rm important", false},
+	{"rm -r sub; cd sub/..; git clean -f", false},
+	{"cd nx/..; git clean -f", false},
+	{"cd locked; git clean -f", false},
+	{"cd link; rm ../u; git clean -f", false},
+	{"rm -rf link/; git clean -f", false},
+	{"rm [!k]*; git clean -f", false},
+	{"rm u; git clean -f *.log", false},
+	{"git clean -f *", false},
 	{"rm important; git clean -fd", true},
 	{"cd sub && rm a && git clean -fdx", true},
 	{"rm 'has space' && git clean -f -- u", true},
@@ -63,10 +82,19 @@ func cleanRepo(t *testing.T) (dir, parent string) {
 	for name, content := range map[string]string{".gitignore": "*.log\n", "kept": "kept", "sub/a": "tracked a"} {
 		put(t, filepath.Join(dir, name), content)
 	}
+	// An empty folder the person may not enter, and a symlink to a folder.
+	// git keeps neither a mode nor an empty folder, so status stays quiet.
+	if err := os.Mkdir(filepath.Join(dir, "locked"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(filepath.Join(dir, "locked"), 0o755) })
+	if err := os.Symlink("sub", filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
 	runGit(t, dir, "init", "-q")
 	runGit(t, dir, "add", ".")
 	runGit(t, dir, "commit", "-q", "-m", "init")
-	for _, name := range []string{"important", "u", "has space", "ignored.log", "sub/b", "sub/c.log", "newdir/d"} {
+	for _, name := range []string{"important", "u", "has space", "ignored.log", "sub/b", "sub/c.log", "newdir/d", "newdir/x.log"} {
 		put(t, filepath.Join(dir, name), "content of "+name)
 	}
 	put(t, filepath.Join(parent, "outside"), "outside\n")
