@@ -481,11 +481,11 @@ func ContentMutationTargets(cmd, wd string) []string {
 	// What the line's redirects overwrite is saved along with anything else.
 	var redirected []string
 	for _, w := range redirects.writes {
-		if r := resolve(w); !slices.Contains(redirected, r) {
+		if r := resolve(w); !slices.Contains(redirected, r) && !special(r) {
 			redirected = append(redirected, r)
 		}
 	}
-	if u := redirects.unread; u != "" && !slices.Contains(redirected, resolve(u)) {
+	if u := redirects.unread; u != "" && !slices.Contains(redirected, resolve(u)) && !special(resolve(u)) {
 		redirected = append(redirected, resolve(u))
 	}
 	withRedirected := func(targets []string) []string {
@@ -842,4 +842,11 @@ func Protected(cmd, wd string) bool {
 	return len(TrashTargets(cmd, wd)) > 0 ||
 		len(RecursivePermissionTargets(cmd, wd)) > 0 ||
 		IsGitResetHard(cmd) || IsGitCleanForce(cmd)
+}
+
+// special reports a FIFO, socket or device, which has no content to save and
+// can block whatever opens it.
+func special(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode()&(os.ModeNamedPipe|os.ModeSocket|os.ModeDevice) != 0
 }
