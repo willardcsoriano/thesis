@@ -58,25 +58,25 @@ Recoverability Analysis of Language-Model-
                   iii
 
 ──────── p. iv ────────
-                                      ABSTRACT
+                                     ABSTRACT
 
 
 
-        Language models can turn a plain request into a shell command and run it, and a
+        Language models can run shell commands for a plain request, and a wrong one
 
-wrong command can destroy files for good. Tools that run such commands mostly judge
+can destroy files for good. Tools that run such commands mostly judge them against lists
 
-them against lists of dangerous patterns or restore from snapshots, and none examined
-both decides beforehand whether what a command will destroy can be recovered and
+of dangerous patterns or restore from snapshots, and none examined both decides
+beforehand whether what a command will destroy can be recovered and asks when it
 
-asks when it cannot tell, with that decision measured against what commands actually do.
+cannot tell, with that decision measured against what commands actually do. This study
 
-This study designs and evaluates an analysis that, before a generated command runs,
+designs and evaluates an analysis that, before a generated command runs, derives its
 
-derives its effects from its structure, resolving run-time targets through read-only dry
-runs, decides whether they can be undone, plans the capture that undo needs, and asks
+effects from its structure, resolving run-time targets through read-only dry runs, decides
+whether they can be undone, plans the capture that undo needs, and asks the user when it
 
-the user when it cannot tell.
+cannot tell.
 
         On a held-out corpus of 777 commands, with file effects observed in a sandbox,
 
@@ -90,19 +90,19 @@ capture for 291 of the 325 commands that destroy files (89.5%), against 135 (41.
 a pattern list, and undo restored 630 of the 631 commands executed. The dangerous-
 command checks of two coding-agent tools, Codex CLI and cc-safety-net, taken alone,
 
-let 72.6% to 96.6% of the file-destroying commands run without asking. The protection
+let 72.6% to 96.6% of the file-destroying commands run without asking. doover, which
 
-has a price: the analysis asked about 9% to 12% of harmless commands, more than those
+snapshots and never asks, restored as many but lost the other 34 unwarned. The
 
-checks did (16% to 18% in the deployed gate, which adds the pattern list). On the 361
-commands not in the three preceding corpora, coverage was 84.7% and again no loss ran
+protection has a price: the analysis asked about 9% to 12% of harmless commands, more
+than those checks did (16% to 18% as deployed). On the 361 commands not in the three
 
-silently. People wrote the corpus (NL2Bash and templates), not a model; a smaller set the
+preceding corpora, coverage was 84.7% and again no loss ran silently. People, not a
 
-deployed model wrote, with 19 losses, pointed the same way. The analysis is deployed in
+model, wrote the corpus; a smaller model-written set pointed the same way. The analysis
 
-SynapseOS, a conversational interface layer for the Linux desktop. The results hold for
-the corpus tested; later testing found further losses, and no human participants took part.
+is deployed in SynapseOS, a Linux desktop interface layer. Results hold for this corpus;
+later testing found more losses, and no humans took part.
 
 Keywords: shell commands, recoverability, program analysis, undo, language models,
 
@@ -111,7 +111,7 @@ command safety
 
 
 
-                                           iv
+                                          iv
 
 ──────── p. v ────────
                                    TABLE OF CONTENTS
@@ -140,9 +140,9 @@ Chapter 1: INTRODUCTION                                           1
 
      1.5 Contributions of the Study                               7
 
-     1.6 Significance of the Study                               10
+     1.6 Significance of the Study                               11
 
-     1.7 Scope and Limitations of the Study                      11
+     1.7 Scope and Limitations of the Study                      12
 
 Chapter 2: REVIEW OF RELATED LITERATURE                          16
 
@@ -191,22 +191,22 @@ Chapter 4: RESULTS AND DISCUSSION             73
 
      4.2 Ablation Studies                     81
 
-     4.3 Model-Size Comparison                83
+     4.3 Model-Size Comparison                84
 
-     4.4 Discussion                           89
+     4.4 Discussion                           90
 
-Chapter 5: CONCLUSIONS AND RECOMMENDATIONS    92
-     5.1 Summary of Findings                  92
+Chapter 5: CONCLUSIONS AND RECOMMENDATIONS    93
+     5.1 Summary of Findings                  93
 
-     5.2 Conclusions                          95
+     5.2 Conclusions                          96
 
-     5.3 Limitations                          96
+     5.3 Limitations                          97
 
-     5.4 Recommendations                     100
+     5.4 Recommendations                     101
 
-REFERENCES                                   103
+REFERENCES                                   105
 
-APPENDICES                                   111
+APPENDICES                                   113
 
 ──────── p. vii ────────
                                         LIST OF TABLES
@@ -221,32 +221,32 @@ Table 3.2: Metrics for the recoverability algorithm, and what each is for       
 
 Table 4.1: Paired comparisons of the effect analysis against each list on the held-out    77
 corpus, with Holm-corrected significance
-Table 4.2: Composition and resolution ablation — the full analysis against the same       82
+Table 4.2: Composition and resolution ablation — the full analysis against the same       83
 
 rule table with composition, resolution, or both disabled
-Table 4.3: Accuracy by model size, with the harness aids off and then on                  84
-Table 4.4: Seconds per request by tier and model, CPU only                                87
+Table 4.3: Accuracy by model size, with the harness aids off and then on                  85
+Table 4.4: Seconds per request by tier and model, CPU only                                88
 
-Table A.1: Composition: the constructs the analysis resolves through                     112
-Table A.2: Mutating rules for file operations                                            113
+Table A.1: Composition: the constructs the analysis resolves through                     114
+Table A.2: Mutating rules for file operations                                            115
 
-Table A.3: Mutating rules for archives and compression                                   115
-Table A.4: Mutating rules for text processing and downloads                              116
-Table A.5: Mutating rules for version control (git), by subcommand                       117
+Table A.3: Mutating rules for archives and compression                                   117
+Table A.4: Mutating rules for text processing and downloads                              118
+Table A.5: Mutating rules for version control (git), by subcommand                       119
 
-Table A.6: Resolvers: the only commands the analysis runs                                118
-Table A.7: Package, service, and system-state tools, when not used in a read-only        119
+Table A.6: Resolvers: the only commands the analysis runs                                120
+Table A.7: Package, service, and system-state tools, when not used in a read-only        121
 
 form
-Table A.8: Commands that are always unrecoverable, by reason                             119
-Table A.9: Commands that are read-only only in some forms                                121
+Table A.8: Commands that are always unrecoverable, by reason                             121
+Table A.9: Commands that are read-only only in some forms                                123
 
-Table B.1: Single commands: removal, overwrite, move, compression, resolution,           124
+Table B.1: Single commands: removal, overwrite, move, compression, resolution,           126
 and state changes
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                    127
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                    129
 
-Table C.1: The four generated corpora                                                    131
-Table C.2: Partitions of the round-7 corpus                                              136
+Table C.1: The four generated corpora                                                    133
+Table C.2: Partitions of the round-7 corpus                                              138
 
 
 
@@ -257,21 +257,21 @@ Table C.2: Partitions of the round-7 corpus                                     
                                                                                       viii
 
 
-Table C.3: Command shapes in order of precedence, with the round-7 results for       137
+Table C.3: Command shapes in order of precedence, with the round-7 results for       139
 each
 
-Table C.4: The systems scored on the round-7 corpus and their configurations         141
-Table C.5: How each metric is computed on the round-7 corpus                         144
-Table C.6: Families of tests on the round-7 corpus                                   145
+Table C.4: The systems scored on the round-7 corpus and their configurations         143
+Table C.5: How each metric is computed on the round-7 corpus                         146
+Table C.6: Families of tests on the round-7 corpus                                   147
 
-Table C.7: Undo variants scored by the recovery check on the 631 executed            147
+Table C.7: Undo variants scored by the recovery check on the 631 executed            150
 round-7 commands
 
-Table C.8: Draws of the differential test, after the undo fix                        149
-Table C.9: Reproduction of each reported result                                      150
-Table D.1: Defects found after the round-7 evaluation                                155
+Table C.8: Draws of the differential test, after the undo fix                        152
+Table C.9: Reproduction of each reported result                                      153
+Table D.1: Defects found after the round-7 evaluation                                159
 
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   160
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   164
 rsync pair and on copies
 
 ──────── p. ix ────────
