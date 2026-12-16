@@ -22,7 +22,7 @@ var seedCommands = []string{
 	"apt install hello", "systemctl stop cron", "dpkg -r hello",
 	"cat $(find . -name '*.go' -exec rm {} +)", "rm $(rm b.txt; echo a.txt)",
 	"find . | xargs -I{} sh -c 'rm {}'", "ls $(touch x)", "echo $(cat a.txt > b.txt)",
-	"rsync -a --log-file=r.log src/ dest/", "find . -fprint out -exec rm {} +",
+	"rsync -a --log-file=r.log src/ dest/", "rsync -a --read-batch=b dest/", "find . -fprint out -exec rm {} +",
 	"git clean -fdq -e -n", "git clean -ffx --exclude=a -- b", "rsync -a -- src/ dest/", "rsync -a -M--log-file=zz src/ dest/", "rsync -a --remote-option=--log-file=zz src/ dest/",
 }
 
@@ -88,7 +88,7 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 		if dry < 0 {
 			return false, "rsync without --dry-run before any --"
 		}
-		if hasPrefixAny(argv, "--log-file", "--write-batch", "--only-write-batch", "--remove-source-files") {
+		if hasPrefixAny(argv, "--log-file", "--write-batch", "--only-write-batch", "--read-batch", "--remove-source-files") {
 			return false, "rsync option that writes even in a dry run"
 		}
 		if o := parseOpts(argv[1:], rsyncValueShort, rsyncValueLong...); o.has("M", "remote-option") {
