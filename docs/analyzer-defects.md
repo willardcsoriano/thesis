@@ -266,7 +266,6 @@ Found after the twenty-five above, by reviews of their fixes, by reviewing the p
 **What the prompt shows can mislead** (the protection is asking, so a prompt that misstates the command weakens it):
 
 - [#357](https://github.com/willardcsoriano/thesis/issues/357): a file name with a line break can forge lines in the approval prompt and in undo listings.
-- [#352](https://github.com/willardcsoriano/thesis/issues/352): `synapse demo` and the TUI input box still show bidirectional control characters raw, so text can display in a different order from what runs.
 
 **Signal handling outside undo:**
 
@@ -281,6 +280,7 @@ Found after the twenty-five above, by reviews of their fixes, by reviewing the p
 
 Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request. The overview's count of twenty-five covers the numbered rows only, which do not yet include these.
 
+- [#352](https://github.com/willardcsoriano/thesis/issues/352): `synapse demo` and the TUI input box showed bidirectional control characters raw (#359).
 - [#306](https://github.com/willardcsoriano/thesis/issues/306) and [#310](https://github.com/willardcsoriano/thesis/issues/310): a confirmed `git clean` line ran its other parts before anything was saved, and `git clean -q` and `-e` lost files that undo reported as restored (pull requests #317 and #324).
 
 - [#328](https://github.com/willardcsoriano/thesis/issues/328): `git checkout -f` and `git stash` from a subfolder (pull request #350).
