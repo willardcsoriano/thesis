@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -1232,7 +1233,8 @@ func stepLimitWording(history []loopStep) (plain, legacy string) {
 		return "I ran out of steps before finishing this task.", "error: " + limit + " — stopping.\n"
 	}
 	cmd := shorten(strings.Join(strings.Fields(displaySafe(last.command)), " "), stepLimitShown)
-	if line := firstNonBlankLine(r.Stdout); line != "" {
+	// git, among others, reports success on stderr.
+	if line := cmp.Or(firstNonBlankLine(r.Stdout), firstNonBlankLine(r.Stderr)); line != "" {
 		shown := shorten(displaySafe(line), stepLimitShown)
 		return "I reached the step limit before the task was marked finished. The last step, " + cmd + ", worked and showed: " + shown,
 			"note: " + limit + "; the last step (" + cmd + ") worked and showed: " + shown + "\n"
