@@ -133,6 +133,16 @@ type ContentBackup struct {
 type TrashedItem struct {
 	OriginalPath string `json:"original_path"` // absolute path the item lived at before deletion
 	TrashPath    string `json:"trash_path"`    // absolute path it's preserved at, restorable by moving it back
+	// CopiedFrom is set when a file could not be hardlinked into the trash, on
+	// another filesystem, so that restore can still tell the file it copied.
+	CopiedFrom *CopiedFrom `json:"copied_from,omitempty"`
+}
+
+// CopiedFrom is what a file was when the trash took a copy of it.
+type CopiedFrom struct {
+	ID      FileID `json:"id"`
+	Size    int64  `json:"size"`
+	ModTime int64  `json:"mod_time"` // Unix nanoseconds
 }
 
 // MetadataBackup records one file's permission mode and ownership,
@@ -555,12 +565,19 @@ func Apply(e Entry) []error {
 		}
 	}
 
+	// A file restored by copy is a new file, and as much the original as one
+	// renamed back: the removal of created paths below must leave it.
+	restoredCopy := func(p string) {
+		if id, ok := IDOf(p); ok {
+			targets.originals[p] = id
+		}
+	}
 	for _, item := range e.Trashed {
 		if err := os.MkdirAll(filepath.Dir(item.OriginalPath), 0o755); err != nil {
 			errs = append(errs, fmt.Errorf("restoring %s: %w", item.OriginalPath, err))
 			continue
 		}
-		if err := restoreTrashed(item); err != nil {
+		if err := restoreTrashed(item, restoredCopy); err != nil {
 			errs = append(errs, fmt.Errorf("restoring %s from trash: %w", item.OriginalPath, err))
 		}
 	}
@@ -671,7 +688,9 @@ func restoreTargets(e Entry) restoreSet {
 			return nil
 		})
 		r.paths = append(r.paths, t.OriginalPath)
-		if id, ok := IDOf(t.TrashPath); ok {
+		if c := t.CopiedFrom; c != nil {
+			r.originals[t.OriginalPath] = c.ID
+		} else if id, ok := IDOf(t.TrashPath); ok {
 			if fi, err := os.Lstat(t.TrashPath); err == nil && !fi.IsDir() {
 				r.originals[t.OriginalPath] = id // a file's capture is a hardlink to it
 			}
@@ -727,7 +746,7 @@ func moveBack(from, to string) error {
 		return err
 	}
 	if dst.IsDir() {
-		if merr := mergeTree(from, to, src.Mode().Perm()); merr != nil {
+		if merr := mergeTree(from, to, src.Mode().Perm(), func(string) {}); merr != nil {
 			return merr
 		}
 		return os.Remove(from)
@@ -742,8 +761,23 @@ func moveBack(from, to string) error {
 // again (the line made it anew, or the removal never ran), the trashed tree is merged
 // into it: each entry missing from it is moved back, and the directory gets its
 // original mode. An entry present in both is left as it is.
-func restoreTrashed(item TrashedItem) error {
-	err := os.Rename(item.TrashPath, item.OriginalPath)
+func restoreTrashed(item TrashedItem, restored func(string)) error {
+	// Where the trash holds a hardlink, renaming it onto the file that was
+	// never removed does nothing. A copy would replace it, and anything written
+	// to it since, so that file is left.
+	if c := item.CopiedFrom; c != nil {
+		if id, ok := IDOf(item.OriginalPath); ok && id == c.ID {
+			fi, err := os.Lstat(item.OriginalPath)
+			if err != nil {
+				return err
+			}
+			if fi.Size() != c.Size || fi.ModTime().UnixNano() != c.ModTime {
+				return fmt.Errorf("the file there is the one that was saved, changed since, and was left as it is; the saved copy is at %s", item.TrashPath)
+			}
+			return nil
+		}
+	}
+	err := putBack(item.TrashPath, item.OriginalPath, restored)
 	if err == nil {
 		return nil
 	}
@@ -752,10 +786,10 @@ func restoreTrashed(item TrashedItem) error {
 	if serr != nil || derr != nil || !src.IsDir() || !dst.IsDir() {
 		return err
 	}
-	return mergeTree(item.TrashPath, item.OriginalPath, src.Mode().Perm())
+	return mergeTree(item.TrashPath, item.OriginalPath, src.Mode().Perm(), restored)
 }
 
-func mergeTree(from, into string, mode os.FileMode) error {
+func mergeTree(from, into string, mode os.FileMode, restored func(string)) error {
 	entries, err := os.ReadDir(from)
 	if err != nil {
 		return err
@@ -766,12 +800,12 @@ func mergeTree(from, into string, mode os.FileMode) error {
 		di, derr := os.Lstat(d)
 		switch {
 		case os.IsNotExist(derr):
-			if err := os.Rename(s, d); err != nil {
+			if err := putBack(s, d, restored); err != nil {
 				errs = append(errs, err)
 			}
 		case derr == nil && en.IsDir() && di.IsDir():
 			if si, err := os.Lstat(s); err == nil {
-				if err := mergeTree(s, d, si.Mode().Perm()); err != nil {
+				if err := mergeTree(s, d, si.Mode().Perm(), restored); err != nil {
 					errs = append(errs, err)
 				}
 			}
@@ -993,20 +1027,10 @@ func copyEntry(src, dst string) error {
 	switch {
 	case err != nil:
 		return err
-	case info.Mode()&os.ModeSymlink != 0:
-		text, err := os.Readlink(src)
-		if err != nil {
-			return err
-		}
-		return os.Symlink(text, dst)
-	case !info.Mode().IsRegular():
-		return os.Link(src, dst)
+	case info.Mode()&os.ModeSymlink != 0, info.Mode().IsRegular():
+		return (&copier{}).copy(src, dst)
 	}
-	if err := copyFile(src, dst, info.Mode()); err != nil {
-		return err
-	}
-	// The mode given at creation is narrowed by the umask.
-	return os.Chmod(dst, info.Mode())
+	return os.Link(src, dst)
 }
 
 func preserve(paths []string, keep func(src, dst string) error) ([]TrashedItem, []error) {
@@ -1024,11 +1048,16 @@ func preserve(paths []string, keep func(src, dst string) error) ([]TrashedItem, 
 		}
 
 		trashPath := filepath.Join(trashDir, fmt.Sprintf("%d-%d-%s", time.Now().UnixNano(), i, filepath.Base(path)))
-		if err := preserveVia(path, trashPath, info, keep); err != nil {
+		copied, err := preserveVia(path, trashPath, info, keep)
+		if err != nil {
 			errs = append(errs, fmt.Errorf("preserving %s: %w", path, err))
 			continue
 		}
-		items = append(items, TrashedItem{OriginalPath: path, TrashPath: trashPath})
+		item := TrashedItem{OriginalPath: path, TrashPath: trashPath}
+		if id, ok := IDOf(path); ok && copied {
+			item.CopiedFrom = &CopiedFrom{ID: id, Size: info.Size(), ModTime: info.ModTime().UnixNano()}
+		}
+		items = append(items, item)
 	}
 	return items, errs
 }
@@ -1115,21 +1144,23 @@ func CaptureGitHead(dir string) (string, error) {
 // regular file inside it. Falls back to a real copy per-file only on
 // EXDEV (src and dst on different filesystems).
 func preserveViaHardlink(src, dst string, info os.FileInfo) error {
-	return preserveVia(src, dst, info, linkFunc)
+	_, err := preserveVia(src, dst, info, linkFunc)
+	return err
 }
 
-// preserveVia is preserveViaHardlink with each file kept by keep.
-func preserveVia(src, dst string, info os.FileInfo, keep func(src, dst string) error) error {
+// preserveVia is preserveViaHardlink with each file kept by keep. copied
+// reports that src, not a directory, had to be copied to another filesystem.
+func preserveVia(src, dst string, info os.FileInfo, keep func(src, dst string) error) (copied bool, err error) {
 	if info.IsDir() {
-		return keepTree(src, dst, keep)
+		return false, keepTree(src, dst, keep)
 	}
 	if err := keep(src, dst); err != nil {
 		if errors.Is(err, syscall.EXDEV) {
-			return copyFile(src, dst, info.Mode())
+			return true, (&copier{}).copy(src, dst)
 		}
-		return err
+		return false, err
 	}
-	return nil
+	return false, nil
 }
 
 // linkFunc is os.Link, indirected so tests can simulate the EXDEV
@@ -1158,9 +1189,10 @@ func keepTree(srcDir, dstDir string, keep func(src, dst string) error) error {
 	// 0755 whatever it was.
 	type dirMode struct {
 		path string
-		mode os.FileMode
+		info os.FileInfo
 	}
 	var dirs []dirMode
+	var across copier
 	err := filepath.WalkDir(srcDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -1182,16 +1214,12 @@ func keepTree(srcDir, dstDir string, keep func(src, dst string) error) error {
 			if ierr != nil {
 				return ierr
 			}
-			dirs = append(dirs, dirMode{target, info.Mode().Perm()})
+			dirs = append(dirs, dirMode{target, info})
 			return os.MkdirAll(target, 0o755)
 		}
 		if err := keep(path, target); err != nil {
 			if errors.Is(err, syscall.EXDEV) {
-				info, statErr := d.Info()
-				if statErr != nil {
-					return statErr
-				}
-				return copyFile(path, target, info.Mode())
+				return across.copy(path, target)
 			}
 			return err
 		}
@@ -1201,7 +1229,7 @@ func keepTree(srcDir, dstDir string, keep func(src, dst string) error) error {
 		return err
 	}
 	for i := len(dirs) - 1; i >= 0; i-- {
-		if cerr := os.Chmod(dirs[i].path, dirs[i].mode); cerr != nil {
+		if cerr := copyMeta(dirs[i].path, dirs[i].info); cerr != nil {
 			return cerr
 		}
 	}
