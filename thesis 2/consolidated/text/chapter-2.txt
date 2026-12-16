@@ -258,7 +258,7 @@ command runs whether its effects can be undone, ask when they cannot, and measur
 that decision against what commands actually do.
 
 ──────── p. 22 ────────
-                                                                                          22
+                                                                                         22
 
 
 Guards
@@ -266,24 +266,25 @@ Guards
 decides whether the command may run at all. Where Westenfelder and colleagues study
 translation accuracy (§2.4), Gyawali and colleagues study safety. Their NaSh system
 [12], published under the operating-systems classification, proposes guardrails for an
-LLM-powered natural-language shell for Linux: the model proposes a candidate
-command, a guardrail layer between it and the user evaluates the command against
-safety, reversibility, and confirmation criteria, and the user receives a structured preview
-before execution. Their design runs model-generated code in a sandbox that stashes the
+LLM-powered natural-language shell for Linux: the model generates a code artifact from
+the user’s request, which runs in a sandbox that blocks effects outside the filesystem
+unless the user permits them. The sandbox stashes the old version of every file a
+command changes (an inverse overlay), so that an operation can be undone afterwards,
 
-old version of every file a command changes (an inverse overlay), so that an operation
-can be undone afterwards, and summarizes a command’s effects from those stashed
-layers. They present it as a sketch, without an implementation or an evaluation, and name
-detecting conflicts between undone operations and controlling calls to external services
-among the open problems. Both the recovery and the summary come from running the
-command. The study’s analysis instead determines, before the command runs and from
-its structure, what it would destroy, and needs no sandbox or layered filesystem. Patil and
-colleagues’ GoEx runtime [34] also offers undo for an agent’s actions, by reversal calls
-that a developer supplies or the model writes, by database transactions, or by Git
-versioning of the directory in which the agent is confined; none of these is derived from
-what the command itself will change.
+and summarizes a command’s effects from those stashed layers. They also propose
+symbolic execution to generate tests for the code. They present the design as a sketch,
+without an implementation or an evaluation, and name detecting conflicts between
+undone operations and controlling calls to external services among the open problems.
+Both the recovery and the summary come from running the command. The study’s
+analysis instead determines, before the command runs and from its structure, what it
+would destroy, and does not run the command itself to learn this, so it needs no layered
+filesystem; its sandbox confines only the read-only resolvers. Patil and colleagues’ GoEx
+runtime [34] also offers undo for an agent’s actions, by reversal calls that a developer
+supplies or the model writes, by database transactions, or by Git versioning of the
+directory in which the agent is confined; none of these is derived from what the
 
-         Shipped tools follow the same design. Coding agents guard the commands they
+command itself will change.
+         Shipped guards decide by permission. Coding agents guard the commands they
 execute with lists of command patterns: the dangerous-command check of OpenAI’s
 Codex CLI [31] and cc-safety-net [19], a pre-execution guard used with several agentic
 coding tools, are representative open-source examples, and both are scored as baselines
@@ -383,8 +384,8 @@ application of static effect reasoning to shell scripts, therefore stops short o
 
 question: verifying that re-execution is safe does not determine whether the first
 execution can be undone.
-         The closest is SaSh [21], which analyzes a shell program before it runs, by
-symbolic execution over a model of the filesystem and specifications of external
+         The closest static analysis is SaSh [21], which analyzes a shell program before it
+runs, by symbolic execution over a model of the filesystem and specifications of external
 commands, and reports the errors it would commit, among them irreversible deletions
 and data loss; its authors report 104 new bugs in 50 open-source projects. SaSh is a bug
 finder for the author of a script. It analyzes optimistically, passing over commands for
@@ -639,60 +640,61 @@ and runs a locally hosted small language model.            The mechanism is shar
 population and the model’s location are not.
 
 ──────── p. 32 ────────
-                                                                                          32
+                                                                                         32
 
 
          These patterns converge on a fourfold research gap. First, the shipped systems
 surveyed guard a generated command by permission, matching it against an enumerated
 list of dangerous patterns, while recovery restores wholesale, needs a system built for it,
-or, in try [20], runs the command for the user to judge; none decides before a command
-runs whether what it would destroy can be recovered, asking when it cannot, with that
+in try [20] runs the command for the user to judge, or, in snapshot hooks [2, 6, 36], saves
+named targets without reliably asking when it cannot tell what a command will do; none
 
-decision measured against observed effects (§2.5). This is the gap the study’s algorithmic
-contribution addresses.     Second, no system in the surveyed corpus provides a
-conversational interface as a general route to operating a personal computer: addressed to
-the person using the machine, spanning the operating system rather than one application,
-and evaluated as an interface rather than as an autonomous agent. Existing systems are
-automation utilities that act on the user’s behalf, measured by how often they complete a
-task unattended, not by whether a person directs them more effectively than the interfaces
-they already have. Third, the work that exists on an open platform targets servers,
-agents, and benchmarks rather than an end user’s desktop session. Linux is chosen
-because its desktop session, toolchain, and command line are open to inspection and
+decides before a command runs whether what it would destroy can be recovered, asking
+when it cannot, with that decision measured against observed effects (§2.5). This is the
+gap the study’s algorithmic contribution addresses. Second, no system in the surveyed
+corpus provides a conversational interface as a general route to operating a personal
+computer: addressed to the person using the machine, spanning the operating system
+rather than one application, and evaluated as an interface rather than as an autonomous
+agent. Existing systems are automation utilities that act on the user’s behalf, measured by
+how often they complete a task unattended, not by whether a person directs them more
+effectively than the interfaces they already have. Third, the work that exists on an open
+platform targets servers, agents, and benchmarks rather than an end user’s desktop
 
-modification, making it the condition of the experiment rather than its subject; the missing
-end-user desktop work there is what the platform addresses.             Fourth, controlled
-comparison of a language-model-mediated interface with the conventional graphical
-workflow, with people, exists only within a single application, on a single platform, with
-a cloud-hosted frontier model [25]; no such comparison was found in the surveyed
-corpus for operating-system-level tasks under a locally-hosted model and an explicit
-safety gate.
+session. Linux is chosen because its desktop session, toolchain, and command line are
+open to inspection and modification, making it the condition of the experiment rather
+than its subject; the missing end-user desktop work there is what the platform addresses.
+Fourth, controlled comparison of a language-model-mediated interface with the
+conventional graphical workflow, with people, exists only within a single application, on
+a single platform, with a cloud-hosted frontier model [25]; no such comparison was
+found in the surveyed corpus for operating-system-level tasks under a locally-hosted
+model and an explicit safety gate.
          The analysis addressing the first gap is deployed in SynapseOS, a shell-level
 layer on an existing distribution; evaluating it as an interface, and comparing it with
 conventional use, are future work. It is a conversational interface layer for the Linux
-desktop that translates natural-language intent into shell commands under a confirmation
 
-gate driven by the analysis. The closest prior work, NaSh [12], proposes guardrails for
+desktop that translates natural-language intent into shell commands under a confirmation
+gate driven by the analysis. The closest prior design, NaSh [12], proposes guardrails for
 an LLM-powered natural-language shell (generated code that remains analyzable,
-selective undo, and summaries of what a command would affect) as a design, without
 
 ──────── p. 33 ────────
                                                                                           33
 
 
+selective undo, and summaries of what a command would affect) as a design, without
 implementation or evaluation, taking its undo and its summaries from running the
 command in a sandbox. The present study takes a different route to part of that position:
 an analysis that derives what a command would affect from its structure, through
 composition and the read-only resolution of run-time targets, and a plan that captures the
-least that undoing it requires, evaluated against ground truth observed wherever a
 
+least that undoing it requires, evaluated against ground truth observed wherever a
 command acts on files.
 
 
 
 2.10 Review of the Methodological Literature
           The methodological literature bears here on the evaluation of the algorithm,
-which follows established practice for judging program analyses. A sound analysis is
 
+which follows established practice for judging program analyses. A sound analysis is
 judged first by what it misses, its false negatives, and only then by what its false alarms
 cost, since soundness is the property it claims [8]; silent loss is therefore the primary
 measure and needless confirmation the cost. Ground truth for every command that acts
@@ -703,8 +705,8 @@ by which executable semantics of the shell are validated against what shells act
 [48]. Part of the corpus comes from a public dataset, NL2Bash [23], so the evaluation
 does not rest only on commands written by the analysis’s own authors. Ablation,
 rerunning the analysis with each component switched off, tests the claim that particular
-components produce the result.           Comparisons scoring every system on the same
 
+components produce the result.           Comparisons scoring every system on the same
 commands use the standard paired-proportion tests: McNemar’s exact test on the
 commands two systems handle differently, Wilson intervals for each proportion,
 Newcombe intervals for each difference, and Holm’s correction across each family of

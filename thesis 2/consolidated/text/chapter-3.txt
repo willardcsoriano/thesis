@@ -228,7 +228,7 @@ in a sandbox, on which the analysis is evaluated against its baselines and its a
 (Objectives 4 and 5).
 
 ──────── p. 41 ────────
-                                                                                        41
+                                                                                           41
 
 
 1.1 What to gather
@@ -263,15 +263,17 @@ the fourth is reported apart. The first, NL2Bash [23], supplies human-written co
 and serves as the generalization set; candidates are drawn from it at random with a
 recorded seed, excluding the hand-labeled commands of the earliest rounds (rounds 1 to
 3 only). A corpus is held out here in time: drawn, hashed, and run once after the analysis
-is frozen, not disjoint by text from earlier rounds. Because every round draws from the
-same pools, a held-out corpus can repeat, by text, commands that earlier development
-rounds contained; the reported corpus does (Chapter 4, Section 4.1), and its results are
-therefore also reported on the commands that appear in no development round.
+is frozen (the fourth, model-written partition is the exception: it was generated in round 6,
+before the freeze, and re-scoring it with the final analyzer changed no decision; Chapter
+4, Section 4.1), not disjoint by text from earlier rounds. Because every round draws from
+the same pools, a held-out corpus can repeat, by text, commands that earlier development
 
 ──────── p. 42 ────────
                                                                                           42
 
 
+rounds contained; the reported corpus does (Chapter 4, Section 4.1), and its results are
+therefore also reported on the commands that appear in no development round.
 Appendix C gives the full protocol. The second is a set of parameterized command
 templates covering the shell composition operators — sequencing, conditional execution,
 pipelines, redirects, command substitution, loops, find -exec, xargs, sh -c and
@@ -297,19 +299,16 @@ the order hidden, run-time, chain, redirect, single. Because shape follows synta
 program the rule table does not model is classed by how it is written, not by why the
 analysis asks about it; this is why the 34 losses the analysis asked about are counted
 differently by cause and by shape in Chapter 4, Section 4.1. Results are reported per
+
 shape as well as in aggregate, because the claims under test concern the composed, run-
 time, and hidden shapes, and a corpus dominated by plain named commands would
-
 measure the strength of a list, not the contribution of the analysis.
-
-
-
-b) Ground Truth by Sandboxed Execution
 
 ──────── p. 43 ────────
                                                                                            43
 
 
+b) Ground Truth by Sandboxed Execution
          Ground truth is observed, not judged. Each executable command is given a
 fixture — the files and directories that exist when it runs — and is run once in a
 bubblewrap sandbox where only the fixture is writable, the rest of the filesystem is read-
@@ -325,8 +324,8 @@ timeout, an attempt to write outside the fixture) are excluded and counted, neve
 by guess.
          Commands whose effect the filesystem cannot show — on another machine, the
 mount table, another process, a device, an account, or the firewall — cannot be labeled
-this way and are never executed; they form the external partition and are labeled
 
+this way and are never executed; they form the external partition and are labeled
 unrecoverable by construction. The rule that assigns this partition is deliberately narrow,
 naming only tools that change such state, so that a read-only network query is not
 counted as a loss the system failed to catch. It assigns the partition and is not a source of
@@ -899,9 +898,9 @@ validation procedures are applied:
 
          testing and fuzzing were also applied (Appendix C). This is assurance added
          after the evaluation, not part of its reported results
-         Undo success rate: evaluated by executing a representative set of reversible
-         operations and verifying that the undo log correctly restores the prior system
-         state in each case
+         Undo success rate: evaluated by executing, in the recovery check, every
+         corpus command the analysis does not refuse, and verifying that the undo log
+         correctly restores the prior system state in each case
          The confirmation-policy and undo checks have also been carried out once on
 the prototype, as a manual verification of ten test cases recorded as terminal logs and
 provided as supplementary material. In seven of them, a request is sent to the deployed
@@ -990,13 +989,15 @@ last one (552 ms for the first), because deciding what to hardlink means visitin
                                                                                               61
 
 
-entry in the tree regardless of what changed. The capture plan for a comparable single-
-file command took 0–9 ms, since its cost is set by what the command touches rather than
-by the size of the directory around it (Appendix C, Table C.9, gives how the benchmark
-is reproduced). A copy-on-write filesystem such as btrfs or XFS would close most of this
-gap, since it would not need to visit every file either; on ext4, the filesystem the
-benchmark ran on, the gap remains.
+entry in the tree regardless of what changed. In the recovery check, on its small fixtures,
+plan and capture for the 178 commands that captured a single entry took a median under
+1 ms and at most 54 ms. A capture touches only the paths the command names, so by
+construction its cost does not grow with the surrounding directory; this was not timed on
+the large tree (Appendix C, Table C.9, gives how the benchmark is reproduced). A
+copy-on-write filesystem such as btrfs or XFS would close most of this gap, since it
 
+would not need to visit every file either; on ext4, the filesystem the benchmark ran on,
+the gap remains.
          Because the first baseline was written by the same team, it was checked against
 command-safety checks that others ship. Two open-source checks were scored on the
 same held-out corpus and labels, and their results are reported in Chapter 4, Section 4.1
@@ -1019,11 +1020,12 @@ snapshot recovery is represented by the pre-emptive-copy upper bound.
 
 
 b) Metrics
-Table 3.2. Metrics for the recoverability algorithm, and what each is for.
 
 ──────── p. 62 ────────
                                                                                             62
 
+
+Table 3.2. Metrics for the recoverability algorithm, and what each is for.
 
   Metric              What it measures
 
@@ -1172,10 +1174,10 @@ under observation, and the inverse plans for such changes are checked by the pro
 unit tests rather than by execution. Last, a command that exits non-zero is excluded from
 the corpus (Section 1.2(b)), so a command that destroys part of a tree and then fails is
 under-represented, and with it the paths on which a later part of a line runs after an earlier
-part failed, where the seventh analyzer defect lay; the analysis’s handling of those paths
-rests on its unit tests. Because the reported corpus also repeats commands from those
-development rounds, its results are also reported on the 361 commands that appear in
-none of them (Chapter 4, Section 4.1).
+part failed, where the seventh analyzer defect lay (Chapter 4, Section 4.1); the analysis’s
+handling of those paths rests on its unit tests. Because the reported corpus also repeats
+commands from those development rounds, its results are also reported on the 361
+commands that appear in none of them (Chapter 4, Section 4.1).
 
 ──────── p. 66 ────────
                                                                                                       66
