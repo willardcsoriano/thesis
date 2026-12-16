@@ -227,7 +227,7 @@ commands to their 1 to 15, the cost of letting no destructive command through wh
 they let 73% to 97% through.
 
 ──────── p. 79 ────────
-                                                                                             79
+                                                                                           79
 
 
          doover [7] takes the other approach: it never asks and saves state before the
@@ -250,59 +250,63 @@ analysis asks about 32 to 45.
 
          After the held-out run, rule-by-rule unit tests and two rounds of mutation testing
 found five defects in the analyzer, and the review of the methodology chapter found a
-sixth and a seventh (Appendix D lists every defect found after the run). The sixth was a
-find or a directory removal after an earlier change to the same tree on one line; the
-seventh, a line read as if every part succeeded, so that a part that runs only after an earlier
-one failed, as on the right of ||, was analyzed as if it had not. No command in the corpus
-met the conditions that trigger them; all have been fixed, and re-running the corpus with
-the fixed analyzer changed none of its decisions under any configuration compared.
-Because those defects lay where parts of one line interact, a shape the corpus barely
-samples, a differential test was then built for that shape: compound lines join the fixture’s
-commands with operators, conditionals, and loops, some on a read-only directory so that
-parts fail, and every line the analysis lets run is executed in the sandbox, undone, and
-compared. It found an eighth defect, in undo rather than in the analysis: when part of a
+sixth and a seventh (Appendix D lists the twenty-five of them that were fixed first; those
+found later are in the project’s defect log, docs/analyzer-defects.md, and
+
+Chapter 5, Section 5.3, counts the open ones). The sixth was a find or a directory
+removal after an earlier change to the same tree on one line; the seventh, a line read as if
+every part succeeded, so that a part that runs only after an earlier one failed, as on the
+right of ||, was analyzed as if it had not. No command in the corpus met the conditions
+that trigger them; all have been fixed, and re-running the corpus with the fixed analyzer
+changed none of its decisions under any configuration compared. Because those defects
+lay where parts of one line interact, a shape the corpus barely samples, a differential test
+was then built for that shape: compound lines join the fixture’s commands with operators,
+conditionals, and loops, some on a read-only directory so that parts fail, and every line
 
 ──────── p. 80 ────────
                                                                                              80
 
 
-line failed or did not run, undo could replay an effect that had not happened, and itself
-lose a file. With undo fixed to restore by each file’s identity, every compound line the
-analysis let run, 23,054 across six draws, was restored exactly, a development figure
-since fixes were made on those draws (the last draw, unseen until then, restored 6,150 of
-6,151 before its one failure was fixed), and the corpus results reported above are
-unchanged. Later work found six more defects, bringing the total to fourteen, thirteen in
-the analysis and one in undo; work after that, described below, brought it to twenty-five,
+the analysis lets run is executed in the sandbox, undone, and compared. It found an
+eighth defect, in undo rather than in the analysis: when part of a line failed or did not run,
+undo could replay an effect that had not happened, and itself lose a file. With undo fixed
+to restore by each file’s identity, every compound line the analysis let run, 23,054 across
+six draws, was restored exactly, a development figure since fixes were made on those
+draws (the last draw, unseen until then, restored 6,150 of 6,151 before its one failure was
+fixed), and the corpus results reported above are unchanged. Later work found six more
 
-twenty-four in the analysis and one in undo. Four were found while extending the
-analysis to further command forms: three gaps in the rules for single commands and one
-more between the stages of a pipeline. Fuzzing the command-line interface found a
-crash on a malformed xargs line, and a fresh draw of the differential test found a redirect
-onto a folder read as a write. None of these fourteen changed a decision on the corpus.
-The eleven that followed (defects 15 to 25 of Appendix D) came from the one round-7
-failure, the pair of rsync calls, and from reviews of its fix. Defect 15 is that failure: a
-copy that reads a tree an earlier part of the same line has changed was predicted from the
-disk as it was before the line. Reviews of its fix found that a glob, a change of times, and
-a list or filter file the line wrote are read the same way (defects 16 to 18), that a reference
-tree makes rsync remove a file its listing does not show (20), and that the resolver for
-rsync misread options and configuration it was given (21 to 25); each such line now asks
-or, for the two option-reading faults (21 and 22), is read correctly and runs with its
-capture. A separate defect, 19, was found by a generator of single copies written to test
-the repair: a copy of a directory’s contents, cp -r SRC/. DST, was listed as a copy of SRC
-into DST/SRC, so its files landed unlisted and an existing file was overwritten without a
-capture; rsync into an existing directory whose mode differed did not record the mode
-change, and the directory rsync created was left behind. Undo now restores them: 71 of
-71 distinct single copies were restored exactly, against 6 of 71 before, a figure on the
-generator’s first development seed, where the defect was found, and so not held-out. Of
-all the fixes only defect 15’s changes a decision. Today’s analyzer differs from the frozen
+defects, bringing the total to fourteen, thirteen in the analysis and one in undo; work after
+that, described below, brought it to twenty-five, twenty-four in the analysis and one in
+undo. Four were found while extending the analysis to further command forms: three
+gaps in the rules for single commands and one more between the stages of a pipeline.
+Fuzzing the command-line interface found a crash on a malformed xargs line, and a fresh
+draw of the differential test found a redirect onto a folder read as a write. None of these
+fourteen changed a decision on the corpus. The eleven that followed (defects 15 to 25 of
+Appendix D) came from the one round-7 failure, the pair of rsync calls, and from
+reviews of its fix. Defect 15 is that failure: a copy that reads a tree an earlier part of the
+same line has changed was predicted from the disk as it was before the line. Reviews of
+its fix found that a glob, a change of times, and a list or filter file the line wrote are read
+the same way (defects 16 to 18), that a reference tree makes rsync remove a file its listing
+does not show (20), and that the resolver for rsync misread options and configuration it
+was given (21 to 25); each such line now asks or, for the two option-reading faults (21
+and 22), is read correctly and runs with its capture. A separate defect, 19, was found by a
+generator of single copies written to test the repair: a copy of a directory’s contents, cp -r
+SRC/. DST, was listed as a copy of SRC into DST/SRC, so its files landed unlisted and an
+existing file was overwritten without a capture; rsync into an existing directory whose
+mode differed did not record the mode change, and the directory rsync created was left
+behind. Undo now restores them: 71 of 71 distinct single copies were restored exactly,
+against 6 of 71 before, a figure on the generator’s first development seed, where the
+
+defect was found, and so not held-out. Of all the fixes only defect 15’s changes a
 
 ──────── p. 81 ────────
                                                                                             81
 
 
-one on 6 of the 5,439 decisions, all toward asking or capturing: 3 through extensions
-made after the run, and 3 through defect 15’s fix, which makes N024 ask under three
-systems; the reported figures are the frozen analyzer’s.
+decision. Today’s analyzer differs from the frozen one on 6 of the 5,439 decisions, all
+toward asking or capturing: 3 through extensions made after the run, and 3 through
+defect 15’s fix, which makes N024 ask under three systems; the reported figures are the
+frozen analyzer’s.
          Four limits apply to these results. First, the 34 losses the analysis asked about
 without capturing are mostly ones it cannot see into or will not restore (an interpreter or
 an unknown program, a variable with no value in the fixture, input it cannot see, and
@@ -329,12 +333,12 @@ item favors an ablated configuration over the full one: there are 176 such items
 composition, 143 without resolution, and 187 without both. Silent loss, by contrast, is
 unchanged at 0.0% in every configuration. The fail-closed default that the analysis falls
 back to for anything it cannot resolve depends on neither part: a command it can no
-longer see through, or whose targets it can no longer learn, is treated exactly as an
 
 ──────── p. 82 ────────
                                                                                          82
 
 
+longer see through, or whose targets it can no longer learn, is treated exactly as an
 unknown command already is, which asks rather than runs silently. Composition and
 resolution are therefore not what keep the analysis safe; the table and the fail-closed
 default already do that, which is why Table 4.1 found the analysis indistinguishable from
@@ -342,8 +346,8 @@ the fail-closed list on silent loss. What they do is make the analysis useful: t
 difference between asking about two thirds of the harmless commands while leaving
 most losses uncovered and actually recovering what was lost, and that is the part a table,
 however complete, cannot supply on its own.
-         The two depend on each other. Neither alone comes near the two together:
 
+         The two depend on each other. Neither alone comes near the two together:
 composition without resolution reaches 45.5% and resolution without composition
 35.4%, against 32.0% for the table, while the two together reach 89.5%. Of the 143
 items lost when resolution is disabled, 126 involve find (58 with -exec, 47 feeding xargs,
