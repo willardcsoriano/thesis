@@ -35,6 +35,14 @@ var overwriteLines = []struct {
 	{"python3 -c 'open(\"important\",\"w\")'; rm important", true},
 	{"echo new > important; echo done", true},
 	{"ln important other; echo new > other; rm important", true},
+	// A cd after a removal of something else still gets where it says.
+	{"rm u; cd sub; rm a", true},
+	{"rm u; cd sub; echo new > a; rm a", true},
+	// A cd that may fail: what follows could run in either folder.
+	{"rm -r sub; cd sub; rm important", false},
+	{"rm -r sub; cd sub; echo new > important", false},
+	{"cd nowhere; rm important", false},
+	{"cd link; rm a", false},
 	{"mv a important; rm important", false},
 	{"f=important; echo new > $f; rm important", false},
 	{"for f in important; do echo new > $f; done; rm u", false},
@@ -46,7 +54,7 @@ func fileContents(t *testing.T, root string) map[string]string {
 	t.Helper()
 	got := map[string]string{}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || d.Type()&fs.ModeSymlink != 0 {
 			return err
 		}
 		b, err := os.ReadFile(p)
@@ -67,6 +75,9 @@ func TestOverwriteThenRemoveIsUndoneOrSaidNotToBe(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "work")
 			for name, content := range map[string]string{"important": "keep me\n", "a": "from a\n", "u": "u\n", "sub/a": "sub a\n"} {
 				put(t, filepath.Join(dir, name), content)
+			}
+			if err := os.Symlink("sub", filepath.Join(dir, "link")); err != nil {
+				t.Fatal(err)
 			}
 			t.Chdir(dir)
 			before := fileContents(t, dir)
