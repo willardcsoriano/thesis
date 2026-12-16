@@ -978,6 +978,9 @@ verify-commit verify-tag fsck annotate range-diff cherry --version`)
 
 func gitReadOnly(args []string) bool {
 	_, sub, rest := gitSplit(args)
+	if gitWrites(sub, rest) != "" {
+		return false
+	}
 	if sub == "" || gitReadSubs[sub] {
 		return true
 	}
@@ -1035,6 +1038,10 @@ func ruleGit(st *state, c *call) {
 	}
 	root := repoRoot(wd)
 	o := parseOpts(rest, "")
+	if why := gitWrites(sub, rest); why != "" {
+		st.opaque(c, why)
+		return
+	}
 	switch sub {
 	case "reset":
 		if !o.has("hard") {
