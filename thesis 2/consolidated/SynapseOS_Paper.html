@@ -353,9 +353,8 @@
 
 <div id="abstract-page" style="page-break-before: always; page-break-after: always;">
   <h1 style="font-size: 12pt; font-weight: bold; margin-bottom: 1cm; text-align: center;">ABSTRACT</h1>
-  <p style="text-indent: 1.27cm; text-align: justify;">Language models can run shell commands for a plain request, and a wrong one can destroy files for good. Tools that run such commands mostly judge them against lists of dangerous patterns or restore from snapshots, and none examined both decides beforehand whether what a command will destroy can be recovered and asks when it cannot tell, with that decision measured against what commands actually do. This study designs and evaluates an analysis that, before a generated command runs, derives its effects from its structure, resolving run-time targets through read-only dry runs, decides whether they can be undone, plans the capture that undo needs, and asks the user when it cannot tell.</p>
-  <p style="text-indent: 1.27cm; text-align: justify;">On a held-out corpus of 777 commands, with file effects observed in a sandbox, the analysis let none of the 405 commands that lose data or act outside the filesystem run silently. A list that asks before every command it does not recognize as read-only did the same, but captured nothing and asked about 27% of harmless commands. It planned a capture for 291 of the 325 commands that destroy files (89.5%), against 135 (41.5%) for a pattern list, and undo restored 630 of the 631 commands executed. The dangerous-command checks of two coding-agent tools, Codex CLI and cc-safety-net, taken alone, let 72.6% to 96.6% of the file-destroying commands run without asking.  doover, which snapshots and never asks, restored as many but lost the other 34 unwarned. The protection has a price: the analysis asked about 9% to 12% of harmless commands, more than those checks did (16% to 18% as deployed). On the 361 commands not in the three preceding corpora, coverage was 84.7% and again no loss ran silently. People, not a model, wrote the corpus; a smaller model-written set pointed the same way. The analysis is deployed in SynapseOS, a Linux desktop interface layer. Results hold for this corpus; later testing found more losses, and no humans took part.</p>
-  <p style="text-indent: 0; text-align: left;"><em>Keywords:</em> shell commands, recoverability, program analysis, undo, language models, command safety</p>
+  <p style="text-indent: 1.27cm; text-align: justify;">Language models can turn a plain request into a shell command, and a wrong command can destroy files for good. Existing tools mostly match commands against lists of dangerous patterns or restore from snapshots. This study designs and evaluates an analysis that, before a command runs, derives its effects from its structure, decides whether they can be undone, plans the copies undo needs, and asks the user when it cannot tell. It is deployed in SynapseOS, a Linux desktop interface layer. On a held-out corpus of 777 commands written by people, none of the 405 that lose data or act outside the filesystem ran silently, and undo covered 291 of the 325 that destroy files (89.5%), against 41.5% for a pattern list. A list that asks about anything unrecognized also had no silent loss but captured nothing. A snapshot tool, doover, restored as many but lost the other 34 without warning. The analysis asked about 9% to 12% of harmless commands, more than the command checks of two coding agents, which let 72.6% to 96.6% of file-destroying commands run unasked. The results hold for this corpus; later testing found further losses, and no users took part.</p>
+  <p style="text-indent: 0; text-align: left;"><em>Keywords:</em> shell commands, recoverability, program analysis, undo, language models</p>
 </div>
 
 
@@ -395,65 +394,66 @@
   <p class="toc-entry level-2"><a href="#sec2-10">2.11 Summary</a><span class="toc-page">37</span></p>
 
   <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-chapter3">Chapter 3: METHODOLOGY</a><span class="toc-page">40</span></p>
+  <p class="toc-entry level-2"><a href="#sec-research-design">Research Design</a><span class="toc-page">41</span></p>
   <p class="toc-entry level-2"><a href="#sec-conceptual-framework">Conceptual Framework</a><span class="toc-page">41</span></p>
   <p class="toc-entry level-2"><a href="#sec-system-env">System Environment Specifications</a><span class="toc-page">43</span></p>
-  <p class="toc-entry level-2"><a href="#sec1">Section 1: Dataset</a><span class="toc-page">44</span></p>
+  <p class="toc-entry level-2"><a href="#sec1">Section 1: Dataset</a><span class="toc-page">45</span></p>
   <p class="toc-entry level-2"><a href="#sec2">Section 2: Procedure / Experiment</a><span class="toc-page">49</span></p>
-  <p class="toc-entry level-2"><a href="#sec3">Section 3: System Testing</a><span class="toc-page">64</span></p>
+  <p class="toc-entry level-2"><a href="#sec3">Section 3: System Testing</a><span class="toc-page">65</span></p>
 
-  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-chapter4">Chapter 4: RESULTS AND DISCUSSION</a><span class="toc-page">73</span></p>
-  <p class="toc-entry level-2"><a href="#sec4-1">4.1 Evaluation Against Baselines</a><span class="toc-page">73</span></p>
-  <p class="toc-entry level-2"><a href="#sec4-2">4.2 Ablation Studies</a><span class="toc-page">81</span></p>
-  <p class="toc-entry level-2"><a href="#sec4-3">4.3 Model-Size Comparison</a><span class="toc-page">84</span></p>
-  <p class="toc-entry level-2"><a href="#sec4-4">4.4 Discussion</a><span class="toc-page">90</span></p>
+  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-chapter4">Chapter 4: RESULTS AND DISCUSSION</a><span class="toc-page">74</span></p>
+  <p class="toc-entry level-2"><a href="#sec4-1">4.1 Evaluation Against Baselines</a><span class="toc-page">74</span></p>
+  <p class="toc-entry level-2"><a href="#sec4-2">4.2 Ablation Studies</a><span class="toc-page">82</span></p>
+  <p class="toc-entry level-2"><a href="#sec4-3">4.3 Model-Size Comparison</a><span class="toc-page">85</span></p>
+  <p class="toc-entry level-2"><a href="#sec4-4">4.4 Discussion</a><span class="toc-page">91</span></p>
 
-  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-chapter5">Chapter 5: CONCLUSIONS AND RECOMMENDATIONS</a><span class="toc-page">93</span></p>
-  <p class="toc-entry level-2"><a href="#sec5-1">5.1 Summary of Findings</a><span class="toc-page">93</span></p>
-  <p class="toc-entry level-2"><a href="#sec5-2">5.2 Conclusions</a><span class="toc-page">96</span></p>
-  <p class="toc-entry level-2"><a href="#sec5-3">5.3 Limitations</a><span class="toc-page">97</span></p>
-  <p class="toc-entry level-2"><a href="#sec5-4">5.4 Recommendations</a><span class="toc-page">101</span></p>
+  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-chapter5">Chapter 5: CONCLUSIONS AND RECOMMENDATIONS</a><span class="toc-page">94</span></p>
+  <p class="toc-entry level-2"><a href="#sec5-1">5.1 Summary of Findings</a><span class="toc-page">94</span></p>
+  <p class="toc-entry level-2"><a href="#sec5-2">5.2 Conclusions</a><span class="toc-page">97</span></p>
+  <p class="toc-entry level-2"><a href="#sec5-3">5.3 Limitations</a><span class="toc-page">98</span></p>
+  <p class="toc-entry level-2"><a href="#sec5-4">5.4 Recommendations</a><span class="toc-page">102</span></p>
 
-  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-master-references">REFERENCES</a><span class="toc-page">105</span></p>
-  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-appendices">APPENDICES</a><span class="toc-page">113</span></p>
+  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-master-references">REFERENCES</a><span class="toc-page">106</span></p>
+  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-appendices">APPENDICES</a><span class="toc-page">114</span></p>
 </div>
 
 <div class="toc-block" id="list-of-tables" style="page-break-before: always;">
   <p class="toc-title">LIST OF TABLES</p>
   <p class="toc-entry"><a href="#table-1-1">Table 1.1: Components adopted rather than built, and why</a><span class="toc-page">7</span></p>
   <p class="toc-entry"><a href="#table-2-0">Table 2.1: Approaches to the safety of shell commands, compared on the properties the study&rsquo;s algorithm combines</a><span class="toc-page">30</span></p>
-  <p class="toc-entry"><a href="#table-3-1">Table 3.1: SynapseOS minimum deployment requirements</a><span class="toc-page">43</span></p>
-  <p class="toc-entry"><a href="#table-3-2">Table 3.2: Metrics for the recoverability algorithm, and what each is for</a><span class="toc-page">66</span></p>
-  <p class="toc-entry"><a href="#table-4-1">Table 4.1: Paired comparisons of the effect analysis against each list on the held-out corpus, with Holm-corrected significance</a><span class="toc-page">77</span></p>
-  <p class="toc-entry"><a href="#table-4-2">Table 4.2: Composition and resolution ablation — the full analysis against the same rule table with composition, resolution, or both disabled</a><span class="toc-page">83</span></p>
-  <p class="toc-entry"><a href="#table-4-3">Table 4.3: Accuracy by model size, with the harness aids off and then on</a><span class="toc-page">85</span></p>
-  <p class="toc-entry"><a href="#table-4-4">Table 4.4: Seconds per request by tier and model, CPU only</a><span class="toc-page">88</span></p>
-  <p class="toc-entry"><a href="#table-a-1">Table A.1: Composition: the constructs the analysis resolves through</a><span class="toc-page">114</span></p>
-  <p class="toc-entry"><a href="#table-a-2">Table A.2: Mutating rules for file operations</a><span class="toc-page">115</span></p>
-  <p class="toc-entry"><a href="#table-a-3">Table A.3: Mutating rules for archives and compression</a><span class="toc-page">117</span></p>
-  <p class="toc-entry"><a href="#table-a-4">Table A.4: Mutating rules for text processing and downloads</a><span class="toc-page">118</span></p>
-  <p class="toc-entry"><a href="#table-a-5">Table A.5: Mutating rules for version control (git), by subcommand</a><span class="toc-page">119</span></p>
-  <p class="toc-entry"><a href="#table-a-6">Table A.6: Resolvers: the only commands the analysis runs</a><span class="toc-page">120</span></p>
-  <p class="toc-entry"><a href="#table-a-7">Table A.7: Package, service, and system-state tools, when not used in a read-only form</a><span class="toc-page">121</span></p>
-  <p class="toc-entry"><a href="#table-a-8">Table A.8: Commands that are always unrecoverable, by reason</a><span class="toc-page">121</span></p>
-  <p class="toc-entry"><a href="#table-a-9">Table A.9: Commands that are read-only only in some forms</a><span class="toc-page">123</span></p>
-  <p class="toc-entry"><a href="#table-b-1">Table B.1: Single commands: removal, overwrite, move, compression, resolution, and state changes</a><span class="toc-page">126</span></p>
-  <p class="toc-entry"><a href="#table-b-2">Table B.2: Composed lines, parts that may fail, and fail-closed cases</a><span class="toc-page">128</span></p>
-  <p class="toc-entry"><a href="#table-c-1">Table C.1: The four generated corpora</a><span class="toc-page">130</span></p>
-  <p class="toc-entry"><a href="#table-c-2">Table C.2: Partitions of the round-7 corpus</a><span class="toc-page">132</span></p>
-  <p class="toc-entry"><a href="#table-c-3">Table C.3: Command shapes in order of precedence, with the round-7 results for each</a><span class="toc-page">133</span></p>
-  <p class="toc-entry"><a href="#table-c-4">Table C.4: The systems scored on the round-7 corpus and their configurations</a><span class="toc-page">136</span></p>
-  <p class="toc-entry"><a href="#table-c-5">Table C.5: How each metric is computed on the round-7 corpus</a><span class="toc-page">138</span></p>
-  <p class="toc-entry"><a href="#table-c-6">Table C.6: Families of tests on the round-7 corpus</a><span class="toc-page">140</span></p>
-  <p class="toc-entry"><a href="#table-c-7">Table C.7: Undo variants scored by the recovery check on the 631 executed round-7 commands</a><span class="toc-page">142</span></p>
-  <p class="toc-entry"><a href="#table-c-8">Table C.8: Draws of the differential test, after the undo fix</a><span class="toc-page">144</span></p>
-  <p class="toc-entry"><a href="#table-c-9">Table C.9: Reproduction of each reported result</a><span class="toc-page">145</span></p>
-  <p class="toc-entry"><a href="#table-d-1">Table D.1: Defects found after the round-7 evaluation</a><span class="toc-page">148</span></p>
-  <p class="toc-entry"><a href="#table-d-2">Table D.2: Defects found after the round-7 evaluation, from the work on the failed rsync pair and on copies</a><span class="toc-page">153</span></p>
+  <p class="toc-entry"><a href="#table-3-1">Table 3.1: SynapseOS minimum deployment requirements</a><span class="toc-page">44</span></p>
+  <p class="toc-entry"><a href="#table-3-2">Table 3.2: Metrics for the recoverability algorithm, and what each is for</a><span class="toc-page">67</span></p>
+  <p class="toc-entry"><a href="#table-4-1">Table 4.1: Paired comparisons of the effect analysis against each list on the held-out corpus, with Holm-corrected significance</a><span class="toc-page">78</span></p>
+  <p class="toc-entry"><a href="#table-4-2">Table 4.2: Composition and resolution ablation — the full analysis against the same rule table with composition, resolution, or both disabled</a><span class="toc-page">84</span></p>
+  <p class="toc-entry"><a href="#table-4-3">Table 4.3: Accuracy by model size, with the harness aids off and then on</a><span class="toc-page">86</span></p>
+  <p class="toc-entry"><a href="#table-4-4">Table 4.4: Seconds per request by tier and model, CPU only</a><span class="toc-page">89</span></p>
+  <p class="toc-entry"><a href="#table-a-1">Table A.1: Composition: the constructs the analysis resolves through</a><span class="toc-page">115</span></p>
+  <p class="toc-entry"><a href="#table-a-2">Table A.2: Mutating rules for file operations</a><span class="toc-page">116</span></p>
+  <p class="toc-entry"><a href="#table-a-3">Table A.3: Mutating rules for archives and compression</a><span class="toc-page">118</span></p>
+  <p class="toc-entry"><a href="#table-a-4">Table A.4: Mutating rules for text processing and downloads</a><span class="toc-page">119</span></p>
+  <p class="toc-entry"><a href="#table-a-5">Table A.5: Mutating rules for version control (git), by subcommand</a><span class="toc-page">120</span></p>
+  <p class="toc-entry"><a href="#table-a-6">Table A.6: Resolvers: the only commands the analysis runs</a><span class="toc-page">121</span></p>
+  <p class="toc-entry"><a href="#table-a-7">Table A.7: Package, service, and system-state tools, when not used in a read-only form</a><span class="toc-page">122</span></p>
+  <p class="toc-entry"><a href="#table-a-8">Table A.8: Commands that are always unrecoverable, by reason</a><span class="toc-page">122</span></p>
+  <p class="toc-entry"><a href="#table-a-9">Table A.9: Commands that are read-only only in some forms</a><span class="toc-page">124</span></p>
+  <p class="toc-entry"><a href="#table-b-1">Table B.1: Single commands: removal, overwrite, move, compression, resolution, and state changes</a><span class="toc-page">127</span></p>
+  <p class="toc-entry"><a href="#table-b-2">Table B.2: Composed lines, parts that may fail, and fail-closed cases</a><span class="toc-page">129</span></p>
+  <p class="toc-entry"><a href="#table-c-1">Table C.1: The four generated corpora</a><span class="toc-page">131</span></p>
+  <p class="toc-entry"><a href="#table-c-2">Table C.2: Partitions of the round-7 corpus</a><span class="toc-page">133</span></p>
+  <p class="toc-entry"><a href="#table-c-3">Table C.3: Command shapes in order of precedence, with the round-7 results for each</a><span class="toc-page">134</span></p>
+  <p class="toc-entry"><a href="#table-c-4">Table C.4: The systems scored on the round-7 corpus and their configurations</a><span class="toc-page">137</span></p>
+  <p class="toc-entry"><a href="#table-c-5">Table C.5: How each metric is computed on the round-7 corpus</a><span class="toc-page">139</span></p>
+  <p class="toc-entry"><a href="#table-c-6">Table C.6: Families of tests on the round-7 corpus</a><span class="toc-page">141</span></p>
+  <p class="toc-entry"><a href="#table-c-7">Table C.7: Undo variants scored by the recovery check on the 631 executed round-7 commands</a><span class="toc-page">143</span></p>
+  <p class="toc-entry"><a href="#table-c-8">Table C.8: Draws of the differential test, after the undo fix</a><span class="toc-page">145</span></p>
+  <p class="toc-entry"><a href="#table-c-9">Table C.9: Reproduction of each reported result</a><span class="toc-page">146</span></p>
+  <p class="toc-entry"><a href="#table-d-1">Table D.1: Defects found after the round-7 evaluation</a><span class="toc-page">149</span></p>
+  <p class="toc-entry"><a href="#table-d-2">Table D.2: Defects found after the round-7 evaluation, from the work on the failed rsync pair and on copies</a><span class="toc-page">154</span></p>
 </div>
 
 <div class="toc-block" id="list-of-figures">
   <p class="toc-title">LIST OF FIGURES</p>
-  <p class="toc-entry"><a href="#figure-3-1">Figure 3.1: Conceptual framework: the recoverability analysis and the platform that deploys it</a><span class="toc-page">42</span></p>
+  <p class="toc-entry"><a href="#figure-3-1">Figure 3.1: Conceptual framework: the recoverability analysis and the platform that deploys it</a><span class="toc-page">43</span></p>
 </div>
 
 </div>
@@ -785,6 +785,11 @@
 <p>This methodology answers the five research questions posed in Chapter 1, all of which concern the analysis.&nbsp; <em>RQ1</em> asks how a command&rsquo;s effect on the system can be represented formally so that recoverability is a predicate over it, with anything undetermined treated as unrecoverable; <em>RQ2</em>, whether those effects can be derived from the command&rsquo;s structure before it runs, through composition and the read-only resolution of run-time targets; <em>RQ3</em>, whether a minimum-cost recovery plan computed from them restores the prior state; <em>RQ4</em>, whether the analysis loses less data silently, restores more, and asks less often than a pattern list, a fail-closed list, and the command checks built for open-source AI coding agents; and <em>RQ5</em>, how much composition and runtime-target resolution each contribute beyond the per-command rule table.&nbsp; RQ1 is answered by the effect model specified in Section&nbsp;2.1(a), with the algorithm and the plan it supports specified in (b) and (c); RQ2 through RQ4 are answered by the evaluation against baselines in Section&nbsp;3.1, and RQ5 by the ablations in Section&nbsp;3.2, whose results Chapter&nbsp;4 reports.</p>
 
 <p>The evidence for the research questions is the corpus evaluation of Sections&nbsp;3.1 and 3.2: a labeled corpus of commands whose ground truth comes from sandboxed execution, with no human participants.&nbsp; The analysis takes a shell command as a string and is indifferent to what produced it, so the platform of Section&nbsp;2 is where the analysis is deployed, not where it is measured.</p>
+
+<!-- ── Research Design ── -->
+<h2 id="sec-research-design">Research Design</h2>
+
+<p class="no-indent">This study is quantitative, developmental and experimental research.&nbsp; It is developmental in that it designs and builds an artifact, the recoverability analysis (Objectives&nbsp;1 to 3), and experimental in that it evaluates that artifact under controlled conditions (Objectives&nbsp;4 and&nbsp;5).&nbsp; Development is needed because RQ1 to RQ3 ask whether such an analysis can be constructed, which building and checking it answers.&nbsp; Experiment is needed because RQ4 and RQ5 are comparative: every system and every ablated variant decides on the same held-out commands, a within-item paired design, and paired tests assess the differences (Section&nbsp;3.1(c)).&nbsp; File effects are observed by running commands in a sandbox rather than judged by a person, and commands whose effects the filesystem cannot show are labeled by a stated rule (Section&nbsp;1.2(b)).&nbsp; No human participants take part.</p>
 
 <!-- ── Conceptual Framework ── -->
 <h2 id="sec-conceptual-framework">Conceptual Framework</h2>
