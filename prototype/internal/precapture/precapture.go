@@ -76,7 +76,7 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 	var trashCandidates []string
 	// A line with git clean that is fully read has its removals in the plan,
 	// each in the folder it runs in.
-	if !(plan.found && plan.complete) {
+	if !(plan.found && plan.complete) && !plan.followsEveryRemoval() {
 		trashCandidates = classifier.TrashTargets(cmd, wd)
 	}
 	// The plan follows cd, which the classifier does not.
