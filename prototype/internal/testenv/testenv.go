@@ -46,6 +46,11 @@ func Unavailable(t testing.TB, format string, args ...any) {
 // a personal commit hook refuses "git commit -m init", and a machine with no
 // user.email cannot commit at all. Call it from an init in each test package
 // that runs git; it changes the process environment, which children inherit.
+//
+// It also turns off the maintenance git starts after a commit: that runs in the
+// background and changes .git while a test is comparing the folder. It goes in
+// GIT_CONFIG_COUNT variables, which outrank every config file; gc.auto covers a
+// git that runs gc without maintenance.
 func HermeticGit() {
 	for _, kv := range os.Environ() {
 		if k, _, _ := strings.Cut(kv, "="); strings.HasPrefix(k, "GIT_") {
@@ -59,6 +64,11 @@ func HermeticGit() {
 		"GIT_AUTHOR_EMAIL":    "test@example.invalid",
 		"GIT_COMMITTER_NAME":  "test",
 		"GIT_COMMITTER_EMAIL": "test@example.invalid",
+		"GIT_CONFIG_COUNT":    "2",
+		"GIT_CONFIG_KEY_0":    "maintenance.auto",
+		"GIT_CONFIG_VALUE_0":  "false",
+		"GIT_CONFIG_KEY_1":    "gc.auto",
+		"GIT_CONFIG_VALUE_1":  "0",
 	} {
 		os.Setenv(k, v)
 	}

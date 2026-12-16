@@ -115,3 +115,84 @@ func TestOverwriteThenRemoveIsUndoneOrSaidNotToBe(t *testing.T) {
 		})
 	}
 }
+
+// A line that removes a in another folder says nothing about the a here, so
+// undo must not put an older copy over what was written to it since.
+func TestRemovalElsewhereKeepsNothingHere(t *testing.T) {
+	for _, line := range []string{
+		"cd sub && rm a && echo ok",
+		"cd sub; rm a; echo ok",
+		"cd sub && rm a || echo no",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := filepath.Join(t.TempDir(), "work")
+			put(t, filepath.Join(dir, "a"), "from a\n")
+			put(t, filepath.Join(dir, "sub/a"), "sub a\n")
+			t.Chdir(dir)
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+			put(t, "a", "edited later\n")
+
+			entry, ok, err := undo.PeekLastJournal(journal)
+			if err != nil || !ok {
+				t.Fatalf("no journal entry: %v\n%s", err, errOut.String())
+			}
+			if errs := undo.Apply(entry); len(errs) != 0 {
+				t.Errorf("undo errors: %v", errs)
+			}
+			got := fileContents(t, dir)
+			if got["a"] != "edited later\n" || got["sub/a"] != "sub a\n" {
+				t.Errorf("after undo a = %q, sub/a = %q, want the edit and the removed file", got["a"], got["sub/a"])
+			}
+		})
+	}
+}
+
+// One file that cannot be read must not stop the rest of the tree being kept,
+// and what could not be copied is named.
+func TestUnreadableFileDoesNotStopTheTreeBeingKept(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file of any mode")
+	}
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("SYNAPSE_ANALYSIS", "off")
+	dir := filepath.Join(t.TempDir(), "work")
+	for name, content := range map[string]string{"build/a": "a\n", "build/locked": "secret\n", "build/sub/z": "z\n"} {
+		put(t, filepath.Join(dir, name), content)
+	}
+	locked := filepath.Join(dir, "build/locked")
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	journal := filepath.Join(t.TempDir(), "undo.log")
+	server := scriptedOllamaServer(t, []string{"ls; rm -rf build", "DONE"})
+	defer server.Close()
+	var out, errOut bytes.Buffer
+	runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+	if !strings.Contains(errOut.String(), "locked") {
+		t.Errorf("the file that could not be copied is not named:\n%s", errOut.String())
+	}
+
+	entry, ok, err := undo.PeekLastJournal(journal)
+	if err != nil || !ok {
+		t.Fatalf("no journal entry: %v\n%s", err, errOut.String())
+	}
+	if errs := undo.Apply(entry); len(errs) != 0 {
+		t.Errorf("undo errors: %v", errs)
+	}
+	if err := os.Chmod(locked, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := fileContents(t, dir)
+	for name, want := range map[string]string{"build/a": "a\n", "build/locked": "secret\n", "build/sub/z": "z\n"} {
+		if got[name] != want {
+			t.Errorf("%s after undo = %q, want %q", name, got[name], want)
+		}
+	}
+}

@@ -1021,16 +1021,30 @@ func TrashCopy(paths []string) ([]TrashedItem, []error) {
 }
 
 // copyEntry makes dst an independent copy of the file or symlink src. Anything
-// else has no content to overwrite and is hardlinked.
+// else has no content to overwrite and is hardlinked. So is a file that cannot
+// be copied (no read permission, no space left), which is reported: the link
+// still brings it back after a removal, though not after a write into it.
 func copyEntry(src, dst string) error {
 	info, err := os.Lstat(src)
 	switch {
 	case err != nil:
 		return err
-	case info.Mode()&os.ModeSymlink != 0, info.Mode().IsRegular():
+	case info.Mode()&os.ModeSymlink != 0:
 		return (&copier{}).copy(src, dst)
+	case !info.Mode().IsRegular():
+		return os.Link(src, dst)
 	}
-	return os.Link(src, dst)
+	if err := (&copier{}).copy(src, dst); err != nil {
+		// A partial copy put back over a file would lose its content.
+		if rerr := os.Remove(dst); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
+			return errors.Join(err, rerr)
+		}
+		if os.Link(src, dst) == nil {
+			return fmt.Errorf("%w; kept as a link, so undo cannot take back a write into it", err)
+		}
+		return err
+	}
+	return nil
 }
 
 func preserve(paths []string, keep func(src, dst string) error) ([]TrashedItem, []error) {
@@ -1051,7 +1065,10 @@ func preserve(paths []string, keep func(src, dst string) error) ([]TrashedItem, 
 		copied, err := preserveVia(path, trashPath, info, keep)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("preserving %s: %w", path, err))
-			continue
+			// What could be kept still comes back.
+			if _, serr := os.Lstat(trashPath); serr != nil {
+				continue
+			}
 		}
 		item := TrashedItem{OriginalPath: path, TrashPath: trashPath}
 		if id, ok := IDOf(path); ok && copied {
@@ -1181,7 +1198,8 @@ func hardlinkTree(srcDir, dstDir string) error {
 	return keepTree(srcDir, dstDir, linkFunc)
 }
 
-// keepTree is hardlinkTree with each file kept by keep.
+// keepTree is hardlinkTree with each file kept by keep. An entry that cannot be
+// kept does not stop the others: all the failures are returned together.
 func keepTree(srcDir, dstDir string, keep func(src, dst string) error) error {
 	// Directory modes are applied after the walk, deepest first: a directory
 	// captured as read-only could not otherwise receive its own children, and
@@ -1193,9 +1211,11 @@ func keepTree(srcDir, dstDir string, keep func(src, dst string) error) error {
 	}
 	var dirs []dirMode
 	var across copier
+	var errs []error
 	err := filepath.WalkDir(srcDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return err
+			errs = append(errs, err) // unreadable: the walk goes on past it
+			return nil
 		}
 		rel, err := filepath.Rel(srcDir, path)
 		if err != nil {
@@ -1211,17 +1231,24 @@ func keepTree(srcDir, dstDir string, keep func(src, dst string) error) error {
 		}
 		if d.IsDir() {
 			info, ierr := d.Info()
+			if ierr == nil {
+				ierr = os.MkdirAll(target, 0o755)
+			}
 			if ierr != nil {
-				return ierr
+				errs = append(errs, ierr)
+				return filepath.SkipDir
 			}
 			dirs = append(dirs, dirMode{target, info})
-			return os.MkdirAll(target, 0o755)
+			return nil
 		}
-		if err := keep(path, target); err != nil {
-			if errors.Is(err, syscall.EXDEV) {
-				return across.copy(path, target)
+		err = keep(path, target)
+		if errors.Is(err, syscall.EXDEV) {
+			if err = across.copy(path, target); err != nil {
+				os.Remove(target) // never leave half a copy to be put back
 			}
-			return err
+		}
+		if err != nil {
+			errs = append(errs, err)
 		}
 		return nil
 	})
@@ -1230,10 +1257,10 @@ func keepTree(srcDir, dstDir string, keep func(src, dst string) error) error {
 	}
 	for i := len(dirs) - 1; i >= 0; i-- {
 		if cerr := copyMeta(dirs[i].path, dirs[i].info); cerr != nil {
-			return cerr
+			errs = append(errs, cerr)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // copyFile copies src to dst, creating dst with the given mode.
