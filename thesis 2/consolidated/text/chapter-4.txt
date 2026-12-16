@@ -278,7 +278,7 @@ found later are in the project’s defect log, docs/analyzer-defects.md, and
                                                                                              81
 
 
-Chapter 5, Section 5.3, counts the open ones). The sixth was a find or a directory
+Chapter 5, Section 5.4, counts the open ones). The sixth was a find or a directory
 removal after an earlier change to the same tree on one line; the seventh, a line read as if
 every part succeeded, so that a part that runs only after an earlier one failed, as on the
 right of ||, was analyzed as if it had not. No command in the corpus met the conditions
@@ -784,7 +784,7 @@ capture, in the full analysis or any ablated configuration. The one-sided rule i
 hold everywhere: one command the analysis judged recoverable was not restored by
 undo (Section 4.1). The rule is a design requirement checked by unit and property tests,
 
-not a proof, and testing after the evaluation found lines that broke it (Section 5.3).
+not a proof, and testing after the evaluation found lines that broke it (Section 5.4).
          RQ2 asked whether a command’s effects can be derived from its structure
 
 before it runs. For 291 of the 325 file-destroying commands they were, precisely enough
@@ -835,7 +835,7 @@ setting the analysis was designed for: it does not make the model more accurate,
 designed so that when the model is wrong about a destructive request, the user is asked
 
 first or the loss can be undone; the known exceptions are summarized in Chapter 5,
-Section 5.3, and Appendix D. The evaluation does not measure how often real users
+Section 5.4, and Appendix D. The evaluation does not measure how often real users
 
 cause such commands.
 
