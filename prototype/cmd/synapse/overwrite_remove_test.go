@@ -1,0 +1,106 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"synapseos/internal/ollama"
+	"synapseos/internal/undo"
+)
+
+// #309: a line that writes into a file and then removes it. A hardlink kept
+// for undo is the file written into, so these compare every file's content.
+
+// overwriteLines are confirmed lines. covered says undo must give back every
+// file's content without the question warning that it could not.
+var overwriteLines = []struct {
+	line    string
+	covered bool
+}{
+	{"echo new > important; rm important", true},
+	{"echo new > important && rm important", true},
+	{"echo new > important\nrm important", true},
+	{"echo more >> important; rm important", true},
+	{"cp a important; rm important", true},
+	{"sed -i s/keep/lost/ important; rm important", true},
+	{"cd sub && echo new > a && rm a", true},
+	{"echo new > important; rm -r sub important", true},
+	{"truncate -s 0 sub/a && rm -r sub", true},
+	{"echo new | tee important; rm important", true},
+	{"python3 -c 'open(\"important\",\"w\")'; rm important", true},
+	{"echo new > important; echo done", true},
+	{"ln important other; echo new > other; rm important", true},
+	{"mv a important; rm important", false},
+	{"f=important; echo new > $f; rm important", false},
+	{"for f in important; do echo new > $f; done; rm u", false},
+	{"cd $PWD && echo new > important; rm u", false},
+}
+
+// contents is every file under root, by name, with what it holds.
+func fileContents(t *testing.T, root string) map[string]string {
+	t.Helper()
+	got := map[string]string{}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		got[p[len(root)+1:]] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestOverwriteThenRemoveIsUndoneOrSaidNotToBe(t *testing.T) {
+	for _, c := range overwriteLines {
+		t.Run(c.line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := filepath.Join(t.TempDir(), "work")
+			for name, content := range map[string]string{"important": "keep me\n", "a": "from a\n", "u": "u\n", "sub/a": "sub a\n"} {
+				put(t, filepath.Join(dir, name), content)
+			}
+			t.Chdir(dir)
+			before := fileContents(t, dir)
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{c.line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			asked := false
+			runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { asked = true; return true }, &out, &errOut, journal)
+			if !asked {
+				// A line the classifier lets through unasked promises nothing.
+				t.Logf("not asked about: %s", errOut.String())
+			}
+
+			warned := strings.Contains(errOut.String(), "undo will NOT")
+			if asked && c.covered == warned {
+				t.Errorf("warned = %v, want %v:\n%s", warned, !c.covered, errOut.String())
+			}
+			if warned {
+				return
+			}
+			entry, ok, err := undo.PeekLastJournal(journal)
+			if err != nil || !ok {
+				t.Fatalf("no journal entry: %v\n%s", err, errOut.String())
+			}
+			if errs := undo.Apply(entry); len(errs) != 0 {
+				t.Errorf("undo errors: %v", errs)
+			}
+			after := fileContents(t, dir)
+			for name, want := range before {
+				if got, ok := after[name]; !ok || got != want {
+					t.Errorf("%s after undo = %q (there: %v), want %q", name, got, ok, want)
+				}
+			}
+		})
+	}
+}

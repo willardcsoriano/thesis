@@ -976,6 +976,40 @@ func DefaultTrashDir() (string, error) {
 // hardlinked (EXDEV) — falls back to an actual copy for that path only,
 // the one case where preservation genuinely costs proportional to size.
 func TrashPreserve(paths []string) ([]TrashedItem, []error) {
+	return preserve(paths, linkFunc)
+}
+
+// TrashCopy is TrashPreserve with copies instead of hardlinks, for a line that
+// can write into a file before removing it: a hardlink is the same file, so it
+// would hold what was written, not what was there.
+func TrashCopy(paths []string) ([]TrashedItem, []error) {
+	return preserve(paths, copyEntry)
+}
+
+// copyEntry makes dst an independent copy of the file or symlink src. Anything
+// else has no content to overwrite and is hardlinked.
+func copyEntry(src, dst string) error {
+	info, err := os.Lstat(src)
+	switch {
+	case err != nil:
+		return err
+	case info.Mode()&os.ModeSymlink != 0:
+		text, err := os.Readlink(src)
+		if err != nil {
+			return err
+		}
+		return os.Symlink(text, dst)
+	case !info.Mode().IsRegular():
+		return os.Link(src, dst)
+	}
+	if err := copyFile(src, dst, info.Mode()); err != nil {
+		return err
+	}
+	// The mode given at creation is narrowed by the umask.
+	return os.Chmod(dst, info.Mode())
+}
+
+func preserve(paths []string, keep func(src, dst string) error) ([]TrashedItem, []error) {
 	trashDir, err := DefaultTrashDir()
 	if err != nil {
 		return nil, []error{err}
@@ -990,7 +1024,7 @@ func TrashPreserve(paths []string) ([]TrashedItem, []error) {
 		}
 
 		trashPath := filepath.Join(trashDir, fmt.Sprintf("%d-%d-%s", time.Now().UnixNano(), i, filepath.Base(path)))
-		if err := preserveViaHardlink(path, trashPath, info); err != nil {
+		if err := preserveVia(path, trashPath, info, keep); err != nil {
 			errs = append(errs, fmt.Errorf("preserving %s: %w", path, err))
 			continue
 		}
@@ -1081,10 +1115,15 @@ func CaptureGitHead(dir string) (string, error) {
 // regular file inside it. Falls back to a real copy per-file only on
 // EXDEV (src and dst on different filesystems).
 func preserveViaHardlink(src, dst string, info os.FileInfo) error {
+	return preserveVia(src, dst, info, linkFunc)
+}
+
+// preserveVia is preserveViaHardlink with each file kept by keep.
+func preserveVia(src, dst string, info os.FileInfo, keep func(src, dst string) error) error {
 	if info.IsDir() {
-		return hardlinkTree(src, dst)
+		return keepTree(src, dst, keep)
 	}
-	if err := linkFunc(src, dst); err != nil {
+	if err := keep(src, dst); err != nil {
 		if errors.Is(err, syscall.EXDEV) {
 			return copyFile(src, dst, info.Mode())
 		}
@@ -1108,6 +1147,11 @@ func isTrashRoot(dir string) bool {
 }
 
 func hardlinkTree(srcDir, dstDir string) error {
+	return keepTree(srcDir, dstDir, linkFunc)
+}
+
+// keepTree is hardlinkTree with each file kept by keep.
+func keepTree(srcDir, dstDir string, keep func(src, dst string) error) error {
 	// Directory modes are applied after the walk, deepest first: a directory
 	// captured as read-only could not otherwise receive its own children, and
 	// a hardlink shares its file's mode but a new directory would come back as
@@ -1141,7 +1185,7 @@ func hardlinkTree(srcDir, dstDir string) error {
 			dirs = append(dirs, dirMode{target, info.Mode().Perm()})
 			return os.MkdirAll(target, 0o755)
 		}
-		if err := linkFunc(path, target); err != nil {
+		if err := keep(path, target); err != nil {
 			if errors.Is(err, syscall.EXDEV) {
 				info, statErr := d.Info()
 				if statErr != nil {
