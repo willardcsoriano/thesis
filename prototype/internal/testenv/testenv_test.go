@@ -85,12 +85,47 @@ func TestHermeticGitDropsTheRepositoryVariables(t *testing.T) {
 	}
 	HermeticGit()
 	for _, v := range vars {
-		if got, ok := os.LookupEnv(v); ok {
+		// HermeticGit sets GIT_CONFIG_COUNT itself, so for that one the
+		// inherited value must be replaced rather than absent.
+		if got, ok := os.LookupEnv(v); ok && (v != "GIT_CONFIG_COUNT" || got == "/nonexistent/enclosing") {
 			t.Errorf("%s is still set (%q)", v, got)
 		}
 	}
 	if os.Getenv("GIT_CONFIG_GLOBAL") != os.DevNull || os.Getenv("GIT_AUTHOR_NAME") != "test" {
 		t.Error("HermeticGit no longer sets the config and identity it isolates")
+	}
+}
+
+// A commit in a throwaway repository must start no maintenance: git runs it in
+// the background, where it changes .git after the commit has returned. The
+// repository asks for it in its own config, so only HermeticGit stops it.
+func TestHermeticGitStartsNoBackgroundMaintenance(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	HermeticGit()
+	dir := t.TempDir()
+	run := func(env []string, args ...string) string {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		c.Env = append(os.Environ(), env...)
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+		return string(out)
+	}
+	run(nil, "init", "-q")
+	run(nil, "config", "maintenance.auto", "true")
+	run(nil, "config", "gc.auto", "1")
+	trace := run([]string{"GIT_TRACE=1"}, "commit", "-q", "--allow-empty", "-m", "c")
+	if !strings.Contains(trace, "git commit") {
+		t.Fatalf("no trace to read:\n%s", trace)
+	}
+	for _, started := range []string{"maintenance run", "gc --auto"} {
+		if strings.Contains(trace, started) {
+			t.Errorf("commit started %q:\n%s", started, trace)
+		}
 	}
 }
 
@@ -111,7 +146,7 @@ func TestHermeticGitLeavesTheEnclosingRepositoryAlone(t *testing.T) {
 	main := filepath.Join(enclosing, "main")
 	git := func(args ...string) {
 		t.Helper()
-		c := exec.Command("git", append([]string{"-C", main, "-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@example.invalid"}, args...)...)
+		c := exec.Command("git", append([]string{"-C", main, "-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 		c.Env = append(withoutGitVars(os.Environ()), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 		if out, err := c.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v: %s", args, err, out)
