@@ -234,6 +234,6 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Cost:** the analysis asked git what `git clean` would remove before the line ran, so files that stopped being ignored were neither saved nor warned about. Confirm and then undo lost them, with the analysis strict.
 
-**Fix:** not modelled, failed closed. `git clean` is confident only when everything earlier on the line is read-only, a `cd`, or an `rm` of something git does not read. Otherwise the line is shown as one undo may not restore. The same holds for a `git clean` that runs concurrently with such a command.
+**Fix:** not modelled, failed closed. `git clean` is confident only when everything earlier on the line is read-only, a `cd`, or an `rm` of something git does not read. Otherwise the line is shown as one undo may not restore. The same holds for a `git clean` that runs concurrently with such a command, and for one in a pipeline after such a command earlier on the line (`echo > .gitignore; git clean -fdq | cat`). The review of the first fix found that last case: the pipeline's check had started from a clean slate, so it saw only changes made inside the pipeline.
 
 **Effect:** more lines with `git clean` are warned about. Test: `prototype/cmd/synapse/gitclean_after_test.go`. Not re-measured on the round-7 corpus.
