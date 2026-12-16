@@ -194,6 +194,34 @@ func TestTextModeNeutralisesTerminalEscapes(t *testing.T) {
 	}
 }
 
+// The same for bidirectional controls, which make a terminal show text in
+// another order than it runs: the command, its output, and what undo and the
+// session's memory print back show them as escapes. --json keeps them.
+func TestTextModeShowsBidiControls(t *testing.T) {
+	const rlo = "\u202e"
+	cmd := "printf 'a" + rlo + "b\\n'; touch 'made" + rlo + "txt'"
+	m := newFakeModel(t, runStep(cmd))
+	home, dir := t.TempDir(), t.TempDir()
+	r := execSynapse(t, synapseRun{args: []string{"run", "print it"}, env: m.env(), home: home, dir: dir})
+	if strings.Contains(r.stdout+r.stderr, rlo) || !strings.Contains(r.stdout, `a\u202eb`) {
+		t.Errorf("run: stdout %q stderr %q", r.stdout, r.stderr)
+	}
+	u := execSynapse(t, synapseRun{args: []string{"undo"}, home: home, dir: dir, stdin: "n\n"})
+	if strings.Contains(u.stdout+u.stderr, rlo) || !strings.Contains(u.stdout, `made\u202etxt`) {
+		t.Errorf("undo: stdout %q stderr %q", u.stdout, u.stderr)
+	}
+	asked := newFakeModel(t, runStep("shred 'gone"+rlo+"txt'"))
+	a := execSynapse(t, synapseRun{args: []string{"run", "delete it"}, env: asked.env()})
+	if strings.Contains(a.stdout+a.stderr, rlo) || !strings.Contains(a.stdout+a.stderr, `gone\u202etxt`) {
+		t.Errorf("not run: stdout %q stderr %q", a.stdout, a.stderr)
+	}
+	m2 := newFakeModel(t, runStep(cmd))
+	j := execSynapse(t, synapseRun{args: []string{"run", "--json", "print it"}, env: m2.env()})
+	if !strings.Contains(j.stdout, rlo) {
+		t.Errorf("--json did not keep the raw control: %q", j.stdout)
+	}
+}
+
 func TestConcurrentRunsShareTheJournalSafely(t *testing.T) {
 	home := t.TempDir()
 	const n = 8
