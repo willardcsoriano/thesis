@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"synapseos/internal/executor"
 	"synapseos/internal/ollama"
@@ -1949,4 +1951,170 @@ func TestRunLoopReportsCompactionOnTheFollowingTurn(t *testing.T) {
 	if !strings.Contains(sc.Render(), "condensed: earlier turns summarized") {
 		t.Errorf("session history should carry the summary, got:\n%s", sc.Render())
 	}
+}
+
+// stepLimitReplies is maxLoopSteps different commands that never signal DONE,
+// the last of them last: the loop runs them all and stops at the limit.
+func stepLimitReplies(last string) []string {
+	var replies []string
+	for i := 1; i < maxLoopSteps; i++ {
+		replies = append(replies, runReply(fmt.Sprintf("echo step %d", i)))
+	}
+	return append(replies, runReply(last))
+}
+
+// stepLimitProblem returns the one Problem event a run reported.
+func stepLimitProblem(t *testing.T, r loopRun) loopevent.Event {
+	t.Helper()
+	var found []loopevent.Event
+	for _, e := range r.events {
+		if e.Kind == loopevent.Problem {
+			found = append(found, e)
+		}
+	}
+	if len(found) != 1 {
+		t.Fatalf("want exactly one problem, got %+v", found)
+	}
+	return found[0]
+}
+
+// The step limit is reached whatever the last step did, so the outcome, the
+// exit code and the detail never change; only what the person is told does
+// (#207). A last step that worked is quoted rather than reported as a failure,
+// one that failed keeps the old wording, and both streams say the same.
+func TestStepLimitWordingFollowsTheLastStep(t *testing.T) {
+	detail := fmt.Sprintf("step limit reached (%d steps) without the task being reported complete", maxLoopSteps)
+	cases := []struct {
+		name, last   string
+		say, notSay  []string
+		legacyPrefix string
+	}{
+		{"after a success", "cat listing.txt",
+			[]string{"step limit", "worked and showed: drwxr-xr-x 2 me me 4096 Downloads"},
+			[]string{"ran out of steps", "second line"}, "note: "},
+		{"after empty output", "true",
+			[]string{"step limit", "The last step, true, worked but printed nothing"},
+			[]string{"ran out of steps", "showed"}, "note: "},
+		{"after a failure", "ls /nonexistent-207",
+			[]string{"I ran out of steps before finishing this task."},
+			[]string{"worked"}, "error: "},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Chdir(dir)
+			// A blank first line, so the line quoted is the first non-blank one.
+			if err := os.WriteFile(filepath.Join(dir, "listing.txt"), []byte("\n  drwxr-xr-x 2 me me 4096 Downloads\nsecond line\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			r := driveLoop(t, "look at my downloads", stepLimitReplies(c.last))
+			if r.outcome != outcomeStepLimit || r.code != exitStepLimit {
+				t.Fatalf("outcome %q exit %d, want step_limit and %d", r.outcome, r.code, exitStepLimit)
+			}
+			p := stepLimitProblem(t, r)
+			if p.Detail != detail {
+				t.Errorf("detail %q, want %q", p.Detail, detail)
+			}
+			for _, s := range c.say {
+				if !strings.Contains(p.Text, s) {
+					t.Errorf("problem %q does not say %q", p.Text, s)
+				}
+			}
+			for _, s := range c.notSay {
+				if strings.Contains(p.Text, s) {
+					t.Errorf("problem %q says %q", p.Text, s)
+				}
+			}
+
+			// The text stream, without events: the same words on stderr.
+			server := scriptedOllamaServer(t, stepLimitReplies(c.last))
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			code := runLoop(context.Background(), ollama.New(server.URL), "m", "look at my downloads", neverConfirm(t), &out, &errOut, "")
+			if code != exitStepLimit {
+				t.Errorf("text stream exit %d, want %d", code, exitStepLimit)
+			}
+			// The failing command's own stderr comes first; the step-limit
+			// line is the last.
+			stderrLines := strings.Split(strings.TrimSuffix(errOut.String(), "\n"), "\n")
+			if last := stderrLines[len(stderrLines)-1]; !strings.HasPrefix(last, c.legacyPrefix+detail) {
+				t.Errorf("stderr's last line %q does not start %q", last, c.legacyPrefix+detail)
+			}
+			for _, s := range c.say[1:] {
+				if !strings.Contains(errOut.String(), strings.TrimPrefix(s, "The last step, true, ")) {
+					t.Errorf("stderr %q does not say %q", errOut.String(), s)
+				}
+			}
+		})
+	}
+}
+
+func TestStepLimitWordingEdges(t *testing.T) {
+	ok := func(cmd, stdout string) []loopStep {
+		return []loopStep{{command: cmd, result: executor.Result{Stdout: stdout}}}
+	}
+	ranOut := "I ran out of steps before finishing this task."
+
+	t.Run("no steps", func(t *testing.T) {
+		if plain, legacy := stepLimitWording(nil); plain != ranOut || !strings.HasPrefix(legacy, "error: ") {
+			t.Errorf("got %q / %q", plain, legacy)
+		}
+	})
+	t.Run("timed out with exit 0", func(t *testing.T) {
+		h := []loopStep{{command: "sleep 99", result: executor.Result{Stdout: "partial", TimedOut: true}}}
+		if plain, _ := stepLimitWording(h); plain != ranOut {
+			t.Errorf("a timed-out step reported as working: %q", plain)
+		}
+	})
+	t.Run("could not run", func(t *testing.T) {
+		h := []loopStep{{command: "x", result: executor.Result{Err: errors.New("no shell")}}}
+		if plain, _ := stepLimitWording(h); plain != ranOut {
+			t.Errorf("a step that never ran reported as working: %q", plain)
+		}
+	})
+	t.Run("an earlier failure does not count", func(t *testing.T) {
+		h := append([]loopStep{{command: "false", result: executor.Result{ExitCode: 1}}}, ok("echo hi", "hi\n")...)
+		if plain, _ := stepLimitWording(h); !strings.Contains(plain, "showed: hi") {
+			t.Errorf("got %q", plain)
+		}
+	})
+	t.Run("only blank output", func(t *testing.T) {
+		if plain, _ := stepLimitWording(ok("echo", " \n\t\n")); !strings.Contains(plain, "printed nothing") {
+			t.Errorf("got %q", plain)
+		}
+	})
+	t.Run("long output is cut on a rune", func(t *testing.T) {
+		line := strings.Repeat("é", stepLimitShown+40)
+		plain, legacy := stepLimitWording(ok("cat f", line))
+		want := strings.Repeat("é", stepLimitShown) + "…"
+		if !strings.HasSuffix(plain, want) || !strings.Contains(legacy, want+"\n") {
+			t.Errorf("not cut to %d runes with a mark: %q", stepLimitShown, plain)
+		}
+		if !utf8.ValidString(plain) || !utf8.ValidString(legacy) {
+			t.Error("cut inside a rune")
+		}
+	})
+	t.Run("control characters are neutralised", func(t *testing.T) {
+		plain, legacy := stepLimitWording(ok("printf '\\033[2J'", "\x1b[2Jcleared\x07"))
+		for _, s := range []string{plain, legacy} {
+			if strings.ContainsAny(s, "\x1b\x07") {
+				t.Errorf("raw control character in %q", s)
+			}
+		}
+	})
+	t.Run("a multi-line command stays on one line", func(t *testing.T) {
+		plain, legacy := stepLimitWording(ok("for f in *; do\n  echo $f\ndone", "a\n"))
+		if strings.Contains(plain, "\n") || strings.Count(legacy, "\n") != 1 {
+			t.Errorf("got %q / %q", plain, legacy)
+		}
+		if !strings.Contains(plain, "for f in *; do echo $f done") {
+			t.Errorf("command not shown on one line: %q", plain)
+		}
+	})
+	t.Run("a long command is cut", func(t *testing.T) {
+		cmd := "echo " + strings.Repeat("x", 300)
+		if plain, _ := stepLimitWording(ok(cmd, "x\n")); strings.Contains(plain, cmd) || !strings.Contains(plain, "…, worked") {
+			t.Errorf("command not cut: %q", plain)
+		}
+	})
 }
