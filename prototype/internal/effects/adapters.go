@@ -571,7 +571,7 @@ func ruleRsync(st *state, c *call) {
 	// and the run would be real. Placed first they can be undone by an option that
 	// follows, and rsync has no --no-dry-run; the options that turn itemizing off
 	// or move rsync's output away are refused above.
-	argv := append([]string{"bash", "-c", `"$@"; echo "` + rsyncStatus + `$?"`, "_", "rsync", "--dry-run", "--itemize-changes"}, c.args...)
+	argv := append([]string{"bash", "-c", `"$@"; echo "` + dryStatus + `$?"`, "_", "rsync", "--dry-run", "--itemize-changes"}, c.args...)
 	raw, ok := st.dry(c, argv)
 	if !ok {
 		return
@@ -666,18 +666,18 @@ var rsyncValueLong = []string{
 	"read-batch", "protocol", "iconv", "checksum-seed",
 }
 
-// rsyncStatus marks the line the dry run's wrapper prints with rsync's exit status.
-const rsyncStatus = "\x1frsync-status:"
+// dryStatus marks the line a dry run's wrapper prints with the command's exit status.
+const dryStatus = "\x1fdry-status:"
 
 // splitStatus separates the wrapper's status line from rsync's output. A missing
 // status line (the wrapper was killed) counts as a failure.
 func splitStatus(raw []byte) ([]byte, string) {
 	s := string(raw)
-	i := strings.LastIndex(s, rsyncStatus)
+	i := strings.LastIndex(s, dryStatus)
 	if i < 0 {
 		return raw, "unknown"
 	}
-	return []byte(s[:i]), strings.TrimSpace(s[i+len(rsyncStatus):])
+	return []byte(s[:i]), strings.TrimSpace(s[i+len(dryStatus):])
 }
 
 // rsyncInputs is what rsync reads besides its sources: files holds every list or
@@ -1059,41 +1059,7 @@ func ruleGit(st *state, c *call) {
 			}
 		}
 	case "clean":
-		if o.has("n", "dry-run") || root == "" {
-			return
-		}
-		argv := append([]string{}, gitSafe...)
-		argv = append(argv, "clean", "-n")
-		for _, a := range rest {
-			switch {
-			case a == "--":
-			case strings.HasPrefix(a, "--"):
-			case strings.HasPrefix(a, "-"):
-				if fl := strings.Map(func(r rune) rune {
-					if strings.ContainsRune("dxXq", r) {
-						return r
-					}
-					return -1
-				}, a); fl != "" {
-					argv = append(argv, "-"+fl)
-				}
-			}
-		}
-		argv = append(argv, "--")
-		argv = append(argv, o.operands...)
-		sc := c.sc.clone()
-		sc.wd = wd
-		cc := *c
-		cc.sc = sc
-		out, ok := st.dry(&cc, argv)
-		if !ok {
-			return
-		}
-		for _, l := range lines(out) {
-			if p, found := strings.CutPrefix(l, "Would remove "); found {
-				st.add(c, Effect{Kind: Remove, Path: filepath.Join(wd, strings.TrimSuffix(p, "/"))})
-			}
-		}
+		st.gitClean(c, rest)
 	case "checkout", "restore", "switch":
 		if root == "" || o.has("staged") && !o.has("worktree", "W") {
 			return
