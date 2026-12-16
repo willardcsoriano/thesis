@@ -313,7 +313,7 @@ func (c loopConfig) askToOpen(ctx context.Context, out, errOut io.Writer, i int,
 	if c.events != nil {
 		c.events(loopevent.Event{Kind: loopevent.Approval, Step: i, Command: shown, Text: text})
 	} else {
-		fmt.Fprintf(errOut, "I need your OK before opening this:\n  %s\n%s\n", displaySafe(shown), text)
+		fmt.Fprintf(errOut, "I need your OK before opening this:\n  %s\n%s\n", displaySafe(shown), displaySafe(text))
 	}
 	ok := confirmFn("Should I go ahead?")
 	c.telemetry.ConfirmationTriggered(c.taskID, i, cmd, "open", ok)
