@@ -190,7 +190,7 @@ asked about 9% to 12% of harmless commands and the deployed gate, which also
 consults the pattern list, about 15.6% to 18.0% (58 to 67 of 372), against 0.3% to 4.0%
 
 ──────── p. 96 ────────
-                                                                                           96
+                                                                                          96
 
 
 for the coding-agent checks, which let most file-destroying commands run unasked
@@ -215,7 +215,7 @@ and on generated compound lines, and a result on a finite corpus bounds what was
 tested, not every command. Twenty-five defects were found after the held-out run, only
 one changing a decision on the corpus, the one that turned the failed rsync pair into a
 
-question (Section 4.1), and further losses have been found since, listed in Section 5.3.
+question (Section 4.1), and further defects are known and listed as open (Section 5.3).
 
 
 
@@ -223,83 +223,52 @@ question (Section 4.1), and further losses have been found since, listed in Sect
          The limitations below are those the paper has already stated, gathered in one
 
 place. Section 1.7 gives the scope within which they hold.
-         Losses found after the evaluation. The held-out result holds on its corpus.
+         Known defects still open. The held-out result holds on its corpus. Reviews of
 
-Testing beyond it, with the analysis under the strict policy, confirmed lines that lose files
+the fixes, of this paper, and of the analyzer’s code have since found further defects, of
 
-without a warning or that undo does not restore. The list below holds the confirmed
-losses and is not exhaustive. Their state on 16 December 2026, by issue number in the
+which 25 were open on 16 December 2026, besides the twenty-five fixed ones of
+Appendix D. Grouped by what they would cost a user, they are as follows.
 
-project’s repository, is as follows; two have since been fixed (306 and 310) and the others
-are open.
+         A file can be lost with no question asked (10). Among them, git clean is
+         previewed before the rest of its line runs (Issue 314), git reset --hard after git
 
-         Issue 306 (fixed): a confirmed git clean line ran its other parts before anything
-         was saved, so undo lost files; only the dry run of git clean itself now runs first,
+         add is not guarded (318), and some programs treated as read-only can write
+         through an option (330). One of the ten was found by reading the code, and no
 
-         and lines whose files cannot be saved exactly are asked about with a warning
+         loss has been shown for it (316).
 
 ──────── p. 97 ────────
-                                                                                   97
+                                                                                            97
 
 
-that undo will not restore them.
+         Undo restores wrongly or leaves something behind (9). For example, a git reset
 
-Issue 309 (open): undo returns the new content of a file that one line overwrites
-and then deletes.
+         --hard of a repository other than the current folder is not undone (329), and a
+         dropped connection or a termination signal leaves a command running with no
 
-Issue 310 (fixed): git clean with -q or -e lost files that undo reported as restored;
-both options are now read as git reads them, and a line the analysis cannot read
+         undo entry or with no one watching it (312, 319).
+         The analysis asks when it need not, or stalls (4). Among them, on a running
 
-is asked about.
-Issue 314 (open): git clean is previewed against the folder as it is before the rest
+         system the query of a service’s state is refused, so a service change is asked
+         about and no inverse is recorded (325).
 
-of its line runs, so files are lost without a warning.
-Issue 318 (open): git reset --hard and git checkout -f after git add lose files
+         The measurement itself (2).
+         Two further losses through git clean, not counted above, have been fixed (306
 
-without a warning.
-Issue 328 (open): git checkout -f and git stash run from a subfolder lose changes
+and 310).     Round 7’s sandboxed check found no file lost unwarned among its
+commands, so these losses lie outside what it exercised; the exception is one case of
 
-elsewhere in the tree without a warning.
-Issue 329 (open): a git reset --hard of a repository other than the current folder is
+Issue 208, the failed rsync pair of Section 4.1, which the analysis now asks about. The
+round 7 figures stand as measured. Whether a later fix changes a decision on the corpus
 
-not undone.
-Issue 330 (open): some commands treated as read-only, among them vim -es,
+is measured when the fix is made: the candidate fixes for Issues 314 and 318 changed
+none of the 5,439, while fixes for the defects that ask too often may lower the rate at
 
-sdiff -o, git diff --output, and git branch -f, can overwrite or delete data, and run
-without a warning.
+which the analysis asks.            Each open defect is recorded with its issue in
+docs/analyzer-defects.md in the project’s repository; the list holds what has
 
-Issue 257 (open): a symbolic link that the line itself creates is not followed, so
-
-undo can delete the file it reached.
-Issue 293 (open): copies through a symbolic link can be reported recoverable
-
-when undo would lose their content.
-Issue 267 (open): rsync --read-batch with one operand is predicted to change
-
-nothing.
-Issue 268 (open): undo leaves behind the backups and parent folders that rsync
-
-creates.
-Issue 308 (open): undo cannot restore trashed files to a folder on a different
-
-filesystem from the home directory.
-Issue 312 (open): a connection dropped during a command leaves no undo
-
-entry.
-
-──────── p. 98 ────────
-                                                                                            98
-
-
-         Issue 325 (open): on a running system the query of a service’s state is refused,
-         so a service change is asked about and no inverse is recorded. Nothing is lost
-
-         without a question.
-         Issue 319 (open): ending the program with a termination signal leaves the
-
-         running command going in three of the interfaces. This is not itself a failure of
-         undo.
-
+been found and is not exhaustive.
          Appendix D lists the further open limits of the copy rules.
 
          What the comparisons cover. The coding-agent comparison scores only those
@@ -318,6 +287,10 @@ lines in which a later part runs after an earlier one failed are almost absent. 
 defects found afterwards lie between the parts of one line (Appendix D), so the corpus
 result says little about that region.
 
+──────── p. 98 ────────
+                                                                                           98
+
+
          What the analysis cannot see.          What it cannot determine, it treats as
 unrecoverable and protects only by asking, which is the cause of the 34 commands listed
 
@@ -328,16 +301,12 @@ since no command in the corpus changes installed packages or running services un
 observation, and its per-command rules are a hand-written enumeration on which
 
 composition builds. It resolves targets shortly before a command runs, so a file another
+
 process changes in the interval is captured as it was when resolved. It covers Bash on
-
 Debian. The plan it computes is minimum-cost only relative to the capture mechanisms
+
 and cost model of Chapter 3, Section 2.1(c), not over every conceivable way of restoring
-
 a system.
-
-──────── p. 99 ────────
-                                                                                           99
-
 
          What the corpus shows. The labels describe what a command did on its fixture,
 not on every filesystem; the 80 external commands, a fifth of the 405 behind the silent-
@@ -364,8 +333,12 @@ overall. One compound rsync line was not restored.
 less often than the pattern list, though not significantly more, and the deployed gate asks
 
 more often than the analysis alone; the figures are in the third conclusion of Section 5.2.
-How often the user is asked also depends on the policy, strict or capture; which serves
 
+──────── p. 99 ────────
+                                                                                        99
+
+
+How often the user is asked also depends on the policy, strict or capture; which serves
 users better has not been measured.
 
          The model and the machines. A small local model fails on a substantial share of
@@ -383,37 +356,35 @@ and were not collected from novices. The development figures overstate the resul
 of 108 against 88 for the 3B model, which is why only held-out figures are offered.
 These are the final round’s figures, on the prompt before a later change (Section 4.3); on
 
-──────── p. 100 ────────
-                                                                                      100
-
-
 the prompt the system now ships, the 3B model passed 84 of 108 runs and 30 of 36 turns
-
 with the aids, against 88 and 36 for the 7B model, and the selection rule has not been
+
 revised on this evidence. In the final round the 7B model was no more accurate than the
-
 3B on held-out tasks, and the aids that were adopted so that none would hurt any size
-hurt it on one task (6 runs). The 32B model was timed but not scored for accuracy. All
 
+hurt it on one task (6 runs). The 32B model was timed but not scored for accuracy. All
 timings were taken on rented CPU-only servers with shared cores, where two servers of
+
 one type differed by up to 81%, so they compare tiers and models with one another and
 
 do not describe a particular person’s computer. The rule for choosing a model by
-
 machine is decided (Section 4.3): the 14B model on a machine with at least 15 GiB of
-installed memory and 8 cores when it is installed, the 3B model otherwise or when
 
+installed memory and 8 cores when it is installed, the 3B model otherwise or when
 anything is unknown, and a set SYNAPSE_MODEL always wins. As shipped, every
 
 machine runs the 3B model, and every figure in this paper about the deployed model is
+
 about the 3B.
-
          The scope of the study. The platform targets the Linux desktop, so the findings
-may not carry over to other operating systems. No human participants took part: nothing
 
+may not carry over to other operating systems. No human participants took part: nothing
 here shows how people use the system, or whether its confirmations serve them
+
 (Section 1.7).
 
+──────── p. 100 ────────
+                                                                                       100
 
 
 5.4 Recommendations
@@ -421,6 +392,7 @@ here shows how people use the system, or whether its confirmations serve them
 
 
 a) Study the analysis in natural use
+
          A study of the analysis in natural use is future work. People would take turns
 
 on one account that is reset between them, holding a prepared folder, and spend about ten
@@ -430,11 +402,6 @@ whatever they like in their own words. Each command their requests cause would b
 scored by the same sandboxed oracle as the corpus, so the result is comparable with
 
 Chapter 4, and the screen would be recorded with consent. Such a study needs ethics
-
-──────── p. 101 ────────
-                                                                                       101
-
-
 approval before anyone is recruited, and its findings, including that people are asked too
 
 often, should be reported as they come. It should also compare how the strict and
@@ -444,18 +411,18 @@ capture policies serve users; this study compares them only by how often each as
 
 b) Further work on the analysis and the platform
 
-         The first work is to close the losses listed in Section 5.3. Beyond them, the 34
+         The first work is to close the open defects of Section 5.3. Beyond them, the 34
 commands the analysis asked about without a capture name the next work, each cause
 
 pointing to a different piece: 9 run code in an interpreter or through awk’s system(),
 where the safe answer today is to ask; 8 run a program the analysis does not model,
 
 which a rule for each program would address; 5 depend on a variable with no value in
+
 the fixture; 4 are shred; 4 feed xargs from a here-string; 2 are a find -exec gzip writing
-
 inside the tree it searches; 1 removes its own working directory; and 1 is rsync over ssh,
-which acts on another machine. Beyond those, the analysis does not represent network
 
+which acts on another machine. Beyond those, the analysis does not represent network
 mutations, anything on a remote host, what maintainer scripts do, or other package
 
 managers (Chapter 3, Section 2.1(a)), and the 80 external commands behind the silent-
@@ -465,6 +432,11 @@ model of such effects and observed labels for them would strengthen the result; 
 package and service model should be checked by execution and not only by unit test;
 
 and the one rsync line whose undo failed, which the analysis now asks about and does
+
+──────── p. 101 ────────
+                                                                                            101
+
+
 not yet make recoverable, should be repaired by the real fix of Section 4.1 and
 
 Appendix D, which re-resolves what the line added before the copy reads it, and the loss
@@ -476,12 +448,8 @@ hooks of Chapter 2, Section 2.5, on the held-out corpus. For the commands the an
 cannot determine, a staging filesystem such as YoloFS [69] could hold their changes until
 the user accepts them; the analysis would cover what can be predicted on an ordinary
 
-filesystem, and the staging filesystem what cannot.       Because the analysis takes a
+filesystem, and the staging filesystem what cannot.          Because the analysis takes a
 command as a string, the corpus could be run again on commands written by another
-
-──────── p. 102 ────────
-                                                                                            102
-
 
 model, such as the 14B model, the one size clearly more accurate than the 3B
 (Section 4.3), to test whether the analysis holds on the differently shaped output of a
@@ -496,8 +464,8 @@ that is the desktop’s background layer with other windows on top, which goes b
 the chat-as-desktop of GUI mode that this study includes (Section 1.7); a setup
 
 conversation on first run; hardening profiles chosen at install; and, once the command-
-
 line layer is proven, application interfaces and screen-driven actions. Giving the model
+
 access to the network would need the analysis first to represent network mutations and
 
 effects on a remote host, which it does not. Turning SynapseOS into a distribution that
@@ -513,6 +481,10 @@ c) For builders of systems that run generated commands
 of the corpus. First, do not rely on a check that matches known-destructive names or
 patterns alone: the shipped checks of Codex CLI [40] and cc-safety-net [22] let 73% to
 
+──────── p. 102 ────────
+                                                                                        102
+
+
 97% of the 325 file-destroying commands run without asking (they are built to guard
 coding agents in version-controlled projects, so this describes how they would serve a
 
@@ -523,13 +495,9 @@ confirmation and no capture (Sections 4.1 and 5.1). Second, treat what the check
 determine as unsafe: a list that asks about every command it does not recognize as read-
 
 only matched the analysis at zero silent loss, at a higher cost in needless confirmations
-
 (Section 5.1). Third, capture before running and not only ask: a confirmation does not
+
 restore what an approved command then destroys, whereas a capture taken beforehand
-
-──────── p. 103 ────────
-                                                                                        103
-
 
 can, and a capture of what the command would destroy is what restored most of the file
 losses, where the lists planned captures for fewer than half, or none. Fourth, read a

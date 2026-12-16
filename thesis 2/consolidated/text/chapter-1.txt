@@ -518,9 +518,9 @@ defects in the analysis and one in its undo, all fixed. Only the one that turned
 into a question changed a decision on the corpus, so no reported result changed (Chapter
 4, Section 4.1, reports the failure and the defects). Still later testing found lines, among
 them git clean and git reset --hard, that lose files without a warning or that undo does not
-restore; those still open are listed in Section 5.3. A copy whose source or destination is
-reached through a symbolic link can still be reported recoverable when undo would not
-restore it, an open limitation.
+restore; those still open are summarized in Section 5.3. A copy whose source or
+destination is reached through a symbolic link can still be reported recoverable when
+undo would not restore it, an open limitation.
 
          Third, the corpus bounds what the evaluation shows. It combines human-
 written commands from NL2Bash with templates written by the same team that wrote the
