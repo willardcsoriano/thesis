@@ -1086,14 +1086,12 @@ func ruleGit(st *state, c *call) {
 			if !o.has("f", "force", "discard-changes") {
 				return
 			}
-			paths = []string{"."}
-		}
-		if o.has("f", "force", "discard-changes") && len(paths) == 0 {
-			paths = []string{"."}
-		}
-		if len(paths) == 0 {
+			paths = nil
+		} else if len(paths) == 0 && !o.has("f", "force", "discard-changes") {
 			return
 		}
+		// No paths is a forced switch or checkout: it overwrites the whole tree,
+		// wherever in it the command runs.
 		st.gitDirtyWrites(c, wd, paths)
 	case "stash":
 		switch f := firstOperand(rest); {
@@ -1104,7 +1102,7 @@ func ruleGit(st *state, c *call) {
 			if o.has("u", "a", "include-untracked", "all") {
 				st.unrec(c, "git stash with untracked files removes files git does not track")
 			} else if root != "" {
-				st.gitDirtyWrites(c, wd, []string{"."})
+				st.gitDirtyWrites(c, wd, nil) // a stash takes the whole tree
 				// The stash entry is a ref the working-tree capture does not cover.
 				st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
 					Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
@@ -1152,20 +1150,30 @@ func ruleGit(st *state, c *call) {
 }
 
 // gitDirtyWrites adds a write for every tracked file under paths that differs from
-// HEAD: those are the files a checkout, restore, or stash would overwrite.
+// HEAD: those are the files a checkout, restore, or stash would overwrite. Paths
+// are read from wd, as git reads them; none means the whole working tree. The names
+// come back relative to the top of the tree, not to wd, so that a pathspec which
+// reaches outside wd (":/") loses nothing.
 func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 	sc := c.sc.clone()
 	sc.wd = wd
 	cc := *c
 	cc.sc = sc
-	argv := append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--relative", "--no-ext-diff", "--no-textconv", "HEAD", "--")
-	out, ok := st.dry(&cc, append(argv, paths...))
+	git := func(paths []string, args ...string) ([]byte, bool) {
+		return st.dry(&cc, append(append(append([]string{}, gitSafe...), args...), paths...))
+	}
+	top, ok := git(nil, "rev-parse", "--show-toplevel")
+	if !ok {
+		return
+	}
+	root := strings.TrimSuffix(string(top), "\n")
+	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", "HEAD", "--")
 	if !ok {
 		return
 	}
 	for _, f := range bytes.Split(out, []byte{0}) {
 		if len(f) > 0 {
-			if p := filepath.Join(wd, string(f)); st.exists(p) {
+			if p := filepath.Join(root, string(f)); st.exists(p) {
 				st.add(c, Effect{Kind: Write, Path: p})
 			}
 		}
