@@ -17,6 +17,11 @@
 
 <p>The evidence for the research questions is the corpus evaluation of Sections&nbsp;3.1 and 3.2: a labeled corpus of commands whose ground truth comes from sandboxed execution, with no human participants.&nbsp; The analysis takes a shell command as a string and is indifferent to what produced it, so the platform of Section&nbsp;2 is where the analysis is deployed, not where it is measured.</p>
 
+<!-- ── Research Design ── -->
+<h2 id="sec-research-design">Research Design</h2>
+
+<p class="no-indent">This study is quantitative, developmental and experimental research.&nbsp; It is developmental in that it designs and builds an artifact, the recoverability analysis (Objectives&nbsp;1 to 3), and experimental in that it evaluates that artifact under controlled conditions (Objectives&nbsp;4 and&nbsp;5).&nbsp; Development is needed because RQ1 to RQ3 ask whether such an analysis can be constructed, which building and checking it answers.&nbsp; Experiment is needed because RQ4 and RQ5 are comparative: every system and every ablated variant decides on the same held-out commands, a within-item paired design, and paired tests assess the differences (Section&nbsp;3.1(c)).&nbsp; File effects are observed by running commands in a sandbox rather than judged by a person, and commands whose effects the filesystem cannot show are labeled by a stated rule (Section&nbsp;1.2(b)).&nbsp; No human participants take part.</p>
+
 <!-- ── Conceptual Framework ── -->
 <h2 id="sec-conceptual-framework">Conceptual Framework</h2>
 
