@@ -21,12 +21,12 @@ syntax.
           The wish to remove that translation, and instruct a computer in ordinary
 
 language, is old: the Berkeley UNIX Consultant, an early system for conversing with an
-operating system, was operational by the late 1980s [44].       Large language models
+operating system, was operational by the late 1980s [46].       Large language models
 (LLMs) and multimodal foundation models1 have revived it with far greater capability.
 
-They translate natural language into Bash commands with usable accuracy [10, 42], and
-computer-using agents2 built on them operate desktop, mobile, and web applications [48,
-49, 51, 52]. Increasingly, these systems act by running commands on a real machine,
+They translate natural language into Bash commands with usable accuracy [10, 44], and
+computer-using agents2 built on them operate desktop, mobile, and web applications [50,
+51, 53, 54]. Increasingly, these systems act by running commands on a real machine,
 
 and so on a person’s own files.
           In writing the command for a person who could not, language models also
@@ -43,16 +43,16 @@ the command ran.
                                           1
 
 ──────── p. 2 ────────
-                                                                                        2
+                                                                                          2
 
 
-        Knowing what to save is not simple, because shell commands are programs.
+         Knowing what to save is not simple, because shell commands are programs.
 
 Their targets may be hidden inside other commands, as in sudo rm, find -exec,
 
 or xargs, or computed only while they run, as in rm $(ls *.log), so what a
 
-command will change cannot be read from its name.          Determining that before the
+command will change cannot be read from its name.            Determining that before the
 command runs, and saving beforehand exactly what it would destroy, is therefore a
 
 problem of program analysis rather than of interface design. This study addresses that
@@ -63,7 +63,7 @@ which the analysis is deployed and validated.
 
 1.2 Gap and Opportunity
 
-        Tools that run commands written by a language model already try to protect the
+         Tools that run commands written by a language model already try to protect the
 people who use them, but none of them works out, before a command runs, what it
 would destroy and saves that so the command can be undone. The systems surveyed in
 
@@ -71,79 +71,79 @@ Chapter 2 that run generated commands protect in one of two ways. Most guard by
 permission: they match the command against a list of patterns judged dangerous, then
 
 allow it, refuse it, or put it to the user, as in the dangerous-command check of OpenAI’s
-Codex CLI [28] and in cc-safety-net, a guard used with several AI coding agents [17]. A
+Codex CLI [29] and in cc-safety-net, a guard used with several AI coding agents [17]. A
 few shipping systems add coarse recovery: Alibaba Cloud’s ANOLISA, a Linux
 
 distribution for AI agents, snapshots an agent’s workspace before key operations or after
 each round of conversation and can roll back to any snapshot [1], but a rollback restores
 everything since the snapshot, not what one command destroyed.
 
-        A list judges a command by its name and arguments, so it misses what the
+         A list judges a command by its name and arguments, so it misses what the
 command touches through another command or through a target computed at run time,
 
 and neither a list nor a snapshot can say, before a command runs, whether it will lose
 anything. Designs closer to this study’s aim do not close the gap either. NaSh, a design
-for a natural-language shell, proposes summaries of what a command would affect and
+for a natural-language shell, proposes selective undo and summaries of a command’s
 
-selective undo but leaves their mechanism open [10], and try contains a command’s
-effects only by running it, for the user to judge [18]. No system in the surveyed
+effects, both obtained by running it in a sandbox [10]; SaSh analyzes a shell program
+before it runs to find bugs but restores nothing [19]; and try contains a command’s effects
 
 ──────── p. 3 ────────
                                                                                           3
 
 
-literature, and no shipping tool examined, derives from a generated command’s structure,
-before it runs, what it would destroy and captures exactly that so that the command can
+only by running it, for the user to judge [18]. No system in the surveyed literature, and
+no shipping tool examined, derives from a generated command’s structure, before it runs,
 
-be undone; that is the gap this study addresses.
+what it would destroy and captures exactly that so that the command can be undone; that
+is the gap this study addresses.
+
          The opportunity is algorithmic. A command’s effect can often be derived from
-
 the command itself, before it runs, and what it would destroy saved first; where it cannot
 be derived, the analysis can say so and ask. This study builds that analysis, on a few
-terms used throughout. An effect is one thing a command does to one path — reading,
 
+terms used throughout. An effect is one thing a command does to one path — reading,
 creating, writing, or removing it, or changing its permissions — or to the system’s
 installed packages and running services. A pre-image is the data an effect would destroy,
+
 and capturing it means saving it before the command runs, by the cheapest means that
-
 suffices — a hardlink, a copy, or a record — so that undo can restore it.
-         Two mechanisms find a command’s effects.           Composition follows effects
 
+         Two mechanisms find a command’s effects.           Composition follows effects
 through the operators that join commands into one line (;, &&, ||, pipes, and
 
 redirection) and through the commands that run other commands (wrappers such as
-
 sudo, find -exec, xargs, sh -c strings, eval, and loops). Resolution learns
 
 targets known only at run time by running a form of the command first proven to change
-
 nothing. From those effects the analysis reaches a verdict, one of three: recoverable, if
 undoing the command needs nothing saved because it only creates or moves files;
+
 recoverable with capture, if undoing it needs pre-images saved first; and unrecoverable,
-
 if no capture would restore what it does, or the analysis cannot tell. The analysis fails
-closed: anything it cannot determine is unrecoverable, so the user is asked. Which
 
+closed: anything it cannot determine is unrecoverable, so the user is asked. Which
 verdicts are put to the user is set by a confirmation policy: the strict policy asks before
 every command that is not plainly recoverable, and the capture policy asks only before
 unrecoverable ones, capturing the rest silently.
-         Because the analysis takes a command as a string, it is independent of the
 
+         Because the analysis takes a command as a string, it is independent of the
 interface and of the model that wrote the command.             The interface used here,
 SynapseOS, is a conversational interface layer built for this study over a Linux desktop
 that keeps running underneath it, and is the experimental platform on which the analysis
-is deployed. The setting has gaps of its own (Chapter 2, Section 2.9): no surveyed
 
 ──────── p. 4 ────────
                                                                                         4
 
 
-system, implemented and evaluated, places a conversational layer over a whole desktop
+is deployed. The setting has gaps of its own (Chapter 2, Section 2.9): no surveyed
 
-session for the person using the machine [21, 49]; the Linux work that exists serves
+system, implemented and evaluated, places a conversational layer over a whole desktop
+session for the person using the machine [22, 51]; the Linux work that exists serves
 servers and agents, not an end user’s desktop [1, 10]; and controlled comparisons with
 the conventional graphical workflow cover narrow slices, such as a single application
-[22]. These gaps are not this study’s contribution, but they are why the analysis is
+[23]. These gaps are not this study’s contribution, but they are why the analysis is
+
 deployed in a working interface and not only measured on a corpus.
 
 
@@ -151,25 +151,26 @@ deployed in a working interface and not only measured on a corpus.
 1.3 Statement of the Problem
          Language models have made it practical to turn a request in ordinary language
 into a shell command, and conversational interfaces, coding assistants, and agentic tools
-increasingly run what a model writes on the user’s own system. A generated command
 
+increasingly run what a model writes on the user’s own system. A generated command
 can be wrong, or broader than the request intended, and the tools that run such
 commands today do not determine what must be saved for its damage to be undone
 (Section 1.2). This study addresses the problem of determining, before a generated shell
 command runs, what it would change, whether the change can be undone, and the least
 that must be captured beforehand so that it can be. The problem is studied where it is
-acute — a person who does not read shell syntax, operating a Linux desktop through
 
+acute — a person who does not read shell syntax, operating a Linux desktop through
 conversation — but the analysis applies wherever generated Bash commands run on a
 system like the one studied.
          Specifically, the study seeks to answer the following questions:
       1. How can the effect of a shell command on a system be represented formally, so
-         that whether the command can be undone is a predicate over that representation,
 
+         that whether the command can be undone is a predicate over that representation,
          and so that anything the representation cannot determine is treated as
          unrecoverable rather than safe?
       2. Can a command’s effects be derived from its syntactic structure before it runs —
          composed through the operators that join commands and the commands that run
+
          other commands, with targets known only at run time (command substitutions,
 
 ──────── p. 5 ────────
@@ -318,7 +319,7 @@ following.
   effect semantics in the tradition of abstract interpretation, which reasons soundly
   about what a program could do without running it, and of type-and-effect
   systems, which track what a program changes and not only what it computes [6,
-  16, 39]. A command is represented by the set of effects its syntax implies,
+  16, 41]. A command is represented by the set of effects its syntax implies,
   resolved against a working directory, and the verdict is a predicate over that set.
 
   Soundness is one-sided: over-approximating what a command destroys costs a
@@ -368,7 +369,7 @@ following.
 
          the same commands (each p < 10−42), and silent loss stays at zero throughout.
 
-         Chapter 3, Sections 3.1–3.2, reports the full results.
+         Chapter 4, Sections 4.1–4.2, reports the full results.
          The supporting artifact is not a research contribution; it is how the contribution
 is deployed.
       1. SynapseOS, the experimental platform. A single binary running over an
@@ -395,7 +396,7 @@ following groups:
         generated commands with lists of dangerous patterns. On this study’s corpus,
         the shipped checks of Codex CLI and cc-safety-net let most file-destroying
         commands run with neither a confirmation nor a capture, and even this study’s
-        pattern-list baseline let some through (Section 1.5) [17, 28]. The analysis adds
+        pattern-list baseline let some through (Section 1.5) [17, 29]. The analysis adds
         what a list cannot, a capture from which the command can be undone, and can
 
         sit in front of any system that runs generated Bash commands on a Debian-like
@@ -411,10 +412,10 @@ following groups:
         read a shell command cannot judge one a model wrote for them, so letting a
 
         model act for them is safe only if what it destroys can be restored; the analysis
-        supplies that for the commands it can determine, and asks first about the rest.
-        The platform could later host accessibility-specific configurations, such as
-        speech-driven operation for users with motor impairments [11, 29, 30], which
-        are outside this study’s scope.
+        supplies that for the commands it can determine, with the open exceptions of
+        Section 5.3, and asks first about the rest.      The platform could later host
+        accessibility-specific configurations, such as speech-driven operation for users
+        with motor impairments [11, 30, 32], which are outside this study’s scope.
 
 ──────── p. 11 ────────
                                                                                           11
@@ -442,80 +443,84 @@ through the standard command-line toolchain.         The Linux kernel, the core 
 utilities, and the existing ecosystem of Linux applications are not modified. The platform
 work also covers making the chat the desktop in GUI mode, the first thing the user sees
 at login, which opens applications, files, folders, and web addresses on request and sits
-beside what it opens, one Alt+Tab away.
-         The following limitations are acknowledged, those of the analysis first.
+beside what it opens, one Alt+Tab away. GUI mode is implemented and tested
+automatically, but has not yet been run through a real login.
 
+         The following limitations are acknowledged, those of the analysis first.
          First, what the analysis cannot determine, such as code run by an interpreter,
 programs it does not model, and variables with no value, it treats as unrecoverable, and
 so protects only by asking first. Of the 325 file-destroying commands in the corpus, 34
 (10.5%) are protected only this way (Chapter 4, Section 4.1, lists them by cause).
-         Second, parts of the analysis rest on weaker evidence or on assumptions. Its
 
+         Second, parts of the analysis rest on weaker evidence or on assumptions. Its
 model of package and service changes is checked by unit tests rather than by execution,
 since no command in the corpus changes installed packages or running services under
-observation (Chapter 3, Section 3.1(d)).      Its per-command rules are a hand-written
 
 ──────── p. 12 ────────
                                                                                             12
 
 
-enumeration, which composition builds on rather than replaces. It resolves targets shortly
+observation (Chapter 3, Section 3.1(d)).       Its per-command rules are a hand-written
 
+enumeration, which composition builds on rather than replaces. It resolves targets shortly
 before the command runs, so a file another process changes in the interval is captured as
 it was when resolved. Undo restored 630 of the 631 commands executed in the recovery
 check, and testing after the evaluation found twenty-four defects in the analysis and one
 in its undo, all fixed, and only the one that turned the failure below into a question
-changed a decision on the corpus, so no reported result changed (Chapter 4, Section 4.1,
 
-reports the failure and the defects). The one undo failure is a pair of rsync calls; the
+changed a decision on the corpus, so no reported result changed (Chapter 4, Section 4.1,
+reports the failure and the defects). Still later testing found lines, among them git clean
+and git reset --hard, that lose files without a warning or that undo does not restore; those
+still open are listed in Section 5.3. The one undo failure is a pair of rsync calls; the
 analysis has since been changed to ask about such lines, but it does not yet make them
+
 recoverable. A copy whose source or destination is reached through a symbolic link can
 still be reported recoverable when undo would not restore it, an open limitation.
          Third, the corpus bounds what the evaluation shows. It combines human-
-
 written commands from NL2Bash with templates written by the same team that wrote the
 analysis’s rule table and the pattern-list baseline. Each label describes what a command
+
 did on its fixture, the files and directories prepared for it to run on, not on every possible
 filesystem; and the 80 external commands, a fifth of the 405 behind the silent-loss result,
 are labeled from a table, weaker evidence than the 697 observed in the sandbox. The
-
 corpus was also written by people, not by the model.             On a smaller partition of
 commands the deployed model wrote, the result pointed the same way, but the analysis
 let one command through silently, a listing that partition’s own external-partition rule
+
 mislabeled as device access, and its advantage in capture coverage over the pattern list
 was not significant; that result rests on 19 losses (Chapter 4, Section 4.1). Chapter 3,
 Section 3.1(d), states these threats and their mitigations. And the 777-command corpus,
-
 drawn from the same pools as the earlier rounds used to develop the analysis, repeats 416
 of their commands; on the 361 it does not repeat, silent loss stays at zero and capture
-coverage is 84.7%, against 52.7% and 37.5% for the pattern list (Chapter 4, Section 4.1).
-         Fourth, the recovery plan is minimum-cost relative to the capture mechanisms
-and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable way of
 
-restoring a system.
+coverage is 84.7%, against 52.7% and 37.5% for the pattern list (Chapter 4, Section 4.1).
 
 ──────── p. 13 ────────
-                                                                                                           13
+                                                                                                       13
 
 
-           Fifth, the analysis does not ask less often than the pattern list, which it does not
+           Fourth, the recovery plan is minimum-cost relative to the capture mechanisms
 
-significantly exceed (32 to 45 against 30 of 372), or than the coding-agent checks (1 to
+and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable way of
+restoring a system.
+           Fifth, the analysis asks no less often than the pattern list, though not significantly
+more (32 to 45 against 30 of 372), and more often than the coding-agent checks (1 to
 15). The deployed gate, which also consults the pattern list, asks about 58 to 67 (16% to
+
 18%), still well below the fail-closed list’s 27%. How often the user is asked also
 depends on the policy, strict by default or capture (Chapter 3, Section 2.1(e)), and which
 serves users better has not been measured.
-
            Sixth, the platform commits to a locally hosted, open-weights, code-specialized
 language model sized to the machine (Qwen2.5-Coder-3B-Instruct on the smallest
 machines) rather than a hosted frontier model, prioritizing privacy and offline operation
+
 over the potentially higher capability of larger hosted alternatives5 . This may limit how
 often a request is translated correctly, which bounds how useful the platform is but not
 the analysis, since the analysis takes whatever command it is given.
-
            Seventh, the platform targets the Linux desktop, so the findings may not carry
 over to other operating systems, and the evaluation involves no human participants, so
-nothing is claimed about how people use the system.                                Accessibility-specific
+
+nothing is claimed about how people use the system.                             Accessibility-specific
 configurations such as speech-instructed operation for atypical speech [11] are out of
 scope.
 
@@ -530,18 +535,18 @@ Notes
          2. Computer-using agents are AI systems that interact with a computer’s graphical environment
             — clicking, typing, reading the screen — to complete tasks on behalf of a user. Unlike shell-
             level automation, they operate through the same visual interface a human would use.
-         3. The session layer (or simply, the session) is the software the user directly interacts with
-            immediately after login — the desktop shell, window manager, session manager, and
-            application launcher on a graphical system, or the login shell on a text terminal. It is distinct
-            from the userland (or user space): the core system libraries and command-line tools (e.g.,
 
 ──────── p. 14 ────────
-                                                                                                  14
+                                                                                                   14
 
 
-  glibc, coreutils, bash, apt) that run outside the kernel and that the session layer itself depends
-  on and invokes. SynapseOS sits above the session layer and does not replace it; the
-  underlying userland is unchanged.
+3. The session layer (or simply, the session) is the software the user directly interacts with
+   immediately after login — the desktop shell, window manager, session manager, and
+   application launcher on a graphical system, or the login shell on a text terminal. It is distinct
+   from the userland (or user space): the core system libraries and command-line tools (e.g.,
+   glibc, coreutils, bash, apt) that run outside the kernel and that the session layer itself depends
+   on and invokes. SynapseOS sits above the session layer and does not replace it; the
+   underlying userland is unchanged.
 4. A Linux session manager is the program that starts after user login and establishes the
    graphical environment — launching the window manager, desktop shell, and background
    services. SynapseOS does not replace this component: it launches over the session that the
