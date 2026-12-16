@@ -136,7 +136,7 @@ func (st *state) gitClean(c *call, rest []string) {
 	if why := st.cleanStale(&cc, root); why != "" {
 		st.unresolved(c, why+", so what git clean removes cannot be listed beforehand")
 	}
-	defer func() { st.virt.cleans++ }()
+	defer func() { st.virt.previews++ }()
 	out, status := splitStatus(raw)
 	if status != "0" {
 		st.unresolved(c, "git clean's dry run failed (exit status "+status+"), so what it removes cannot be listed beforehand")
@@ -162,6 +162,20 @@ func (st *state) gitClean(c *call, rest []string) {
 	}
 }
 
+// previewStale is cleanStale for git reset --hard, checkout, restore and stash:
+// what they put back is listed from the index and HEAD before the line, so any
+// earlier change but a plain removal of something git does not read counts (#318).
+// An earlier git clean does not: it removes only files those commands leave alone.
+func (st *state) previewStale(c *call, root string) string {
+	switch {
+	case st.virt.stale:
+		return "an earlier part of the line can change the index, the files git compares or its settings"
+	case changesGitEnv(c.sc):
+		return "the line sets variables that decide which repository, index or settings git reads"
+	}
+	return st.removesGitInput(c, root)
+}
+
 // cleanStale says why what git clean finds when it runs may differ from what its
 // dry run found before the line, or "" when it cannot. It does not model the
 // change: anything but a plain removal of something git does not read counts.
@@ -169,11 +183,19 @@ func (st *state) cleanStale(c *call, root string) string {
 	switch {
 	case st.virt.stale:
 		return "an earlier part of the line can change files or git's settings"
-	case st.virt.cleans > 0:
-		return "an earlier git clean on the line removes files first"
+	case st.virt.previews > 0:
+		return "an earlier git clean, reset, checkout, restore or stash on the line changes files first"
 	case changesGitEnv(c.sc):
 		return "the line sets variables that decide which settings git reads"
-	case len(st.virt.removed) == 0:
+	}
+	return st.removesGitInput(c, root)
+}
+
+// removesGitInput says which file an earlier part of the line removes that git
+// reads when it decides what a command changes, or "" when none: an ignore or
+// attributes file, anything in a git directory, or a file git takes settings from.
+func (st *state) removesGitInput(c *call, root string) string {
+	if len(st.virt.removed) == 0 {
 		return ""
 	}
 	// Removing an ignore file, anything in a git directory, or a file git takes
@@ -222,7 +244,7 @@ func (st *state) cleanStale(c *call, root string) string {
 	within := func(p, dir string) bool { return p == dir || strings.HasPrefix(p, dir+"/") }
 	for removed := range st.virt.removed {
 		for _, p := range []string{removed, filepath.Join(real(filepath.Dir(removed)), filepath.Base(removed))} {
-			hit := filepath.Base(p) == ".gitignore" || slices.Contains(strings.Split(p, "/"), ".git")
+			hit := filepath.Base(p) == ".gitignore" || filepath.Base(p) == ".gitattributes" || slices.Contains(strings.Split(p, "/"), ".git")
 			hit = hit || slices.ContainsFunc(read, func(f string) bool { return within(f, p) })
 			hit = hit || slices.ContainsFunc(gitDirs, func(d string) bool { return within(p, d) })
 			if hit {
