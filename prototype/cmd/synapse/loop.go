@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -21,6 +20,7 @@ import (
 	"synapseos/internal/gate"
 	"synapseos/internal/loopevent"
 	"synapseos/internal/ollama"
+	"synapseos/internal/precapture"
 	"synapseos/internal/session"
 	"synapseos/internal/telemetry"
 	"synapseos/internal/termsafe"
@@ -226,6 +226,12 @@ type loopConfig struct {
 	// taskID identifies which study task prompt these events belong to. It
 	// is meaningless without telemetry and is set by the same option.
 	taskID string
+
+	// studyDir, when non-empty, is where study capture keeps a copy of the
+	// working folder for each command (study.go). capturedStep is the last
+	// step copied, so a command asked about is not copied twice.
+	studyDir     string
+	capturedStep int
 
 	// answerDisabled suppresses the natural-language reply (D31). The
 	// polarity is deliberate: answering is the default, and a caller opts
@@ -445,7 +451,13 @@ func withoutAnswer() loopOption {
 // under taskID (M7). Used only by study builds; every other caller omits it
 // and logs nothing.
 func withTelemetry(l *telemetry.Logger, taskID string) loopOption {
-	return func(c *loopConfig) { c.telemetry = l; c.taskID = taskID }
+	return func(c *loopConfig) {
+		c.telemetry = l
+		c.taskID = taskID
+		if l != nil {
+			c.studyDir = os.Getenv("SYNAPSE_STUDY_DIR")
+		}
+	}
 }
 
 // runLoop is runAdHoc's testable core: propose the next command, classify
@@ -513,6 +525,9 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 	// sets taskOutcome immediately before returning.
 	taskOutcome := outcomeIncomplete
 	cfg.telemetry.TaskStart(cfg.taskID, task)
+	if cfg.studyDir != "" {
+		cfg.telemetry.Request(cfg.taskID, task)
+	}
 	defer func() {
 		cfg.telemetry.TaskEnd(cfg.taskID, taskOutcome, len(history))
 		if cfg.onEnd != nil {
@@ -651,7 +666,11 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			}
 			return exitCodeFor(taskOutcome)
 		}
-		cfg.telemetry.CommandIssued(cfg.taskID, i, cmd)
+		if cfg.studyDir != "" {
+			cfg.telemetry.HoldCommandIssued(cfg.taskID, i, cmd)
+		} else {
+			cfg.telemetry.CommandIssued(cfg.taskID, i, cmd)
+		}
 
 		if cfg.events != nil {
 			// Announced below, once it is known to be a command.
@@ -986,7 +1005,15 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				cfg.notice(out, "Something in the folder changed while you were deciding, so I checked the command again. Here is what it would do now:")
 				approved = ask()
 			}
+			// Snapshotted after the answer, so the copy is of the folder the
+			// command would run against; a declined command is copied too.
+			snapshotErr := cfg.studyCapture(i, wd, gd)
 			cfg.telemetry.ConfirmationTriggered(cfg.taskID, i, cmd, reason, approved)
+			if approved && snapshotErr != nil {
+				cfg.studyCaptureFailed(errOut, snapshotErr)
+				taskOutcome = outcomeCaptureFailed
+				return exitCodeFor(taskOutcome)
+			}
 			if !approved {
 				cfg.notice(out, "Cancelled.")
 				taskOutcome = outcomeDeclined
@@ -996,6 +1023,13 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				}
 				return exitCodeFor(taskOutcome)
 			}
+		}
+
+		// Does nothing for a command already captured at its prompt.
+		if err := cfg.studyCapture(i, wd, gd); err != nil {
+			cfg.studyCaptureFailed(errOut, err)
+			taskOutcome = outcomeCaptureFailed
+			return exitCodeFor(taskOutcome)
 		}
 
 		// Reversible gets the directory-diff safety net (undoBefore); a
@@ -1174,88 +1208,9 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 	return exitCodeFor(taskOutcome)
 }
 
-// backupBeforeIrreversible runs every pre-execution backup that applies to
-// a confirmed Irreversible cmd, matching each shape the classifier
-// recognizes to the mechanism that actually protects it: a content copy
-// for something that mutates a file's existing bytes in place, a hardlink
-// into trash for something that only removes a directory entry, a
-// captured commit SHA for a git reset, and a metadata record for a
-// recursive permission change. Every piece is independent and
-// best-effort — errOut gets a warning on failure, but nothing here ever
-// blocks the execution the user already confirmed.
-func backupBeforeIrreversible(ctx context.Context, cmd, wd string, errOut io.Writer) (contentBackups []undo.ContentBackup, trashed []undo.TrashedItem, gitReset string, metadataBackups []undo.MetadataBackup) {
-	targets := classifier.ContentMutationTargets(cmd, wd)
-	if dst, ok := classifier.CpOverwriteTarget(cmd, wd); ok {
-		targets = append(targets, dst)
-	}
-	if dst, ok := classifier.RawWriteOverwriteTarget(cmd, wd); ok {
-		targets = append(targets, dst)
-	}
-	if len(targets) > 0 {
-		var errs []error
-		contentBackups, errs = undo.BackupContent(targets)
-		for _, e := range errs {
-			fmt.Fprintf(errOut, "warning: could not back up a file before running: %v\n", e)
-		}
-	}
-
-	trashCandidates := classifier.TrashTargets(cmd, wd)
-	if dryRunCmd, ok := classifier.GitCleanDryRunCommand(cmd); ok {
-		dryCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		result := executor.Run(dryCtx, dryRunCmd)
-		cancel()
-		if result.Err != nil {
-			fmt.Fprintf(errOut, "warning: could not preview git clean's effect before running: %v\n", result.Err)
-		} else {
-			for _, p := range parseGitCleanDryRunOutput(result.Stdout) {
-				if !filepath.IsAbs(p) {
-					p = filepath.Join(wd, p)
-				}
-				trashCandidates = append(trashCandidates, p)
-			}
-		}
-	}
-	if len(trashCandidates) > 0 {
-		var errs []error
-		trashed, errs = undo.TrashPreserve(trashCandidates)
-		for _, e := range errs {
-			fmt.Fprintf(errOut, "warning: could not preserve a file before deleting it: %v\n", e)
-		}
-	}
-
-	if classifier.IsGitResetHard(cmd) {
-		sha, err := undo.CaptureGitHead(wd)
-		if err != nil {
-			fmt.Fprintf(errOut, "warning: could not capture git HEAD before resetting: %v\n", err)
-		} else {
-			gitReset = sha
-		}
-	}
-
-	if permTargets := classifier.RecursivePermissionTargets(cmd, wd); len(permTargets) > 0 {
-		var errs []error
-		metadataBackups, errs = undo.BackupMetadata(permTargets)
-		for _, e := range errs {
-			fmt.Fprintf(errOut, "warning: could not back up permissions before changing them: %v\n", e)
-		}
-	}
-
-	return contentBackups, trashed, gitReset, metadataBackups
-}
-
-// parseGitCleanDryRunOutput extracts the paths git clean -n reports it
-// would remove — "Would remove <path>" one per line, directories reported
-// with a trailing "/" — the exact shape verified empirically against a
-// real git repository (Session 26).
-func parseGitCleanDryRunOutput(stdout string) []string {
-	const prefix = "Would remove "
-	var paths []string
-	for _, line := range strings.Split(stdout, "\n") {
-		if rest, ok := strings.CutPrefix(line, prefix); ok {
-			paths = append(paths, strings.TrimSuffix(rest, "/"))
-		}
-	}
-	return paths
+// backupBeforeIrreversible is precapture.Backup.
+func backupBeforeIrreversible(ctx context.Context, cmd, wd string, errOut io.Writer) ([]undo.ContentBackup, []undo.TrashedItem, string, []undo.MetadataBackup) {
+	return precapture.Backup(ctx, cmd, wd, errOut, executor.Run)
 }
 
 // stepResultNote compacts an executed step's outcome into the one line a
