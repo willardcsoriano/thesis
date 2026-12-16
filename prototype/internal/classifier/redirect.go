@@ -17,8 +17,8 @@ import (
 const maxNestedShells = 4
 
 type redirectReading struct {
-	// args is the command with each redirect blanked out, so that "2>/dev/null"
-	// is not read as a path by the argument readers.
+	// args is the command with each output redirect blanked out, so that
+	// "2>/dev/null" is not read as a path by the argument readers.
 	args string
 	// writes are the files the command's redirects truncate, in order. Appends,
 	// descriptor copies, pseudo-devices and targets known only at run time are
@@ -95,13 +95,17 @@ func scanRedirects(src string, base, depth int, blanked []byte, writes *[]redire
 			if x.Word == nil {
 				return true
 			}
-			// A word that runs commands is left readable: what it runs may
-			// delete things.
-			end := x.Word.End()
-			if runsCommands(x.Word) {
-				end = x.Word.Pos()
+			// What a command reads from stays: xargs takes its operands from
+			// a here-string, so blanking it would lose the file it removes.
+			if !reads(x.Op) {
+				// A word that runs commands is left readable: what it runs may
+				// delete things.
+				end := x.Word.End()
+				if runsCommands(x.Word) {
+					end = x.Word.Pos()
+				}
+				blank(x.Pos(), end)
 			}
-			blank(x.Pos(), end)
 			target, literal := literalWord(x.Word)
 			if literal && truncates(x.Op, target) && !pseudoDevice(target) {
 				*writes = append(*writes, redirectWrite{base + int(x.OpPos.Offset()), target})
@@ -113,6 +117,15 @@ func scanRedirects(src string, base, depth int, blanked []byte, writes *[]redire
 		}
 		return true
 	})
+}
+
+// reads reports a redirect that only feeds the command its input.
+func reads(op syntax.RedirOperator) bool {
+	switch op {
+	case syntax.RdrIn, syntax.WordHdoc, syntax.Hdoc, syntax.DashHdoc:
+		return true
+	}
+	return false
 }
 
 func truncates(op syntax.RedirOperator, target string) bool {

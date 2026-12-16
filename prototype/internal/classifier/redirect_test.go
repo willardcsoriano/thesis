@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -54,6 +55,12 @@ func TestARedirectIsNotAnArgument(t *testing.T) {
 	} {
 		if got := TrashTargets(cmd, "/wd"); !reflect.DeepEqual(got, []string{"/wd/a"}) {
 			t.Errorf("TrashTargets(%q) = %q, want /wd/a alone", cmd, got)
+		}
+	}
+	// A here-string is where xargs gets the operand, so it is still backed up.
+	for _, cmd := range []string{"xargs -I{} rm {} <<< a", "xargs -I{} rm {} <<< a 2>/dev/null"} {
+		if got := TrashTargets(cmd, "/wd"); !slices.Contains(got, "/wd/a") || slices.Contains(got, "/dev/null") {
+			t.Errorf("TrashTargets(%q) = %q, want /wd/a among them", cmd, got)
 		}
 	}
 	// What a redirect's substitution runs is still read.
