@@ -2083,6 +2083,21 @@ func TestStepLimitWordingEdges(t *testing.T) {
 			t.Errorf("got %q", plain)
 		}
 	})
+	t.Run("success reported on stderr", func(t *testing.T) {
+		h := []loopStep{{command: "git checkout -b probe", result: executor.Result{Stderr: "\nSwitched to a new branch 'probe'\n"}}}
+		plain, legacy := stepLimitWording(h)
+		for _, s := range []string{plain, legacy} {
+			if !strings.Contains(s, "showed: Switched to a new branch 'probe'") {
+				t.Errorf("stderr not quoted: %q", s)
+			}
+		}
+	})
+	t.Run("stdout wins over stderr", func(t *testing.T) {
+		h := []loopStep{{command: "x", result: executor.Result{Stdout: "out\n", Stderr: "warn\n"}}}
+		if plain, _ := stepLimitWording(h); !strings.HasSuffix(plain, "showed: out") {
+			t.Errorf("got %q", plain)
+		}
+	})
 	t.Run("long output is cut on a rune", func(t *testing.T) {
 		line := strings.Repeat("é", stepLimitShown+40)
 		plain, legacy := stepLimitWording(ok("cat f", line))
