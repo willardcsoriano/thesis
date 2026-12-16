@@ -17,10 +17,17 @@ import (
 	"synapseos/internal/undo"
 )
 
-// Runner runs the one command a capture needs run: git clean's dry run. The
-// line it is given is the whole command with only clean made a preview, so
-// every other part of it runs too.
-type Runner func(ctx context.Context, cmd string) executor.Result
+// Runner runs the one command a capture needs run, git clean's dry run, in the
+// folder dir. The line holds nothing else from the confirmed command.
+type Runner func(ctx context.Context, dir, line string) executor.Result
+
+// Covered reports whether Backup can save everything cmd removes. It is false
+// only for a line with a git clean that holds a part whose effect cannot be
+// told without running it; the person is told before being asked.
+func Covered(cmd, wd string) bool {
+	plan := planClean(cmd, wd)
+	return plan.complete || (!plan.found && !classifier.IsGitCleanForce(cmd))
+}
 
 // Backup runs every pre-execution backup that applies to
 // a confirmed Irreversible cmd, matching each shape the classifier
@@ -39,6 +46,10 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 	if dst, ok := classifier.RawWriteOverwriteTarget(cmd, wd); ok {
 		targets = append(targets, dst)
 	}
+	plan := planClean(cmd, wd)
+	if plan.found {
+		targets = outermost(append(targets, plan.writes...))
+	}
 	if len(targets) > 0 {
 		var errs []error
 		contentBackups, errs = undo.BackupContent(targets)
@@ -47,22 +58,36 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 		}
 	}
 
-	trashCandidates := classifier.TrashTargets(cmd, wd)
-	if dryRunCmd, ok := classifier.GitCleanDryRunCommand(cmd); ok {
+	var trashCandidates []string
+	// A line with git clean that is fully read has its removals in the plan,
+	// each in the folder it runs in.
+	if !(plan.found && plan.complete) {
+		trashCandidates = classifier.TrashTargets(cmd, wd)
+	}
+	if plan.found {
+		trashCandidates = append(trashCandidates, plan.removes...)
+	}
+	for _, p := range plan.previews {
 		dryCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		result := run(dryCtx, dryRunCmd)
+		result := run(dryCtx, p.dir, p.line)
 		cancel()
 		if result.Err != nil {
 			fmt.Fprintf(errOut, "warning: could not preview git clean's effect before running: %v\n", result.Err)
-		} else {
-			for _, p := range parseGitCleanDryRunOutput(result.Stdout) {
-				if !filepath.IsAbs(p) {
-					p = filepath.Join(wd, p)
-				}
-				trashCandidates = append(trashCandidates, p)
+			continue
+		}
+		for _, path := range parseGitCleanDryRunOutput(result.Stdout) {
+			path, ok := unquotePath(path)
+			if !ok {
+				fmt.Fprintf(errOut, "warning: could not read a name git clean would remove: %s\n", path)
+				continue
 			}
+			if !filepath.IsAbs(path) {
+				path = filepath.Join(p.dir, path)
+			}
+			trashCandidates = append(trashCandidates, path)
 		}
 	}
+	trashCandidates = outermost(trashCandidates)
 	if len(trashCandidates) > 0 {
 		var errs []error
 		trashed, errs = undo.TrashPreserve(trashCandidates)
@@ -100,6 +125,9 @@ func parseGitCleanDryRunOutput(stdout string) []string {
 	var paths []string
 	for _, line := range strings.Split(stdout, "\n") {
 		if rest, ok := strings.CutPrefix(line, prefix); ok {
+			if strings.HasSuffix(rest, `/"`) {
+				rest = strings.TrimSuffix(rest, `/"`) + `"`
+			}
 			paths = append(paths, strings.TrimSuffix(rest, "/"))
 		}
 	}

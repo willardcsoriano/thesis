@@ -311,26 +311,33 @@ func gitSession(t *testing.T, cmd string) (r result, out string) {
 	return got.Commands[0], buf.String()
 }
 
-// The git clean preview runs the whole line, so it must run in the sandbox, on
-// the copy.
+// The preview runs only git clean's dry run (#306), so what the rest of the line
+// makes is gone again after undo, and the preview itself runs in the sandbox.
 func TestCleanPreviewStaysInTheCopy(t *testing.T) {
 	here := t.TempDir()
 	t.Chdir(here)
 
-	r, out := gitSession(t, "frobnicate-nothing; git clean -f -d")
-	if r.Unscored != "" || r.Label != "C" || !r.Restored {
-		t.Errorf("got %+v\n%s", r, out)
+	for _, line := range []string{
+		"frobnicate-nothing; git clean -f -d",
+		"touch scorer-escape-proof; frobnicate-nothing; git clean -f -d",
+	} {
+		r, out := gitSession(t, line)
+		if r.Unscored != "" || r.Label != "C" || !r.Restored {
+			t.Errorf("%s: got %+v\n%s", line, r, out)
+		}
 	}
-
-	// The preview creates the file, clean removes it, and undo brings it back,
-	// as it would in the session: the one thing not restored.
-	r, out = gitSession(t, "touch scorer-escape-proof; frobnicate-nothing; git clean -f -d")
-	if r.Unscored != "" || r.Label != "C" || !slices.Equal(r.NotBack, []string{"added scorer-escape-proof"}) {
-		t.Errorf("got %+v\n%s", r, out)
-	}
-
 	if left, err := os.ReadDir(here); err != nil || len(left) != 0 {
 		t.Errorf("the scorer's folder holds %v, %v", left, err)
+	}
+
+	// gitSession has already failed or skipped where there is no sandbox.
+	root := t.TempDir()
+	marker := filepath.Join(here, "ran-on-host")
+	s := &scorer{bwrap: oracle.Bwrap(), timeout: 10 * time.Second}
+	// Whatever it is given, it writes nothing outside the copy's sandbox.
+	s.preview(context.Background(), root, root, root, "touch "+quote(marker))
+	if _, err := os.Lstat(marker); !os.IsNotExist(err) {
+		t.Error("the preview ran on the host")
 	}
 }
 
