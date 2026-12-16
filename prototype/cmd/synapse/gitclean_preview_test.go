@@ -3,9 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -80,6 +83,19 @@ func takeTree(t *testing.T, root string) treesnap.Snapshot {
 	return s
 }
 
+// digest is one hash over every path, mode and content in s outside .git,
+// which git rewrites itself. It is logged for -v runs.
+func digest(s treesnap.Snapshot) string {
+	var lines []string
+	for p, v := range s {
+		if p != ".git" && p != "work/.git" && !strings.Contains("/"+p, "/.git/") {
+			lines = append(lines, p+" "+v)
+		}
+	}
+	slices.Sort(lines)
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(lines, "\n"))))[:12]
+}
+
 func TestBackupAloneLeavesTheFolderAsItWas(t *testing.T) {
 	for _, c := range cleanLines {
 		t.Run(c.line, func(t *testing.T) {
@@ -87,7 +103,9 @@ func TestBackupAloneLeavesTheFolderAsItWas(t *testing.T) {
 			before := takeTree(t, parent)
 			var errOut bytes.Buffer
 			backupBeforeIrreversible(context.Background(), c.line, dir, &errOut)
-			if d := treesnap.Diff(before, takeTree(t, parent)); len(d) != 0 {
+			after := takeTree(t, parent)
+			t.Logf("folder before %s, after Backup alone %s", digest(before), digest(after))
+			if d := treesnap.Diff(before, after); len(d) != 0 {
 				t.Errorf("Backup alone changed the folder: %v", d)
 			}
 		})
@@ -129,7 +147,9 @@ func TestConfirmedGitCleanLineIsUndoneOrSaidNotToBe(t *testing.T) {
 			if errs := undo.Apply(entry); len(errs) != 0 {
 				t.Errorf("undo errors: %v", errs)
 			}
-			if d := treesnap.Diff(before, takeTree(t, dir)); len(d) != 0 {
+			after := takeTree(t, dir)
+			t.Logf("folder before %s, after undo %s", digest(before), digest(after))
+			if d := treesnap.Diff(before, after); len(d) != 0 {
 				// .git/index is rewritten by git itself, never the person's work.
 				for _, p := range d {
 					if !strings.Contains(p, " .git") || strings.Contains(p, ".gitignore") {
