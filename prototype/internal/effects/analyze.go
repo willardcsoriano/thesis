@@ -96,14 +96,15 @@ type overlay struct {
 	// no plan; it tells a later tool that compares times (rsync -u, its quick check)
 	// that it will not see the tree as it is now.
 	touched map[string]bool
-	// git clean's dry run is made before the line, so these record what an earlier
-	// or concurrent part can have changed about what it will find (gitclean.go).
-	// stale: something other than a plain removal ran. rms: an rm ran. cleans: how
-	// many times a git clean that removes was listed. changes counts every change
-	// that sets stale or rms, so a pipeline can tell what its own stages changed
-	// without hiding from them what ran before it.
-	stale, rms      bool
-	cleans, changes int
+	// What git clean, reset --hard, checkout, restore and stash change is listed by
+	// asking git before the line runs, so these record what an earlier or concurrent
+	// part can have changed about what they will find (gitclean.go). stale:
+	// something other than a plain removal ran. rms: an rm ran. previews: how many
+	// such git commands were listed. changes counts every change that sets stale or
+	// rms, so a pipeline can tell what its own stages changed without hiding from
+	// them what ran before it.
+	stale, rms        bool
+	previews, changes int
 }
 
 func newOverlay() *overlay {
@@ -123,7 +124,7 @@ func (o *overlay) change(rm bool) {
 
 func (o *overlay) clone() *overlay {
 	n := newOverlay()
-	n.stale, n.rms, n.cleans, n.changes = o.stale, o.rms, o.cleans, o.changes
+	n.stale, n.rms, n.previews, n.changes = o.stale, o.rms, o.previews, o.changes
 	for k, v := range o.created {
 		n.created[k] = v
 	}
@@ -484,10 +485,10 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 	}
 	st.preAssign(s, sc)
 	if s.Background {
-		cleans := st.virt.cleans
+		previews := st.virt.previews
 		defer func() {
-			if st.virt.cleans > cleans {
-				st.issue(IssueUnresolved, st.text(s), "git clean runs in the background, so what it removes cannot be listed beforehand")
+			if st.virt.previews > previews {
+				st.issue(IssueUnresolved, st.text(s), "git clean, reset, checkout, restore or stash runs in the background, so what it changes cannot be listed beforehand")
 			}
 		}()
 	}
@@ -505,18 +506,37 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			// of them may fail.
 			stages := flattenPipe(x)
 			starts := make([]int, len(stages)+1)
-			cleans, changes := st.virt.cleans, st.virt.changes
+			// A stage that lists its changes beforehand is in doubt when another stage
+			// changes files; its own changes do not count. The flags are kept, so a
+			// stage still sees what ran before the pipeline.
+			previewing, changing := make([]bool, len(stages)), make([]bool, len(stages))
 			for i, stage := range stages {
 				if i > 0 {
 					st.virt.doubt()
 				}
 				starts[i] = len(st.an.Effects)
+				previews, changes := st.virt.previews, st.virt.changes
 				st.stmt(stage, sc.clone(), &pipeCtx{stages: stages, idx: i})
+				previewing[i], changing[i] = st.virt.previews > previews, st.virt.changes > changes
 			}
 			starts[len(stages)] = len(st.an.Effects)
 			st.racingMoves(starts)
-			if st.virt.cleans > cleans && st.virt.changes > changes {
-				st.issue(IssueUnresolved, st.text(s), "git clean runs at the same time as a command that changes files, so what it removes cannot be listed beforehand")
+			changers := 0
+			for _, c := range changing {
+				if c {
+					changers++
+				}
+			}
+			for i := range stages {
+				if others := changers; previewing[i] {
+					if changing[i] {
+						others--
+					}
+					if others > 0 {
+						st.issue(IssueUnresolved, st.text(s), "git clean, reset, checkout, restore or stash runs at the same time as a command that changes files, so what it changes cannot be listed beforehand")
+						break
+					}
+				}
 			}
 			st.virt.doubt()
 		case syntax.OrStmt:
@@ -708,8 +728,8 @@ func (st *state) loopBody(body []*syntax.Stmt, sc *scope, prep func(*scope)) {
 	scratch := st.child(st.depth)
 	scratch.virt = st.virt.clone()
 	scratch.stmts(body, once)
-	if scratch.virt.cleans > st.virt.cleans {
-		// A later pass runs git clean after whatever an earlier one did.
+	if scratch.virt.previews > st.virt.previews {
+		// A later pass runs the git command after whatever an earlier one did.
 		st.virt.stale = true
 	}
 	pass := sc.clone()
@@ -1164,7 +1184,7 @@ type call struct {
 	// found", so such commands are never resolved.
 	priv bool
 	// cleanOnly is set by git clean, which changes nothing a later git clean reads
-	// beyond what cleans already counts.
+	// beyond what previews already counts.
 	cleanOnly bool
 }
 
