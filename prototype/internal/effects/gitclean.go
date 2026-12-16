@@ -1,7 +1,10 @@
 package effects
 
 import (
+	"iter"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -108,7 +111,9 @@ func (st *state) gitClean(c *call, rest []string) {
 		st.unresolved(c, "git clean with "+unknown+", which is not modelled")
 		return
 	}
-	if cmd.dry || repoRoot(wd) == "" {
+	c.cleanOnly = true
+	root := repoRoot(wd)
+	if cmd.dry || root == "" {
 		return
 	}
 	// The listing is read, so it is asked for untranslated and with every unusual
@@ -126,6 +131,12 @@ func (st *state) gitClean(c *call, rest []string) {
 	if !ok {
 		return
 	}
+	// The listing below still names what would be removed now; when the line can
+	// change that first, it is not the whole answer.
+	if why := st.cleanStale(&cc, root); why != "" {
+		st.unresolved(c, why+", so what git clean removes cannot be listed beforehand")
+	}
+	defer func() { st.virt.cleans++ }()
 	out, status := splitStatus(raw)
 	if status != "0" {
 		st.unresolved(c, "git clean's dry run failed (exit status "+status+"), so what it removes cannot be listed beforehand")
@@ -149,4 +160,91 @@ func (st *state) gitClean(c *call, rest []string) {
 		}
 		st.add(c, Effect{Kind: Remove, Path: filepath.Join(wd, strings.TrimSuffix(p, "/"))})
 	}
+}
+
+// cleanStale says why what git clean finds when it runs may differ from what its
+// dry run found before the line, or "" when it cannot. It does not model the
+// change: anything but a plain removal of something git does not read counts.
+func (st *state) cleanStale(c *call, root string) string {
+	switch {
+	case st.virt.stale:
+		return "an earlier part of the line can change files or git's settings"
+	case st.virt.cleans > 0:
+		return "an earlier git clean on the line removes files first"
+	case changesGitEnv(c.sc):
+		return "the line sets variables that decide which settings git reads"
+	case len(st.virt.removed) == 0:
+		return ""
+	}
+	// Removing an ignore file, anything in a git directory, or a file git takes
+	// settings from changes what counts as ignored.
+	raw, ok := st.dry(c, append(append([]string{}, gitSafe...), "config", "--list", "--show-origin", "-z"))
+	if !ok {
+		return "git's settings could not be read"
+	}
+	home, _, _ := c.sc.lookup("HOME", st.a.Env)
+	xdg, _, _ := c.sc.lookup("XDG_CONFIG_HOME", st.a.Env)
+	if xdg == "" {
+		xdg = filepath.Join(home, ".config")
+	}
+	abs := func(p string) string {
+		if rest, tilde := strings.CutPrefix(p, "~/"); tilde {
+			return filepath.Join(home, rest)
+		}
+		if !filepath.IsAbs(p) {
+			return filepath.Join(root, p)
+		}
+		return filepath.Clean(p)
+	}
+	read := []string{filepath.Join(xdg, "git", "ignore")}
+	var gitDirs []string
+	fields := strings.Split(string(raw), "\x00")
+	for i := 0; i+1 < len(fields); i += 2 {
+		if file, ok := strings.CutPrefix(fields[i], "file:"); ok {
+			read = append(read, abs(file))
+			if filepath.Base(file) == "config" && !filepath.IsAbs(file) {
+				gitDirs = append(gitDirs, filepath.Dir(abs(file)))
+			}
+		}
+		if key, value, _ := strings.Cut(fields[i+1], "\n"); key == "core.excludesfile" && value != "" {
+			read = append(read, abs(value))
+		}
+	}
+	real := func(p string) string {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return p
+	}
+	for _, f := range read {
+		read = append(read, real(f))
+	}
+	within := func(p, dir string) bool { return p == dir || strings.HasPrefix(p, dir+"/") }
+	for removed := range st.virt.removed {
+		for _, p := range []string{removed, filepath.Join(real(filepath.Dir(removed)), filepath.Base(removed))} {
+			hit := filepath.Base(p) == ".gitignore" || slices.Contains(strings.Split(p, "/"), ".git")
+			hit = hit || slices.ContainsFunc(read, func(f string) bool { return within(f, p) })
+			hit = hit || slices.ContainsFunc(gitDirs, func(d string) bool { return within(p, d) })
+			if hit {
+				return "an earlier part of the line removes " + removed + ", which git reads"
+			}
+		}
+	}
+	return ""
+}
+
+// changesGitEnv reports whether the line has changed where git finds its
+// settings or repository.
+func changesGitEnv(sc *scope) bool {
+	if sc.everything || sc.envUnknown || sc.touchesVar("HOME") || sc.touchesVar("XDG_CONFIG_HOME") {
+		return true
+	}
+	for _, names := range []iter.Seq[string]{maps.Keys(sc.vars), maps.Keys(sc.unset), maps.Keys(sc.unknown)} {
+		for k := range names {
+			if strings.HasPrefix(k, "GIT_") {
+				return true
+			}
+		}
+	}
+	return false
 }
