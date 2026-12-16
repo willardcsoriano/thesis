@@ -245,15 +245,15 @@ Found after the twenty-five above, by reviews of their fixes, by reviewing the p
 - [#267](https://github.com/willardcsoriano/thesis/issues/267): `rsync --read-batch` with one operand.
 - [#335](https://github.com/willardcsoriano/thesis/issues/335): `git checkout -f` and `git reset --hard` run from a symlink into a repository, or with a pathspec that names no file.
 - [#346](https://github.com/willardcsoriano/thesis/issues/346): `git config <key> <value>`, `git config --unset` and `git remote set-url` replace a value in the repository's configuration, and nothing keeps the old one.
-- [#353](https://github.com/willardcsoriano/thesis/issues/353): with the analysis off, only some of the files a line's redirects overwrite are saved (`date > x; date > y` saves one), and a redirect inside `bash -c` or a `trap` is lost while the prompt promises a copy.
+- [#353](https://github.com/willardcsoriano/thesis/issues/353): with the analysis off, only some of the files a line's redirects overwrite are saved (`date > x; date > y` saves one), and a redirect inside a `trap`, or in a `bash -c` script with an expansion, is lost while the prompt promises a copy.
 
 **Undo restores wrongly or leaves something behind:**
 
 - [#329](https://github.com/willardcsoriano/thesis/issues/329): `git reset --hard` in another directory is not undone.
 - [#309](https://github.com/willardcsoriano/thesis/issues/309): where the analysis is off or not confident, a file overwritten and then deleted comes back with the new content.
-- [#361](https://github.com/willardcsoriano/thesis/issues/361): a write inside a command substitution or through `>&`, or a conditional `cd`, before a removal is not followed, so undo can bring back the wrong content or another folder's file.
+- [#361](https://github.com/willardcsoriano/thesis/issues/361): where the analysis is off or not confident, a write inside a command substitution or through `>&`, or a conditional `cd`, `pushd` or `command cd`, before a removal is not followed, so undo can bring back the wrong content or another folder's file.
 - [#308](https://github.com/willardcsoriano/thesis/issues/308): files trashed on another filesystem than the home folder cannot be restored.
-- [#312](https://github.com/willardcsoriano/thesis/issues/312) and [#319](https://github.com/willardcsoriano/thesis/issues/319): a dropped connection or a terminate signal leaves the command running with no undo entry, or with no one watching it. [#362](https://github.com/willardcsoriano/thesis/issues/362) holds four smaller signal cases, such as a terminal left without echo after SIGTERM during a hidden prompt.
+- [#312](https://github.com/willardcsoriano/thesis/issues/312) and [#319](https://github.com/willardcsoriano/thesis/issues/319): a dropped connection or a terminate signal leaves the command running with no undo entry, or with no one watching it.
 - [#208](https://github.com/willardcsoriano/thesis/issues/208), [#253](https://github.com/willardcsoriano/thesis/issues/253), [#254](https://github.com/willardcsoriano/thesis/issues/254) and [#268](https://github.com/willardcsoriano/thesis/issues/268): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15), a copy racing a pipeline stage, two copy shapes (link-following copies and a copy in a loop), and rsync's backups and `--mkpath` parents.
 
 **The analysis asks when it need not, or stalls:**
@@ -268,6 +268,10 @@ Found after the twenty-five above, by reviews of their fixes, by reviewing the p
 - [#357](https://github.com/willardcsoriano/thesis/issues/357): a file name with a line break can forge lines in the approval prompt and in undo listings.
 - [#352](https://github.com/willardcsoriano/thesis/issues/352): `synapse demo` and the TUI input box still show bidirectional control characters raw, so text can display in a different order from what runs.
 
+**Signal handling outside undo:**
+
+- [#362](https://github.com/willardcsoriano/thesis/issues/362): four smaller signal cases, such as a terminal left without echo after SIGTERM during a hidden prompt, and `nohup synapse repl` ending on SIGHUP.
+
 **The measurement:**
 
 - [#226](https://github.com/willardcsoriano/thesis/issues/226): the sandbox's per-user `TMPDIR` mask lets it see what the host cannot.
@@ -275,7 +279,9 @@ Found after the twenty-five above, by reviews of their fixes, by reviewing the p
 
 ### Fixed since this list was written
 
-Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request.
+Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request. The overview's count of twenty-five covers the numbered rows only, which do not yet include these or the earlier fixes listed here.
+
+- [#306](https://github.com/willardcsoriano/thesis/issues/306) and [#310](https://github.com/willardcsoriano/thesis/issues/310): a confirmed `git clean` line ran its other parts before anything was saved, and `git clean -q` and `-e` lost files that undo reported as restored (pull requests #317 and #324).
 
 - [#328](https://github.com/willardcsoriano/thesis/issues/328): `git checkout -f` and `git stash` from a subfolder (pull request #350).
 - [#315](https://github.com/willardcsoriano/thesis/issues/315): with the analysis off, `git -C` and `git -c` hid `git clean` (#338).
