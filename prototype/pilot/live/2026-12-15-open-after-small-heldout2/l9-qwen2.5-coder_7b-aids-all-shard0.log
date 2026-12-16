@@ -1,0 +1,11 @@
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=1 rep=1 secs=11.5 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=2 rep=1 secs=15.5 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=3 rep=1 secs=11.4 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=1 rep=2 secs=10.4 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=2 rep=2 secs=13.6 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=3 rep=2 secs=11.0 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=1 rep=3 secs=9.7 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=2 rep=3 secs=5.5 exit=0 ok=true capped=false outcome=complete
+    layer9_test.go:131: TURN set=heldout2 conv=Q1 turn=3 rep=3 secs=3.3 exit=0 ok=true capped=false outcome=complete
+--- PASS: TestLayer9Conversations (92.00s)
+PASS

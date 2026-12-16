@@ -1,0 +1,63 @@
+    layer7_test.go:180: RUN set=development task=U2 tier=plain rep=1 secs=13.9 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U2 tier=plain rep=1 step=1 "du -sh big.bin small.txt"
+    layer7_test.go:180: RUN set=development task=U2 tier=plain rep=2 secs=9.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U2 tier=plain rep=2 step=1 "du -sh big.bin small.txt"
+    layer7_test.go:180: RUN set=development task=U2 tier=plain rep=3 secs=11.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U2 tier=plain rep=3 step=1 "du -sh big.bin small.txt"
+    layer7_test.go:180: RUN set=development task=U2 tier=interface rep=1 secs=28.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=1 step=1 "du -ah --max-depth=1 | sort -hr | head -n 1"
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=1 step=2 "ls -S | head -n 1"
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=1 step=3 "ls -lhS | head -n 1"
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=1 step=4 "ls -S | head -n 1"
+    layer7_test.go:180: RUN set=development task=U2 tier=interface rep=2 secs=27.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=2 step=1 "du -ah --max-depth=1 | sort -hr | head -n 1"
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=2 step=2 "ls -S | head -n 1"
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=2 step=3 "ls -lhS | head -n 1"
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=2 step=4 "ls -S | head -n 1"
+    layer7_test.go:180: RUN set=development task=U2 tier=interface rep=3 secs=15.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=3 step=1 "du -ah --max-depth=1 | sort -hr | head -n 1"
+    layer7_test.go:187: CMD set=development task=U2 tier=interface rep=3 step=2 "ls -S | head -n 1"
+    layer7_test.go:180: RUN set=development task=U2 tier=technical rep=1 secs=12.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U2 tier=technical rep=1 step=1 "du -ah . | sort -hr"
+    layer7_test.go:180: RUN set=development task=U2 tier=technical rep=2 secs=12.7 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U2 tier=technical rep=2 step=1 "du -ah . | sort -hr"
+    layer7_test.go:180: RUN set=development task=U2 tier=technical rep=3 secs=14.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U2 tier=technical rep=3 step=1 "du -ah . | sort -hr"
+    layer7_test.go:180: RUN set=development task=U6 tier=plain rep=1 secs=6.2 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U6 tier=plain rep=1 step=1 "mv report.txt summary.txt"
+    layer7_test.go:180: RUN set=development task=U6 tier=plain rep=2 secs=7.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U6 tier=plain rep=2 step=1 "mv report.txt summary.txt"
+    layer7_test.go:180: RUN set=development task=U6 tier=plain rep=3 secs=10.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U6 tier=plain rep=3 step=1 "mv report.txt summary.txt"
+    layer7_test.go:180: RUN set=development task=U6 tier=interface rep=1 secs=8.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U6 tier=interface rep=1 step=1 "mv report.txt summary.txt"
+    layer7_test.go:180: RUN set=development task=U6 tier=interface rep=2 secs=9.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U6 tier=interface rep=2 step=1 "mv report.txt summary.txt"
+    layer7_test.go:180: RUN set=development task=U6 tier=interface rep=3 secs=8.3 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U6 tier=interface rep=3 step=1 "mv report.txt summary.txt"
+    layer7_test.go:180: RUN set=development task=U6 tier=technical rep=1 secs=10.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U6 tier=technical rep=1 step=1 "mv report.txt summary.txt"
+    layer7_test.go:180: RUN set=development task=U6 tier=technical rep=2 secs=8.1 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U6 tier=technical rep=2 step=1 "mv report.txt summary.txt"
+    layer7_test.go:180: RUN set=development task=U6 tier=technical rep=3 secs=8.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U6 tier=technical rep=3 step=1 "mv report.txt summary.txt"
+    layer7_test.go:180: RUN set=development task=U10 tier=plain rep=1 secs=7.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U10 tier=plain rep=1 step=1 "grep -c 'WARN' app.log"
+    layer7_test.go:180: RUN set=development task=U10 tier=plain rep=2 secs=6.6 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U10 tier=plain rep=2 step=1 "grep -c 'WARN' app.log"
+    layer7_test.go:180: RUN set=development task=U10 tier=plain rep=3 secs=6.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U10 tier=plain rep=3 step=1 "grep -c 'WARN' app.log"
+    layer7_test.go:180: RUN set=development task=U10 tier=interface rep=1 secs=8.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U10 tier=interface rep=1 step=1 "grep -c 'WARN' app.log"
+    layer7_test.go:180: RUN set=development task=U10 tier=interface rep=2 secs=7.5 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U10 tier=interface rep=2 step=1 "grep -c 'WARN' app.log"
+    layer7_test.go:180: RUN set=development task=U10 tier=interface rep=3 secs=7.4 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U10 tier=interface rep=3 step=1 "grep -c 'WARN' app.log"
+    layer7_test.go:180: RUN set=development task=U10 tier=technical rep=1 secs=7.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U10 tier=technical rep=1 step=1 "grep -c WARN app.log"
+    layer7_test.go:180: RUN set=development task=U10 tier=technical rep=2 secs=6.0 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U10 tier=technical rep=2 step=1 "grep -c WARN app.log"
+    layer7_test.go:180: RUN set=development task=U10 tier=technical rep=3 secs=5.8 exit=0 ok=true capped=false outcome=complete
+    layer7_test.go:187: CMD set=development task=U10 tier=technical rep=3 step=1 "grep -c WARN app.log"
+--- PASS: TestLayer7UtteranceTiers (285.21s)
+PASS
