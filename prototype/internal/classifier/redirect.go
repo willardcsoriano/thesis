@@ -51,6 +51,8 @@ type redirectFindings struct {
 type redirectWrite struct {
 	offset int
 	target string
+	// tilde marks an unquoted "~/", which the shell expands.
+	tilde bool
 }
 
 // readRedirects parses cmd as bash. A command that does not parse keeps its
@@ -61,17 +63,32 @@ func readRedirects(cmd string) redirectReading {
 	seen := make([]bool, len(cmd))
 	scanRedirects(cmd, 0, 0, blanked, seen, &found)
 	writes := found.writes
+	// A relative name in a line that changes folder, or "~/" in one that sets
+	// HOME, may be a file the line never writes: undo would put an old copy
+	// over the person's later edits, so it is not saved.
+	setsHome := strings.Contains(cmd, "HOME=")
+	elsewhere := func(target string) bool {
+		return found.moved && !filepath.IsAbs(target) || setsHome && strings.HasPrefix(target, "~/")
+	}
 	sort.SliceStable(writes, func(i, j int) bool { return writes[i].offset < writes[j].offset })
 	r := redirectReading{args: string(blanked), unknown: found.unknown}
 	for _, w := range writes {
-		r.writes = append(r.writes, w.target)
-		if found.moved && !filepath.IsAbs(w.target) {
+		if elsewhere(w.target) {
 			r.unknown = true
+			continue
 		}
+		if w.tilde {
+			w.target = filepath.Join(os.Getenv("HOME"), strings.TrimPrefix(w.target, "~/"))
+		}
+		r.writes = append(r.writes, w.target)
 	}
 	if i := lastTruncatingRedirectIndex(cmd); i >= 0 && !seen[i] {
 		if words := tokenizeShellWords(cmd[i+1:]); len(words) > 0 && !pseudoDevice(words[0]) {
-			r.unread = words[0]
+			if elsewhere(words[0]) {
+				r.unknown = true
+			} else {
+				r.unread = words[0]
+			}
 		}
 	}
 	return r
@@ -172,16 +189,12 @@ func scanRedirects(src string, base, depth int, blanked []byte, seen []bool, fou
 					found.unknown = true
 				}
 			case truncates(x.Op, target) && !pseudoDevice(target):
-				if rest, ok := strings.CutPrefix(target, "~/"); ok && unquotedTilde(x.Word) {
-					target = filepath.Join(os.Getenv("HOME"), rest)
-				}
-				found.writes = append(found.writes, redirectWrite{base + int(x.OpPos.Offset()), target})
+				tilde := strings.HasPrefix(target, "~/") && unquotedTilde(x.Word)
+				found.writes = append(found.writes, redirectWrite{base + int(x.OpPos.Offset()), target, tilde})
 			}
 		case *syntax.CallExpr:
-			if len(x.Args) > 0 {
-				if name, _ := literalWord(x.Args[0]); name == "cd" || name == "pushd" {
-					found.moved = true
-				}
+			if changesFolder(x.Args) {
+				found.moved = true
 			}
 			for _, w := range shellScripts(x.Args) {
 				nested(w)
@@ -189,6 +202,34 @@ func scanRedirects(src string, base, depth int, blanked []byte, seen []bool, fou
 		}
 		return true
 	})
+}
+
+// changesFolder reports a command that runs something in another folder.
+func changesFolder(args []*syntax.Word) bool {
+	var wrapper string
+	for i, w := range args {
+		word, _ := literalWord(w)
+		switch word {
+		case "cd", "pushd", "popd":
+			if i == 0 || wrapper == "builtin" || wrapper == "command" {
+				return true
+			}
+		case "-execdir", "-okdir":
+			return true
+		}
+		switch base := path.Base(word); base {
+		case "builtin", "command", "env", "sudo":
+			wrapper = base
+			continue
+		}
+		short := strings.HasPrefix(word, "-") && !strings.HasPrefix(word, "--")
+		switch {
+		case wrapper == "env" && (short && strings.Contains(word, "C") || strings.HasPrefix(word, "--chdir")),
+			wrapper == "sudo" && (short && strings.Contains(word, "D") || strings.HasPrefix(word, "--chdir")):
+			return true
+		}
+	}
+	return false
 }
 
 // reads reports a redirect that only feeds the command its input.

@@ -138,3 +138,44 @@ func TestUnknownRedirectTargetIsNotPromised(t *testing.T) {
 		})
 	}
 }
+
+// A line that writes under another folder or HOME leaves the same names here
+// alone, so undo must not put an old copy over an edit made after the run.
+func TestUndoKeepsLaterEditsToFilesTheLineNeverWrote(t *testing.T) {
+	for _, line := range []string{
+		"cd sub && date > a && date > b",
+		"builtin cd sub; date > a",
+		"env -C sub bash -c 'date > a'",
+		"HOME=$PWD/sub; date > ~/a",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := t.TempDir()
+			t.Setenv("HOME", dir)
+			t.Chdir(dir)
+			if err := os.Mkdir("sub", 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile("a", []byte("a"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			yes := func(string) bool { return true }
+			runLoop(context.Background(), ollama.New(server.URL), "m", "task", yes, &out, &errOut, journal)
+			if _, err := os.Stat("sub/a"); err != nil || !strings.Contains(errOut.String(), "undo will NOT") {
+				t.Fatalf("sub/a: %v; stderr:\n%s", err, errOut.String())
+			}
+			if err := os.WriteFile("a", []byte("edited"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			runUndo(yes, true, &out, &errOut, journal, nil, "")
+			if got, err := os.ReadFile("a"); err != nil || string(got) != "edited" {
+				t.Errorf("after undo a = %q (%v); stderr:\n%s", got, err, errOut.String())
+			}
+		})
+	}
+}
