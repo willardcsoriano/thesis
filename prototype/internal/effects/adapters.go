@@ -609,11 +609,9 @@ func ruleRsync(st *state, c *call) {
 			break
 		}
 	}
+	// A "created directory" line needs no handling here: rsync 3.5.0 prints it
+	// only for the destination it was given, which is listed above.
 	for _, l := range ls {
-		if made, ok := strings.CutPrefix(l, "created directory "); ok {
-			st.makeDirs(c, c.abs(made))
-			continue
-		}
 		if strings.HasPrefix(l, "*deleting") {
 			name := strings.TrimSpace(strings.TrimPrefix(l, "*deleting"))
 			st.add(c, Effect{Kind: Remove, Path: filepath.Join(dest, strings.TrimSuffix(name, "/"))})
@@ -635,7 +633,7 @@ func ruleRsync(st *state, c *call) {
 		}
 		if strings.HasPrefix(m[1][2:], "++") {
 			if p == dest {
-				continue // made by the "created directory" line above
+				continue // listed above; a second Create would read the directory as a file
 			}
 			st.add(c, Effect{Kind: Create, Path: p})
 		} else if m[1][0] == '>' || m[1][0] == '<' || m[1][0] == 'c' && !strings.HasSuffix(name, "/") {
