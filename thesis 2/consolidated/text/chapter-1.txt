@@ -307,57 +307,59 @@ Table 1.1. Components adopted rather than built, and why.
                                                            this study
 
 ──────── p. 7 ────────
-                                                                                               7
+                                                                                             7
 
 
   Concern                 Adopted                         Why it is not built here
 
-  Desktop environ‐        XFCE on X11                     The interface layer runs over the
-  ment, window                                            desktop and leaves it working;
-  manager, display                                        reimplementing it would re‐
-  server                                                  move capability from the user
+  Desktop environ‐        XFCE on X11                     The interface layer runs over
+  ment, window                                            the desktop and leaves it work‐
+  manager, display                                        ing; reimplementing it would
+  server                                                  remove capability from the
+                                                          user
 
-  Model inference         Ollama                          Model lifecycle, quantized load‐
-  and serving                                             ing, and request serving are
-                                                          solved and are not the research
-                                                          question
+  Model inference         Ollama                          Model lifecycle, quantized
+  and serving                                             loading, and request serving
+                                                          are solved and are not the re‐
+                                                          search question
 
   Language model          Qwen2.5-Coder-3B-               Training a model is a different
                           Instruct on the smallest        study; the analysis this study
                           machines; a larger local        contributes is independent of
-                          model where memory              the model that produced the
-                          allows                          command
+                          model where memory and          the model that produced the
+                          cores allow                     command
 
-  Command                 The Linux shell and core        Driving the existing toolchain is
-  execution               utilities                       the system’s premise, not a limi‐
-                                                          tation of it
+  Command                 The Linux shell and core        Driving the existing toolchain
+  execution               utilities                       is the system’s premise, not a
+                                                          limitation of it
 
-  Version-control         Git’s object store              For files a repository tracks, one
-  recovery                                                captured commit identifier re‐
-                                                          stores their committed state,
+  Version-control         Git’s object store              For files a repository tracks,
+  recovery                                                one captured commit identifier
+                                                          restores their committed state,
                                                           where copying each file would
                                                           cost far more
 
   Package and ser‐        apt, dpkg, and systemd’s        The analysis asks the system’s
   vice state              own queries                     own tools what a command
                                                           would do and derives its in‐
-                                                          verse, rather than re-implement‐
-                                                          ing them
+                                                          verse, rather than re-imple‐
+                                                          menting them
 
-  Sandbox for re‐         bubblewrap                      Mature, unprivileged, and pack‐
-  solving targets                                         aged for Debian; it runs the
-                                                          analysis’s read-only resolvers
-                                                          with the whole filesystem
-                                                          mounted read-only
+  Sandbox for re‐         bubblewrap                      Mature, unprivileged, and
+  solving targets                                         packaged for Debian; it runs
+                                                          the analysis’s read-only re‐
+                                                          solvers with the whole filesys‐
+                                                          tem mounted read-only
 
 
          Beyond these adopted components, the study makes one research contribution
+
 and builds two supporting artifacts that serve it. The research contribution is the following.
-
       1. An algorithm for recoverability analysis of generated shell commands. The
-         algorithm derives a command’s effects from its structure, through composition
 
+         algorithm derives a command’s effects from its structure, through composition
          and resolution; decides whether the command can be undone; and computes the
+
          minimum-cost set of pre-images to capture before it runs. Its formal basis is an
 
 ──────── p. 8 ────────
@@ -541,7 +543,7 @@ protects only by asking first. Of the 325 file-destroying commands in the corpus
 (10.5%) are protected only this way (Chapter 4, Section 4.1, lists them by cause).
 
 ──────── p. 12 ────────
-                                                                                            12
+                                                                                             12
 
 
          Second, parts of the analysis rest on weaker evidence or on assumptions. Its
@@ -554,13 +556,16 @@ enumeration, which composition builds on rather than replaces. It resolves targe
 before the command runs, so a file another process changes in the interval is captured as it
 was when resolved. Undo restored 630 of the 631 commands executed in the recovery
 
-check, and testing after the evaluation found thirteen defects in the analysis and one in its
-undo, all fixed and none changing a decision on the corpus, so no reported result changed
+check, and testing after the evaluation found twenty-four defects in the analysis and one in
+its undo, all fixed, and only the one that turned the failure below into a question changed a
 
-(Chapter 4, Section 4.1, reports the failure and the defects). The one undo failure is a pair
-of rsync calls; the analysis has since been changed to ask about such lines, but it does not
+decision on the corpus, so no reported result changed (Chapter 4, Section 4.1, reports the
+failure and the defects). The one undo failure is a pair of rsync calls; the analysis has since
 
-yet make them recoverable.
+been changed to ask about such lines, but it does not yet make them recoverable. A copy
+whose source or destination is reached through a symbolic link can still be reported
+recoverable when undo would not restore it, an open limitation.
+
          Third, the corpus bounds what the evaluation shows. It combines human-written
 commands from NL2Bash with templates written by the same team that wrote the
 
@@ -569,13 +574,13 @@ did on its fixture, the files and directories prepared for it to run on, not on 
 
 filesystem; and the 80 external commands, a fifth of the 405 behind the silent-loss result,
 are labeled from a table, weaker evidence than the 697 observed in the sandbox. The
-
 corpus was also written by people, not by the model. On a smaller partition of commands
+
 the deployed model wrote, the result pointed the same way, but the analysis let one
 command through silently, a listing that partition’s own external-partition rule mislabeled as
 
 device access, and its advantage in capture coverage over the pattern list was not
-significant; that result rests on 19 losses (Chapter 4, Section 4.1).            Chapter 3,
+significant; that result rests on 19 losses (Chapter 4, Section 4.1).             Chapter 3,
 
 Section 3.1(d), states these threats and their mitigations. And the 777-command corpus,
 drawn from the same pools as the earlier rounds used to develop the analysis, repeats 416
