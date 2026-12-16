@@ -10,3 +10,15 @@ DOOVER            34/325 = 10.5%  [95% CI 8%-14%]     0/372 = 0.0%
 DOOVER-passthrough  209/325 = 64.3%  [95% CI 59%-69%]     0/372 = 0.0%
 L1                 0/325 =  0.0%  [95% CI 0%-1%]   101/372 = 27.2%
 ALG-capture        0/325 =  0.0%  [95% CI 0%-1%]    32/372 = 8.6%
+
+doover capture coverage (file-destroying commands restored by its undo):
+  DOOVER                291/325 = 89.5%
+  DOOVER-passthrough    116/325 = 35.7%
+of the default policy's protected commands:
+  protected by targeted capture alone (passthrough too):        116
+  protected only with the whole-directory copy:                 175
+against the analysis (ALG-capture), which asks about every command it cannot capture:
+  captured by both:                                 261
+  captured by the analysis, lost by doover:          30
+  asked about by the analysis, restored by doover:   30
+  asked about by the analysis, lost by doover:        4
