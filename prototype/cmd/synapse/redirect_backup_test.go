@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"synapseos/internal/ollama"
@@ -52,6 +53,87 @@ func TestApprovedCommandWithARedirectIsUndone(t *testing.T) {
 			}
 			if got, err := os.ReadFile(c.file); err != nil || string(got) != c.was {
 				t.Errorf("after undo %s = %q (%v), want %q; stderr:\n%s", c.file, got, err, c.was, errOut.String())
+			}
+		})
+	}
+}
+
+// Every file a line's redirects truncate is saved (list path).
+func TestEveryRedirectedFileIsUndone(t *testing.T) {
+	for _, line := range []string{
+		`bash -c "date > a; echo $HOME"`,
+		`bash -c "date > a; date > b; echo $HOME"`,
+		"trap 'date > a' EXIT",
+		"trap -- 'date > a' EXIT",
+		"date > a; date > b",
+		"date > a 2>b",
+		"date | tee a > b",
+		"date > ~/a",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := t.TempDir()
+			t.Setenv("HOME", dir)
+			for _, name := range []string{"a", "b"} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(name), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Chdir(dir)
+
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			yes := func(string) bool { return true }
+			if code := runLoop(context.Background(), ollama.New(server.URL), "m", "task", yes, &out, &errOut, journal); code != 0 {
+				t.Fatalf("exit %d; stderr:\n%s", code, errOut.String())
+			}
+			changed := 0
+			for _, name := range []string{"a", "b"} {
+				if got, err := os.ReadFile(name); err == nil && string(got) != name {
+					changed++
+				}
+			}
+			if changed == 0 || strings.Contains(errOut.String(), "undo will NOT") {
+				t.Fatalf("changed=%d; stderr:\n%s", changed, errOut.String())
+			}
+			if code := runUndo(yes, true, &out, &errOut, journal, nil, ""); code != 0 {
+				t.Fatalf("undo exit %d; stderr:\n%s", code, errOut.String())
+			}
+			for _, name := range []string{"a", "b"} {
+				if got, err := os.ReadFile(name); err != nil || string(got) != name {
+					t.Errorf("after undo %s = %q (%v); stderr:\n%s", name, got, err, errOut.String())
+				}
+			}
+		})
+	}
+}
+
+// Where the redirect's file cannot be told from the line, the prompt says so.
+func TestUnknownRedirectTargetIsNotPromised(t *testing.T) {
+	for _, line := range []string{
+		"f=a; date > $f",
+		`bash -c "date > $PWD/a"`,
+		`bash -c "echo \$x; date > a $PWD"`,
+		"cd . && date > a",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			t.Setenv("HOME", t.TempDir())
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "a"), []byte("a"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Chdir(dir)
+
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			no := func(string) bool { return false }
+			runLoop(context.Background(), ollama.New(server.URL), "m", "task", no, &out, &errOut, filepath.Join(t.TempDir(), "undo.log"))
+			if !strings.Contains(errOut.String(), "undo will NOT") {
+				t.Errorf("the prompt does not say undo cannot restore it:\n%s", errOut.String())
 			}
 		})
 	}

@@ -22,9 +22,13 @@ import (
 type Runner func(ctx context.Context, dir, line string) executor.Result
 
 // Covered reports whether Backup can save everything cmd removes. It is false
-// only for a line with a git clean that holds a part whose effect cannot be
-// told without running it; the person is told before being asked.
+// for a line with a git clean that holds a part whose effect cannot be told
+// without running it, and for one with a redirect to a file that cannot be
+// told from the text; the person is told before being asked.
 func Covered(cmd, wd string) bool {
+	if classifier.RedirectTargetsUnknown(cmd) {
+		return false
+	}
 	plan := planClean(cmd, wd)
 	return plan.complete || (!plan.found && !classifier.IsGitCleanForce(cmd))
 }
