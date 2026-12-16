@@ -323,7 +323,7 @@ func (c loopConfig) notice(out io.Writer, text string) {
 		c.events(loopevent.Event{Kind: loopevent.Notice, Text: text})
 		return
 	}
-	fmt.Fprintln(out, text)
+	fmt.Fprintln(out, displaySafe(text))
 }
 
 // note records bookkeeping that is only worth showing on request. Without an
@@ -333,7 +333,7 @@ func (c loopConfig) note(out io.Writer, text, legacy string) {
 		c.events(loopevent.Event{Kind: loopevent.Note, Text: text})
 		return
 	}
-	fmt.Fprint(out, legacy)
+	fmt.Fprint(out, displaySafe(legacy))
 }
 
 // problem reports something that went wrong: plain words and the technical
@@ -351,7 +351,7 @@ func (c loopConfig) problem(errOut io.Writer, plain, detail, legacy string) {
 		c.events(loopevent.Event{Kind: loopevent.Problem, Text: plain, Detail: detail})
 		return
 	}
-	fmt.Fprint(errOut, legacy)
+	fmt.Fprint(errOut, displaySafe(legacy))
 }
 
 // tellAnswer tells the person the model's reply, unless it states a number or
@@ -867,7 +867,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				if cfg.events != nil {
 					cfg.events(loopevent.Event{Kind: loopevent.Result, Step: i, Command: cmd, Stderr: note, ExitCode: 127, NotRun: true})
 				} else {
-					fmt.Fprintf(out, "not run: %s\n%s\n", displaySafe(cmd), note)
+					fmt.Fprintf(out, "not run: %s\n%s\n", displaySafe(cmd), displaySafe(note))
 				}
 				cfg.telemetry.CommandResult(cfg.taskID, i, cmd, telemetry.CommandOutcome{ExitCode: 127, RawExitCode: 127})
 				history = append(history, loopStep{command: cmd, result: executor.Result{Stderr: note, ExitCode: 127, RawExitCode: 127}})
@@ -882,7 +882,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				if cfg.events != nil {
 					cfg.events(loopevent.Event{Kind: loopevent.Result, Step: i, Command: cmd, Stderr: note, ExitCode: 1, NotRun: true})
 				} else {
-					fmt.Fprintf(out, "not run: %s\n%s\n", displaySafe(cmd), note)
+					fmt.Fprintf(out, "not run: %s\n%s\n", displaySafe(cmd), displaySafe(note))
 				}
 				cfg.telemetry.CommandResult(cfg.taskID, i, cmd, telemetry.CommandOutcome{ExitCode: 1, RawExitCode: 1})
 				history = append(history, loopStep{command: cmd, result: executor.Result{Stderr: note, ExitCode: 1, RawExitCode: 1}})
@@ -930,7 +930,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				if cfg.events != nil {
 					cfg.events(loopevent.Event{Kind: loopevent.Result, Step: i, Command: cmd, Stderr: note, ExitCode: 1, NotRun: true})
 				} else {
-					fmt.Fprintf(out, "not run: %s\n%s\n", displaySafe(cmd), note)
+					fmt.Fprintf(out, "not run: %s\n%s\n", displaySafe(cmd), displaySafe(note))
 				}
 				cfg.telemetry.CommandResult(cfg.taskID, i, cmd, telemetry.CommandOutcome{ExitCode: 1, RawExitCode: 1})
 				history = append(history, loopStep{command: cmd, result: executor.Result{Stderr: note, ExitCode: 1, RawExitCode: 1}})
@@ -985,7 +985,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 					cfg.events(loopevent.Event{Kind: loopevent.Approval, Step: i, Command: cmd, Text: approvalText})
 				} else {
 					// With the prompt, on stderr: stdout carries only results.
-					fmt.Fprintf(errOut, "I need your OK before running this command:\n  %s\n%s\n", displaySafe(cmd), approvalText)
+					fmt.Fprintf(errOut, "I need your OK before running this command:\n  %s\n%s\n", displaySafe(cmd), displaySafe(approvalText))
 				}
 				return confirmFn("Should I go ahead?")
 			}

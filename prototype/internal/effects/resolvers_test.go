@@ -145,6 +145,32 @@ func TestGitWorkingTreeCommands(t *testing.T) {
 	}
 }
 
+// #328: from a subfolder a whole-tree form lists the whole tree, and a form with
+// paths lists only what they name, read from that folder.
+func TestGitDirtyFilesFromASubfolder(t *testing.T) {
+	wd := fixture(t)
+	for _, c := range [][]string{{"init", "-q", "-b", "main"}, {"config", "diff.relative", "true"}, {"add", "-A"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"}} {
+		if out, err := execIn(wd, "git", c...); err != nil {
+			t.Fatalf("git %v: %v %s", c, err, out)
+		}
+	}
+	for _, f := range []string{"a.txt", "src/main.go"} {
+		if err := os.WriteFile(filepath.Join(wd, f), []byte("edited\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all := []string{"write a.txt", "write src/main.go"}
+	runRuleCasesIn(t, wd, []ruleCase{
+		{"cd src && git checkout -f", true, RecoverableWithCapture, all, nil},
+		{"git -C src checkout -f", true, RecoverableWithCapture, all, nil},
+		{"git -C src switch --discard-changes main", true, RecoverableWithCapture, all, nil},
+		{"git -C src stash", true, RecoverableWithCapture, all, nil},
+		{"cd src && git checkout -- main.go", true, RecoverableWithCapture, []string{"write src/main.go"}, nil},
+		{"git -C src restore .", true, RecoverableWithCapture, []string{"write src/main.go"}, nil},
+		{"cd src && git checkout -f -- ../a.txt", true, RecoverableWithCapture, []string{"write a.txt"}, nil},
+	})
+}
+
 func TestAptUnmodelledForms(t *testing.T) {
 	runRuleCases(t, []ruleCase{
 		{"apt", false, Unrecoverable, nil, nil},
