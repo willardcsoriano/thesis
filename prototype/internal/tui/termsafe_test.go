@@ -52,3 +52,40 @@ func TestEveryEventTextIsShownNotObeyed(t *testing.T) {
 		}
 	}
 }
+
+// Bidirectional controls reorder what a terminal shows, so every text the TUI
+// prints shows them: events in both views, output the task writes, the line
+// still being written, and the confirm prompt.
+func TestTUIShowsBidiControls(t *testing.T) {
+	const bidi, shown = "a\u202eb", `a\u202eb`
+	for _, verbose := range []bool{false, true} {
+		m, printed := newCaptured()
+		m.running = true
+		m.verbose = verbose
+		m = step(t, m, command(1, "printf "+bidi))
+		for _, ev := range []loopevent.Event{
+			{Kind: loopevent.Result, Step: 1, Command: "printf x", Stdout: bidi, Stderr: bidi},
+			{Kind: loopevent.Approval, Step: 2, Command: "rm " + bidi, Text: "It deletes " + bidi},
+			{Kind: loopevent.Note, Text: "note " + bidi},
+			{Kind: loopevent.Notice, Text: "notice " + bidi},
+			{Kind: loopevent.Problem, Text: "problem " + bidi, Detail: "detail " + bidi},
+			{Kind: loopevent.Answer, Text: "answer " + bidi},
+		} {
+			m = step(t, m, eventMsg(ev))
+		}
+		m = step(t, m, outputMsg("written "+bidi+"\nunfinished "+bidi))
+		if v := m.View().Content; strings.Contains(v, "\u202e") || !strings.Contains(v, "unfinished "+shown) {
+			t.Errorf("verbose=%v: the unfinished line is not shown as text: %q", verbose, v)
+		}
+		m = step(t, m, confirmRequestMsg("Delete "+bidi+"?"))
+		out := joined(printed) + m.View().Content
+		if strings.Contains(out, "\u202e") {
+			t.Errorf("verbose=%v: a raw bidi control reached the screen: %q", verbose, out)
+		}
+		for _, want := range []string{"written " + shown, "Delete " + shown} {
+			if !strings.Contains(out, want) {
+				t.Errorf("verbose=%v: %q is missing: %q", verbose, want, out)
+			}
+		}
+	}
+}

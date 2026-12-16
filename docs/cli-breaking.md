@@ -55,7 +55,7 @@ End-to-end tests of the real binary (`execSynapse`, the fake model), each with t
 |---|---|---|
 | stdout closed early (`synapse run … \| head -1`) | the task's effects are journaled; no half-run step goes unrecorded | Go dies of SIGPIPE on a write to a closed stdout, possibly between running a command and journaling its undo |
 | a command printing gigabytes, or never stopping | bounded memory; output truncated with a notice | `executor` buffers all output in memory |
-| invalid UTF-8, NUL, terminal escape codes in output | valid `--json`; text mode does not let a command repaint the terminal or forge a prompt | escape sequences pass through |
+| invalid UTF-8, NUL, terminal escape codes or bidirectional controls in output | valid `--json`; text mode does not let a command repaint the terminal, forge a prompt or reorder what is shown | escape sequences pass through |
 | two or more `synapse` processes sharing one undo journal | no lost or torn entries; `undo` pops the right one | `AppendJournal` has no lock; `PopLastJournal` truncates and rewrites in place |
 | `undo` interrupted mid-rewrite; a corrupt or oversized journal line | the journal survives; one bad line does not disable every undo | rewrite is not atomic; the scanner caps lines at 1 MiB |
 | `$HOME` read-only, missing, or on a full disk | a clear warning, and no claim of recoverability the capture cannot back | journal and trash unavailable |

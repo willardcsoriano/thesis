@@ -14,6 +14,7 @@ import (
 
 	"synapseos/internal/classifier"
 	"synapseos/internal/executor"
+	"synapseos/internal/termsafe"
 	"synapseos/internal/undo"
 )
 
@@ -58,7 +59,7 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 		var errs []error
 		contentBackups, errs = undo.BackupContent(targets)
 		for _, e := range errs {
-			fmt.Fprintf(errOut, "warning: could not back up a file before running: %v\n", e)
+			warn(errOut, "could not back up a file before running", e)
 		}
 	}
 
@@ -76,13 +77,13 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 		result := run(dryCtx, p.dir, p.line)
 		cancel()
 		if result.Err != nil {
-			fmt.Fprintf(errOut, "warning: could not preview git clean's effect before running: %v\n", result.Err)
+			warn(errOut, "could not preview git clean's effect before running", result.Err)
 			continue
 		}
 		for _, path := range parseGitCleanDryRunOutput(result.Stdout) {
 			path, ok := unquotePath(path)
 			if !ok {
-				fmt.Fprintf(errOut, "warning: could not read a name git clean would remove: %s\n", path)
+				warn(errOut, "could not read a name git clean would remove", path)
 				continue
 			}
 			if !filepath.IsAbs(path) {
@@ -96,14 +97,14 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 		var errs []error
 		trashed, errs = undo.TrashPreserve(trashCandidates)
 		for _, e := range errs {
-			fmt.Fprintf(errOut, "warning: could not preserve a file before deleting it: %v\n", e)
+			warn(errOut, "could not preserve a file before deleting it", e)
 		}
 	}
 
 	if classifier.IsGitResetHard(cmd) {
 		sha, err := undo.CaptureGitHead(wd)
 		if err != nil {
-			fmt.Fprintf(errOut, "warning: could not capture git HEAD before resetting: %v\n", err)
+			warn(errOut, "could not capture git HEAD before resetting", err)
 		} else {
 			gitReset = sha
 		}
@@ -113,7 +114,7 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 		var errs []error
 		metadataBackups, errs = undo.BackupMetadata(permTargets)
 		for _, e := range errs {
-			fmt.Fprintf(errOut, "warning: could not back up permissions before changing them: %v\n", e)
+			warn(errOut, "could not back up permissions before changing them", e)
 		}
 	}
 
@@ -136,4 +137,11 @@ func parseGitCleanDryRunOutput(stdout string) []string {
 		}
 	}
 	return paths
+}
+
+// warn prints one warning line. Its detail holds file names, which are text
+// from outside synapse: controls are shown, not obeyed, and a newline in a name
+// cannot start a line of its own.
+func warn(errOut io.Writer, what string, detail any) {
+	fmt.Fprintf(errOut, "warning: %s: %s\n", what, strings.ReplaceAll(termsafe.Display(fmt.Sprint(detail)), "\n", `\n`))
 }

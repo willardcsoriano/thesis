@@ -6,6 +6,7 @@ package termsafe
 import (
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -13,8 +14,11 @@ import (
 // command and reply) safe to write to a terminal in text mode. Control bytes
 // are shown, not obeyed: ESC becomes ^[ and the rest of C0 and DEL take caret
 // notation, C1 controls and invalid UTF-8 become visible escapes, and a lone
-// carriage return becomes ^M. Without this, output can clear the screen,
-// retitle the window, hide text, or draw a fake prompt over the real one.
+// carriage return becomes ^M. Unicode bidirectional controls become visible
+// escapes too: a terminal that obeys them shows text in another order than it
+// runs ("Trojan Source", CVE-2021-42574). Without this, output can clear the
+// screen, retitle the window, hide or reorder text, or draw a fake prompt over
+// the real one.
 // Newlines and tabs pass through, and CRLF becomes a newline. --json is not
 // filtered: it carries the raw bytes, escaped by the encoder.
 func Display(s string) string {
@@ -42,7 +46,7 @@ func Display(s string) string {
 			b.WriteByte(byte(r) + '@')
 		case r == 0x7f:
 			b.WriteString("^?")
-		case r >= 0x80 && r <= 0x9f:
+		case r >= 0x80 && r <= 0x9f, unicode.Is(unicode.Bidi_Control, r):
 			fmt.Fprintf(&b, `\u%04x`, r)
 		default:
 			b.WriteString(s[:size])
