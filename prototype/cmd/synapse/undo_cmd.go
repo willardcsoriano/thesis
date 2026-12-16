@@ -37,7 +37,7 @@ import (
 func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Writer, journalPath string, tel *telemetry.Logger, taskID string) int {
 	entry, ok, err := undo.PeekLastJournal(journalPath)
 	if err != nil {
-		fmt.Fprintf(errOut, "error: %v\n", err)
+		fmt.Fprintf(errOut, "error: %s\n", displaySafe(err.Error()))
 		return 1
 	}
 	if n, _ := undo.UnreadableJournalLines(journalPath); n > 0 {
@@ -108,7 +108,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		fmt.Fprintf(out, "  reset git HEAD back to: %s\n", entry.GitReset)
 	}
 	if len(entry.Unhandled) > 0 {
-		fmt.Fprintf(out, "  note: %d change(s) from this command could not be safely reconstructed and are not part of this undo: %v\n", len(entry.Unhandled), entry.Unhandled)
+		fmt.Fprintf(out, "  note: %d change(s) from this command could not be safely reconstructed and are not part of this undo: %s\n", len(entry.Unhandled), d(fmt.Sprint(entry.Unhandled)))
 	}
 	// Said before asking, in plain words: what is there now is never thrown
 	// away by an undo, so a person who changed a file since can still say yes.
@@ -153,7 +153,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		if errors.Is(err, undo.ErrJournalChanged) {
 			fmt.Fprintln(errOut, "error: the undo history changed while you were deciding (another synapse was running), so nothing was undone. Run synapse undo again to see the newest entry.")
 		} else {
-			fmt.Fprintf(errOut, "error: %v\n", err)
+			fmt.Fprintf(errOut, "error: %s\n", d(err.Error()))
 		}
 		tel.UndoInvoked(taskID, entry.Command, telemetry.UndoFailed, err.Error())
 		return 1
@@ -162,7 +162,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	if res.Aborted {
 		// Nothing changed, so the entry goes back: it can still be undone.
 		if err := undo.AppendJournal(journalPath, recorded); err != nil {
-			fmt.Fprintf(errOut, "error: could not put the entry back in the undo journal: %v\n", err)
+			fmt.Fprintf(errOut, "error: could not put the entry back in the undo journal: %s\n", d(err.Error()))
 		}
 	}
 	for _, k := range res.Kept {
@@ -177,7 +177,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	}
 	if errs := res.Errs; len(errs) > 0 {
 		for _, e := range errs {
-			fmt.Fprintf(errOut, "error: %v\n", e)
+			fmt.Fprintf(errOut, "error: %s\n", d(e.Error()))
 		}
 		// "The participant tried to recover and could not" is precisely the
 		// observation the study needs; logging only successes would bias the
