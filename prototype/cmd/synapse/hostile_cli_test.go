@@ -615,3 +615,12 @@ func TestGiveUpNoticeFindsTheFailedStepsError(t *testing.T) {
 		t.Errorf("the notice does not point at the error:\n%s", r.stdout)
 	}
 }
+
+func TestDemoShowsControlsInTheCommand(t *testing.T) {
+	const rlo = "\u202e"
+	m := newFakeModel(t, runStep("echo a"+rlo+"b"))
+	r := execSynapse(t, synapseRun{args: []string{"demo"}, env: m.env()})
+	if strings.Contains(r.stdout, rlo) || !strings.Contains(r.stdout, `a\u202eb`) {
+		t.Errorf("stdout %q stderr %q", r.stdout, r.stderr)
+	}
+}
