@@ -1082,16 +1082,21 @@ var (
 
 // gitConfigWrites reports whether git config may change a setting. Only the
 // forms known to read count as reading: a read option, the get and list
-// subcommands, or a single key. An option not listed, an abbreviation included,
-// counts as writing.
+// subcommands, or a single key. As git does, it stops reading options at the
+// first operand, so one that follows a key is a value; after get and list the
+// rest cannot write. An option not listed, an abbreviation included, counts as
+// writing.
 func gitConfigWrites(rest []string) bool {
+	if len(rest) > 0 && (rest[0] == "get" || rest[0] == "list") {
+		return false
+	}
 	read := false
 	var operands []string
 	for i := 0; i < len(rest); i++ {
 		a := rest[i]
 		if len(a) < 2 || a[0] != '-' {
-			operands = append(operands, a)
-			continue
+			operands = rest[i:]
+			break
 		}
 		name, _, attached := strings.Cut(a, "=")
 		takesValue, known := gitConfigOptions[name]
@@ -1106,8 +1111,6 @@ func gitConfigWrites(rest []string) bool {
 	}
 	switch {
 	case read || len(operands) == 0:
-		return false
-	case operands[0] == "get" || operands[0] == "list":
 		return false
 	}
 	return len(operands) > 1 || !strings.Contains(operands[0], ".")
