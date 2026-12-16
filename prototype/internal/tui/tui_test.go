@@ -13,7 +13,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"synapseos/internal/loopevent"
 )
@@ -1582,11 +1581,11 @@ func TestTheTUIsOwnCommandsAndTaskAreStyled(t *testing.T) {
 func TestWrapLineKeepsAStyledCommandAsWritten(t *testing.T) {
 	const second = `    rm "my  file" "another  file" aaaaaaaaaa bbbbbbbbbb cccccccccc dddd`
 	_, styled, _ := strings.Cut(commandHeader("true &&\n"+second), "\n")
-	if got := wrapLine(styled, 80); len(got) != 1 || ansi.Strip(got[0]) != second {
+	if got := wrapLine(styled, 80); len(got) != 1 || ansiSeq.ReplaceAllString(got[0], "") != second {
 		t.Errorf("a line that fits became %q", got)
 	}
 	got := wrapLine(styled, 40)
-	if len(got) < 2 || !strings.HasPrefix(ansi.Strip(got[0]), `    rm "my  file" "another  file"`) {
+	if len(got) < 2 || !strings.HasPrefix(ansiSeq.ReplaceAllString(got[0], ""), `    rm "my  file" "another  file"`) {
 		t.Errorf("a wrapped line lost its spacing: %q", got)
 	}
 	for _, l := range got {
