@@ -643,18 +643,37 @@ func TrashTargets(cmd, wd string) []string {
 	return targets
 }
 
+// gitWord is one character of a shell word, a quoted stretch counting as one,
+// and gitOption one of git's own options with its argument: what may stand
+// between "git" and the subcommand (git -C dir clean, git -c k=v reset).
+const (
+	gitWord   = `(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s|;&"'\\])`
+	gitOption = `\s+(?:(?:-C|-c|--git-dir|--work-tree|--namespace|--config-env|--attr-source)\s+` + gitWord + `+|-` + gitWord + `*)`
+	resetHard = `\s+reset\b[^|;&]*--hard\b`
+)
+
 // gitResetHardPattern and gitCleanForcePattern are the same patterns the
 // "git reset --hard"/"git clean -f" rules above match, factored out so
 // IsGitResetHard/IsGitCleanForce can reuse them
 // without duplicating or recompiling the pattern.
-var gitResetHardPattern = regexp.MustCompile(`\bgit\s+reset\b[^|;&]*--hard\b`)
-var gitCleanForcePattern = regexp.MustCompile(`\bgit\s+clean\b[^|;&]*-\w*f`)
+var gitResetHardPattern = regexp.MustCompile(`\bgit(?:` + gitOption + `)*` + resetHard)
+var gitCleanForcePattern = regexp.MustCompile(`\bgit(?:` + gitOption + `)*\s+clean\b[^|;&]*-\w*f`)
 
-// IsGitResetHard reports whether cmd contains a git reset --hard
-// invocation — internal/undo uses this to decide whether to capture the
-// repository's current HEAD commit before a confirmed reset runs.
+var optionedResetHardPattern = regexp.MustCompile(`\bgit(?:` + gitOption + `)+` + resetHard)
+
+// IsGitResetHard reports whether cmd holds a git reset --hard with none of
+// git's own options, the only form whose HEAD is read before it runs.
 func IsGitResetHard(cmd string) bool {
-	return gitResetHardPattern.MatchString(cmd)
+	// Not a plain match of its own: "--git-dir=.git reset" reads as "git reset".
+	return gitResetHardPattern.MatchString(cmd) && !IsOptionedGitResetHard(cmd)
+}
+
+// IsOptionedGitResetHard reports whether cmd holds a git reset --hard with
+// git's own options before reset. Those can name another repository (-C,
+// --git-dir), so the HEAD of the folder the line starts in would be the wrong
+// one to go back to (#329).
+func IsOptionedGitResetHard(cmd string) bool {
+	return optionedResetHardPattern.MatchString(cmd)
 }
 
 // IsGitCleanForce reports whether cmd contains a git clean -f invocation.
