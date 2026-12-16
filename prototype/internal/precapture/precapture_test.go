@@ -149,3 +149,26 @@ func TestBackupKeepsUnusualNames(t *testing.T) {
 		}
 	}
 }
+
+// A warning names the file it could not back up, and a file name is text from
+// outside synapse: nothing in it may reach the terminal as a control or start a
+// line of its own.
+func TestBackupWarningsShowControlsInFileNames(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a mode 000 file")
+	}
+	wd := t.TempDir()
+	name := "a\u202eb\x1b[2Jc\nd"
+	if err := os.WriteFile(filepath.Join(wd, name), []byte("x"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	var errOut strings.Builder
+	Backup(context.Background(), "truncate -s 0 '"+name+"'", wd, &errOut, executor.RunIn)
+	got := errOut.String()
+	if !strings.Contains(got, `a\u202eb^[[2Jc\nd`) {
+		t.Errorf("warning does not name the file visibly: %q", got)
+	}
+	if strings.ContainsAny(got, "\u202e\x1b") || strings.Count(got, "\n") != 1 {
+		t.Errorf("warning %q", got)
+	}
+}

@@ -199,6 +199,9 @@ const sandboxFailure = "sandbox run failed: "
 // built: also a fault of the machine, so the run fails rather than count it as a skip.
 const fixtureFailure = "fixture: "
 
+// askedPrefix starts a skip the analysis chose: it asked, so nothing ran.
+const askedPrefix = "unrecoverable, not executed"
+
 // tail keeps the first 4 KiB written to it: enough for bubblewrap's own
 // message, while a command that floods stderr cannot exhaust memory.
 type tail struct{ b []byte }
@@ -386,7 +389,7 @@ func runTrial(bw string, c Case, variant int, origHome string) *trial {
 		if len(v.Reasons) > 0 {
 			reason = ": " + v.Reasons[0]
 		}
-		t.skipped = "unrecoverable, not executed" + reason
+		t.skipped = askedPrefix + reason
 		return t
 	}
 	want, err := recoverycheck.Snapshot(wd)
