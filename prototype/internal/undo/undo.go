@@ -183,12 +183,16 @@ type Entry struct {
 	// replaced by what the command was seen to do: synapse was stopped in the
 	// middle, or the command is still running (#312).
 	Pending bool `json:"pending,omitempty"`
+	// Writer is the WriterID of the synapse that wrote a pending entry.
+	Writer string `json:"writer,omitempty"`
 }
 
 // Settled is what undo may act on. A finished entry is returned as it is. A
 // pending one only says what the command was expected to do, so it is judged
 // against what is on disk now: a move whose file is still where it started did
-// not happen, and neither did a creation or a move whose result is nowhere.
+// not happen, and neither did a creation or a move whose result is nowhere. A
+// git reset is never applied: nothing on disk says it ran, and applying it for
+// one that did not would drop commits made since.
 func (e Entry) Settled() Entry {
 	if !e.Pending {
 		return e
@@ -215,6 +219,7 @@ func (e Entry) Settled() Entry {
 		moves = append(moves, m)
 	}
 	e.Moves = moves
+	e.GitReset = ""
 	return e.KeepObserved()
 }
 
@@ -1299,8 +1304,9 @@ func AppendJournal(path string, e Entry) error {
 
 // ReplaceJournal replaces the newest entry equal to old with new, or removes
 // it when new is nil. Another session may have appended since old was written,
-// so it need not be the last. If old is gone (undone while its command still
-// ran), new is appended: what the command did afterwards can still be undone.
+// so it need not be the last. If old is gone, nothing is written and the error
+// is ErrJournalChanged: putting back an entry that was already undone would
+// leave one that can never apply in front of every older one.
 func ReplaceJournal(path string, old Entry, new *Entry) error {
 	want, err := json.Marshal(old)
 	if err != nil {
@@ -1312,8 +1318,16 @@ func ReplaceJournal(path string, old Entry, new *Entry) error {
 			return fmt.Errorf("encoding undo entry: %w", err)
 		}
 	}
-	found := false
-	err = withJournalLock(path, func() error {
+	// An entry read back from the journal has lost the bytes of a name that is
+	// not UTF-8, so old is compared as it would read.
+	var read Entry
+	if err := json.Unmarshal(want, &read); err != nil {
+		return fmt.Errorf("decoding undo entry: %w", err)
+	}
+	if want, err = json.Marshal(read); err != nil {
+		return fmt.Errorf("encoding undo entry: %w", err)
+	}
+	return withJournalLock(path, func() error {
 		lines, err := readJournal(path)
 		if err != nil {
 			return err
@@ -1323,7 +1337,6 @@ func ReplaceJournal(path string, old Entry, new *Entry) error {
 				continue
 			}
 			if b, _ := json.Marshal(lines[i].entry); bytes.Equal(b, want) {
-				found = true
 				if new == nil {
 					lines = append(lines[:i], lines[i+1:]...)
 				} else {
@@ -1332,12 +1345,11 @@ func ReplaceJournal(path string, old Entry, new *Entry) error {
 				return rewriteJournal(path, lines)
 			}
 		}
+		if new != nil {
+			return ErrJournalChanged
+		}
 		return nil
 	})
-	if err == nil && !found && new != nil {
-		return AppendJournal(path, *new)
-	}
-	return err
 }
 
 // PeekLastJournal returns the most recent entry in the journal at path
