@@ -513,7 +513,7 @@ file another process changes in the interval is captured as it was when resolved
 restored 630 of the 631 commands executed in the recovery check. The one failure is a
 pair of rsync calls; the analysis has since been changed to ask about such lines, but it
 does not yet make them recoverable. Testing after the evaluation then found twenty-four
-defects in the analysis and one in its undo, all fixed; more found since are logged, 30 of
+defects in the analysis and one in its undo, all fixed; more found since are logged, 29 of
 
 them open on 16 December 2026 (Section 5.3); round 7’s sandboxed check found no file
 lost unwarned among the commands it executed. Only the one that turned that failure
