@@ -23,6 +23,7 @@ import (
 	"synapseos/internal/effects"
 	"synapseos/internal/gate"
 	"synapseos/internal/ollama"
+	"synapseos/internal/racetest"
 	"synapseos/internal/undo"
 )
 
@@ -151,6 +152,9 @@ func TestCommandsStillGetTheDefaultSIGPIPE(t *testing.T) {
 // A command that prints hundreds of megabytes must not make synapse hold
 // them all in memory.
 func TestHugeCommandOutputIsBounded(t *testing.T) {
+	if racetest.Reran(t, "HOME="+realHome) { // HOME for the build cache
+		return
+	}
 	m := newFakeModel(t, runStep("head -c 300000000 /dev/zero | tr '\\0' a"))
 	r := execSynapse(t, synapseRun{args: []string{"run", "--json", "print a lot"}, env: m.env()})
 	if r.code != exitOK {
@@ -216,7 +220,7 @@ func TestTextModeShowsBidiControls(t *testing.T) {
 		t.Errorf("not run: stdout %q stderr %q", a.stdout, a.stderr)
 	}
 	told := newFakeModel(t, runStep("true"))
-	told.answer = "safe" + rlo + "answer"
+	told.answer.Store("safe" + rlo + "answer")
 	s := execSynapse(t, synapseRun{args: []string{"run", "tell me"}, env: told.env()})
 	if strings.Contains(s.stdout+s.stderr, rlo) || !strings.Contains(s.stdout, `safe\u202eanswer`) {
 		t.Errorf("answer: stdout %q stderr %q", s.stdout, s.stderr)
@@ -459,6 +463,9 @@ func TestTermAndHangupJournalWhatRanAndExitCleanly(t *testing.T) {
 
 // stdin from /dev/zero: bounded memory, and the confirmation declines.
 func TestEndlessStdinIsBoundedAndDeclines(t *testing.T) {
+	if racetest.Reran(t, "HOME="+realHome) { // HOME for the build cache
+		return
+	}
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "keep.txt"), "x")
 	m := newFakeModel(t, runStep("rm keep.txt"))

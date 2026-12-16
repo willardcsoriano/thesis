@@ -619,11 +619,9 @@ func ruleRsync(st *state, c *call) {
 			break
 		}
 	}
+	// A "created directory" line needs no handling here: rsync 3.5.0 prints it
+	// only for the destination it was given, which is listed above.
 	for _, l := range ls {
-		if made, ok := strings.CutPrefix(l, "created directory "); ok {
-			st.makeDirs(c, c.abs(made))
-			continue
-		}
 		if strings.HasPrefix(l, "*deleting") {
 			name := strings.TrimSpace(strings.TrimPrefix(l, "*deleting"))
 			st.add(c, Effect{Kind: Remove, Path: filepath.Join(dest, strings.TrimSuffix(name, "/"))})
@@ -645,7 +643,7 @@ func ruleRsync(st *state, c *call) {
 		}
 		if strings.HasPrefix(m[1][2:], "++") {
 			if p == dest {
-				continue // made by the "created directory" line above
+				continue // listed above; a second Create would read the directory as a file
 			}
 			st.add(c, Effect{Kind: Create, Path: p})
 		} else if m[1][0] == '>' || m[1][0] == '<' || m[1][0] == 'c' && !strings.HasSuffix(name, "/") {
@@ -797,7 +795,7 @@ func mergeRule(rule string) (file string, merge, dir bool) {
 	return "", false, false
 }
 
-// poptLimit is the longest popt file that is read.
+// poptLimit is the longest file readPoptFile reads.
 const poptLimit = 1 << 20
 
 var errPoptFile = errors.New("not a regular file, or too large")
@@ -832,7 +830,7 @@ func rsyncPoptReason(homes []string) string {
 }
 
 // readPoptFile reads a regular file of at most poptLimit bytes and refuses
-// anything else. The file is looked at before it is opened, since opening a
+// anything else. Popt files, rsync merge files and xargs -a files go through it. The file is looked at before it is opened, since opening a
 // device can act on it, and opened without blocking, in case a FIFO, whose open
 // waits for a writer, has taken its place since.
 func readPoptFile(path string) (string, error) {
@@ -945,13 +943,13 @@ func cvsRule(rule string) bool {
 
 // mergesAnother reports whether a merge file holds a merge, dir-merge or
 // CVS-ignore rule of its own, so rsync reads further files the command line does
-// not name. A file that cannot be read counts: what it holds is unknown.
+// not name. A file readPoptFile refuses counts: what it holds is unknown.
 func mergesAnother(path string) bool {
-	b, err := os.ReadFile(path)
+	b, err := readPoptFile(path)
 	if err != nil {
 		return true
 	}
-	for _, l := range strings.Split(string(b), "\n") {
+	for _, l := range strings.Split(b, "\n") {
 		l = strings.TrimSpace(l)
 		if l == "" || l[0] == '#' || l[0] == ';' {
 			continue

@@ -863,3 +863,25 @@ func TestGlobUnderAMovedAncestorAsks(t *testing.T) {
 		t.Errorf("glob under a moved directory: %s %v %+v", v.Class, rel(wd, a), a.Issues)
 	}
 }
+
+// rsync's dry run names a new destination twice: in its "created directory" line
+// and as "./". A second Create would replace the directory with a file for the
+// rest of the line.
+func TestRsyncCreatedDestinationIsListedOnce(t *testing.T) {
+	wd := fixture(t)
+	os.Mkdir(filepath.Join(wd, "dir_a"), 0o755)
+	os.WriteFile(filepath.Join(wd, "dir_a", "item.txt"), []byte("x"), 0o644)
+	a := analyze(t, wd, "rsync -a dir_a/ out/", true)
+	n := 0
+	for _, e := range a.Effects {
+		if e.Kind == Create && e.Path == filepath.Join(wd, "out") {
+			n++
+			if !e.Dir {
+				t.Errorf("out is listed as a file: %v", rel(wd, a))
+			}
+		}
+	}
+	if n != 1 {
+		t.Fatalf("out is listed %d times as created: %v %+v", n, rel(wd, a), a.Issues)
+	}
+}
