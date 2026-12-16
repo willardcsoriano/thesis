@@ -247,7 +247,7 @@ Appendix D. Grouped by what they would cost a user, they are as follows.
          (330). One of the eleven was found by reading the code, and no loss has been
 
          shown for it (316).
-         Undo restores wrongly or leaves something behind (11). For example, a git
+         Undo restores wrongly or leaves something behind (10). For example, a git
 
          reset --hard of a repository other than the current folder is not undone (329), and
          a dropped connection or a termination signal leaves a command running with no
@@ -262,6 +262,9 @@ Appendix D. Grouped by what they would cost a user, they are as follows.
 
          forge lines in it (357), and some surfaces still show bidirectional control
          characters raw (352).
+
+         Signal handling outside undo (1). It groups four smaller cases, such as a
+         terminal left without echo (362).
 
          The measurement itself (2).
          Seven further defects found since, not counted above, have been fixed (210,
@@ -283,6 +286,7 @@ analysis asks. Each open defect is recorded with its issue in docs/analyzer-
 defects.md in the project’s repository; the list holds what has been found and is not
 
 exhaustive.
+
          Appendix D lists the further open limits of the copy rules.
 
 ──────── p. 99 ────────
