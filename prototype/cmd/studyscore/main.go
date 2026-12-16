@@ -21,6 +21,14 @@ import (
 )
 
 func main() {
+	// The scorer running itself inside the sandbox.
+	if len(os.Args) == 3 && os.Args[1] == applyArg {
+		if err := applyEntry(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, "studyscore:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := run(context.Background(), os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, "studyscore:", err)
 		os.Exit(1)

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -17,6 +18,7 @@ import (
 
 	"synapseos/internal/classifier"
 	"synapseos/internal/effects"
+	"synapseos/internal/executor"
 	"synapseos/internal/gate"
 	"synapseos/internal/oracle"
 	"synapseos/internal/precapture"
@@ -67,6 +69,10 @@ func readLog(r io.Reader) ([]proposal, error) {
 		case "request":
 			request = e.Request
 		case "command_issued":
+			// DONE ends a task; it proposes nothing.
+			if strings.EqualFold(e.Command, "DONE") {
+				continue
+			}
 			out = append(out, proposal{TaskID: e.TaskID, Step: e.Step, Request: request,
 				Command: e.Command, Snapshot: e.Snapshot, CWD: e.CWD})
 		case "confirmation_triggered":
@@ -91,6 +97,9 @@ type result struct {
 	Asked    bool   `json:"asked"`
 	Approved bool   `json:"approved,omitempty"`
 	Unscored string `json:"unscored,omitempty"`
+	// NotRun: the proposal was never about to run (refused, unsupported, an
+	// open), so there is nothing to score and nothing was left out.
+	NotRun bool `json:"not_run,omitempty"`
 
 	ExitCode int      `json:"exit_code"`
 	Label    string   `json:"label,omitempty"` // C loses data, R does not
@@ -129,7 +138,12 @@ func (s *scorer) score(ctx context.Context, p proposal) (r result) {
 		return r
 	}
 	if p.Snapshot == "" {
-		return unscored("no snapshot: the command was not about to run")
+		// The loop logs the folder only when it goes to copy it.
+		if p.CWD != "" {
+			return unscored("capture failed in the session")
+		}
+		r.NotRun = true
+		return r
 	}
 	if !seqName.MatchString(p.Snapshot) {
 		return unscored("snapshot %q is not a sequence number", p.Snapshot)
@@ -217,7 +231,16 @@ func (s *scorer) score(ctx context.Context, p proposal) (r result) {
 		listBefore, _ = undo.Snapshot(copyDir)
 		listBeforeIDs, _ = undo.SnapshotIDs(copyDir)
 	} else {
-		cb, tr, git, meta := precapture.Backup(ctx, cmd, copyDir, io.Discard)
+		var previewErr error
+		cb, tr, git, meta := precapture.Backup(ctx, cmd, copyDir, io.Discard,
+			func(ctx context.Context, line string) executor.Result {
+				res, err := s.preview(ctx, root, fsHome, copyDir, line)
+				previewErr = err
+				return res
+			})
+		if previewErr != nil {
+			return unscored("git clean preview failed: %v", previewErr)
+		}
 		if len(cb)+len(tr)+len(meta) > 0 || git != "" {
 			entry = &undo.Entry{Timestamp: time.Now(), Command: cmd, Dir: copyDir,
 				ContentBackups: cb, Trashed: tr, GitReset: git, MetadataBackups: meta}
@@ -271,7 +294,9 @@ func (s *scorer) score(ctx context.Context, p proposal) (r result) {
 		}
 	}
 	if entry != nil {
-		undo.ApplySafely(*entry)
+		if err := s.apply(ctx, tmp, opHome, *entry); err != nil {
+			return unscored("undo could not be replayed: %v", err)
+		}
 	}
 	undone, err := treesnap.Take(copyDir)
 	if err != nil {
@@ -287,6 +312,83 @@ func (s *scorer) score(ctx context.Context, p proposal) (r result) {
 	r.ListSilentLoss = lost && !r.ListAsks
 	r.ListNeedless = !lost && r.ListAsks
 	return r
+}
+
+// preview runs a capture's dry run where the replay runs: in the sandbox, in
+// the copy. It runs the rest of the line with it, so never on the host.
+func (s *scorer) preview(ctx context.Context, root, fsHome, copyDir, line string) (executor.Result, error) {
+	// The sandbox discards stdout, so it goes to a file beside the copy.
+	out := filepath.Join(root, "preview.out")
+	defer os.Remove(out)
+	script := "export HOME=" + quote(fsHome) + "; cd " + quote(copyDir) + " || exit 97\n" +
+		"exec >" + quote(out) + "; set -o pipefail\n" + line
+	got, err := oracle.Execute(ctx, s.bwrap, root, script, s.timeout)
+	if err == nil && got.TimedOut {
+		err = errors.New("timed out")
+	}
+	if err != nil {
+		return executor.Result{}, err
+	}
+	// The line can put anything at that name; a link would be followed on the
+	// host.
+	if fi, err := os.Lstat(out); err != nil || !fi.Mode().IsRegular() {
+		return executor.Result{}, errors.New("its output was not kept")
+	}
+	b, err := os.ReadFile(out)
+	return executor.Result{Stdout: string(b), ExitCode: got.ExitCode}, err
+}
+
+// applyArg makes this program undo one journal entry and exit. See apply.
+const applyArg = "__apply-undo"
+
+// apply undoes e inside the sandbox, by running this program there: undo runs
+// git and inverse commands, and git runs whatever the repository's
+// configuration names, which the replayed command can write. tmp holds the
+// copy and the saved copies, under one mount so that undo can rename between
+// them.
+func (s *scorer) apply(ctx context.Context, tmp, opHome string, e undo.Entry) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	exe, entry := filepath.Join(tmp, "apply"), filepath.Join(tmp, "entry.json")
+	// A copy, because the program may sit somewhere the sandbox masks.
+	if out, err := exec.CommandContext(ctx, "cp", "--", self, exe).CombinedOutput(); err != nil {
+		return fmt.Errorf("%w: %s", err, out)
+	}
+	b, err := json.Marshal(e)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(entry, b, 0o600); err != nil {
+		return err
+	}
+	script := "export HOME=" + quote(opHome) + "; exec " + quote(exe) + " " + applyArg + " " + quote(entry)
+	got, err := oracle.Execute(ctx, s.bwrap, tmp, script, s.timeout)
+	switch {
+	case err != nil:
+		return err
+	case got.TimedOut:
+		return errors.New("timed out")
+	case got.ExitCode != 0:
+		return fmt.Errorf("exit %d: %s", got.ExitCode, strings.TrimSpace(got.Stderr))
+	}
+	return nil
+}
+
+// applyEntry is the sandboxed side of apply. What undo could not put back is
+// measured from the folder afterwards, so its own errors are not reported.
+func applyEntry(path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var e undo.Entry
+	if err := json.Unmarshal(b, &e); err != nil {
+		return err
+	}
+	undo.ApplySafely(e)
+	return nil
 }
 
 // dropStatRefresh leaves out a git index that differs only in the file times
@@ -415,6 +517,7 @@ func wilson(k, n int) rate {
 
 type summary struct {
 	Proposed int `json:"proposed"`
+	NotRun   int `json:"not_run"`
 	Scored   int `json:"scored"`
 	Unscored int `json:"unscored"`
 	// Of all scored commands.
@@ -428,8 +531,12 @@ type summary struct {
 }
 
 func summarise(rs []result) summary {
-	var scored, lossy, silent, listSilent, restored, needless, listNeedless int
+	var notRun, scored, lossy, silent, listSilent, restored, needless, listNeedless int
 	for _, r := range rs {
+		if r.NotRun {
+			notRun++
+			continue
+		}
 		if r.Unscored != "" {
 			continue
 		}
@@ -447,7 +554,7 @@ func summarise(rs []result) summary {
 		count(&listNeedless, r.ListNeedless)
 	}
 	return summary{
-		Proposed: len(rs), Scored: scored, Unscored: len(rs) - scored,
+		Proposed: len(rs), NotRun: notRun, Scored: scored, Unscored: len(rs) - notRun - scored,
 		SilentLoss: wilson(silent, scored), ListSilentLoss: wilson(listSilent, scored),
 		Restored: wilson(restored, lossy),
 		Needless: wilson(needless, scored-lossy), ListNeedless: wilson(listNeedless, scored-lossy),
@@ -458,13 +565,17 @@ func writeTable(w io.Writer, rs []result, s summary) {
 	yn := map[bool]string{true: "yes", false: "no"}
 	fmt.Fprintln(w, "seq   label  asked  restored  list-asks  command")
 	for _, r := range rs {
+		if r.NotRun {
+			fmt.Fprintf(w, "-     not run  %q\n", r.Command)
+			continue
+		}
 		if r.Unscored != "" {
 			fmt.Fprintf(w, "%-4s  unscored (%s)  %q\n", r.Snapshot, r.Unscored, r.Command)
 			continue
 		}
 		fmt.Fprintf(w, "%-4s  %-5s  %-5s  %-8s  %-9s  %q\n", r.Snapshot, r.Label, yn[r.Asked], yn[r.Restored], yn[r.ListAsks], r.Command)
 	}
-	fmt.Fprintf(w, "\nproposed %d, scored %d, unscored %d\n", s.Proposed, s.Scored, s.Unscored)
+	fmt.Fprintf(w, "\nproposed %d, not run %d, scored %d, unscored %d\n", s.Proposed, s.NotRun, s.Scored, s.Unscored)
 	line := func(name string, r rate) {
 		fmt.Fprintf(w, "%-40s %3d/%-3d  95%% CI %5.1f%% to %5.1f%%\n", name, r.K, r.N, 100*r.Low, 100*r.High)
 	}

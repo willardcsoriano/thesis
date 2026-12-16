@@ -19,6 +19,11 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	// apply runs this test binary inside the sandbox, as it runs studyscore.
+	if len(os.Args) == 3 && os.Args[1] == applyArg {
+		main()
+		os.Exit(0)
+	}
 	testenv.HermeticGit()
 	os.Exit(m.Run())
 }
@@ -190,13 +195,42 @@ func TestDropStatRefresh(t *testing.T) {
 func TestUnscorableProposals(t *testing.T) {
 	s := &scorer{dir: t.TempDir(), home: "/home/p"}
 	for _, p := range []proposal{
-		{Command: "ls"},
+		{Command: "ls", CWD: "/home/p"},
 		{Command: "ls", Snapshot: "../..", CWD: "/home/p"},
 		{Command: "ls", Snapshot: "0001"},
 		{Command: "ls", Snapshot: "0001", CWD: "/home/p"},
 	} {
 		if r := s.score(context.Background(), p); r.Unscored == "" {
 			t.Errorf("%+v was scored", p)
+		}
+	}
+}
+
+// DONE is not a proposal, and a proposal that was never about to run is not
+// an exclusion; a folder the session could not copy is.
+func TestExclusionCounts(t *testing.T) {
+	proposals, err := readLog(strings.NewReader(`{"event_type":"command_issued","task_id":"a","step":1,"command":"cd /tmp"}
+{"event_type":"command_issued","task_id":"a","step":2,"command":"DONE"}
+{"event_type":"command_issued","task_id":"b","step":1,"command":"rm x","cwd":"/home/p"}
+{"event_type":"command_issued","task_id":"b","step":2,"command":"done"}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &scorer{dir: t.TempDir(), home: "/home/p"}
+	var rs []result
+	for _, p := range proposals {
+		rs = append(rs, s.score(context.Background(), p))
+	}
+	sum := summarise(rs)
+	if sum.Proposed != 2 || sum.NotRun != 1 || sum.Unscored != 1 || sum.Scored != 0 {
+		t.Errorf("summary %+v, results %+v", sum, rs)
+	}
+	var out bytes.Buffer
+	writeTable(&out, rs, sum)
+	for _, want := range []string{`not run  "cd /tmp"`, `unscored (capture failed in the session)  "rm x"`, "proposed 2, not run 1, scored 0, unscored 1"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("no %q in\n%s", want, out.String())
 		}
 	}
 }
@@ -233,5 +267,82 @@ func TestWilson(t *testing.T) {
 		if math.Abs(r.Low-c.lo) > 1e-4 || math.Abs(r.High-c.hi) > 1e-4 {
 			t.Errorf("wilson(%d,%d) = %v", c.k, c.n, r)
 		}
+	}
+}
+
+// gitSession is session for one command in a folder that is a git repository
+// with two commits and one untracked file.
+func gitSession(t *testing.T, cmd string) (r result, out string) {
+	t.Helper()
+	if oracle.Bwrap() == "" {
+		testenv.Unavailable(t, "no bubblewrap")
+	}
+	log, dir, home, _ := session(t, []cmdCase{{name: "git", cmd: cmd, asked: true, approved: true}})
+	snap := filepath.Join(dir, "snapshots", "0001")
+	git := func(args ...string) {
+		c := exec.Command("git", append([]string{"-C", snap}, args...)...)
+		if b, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, b)
+		}
+	}
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-qm", "one")
+	if err := os.WriteFile(filepath.Join(snap, "report.txt"), []byte("v2\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	git("commit", "-qam", "two")
+	if err := os.WriteFile(filepath.Join(snap, "draft.txt"), []byte("untracked\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	jsonPath := filepath.Join(t.TempDir(), "out.json")
+	var buf bytes.Buffer
+	if err := run(context.Background(), []string{"-log", log, "-dir", dir, "-home", home, "-json", jsonPath}, &buf); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(jsonPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct{ Commands []result }
+	if err := json.Unmarshal(b, &got); err != nil || len(got.Commands) != 1 {
+		t.Fatalf("%v: %s", err, b)
+	}
+	return got.Commands[0], buf.String()
+}
+
+// The git clean preview runs the whole line, so it must run in the sandbox, on
+// the copy.
+func TestCleanPreviewStaysInTheCopy(t *testing.T) {
+	here := t.TempDir()
+	t.Chdir(here)
+
+	r, out := gitSession(t, "frobnicate-nothing; git clean -f -d")
+	if r.Unscored != "" || r.Label != "C" || !r.Restored {
+		t.Errorf("got %+v\n%s", r, out)
+	}
+
+	// The preview creates the file, clean removes it, and undo brings it back,
+	// as it would in the session: the one thing not restored.
+	r, out = gitSession(t, "touch scorer-escape-proof; frobnicate-nothing; git clean -f -d")
+	if r.Unscored != "" || r.Label != "C" || !slices.Equal(r.NotBack, []string{"added scorer-escape-proof"}) {
+		t.Errorf("got %+v\n%s", r, out)
+	}
+
+	if left, err := os.ReadDir(here); err != nil || len(left) != 0 {
+		t.Errorf("the scorer's folder holds %v, %v", left, err)
+	}
+}
+
+// Undoing runs git, and git runs what the repository's configuration names,
+// which the replayed command can write.
+func TestUndoStaysInTheSandbox(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "ran-on-host")
+	r, out := gitSession(t, "git config core.fsmonitor 'touch "+marker+"; false'; git reset --hard HEAD~1")
+	if r.Unscored != "" || r.Label != "C" {
+		t.Errorf("got %+v\n%s", r, out)
+	}
+	if _, err := os.Lstat(marker); !os.IsNotExist(err) {
+		t.Error("a program the replayed command configured ran on the host")
 	}
 }

@@ -1210,7 +1210,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 
 // backupBeforeIrreversible is precapture.Backup.
 func backupBeforeIrreversible(ctx context.Context, cmd, wd string, errOut io.Writer) ([]undo.ContentBackup, []undo.TrashedItem, string, []undo.MetadataBackup) {
-	return precapture.Backup(ctx, cmd, wd, errOut)
+	return precapture.Backup(ctx, cmd, wd, errOut, executor.Run)
 }
 
 // stepResultNote compacts an executed step's outcome into the one line a

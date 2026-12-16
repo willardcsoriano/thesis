@@ -17,6 +17,11 @@ import (
 	"synapseos/internal/undo"
 )
 
+// Runner runs the one command a capture needs run: git clean's dry run. The
+// line it is given is the whole command with only clean made a preview, so
+// every other part of it runs too.
+type Runner func(ctx context.Context, cmd string) executor.Result
+
 // Backup runs every pre-execution backup that applies to
 // a confirmed Irreversible cmd, matching each shape the classifier
 // recognizes to the mechanism that actually protects it: a content copy
@@ -26,7 +31,7 @@ import (
 // recursive permission change. Every piece is independent and
 // best-effort — errOut gets a warning on failure, but nothing here ever
 // blocks the execution the user already confirmed.
-func Backup(ctx context.Context, cmd, wd string, errOut io.Writer) (contentBackups []undo.ContentBackup, trashed []undo.TrashedItem, gitReset string, metadataBackups []undo.MetadataBackup) {
+func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (contentBackups []undo.ContentBackup, trashed []undo.TrashedItem, gitReset string, metadataBackups []undo.MetadataBackup) {
 	targets := classifier.ContentMutationTargets(cmd, wd)
 	if dst, ok := classifier.CpOverwriteTarget(cmd, wd); ok {
 		targets = append(targets, dst)
@@ -45,7 +50,7 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer) (contentBacku
 	trashCandidates := classifier.TrashTargets(cmd, wd)
 	if dryRunCmd, ok := classifier.GitCleanDryRunCommand(cmd); ok {
 		dryCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-		result := executor.Run(dryCtx, dryRunCmd)
+		result := run(dryCtx, dryRunCmd)
 		cancel()
 		if result.Err != nil {
 			fmt.Fprintf(errOut, "warning: could not preview git clean's effect before running: %v\n", result.Err)
