@@ -385,7 +385,7 @@ func (m *Model) appendOutput(chunk string) tea.Cmd {
 		return nil
 	}
 	for i, line := range done {
-		done[i] = styleLine(line)
+		done[i] = styleLine(termsafe.Display(strings.TrimSuffix(line, "\r")))
 	}
 	return m.emit(strings.Join(done, "\n"))
 }
@@ -457,7 +457,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, sequence(out, waitForEvent(m.events))
 
 	case confirmRequestMsg:
-		m.pendingConfirm = string(msg)
+		m.pendingConfirm = termsafe.Display(string(msg))
 		return m, waitForEvent(m.events)
 
 	case taskDoneMsg:
@@ -720,7 +720,7 @@ func (m Model) View() tea.View {
 	}
 
 	if m.partial != "" {
-		b.WriteString(strings.Join(wrapLine(m.partial, m.width), "\n") + "\n")
+		b.WriteString(strings.Join(wrapLine(termsafe.Display(m.partial), m.width), "\n") + "\n")
 	}
 
 	if r := strings.TrimSpace(m.cur.replying); r != "" {

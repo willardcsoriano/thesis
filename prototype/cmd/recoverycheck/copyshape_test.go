@@ -64,7 +64,7 @@ func TestCopiesIntoThemselvesAreSafe(t *testing.T) {
 		"cp -r dir_a dir_a/sub",
 	} {
 		tr := runTrial(bw, Case{ID: "self", Setup: copySetup, Cmd: cmd}, 3, os.Getenv("HOME"))
-		if tr.skipped != "" && !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+		if tr.skipped != "" && !strings.HasPrefix(tr.skipped, askedPrefix) {
 			t.Errorf("%s: not executed for another reason: %s", cmd, tr.skipped)
 			continue
 		}
