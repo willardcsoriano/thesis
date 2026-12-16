@@ -227,6 +227,12 @@ type loopConfig struct {
 	// is meaningless without telemetry and is set by the same option.
 	taskID string
 
+	// studyDir, when non-empty, is where study capture keeps a copy of the
+	// working folder for each command (study.go). capturedStep is the last
+	// step copied, so a command asked about is not copied twice.
+	studyDir     string
+	capturedStep int
+
 	// answerDisabled suppresses the natural-language reply (D31). The
 	// polarity is deliberate: answering is the default, and a caller opts
 	// out. An opt-in flag would have to be remembered at every call site,
@@ -445,7 +451,13 @@ func withoutAnswer() loopOption {
 // under taskID (M7). Used only by study builds; every other caller omits it
 // and logs nothing.
 func withTelemetry(l *telemetry.Logger, taskID string) loopOption {
-	return func(c *loopConfig) { c.telemetry = l; c.taskID = taskID }
+	return func(c *loopConfig) {
+		c.telemetry = l
+		c.taskID = taskID
+		if l != nil {
+			c.studyDir = os.Getenv("SYNAPSE_STUDY_DIR")
+		}
+	}
 }
 
 // runLoop is runAdHoc's testable core: propose the next command, classify
@@ -513,6 +525,9 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 	// sets taskOutcome immediately before returning.
 	taskOutcome := outcomeIncomplete
 	cfg.telemetry.TaskStart(cfg.taskID, task)
+	if cfg.studyDir != "" {
+		cfg.telemetry.Request(cfg.taskID, task)
+	}
 	defer func() {
 		cfg.telemetry.TaskEnd(cfg.taskID, taskOutcome, len(history))
 		if cfg.onEnd != nil {
@@ -651,7 +666,11 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			}
 			return exitCodeFor(taskOutcome)
 		}
-		cfg.telemetry.CommandIssued(cfg.taskID, i, cmd)
+		if cfg.studyDir != "" {
+			cfg.telemetry.HoldCommandIssued(cfg.taskID, i, cmd)
+		} else {
+			cfg.telemetry.CommandIssued(cfg.taskID, i, cmd)
+		}
 
 		if cfg.events != nil {
 			// Announced below, once it is known to be a command.
@@ -986,7 +1005,15 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				cfg.notice(out, "Something in the folder changed while you were deciding, so I checked the command again. Here is what it would do now:")
 				approved = ask()
 			}
+			// Snapshotted after the answer, so the copy is of the folder the
+			// command would run against; a declined command is copied too.
+			snapshotErr := cfg.studyCapture(i, wd, gd)
 			cfg.telemetry.ConfirmationTriggered(cfg.taskID, i, cmd, reason, approved)
+			if approved && snapshotErr != nil {
+				cfg.studyCaptureFailed(errOut, snapshotErr)
+				taskOutcome = outcomeCaptureFailed
+				return exitCodeFor(taskOutcome)
+			}
 			if !approved {
 				cfg.notice(out, "Cancelled.")
 				taskOutcome = outcomeDeclined
@@ -996,6 +1023,13 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				}
 				return exitCodeFor(taskOutcome)
 			}
+		}
+
+		// Does nothing for a command already captured at its prompt.
+		if err := cfg.studyCapture(i, wd, gd); err != nil {
+			cfg.studyCaptureFailed(errOut, err)
+			taskOutcome = outcomeCaptureFailed
+			return exitCodeFor(taskOutcome)
 		}
 
 		// Reversible gets the directory-diff safety net (undoBefore); a
