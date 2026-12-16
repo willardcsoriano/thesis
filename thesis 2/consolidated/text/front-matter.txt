@@ -65,7 +65,7 @@ Mapúa University – Makati
 
 
 
-       Language models can turn a plain request into a shell command and run it, and a
+        Language models can turn a plain request into a shell command and run it, and a
 
 wrong command can destroy files for good. Tools that run such commands mostly judge
 them against lists of dangerous patterns or restore from snapshots, and none examined
@@ -74,40 +74,44 @@ both decides beforehand whether what a command will destroy can be recovered and
 
 asks when it cannot tell, with that decision measured against what commands actually do.
 
-This study designs and evaluates a recoverability analysis for shell commands generated
+This study designs and evaluates an analysis that, before a generated command runs,
 
-by a language model. Before a command runs, the analysis derives its effects from its
-structure, following how its parts compose and resolving targets known only at run time
+derives its effects from its structure, resolving run-time targets through read-only dry
+runs, decides whether they can be undone, plans the capture that undo needs, and asks
 
-through read-only dry runs. It decides whether those effects can be undone, plans the
+the user when it cannot tell.
 
-capture that undo needs, and asks the user when it cannot determine them.
+        On a held-out corpus of 777 commands, with file effects observed in a sandbox,
 
-       On a held-out corpus of 777 commands, with ground truth observed in a sandbox
-wherever a command acts on files, the analysis let none of the 405 commands that lose
+the analysis let none of the 405 commands that lose data or act outside the filesystem run
+silently. A list that asks before every command it does not recognize as read-only did the
 
-data or act outside the filesystem run silently. It planned a capture for 291 of the 325
+same, but captured nothing and asked about 27% of harmless commands. It planned a
 
-commands that destroy files (89.5%), against 135 (41.5%) for a pattern list, and undo
+capture for 291 of the 325 commands that destroy files (89.5%), against 135 (41.5%) for
 
-restored 630 of the 631 commands executed. The command checks of two open-source
-coding agents let 72.6% to 96.6% of the file-destroying commands run without asking.
+a pattern list, and undo restored 630 of the 631 commands executed. Two open-source
+command checks built for coding agents, those of Codex CLI and cc-safety-net, let
 
-The protection has a price: the analysis asked about 9% to 12% of harmless commands,
+72.6% to 96.6% of the file-destroying commands run without asking. The protection has
 
-more than those checks did. The analysis is deployed in SynapseOS, a conversational
+a price: the analysis asked about 9% to 12% of harmless commands, more than those
 
-interface layer for the Linux desktop. The results hold for the corpus tested; later testing
-found further losses, and no human participants took part.
+checks did (16% to 18% in the deployed gate, which adds the pattern list). On the 361
+commands not seen in development, coverage was 84.7% and again no loss ran silently.
 
+The analysis is deployed in SynapseOS, a conversational interface layer for the Linux
+
+desktop. The results hold for the corpus tested; later testing found further losses, and no
+
+human participants took part.
 Keywords: shell commands, recoverability, program analysis, undo, language models,
 
 command safety
 
 
 
-
-                                           v
+                                          v
 
 ──────── p. vi ────────
                                    TABLE OF CONTENTS
@@ -138,23 +142,23 @@ Chapter 1: INTRODUCTION                                            1
      1.6 Significance of the Study                               10
      1.7 Scope and Limitations of the Study                      11
 
-Chapter 2: REVIEW OF RELATED LITERATURE                          15
+Chapter 2: REVIEW OF RELATED LITERATURE                          16
 
-     2.1 Introduction to the Review                              15
-     2.2 Theoretical Framework                                   17
+     2.1 Introduction to the Review                              16
+     2.2 Theoretical Framework                                   18
 
-     2.3 Historical Foundations of Natural-Language Interfaces   19
+     2.3 Historical Foundations of Natural-Language Interfaces   20
 
-     2.4 Natural-Language-to-Shell Translation                   20
+     2.4 Natural-Language-to-Shell Translation                   21
 
-     2.5 Command Safety, Static Analysis, and Recovery           21
-     2.6 Graphical and Computer-Using Agents                     30
+     2.5 Command Safety, Static Analysis, and Recovery           22
+     2.6 Graphical and Computer-Using Agents                     31
 
-     2.7 Accessibility and Speech-Driven Interaction             31
-     2.8 Evaluation Environments and Benchmarks                  31
+     2.7 Accessibility and Speech-Driven Interaction             32
+     2.8 Evaluation Environments and Benchmarks                  32
 
-     2.9 Synthesis: Comparative Analysis and Research Gap        31
-     2.10 Review of the Methodological Literature                34
+     2.9 Synthesis: Comparative Analysis and Research Gap        32
+     2.10 Review of the Methodological Literature                35
 
 
 
@@ -165,74 +169,74 @@ Chapter 2: REVIEW OF RELATED LITERATURE                          15
                                               vii
 
 
-     2.11 Summary                             35
+     2.11 Summary                             36
 
-Chapter 3: METHODOLOGY                        38
-     Conceptual Framework                     39
+Chapter 3: METHODOLOGY                        39
+     Conceptual Framework                     40
 
-     System Environment Specifications        41
-     Section 1: Dataset                       42
-     Section 2: Procedure / Experiment        47
+     System Environment Specifications        42
+     Section 1: Dataset                       43
+     Section 2: Procedure / Experiment        48
 
-     Section 3: System Testing                61
+     Section 3: System Testing                63
 
-Chapter 4: RESULTS AND DISCUSSION             70
-     4.1 Evaluation Against Baselines         70
-     4.2 Ablation Studies                     77
+Chapter 4: RESULTS AND DISCUSSION             72
+     4.1 Evaluation Against Baselines         72
+     4.2 Ablation Studies                     79
 
-     4.3 Model-Size Comparison                80
-     4.4 Discussion                           86
+     4.3 Model-Size Comparison                82
+     4.4 Discussion                           88
 
-Chapter 5: CONCLUSIONS AND RECOMMENDATIONS    89
-     5.1 Summary of Findings                  89
-     5.2 Conclusions                          92
+Chapter 5: CONCLUSIONS AND RECOMMENDATIONS    91
+     5.1 Summary of Findings                  91
+     5.2 Conclusions                          94
 
-     5.3 Limitations                          93
-     5.4 Recommendations                      97
+     5.3 Limitations                          95
+     5.4 Recommendations                      99
 
-REFERENCES                                   100
+REFERENCES                                   102
 
-APPENDICES                                   107
+APPENDICES                                   110
 
 ──────── p. viii ────────
                                         LIST OF TABLES
 
 Table 1.1: Components adopted rather than built, and why                                   7
 
-Table 2.1: Approaches to the safety of shell commands, compared on the properties         29
+Table 2.1: Approaches to the safety of shell commands, compared on the properties         30
 the study’s algorithm combines
 
-Table 3.1: SynapseOS minimum deployment requirements                                      41
-Table 3.2: Metrics for the recoverability algorithm, and what each is for                 64
-Table 4.1: Paired comparisons of the effect analysis against each list on the held-out    73
+Table 3.1: SynapseOS minimum deployment requirements                                      42
+Table 3.2: Metrics for the recoverability algorithm, and what each is for                 65
+Table 4.1: Paired comparisons of the effect analysis against each list on the held-out    75
 
 corpus, with Holm-corrected significance
-Table 4.2: Composition and resolution ablation — the full analysis against the same       79
+Table 4.2: Composition and resolution ablation — the full analysis against the same       81
 
 rule table with composition, resolution, or both disabled
-Table 4.3: Accuracy by model size, with the harness aids off and then on                  81
-Table 4.4: Seconds per request by tier and model, CPU only                                84
+Table 4.3: Accuracy by model size, with the harness aids off and then on                  83
+Table 4.4: Seconds per request by tier and model, CPU only                                86
 
-Table A.1: Composition: the constructs the analysis resolves through                     108
-Table A.2: Mutating rules for file operations                                            109
-Table A.3: Mutating rules for archives and compression                                   111
+Table A.1: Composition: the constructs the analysis resolves through                     111
+Table A.2: Mutating rules for file operations                                            112
+Table A.3: Mutating rules for archives and compression                                   114
 
-Table A.4: Mutating rules for text processing and downloads                              111
-Table A.5: Mutating rules for version control (git), by subcommand                       112
+Table A.4: Mutating rules for text processing and downloads                              115
+Table A.5: Mutating rules for version control (git), by subcommand                       115
 
-Table A.6: Resolvers: the only commands the analysis runs                                113
-Table A.7: Package, service, and system-state tools, when not used in a read-only        114
+Table A.6: Resolvers: the only commands the analysis runs                                116
+Table A.7: Package, service, and system-state tools, when not used in a read-only        117
 form
 
-Table A.8: Commands that are always unrecoverable, by reason                             114
-Table A.9: Commands that are read-only only in some forms                                116
-Table B.1: Single commands: removal, overwrite, move, compression, resolution,           119
+Table A.8: Commands that are always unrecoverable, by reason                             118
+Table A.9: Commands that are read-only only in some forms                                120
+Table B.1: Single commands: removal, overwrite, move, compression, resolution,           123
 
 and state changes
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                    122
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                    126
 
-Table C.1: The four generated corpora                                                    126
-Table C.2: Partitions of the round-7 corpus                                              130
+Table C.1: The four generated corpora                                                    130
+Table C.2: Partitions of the round-7 corpus                                              134
 
 
 
@@ -243,20 +247,20 @@ Table C.2: Partitions of the round-7 corpus                                     
                                                                                        ix
 
 
-Table C.3: Command shapes in order of precedence, with the round-7 results for       131
+Table C.3: Command shapes in order of precedence, with the round-7 results for       135
 each
-Table C.4: The systems scored on the round-7 corpus and their configurations         135
+Table C.4: The systems scored on the round-7 corpus and their configurations         139
 
-Table C.5: How each metric is computed on the round-7 corpus                         137
-Table C.6: Families of tests on the round-7 corpus                                   139
+Table C.5: How each metric is computed on the round-7 corpus                         141
+Table C.6: Families of tests on the round-7 corpus                                   143
 
-Table C.7: Undo variants scored by the recovery check on the 631 executed            141
+Table C.7: Undo variants scored by the recovery check on the 631 executed            145
 round-7 commands
-Table C.8: Draws of the differential test, after the undo fix                        142
+Table C.8: Draws of the differential test, after the undo fix                        146
 
-Table C.9: Reproduction of each reported result                                      143
-Table D.1: Defects found after the round-7 evaluation                                147
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   152
+Table C.9: Reproduction of each reported result                                      147
+Table D.1: Defects found after the round-7 evaluation                                152
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   156
 
 rsync pair and on copies
 
@@ -264,7 +268,7 @@ rsync pair and on copies
                                      LIST OF FIGURES
 
 
-Figure 3.1: Conceptual framework: the recoverability analysis and the platform that   40
+Figure 3.1: Conceptual framework: the recoverability analysis and the platform that   41
 deploys it
 
 
