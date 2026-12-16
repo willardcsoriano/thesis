@@ -97,7 +97,7 @@ const defaultWidth = 80
 
 type (
 	// outputMsg is a chunk of text to append to the conversation: written by
-	// the running task, or by the UI itself (echoed task, verdict, notes).
+	// the running task, or by the UI itself (verdict, notes).
 	outputMsg string
 	// echoMsg is the task the person typed. It is its own message so that it
 	// alone is styled as theirs.
@@ -331,11 +331,7 @@ func (m *Model) emit(text string) tea.Cmd {
 // renderNeat renders the current turn's accumulated blocks for the live
 // region, wrapped the same way the partial line is: this content is now
 // inside the redrawn area, not the terminal's own scrollback, so bubbletea
-// has to know its true row count. Lines already carry lipgloss styling by the
-// time they arrive here, and wrapping counts those escape codes as width —
-// the visible line can end up wrapped a little earlier than strictly
-// necessary, never garbled, which is an acceptable trade for not building a
-// second, ANSI-aware wrapper for a secondary display mode.
+// has to know its true row count.
 func (m Model) renderNeat() string {
 	if len(m.neatLines) == 0 {
 		return ""
@@ -398,6 +394,7 @@ func (m *Model) appendOutput(chunk string) tea.Cmd {
 // how a line begins, which a model's answer or a command's output controls.
 func styleEach(style lipgloss.Style, text string) string {
 	lines := strings.Split(text, "\n")
+	style = style.TabWidth(lipgloss.NoTabConversion) // a <<- heredoc's tabs matter
 	for i, l := range lines {
 		lines[i] = style.Render(l)
 	}
@@ -524,48 +521,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // ordinary text. The live region is redrawn in place and must know its own
 // height, so it cannot leave wrapping to the terminal.
 //
-// Width is measured in runes, not bytes, so multi-byte characters are not
-// split. This is deliberately not full grapheme-aware wrapping: transcript
-// content is command output and ASCII prose, and a dependency on a text
-// segmentation library is not worth the one edge case it would buy.
+// Width is what the terminal shows, so styling codes take no columns, and a
+// line's indent and spacing stay as written: before an approval, what is shown
+// must be what runs.
 func wrapLine(line string, width int) []string {
-	if width < 2 || len([]rune(line)) <= width {
+	if width < 2 {
 		return []string{line}
 	}
-	var out []string
-	var cur []rune
-	flush := func() {
-		out = append(out, string(cur))
-		cur = cur[:0]
-	}
-	for _, word := range strings.Fields(line) {
-		w := []rune(word)
-		switch {
-		case len(cur) == 0 && len(w) > width:
-			// A single token longer than the line: hard-split it rather
-			// than overflow, since no word boundary exists to break on.
-			for len(w) > width {
-				out = append(out, string(w[:width]))
-				w = w[width:]
-			}
-			cur = append(cur, w...)
-		case len(cur) == 0:
-			cur = append(cur, w...)
-		case len(cur)+1+len(w) <= width:
-			cur = append(cur, ' ')
-			cur = append(cur, w...)
-		default:
-			flush()
-			cur = append(cur, w...)
-		}
-	}
-	if len(cur) > 0 || len(out) == 0 {
-		flush()
-	}
-	if line == "" {
-		return []string{""}
-	}
-	return out
+	return strings.Split(lipgloss.Wrap(line, width, ""), "\n")
 }
 
 // handleKey routes a keypress by session state. Order matters: an

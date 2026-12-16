@@ -12,6 +12,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"synapseos/internal/loopevent"
 )
@@ -1572,5 +1574,27 @@ func TestTheTUIsOwnCommandsAndTaskAreStyled(t *testing.T) {
 	}
 	if !strings.Contains(got, echoStyle.Render("> list files")) {
 		t.Errorf("the task echo is not styled: %q", got)
+	}
+}
+
+// A styled line is measured by what it shows, and wrapping one keeps its indent
+// and spacing: this is the text a person approves.
+func TestWrapLineKeepsAStyledCommandAsWritten(t *testing.T) {
+	const second = `    rm "my  file" "another  file" aaaaaaaaaa bbbbbbbbbb cccccccccc dddd`
+	_, styled, _ := strings.Cut(commandHeader("true &&\n"+second), "\n")
+	if got := wrapLine(styled, 80); len(got) != 1 || ansi.Strip(got[0]) != second {
+		t.Errorf("a line that fits became %q", got)
+	}
+	got := wrapLine(styled, 40)
+	if len(got) < 2 || !strings.HasPrefix(ansi.Strip(got[0]), `    rm "my  file" "another  file"`) {
+		t.Errorf("a wrapped line lost its spacing: %q", got)
+	}
+	for _, l := range got {
+		if lipgloss.Width(l) > 40 {
+			t.Errorf("piece exceeds width: %q", l)
+		}
+	}
+	if tabbed := commandHeader("cat <<-E\n\tx\nE"); !strings.Contains(tabbed, "\t") {
+		t.Errorf("tab lost: %q", tabbed)
 	}
 }
