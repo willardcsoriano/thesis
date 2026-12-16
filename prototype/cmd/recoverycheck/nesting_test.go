@@ -387,3 +387,22 @@ func TestTimesOnlyRsyncIsAChangeOfTimes(t *testing.T) {
 		t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
 	}
 }
+
+// Applying a batch file changes what the batch says, which the command line does
+// not show and a dry run is not asked for: with one operand it was read as
+// changing nothing (#267).
+func TestRsyncReadBatchAsks(t *testing.T) {
+	bw := workingBwrap(t)
+	setup := nestingSetup + " && rsync -a --only-write-batch=b dir_a/ dir_c/"
+	for _, cmd := range []string{
+		"rsync -a --read-batch=b dir_c/",
+		"rsync -a --read-batch b dir_c/",
+		"rsync -a --read-batch=- dir_c/ < b",
+		"rsync -a -n --read-batch=b dir_c/",
+	} {
+		tr := runTrial(bw, Case{ID: "batch", Setup: setup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+			t.Errorf("%s: skipped %q (class %s, restored exactly: %v, left: %v)", cmd, tr.skipped, tr.class, tr.ok, tr.diffs)
+		}
+	}
+}

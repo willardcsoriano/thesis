@@ -485,6 +485,12 @@ func ruleRsync(st *state, c *call) {
 		st.unresolved(c, "rsync option that writes a file even in a dry run, or passes options to the receiving side")
 		return
 	}
+	// A batch file carries its own list of changes, and rsync applies it with the
+	// destination as the only operand: the dry run cannot say what it will do.
+	if hasPrefixAny(c.args, "--read-batch") {
+		st.unresolved(c, "rsync applies a batch file whose changes are not listed beforehand")
+		return
+	}
 	ops := o.operands
 	for _, op := range ops {
 		if strings.Contains(op, ":") {
