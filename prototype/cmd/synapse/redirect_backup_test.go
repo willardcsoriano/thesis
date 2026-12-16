@@ -17,6 +17,7 @@ func TestApprovedCommandWithARedirectIsUndone(t *testing.T) {
 		{"cp a b 2>/dev/null", "b", "b"},
 		{"sed -i s/a/z/ a 2>/dev/null", "a", "a"},
 		{"rm a 2>/dev/null", "a", "a"},
+		{"xargs -I{} rm {} <<< a", "a", "a"},
 	} {
 		t.Run(c.line, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir())
