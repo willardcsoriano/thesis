@@ -319,21 +319,23 @@ and none found there measures coverage or silent loss against the observed effec
 commands the tool was not built against. The study’s analysis asks in those cases instead,
 resolves run-time targets through read-only dry runs rather than saving a whole directory,
 
-and is measured so. It has not been scored against these tools on its corpus, so no claim is
-made that it loses less than they do.
+and is measured so. Of the three tools, doover has been scored on this study’s corpus
+(Chapter 4, Section 4.1): it restored as many commands as the analysis and lost the rest
+without a warning. SafeShell and airbag have not been scored, so no claim is made
+about them.
          The distinction matters because enumeration does not compose. A pattern list
 matches a command in isolation, but a generated line routinely chains operations with
 different recovery requirements: a removal, a version-control reset, and an in-place edit
 joined by &&, with redirects and command substitution changing what each actually
 
 touches. No enumeration of command prefixes expresses that, and extending the list
-does not converge: each newly named tool leaves the next one unnamed.                     The
-comparison that matters, though, is not only with a list of dangerous commands. Turned
 
 ──────── p. 25 ────────
                                                                                            25
 
 
+does not converge: each newly named tool leaves the next one unnamed.                   The
+comparison that matters, though, is not only with a list of dangerous commands. Turned
 around to ask before every command it does not recognize as read-only, a list closes the
 gap left by unnamed commands at the cost of asking about everything unfamiliar; this
 fail-closed list is the strongest simple baseline. The analysis does not escape enumeration
@@ -343,9 +345,9 @@ it adds is composition over the table, read-only resolution of run-time targets,
 capture that lets a command run and still be undone. The study therefore claims what the
 analysis adds to the fail-closed list, not the verdict alone: capturing what would be lost so
 that undo restores it, and asking far less often, both made possible by composition and
+
 resolution. Determining recoverability over a composed command, and computing the
 minimal information needed to reverse it, is the open problem this study takes up (RQ1–
-
 RQ3), and it separates the present work from the guardrail designs surveyed above.
          Risk in tool-executing agents has also been studied by evaluation rather than
 guarding. ToolEmu emulates tool execution with a language model so that agents’
@@ -362,17 +364,17 @@ performs abstract interpretation over bash’s variable-expansion semantics to c
 common expansion bugs, with taint tracking, but it does not consider what a script’s
 commands would do to the filesystem if executed correctly. Smoosh [12] gives the
 POSIX shell a mechanized, executable small-step operational semantics which, run
-against the POSIX and Modernish test suites and its authors’ own, proved more
-conformant to the standard than seven widely used shells: exactly the kind of ground-
 
-truth semantics against which a static effect analysis would need to be checked, though
+against the POSIX and Modernish test suites and its authors’ own, proved more
 
 ──────── p. 26 ────────
                                                                                            26
 
 
-Smoosh defines the semantics rather than analyzing programs written in it. One close
+conformant to the standard than seven widely used shells: exactly the kind of ground-
 
+truth semantics against which a static effect analysis would need to be checked, though
+Smoosh defines the semantics rather than analyzing programs written in it. One close
 work is CoLiS [4], which applies symbolic execution to the more than twenty-seven
 thousand POSIX-shell maintainer scripts in the Debian package archive, scripts that run
 as root during install, upgrade, and removal, to find violations of properties Debian
@@ -382,9 +384,9 @@ rf /var/cache/pkg is idempotent, since a second run does no more damage, and
 destructive on its first run, since nothing restores what it removes unless that was
 captured beforehand; conversely, a command can be recoverable without being
 idempotent, if each run produces a new, independently reversible effect. CoLiS, an early
+
 application of static effect reasoning to shell scripts, therefore stops short of the present
 question: verifying that re-execution is safe does not determine whether the first
-
 execution can be undone.
          The closest static analysis is SaSh [24], which analyzes a shell program before it
 runs, by symbolic execution over a model of the filesystem and specifications of external
@@ -393,24 +395,24 @@ and data loss; its authors report 104 new bugs in 50 open-source projects. SaSh 
 finder for the author of a script. It analyzes optimistically, passing over commands for
 which it has no specification, and it neither captures state nor restores it. The present
 study asks of one generated command line whether everything it may destroy can be
+
 recovered, so it must be conservative where SaSh is optimistic, treating what it cannot
 determine as a reason to ask, and it derives what to capture so that undo works.
-
 Waghmare and Sufi classify the reversibility of an agent’s tool calls before they execute,
 by declared rules for each tool of a set of servers, not by deriving the effects of a shell
 command [55]. POLAR also judges a tool call before it runs: it derives a candidate
 sequence of inverse actions from a hand-written ontology of the tools’ actions and blocks
 a call whose score falls below a threshold; its authors call the sequence a hypothesis
-rather than proof that recovery will succeed, and evaluate it by the agent’s task reward,
-not by what can be restored [21]. CARE, a static-first verifier for single shell commands,
 
 ──────── p. 27 ────────
                                                                                           27
 
 
+rather than proof that recovery will succeed, and evaluate it by the agent’s task reward,
+not by what can be restored [21]. CARE, a static-first verifier for single shell commands,
+
 weighs evidence about a command’s syntax, paths, and provenance to judge its risk
 before it runs [29], and Caper runs a command in a snapshotted sandbox, has a separate
-
 approver judge a report of its observed effects, and commits or rolls it back [61]. Neither
 derives, before the command runs, what undo must capture. No work identified in this
 review derives, from a shell command’s statically computed effects, a recoverability
@@ -426,9 +428,9 @@ system after something has gone wrong, asking not what a command will destroy bu
 how to recover what was destroyed. Three kinds of mechanism are relevant.
          Filesystem snapshots are the most widely deployed, and one shipped natural-
 language shell relies on them: ANOLISA’s checkpoint tool snapshots an agent’s
+
 workspace at file level before key operations or after each round of conversation, and
 rolls back to any snapshot [2]. A copy-on-write filesystem such as btrfs snapshots a
-
 whole subvolume cheaply, because a snapshot shares its blocks with the live filesystem
 until they are modified [47], so snapshots can be taken on a schedule or before system
 updates; without copy-on-write, as on the ext4 on which this study is conducted, a

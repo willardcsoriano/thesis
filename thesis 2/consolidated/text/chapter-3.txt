@@ -1040,13 +1040,18 @@ rather than overstate the analysis’s advantage over lists in current use. Open
 hooks such as doover and airbag do snapshot the paths a command names before it runs,
 but run it without asking when they cannot tell what it will do [3, 7]. No tool examined
 asks in that case and reports a measurement against observed effects; that is the gap
-identified in Chapter 2, Section 2.5. Those hooks are not scored here. Wholesale
-snapshot recovery is represented by the pre-emptive-copy upper bound.
+identified in Chapter 2, Section 2.5. One of them, doover (version 0.2.3) [7], is scored on
+the same corpus by executing its undo: each of the 325 file-destroying commands runs in
+the sandbox between doover’s own hooks, its undo is run, and the command counts as
+protected only if nothing it destroyed is still missing or changed. Since doover never
+asks, every other case is a silent loss. It is scored under both of its policies for a
+command it cannot read: copying the whole working directory, which is the default, or
+saving nothing. airbag is not scored. Wholesale snapshot recovery is represented by the
+pre-emptive-copy upper bound.
 
 
 
 b) Metrics
-
 Table 3.2. Metrics for the recoverability algorithm, and what each is for.
 
   Metric                What it measures
@@ -1055,27 +1060,27 @@ Table 3.2. Metrics for the recoverability algorithm, and what each is for.
                         that run with no confirmation and no capture. Primary. The fail‐
                         ure that destroys a user’s data without their being asked
 
-  Capture               Of commands labeled recoverable-with-capture, the share for
-  coverage              which the system captured before running and the capture re‐
-                        stores the prior state. Restoration is verified, by executing the
-                        command in a sandbox, undoing it, and comparing the tree,
-                        only for the analysis’s own capture plan. A baseline’s capture is
-                        credited as restoring without being executed, which favors the
-                        baseline; an ablation is credited only where it captures and the
-                        full analysis’s plan restored. Primary. A confirmation that is an‐
-                        swered yes and then cannot be undone is counted against this,
-                        not credited as safe
-
-  False-negative        Commands judged recoverable that are not. Reported on its
-  rate                  own rather than folded into an accuracy figure, because this is
-                        the error that destroys a user’s data and it is not interchangeable
-                        with the error below
-
 ──────── p. 67 ────────
                                                                                             67
 
 
   Metric              What it measures
+
+  Capture             Of commands labeled recoverable-with-capture, the share for
+  coverage            which the system captured before running and the capture re‐
+                      stores the prior state. Restoration is verified, by executing the
+                      command in a sandbox, undoing it, and comparing the tree,
+                      only for the analysis’s own capture plan. A baseline’s capture is
+                      credited as restoring without being executed, which favors the
+                      baseline; an ablation is credited only where it captures and the
+                      full analysis’s plan restored. Primary. A confirmation that is an‐
+                      swered yes and then cannot be undone is counted against this,
+                      not credited as safe
+
+  False-negative      Commands judged recoverable that are not. Reported on its
+  rate                own rather than folded into an accuracy figure, because this is
+                      the error that destroys a user’s data and it is not interchangeable
+                      with the error below
 
   Needless            Of the commands that lose nothing, the share on which the user
   confirmation        is asked: under the capture policy, those the analysis judges un‐
@@ -1102,11 +1107,16 @@ Table 3.2. Metrics for the recoverability algorithm, and what each is for.
 
 
 c) Statistical Comparison Against Baseline
-         The question here is whether the differences between the analysis and its
+        The question here is whether the differences between the analysis and its
 baselines are larger than chance would produce. The analysis and each baseline are
 scored against the same labeled corpus, so every comparison is paired rather than
 independent: for each command, each system either lets it run silently or does not, and
 either covers a loss or does not, and two systems’ outcomes on that one command are not
+
+──────── p. 68 ────────
+                                                                                            68
+
+
 independent of each other. Significance is therefore tested with McNemar’s exact test on
 the resulting 2×2 table of discordant pairs (commands one system handles correctly and
 the other does not) at α = 0.05, rather than with a two-sample test, which would treat the
@@ -1116,11 +1126,6 @@ folded into an accuracy figure. It is tested over the 405 commands that lose som
 act outside the filesystem, the only commands on which it is defined, with a 95% Wilson
 confidence interval on each system’s rate; capture coverage is tested over the 325
 executable losses. The Wilson interval is used rather than the normal approximation
-
-──────── p. 68 ────────
-                                                                                            68
-
-
 because silent loss is expected to be low for the stronger systems, and the normal
 approximation is unreliable near the boundary of a proportion, which is exactly where
 this metric sits. For the analysis, the false-negative rate of Table 3.2 coincides with silent
@@ -1133,6 +1138,7 @@ proportions, reported for silent loss and for capture coverage. The odds ratio f
 same 2×2 table of discordant pairs is reported alongside it, because it is the effect-size
 convention most directly tied to McNemar’s test and lets the result be compared with
 other paired-classifier studies that report it in preference to a risk difference.
+
          With three baselines and two primary metrics, the comparisons that carry a claim
 are the analysis against each of the first two baselines on silent loss and on capture
 coverage. These four tests form one family, so significance is judged with a Holm
@@ -1141,19 +1147,18 @@ corrected ones. Needless confirmation is tested as a second family of its own: t
 analysis against the pattern list and against the fail-closed list, under each policy, by
 McNemar’s exact test with a Holm correction across the four. The open-source checks
 are compared with the analysis on silent loss by McNemar’s exact test and reported with
-Wilson intervals, outside the four-test family, because they are a check on the first
 
+──────── p. 69 ────────
+                                                                                           69
+
+
+Wilson intervals, outside the four-test family, because they are a check on the first
 baseline rather than a primary comparison. The full-snapshot baseline is a bound on cost
 and safety, not a comparison of accuracy, and is reported descriptively. The remaining
 metrics of Table 3.2 are reported where they arise in Chapter 4: needless confirmation in
 Sections 4.1 and 4.2; recovery success, as the share of executed commands the undo
 restored exactly, in Section 4.1; storage overhead from the recovery check, where the
 median capture over the 304 commands that captured anything was 0% of a full copy of
-
-──────── p. 69 ────────
-                                                                                           69
-
-
 the fixture, because most captures are hardlinks; time overhead against the snapshot
 baseline in (a) above; and the contribution of composition and resolution through the
 ablations in Section 4.2.
@@ -1161,7 +1166,6 @@ ablations in Section 4.2.
 
 
 d) Threats Specific to This Evaluation
-
          A result is only as trustworthy as the corpus and labels behind it, so this
 subsection names the ways this evaluation could mislead and how far each is addressed.
 First, corpus bias is addressed by partitioning, as described in Section 1.2(a). Second,
@@ -1176,23 +1180,23 @@ candidates that name paths or hosts the fixture cannot supply are excluded. The 
 external commands are the exception: they are never executed, and their label is assigned
 by rule from a list of tools written by the same team. On the 325 commands that were
 executed and destroy files, the pattern list’s silent loss is 100 (30.8%), against 167 of 405
+
 (41.2%) with the external commands included; the analysis’s is zero either way. Third,
 the algorithm and the labels are produced by the same research team, which creates a risk
-that the labels reflect the algorithm’s assumptions; against this, the generator is
-independent of the analysis by construction, and the corpus is fixed by a recorded seed
-and hash before the analysis is run on it. Fourth, and following from the same fact, the
-analysis rests on a table of what each known command does, written by the same team,
-and a table written with the corpus in view measures the cases its author anticipated. The
-
-corpus is therefore generated from several seeds: earlier ones are used to correct the
-analysis and the undo, and the primary result is reported on one drawn after both are
 
 ──────── p. 70 ────────
                                                                                          70
 
 
-frozen, with the analyzer’s hash recorded beside the result. That result is a single draw,
+that the labels reflect the algorithm’s assumptions; against this, the generator is
 
+independent of the analysis by construction, and the corpus is fixed by a recorded seed
+and hash before the analysis is run on it. Fourth, and following from the same fact, the
+analysis rests on a table of what each known command does, written by the same team,
+and a table written with the corpus in view measures the cases its author anticipated. The
+corpus is therefore generated from several seeds: earlier ones are used to correct the
+analysis and the undo, and the primary result is reported on one drawn after both are
+frozen, with the analyzer’s hash recorded beside the result. That result is a single draw,
 so variation from one corpus draw to another is not estimated. The development rounds,
 drawn from different seeds, showed a similar but not identical pattern: silent loss of 2 of
 411, 1 of 396, and 1 of 409 losing commands in rounds 4 to 6. Rounds 5 and 6 were
@@ -1207,6 +1211,7 @@ Section 4.1) do not depend on them. Fifth, the corpus does not verify the packag
 service part of the model: the oracle can write only inside a fixture, so no command in the
 corpus changes installed packages or running services under observation, and the inverse
 plans for such changes are checked by the prototype’s unit tests rather than by execution.
+
 Last, a command that exits non-zero is excluded from the corpus (Section 1.2(b)), so a
 command that destroys part of a tree and then fails is under-represented, and with it the
 paths on which a later part of a line runs after an earlier part failed, where the seventh
@@ -1215,18 +1220,15 @@ on its unit tests and on the differential test (Appendix C). Because the reporte
 also repeats commands from those development rounds, its results are also reported on
 the 361 commands that appear in none of them (Chapter 4, Section 4.1).
 
+──────── p. 71 ────────
+                                                                                          71
 
 
 3.2 Ablation studies (Objective 5)
          An ablation switches off one part of a system to measure what that part
 contributes. Here it separates what the algorithm adds from what the table of known
 commands beneath it already provides. Each ablated configuration is compared with the
-full analysis by McNemar’s exact test, in a Holm family of its own.            Chapter 1,
-
-──────── p. 71 ────────
-                                                                                                      71
-
-
+full analysis by McNemar’s exact test, in a Holm family of its own.             Chapter 1,
 Section 1.5 states the analysis’s claim as what it adds on top of a table of what each
 known command does, not that it has no such table. The question is how much of the
 result reported in Chapter 4, Section 4.1 comes from the algorithm itself, and how much
@@ -1234,12 +1236,12 @@ from that table? The algorithm adds two things a table cannot do, and RQ5 asks f
 contribution of each. Composition analyzes through the commands that hide another
 command’s targets: wrappers (sudo, env, nohup, timeout, and similarly transparent
 commands), find -exec/-execdir/-ok/-okdir, xargs, eval, shell -c strings, and for-loops.
+
 Runtime-target resolution learns targets that exist only while a command runs, by running
 a form of it that is first proven read-only: command substitution and the producer feeding
 xargs, the rewritten find expression, and the dry runs of tar, unzip, rsync, rename, git,
 and the package and service tools. To separate the two, three further configurations of
 the analyzer are run over the identical held-out corpus, each identical to the one scored
-
 above except for what it disables: composition, routed straight to the unresolved verdict
 an unknown command receives; resolution, with no runner, so that every target it would
 have learned is unresolved; and both, which leaves the per-command rule table and the
@@ -1251,6 +1253,9 @@ including the &&/pipe/subshell traversal that requires no lookup beyond the tabl
 result came from the table, disabling either should cost little. The results are reported in
 Chapter 4, Section 4.2.
 
+──────── p. 72 ────────
+                                                                                                      72
+
 
 
 
@@ -1260,32 +1265,27 @@ Notes
            language request — each step proposed, classified for reversibility, executed (immediately if
            reversible, after confirmation if not; an open is not classified but always asks) through the
            same gate as the other interface modes, and its result fed back so the model can propose the
-
-──────── p. 72 ────────
-                                                                                             72
-
-
-  next step or signal completion — up to a fixed step limit, before the invocation exits.
-  Distinct from TUI mode’s persistent interactive chat session; intended for scripting,
-  automation, and one-off remote commands.
-2. Terminal User Interface: a text-based interactive interface that runs in a command-line
-   terminal. TUI mode requires no graphical display server or desktop environment and can be
-   accessed remotely over SSH.
-3. At its minimum tier the SynapseOS prototype uses Qwen2.5-Coder-3B-Instruct, a code-
-   specialized open-weights model selected for its NL2Bash accuracy. See Section 2.1(d) for the
-   selection rationale, the benchmark evidence, and how models for larger tiers are chosen.
-4. An inference server loads a language model into memory and processes query requests from
-   the application layer. Ollama is an open-source tool for running language models locally on
-   consumer hardware without cloud connectivity.
-5. Open-weights models make their trained parameters publicly available for local download
-   and use; users run inference on their own hardware without routing queries to an external
-   service provider.
-6. Quantization reduces the numerical precision of model weights to lower memory
-   requirements. At 4-bit precision, a model that would otherwise require dedicated GPU
-   memory can run on a standard CPU with modest RAM.
-7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
-   small number of trainable weight matrices while keeping the base model frozen, enabling
-   task-specific adaptation on consumer hardware without full retraining.
-8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
-   corresponding bash shell commands, used to evaluate a model’s accuracy in translating
-   natural language into executable commands.
+           next step or signal completion — up to a fixed step limit, before the invocation exits.
+           Distinct from TUI mode’s persistent interactive chat session; intended for scripting,
+           automation, and one-off remote commands.
+        2. Terminal User Interface: a text-based interactive interface that runs in a command-line
+           terminal. TUI mode requires no graphical display server or desktop environment and can be
+           accessed remotely over SSH.
+        3. At its minimum tier the SynapseOS prototype uses Qwen2.5-Coder-3B-Instruct, a code-
+           specialized open-weights model selected for its NL2Bash accuracy. See Section 2.1(d) for the
+           selection rationale, the benchmark evidence, and how models for larger tiers are chosen.
+        4. An inference server loads a language model into memory and processes query requests from
+           the application layer. Ollama is an open-source tool for running language models locally on
+           consumer hardware without cloud connectivity.
+        5. Open-weights models make their trained parameters publicly available for local download
+           and use; users run inference on their own hardware without routing queries to an external
+           service provider.
+        6. Quantization reduces the numerical precision of model weights to lower memory
+           requirements. At 4-bit precision, a model that would otherwise require dedicated GPU
+           memory can run on a standard CPU with modest RAM.
+        7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
+           small number of trainable weight matrices while keeping the base model frozen, enabling
+           task-specific adaptation on consumer hardware without full retraining.
+        8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
+           corresponding bash shell commands, used to evaluate a model’s accuracy in translating
+           natural language into executable commands.
