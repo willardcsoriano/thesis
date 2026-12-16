@@ -318,6 +318,7 @@ func waitForEvent(ch <-chan tea.Msg) tea.Cmd {
 // needs to reach the terminal until the next redraw. An empty text becomes a
 // placeholder space, which Println needs to still emit a blank line.
 func (m *Model) emit(text string) tea.Cmd {
+	text = expandTabs(text)
 	if text == "" {
 		text = " "
 	}
@@ -394,9 +395,28 @@ func (m *Model) appendOutput(chunk string) tea.Cmd {
 // how a line begins, which a model's answer or a command's output controls.
 func styleEach(style lipgloss.Style, text string) string {
 	lines := strings.Split(text, "\n")
-	style = style.TabWidth(lipgloss.NoTabConversion) // a <<- heredoc's tabs matter
 	for i, l := range lines {
-		lines[i] = style.Render(l)
+		lines[i] = style.Render(expandTabs(l))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// expandTabs replaces each tab with spaces up to the next multiple of eight,
+// line by line. The live view drops a tab as it draws, which joins the words on
+// either side of it: an approval would show one path where the command names
+// two. So no tab may reach the renderer.
+func expandTabs(text string) string {
+	if !strings.Contains(text, "\t") {
+		return text
+	}
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		parts := strings.Split(l, "\t")
+		out := parts[0]
+		for _, p := range parts[1:] {
+			out += strings.Repeat(" ", 8-lipgloss.Width(out)%8) + p
+		}
+		lines[i] = out
 	}
 	return strings.Join(lines, "\n")
 }
@@ -525,6 +545,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // line's indent and spacing stay as written: before an approval, what is shown
 // must be what runs.
 func wrapLine(line string, width int) []string {
+	line = expandTabs(line)
 	if width < 2 {
 		return []string{line}
 	}
@@ -727,7 +748,7 @@ func (m Model) View() tea.View {
 		}
 		b.WriteString("\n" + m.spinner.View() + workingStyle.Render(working) + "\n")
 		if m.status != "" {
-			b.WriteString(hintStyle.Render("  $ "+truncateRunes(m.status, max(10, m.width-6))) + "\n")
+			b.WriteString(hintStyle.Render("  $ "+truncateRunes(expandTabs(m.status), max(10, m.width-6))) + "\n")
 		}
 	default:
 		if m.warming {

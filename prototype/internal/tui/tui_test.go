@@ -1593,7 +1593,8 @@ func TestWrapLineKeepsAStyledCommandAsWritten(t *testing.T) {
 			t.Errorf("piece exceeds width: %q", l)
 		}
 	}
-	if tabbed := commandHeader("cat <<-E\n\tx\nE"); !strings.Contains(tabbed, "\t") {
-		t.Errorf("tab lost: %q", tabbed)
+	// The renderer drops a tab, so it has to arrive as spaces (drawn_tabs_test.go).
+	if tabbed := ansiSeq.ReplaceAllString(commandHeader("cat <<-E\n\tx\nE"), ""); !strings.Contains(tabbed, "\n        x\n") {
+		t.Errorf("tab not drawn as spaces: %q", tabbed)
 	}
 }
