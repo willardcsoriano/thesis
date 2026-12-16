@@ -107,7 +107,7 @@ Chapter 2: REVIEW OF RELATED LITERATURE                          15
 
      2.10 Review of the Methodological Literature                45
 
-     2.11 Summary                                                45
+     2.11 Summary                                                46
 
 
 
@@ -129,27 +129,27 @@ Chapter 3: METHODOLOGY                        48
 
      Section 3: System Testing                71
 
-Chapter 4: RESULTS AND DISCUSSION             79
+Chapter 4: RESULTS AND DISCUSSION             80
 
-     4.1 Evaluation Against Baselines         79
+     4.1 Evaluation Against Baselines         80
 
-     4.2 Ablation Studies                     86
-     4.3 Model-Size Comparison                89
+     4.2 Ablation Studies                     87
+     4.3 Model-Size Comparison                90
 
-     4.4 Discussion                           94
+     4.4 Discussion                           96
 
-Chapter 5: CONCLUSIONS AND RECOMMENDATIONS    97
-     5.1 Summary of Findings                  97
+Chapter 5: CONCLUSIONS AND RECOMMENDATIONS    99
+     5.1 Summary of Findings                  99
 
-     5.2 Conclusions                         100
+     5.2 Conclusions                         102
 
-     5.3 Limitations                         101
+     5.3 Limitations                         103
 
-     5.4 Recommendations                     104
+     5.4 Recommendations                     106
 
-REFERENCES                                   107
+REFERENCES                                   110
 
-APPENDICES                                   114
+APPENDICES                                   117
 
 ──────── p. vii ────────
                                         LIST OF TABLES
@@ -159,39 +159,39 @@ Table 1.1: Components adopted rather than built, and why                        
 Table 2.1: Approaches to the safety of shell commands, compared on the properties         31
 the study’s algorithm combines
 
-Table 2.2: Comparative analysis of surveyed systems on conversational and LLM-            38
+Table 2.2: Comparative analysis of surveyed systems on conversational and LLM-            39
 mediated interfaces for personal computing
 
 Table 3.1: SynapseOS minimum deployment requirements                                      51
 Table 3.2: Metrics for the recoverability algorithm, and what each is for                 73
-Table 4.1: Paired comparisons of the effect analysis against each list on the held-out    82
+Table 4.1: Paired comparisons of the effect analysis against each list on the held-out    83
 
 corpus, with Holm-corrected significance
-Table 4.2: Composition and resolution ablation — the full analysis against the same       88
+Table 4.2: Composition and resolution ablation — the full analysis against the same       89
 rule table with composition, resolution, or both disabled
 
-Table 4.3: Accuracy by model size, with the harness aids off and then on                  90
-Table 4.4: Seconds per request by tier and model, CPU only                                92
+Table 4.3: Accuracy by model size, with the harness aids off and then on                  91
+Table 4.4: Seconds per request by tier and model, CPU only                                94
 
-Table A.1: Composition: the constructs the analysis resolves through                     115
-Table A.2: Mutating rules for file operations                                            116
-Table A.3: Mutating rules for archives and compression                                   118
+Table A.1: Composition: the constructs the analysis resolves through                     118
+Table A.2: Mutating rules for file operations                                            119
+Table A.3: Mutating rules for archives and compression                                   121
 
-Table A.4: Mutating rules for text processing and downloads                              118
-Table A.5: Mutating rules for version control (git), by subcommand                       119
+Table A.4: Mutating rules for text processing and downloads                              121
+Table A.5: Mutating rules for version control (git), by subcommand                       122
 
-Table A.6: Resolvers: the only commands the analysis runs                                120
-Table A.7: Package, service, and system-state tools, when not used in a read-only        121
+Table A.6: Resolvers: the only commands the analysis runs                                123
+Table A.7: Package, service, and system-state tools, when not used in a read-only        124
 form
 
-Table A.8: Commands that are always unrecoverable, by reason                             121
-Table A.9: Commands that are read-only only in some forms                                123
-Table B.1: Single commands: removal, overwrite, move, compression, resolution,           126
+Table A.8: Commands that are always unrecoverable, by reason                             124
+Table A.9: Commands that are read-only only in some forms                                126
+Table B.1: Single commands: removal, overwrite, move, compression, resolution,           129
 
 and state changes
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                    129
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                    132
 
-Table C.1: The four generated corpora                                                    133
+Table C.1: The four generated corpora                                                    136
 
 
 
@@ -202,22 +202,22 @@ Table C.1: The four generated corpora                                           
                                                                                       viii
 
 
-Table C.2: Partitions of the round-7 corpus                                          137
-Table C.3: Command shapes in order of precedence, with the round-7 results for       138
+Table C.2: Partitions of the round-7 corpus                                          140
+Table C.3: Command shapes in order of precedence, with the round-7 results for       141
 
 each
-Table C.4: The systems scored on the round-7 corpus and their configurations         142
-Table C.5: How each metric is computed on the round-7 corpus                         144
+Table C.4: The systems scored on the round-7 corpus and their configurations         145
+Table C.5: How each metric is computed on the round-7 corpus                         147
 
-Table C.6: Families of tests on the round-7 corpus                                   146
-Table C.7: Undo variants scored by the recovery check on the 631 executed            148
+Table C.6: Families of tests on the round-7 corpus                                   149
+Table C.7: Undo variants scored by the recovery check on the 631 executed            151
 
 round-7 commands
-Table C.8: Draws of the differential test, after the undo fix                        149
-Table C.9: Reproduction of each reported result                                      150
+Table C.8: Draws of the differential test, after the undo fix                        152
+Table C.9: Reproduction of each reported result                                      153
 
-Table D.1: Defects found after the round-7 evaluation                                154
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   159
+Table D.1: Defects found after the round-7 evaluation                                157
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   162
 rsync pair and on copies
 
 ──────── p. ix ────────

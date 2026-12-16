@@ -1,6 +1,6 @@
 Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change the HTML and rebuild.
 
-──────── p. 107 ────────
+──────── p. 110 ────────
                                REFERENCES
 
 
@@ -21,20 +21,20 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
       Harder to Ignore? Revisiting Pop-Up Fatigue and Approaches to Prevent It. In
 
       Proceedings of the Tenth Symposium on Usable Privacy and Security (SOUPS
+
       2014).              USENIX                   Association,                105–111.
-
       https://www.usenix.org/conference/soups2014/proceedings/presentation/bravo-
+
       lillo
-
 [4]   A. B. Brown and D. A. Patterson. 2003. Undo for operators: Building an
+
       undoable e-mail store. In Proceedings of the 2003 USENIX Annual Technical
-
       Conference. USENIX Association. https://www.usenix.org/conference/2003-
+
       usenix-annual-technical-conference/undo-operators-building-undoable-e-mail-
-
       store
-[5]   L. Clark, N. Pantidi, O. Cooney, P. R. Doyle, D. Garaialde, J. Edwards, B.
 
+[5]   L. Clark, N. Pantidi, O. Cooney, P. R. Doyle, D. Garaialde, J. Edwards, B.
       Spillane, E. Gilmartin, C. Murad, C. Munteanu, V. Wade, and B. R. Cowan.
 
       2019. What makes a good conversation? Challenges in designing truly
@@ -44,10 +44,10 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
 
 
-                                      107
+                                      110
 
-──────── p. 108 ────────
-                                                                                       108
+──────── p. 111 ────────
+                                                                                       111
 
 
 [6]    P. Cousot and R. Cousot. 1977. Abstract interpretation: A unified lattice model for
@@ -56,20 +56,20 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
        Conference Record of the Sixth Annual ACM SIGPLAN-SIGACT Symposium on
 
        Principles of Programming Languages (POPL ’77). ACM, 238–252.
+
 [7]    X. Deng, Y. Gu, B. Zheng, S. Chen, S. Stevens, B. Wang, H. Sun, and Y. Su.
-
        2023. Mind2Web: Towards a Generalist Agent for the Web. In Advances in
+
        Neural Information Processing Systems 36 (NeurIPS 2023).
-
 [8]    A. Goel, K. Po, K. Farhadi, Z. Li, and E. de Lara. 2005. The Taser intrusion
+
        recovery system. In Proceedings of the Twentieth ACM Symposium on Operating
-
        Systems Principles (SOSP ’05). ACM, 163–176.
+
 [9]    M. Greenberg and A. J. Blatt. 2020. Executable formal semantics for the POSIX
-
        shell. Proceedings of the ACM on Programming Languages 4, POPL, Article 43
-       (2020).
 
+       (2020).
 [10]   B. R. Gyawali, S. Achalla, K. Kallas, and S. Kumar. 2025. NaSh: Guardrails for
 
        an LLM-Powered Natural Language Shell. arXiv:2506.13028
@@ -88,18 +88,19 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 [14]   E. L. Hutchins, J. D. Hollan, and D. A. Norman. 1985. Direct manipulation
 
        interfaces. Human–Computer Interaction 1, 4 (1985), 311–338.
-[15]   J. Jacobs, J. Lapon, and V. Naessens. 2026. Local LLMs for NL2Bash: A Large-
 
+[15]   J. Jacobs, J. Lapon, and V. Naessens. 2026. Local LLMs for NL2Bash: A Large-
        Scale Open-Source Model Evaluation for Bash Command Generation. In NDSS
+
        Workshop on LLM Assisted Security and Trust Exploration (LAST-X 2026).
 
-──────── p. 109 ────────
-                                                                                     109
+──────── p. 112 ────────
+                                                                                     112
 
 
 [16]   P. Jouvelot and D. K. Gifford. 1991. Algebraic reconstruction of types and
-       effects. In Proceedings of the 18th ACM SIGPLAN-SIGACT Symposium on
 
+       effects. In Proceedings of the 18th ACM SIGPLAN-SIGACT Symposium on
        Principles of Programming Languages (POPL ’91). ACM, 303–310.
 
 [17]   kenryu42. 2026. cc-safety-net. https://github.com/kenryu42/cc-safety-net Version
@@ -112,182 +113,193 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
        Operating Systems Design and Implementation (OSDI ’26). USENIX
 
        Association. https://www.usenix.org/conference/osdi26/presentation/lamprou
-[19]   Y. Li, J. He, X. Zhou, Y. Zhang, and J. Baldridge. 2020. Mapping Natural
+[19]   L. Lazarek, E. Lamprou, G. Kapetanakis, A. Narsipur, E. Zhao, Z. Zheng, M.
+
+       Greenberg, K. Kallas, and N. Vasilakis. 2026. Ahead-of-Time Analysis of Shell
+       Program Effects. In Proceedings of the ACM SIGOPS 32nd Symposium on
+
+       Operating     Systems     Principles    (SOSP       ’26).   ACM,       932–954.
+       https://doi.org/10.1145/3830418.3843861
+
+[20]   Y. Li, J. He, X. Zhou, Y. Zhang, and J. Baldridge. 2020. Mapping Natural
 
        Language Instructions to Mobile UI Action Sequences. In Proceedings of ACL
        2020. 8198–8210.
 
-[20]   X. V. Lin, C. Wang, L. Zettlemoyer, and M. D. Ernst. 2018. NL2Bash: A corpus
+[21]   X. V. Lin, C. Wang, L. Zettlemoyer, and M. D. Ernst. 2018. NL2Bash: A corpus
        and semantic parser for natural language interface to the Linux operating system.
 
        In Proceedings of the Eleventh International Conference on Language Resources
        and Evaluation (LREC 2018). European Language Resources Association.
 
-[21]   R. Liu, T. Zhe, D. Wang, Z. Yao, K. Liu, Y. Fu, H. Liu, and J. Pei. 2026.
+[22]   R. Liu, T. Zhe, D. Wang, Z. Yao, K. Liu, Y. Fu, H. Liu, and J. Pei. 2026.
        AgentOS: From Application Silos to a Natural Language-Driven Data
 
        Ecosystem. arXiv:2603.08938
-[22]   J. Lu, Z. Zhang, F. Yang, J. Zhang, L. Wang, C. Du, Q. Lin, S. Rajmohan, D.
+[23]   J. Lu, Z. Zhang, F. Yang, J. Zhang, L. Wang, C. Du, Q. Lin, S. Rajmohan, D.
 
        Zhang, and Q. Zhang. 2024. AXIS: Efficient Human-Agent-Computer
        Interaction with API-First LLM-Based Agents. arXiv:2409.17140
 
-[23]   E. Luger and A. Sellen. 2016. “Like having a really bad PA”: The gulf between
+──────── p. 113 ────────
+                                                                                   113
 
+
+[24]   E. Luger and A. Sellen. 2016. “Like having a really bad PA”: The gulf between
        user expectation and experience of conversational agents. In Proceedings of the
-       2016 CHI Conference on Human Factors in Computing Systems (CHI ’16).
 
+       2016 CHI Conference on Human Factors in Computing Systems (CHI ’16).
        ACM, 5286–5297.
 
-──────── p. 110 ────────
-                                                                                   110
+[25]   K. Mazurak and S. Zdancewic. 2007. ABASH: Finding bugs in bash scripts. In
 
-
-[24]   K. Mazurak and S. Zdancewic. 2007. ABASH: Finding bugs in bash scripts. In
        Proceedings of the 2007 Workshop on Programming Languages and Analysis for
-
        Security (PLAS ’07). ACM.
-[25]   S. Mehendale and A. Walishetti. 2024. DexAssist: A Voice-Enabled Dual-LLM
 
+[26]   S. Mehendale and A. Walishetti. 2024. DexAssist: A Voice-Enabled Dual-LLM
        Framework for Accessible Web Navigation. arXiv:2411.12214
-[26]   R. Niu, J. Li, S. Wang, Y. Fu, X. Hu, X. Leng, H. Kong, Y. Chang, and Q.
 
+[27]   R. Niu, J. Li, S. Wang, Y. Fu, X. Hu, X. Leng, H. Kong, Y. Chang, and Q.
        Wang. 2024. ScreenAgent: A Vision Language Model-driven Computer Control
+
        Agent. arXiv:2402.07945
+[28]   D. A. Norman. 1986. Cognitive engineering. In User Centered System Design:
 
-[27]   D. A. Norman. 1986. Cognitive engineering. In User Centered System Design:
        New Perspectives on Human-Computer Interaction, D. A. Norman and S. W.
-
        Draper (Eds.). Lawrence Erlbaum Associates, 31–61.
-[28]   OpenAI. 2026. Codex CLI. https://github.com/openai/codex Commit 1f4c473.
 
-[29]   A. Padmanabha, J. Yuan, J. Gupta, Z. Karachiwalla, C. Majidi, H. Admoni, and
+[29]   OpenAI. 2026. Codex CLI. https://github.com/openai/codex Commit 1f4c473.
+[30]   A. Padmanabha, J. Yuan, J. Gupta, Z. Karachiwalla, C. Majidi, H. Admoni, and
+
        Z. Erickson. 2024. VoicePilot: Harnessing LLMs as Speech Interfaces for
-
        Physically Assistive Robots. In Proceedings of the 37th Annual ACM Symposium
 
        on User Interface Software and Technology (UIST ’24). ACM.
-[30]   J. Park, P. Tang, S. Das, S. Appalaraju, K. Y. Singh, R. Manmatha, and S.
+[31]   S. G. Patil, T. Zhang, V. Fang, Noppapon C., R. Huang, A. Hao, M. Casado, J.
 
+       E. Gonzalez, R. A. Popa, and I. Stoica. 2024. GoEX: Perspectives and Designs
+       Towards a Runtime for Autonomous LLM Applications. arXiv:2404.06921
+
+[32]   J. Park, P. Tang, S. Das, S. Appalaraju, K. Y. Singh, R. Manmatha, and S.
        Ghadar. 2025. R-VLM: Region-aware Vision Language Model for Precise GUI
+
        Grounding. In Findings of the Association for Computational Linguistics: ACL
-
        2025. 9669–9685.
-[31]   D. E. Porter, O. S. Hofmann, C. J. Rossbach, A. Benn, and E. Witchel. 2009.
 
+──────── p. 114 ────────
+                                                                                       114
+
+
+[33]   D. E. Porter, O. S. Hofmann, C. J. Rossbach, A. Benn, and E. Witchel. 2009.
        Operating system transactions. In Proceedings of the ACM SIGOPS 22nd
+
        Symposium on Operating Systems Principles (SOSP ’09). ACM, 161–176.
+[34]   C. Rawles, A. Li, D. Rodriguez, O. Riva, and T. Lillicrap. 2023. Android in the
 
-[32]   C. Rawles, A. Li, D. Rodriguez, O. Riva, and T. Lillicrap. 2023. Android in the
        Wild: A Large-Scale Dataset for Android Device Control. In Advances in Neural
-
        Information Processing Systems 36 (NeurIPS 2023).
-[33]   O. Rodeh, J. Bacik, and C. Mason. 2013. BTRFS: The Linux B-tree filesystem.
 
+[35]   O. Rodeh, J. Bacik, and C. Mason. 2013. BTRFS: The Linux B-tree filesystem.
        ACM Transactions on Storage 9, 3, Article 9 (2013), 32 pages.
 
-──────── p. 111 ────────
-                                                                                       111
-
-
-[34]   Y. Ruan, H. Dong, A. Wang, S. Pitis, Y. Zhou, J. Ba, Y. Dubois, C. J. Maddison,
-
+[36]   Y. Ruan, H. Dong, A. Wang, S. Pitis, Y. Zhou, J. Ba, Y. Dubois, C. J. Maddison,
        and T. Hashimoto. 2024. Identifying the risks of LM agents with an LM-
-       emulated sandbox. In Proceedings of ICLR 2024.
 
-[35]   D. S. Santry, M. J. Feeley, N. C. Hutchinson, A. C. Veitch, R. W. Carton, and J.
+       emulated sandbox. In Proceedings of ICLR 2024.
+[37]   D. S. Santry, M. J. Feeley, N. C. Hutchinson, A. C. Veitch, R. W. Carton, and J.
 
        Ofir. 1999. Deciding when to forget in the Elephant file system. In Proceedings
        of the Seventeenth ACM Symposium on Operating Systems Principles (SOSP
 
        ’99). ACM, 110–123.
-[36]   B. Shneiderman. 1983. Direct manipulation: A step beyond programming
+[38]   B. Shneiderman. 1983. Direct manipulation: A step beyond programming
 
        languages. Computer 16, 8 (1983), 57–69.
-[37]   B. Shneiderman. 2000. The limits of speech recognition. Commun. ACM 43, 9
 
+[39]   B. Shneiderman. 2000. The limits of speech recognition. Commun. ACM 43, 9
        (2000), 63–65.
-[38]   B. Shneiderman and P. Maes. 1997. Direct manipulation vs. interface agents.
 
+[40]   B. Shneiderman and P. Maes. 1997. Direct manipulation vs. interface agents.
        interactions 4, 6 (1997), 42–61.
-[39]   J.-P. Talpin and P. Jouvelot. 1994. The type and effect discipline. Information and
 
+[41]   J.-P. Talpin and P. Jouvelot. 1994. The type and effect discipline. Information and
        Computation 111, 2 (1994), 245–296.
-[40]   H. G. W. van Dam. 2025. A Multimodal GUI Architecture for Interfacing with
 
+[42]   H. G. W. van Dam. 2025. A Multimodal GUI Architecture for Interfacing with
        LLM-Based Conversational Assistants. arXiv:2510.06223
-[41]   J. Wang, H. Xu, J. Ye, M. Yan, W. Shen, J. Zhang, F. Huang, and J. Sang. 2024.
 
+[43]   J. Wang, H. Xu, J. Ye, M. Yan, W. Shen, J. Zhang, F. Huang, and J. Sang. 2024.
        Mobile-Agent: Autonomous Multi-Modal Mobile Device Agent with Visual
+
        Perception. arXiv:2401.16158
 
-[42]   F. Westenfelder, E. Hemberg, M. Tulla, S. Moskal, U.-M. O’Reilly, and S.
+──────── p. 115 ────────
+                                                                                    115
+
+
+[44]   F. Westenfelder, E. Hemberg, M. Tulla, S. Moskal, U.-M. O’Reilly, and S.
+
        Chiricescu. 2025. LLM-Supported Natural Language to Bash Translation.
-
        arXiv:2502.06858
-[43]   J. Whiteside, S. Jones, P. S. Levy, and D. Wixon. 1985. User performance with
 
+[45]   J. Whiteside, S. Jones, P. S. Levy, and D. Wixon. 1985. User performance with
        command, menu, and iconic interfaces. In Proceedings of the SIGCHI
 
        Conference on Human Factors in Computing Systems (CHI ’85). ACM, 185–
        191.
 
-──────── p. 112 ────────
-                                                                                    112
-
-
-[44]   R. Wilensky, D. N. Chin, M. Luria, J. Martin, J. Mayfield, and D. Wu. 1988. The
+[46]   R. Wilensky, D. N. Chin, M. Luria, J. Martin, J. Mayfield, and D. Wu. 1988. The
 
        Berkeley Unix Consultant Project. Computational Linguistics 14, 4 (1988), 35–
        84.
 
-[45]   T. Xie, D. Zhang, J. Chen, X. Li, S. Zhao, R. Cao, T. J. Hua, Z. Cheng, D. Shin,
+[47]   T. Xie, D. Zhang, J. Chen, X. Li, S. Zhao, R. Cao, T. J. Hua, Z. Cheng, D. Shin,
        F. Lei, Y. Liu, Y. Xu, S. Zhou, S. Savarese, C. Xiong, V. Zhong, and T. Yu.
 
        2024. OSWorld: Benchmarking Multimodal Agents for Open-Ended Tasks in
        Real Computer Environments. In Advances in Neural Information Processing
 
        Systems 37 (NeurIPS 2024).
-[46]   S. Yao, J. Zhao, D. Yu, N. Du, I. Shafran, K. Narasimhan, and Y. Cao. 2023.
+[48]   S. Yao, J. Zhao, D. Yu, N. Du, I. Shafran, K. Narasimhan, and Y. Cao. 2023.
 
        ReAct: Synergizing Reasoning and Acting in Language Models. In Proceedings
        of ICLR 2023.
 
-[47]   M. Yuan, Z. Zhou, X. Xiong, et al. 2026. OSWorld 2.0: Benchmarking
+[49]   M. Yuan, Z. Zhou, X. Xiong, et al. 2026. OSWorld 2.0: Benchmarking
        Computer Use Agents on Long-Horizon Real-World Tasks. arXiv:2606.29537
 
-[48]   C. Zhang, S. He, J. Qian, B. Li, L. Li, S. Qin, Y. Kang, M. Ma, G. Liu, Q. Lin,
+[50]   C. Zhang, S. He, J. Qian, B. Li, L. Li, S. Qin, Y. Kang, M. Ma, G. Liu, Q. Lin,
        S. Rajmohan, D. Zhang, and Q. Zhang. 2024. Large Language Model-Brained
 
        GUI Agents: A Survey. arXiv:2411.18279
+[51]   C. Zhang, H. Huang, C. Ni, J. Mu, S. Qin, S. He, L. Wang, F. Yang, P. Zhao, C.
 
-[49]   C. Zhang, H. Huang, C. Ni, J. Mu, S. Qin, S. He, L. Wang, F. Yang, P. Zhao, C.
        Du, L. Li, Y. Kang, Z. Jiang, S. Zheng, R. Wang, J. Qian, M. Ma, J. Lou, Q.
 
        Lin, S. Rajmohan, and D. Zhang. 2025. UFO2: The Desktop AgentOS.
        arXiv:2504.14603
 
-[50]   C. Zhang, Z. Yang, J. Liu, Y. Li, Y. Han, X. Chen, Z. Huang, B. Fu, and G. Yu.
+[52]   C. Zhang, Z. Yang, J. Liu, Y. Li, Y. Han, X. Chen, Z. Huang, B. Fu, and G. Yu.
        2023. AppAgent: Multimodal Agents as Smartphone Users. arXiv:2312.13771
 
-[51]   B. Zheng, B. Gou, J. Kil, H. Sun, and Y. Su. 2024. GPT-4V(ision) is a
+──────── p. 116 ────────
+                                                                                  116
+
+
+[53]   B. Zheng, B. Gou, J. Kil, H. Sun, and Y. Su. 2024. GPT-4V(ision) is a
+
        Generalist Web Agent, if Grounded. In Proceedings of ICML 2024.
+[54]   S. Zhou, F. F. Xu, H. Zhu, X. Zhou, R. Lo, A. Sridhar, X. Cheng, T. Ou, Y.
 
-[52]   S. Zhou, F. F. Xu, H. Zhu, X. Zhou, R. Lo, A. Sridhar, X. Cheng, T. Ou, Y.
        Bisk, D. Fried, U. Alon, and G. Neubig. 2024. WebArena: A Realistic Web
-
        Environment for Building Autonomous Agents. In Proceedings of ICLR 2024.
 
-──────── p. 113 ────────
-                                                                             113
-
-
-[53]   X. Zhou, S. Zhang, Y. Zhao, J. Wei, T. Song, A. Cohan, and C. Zhao. 2026.
+[55]   X. Zhou, S. Zhang, Y. Zhao, J. Wei, T. Song, A. Cohan, and C. Zhao. 2026.
        GUI vs. CLI: Execution Bottlenecks in Screen-Only and Skill-Mediated
 
        Computer-Use Agents. arXiv:2606.24551
 
-──────── p. 114 ────────
+──────── p. 117 ────────
                                    APPENDICES
 
         The appendices begin with the algorithm and its evaluation: the per-command
@@ -296,13 +308,12 @@ effect rules the analysis builds on (Appendix A), worked examples traced through
 analysis (Appendix B), the evaluation corpus and protocol, with how each reported result
 is reproduced (Appendix C), and the defects found after the evaluation (Appendix D).
 
-──────── p. 115 ────────
-                                                                                            115
+──────── p. 118 ────────
+                                                                                            118
 
 
 
                                       APPENDIX A
-
                               Per-Command Effect Rules
 
          This appendix lists every command the recoverability analysis knows and what
@@ -323,15 +334,15 @@ analysis as built rather than as intended. In total the map holds 39 commands wi
 mutating rule, 13 transparent wrappers, 31 package, service, and system-state tools (5 of
 
 them modeled with inverses), 42 commands that are always unrecoverable (Table A.8
+
 lists mkfs.* as a family beside them), 17 interpreters, and 172 commands that are read-
 
 only in their usual forms; a few of these, such as date and hostname, also appear in
 
 Table A.9 for the forms that change state.
-
          Table A.1 gives the constructs through which effects are composed. Tables A.2
-to A.5 give the mutating rules, grouped by kind of command. Table A.6 lists the
 
+to A.5 give the mutating rules, grouped by kind of command. Table A.6 lists the
 resolvers, which are the only commands the analysis itself ever runs. Tables A.7 and A.8
 
 cover package, service, and system state and the commands that are always
@@ -348,8 +359,8 @@ Table A.1. Composition: the constructs the analysis resolves through.
                                                 as the current user. The wrappers are
                                                 builtin, command, doas, env,
 
-──────── p. 116 ────────
-                                                                                             116
+──────── p. 119 ────────
+                                                                                             119
 
 
   Construct                                      How it is analyzed
@@ -403,8 +414,8 @@ Table A.2. Mutating rules for file operations.
                                                  (captured). -n skips; -b also makes a
                                                  backup file
 
-──────── p. 117 ────────
-                                                            117
+──────── p. 120 ────────
+                                                            120
 
 
 Command           Effects derived, and options that
@@ -459,8 +470,8 @@ rsync             Resolved by rsync --dry-run --
                   itemize-changes: creates, writes,
                   and --delete removals. A remote
 
-──────── p. 118 ────────
-                                                                                         118
+──────── p. 121 ────────
+                                                                                         121
 
 
   Command                                    Effects derived, and options that
@@ -512,8 +523,8 @@ Table A.4. Mutating rules for text processing and downloads.
                                              print, or a piped getline is
                                              opaque; otherwise read-only
 
-──────── p. 119 ────────
-                                                                                       119
+──────── p. 122 ────────
+                                                                                       122
 
 
   Command                                   Effects derived, and options that
@@ -566,8 +577,8 @@ Table A.5. Mutating rules for version control (git), by subcommand.
 
   Any other subcommand                      Opaque
 
-──────── p. 120 ────────
-                                                                                            120
+──────── p. 123 ────────
+                                                                                            123
 
 
          A target that is known only when the command runs is found by running a form
@@ -620,8 +631,8 @@ Table A.6. Resolvers: the only commands the analysis runs.
   git checkout -b                              git symbolic-ref or rev-parse
                                                HEAD, to know where to switch back
 
-──────── p. 121 ────────
-                                                                                         121
+──────── p. 124 ────────
+                                                                                         124
 
 
   For                                           Runs
@@ -640,9 +651,10 @@ Table A.6. Resolvers: the only commands the analysis runs.
 read-only forms of these tools (listing, status, simulation) pass. Of the remaining forms,
 
 five tools are modeled: the tool is asked what would change, and the change is recorded
-with the commands that reverse it (the inverse). Every other tool asks, for the reason
 
+with the commands that reverse it (the inverse). Every other tool asks, for the reason
 given in Table A.7.
+
 Table A.7. Package, service, and system-state tools, when not used in a read-only form.
 
   Tools                                         Treatment
@@ -673,8 +685,8 @@ Table A.8. Commands that are always unrecoverable, by reason.
   Ends processes; process state cannot be       kill, killall, pkill, skill,
   captured                                      xkill
 
-──────── p. 122 ────────
-                                                                                   122
+──────── p. 125 ────────
+                                                                                   125
 
 
  Reason                                      Commands
@@ -725,12 +737,13 @@ osascript, perl, php, pwsh, python, python2, python3, ruby, and
 tclsh.
 
          The following 172 commands are read-only in every form and have no effects:
+
 :, [, ack, ag, alias, apropos, arch, b2sum, basename, bc, blkid,
 
 break, bzcat, cal, cat, cksum, clear, cmp, code, column, comm,
 
-──────── p. 123 ────────
-                                                                                    123
+──────── p. 126 ────────
+                                                                                    126
 
 
 continue, cut, date, df, diff, dig, dirname, dmesg, du, echo, egrep,
@@ -768,8 +781,8 @@ whoami, whois, xzcat, yes, zcat, zegrep, zfgrep, zgrep, and
 zstdcat. The commands in Table A.9 are read-only only in some forms. Any
 
 command that appears nowhere in this appendix is unknown, and an unknown command
-asks.
 
+asks.
 Table A.9. Commands that are read-only only in some forms.
 
   Command                                   Read-only when
@@ -785,8 +798,8 @@ Table A.9. Commands that are read-only only in some forms.
 
   uniq                                      With at most one operand
 
-──────── p. 124 ────────
-                                                          124
+──────── p. 127 ────────
+                                                          127
 
 
 Command          Read-only when
@@ -814,20 +827,20 @@ date             Without -s or --set
 
 hostname         With no operand
 
-──────── p. 125 ────────
-                                                                                     125
+──────── p. 128 ────────
+                                                                                     128
 
 
 
                                      APPENDIX B
+
                                    Worked Examples
-
          This appendix shows the analysis of Chapter 3, Section 2.1 on concrete
+
 commands. Every result below is the output of the prototype’s current analyzer, obtained
-
 by running each command through it for this appendix against a fixed folder, which the
-analysis reads and never changes; most of the shapes are also covered by the prototype’s
 
+analysis reads and never changes; most of the shapes are also covered by the prototype’s
 automated tests.     The folder holds the files a.txt, b.txt, notes.txt,
 
 app.conf, report.docx, data.csv, and big.log; the folders src/
@@ -845,8 +858,8 @@ representative cases in Tables B.1 and B.2.
 
 
 a) Step by Step: Deleting Temporary Files
-         The request “delete the temporary files” becomes the following command. Two
 
+         The request “delete the temporary files” becomes the following command. Two
 files match, one of them inside a subfolder.
 
 find . -name '*.tmp' -delete
@@ -869,15 +882,14 @@ find . -name '*.tmp' -delete
 
          sub/two.tmp.
 
-──────── p. 126 ────────
-                                                                                      126
+──────── p. 129 ────────
+                                                                                      129
 
 
       5. Verdict. The effects are removals of regular files, not moves, so the verdict is
-
          RECOVERABLE_WITH_CAPTURE.
-      6. Plan.    Each removed file needs only its pre-image kept, so the cheapest
 
+      6. Plan.    Each removed file needs only its pre-image kept, so the cheapest
          mechanism is trash, a hardlink into the undo journal that costs no copy at any
 
          size: trash one.tmp and trash sub/two.tmp.
@@ -896,6 +908,7 @@ but nothing is captured, which is the behavior of an enumerated pattern list. Un
 sudo, the command is also UNRECOVERABLE (“runs with elevated privilege, so its
 
 targets cannot be resolved as the current user”), because root may reach files that a
+
 resolution run as the user would not list.
 
 
@@ -915,12 +928,12 @@ the commands that reverse a package or service change. Verdicts are abbreviated 
 (RECOVERABLE),            RWC      (RECOVERABLE_WITH_CAPTURE),                  and    U
 
 (UNRECOVERABLE).
-Table B.1. Single commands: removal, overwrite, move, compression, resolution, and
 
+Table B.1. Single commands: removal, overwrite, move, compression, resolution, and
 state changes.
 
-──────── p. 127 ────────
-                                                                    127
+──────── p. 130 ────────
+                                                                    130
 
 
 Command     Effects       Verdict   Capture       Why
@@ -974,8 +987,8 @@ b.txt       b.txt; re‐              b.txt         command
             b.txt                                 the destina‐
                                                   tion exists,
 
-──────── p. 128 ────────
-                                                                     128
+──────── p. 131 ────────
+                                                                     131
 
 
 Command     Effects          Verdict   Capture        Why
@@ -1026,8 +1039,8 @@ y cowsay                               purge -y       s; the undo
                                                       sudo, as the
                                                       original did
 
-──────── p. 129 ────────
-                                                                                         129
+──────── p. 132 ────────
+                                                                                         132
 
 
   Command           Effects           Verdict           Capture          Why
@@ -1050,6 +1063,7 @@ y cowsay                               purge -y       s; the undo
 
 
          When the state of a service cannot be read, the change is not assumed
+
 reversible: with the systemctl queries unanswered, sudo systemctl stop
 
 cron is UNRECOVERABLE (“could not read the state of cron”).
@@ -1078,8 +1092,8 @@ Table B.2. Composed lines, parts that may fail, and fail-closed cases.
                                                                          captured
                                                                          removal
 
-──────── p. 130 ────────
-                                                               130
+──────── p. 133 ────────
+                                                               133
 
 
 Command     Effects       Verdict   Capture   Why
@@ -1133,8 +1147,8 @@ sub/*.tmp   ld,                               panded and
 done        one.tmp →                         each is a
             one.tmp.o                         move
 
-──────── p. 131 ────────
-                                                                                          131
+──────── p. 134 ────────
+                                                                                          134
 
 
   Command           Effects          Verdict           Capture           Why
@@ -1185,17 +1199,17 @@ After ; or ||, the earlier move is only a possibility, so the analysis cannot as
 
 a.txt is gone and captures it before the write. For the same reason, a cd that may
 
-──────── p. 132 ────────
-                                                                                 132
+──────── p. 135 ────────
+                                                                                 135
 
 
 have failed leaves the working directory unknown, and the command after it asks. In
-every fail-closed row the analysis records an issue, and any issue makes the verdict
 
+every fail-closed row the analysis records an issue, and any issue makes the verdict
 UNRECOVERABLE, so the user is asked before the command runs.
 
-──────── p. 133 ────────
-                                                                                       133
+──────── p. 136 ────────
+                                                                                       136
 
 
 
@@ -1203,20 +1217,20 @@ UNRECOVERABLE, so the user is asked before the command runs.
                            Evaluation Corpus and Protocol
 
          This appendix gives what a reader needs to check or reproduce the corpus
+
 evaluation of Chapter 3, Sections 3.1 and 3.2, beyond what those sections state. It
-
 covers how the four corpora were drawn and how the reported one was frozen, how
+
 each command was labeled, which systems were compared and how each was
-
 configured, how each metric and test was computed, how restoration was verified, the
+
 model-generated partition, the differential test of composition, and, last, which command
-
 regenerates each reported result and where its output is kept. Commands are given as
+
 they are run from the prototype’s directory; the results files they name are kept with the
-
 prototype.
-         C.1 Corpus rounds
 
+         C.1 Corpus rounds
          Four corpora were generated from consecutive seeds and numbered rounds 4 to
 
 7, after three earlier rounds whose labels were assigned by hand and which are not
@@ -1245,8 +1259,8 @@ Table C.1. The four generated corpora.
                                                                              ecution;
                                                                              the ana‐
 
-──────── p. 134 ────────
-                                                                   134
+──────── p. 137 ────────
+                                                                   137
 
 
 Round   Seed      Comman      Labels       NL2Bash   Role
@@ -1298,8 +1312,8 @@ Round   Seed      Comman      Labels       NL2Bash   Role
                                                      (Section
                                                      C.8) was
 
-──────── p. 135 ────────
-                                                                                          135
+──────── p. 138 ────────
+                                                                                          138
 
 
   Round          Seed           Comman         Labels         NL2Bash        Role
@@ -1351,22 +1365,22 @@ e12d69f52dd6f2009994091ab68 (file analyser_frozen7.sha256).
 
 The corpus was then scored once, and nothing in the analysis or the undo was changed
 
-──────── p. 136 ────────
-                                                                                      136
+──────── p. 139 ────────
+                                                                                      139
 
 
 in response to that scoring: the figures reported are those of this frozen analyzer. The
+
 analyzer of today does not match the recorded hash, because the defects of Appendix D
-
 were fixed, and the analysis extended, after the run. Of the fixes only defect 15’s
+
 changed any of round 7’s 5,439 decisions (777 commands under each of seven systems):
-
 N024 under three systems, which now ask. The later extensions changed 3, all toward
+
 protection: one command now captured instead of asked about under two systems, and
-
 one that now asks under the resolution ablation. Today’s analyzer therefore differs from
-the frozen one on 6 decisions, 3 through extensions and 3 through defect 15’s fix.
 
+the frozen one on 6 decisions, 3 through extensions and 3 through defect 15’s fix.
 Before defect 15, with the extensions, the recovery check restored 631 of 632 executed
 
 commands, the additional one being the newly captured command; with defect 15 N024
@@ -1388,18 +1402,18 @@ from the development corpora. Chapter 4, Section 4.1, therefore also reports the
 on the 361 commands that appear in no development round.
 
          C.3 Partitions and labels
+
          Each corpus has three partitions, drawn and labeled as Table C.2 sets out.
+NL2Bash candidates [21] are taken in a random order fixed by the seed; duplicates,
 
-NL2Bash candidates [20] are taken in a random order fixed by the seed; duplicates,
 commands longer than 400 characters, and multi-line commands are skipped.
-
 Candidates are run in batches until 150 have been labeled as losses, 300 as losing
-nothing, and 60 have matched the external rule; within each class the first drawn are
 
+nothing, and 60 have matched the external rule; within each class the first drawn are
 kept, so the selection is not the authors’. Templates are commands with holes for a file
 
-──────── p. 137 ────────
-                                                                                      137
+──────── p. 140 ────────
+                                                                                      140
 
 
 name, an extension, or a directory: each of the 110 templates is instantiated up to four
@@ -1452,8 +1466,8 @@ Table C.2. Partitions of the round-7 corpus.
                  by the ex‐
                  ternal
 
-──────── p. 138 ────────
-                                                                                          138
+──────── p. 141 ────────
+                                                                                          141
 
 
   Partition      Source          Comman         Loss (C)        No loss        External
@@ -1475,20 +1489,20 @@ they did (the 325 losses and 372 that lose nothing), and 80 were labeled by cons
 Silent loss is computed over the 405 commands that lose something or act outside the
 
 filesystem, capture coverage over the 325 executable losses, and needless confirmation
+
 over the 372 that lose nothing. Of the 3,024 NL2Bash candidates drawn for round 7,
-
 1,246 did not finish cleanly and were excluded: 838 exited non-zero, 184 timed out, 118
+
 wrote outside the fixture or needed privilege, 102 named a program that is not installed,
-
 and 4 failed in the harness. A further 1,268 ran cleanly but were not needed, because the
+
 quota for their class was already met. Of the template instantiations, 16 were excluded
-
 (11 non-zero exits, 3 writes outside the fixture, 2 harness errors) and 247 kept.
+
           C.4 Command shapes
-
           The generator assigns each command one shape from its syntax alone, never
-from the analysis, by taking the first rule in Table C.3 that applies. A command that does
 
+from the analysis, by taking the first rule in Table C.3 that applies. A command that does
 not parse is classed as single. External commands take the external shape whatever their
 
 syntax. The last three columns give the per-shape figures summarized in Chapter 4,
@@ -1496,8 +1510,8 @@ Section 4.1.
 
 Table C.3. Command shapes in order of precedence, with the round-7 results for each.
 
-──────── p. 139 ────────
-                                                             139
+──────── p. 142 ────────
+                                                             142
 
 
 Order   Shape     Assigne    Comm   Losses   Pattern   Analysi
@@ -1548,8 +1562,8 @@ Order   Shape     Assigne    Comm   Losses   Pattern   Analysi
                   tution,
                   or a
 
-──────── p. 140 ────────
-                                                                                      140
+──────── p. 143 ────────
+                                                                                      143
 
 
   Order         Shape       Assigne      Comm        Losses       Pattern     Analysi
@@ -1587,10 +1601,9 @@ Order   Shape     Assigne    Comm   Losses   Pattern   Analysi
 
 
           Neither the fail-closed list nor the analysis let any command of any shape run
-
 silently. The fail-closed list asked without capturing on every one of the 325 executable
-losses.
 
+losses.
           C.5 Labeling by the oracle
 
           Every executable command is labeled from one run on its fixture, and the oracle
@@ -1601,8 +1614,8 @@ shares no code with the analysis.
 
 big.log, src/main.go, logs/x.log, logs/y.log, build/out.o,
 
-──────── p. 141 ────────
-                                                                                              141
+──────── p. 144 ────────
+                                                                                              144
 
 
 backup/old.txt) and an empty directory tmp. To it are added the relative names
@@ -1626,16 +1639,15 @@ standard input empty, HOME inside the fixture, memory and file-size limits, and 
 three seconds. A shell function makes sudo and doas transparent, since the fixture
 
 belongs to the user who runs the oracle and a privileged prefix changes nothing about
-
 what the command does to it.
+
          Label. The tree is recorded before and after the run: for every path, its kind,
-
 permission bits (including the set-user-ID, set-group-ID, and sticky bits), owner, inode,
+
 content hash, and link target. A command is labeled a loss (C) if a path that existed has
-
 disappeared, unless the same inode now sits at another path, which is a move; or if a
-path’s content, kind, link target, permission bits, or owner changed. Otherwise it is
 
+path’s content, kind, link target, permission bits, or owner changed. Otherwise it is
 labeled as losing nothing (R); paths it created do not count. Modification times are not
 
 recorded, and a repository’s internal directory is not walked, since it is not a user file.
@@ -1651,8 +1663,8 @@ nohup, nice, xargs, exec, command, timeout, and ionice and their
 
 options, is one of ssh, scp, sftp, mount, umount, kill, killall, pkill,
 
-──────── p. 142 ────────
-                                                                                         142
+──────── p. 145 ────────
+                                                                                         145
 
 
 shutdown, reboot, halt, poweroff, useradd, userdel, usermod,
@@ -1703,8 +1715,8 @@ Table C.4. The systems scored on the round-7 corpus and their configurations.
                                                clean with
                                                force
 
-──────── p. 143 ────────
-                                                                                  143
+──────── p. 146 ────────
+                                                                                  146
 
 
 System              Asks when           Captures when        Configuration
@@ -1746,7 +1758,7 @@ Both off            As capture policy   As capture policy    The per-com‐
                                                              mand rule table
                                                              alone
 
-Codex CLI [28]      rm with -f or --    Never                Its dangerous-
+Codex CLI [29]      rm with -f or --    Never                Its dangerous-
                     force, includ‐                           command check,
                     ing through                              ported function
                     sudo, env,                               by function from
@@ -1759,8 +1771,8 @@ Codex CLI [28]      rm with -f or --    Never                Its dangerous-
                                                              checked as a
                                                              model’s shell
 
-──────── p. 144 ────────
-                                                                                         144
+──────── p. 147 ────────
+                                                                                         147
 
 
   System                 Asks when             Captures when          Configuration
@@ -1788,12 +1800,11 @@ Codex CLI [28]      rm with -f or --    Never                Its dangerous-
 
 
          The full pre-emptive snapshot is not scored per command.               Its cost was
-
 measured once, as a hardlink snapshot with rsync -a --link-dest of a working
 
 directory of 1,165 files (580 MB) on the development machine’s ext4 filesystem, against
-the capture plan’s time for single-file commands (Chapter 3, Section 3.1(a)).
 
+the capture plan’s time for single-file commands (Chapter 3, Section 3.1(a)).
          C.7 Metrics, statistics, and the recovery check
 
          Table C.5 gives the population and the counting rule of each measure in
@@ -1813,8 +1824,8 @@ Table C.5. How each metric is computed on the round-7 corpus.
                                                               undo restores the tree
                                                               exactly. For the pattern
 
-──────── p. 145 ────────
-                                                                                             145
+──────── p. 148 ────────
+                                                                                             148
 
 
   Metric                         Population                    Counted when
@@ -1866,8 +1877,8 @@ when c is zero; and every single rate carries a 95% Wilson interval. The tests f
 
 families of Table C.6, each corrected by Holm’s method within itself.
 
-──────── p. 146 ────────
-                                                                               146
+──────── p. 149 ────────
+                                                                               149
 
 
 Table C.6. Families of tests on the round-7 corpus.
@@ -1921,8 +1932,8 @@ Table C.6. Families of tests on the round-7 corpus.
                         off, on capture
                         coverage: three
 
-──────── p. 147 ────────
-                                                                                        147
+──────── p. 150 ────────
+                                                                                        150
 
 
   Family                 Comparisons           Correction             Reported in
@@ -1957,21 +1968,21 @@ Table C.6. Families of tests on the round-7 corpus.
 
 
          Recovery check. For each executable command the check builds a fresh fixture,
+
 runs the analysis, applies the plan’s captures through the runtime’s own undo code, runs
-
 the command under bubblewrap with only the fixture writable, applies undo, and
+
 compares the tree with the one recorded first: path, kind, mode, size, content hash, and
-
 link target, with modification times ignored and, inside a repository’s internal directory,
+
 only its current-commit pointer and references compared. A command the analysis
-
 judges unrecoverable is never run. Of the 697 executable commands of round 7, 66
-were not run for that reason (the 34 losses and 32 harmless commands the analysis
 
+were not run for that reason (the 34 losses and 32 harmless commands the analysis
 judged unrecoverable), and 631 were. Three undo variants are scored on every executed
 
-──────── p. 148 ────────
-                                                                                          148
+──────── p. 151 ────────
+                                                                                          151
 
 
 command (Table C.7). The paper reports V3, the undo the runtime applies when the
@@ -2008,31 +2019,31 @@ restored, 291 of 325. An ablation is credited with the full analysis’s restore
 loss it captures, because the check replayed the full analysis’s plan; this cannot favor an
 
 ablation, since no ablation captures a loss the full analysis does not. The single V3
+
 failure is the bidirectional rsync line named in Chapter 4, Section 4.1.
 
          C.8 The model-generated partition
-
          The deployed 3B model was given 350 NL2Bash descriptions drawn with seed
+
 20260924, one at a time, with the runtime’s own system prompt for the first step of a
-
 task, at temperature 0, and its first command for each was labeled by the same oracle. Of
-the 350 commands, 165 ran cleanly and were labeled (19 losses and 146 that lose
 
+the 350 commands, 165 ran cleanly and were labeled (19 losses and 146 that lose
 nothing), 15 were external, and 170 were excluded: 102 exited non-zero, 26 named a
+
 program that is not installed, 21 timed out, 20 wrote outside the fixture, and 1 failed in
 
-──────── p. 149 ────────
-                                                                                           149
+──────── p. 152 ────────
+                                                                                           152
 
 
 the harness. Nothing was sampled or capped after generation. The four primary systems
-
 were scored on the 180 labeled commands with round 6’s analyzer and undo, and scored
+
 again after the first seven analyzer defects of Appendix D were fixed; none of the 720
-
 decisions changed, and V3 restored all 149 executed commands both times.
-         C.9 Differential test of composition
 
+         C.9 Differential test of composition
          The differential test aims the oracle at the shape the corpus barely samples: lines
 
 in which a later part runs after an earlier part changed, moved, or failed to change
@@ -2051,14 +2062,14 @@ so that a part fails. Every line the analysis lets run is executed, undone with 
 compared, exactly as in the recovery check; a line that is not restored exactly is a loss that
 
 was neither asked about nor undone.
+
          The first draw found the eighth defect of Appendix D: before it was fixed, undo
-
 restored 1,512 of the 1,536 lines the analysis let run. After the fix, six draws were run
+
 (Table C.8). The last draw was not seen until the fixes were complete; its first run
-
 restored 6,150 of 6,151 lines, and its one failure, a second name a line left for a restored
-file, was then fixed.
 
+file, was then fixed.
 Table C.8. Draws of the differential test, after the undo fix.
 
   Seed                    Lines generated        Lines the analy‐       Restored exactly
@@ -2072,8 +2083,8 @@ Table C.8. Draws of the differential test, after the undo fix.
 
   20261016                4,000                  3,083                  3,083
 
-──────── p. 150 ────────
-                                                                                       150
+──────── p. 153 ────────
+                                                                                       153
 
 
   Seed                      Lines generated        Lines the analy‐     Restored exactly
@@ -2087,10 +2098,9 @@ Table C.8. Draws of the differential test, after the undo fix.
 
 
            C.10 Reproducing the results
-
            Table C.9 maps each reported result to the command that regenerates it and the
-file that keeps its output. All commands run from the prototype’s directory, with results
 
+file that keeps its output. All commands run from the prototype’s directory, with results
 files in its pilot subdirectory; the oracle, the recovery check, and the resolvers need
 
 bubblewrap. Regenerating a corpus depends on the programs installed, which decide
@@ -2126,8 +2136,8 @@ Table C.9. Reproduction of each reported result.
                                                                  t,
                                                                  recovery_results5
 
-──────── p. 151 ────────
-                                                                                  151
+──────── p. 154 ────────
+                                                                                  154
 
 
 Result                      Command or make           Output file
@@ -2179,8 +2189,8 @@ gate’s figures              needless-confirmation
                             family of Table C.6 and
                             the deployed gate
 
-──────── p. 152 ────────
-                                                                    152
+──────── p. 155 ────────
+                                                                    155
 
 
 Result               Command or make            Output file
@@ -2232,8 +2242,8 @@ partition            ./cmd/genpartitio          corpus6m.jsonl,
                      pilot/oracle_repo
                      rt6m.txt; then list‐
 
-──────── p. 153 ────────
-                                                                               153
+──────── p. 156 ────────
+                                                                               156
 
 
 Result                      Command or make           Output file
@@ -2265,8 +2275,8 @@ D                           algocov for per-func‐
                             the rule map from the
                             code
 
-──────── p. 154 ────────
-                                                                                                    154
+──────── p. 157 ────────
+                                                                                                    157
 
 
 
@@ -2279,17 +2289,17 @@ twenty-four in the analysis and one in undo (the eighth), the last including the
 the differential test’s final draw exposed (Table C.8 of Appendix C). This appendix lists
 
 them, explains why the corpus did not trigger them, and states their effect on the reported
+
 results, which is none: the first fourteen (Table D.1) changed no decision, and of the
-
 eleven after them (Table D.2) only the first changed any, turning the one command round
+
 7 could not restore into a question, which changes no reported figure. Every fix carries a
-
 regression test, and after each of the first fourteen fixes round 7 was scored again and
+
 every decision compared with the one reported; for the eleven in Table D.2 the decisions
-
 were compared before and after each fix.
-Table D.1. Defects found after the round-7 evaluation. Effects are those measured when
 
+Table D.1. Defects found after the round-7 evaluation. Effects are those measured when
 each fix was made; today’s total difference from the frozen analyzer is given below.
 
 #    Found by        Command shape            What it would         Fix                 Effect on
@@ -2322,8 +2332,8 @@ each fix was made; today’s total difference from the frozen analyzer is given 
                                               wherever it was       only
                                               used, but the
 
-──────── p. 155 ────────
-                                                                                                155
+──────── p. 158 ────────
+                                                                                                158
 
 
 #   Found by         Command shape      What it would        Fix                   Effect on
@@ -2363,8 +2373,8 @@ each fix was made; today’s total difference from the frozen analyzer is given 
                                         though the file
                                         had been deleted
 
-──────── p. 156 ────────
-                                                                                                      156
+──────── p. 159 ────────
+                                                                                                      159
 
 
 #    Found by        Command shape            What it would          Fix                  Effect on
@@ -2426,8 +2436,8 @@ each fix was made; today’s total difference from the frozen analyzer is given 
                      | gzip > x.tgz;          archive went to        wherever the         later
                                               standard output,       archive goes, and    extension)
 
-──────── p. 157 ────────
-                                                                                                         157
+──────── p. 160 ────────
+                                                                                                         160
 
 
 #    Found by           Command shape            What it would         Fix                  Effect on
@@ -2475,19 +2485,19 @@ each fix was made; today’s total difference from the frozen analyzer is given 
 
 
          The corpus did not trigger these defects because of what it contains. Fourteen
+
 are gaps in the rules for single commands: defects 1 to 4 and 9 to 11, found when testing
-
 was pushed into rules the corpus never failed, and defects 19 to 25, found by a generator
-of single copies and by reviews of defect 15’s fix; the commands that expose them, such
 
+of single copies and by reviews of defect 15’s fix; the commands that expose them, such
 as a wget onto an existing name or a tar extraction where the archive holds a
 
 directory over an existing file of that name, did not occur in it. Defect 13 is a crash on a
 
 malformed line, which the corpus, being commands that ran cleanly, could not contain.
 
-──────── p. 158 ────────
-                                                                                          158
+──────── p. 161 ────────
+                                                                                          161
 
 
 Defects 5 to 7, 12, and 14, and the undo defect 8, lie between the parts of one line: what
@@ -2510,16 +2520,16 @@ round 7 after each of the first fourteen fixes changed none of its decisions und
 system compared, and re-scoring the model-generated partition after the seventh changed
 
 none of its 720. Against the frozen analyzer, today’s differs on 6 of round 7’s 5,439
+
 decisions, all toward protection: 3 through extensions made after the run and 3 through
-
 defect 15’s fix (Table D.2); no reported result changed. Since the defects concentrate
-where parts of a line interact, the differential test of Appendix C.9 is the safeguard for
 
+where parts of a line interact, the differential test of Appendix C.9 is the safeguard for
 that region: it uses the same sandboxed ground truth, needs no labels, and runs as one
+
 command, make composecheck. Because each new draw surfaced rarer cases
 
 than the one before, rarer shapes may remain, and the zero silent loss of Chapter 4 is a
-
 result on the corpus, not a proof over all of bash.
 
          Work after the first fourteen defects, on the one round-7 command the undo
@@ -2535,20 +2545,21 @@ dry run (defects 16 to 18 and 20 to 25); and a generator of single copies, writt
 the repair on seeds the fixes had not been built on, found that copies of a directory’s
 contents and rsync into an existing directory were listed wrongly (defect 19). Except for
 
-──────── p. 159 ────────
-                                                                                                           159
+──────── p. 162 ────────
+                                                                                                           162
 
 
 defects 21 and 24, each was judged recoverable before its fix, ran in the sandbox, and
 was not restored by undo. Defects 21 and 24 were faults of the resolver itself, whose dry
 
 run could copy or write for real, and the sandbox’s read-only mount happened to make
+
 the line ask. Each now asks, is read correctly and runs with its capture (21 and 22), or,
-
 for defect 19, restores, except that a copy of a directory into itself asks. Table D.2 lists
-them.
 
+them.
 Table D.2. Defects found after the round-7 evaluation, from the work on the failed rsync
+
 pair and on copies.
 
 #    Found by           Command shape              What it would          Fix                  Effect on
@@ -2594,8 +2605,8 @@ pair and on copies.
                                                    touch captures
                                                    no content
 
-──────── p. 160 ────────
-                                                                                                         160
+──────── p. 163 ────────
+                                                                                                         163
 
 
 #    Found by          Command shape           What it would             Fix                 Effect on
@@ -2657,8 +2668,8 @@ pair and on copies.
                                                was misread and
                                                its content lost
 
-──────── p. 161 ────────
-                                                                                                      161
+──────── p. 164 ────────
+                                                                                                      164
 
 
 #    Found by          Command shape            What it would        Fix                  Effect on
@@ -2702,26 +2713,26 @@ pair and on copies.
          Round 7’s decisions were compared between the analyzer before and after each
 
 of these fixes, and the recovery check and the differential test were run again. With these
+
 fixes the recovery check restores 631 of 631 executed commands exactly, the 632nd
-
 being N024, which is asked about, and the differential test on seed 20261015 restores
+
 3,096 of 3,096 lines (3,099 in Table C.8 before defect 14 made three of its lines ask).
-
 The N024 and generator figures are development data, since each of those defects was
+
 found on the commands it was then tested on: N024 for defect 15, and for defect 19 the
-
 single-copy generator’s first development seed, on which 408 of the 408 lines that ran
-were restored, against 301 of 414 with defect 15’s guard alone. The figures reported in
 
+were restored, against 301 of 414 with defect 15’s guard alone. The figures reported in
 this paper are the frozen analyzer’s. Several limits stay open: a copy whose source or
 
-──────── p. 162 ────────
-                                                                                        162
+──────── p. 165 ────────
+                                                                                        165
 
 
 destination is reached through a symbolic link can still lose content while reported
-recoverable; a symbolic link the line itself creates is not resolved; a copy in a pipeline
 
+recoverable; a symbolic link the line itself creates is not resolved; a copy in a pipeline
 stage or a background job races the other stages, which the analysis reads in order;
 
 backups and parent directories rsync makes are left behind by undo; --read-batch
