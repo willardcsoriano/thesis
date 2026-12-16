@@ -6,7 +6,9 @@ package classifier
 // redirect, what it writes, and which words are not arguments at all.
 
 import (
+	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -29,6 +31,21 @@ type redirectReading struct {
 	// read (bash -o pipefail -c, su -c, ksh -c), so the word is saved too.
 	// It may name nothing, which the backup skips.
 	unread string
+	// unknown is set when the command truncates a file that cannot be told
+	// from its text, so the person cannot be promised a copy of it.
+	unknown bool
+}
+
+// RedirectTargetsUnknown reports a redirect whose file cannot be told from the
+// command: a name known only at run time, a relative name in a line that
+// changes folder, or a script holding a '>' that could not be read.
+func RedirectTargetsUnknown(cmd string) bool { return readRedirects(cmd).unknown }
+
+type redirectFindings struct {
+	writes []redirectWrite
+	// unknown and moved: a target that could not be told, and a change of
+	// folder, which leaves relative names unresolvable.
+	unknown, moved bool
 }
 
 type redirectWrite struct {
@@ -40,13 +57,17 @@ type redirectWrite struct {
 // text as args and has only the word the character scan finds.
 func readRedirects(cmd string) redirectReading {
 	blanked := []byte(cmd)
-	var writes []redirectWrite
+	var found redirectFindings
 	seen := make([]bool, len(cmd))
-	scanRedirects(cmd, 0, 0, blanked, seen, &writes)
+	scanRedirects(cmd, 0, 0, blanked, seen, &found)
+	writes := found.writes
 	sort.SliceStable(writes, func(i, j int) bool { return writes[i].offset < writes[j].offset })
-	r := redirectReading{args: string(blanked)}
+	r := redirectReading{args: string(blanked), unknown: found.unknown}
 	for _, w := range writes {
 		r.writes = append(r.writes, w.target)
+		if found.moved && !filepath.IsAbs(w.target) {
+			r.unknown = true
+		}
 	}
 	if i := lastTruncatingRedirectIndex(cmd); i >= 0 && !seen[i] {
 		if words := tokenizeShellWords(cmd[i+1:]); len(words) > 0 && !pseudoDevice(words[0]) {
@@ -76,7 +97,7 @@ func lastTruncatingRedirectIndex(cmd string) int {
 // scanRedirects reads src, which starts at byte base of the whole command.
 // blanked is that whole command, or nil when src is not a verbatim part of it.
 // seen marks the bytes of that command that hold a redirect operator read here.
-func scanRedirects(src string, base, depth int, blanked []byte, seen []bool, writes *[]redirectWrite) {
+func scanRedirects(src string, base, depth int, blanked []byte, seen []bool, found *redirectFindings) {
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(src), "")
 	if err != nil {
 		return
@@ -100,20 +121,23 @@ func scanRedirects(src string, base, depth int, blanked []byte, seen []bool, wri
 			switch p := w.Parts[0].(type) {
 			case *syntax.SglQuoted:
 				if !p.Dollar {
-					scanRedirects(p.Value, at+1, depth+1, blanked, seen, writes)
+					scanRedirects(p.Value, at+1, depth+1, blanked, seen, found)
 					return
 				}
 			case *syntax.DblQuoted:
-				if len(p.Parts) == 1 && !p.Dollar {
-					if lit, ok := p.Parts[0].(*syntax.Lit); ok && !strings.Contains(lit.Value, `\`) {
-						scanRedirects(lit.Value, at+1, depth+1, blanked, seen, writes)
-						return
-					}
+				// Read as written, expansions and all: a name that needs one
+				// is then an unknown target, and the others are still found.
+				inner := src[w.Pos().Offset()+1 : w.End().Offset()-1]
+				if !p.Dollar && !strings.Contains(inner, `\`) {
+					scanRedirects(inner, at+1, depth+1, blanked, seen, found)
+					return
 				}
 			}
 		}
 		if s, ok := literalWord(w); ok {
-			scanRedirects(s, at, depth+1, nil, seen, writes)
+			scanRedirects(s, at, depth+1, nil, seen, found)
+		} else if strings.Contains(src[w.Pos().Offset():w.End().Offset()], ">") {
+			found.unknown = true
 		}
 	}
 
@@ -141,10 +165,24 @@ func scanRedirects(src string, base, depth int, blanked []byte, seen []bool, wri
 				blank(x.Pos(), end)
 			}
 			target, literal := literalWord(x.Word)
-			if literal && truncates(x.Op, target) && !pseudoDevice(target) {
-				*writes = append(*writes, redirectWrite{base + int(x.OpPos.Offset()), target})
+			switch {
+			case !literal:
+				// ">(cmd)" feeds a command and truncates nothing.
+				if truncates(x.Op, "file") && !processSubstitution(x.Word) {
+					found.unknown = true
+				}
+			case truncates(x.Op, target) && !pseudoDevice(target):
+				if rest, ok := strings.CutPrefix(target, "~/"); ok && unquotedTilde(x.Word) {
+					target = filepath.Join(os.Getenv("HOME"), rest)
+				}
+				found.writes = append(found.writes, redirectWrite{base + int(x.OpPos.Offset()), target})
 			}
 		case *syntax.CallExpr:
+			if len(x.Args) > 0 {
+				if name, _ := literalWord(x.Args[0]); name == "cd" || name == "pushd" {
+					found.moved = true
+				}
+			}
 			for _, w := range shellScripts(x.Args) {
 				nested(w)
 			}
@@ -180,10 +218,36 @@ func pseudoDevice(target string) bool {
 	return strings.HasPrefix(target, "/dev/fd/")
 }
 
+func processSubstitution(w *syntax.Word) bool {
+	if len(w.Parts) != 1 {
+		return false
+	}
+	_, ok := w.Parts[0].(*syntax.ProcSubst)
+	return ok
+}
+
+func unquotedTilde(w *syntax.Word) bool {
+	lit, ok := w.Parts[0].(*syntax.Lit)
+	return ok && strings.HasPrefix(lit.Value, "~/")
+}
+
 // shellScripts returns the words that a shell will read as commands: the string
-// after a shell's -c, and eval's arguments. The shell or eval may be anywhere in
+// after a shell's -c, eval's arguments and trap's action. The shell or eval may be anywhere in
 // the line's arguments, as after sudo, xargs or find -exec.
 func shellScripts(args []*syntax.Word) []*syntax.Word {
+	// trap is a builtin, so it is only ever the command itself.
+	if len(args) > 2 {
+		if name, _ := literalWord(args[0]); name == "trap" {
+			action := args[1:]
+			if s, _ := literalWord(action[0]); s == "--" {
+				action = action[1:]
+			}
+			if s, _ := literalWord(action[0]); len(action) > 1 && !strings.HasPrefix(s, "-") {
+				return action[:1]
+			}
+			return nil
+		}
+	}
 	for i, w := range args {
 		name, _ := literalWord(w)
 		if name == "eval" {

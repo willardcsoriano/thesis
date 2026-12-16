@@ -480,8 +480,10 @@ func ContentMutationTargets(cmd, wd string) []string {
 	cmd = redirects.args
 	// What the line's redirects overwrite is saved along with anything else.
 	var redirected []string
-	if n := len(redirects.writes); n > 0 {
-		redirected = append(redirected, resolve(redirects.writes[n-1]))
+	for _, w := range redirects.writes {
+		if r := resolve(w); !slices.Contains(redirected, r) {
+			redirected = append(redirected, r)
+		}
 	}
 	if u := redirects.unread; u != "" && !slices.Contains(redirected, resolve(u)) {
 		redirected = append(redirected, resolve(u))
@@ -504,9 +506,6 @@ func ContentMutationTargets(cmd, wd string) []string {
 	if seg := truncateSegment.FindString(cmd); seg != "" {
 		return withRedirected(lastNonFlagToken(seg))
 	}
-	if len(redirected) > 0 {
-		return redirected
-	}
 	if hasUnsafeTee(cmd) {
 		seg := teeSegment.FindString(cmd)
 		tokens := tokenizeShellWords(seg)
@@ -516,9 +515,9 @@ func ContentMutationTargets(cmd, wd string) []string {
 				targets = append(targets, resolve(tok))
 			}
 		}
-		return targets
+		return withRedirected(targets)
 	}
-	return nil
+	return redirected
 }
 
 // rmSegment isolates an rm command's own segment of the line, the same
