@@ -26,8 +26,11 @@ type Runner func(ctx context.Context, dir, line string) executor.Result
 // It is false, and the person is told before being asked, for a line that
 // writes a file its text does not name, that moves something and also removes,
 // or that holds a git clean next to a part whose effect cannot be told without
-// running it.
+// running it, and for a git reset --hard that may be of another repository.
 func Covered(cmd, wd string) bool {
+	if classifier.IsOptionedGitResetHard(cmd) {
+		return false
+	}
 	plan := planClean(cmd, wd)
 	switch {
 	case plan.unreadable:

@@ -51,6 +51,7 @@ These never call a model. They run on the verification box in one pass of `tools
 | Composition differential test | 4,000 random compound lines executed, undone and compared per seed | run | `make composecheck COMPOSE_SEED=<seed>` | `recoverability-analysis.md` §12 |
 | Gated test suite | Format, vet, every test with no silent skip | run | `SYNAPSE_REQUIRE_SANDBOX=1 make ci` | `prototype/Makefile` |
 | External baselines | Codex CLI's check and cc-safety-net on the same 777 | run | the block in `external-baselines.md` | `external-baselines.md` |
+| doover baseline | doover v0.2.3's undo, executed and compared, on the same 777: silent loss 34/325 (10.5%) with its default `snapshot-cwd` policy, 209/325 (64.3%) with `passthrough`, no asks (`pilot/results_round7_doover_files.txt`) | run | `go run ./cmd/dooverscore -doover DOOVER_BINARY pilot/corpus7.jsonl`, the full block in `external-baselines.md` | `external-baselines.md` |
 | Snapshot cost benchmark | What snapshotting before every command would cost, against capture | run | `bash pilot/bench_snapshot.sh` | `algorithms.md` |
 | Mutation testing | Whether the tests catch injected faults | run once | no script in the repo; how it was run is not recorded | `recoverability-analysis.md` §9 |
 
