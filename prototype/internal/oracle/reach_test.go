@@ -203,3 +203,24 @@ func TestSetupIgnoresTheCallersGitEnvironment(t *testing.T) {
 		t.Errorf("the fixture has no repository of its own: %v", err)
 	}
 }
+
+// A commit in a setup must start no maintenance, which git runs in the
+// background while the fixture is being snapshotted. The repository asks for it
+// in its own config, so only Setup stops it.
+func TestSetupStartsNoBackgroundMaintenance(t *testing.T) {
+	dir := t.TempDir()
+	script := "git init -q && git config maintenance.auto true && git config gc.auto 1 && " +
+		"GIT_TRACE=\"$PWD/trace\" git -c user.email=t@t -c user.name=t commit -q --allow-empty -m init"
+	if err := Setup(context.Background(), dir, script); err != nil {
+		t.Fatal(err)
+	}
+	trace, err := os.ReadFile(filepath.Join(dir, "trace"))
+	if err != nil || !strings.Contains(string(trace), "git commit") {
+		t.Fatalf("no trace to read: %v\n%s", err, trace)
+	}
+	for _, started := range []string{"maintenance run", "gc --auto"} {
+		if strings.Contains(string(trace), started) {
+			t.Errorf("commit started %q:\n%s", started, trace)
+		}
+	}
+}
