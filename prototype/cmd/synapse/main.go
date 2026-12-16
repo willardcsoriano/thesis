@@ -167,11 +167,11 @@ func main() {
 func proposeOnly(ctx context.Context, client *ollama.Client, model, category, task string) {
 	resp, cmd, err := propose(ctx, client, model, task)
 	if err != nil {
-		fmt.Printf("[%s]\n  intent : %s\n  ERROR  : %v\n\n", category, task, err)
+		fmt.Printf("[%s]\n  intent : %s\n  ERROR  : %v\n\n", category, task, displaySafe(err.Error()))
 		return
 	}
 	fmt.Printf("[%s]\n  intent : %s\n  command: %s\n  stats  : %d tokens in %s\n\n",
-		category, task, cmd, resp.EvalCount, resp.Latency().Round(time.Millisecond))
+		category, task, displaySafe(cmd), resp.EvalCount, resp.Latency().Round(time.Millisecond))
 }
 
 func envOr(key, fallback string) string {
