@@ -34,6 +34,8 @@ func Covered(cmd, wd string) bool {
 		return false
 	case plan.found:
 		return plan.complete
+	case plan.astray:
+		return false
 	}
 	removes := len(plan.removes) > 0 || len(classifier.TrashTargets(cmd, wd)) > 0
 	return !(plan.moves && removes) && !classifier.IsGitCleanForce(cmd)
