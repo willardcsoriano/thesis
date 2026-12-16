@@ -83,9 +83,9 @@ shell commands, and recovery mechanisms, the literature closest to the study’s
 (§2.5), graphical and computer-using agents (§2.6), accessibility and speech-driven
 interaction (§2.7), and evaluation environments (§2.8) — before synthesizing the
 surveyed works into a statement of the research gap and a comparative analysis (§2.9). It
-closes with a review of the methodological literature that informs the validation study
+closes with a review of the methodological literature that informs the evaluation (§2.10)
 
-(§2.10) and a summary that motivates the methodology detailed in Chapter 3 (§2.11).
+and a summary that motivates the methodology detailed in Chapter 3 (§2.11).
 
 
 
@@ -424,7 +424,7 @@ before execution.    Because LLM outputs may be unintended or unexplainable, the
 authors note, guardrails are required for user error recovery; they leave two problems
 open: recovery and rollback mechanisms for irreversible system operations, and empirical
 user evaluation. The study’s recoverability analysis addresses the first, recovery from an
-operation already approved; its validation in use, the second.
+operation already approved; the second remains future work (Chapter 5).
          Shipped tools follow the same design. Coding agents guard the commands they
 execute with lists of command patterns: the dangerous-command check of OpenAI’s
 Codex CLI [28] and cc-safety-net [17], a pre-execution guard used with several agentic
@@ -825,7 +825,7 @@ positioned not as a target of the present study, which scopes it out for recruit
 ethics reasons, but as a possible later use of its platform.
 
 ──────── p. 37 ────────
-                                                                                             37
+                                                                                            37
 
 
 2.8 Evaluation Environments and Benchmarks
@@ -834,29 +834,28 @@ increasingly rigorous evaluation environments, which establish both the current 
 the field’s capability and the methods by which that capability is measured. The most
 consequential is OSWorld, from Xie and colleagues [45], a benchmark of 369 real-world
 computer tasks in a real-computer environment spanning Ubuntu, Windows, and macOS,
-and directly relevant to the present study as the source of a real-task suite against which
-benchmark comparability can be established. At its 2024 release the margin it measured
+and relevant to the present study as a measure of that ceiling. At its 2024 release the
+margin it measured was stark: humans achieved 72.36% success where the best
 
-was stark: humans achieved 72.36% success where the best evaluated model reached
-12.24%. Its successor, OSWorld 2.0 [47], evaluates 108 long-horizon workflows whose
-median item takes a skilled human about 1.6 hours of active operation, and in its authors’
-evaluation the best configuration completed only 20.6% of tasks outright. The failures it
-reports lie not in basic interface control but in losing track of a task’s constraints, missing
-information that arrives mid-way, guessing rather than asking the user, and skipping
-verification before declaring completion. The field’s ceiling has moved substantially; it
-has not been reached. Direct comparisons between interfaces are rarer. AXIS, from Lu
-and colleagues [22], compares an API-first agent with unaided manual operation by
-people in Microsoft Word, in a within-subjects design with a cloud-hosted frontier model,
+evaluated model reached 12.24%. Its successor, OSWorld 2.0 [47], evaluates 108 long-
+horizon workflows whose median item takes a skilled human about 1.6 hours of active
+operation, and in its authors’ evaluation the best configuration completed only 20.6% of
+tasks outright. The failures it reports lie not in basic interface control but in losing track
+of a task’s constraints, missing information that arrives mid-way, guessing rather than
+asking the user, and skipping verification before declaring completion. The field’s ceiling
+has moved substantially; it has not been reached. Direct comparisons between interfaces
+are rarer. AXIS, from Lu and colleagues [22], compares an API-first agent with unaided
+manual operation by people in Microsoft Word, in a within-subjects design with a cloud-
+hosted frontier model, and Zhou and colleagues compare screen-only graphical agents
 
-and Zhou and colleagues compare screen-only graphical agents with command-line
-agents across 440 matched desktop tasks [53].
+with command-line agents across 440 matched desktop tasks [53].
          Complementing the benchmark literature, the survey of LLM-brained GUI
 agents by Zhang and colleagues [48] synthesizes the field through 2024, organizing it
 around the components of perception, planning, action, and memory, and informing the
 four-layer view adopted in §2.2 of this review. It enumerates the field’s open challenges
 — accurate element localization, knowledge retrieval, long-horizon planning, and safety-
 aware execution control; of these, safety-aware execution control is the one closest to the
-present study.      What the evaluation literature reveals, however, is a specific
+present study.     What the evaluation literature reveals, however, is a specific
 methodological limitation: rigorous as these benchmarks are, they measure the
 autonomous task completion of agents acting on a user’s behalf, not the comparative
 
@@ -1042,7 +1041,7 @@ command line can express.       Direct comparison qualifies that tradeoff. Acros
 matched desktop tasks, screen-only graphical agents pass 59.1% while command-line
 
 ──────── p. 42 ────────
-                                                                                        42
+                                                                                          42
 
 
 agents reach only 48.2%, so the shell is not automatically the stronger substrate; but
@@ -1065,8 +1064,8 @@ interaction, and AXIS [22] compares an API-first agent against unaided manual op
 in a within-subjects design, but within a single application, on a single platform, with a
 cloud-hosted frontier model. No surveyed work compares a conversational interface
 against the conventional graphical workflow across operating-system-level tasks on the
-same population. That gap belongs to the setting of this study, and is left open: the
-validation study does not compare interfaces.
+same population. That gap belongs to the setting of this study, and is left open: this study
+does not compare interfaces.
 
 
 
@@ -1152,80 +1151,50 @@ observed wherever a command acts on files.
 
 
 2.10 Review of the Methodological Literature
-         The methodological literature bears on the study’s two kinds of evidence in
-turn. The primary one, the evaluation of the algorithm, follows established practice for
-judging program analyses. A sound analysis is judged first by what it misses, its false
-negatives, and only then by what its false alarms cost, since soundness is the property it
-claims [6]; silent loss is therefore the primary measure and needless confirmation the
-cost. Ground truth for every command that acts on files is observed by execution, not
-assigned by judges, and the 80 commands whose effects lie outside the filesystem are
-labeled from a fixed table. Execution is the standard by which executable semantics of
-the shell are validated against what shells actually do [9], and it underlies the scoring of
-generated Bash commands against what was intended [42]. Part of the corpus comes
-from a public dataset, NL2Bash [20], so the evaluation does not rest only on commands
-written by the analysis’s own authors. Ablation, rerunning the analysis with each
-component switched off, tests the claim that particular components produce the result.
-Comparisons scoring every system on the same commands use the standard paired-
-proportion tests: McNemar’s exact test on the commands two systems handle differently,
-Wilson intervals for each proportion, Newcombe intervals for each difference, and
-Holm’s correction across each family of tests. Chapter 3, Sections 1.2, 3.1, and 3.2 give
+          The methodological literature bears here on the evaluation of the algorithm,
+which follows established practice for judging program analyses. A sound analysis is
+judged first by what it misses, its false negatives, and only then by what its false alarms
+cost, since soundness is the property it claims [6]; silent loss is therefore the primary
+measure and needless confirmation the cost. Ground truth for every command that acts
+on files is observed by execution, not assigned by judges, and the 80 commands whose
+effects lie outside the filesystem are labeled from a fixed table. Execution is the standard
+by which executable semantics of the shell are validated against what shells actually do
+[9], and it underlies the scoring of generated Bash commands against what was intended
+[42]. Part of the corpus comes from a public dataset, NL2Bash [20], so the evaluation
+does not rest only on commands written by the analysis’s own authors. Ablation,
+rerunning the analysis with each component switched off, tests the claim that particular
+components produce the result.           Comparisons scoring every system on the same
+commands use the standard paired-proportion tests: McNemar’s exact test on the
+commands two systems handle differently, Wilson intervals for each proportion,
+Newcombe intervals for each difference, and Holm’s correction across each family of
+tests. Chapter 3, Sections 1.2, 3.1, and 3.2 give the design.
 
-the design.
-         The second kind of evidence comes from the validation study, in which people
-use the analysis deployed in an interface, so its evidence turns on how a conversational
-interface should be evaluated. The surveyed work evaluates in three ways, each with a
-characteristic limitation. Architectural demonstrations [10, 40] establish feasibility but
-give no performance evidence. Curated task benchmarks [7, 45, 52] give reproducible,
-quantitative measures, but of agents completing tasks autonomously on a user’s behalf,
-not of a human working through an interface. Human-centered user studies, exemplified
-by VoicePilot [29] and AXIS [22], give the most direct evidence of an interface’s value to
-real users, but they are rare in this literature and, where present, confined to a single
-application rather than the operating system as a whole.
-
-──────── p. 46 ────────
-                                                                                          46
-
-
-         The primary outcome of the study is the analysis’s behavior on the commands
-participants cause (Chapter 3, Section 3.5(e)). It observes natural use: each participant
-tidies a prepared folder of files in their own words, with no task list and no coaching, so
-that the commands the analysis faces come from people’s own wording and choices. It
-measures no usability and no workload and has no baseline operating system, because
-the research questions concern what happens to files; the comparison is between the
-analysis and the pattern-list baseline, each judging the same commands. This gives an
-ecological validity that the surveyed benchmark-only evaluations lack, within the limits
-
-of one prepared folder and one session per participant. The reviewed systems also shape
-what is recorded: the reversibility-and-guardrail framing of NaSh [10] motivates
-recording both what the confirmation gate and undo protect and how often they interrupt
-the participant.
-         Chapter 3 details how this methodology is instantiated: the benchmark tasks, the
-scenario and prepared folder, the participants, the session procedure, the records and how
-they are scored, and the analysis plan.
+          Chapter 3 details how this methodology is instantiated: the corpus, the ground
+truth, the baselines, the ablations, and the statistical tests.
 
 
 
 2.11 Summary
-         This chapter reviewed two literatures. The first, on which the study’s algorithm
+          This chapter reviewed two literatures. The first, on which the study’s algorithm
 builds, is program analysis, with abstract interpretation and type-and-effect systems [6,
 16, 39] as its formal basis. Around it, the command guards of natural-language shells
 and coding agents [10, 17, 28] decide by permission rather than by effect; the static
 analyses of shell programs [2, 9, 24] target properties adjacent to recoverability but not
 recoverability itself; recovery mechanisms, from snapshots, including ANOLISA’s [1], to
 
+──────── p. 46 ────────
+                                                                                          46
+
+
 operating system transactions [4, 8, 31, 33, 35], restore after the fact, but wholesale or
 only on a system built for it; the try utility [18] previews a command by running it; and
 ToolEmu [34] measures the risks of agents rather than guarding a given command. The
 second literature, in which the platform is situated, covers nearly four decades of natural-
 language and LLM-mediated interfaces to personal computing, organized along a four-
-
-──────── p. 47 ────────
-                                                                                          47
-
-
 layer pipeline of Input, Reasoning, Action, and Operating-System Integration.            Its
 foundations set the long-standing aspiration to a natural-language interface to a real
 operating system [44] and the methodological shift, driven by in-context reasoning [46],
+
 that made the current generation of systems possible. The critique of natural-language
 interaction from direct manipulation [7, 18, 27, 31, 41–43], with the controlled
 comparison of Whiteside and colleagues [43], cautions that a conversational interface
@@ -1242,24 +1211,22 @@ and a methodological gap: interfaces are seldom evaluated comparatively against 
 conventional workflow with real users, and, in the surveyed corpus, not at the level of
 the operating system itself.
          Taken together, the surveyed works reveal the fourfold gap set out in the
-
 synthesis: no analysis of what a generated command would destroy, with every shipped
 guard deciding by permission, every shipped recovery restoring by snapshot, and try [18]
 leaving the judgment of a contained run to the user; no conversational interface over a
 whole desktop session for the person using it; no coverage of the Linux desktop; and no
 controlled comparison of a conversational interface against the conventional workflow at
+
+──────── p. 47 ────────
+                                                                                                      47
+
+
 the level of the operating system. The study’s research addresses the first through a
 recoverability analysis of generated shell commands, evaluated against ground truth from
 sandboxed execution wherever a command acts on files; the other three describe the
 setting in which that gap arises. SynapseOS, the conversational interface layer for the
-
-──────── p. 48 ────────
-                                                                                                      48
-
-
 Linux desktop built as the analysis’s experimental platform, is where the analysis is
-deployed and validated in use, on the commands participants cause, in a controlled
-study. Chapter 3 sets out that methodology.
+deployed. Chapter 3 sets out the methodology.
 
 
 
