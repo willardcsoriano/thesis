@@ -114,6 +114,7 @@ func run(ctx context.Context, dir, cmd string, limit int) Result {
 	c := exec.CommandContext(ctx, "bash", "-o", "pipefail", "-c", cmd)
 	c.Dir = dir
 	c.WaitDelay = waitDelay
+	c.Cancel = func() error { return killTree(c.Process.Pid) }
 
 	stdout, stderr := newCapture(limit), newCapture(limit)
 	c.Stdout = stdout
