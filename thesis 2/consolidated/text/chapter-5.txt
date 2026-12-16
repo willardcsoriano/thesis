@@ -231,7 +231,7 @@ place. Section 1.7 gives the scope within which they hold.
          Known defects still open. The held-out result holds on its corpus. Reviews of
 the fixes, of this paper, and of the analyzer’s code have since found further defects, of
 
-which 30 were open on 16 December 2026, besides the twenty-five fixed ones of
+which 29 were open on 16 December 2026, besides the twenty-five fixed ones of
 Appendix D. Grouped by what they would cost a user, they are as follows.
 
          A file can be lost with no question asked (11). Among them, git clean is
@@ -258,34 +258,32 @@ Appendix D. Grouped by what they would cost a user, they are as follows.
          system the query of a service’s state is refused, so a service change is asked
 
          about and no inverse is recorded (325).
-         The prompt can misstate the command (2). A file name with a line break can
+         The prompt can misstate the command (1). A file name with a line break can
 
-         forge lines in it (357), and some surfaces still show bidirectional control
-         characters raw (352).
-
+         forge lines in it (357).
          Signal handling outside undo (1). It groups four smaller cases, such as a
+
          terminal left without echo (362).
-
          The measurement itself (2).
-         Seven further defects found since, not counted above, have been fixed (210,
 
-272, 306, 310, 315, 328 and 334). Round 7’s sandboxed check found no file lost
-unwarned among the commands it executed, so these losses lie outside what it exercised.
+         Eight further defects found since, not counted above, have been fixed (210,
+272, 306, 310, 315, 328, 334 and 352). Round 7’s sandboxed check found no file lost
 
-Its one restore failure, the failed rsync pair of Section 4.1, left extra files behind rather
-than losing any (Issue 208), and the analysis now asks about that command. The
+unwarned among the commands it executed, so the losses described here lie outside what
+it exercised. Its one restore failure, the failed rsync pair of Section 4.1, left extra files
 
-round 7 figures stand as measured. Whether a later fix changes a decision on the corpus
-is measured when the fix is made: the candidate fixes for Issues 314 and 318 changed
+behind rather than losing any (Issue 208), and the analysis now asks about that
+command. The round 7 figures stand as measured. Whether a later fix changes a
 
-none of the 5,439, the fix proposed for Issue 330 moves ten of them from recoverable to
-asking, and fixes for the defects that ask too often may lower the rate at which the
+decision on the corpus is measured when the fix is made: the candidate fixes for Issues
+314 and 318 changed none of the 5,439, the fix proposed for Issue 330 moves ten of
 
-analysis asks. Each open defect is recorded with its issue in docs/analyzer-
+them from recoverable to asking, and fixes for the defects that ask too often may lower
+the rate at which the analysis asks. Each open defect is recorded with its issue in
 
-defects.md in the project’s repository; the list holds what has been found and is not
+docs/analyzer-defects.md in the project’s repository; the list holds what has
 
-exhaustive.
+been found and is not exhaustive.
 
          Appendix D lists the further open limits of the copy rules.
 
