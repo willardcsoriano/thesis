@@ -2,13 +2,13 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
 ──────── p. i ────────
 Recoverability Analysis of Language-Model-
-Generated Shell Commands, Deployed in the
-   SynapseOS Conversational Interface
+       Generated Shell Commands
 
 
 
 
                               by
+
 
                      Alexandra Sulit
                      Willard Soriano
