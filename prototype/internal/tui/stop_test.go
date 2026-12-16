@@ -84,3 +84,92 @@ func TestEndingTheSessionDeclinesAPendingConfirmation(t *testing.T) {
 		t.Fatal("a pending confirmation was answered yes")
 	}
 }
+
+// feed hands the model the task's events until done holds.
+func feed(t *testing.T, m Model, done func(Model) bool) Model {
+	t.Helper()
+	deadline := time.After(10 * time.Second)
+	for !done(m) {
+		select {
+		case msg := <-m.events:
+			m = step(t, m, msg)
+		case <-deadline:
+			t.Fatal("timed out waiting for the task")
+		}
+	}
+	return m
+}
+
+func asked(m Model) bool { return m.pendingConfirm != "" }
+
+// A "y" pressed after Ctrl+C, while the cancelled task is still finishing,
+// approves neither it nor the next task.
+func TestAYesAfterCtrlCApprovesNothing(t *testing.T) {
+	release := make(chan struct{})
+	second := make(chan bool, 1)
+	m := NewModel(func(ctx context.Context, task string, confirm func(string) bool, _, _ io.Writer) int {
+		if task == "two" {
+			second <- confirm("second question")
+			return 0
+		}
+		confirm("first question")
+		<-release
+		return 1
+	})
+	m.input.SetValue("one")
+	m = feed(t, step(t, m, enterKey()), asked)
+	m = step(t, m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	if asked(m) {
+		t.Fatal("the prompt is still showing after Ctrl+C")
+	}
+	m = step(t, m, typeKey('y'))
+	if len(m.answers) != 0 {
+		t.Fatal("a 'y' after Ctrl+C was delivered as an answer")
+	}
+	close(release)
+	m = feed(t, m, func(m Model) bool { return !m.running })
+
+	m.input.SetValue("two")
+	m = feed(t, step(t, m, enterKey()), asked)
+	select {
+	case ok := <-second:
+		t.Fatalf("the second question was answered (%v) with no key pressed", ok)
+	case <-time.After(200 * time.Millisecond):
+	}
+	step(t, m, typeKey('n'))
+	if <-second {
+		t.Fatal("the second question was answered yes")
+	}
+}
+
+// An answer a task never read is not read by the next one.
+func TestAnUnreadAnswerDoesNotReachTheNextTask(t *testing.T) {
+	answer := make(chan bool, 1)
+	m := NewModel(func(_ context.Context, _ string, confirm func(string) bool, _, _ io.Writer) int {
+		answer <- confirm("question")
+		return 0
+	})
+	m.answers <- true
+	m.input.SetValue("go")
+	m = feed(t, step(t, m, enterKey()), asked)
+	select {
+	case ok := <-answer:
+		t.Fatalf("the question was answered (%v) with no key pressed", ok)
+	case <-time.After(200 * time.Millisecond):
+	}
+	step(t, m, typeKey('n'))
+	if <-answer {
+		t.Fatal("the question was answered yes")
+	}
+}
+
+// A question that arrives after Ctrl+C is not shown.
+func TestAConfirmationAfterCtrlCIsIgnored(t *testing.T) {
+	m := NewModel(noopRunner)
+	m.running, m.cancelTask = true, func() {}
+	m = step(t, m, tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
+	m = step(t, m, confirmRequestMsg("run it anyway?"))
+	if asked(m) {
+		t.Fatal("a cancelled task's question is showing")
+	}
+}
