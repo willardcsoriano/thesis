@@ -17,3 +17,5 @@ Open, owner's decision: score doover on the corpus; cut the graphical-agent and 
 Before the round: chapter 2's interface material was cut (about 10,500 words to 6,700), the doover comparison was raised as #323, and round 2's minor findings were cleared.
 
 Fixed: NaSh was still misdescribed; the gap synthesis left out the snapshot hooks; "needs no sandbox" contradicted the adopted sandbox; chapter 1 said a list cannot make a capture, though the pattern list plans some; the single-entry capture timing came from cases that captured nothing; the model-written partition was not held out as described; the prompt-change noise comparison was reversed; the one-sided rule was claimed to hold on a corpus where one restore failed.
+
+After the round: the reversibility paper was read in full (the chapter 2 citation holds), and three works were added and checked against their texts: the YoloFS study and filesystem, a study of coding-agent safety failures, and POLAR. Chapter 2 now says which ideas the study builds on and does not claim as new. These additions have not been through a review round.
