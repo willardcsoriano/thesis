@@ -3,6 +3,7 @@ package precapture
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,13 +31,26 @@ type cleanPlan struct {
 	removes  []string
 	previews []preview
 	writes   []string // files a redirect writes, copied before the line runs
+
+	other      bool // some part can do more than remove: cd, rm and git clean cannot
+	moves      bool // some part is mv or git mv
+	unreadable bool // a redirect writes a file the text does not name
+	unsure     bool // a cd may not get where the plan followed it
+	astray     bool // something is removed or written after such a cd
+	cded       bool // the line holds a cd
+	loose      bool // a removal may run somewhere or name something the plan did not read
+
+	rms [][2]uint // where each rm call that was read stands in src
+
+	seen map[*syntax.Redirect]bool
 }
 
 func planClean(cmd, wd string) cleanPlan {
-	p := &cleanPlan{src: cmd, complete: true}
+	p := &cleanPlan{src: cmd, complete: true, seen: map[*syntax.Redirect]bool{}}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
-		p.complete = false
+		p.complete, p.other = false, true
+		p.unreadable = strings.Contains(cmd, ">")
 		return *p
 	}
 	// git names files by where the folder really is, so paths are joined to that.
@@ -45,10 +59,59 @@ func planClean(cmd, wd string) cleanPlan {
 		dir, p.complete = "", false
 	}
 	p.linked = err == nil && dir != filepath.Clean(wd)
-	for _, st := range f.Stmts {
+	for i, st := range f.Stmts {
 		p.stmt(st, &dir)
+		// A cd behind && or || need not have run by the next statement.
+		p.loose = p.loose || i < len(f.Stmts)-1 && conditionalCd(st)
 	}
+	// A redirect inside a loop, a condition or a substitution was not met above,
+	// and the folder it runs in is not known. A literal absolute name is still
+	// copied.
+	syntax.Walk(f, func(n syntax.Node) bool {
+		if r, ok := n.(*syntax.Redirect); ok && !p.seen[r] && writesFile(r) {
+			p.unreadable = true
+			p.redirects([]*syntax.Redirect{r}, "")
+		}
+		return true
+	})
 	return *p
+}
+
+// followsEveryRemoval reports that removes holds what the line's rm calls name,
+// each in the folder it runs in, so a name read against the starting folder
+// instead is another file: keeping that one would put a stale copy back over it.
+func (p *cleanPlan) followsEveryRemoval() bool {
+	if !p.cded || p.unsure || p.loose {
+		return false
+	}
+	rest := []byte(p.src)
+	for _, at := range p.rms {
+		for i := at[0]; i < at[1]; i++ {
+			rest[i] = ' '
+		}
+	}
+	return !rmWord.Match(rest)
+}
+
+var rmWord = regexp.MustCompile(`\brm\b`)
+
+// conditionalCd reports a cd that runs only if something before it in st did, or
+// failed.
+func conditionalCd(st *syntax.Stmt) bool {
+	found := false
+	syntax.Walk(st, func(n syntax.Node) bool {
+		if b, ok := n.(*syntax.BinaryCmd); ok && (b.Op == syntax.AndStmt || b.Op == syntax.OrStmt) {
+			syntax.Walk(b.Y, func(m syntax.Node) bool {
+				if c, ok := m.(*syntax.CallExpr); ok && len(c.Args) > 0 {
+					name, _, ok := plainWord(c.Args[0])
+					found = found || ok && name == "cd"
+				}
+				return true
+			})
+		}
+		return true
+	})
+	return found
 }
 
 // stmt adds st to the plan. dir is the folder it runs in, "" once that can no
@@ -57,6 +120,8 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 	if st.Negated || st.Background || st.Coprocess || len(st.Redirs) > 0 {
 		p.complete = false
 	}
+	// A cd in the background leaves the line where it was.
+	p.loose = p.loose || st.Background || st.Coprocess
 	p.redirects(st.Redirs, *dir)
 	switch c := st.Cmd.(type) {
 	case *syntax.CallExpr:
@@ -89,6 +154,9 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 		}
 	default:
 		p.complete = false
+		if _, ok := st.Cmd.(*syntax.FuncDecl); ok {
+			p.loose = true
+		}
 		if st.Cmd != nil {
 			syntax.Walk(st.Cmd, func(n syntax.Node) bool {
 				if call, ok := n.(*syntax.CallExpr); ok {
@@ -111,22 +179,43 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 	name, _, ok := plainWord(c.Args[0])
 	args := c.Args[1:]
 	switch {
+	case ok && filepath.Base(name) == "mv":
+		p.complete, p.other, p.moves = false, true, true
 	case ok && name == "cd":
+		p.cded = true
 		*dir = p.cd(args, *dir)
 	case ok && name == "rm":
+		p.rms = append(p.rms, [2]uint{c.Pos().Offset(), c.End().Offset()})
 		p.rm(args, *dir)
 	case ok && name == "git" && len(args) > 0:
 		if sub, _, ok := plainWord(args[0]); ok && sub == "clean" {
 			p.gitClean(args[1:], *dir)
 			return
 		}
-		p.complete = false
+		p.complete, p.other = false, true
+		p.moves = p.moves || behindOptions(args) == "mv"
 		// git -C dir clean, git -c k=v clean: a git clean all the same, run
 		// somewhere or some way the dry run here would not copy.
 		p.found = p.found || behindOptions(args) == "clean"
 	default:
-		p.complete = false
+		p.complete, p.other = false, true
+		// These can change the folder where cd above does not see it.
+		switch name {
+		case "command", "builtin", "eval", "source", ".", "pushd", "popd":
+			p.loose = true
+		}
+		p.loose = p.loose || !ok
 	}
+}
+
+// writesFile reports a redirect that writes into the file it names.
+func writesFile(r *syntax.Redirect) bool {
+	switch r.Op {
+	case syntax.RdrOut, syntax.AppOut, syntax.RdrClob, syntax.RdrAll, syntax.AppAll, syntax.RdrInOut:
+		v, _, ok := plainWord(r.Word)
+		return !ok || v != "/dev/null"
+	}
+	return false
 }
 
 // redirects notes the files written by name. A redirect writes into the file
@@ -134,13 +223,15 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 // content.
 func (p *cleanPlan) redirects(redirs []*syntax.Redirect, dir string) {
 	for _, r := range redirs {
-		switch r.Op {
-		case syntax.RdrOut, syntax.AppOut, syntax.RdrClob, syntax.RdrAll, syntax.AppAll, syntax.RdrInOut:
-		default:
+		p.seen[r] = true
+		if !writesFile(r) {
 			continue
 		}
+		p.other = true
+		p.astray = p.astray || p.unsure
 		v, glob, ok := plainWord(r.Word)
 		if !ok || glob || (dir == "" && !filepath.IsAbs(v)) {
+			p.unreadable = true
 			continue
 		}
 		if !filepath.IsAbs(v) {
@@ -167,47 +258,66 @@ func behindOptions(args []*syntax.Word) string {
 	return ""
 }
 
-// cd returns the folder after cd args, or "" when it cannot be told. A cd that
-// fails at run time leaves what follows ; in the folder above, which was never
-// previewed, so it must be sure to succeed: nothing removed before it (the
-// folder, or a part of its path, could be gone), a folder that may be entered,
-// and no symlink, where the shell's ".." and the kernel's differ. That holds for
-// the starting folder too: bash takes ".." from the name it was started under.
+// cd returns the folder after cd args, or "" when it cannot be followed, and
+// notes when it may not get there. A cd that fails at run time leaves what
+// follows ; in the folder above, which was never previewed, so it must be sure
+// to succeed: the folder not removed before it, one that may be entered, and no
+// symlink, where the shell's ".." and the kernel's differ. That holds for the
+// starting folder too: bash takes ".." from the name it was started under. An
+// unsure folder is still followed, so that what it holds is saved.
 func (p *cleanPlan) cd(args []*syntax.Word, dir string) string {
-	if len(args) == 1 && dir != "" && len(p.removes) == 0 && !p.found {
+	if len(args) == 1 && dir != "" {
 		to, glob, ok := plainWord(args[0])
 		if ok && !glob && to != "" && !strings.HasPrefix(to, "-") &&
-			!(p.linked && slices.Contains(strings.Split(to, "/"), "..")) &&
 			(os.Getenv("CDPATH") == "" || filepath.IsAbs(to) || strings.HasPrefix(to, ".")) {
+			dots := slices.Contains(strings.Split(to, "/"), "..")
 			asWritten := to
 			if !filepath.IsAbs(to) {
 				asWritten = dir + string(filepath.Separator) + to
 				to = filepath.Join(dir, to)
 			}
-			// Both spellings must reach the same folder, with no symlink on
-			// the way: "nx/.." cleans to a folder the shell refuses.
-			const mayEnter = 1 // X_OK
-			real, err := filepath.EvalSymlinks(asWritten)
-			fi, statErr := os.Stat(asWritten)
-			if err == nil && statErr == nil && fi.IsDir() && filepath.Clean(real) == to && syscall.Access(to, mayEnter) == nil {
+			if fi, err := os.Stat(to); err == nil && fi.IsDir() {
+				// Both spellings must reach the same folder, with no symlink
+				// on the way: "nx/.." cleans to a folder the shell refuses.
+				const mayEnter = 1 // X_OK
+				real, err := filepath.EvalSymlinks(asWritten)
+				sure := err == nil && filepath.Clean(real) == to && syscall.Access(to, mayEnter) == nil &&
+					!p.found && !p.gone(to) && !(dots && (p.linked || len(p.removes) > 0))
+				if !sure {
+					p.complete, p.unsure = false, true
+				}
+				if err == nil {
+					return real
+				}
 				return to
 			}
 		}
 	}
-	p.complete = false
+	p.complete, p.unsure = false, true
 	return ""
 }
 
+// gone reports that an earlier removal takes dir, or a folder above it, away.
+func (p *cleanPlan) gone(dir string) bool {
+	return slices.ContainsFunc(p.removes, func(r string) bool {
+		if parent, err := filepath.EvalSymlinks(filepath.Dir(r)); err == nil {
+			r = filepath.Join(parent, filepath.Base(r))
+		}
+		return dir == r || strings.HasPrefix(dir, r+string(filepath.Separator))
+	})
+}
+
 func (p *cleanPlan) rm(args []*syntax.Word, dir string) {
+	p.astray = p.astray || p.unsure
 	if dir == "" {
-		p.complete = false
+		p.complete, p.astray = false, true
 		return
 	}
 	operandsOnly := false
 	for _, w := range args {
 		v, glob, ok := plainWord(w)
 		if !ok {
-			p.complete = false
+			p.complete, p.loose = false, true
 			continue
 		}
 		if !operandsOnly && v == "--" {
