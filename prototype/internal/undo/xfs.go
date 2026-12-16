@@ -19,6 +19,9 @@ import (
 // renameFunc is os.Rename, indirected so tests can simulate EXDEV on restore.
 var renameFunc = os.Rename
 
+// chownFunc is os.Lchown, indirected so tests can refuse a change of owner.
+var chownFunc = os.Lchown
+
 // putBack moves src, in the trash, to dst. Across filesystems it builds a copy
 // beside dst and renames that into place, so dst is replaced, or refused,
 // exactly as by a rename, and never holds half a copy; src goes only after
@@ -151,10 +154,12 @@ func copyMeta(dst string, info os.FileInfo) error {
 		return fmt.Errorf("could not read the metadata for %s", dst)
 	}
 	mode := info.Mode() & (os.ModePerm | os.ModeSetuid | os.ModeSetgid | os.ModeSticky)
-	if err := os.Lchown(dst, int(st.Uid), int(st.Gid)); err != nil {
+	if err := chownFunc(dst, int(st.Uid), int(st.Gid)); err != nil {
 		// Only root can give a file away. A copy that stays ours must not keep
 		// the bits that would run it as us.
-		_ = os.Lchown(dst, -1, int(st.Gid))
+		if gerr := chownFunc(dst, -1, int(st.Gid)); gerr != nil {
+			mode &^= os.ModeSetgid // the group is ours, not the source's
+		}
 		if int(st.Uid) != os.Geteuid() {
 			mode &^= os.ModeSetuid | os.ModeSetgid
 		}

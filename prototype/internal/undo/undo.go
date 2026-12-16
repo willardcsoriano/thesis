@@ -52,6 +52,8 @@
 package undo
 
 import (
+	"golang.org/x/sys/unix"
+
 	"bufio"
 	"bytes"
 	"context"
@@ -138,11 +140,70 @@ type TrashedItem struct {
 	CopiedFrom *CopiedFrom `json:"copied_from,omitempty"`
 }
 
-// CopiedFrom is what a file was when the trash took a copy of it.
+// CopiedFrom is what a file was when the trash took a copy of it. A filesystem
+// gives a removed file's inode number to the next file made, so the number alone
+// names no file: the birth time tells them apart.
 type CopiedFrom struct {
-	ID      FileID `json:"id"`
-	Size    int64  `json:"size"`
-	ModTime int64  `json:"mod_time"` // Unix nanoseconds
+	ID   FileID `json:"id"`
+	Born int64  `json:"born,omitempty"` // Unix nanoseconds; 0 where the filesystem records none
+}
+
+// sameFile reports that the file at p is the one that was copied, not another
+// made since. Where no birth time is recorded the inode number has to do.
+func (c CopiedFrom) sameFile(p string) bool {
+	id, ok := IDOf(p)
+	return ok && id == c.ID && (c.Born == 0 || birthTime(p) == c.Born)
+}
+
+// birthTime is when the file at p was made, or 0 if the filesystem does not say.
+func birthTime(p string) int64 {
+	var st unix.Statx_t
+	if err := unix.Statx(unix.AT_FDCWD, p, unix.AT_SYMLINK_NOFOLLOW, unix.STATX_BTIME, &st); err != nil || st.Mask&unix.STATX_BTIME == 0 {
+		return 0
+	}
+	return st.Btime.Sec*1e9 + int64(st.Btime.Nsec)
+}
+
+// sameContent reports that a and b are alike in type, mode and content: two
+// regular files with equal bytes, or two symlinks with equal targets.
+func sameContent(a, b string) bool {
+	ai, aerr := os.Lstat(a)
+	bi, berr := os.Lstat(b)
+	if aerr != nil || berr != nil || ai.Mode() != bi.Mode() {
+		return false
+	}
+	switch {
+	case ai.Mode()&os.ModeSymlink != 0:
+		at, aerr := os.Readlink(a)
+		bt, berr := os.Readlink(b)
+		return aerr == nil && berr == nil && at == bt
+	case !ai.Mode().IsRegular() || ai.Size() != bi.Size():
+		return false
+	}
+	af, err := os.Open(a)
+	if err != nil {
+		return false
+	}
+	defer af.Close()
+	bf, err := os.Open(b)
+	if err != nil {
+		return false
+	}
+	defer bf.Close()
+	ab, bb := make([]byte, 64<<10), make([]byte, 64<<10)
+	for {
+		n, aerr := io.ReadFull(af, ab)
+		m, berr := io.ReadFull(bf, bb)
+		if !bytes.Equal(ab[:n], bb[:m]) {
+			return false
+		}
+		if aerr == io.EOF || aerr == io.ErrUnexpectedEOF {
+			return berr == aerr
+		}
+		if aerr != nil || berr != nil {
+			return false
+		}
+	}
 }
 
 // MetadataBackup records one file's permission mode and ownership,
@@ -689,7 +750,9 @@ func restoreTargets(e Entry) restoreSet {
 		})
 		r.paths = append(r.paths, t.OriginalPath)
 		if c := t.CopiedFrom; c != nil {
-			r.originals[t.OriginalPath] = c.ID
+			if c.sameFile(t.OriginalPath) {
+				r.originals[t.OriginalPath] = c.ID
+			}
 		} else if id, ok := IDOf(t.TrashPath); ok {
 			if fi, err := os.Lstat(t.TrashPath); err == nil && !fi.IsDir() {
 				r.originals[t.OriginalPath] = id // a file's capture is a hardlink to it
@@ -764,17 +827,14 @@ func moveBack(from, to string) error {
 func restoreTrashed(item TrashedItem, restored func(string)) error {
 	// Where the trash holds a hardlink, renaming it onto the file that was
 	// never removed does nothing. A copy would replace it, and anything written
-	// to it since, so that file is left.
+	// to it since, so that file is left. A file made at the path since is the
+	// line's own, and is replaced.
 	if c := item.CopiedFrom; c != nil {
-		if id, ok := IDOf(item.OriginalPath); ok && id == c.ID {
-			fi, err := os.Lstat(item.OriginalPath)
-			if err != nil {
-				return err
-			}
-			if fi.Size() != c.Size || fi.ModTime().UnixNano() != c.ModTime {
-				return fmt.Errorf("the file there is the one that was saved, changed since, and was left as it is; the saved copy is at %s", item.TrashPath)
-			}
-			return nil
+		if sameContent(item.TrashPath, item.OriginalPath) {
+			return nil // what was saved is what is there
+		}
+		if c.sameFile(item.OriginalPath) {
+			return fmt.Errorf("the file there is the one that was saved, changed since, and was left as it is; the saved copy is at %s", item.TrashPath)
 		}
 	}
 	err := putBack(item.TrashPath, item.OriginalPath, restored)
@@ -1072,7 +1132,7 @@ func preserve(paths []string, keep func(src, dst string) error) ([]TrashedItem, 
 		}
 		item := TrashedItem{OriginalPath: path, TrashPath: trashPath}
 		if id, ok := IDOf(path); ok && copied {
-			item.CopiedFrom = &CopiedFrom{ID: id, Size: info.Size(), ModTime: info.ModTime().UnixNano()}
+			item.CopiedFrom = &CopiedFrom{ID: id, Born: birthTime(path)}
 		}
 		items = append(items, item)
 	}
