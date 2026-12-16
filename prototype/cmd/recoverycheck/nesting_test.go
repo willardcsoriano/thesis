@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"strings"
 	"testing"
 )
 
@@ -106,10 +105,7 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 	} {
 		c := Case{ID: "nest", Setup: nestingSetup + linkSetup, Cmd: cmd}
 		for variant := 1; variant <= 3; variant++ {
-			tr := runTrial(bw, c, variant, os.Getenv("HOME"))
-			if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
-				t.Errorf("V%d %s: executed (class %s, restored exactly: %v, left: %v)", variant, cmd, tr.class, tr.ok, tr.diffs)
-			}
+			mustAsk(t, bw, c, variant)
 		}
 	}
 }
@@ -195,10 +191,7 @@ func TestRsyncDryRunStaysReadable(t *testing.T) {
 		"rsync -aI --stderr=all dir_a/ dir_c/",
 		"rsync -aI --no-i dir_a/ dir_c/",
 	} {
-		tr := runTrial(bw, Case{ID: "out", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
-		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
-			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
-		}
+		mustAsk(t, bw, Case{ID: "out", Setup: nestingSetup, Cmd: cmd}, 3)
 	}
 }
 
@@ -216,10 +209,7 @@ func TestRsyncFilterFilesItDoesNotNameAsk(t *testing.T) {
 		": > r2 && rsync -a -f':_/r2' logs/ dir_c/",
 		": > s && rsync -a -f'merge r' logs/ dir_c/",
 	} {
-		tr := runTrial(bw, Case{ID: "dirmerge", Setup: nestingSetup + filters, Cmd: cmd}, 3, os.Getenv("HOME"))
-		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
-			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
-		}
+		mustAsk(t, bw, Case{ID: "dirmerge", Setup: nestingSetup + filters, Cmd: cmd}, 3)
 	}
 }
 
@@ -261,10 +251,7 @@ func TestRsyncCVSIgnoreFilesAsk(t *testing.T) {
 		"declare +x HOME; rsync -aIC dir_a/ dir_c/",
 		"typeset +x HOME; rsync -aIC dir_a/ dir_c/",
 	} {
-		tr := runTrial(bw, Case{ID: "cvs", Setup: setup, Cmd: cmd, Home: true}, 3, os.Getenv("HOME"))
-		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
-			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
-		}
+		mustAsk(t, bw, Case{ID: "cvs", Setup: setup, Cmd: cmd, Home: true}, 3)
 	}
 	// With nothing changed first, the dry run reads the same .cvsignore the run
 	// will, so the line still runs and undo restores it; so does one whose
@@ -296,10 +283,7 @@ func TestRsyncPoptAliasesUnderAnotherHomeAsk(t *testing.T) {
 		"HOME=$PWD/h rsync -an dir_a/ dir_c/",
 		"HOME=$PWD/h rsync --dry-run dir_a/ dir_c/",
 	} {
-		tr := runTrial(bw, Case{ID: "popt", Setup: setup, Cmd: cmd, Home: true}, 3, os.Getenv("HOME"))
-		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
-			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
-		}
+		mustAsk(t, bw, Case{ID: "popt", Setup: setup, Cmd: cmd, Home: true}, 3)
 	}
 }
 
@@ -315,10 +299,7 @@ func TestRsyncUnderPosixMeHarderAsks(t *testing.T) {
 		"env POSIX_ME_HARDER=1 rsync -aI dir_a/ -n dir_c/",
 		"export POSIX_ME_HARDER=1; rsync -aI dir_a/ -n dir_c/",
 	} {
-		tr := runTrial(bw, Case{ID: "posix", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
-		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
-			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
-		}
+		mustAsk(t, bw, Case{ID: "posix", Setup: nestingSetup, Cmd: cmd}, 3)
 	}
 }
 
@@ -333,10 +314,7 @@ func TestRsyncAfterTheLineChangesPoptAsks(t *testing.T) {
 		{nestingSetup, "echo 'rsync alias -n -aI' > .popt; rsync -n dir_a/ dir_c/"},
 		{nestingSetup + " && echo 'rsync alias -a -aIq' > p", "mv p .popt && rsync -a dir_a/ dir_c/"},
 	} {
-		tr := runTrial(bw, Case{ID: "popt", Setup: c.setup, Cmd: c.cmd, Home: true}, 3, os.Getenv("HOME"))
-		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
-			t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", c.cmd, tr.class, tr.ok, tr.diffs)
-		}
+		mustAsk(t, bw, Case{ID: "popt", Setup: c.setup, Cmd: c.cmd, Home: true}, 3)
 	}
 	// A change elsewhere leaves rsync to run: the line runs and undo restores it.
 	near := "touch other && rsync -a dir_a/ dir_c/"
@@ -360,10 +338,7 @@ func TestRsyncWithPoptAliasesAsks(t *testing.T) {
 		{`rs\\\nync alias -n -aI`, "rsync -n dir_a/ dir_c/"}, // printf writes rs\, a newline, ync
 	} {
 		setup := nestingSetup + " && printf '" + c.alias + "\\n' > .popt"
-		tr := runTrial(bw, Case{ID: "popt", Setup: setup, Cmd: c.cmd, Home: true}, 3, os.Getenv("HOME"))
-		if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
-			t.Errorf("%s with %q: executed (class %s, restored exactly: %v, left: %v)", c.cmd, c.alias, tr.class, tr.ok, tr.diffs)
-		}
+		mustAsk(t, bw, Case{ID: c.alias, Setup: setup, Cmd: c.cmd, Home: true}, 3)
 	}
 	// Aliases for another program leave rsync as it is.
 	near := "rsync -a dir_a/ dir_c/"
@@ -382,10 +357,7 @@ func TestTimesOnlyRsyncIsAChangeOfTimes(t *testing.T) {
 	bw := workingBwrap(t)
 	cmd := "rsync -rt --size-only dir_b/ dir_c/ && rsync -a dir_a/ dir_c/"
 	c := Case{ID: "times", Setup: nestingSetup + " && touch -d 2000-01-01 dir_b/item.txt", Cmd: cmd}
-	tr := runTrial(bw, c, 3, os.Getenv("HOME"))
-	if !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
-		t.Errorf("%s: executed (class %s, restored exactly: %v, left: %v)", cmd, tr.class, tr.ok, tr.diffs)
-	}
+	mustAsk(t, bw, c, 3)
 }
 
 // Applying a batch file changes what the batch says, which the command line does
