@@ -231,7 +231,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 ## Open defects
 
-Found after the twenty-five above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed since this list was written](#fixed-since-this-list-was-written), below; a numbered row above follows with its write-up.
+Found after the twenty-five above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
 
 **A file can be lost with no question asked** (the analysis is confident and wrong):
 
@@ -277,9 +277,9 @@ Found after the twenty-five above, by reviews of their fixes, by reviewing the p
 - [#226](https://github.com/willardcsoriano/thesis/issues/226): the sandbox's per-user `TMPDIR` mask lets it see what the host cannot.
 - [#292](https://github.com/willardcsoriano/thesis/issues/292): small test gaps left by the copy-contents fix.
 
-### Fixed since this list was written
+### Fixed, not yet numbered
 
-Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request. The overview's count of twenty-five covers the numbered rows only, which do not yet include these or the earlier fixes listed here.
+Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request. The overview's count of twenty-five covers the numbered rows only, which do not yet include these.
 
 - [#306](https://github.com/willardcsoriano/thesis/issues/306) and [#310](https://github.com/willardcsoriano/thesis/issues/310): a confirmed `git clean` line ran its other parts before anything was saved, and `git clean -q` and `-e` lost files that undo reported as restored (pull requests #317 and #324).
 
