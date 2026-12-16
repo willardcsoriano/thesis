@@ -507,7 +507,11 @@ func inputView(in textinput.Model) string {
 		in.Reset()
 		in.SetValue(shown)
 		in.CursorStart()
-		in.SetCursor(utf8.RuneCountInString(termsafe.Display(string(value[:pos]))))
+		// Scrolling right stops just short of the cursor, leaving the
+		// character under it undrawn: go one past it, then back.
+		at := utf8.RuneCountInString(termsafe.Display(string(value[:pos])))
+		in.SetCursor(at + 1)
+		in.SetCursor(at)
 	}
 	return in.View()
 }

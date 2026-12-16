@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -134,6 +135,33 @@ func TestInputBoxScrollsForTheEscapedText(t *testing.T) {
 			}
 			if in.Value() != raw || in.Position() != pos {
 				t.Errorf("%q cursor %d: the box itself changed", raw, pos)
+			}
+		}
+	}
+}
+
+// The character under the cursor is drawn, wherever the cursor is: scrolled to
+// from the start, the box once stopped just short of it and drew a blank.
+func TestInputBoxDrawsTheCharacterUnderTheCursor(t *testing.T) {
+	reversed := regexp.MustCompile("\x1b\\[(?:[0-9;]*;)?7(?:;[0-9;]*)?m(.)")
+	for _, raw := range []string{
+		"rm a\u202ebyyyyyyyy",
+		"rm " + strings.Repeat("\u202e", 8) + "tail",
+	} {
+		shown := []rune(termsafe.Display(raw) + " ")
+		for _, width := range []int{1, 5, 16, 40} {
+			for pos := 0; pos <= len([]rune(raw)); pos++ {
+				in := textinput.New()
+				in.Prompt = ""
+				in.SetWidth(width)
+				in.Focus()
+				in.SetValue(raw)
+				in.SetCursor(pos)
+				row := inputView(in)
+				want := shown[len([]rune(termsafe.Display(string([]rune(raw)[:pos]))))]
+				if got := reversed.FindStringSubmatch(row); got == nil || got[1] != string(want) {
+					t.Errorf("%q width %d cursor %d: want %q under the cursor in %q", raw, width, pos, want, row)
+				}
 			}
 		}
 	}
