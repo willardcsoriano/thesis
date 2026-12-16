@@ -215,6 +215,12 @@ func TestTextModeShowsBidiControls(t *testing.T) {
 	if strings.Contains(a.stdout+a.stderr, rlo) || !strings.Contains(a.stdout+a.stderr, `gone\u202etxt`) {
 		t.Errorf("not run: stdout %q stderr %q", a.stdout, a.stderr)
 	}
+	told := newFakeModel(t, runStep("true"))
+	told.answer = "safe" + rlo + "answer"
+	s := execSynapse(t, synapseRun{args: []string{"run", "tell me"}, env: told.env()})
+	if strings.Contains(s.stdout+s.stderr, rlo) || !strings.Contains(s.stdout, `safe\u202eanswer`) {
+		t.Errorf("answer: stdout %q stderr %q", s.stdout, s.stderr)
+	}
 	m2 := newFakeModel(t, runStep(cmd))
 	j := execSynapse(t, synapseRun{args: []string{"run", "--json", "print it"}, env: m2.env()})
 	if !strings.Contains(j.stdout, rlo) {
