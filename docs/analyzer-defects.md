@@ -231,7 +231,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 ## Open defects
 
-Found after the twenty-five above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and not fixed when the paper was submitted (2026-12-16). Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among its commands, so the losses below lie outside what it exercised, except #208, whose round-7 case (N024) now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds a numbered row above.
+Found after the twenty-five above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds a numbered row above.
 
 **A file can be lost with no question asked** (the analysis is confident and wrong):
 
@@ -244,15 +244,17 @@ Found after the twenty-five above, by reviews of their fixes, by reviewing the p
 - [#257](https://github.com/willardcsoriano/thesis/issues/257): a symlink the line creates is not resolved, so undo can delete the file it reaches.
 - [#258](https://github.com/willardcsoriano/thesis/issues/258): `rmdir` reads emptiness from the disk, not from what the line changed.
 - [#267](https://github.com/willardcsoriano/thesis/issues/267): `rsync --read-batch` with one operand.
+- [#335](https://github.com/willardcsoriano/thesis/issues/335): `git checkout -f` and `git reset --hard` run from a symlink into a repository, or with a pathspec that names no file.
 - [#315](https://github.com/willardcsoriano/thesis/issues/315): with the analysis off, `git -C` and `git -c` hide `git clean` from the list of dangerous commands.
+- [#210](https://github.com/willardcsoriano/thesis/issues/210): with the analysis off, a `2>` redirect is read as a truncating write, which hides the unrecoverable warning.
 
 **Undo restores wrongly or leaves something behind:**
 
 - [#329](https://github.com/willardcsoriano/thesis/issues/329): `git reset --hard` in another directory is not undone.
-- [#309](https://github.com/willardcsoriano/thesis/issues/309): a file overwritten and then deleted comes back with the new content.
+- [#309](https://github.com/willardcsoriano/thesis/issues/309): where the analysis is off or not confident, a file overwritten and then deleted comes back with the new content.
 - [#308](https://github.com/willardcsoriano/thesis/issues/308): files trashed on another filesystem than the home folder cannot be restored.
 - [#312](https://github.com/willardcsoriano/thesis/issues/312) and [#319](https://github.com/willardcsoriano/thesis/issues/319): a dropped connection or a terminate signal leaves the command running with no undo entry, or with no one watching it.
-- [#208](https://github.com/willardcsoriano/thesis/issues/208), [#253](https://github.com/willardcsoriano/thesis/issues/253), [#254](https://github.com/willardcsoriano/thesis/issues/254) and [#268](https://github.com/willardcsoriano/thesis/issues/268): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15), a copy racing a pipeline stage, three copy shapes, and rsync's backups and `--mkpath` parents.
+- [#208](https://github.com/willardcsoriano/thesis/issues/208), [#253](https://github.com/willardcsoriano/thesis/issues/253), [#254](https://github.com/willardcsoriano/thesis/issues/254) and [#268](https://github.com/willardcsoriano/thesis/issues/268): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15), a copy racing a pipeline stage, two copy shapes (link-following copies and a copy in a loop), and rsync's backups and `--mkpath` parents.
 
 **The analysis asks when it need not, or stalls:**
 
@@ -260,6 +262,7 @@ Found after the twenty-five above, by reviews of their fixes, by reviewing the p
 - [#325](https://github.com/willardcsoriano/thesis/issues/325): the unit-state query is refused, so `systemctl` inverses never apply.
 - [#256](https://github.com/willardcsoriano/thesis/issues/256): `rsync --delete` is not modelled against the overlay, so the last copies of a changed tree ask.
 - [#272](https://github.com/willardcsoriano/thesis/issues/272): a FIFO or a huge file at `~/.popt` hangs or bloats rsync's analysis.
+- [#334](https://github.com/willardcsoriano/thesis/issues/334): the same for an rsync filter file or an `xargs -a` file.
 
 **The measurement:**
 
