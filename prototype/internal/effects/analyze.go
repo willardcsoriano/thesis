@@ -99,18 +99,31 @@ type overlay struct {
 	// git clean's dry run is made before the line, so these record what an earlier
 	// or concurrent part can have changed about what it will find (gitclean.go).
 	// stale: something other than a plain removal ran. rms: an rm ran. cleans: how
-	// many times a git clean that removes was listed.
-	stale, rms bool
-	cleans     int
+	// many times a git clean that removes was listed. changes counts every change
+	// that sets stale or rms, so a pipeline can tell what its own stages changed
+	// without hiding from them what ran before it.
+	stale, rms      bool
+	cleans, changes int
 }
 
 func newOverlay() *overlay {
 	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}}
 }
 
+// change records a change that git clean's dry run cannot see: a plain removal
+// when rm is set, anything else otherwise.
+func (o *overlay) change(rm bool) {
+	if rm {
+		o.rms = true
+	} else {
+		o.stale = true
+	}
+	o.changes++
+}
+
 func (o *overlay) clone() *overlay {
 	n := newOverlay()
-	n.stale, n.rms, n.cleans = o.stale, o.rms, o.cleans
+	n.stale, n.rms, n.cleans, n.changes = o.stale, o.rms, o.cleans, o.changes
 	for k, v := range o.created {
 		n.created[k] = v
 	}
@@ -492,8 +505,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			// of them may fail.
 			stages := flattenPipe(x)
 			starts := make([]int, len(stages)+1)
-			cleans, stale, rms := st.virt.cleans, st.virt.stale, st.virt.rms
-			st.virt.stale, st.virt.rms = false, false
+			cleans, changes := st.virt.cleans, st.virt.changes
 			for i, stage := range stages {
 				if i > 0 {
 					st.virt.doubt()
@@ -503,10 +515,9 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			}
 			starts[len(stages)] = len(st.an.Effects)
 			st.racingMoves(starts)
-			if st.virt.cleans > cleans && (st.virt.stale || st.virt.rms) {
+			if st.virt.cleans > cleans && st.virt.changes > changes {
 				st.issue(IssueUnresolved, st.text(s), "git clean runs at the same time as a command that changes files, so what it removes cannot be listed beforehand")
 			}
-			st.virt.stale, st.virt.rms = st.virt.stale || stale, st.virt.rms || rms
 			st.virt.doubt()
 		case syntax.OrStmt:
 			sc.fresh(func() {
@@ -1166,7 +1177,7 @@ func (st *state) add(c *call, e Effect) {
 	}
 	e.Source = c.src
 	if e.Kind != Remove || e.MovedTo != "" || e.Hint != "" {
-		st.virt.stale = true
+		st.virt.change(false)
 	}
 	if e.Kind == Remove && e.MovedTo == "" && e.Hint == "" && (e.Path == st.a.WD || strings.HasPrefix(st.a.WD, e.Path+"/")) {
 		// The directory the command runs in cannot be moved aside to a holding
@@ -1538,9 +1549,13 @@ func (st *state) dispatch(c *call) {
 	// with no effects of its own (git reset, git config) still counts.
 	switch name {
 	case "rm", "rmdir", "unlink":
-		defer func() { st.virt.rms = true }()
+		defer func() { st.virt.change(true) }()
 	default:
-		defer func() { st.virt.stale = st.virt.stale || !c.cleanOnly }()
+		defer func() {
+			if !c.cleanOnly {
+				st.virt.change(false)
+			}
+		}()
 	}
 	if c.sc.wd == unknownWD {
 		// Every rule checks whether its targets exist before recording an effect, and
