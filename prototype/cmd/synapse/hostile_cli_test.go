@@ -220,7 +220,7 @@ func TestTextModeShowsBidiControls(t *testing.T) {
 		t.Errorf("not run: stdout %q stderr %q", a.stdout, a.stderr)
 	}
 	told := newFakeModel(t, runStep("true"))
-	told.answer = "safe" + rlo + "answer"
+	told.answer.Store("safe" + rlo + "answer")
 	s := execSynapse(t, synapseRun{args: []string{"run", "tell me"}, env: told.env()})
 	if strings.Contains(s.stdout+s.stderr, rlo) || !strings.Contains(s.stdout, `safe\u202eanswer`) {
 		t.Errorf("answer: stdout %q stderr %q", s.stdout, s.stderr)
