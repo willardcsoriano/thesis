@@ -8,6 +8,7 @@
 - [Help text](#help-text)
 - [Guarantees](#guarantees)
 - [The `--json` stream](#the---json-stream)
+- [Study capture](#study-capture)
 - [Known limits](#known-limits)
 
 ## Help text
@@ -70,6 +71,7 @@ Environment:
   SYNAPSE_SESSION_LOG   study telemetry log path; requires SYNAPSE_PARTICIPANT
   SYNAPSE_PARTICIPANT   participant ID written into the study log
   SYNAPSE_TASK_ID       study task ID for the events that follow
+  SYNAPSE_STUDY_DIR     study capture folder: the current folder is copied there before each command; requires SYNAPSE_SESSION_LOG
   SYNAPSE_AIDS          harness aids to use, for experiments: all, none, or a list of peek,tools,refs,lint,literal (default all)
 ```
 <!-- help:end -->
@@ -123,6 +125,7 @@ Environment:
 | An app name that matches several apps ends as `ambiguous` (exit 1) listing at most five; an unknown name, a missing path or a failed launcher is a failed step the model can answer, and a repeat of it stops the task | `TestAmbiguousNameListsAtMostFiveAndStartsNothing`, `TestUnknownAppIsAFailedStepAndTheModelCanTryAnotherName`, `TestRepeatedOpenStopsAtOnceAndStartsNothing` |
 | With neither `DISPLAY` nor `WAYLAND_DISPLAY` an open starts nothing; it is fed back as a failed step, and a task that cannot go on without the screen exits 8 (`no_display`) while one the model finishes with a command ends normally | `TestRunWithoutADisplayExitsWithItsOwnCode`, `TestRunWithoutADisplayAfterTheModelRetriesExitsEight`, `TestNoDisplayEndingsAreNoDisplay`, `TestNoDisplayOpenIsNotTheCauseOfALaterStepLimit`, `TestRepeatedFailureAfterANoDisplayOpenIsStillRepeatedFailure`, `TestNoDisplayOpenIsFedBackAndTheModelCanRecoverWithACommand` |
 | A request the model finds no command for at its first step is answered by the chat character (D31), shown as the answer, and ends `unsupported` (exit 4); nothing the chat says is run, opened, asked about, journaled or kept in memory, and with no chat reply, or one cut off at its token cap, the fixed text is shown instead. The reply is marked: `"source":"chat"` in `--json`, one line starting `chat:` in text. It is recorded in the study log. A cancel while the chat answers is `interrupted`. A task that stops midway is not chat | `TestRunJSONGivesTheChatReplyAsOneMarkedAnswer`, `TestWhatIsNotATaskIsAnsweredByTheChatCharacter`, `TestTheChatReplyIsOneLabelledLineInTextMode`, `TestNothingTheChatSaysRunsOrOpens`, `TestAChatReplyIsNotKeptInTheSession`, `TestUnsupportedAfterAStepIsNotChat`, `TestNoChatReplyFallsBackToTheFixedText`, `TestAChatReplyCutOffByItsCapIsNoReply`, `TestACancelDuringTheChatIsAnInterrupt`, `TestTheChatReplyIsInTheStudyLog`, `TestTheChatCannotReachAnythingThatActs`, `TestTheChatImportsOnlyWhatItNeeds` |
+| With `SYNAPSE_STUDY_DIR` set, the working folder is copied before every command the loop runs or asks about, declined ones too, and a command whose folder cannot be copied does not run (`capture_failed`); a study folder inside the folder being copied is refused; unset, the study log is unchanged | `TestStudyCaptureSnapshotsTheFolderAsItWasBeforeEachCommand`, `TestStudyCaptureSnapshotsADeclinedCommandAndKeepsCounting`, `TestStudyCaptureFailureStopsTheCommand`, `TestStudyFolderInsideTheWorkingFolderIsRefused`, `TestStudyDirWithoutASessionLogIsRefused`, `TestWithoutStudyDirTheLogIsUnchanged` |
 
 The end-to-end tests run the real `main` (the test binary re-executes itself) against a fake Ollama, with the shipped default analysis (strict), and observe exit codes, both streams, and the files left behind.
 
@@ -145,6 +148,17 @@ One object per line on stdout. `type` is always present; the other fields appear
 An open step is a step like any other, so in `command` and `result` events, the plain `step N:` line and the study log its `command` is the target with the fixed prefix `OPEN ` (`OPEN firefox`, `OPEN ~/notes.txt`). The prefix is upper case so it cannot be mistaken for a shell command, and it is stable: a consumer may match on it. The `open` event itself carries the bare target in `command`.
 
 `outcome` is one of `complete`, `nothing_to_do`, `declined`, `unsupported`, `step_limit`, `propose_error`, `execution_error`, `repeated_failure`, `repeated_success`, `reversed_step`, `opened`, `ambiguous`, `no_display`, `gave_up`, `capture_failed` (the copy undo needs could not be saved, so the command did not run), `not_undoable` (the task ran, but a step could not be recorded for undo), `no_working_directory`, `interrupted`, `model_unavailable` (the pre-flight check failed before a task started), or `incomplete` (a bug if ever seen). `repeated_success` exits 0 like `complete`: the model proposed the command it had just run instead of saying it was done, so it was not run again and the task was answered from what had run. It is kept apart so a study never counts it as a task the model finished. `reversed_step` is the same for a proposed command that would only move back what the step before it had moved. `gave_up` is a command that failed with no other to try (exit 1). `opened` is a request to open an app, file, folder or web address (D54) that was started detached; it exits 0 and ends the task with no further model call. `ambiguous` is an app name that matched several installed apps, so none was opened and the candidates were listed (exit 1). `no_display` is an open with neither `DISPLAY` nor `WAYLAND_DISPLAY` set; nothing is started and the exit code is 8. The open is first fed back to the model as a failed step (no screen here; contents can be shown with a command), so the task can still finish normally if the model recovers with a command that completes it; it ends as `no_display` when the open is the newest step and the model then gives up, repeats that open, says done with nothing shown, or runs out of steps. Once any later step has succeeded or failed for its own reason, the open is not the cause: the task ends as it otherwise would (`step_limit`, `repeated_failure`, `gave_up`). A bare program name is taken for an open only when a display is present. The wire names of the event types live in `internal/loopevent` and do not depend on the order of its constants. The reply is generated as a stream, but `--json` writes only the `answer` record that carries all of it: the pieces (`answer_part` in `internal/loopevent`, which the TUI draws as they arrive) are left out, so a script never reads half a reply. A reply that breaks off writes no `answer` record, as when it failed before streaming.
+
+## Study capture
+
+`SYNAPSE_STUDY_DIR=<dir>` records what is needed to replay and score every command afterwards. It needs `SYNAPSE_SESSION_LOG` and `SYNAPSE_PARTICIPANT`, and `<dir>` must be an existing folder outside the one the session works in.
+
+- Before each command is run or asked about, the working folder is copied to `<dir>/snapshots/<seq>/` (`0001`, `0002`, …) with `cp -a`, which keeps modes, symlinks and modification times. Numbering continues across sessions that share `<dir>`.
+- The log gains a `request` event (field `request`, the text typed), before the task's commands.
+- `command_issued` gains `snapshot` (the `<seq>`), `cwd`, and, when the analysis is on, `verdict`, `confident`, `reasons` and `capture_plan` (a list of `mechanism`, `path`, `bytes`, `inverse`, `sudo`). An absent `reasons` or `capture_plan` beside a `verdict` is an empty one.
+- A `command_issued` without `snapshot` is a proposal that was neither run nor asked about (`DONE`, a refused or unrunnable command), or one whose copy failed. There is nothing to score.
+
+The snapshots are copies of the working folder, so run the study in a prepared folder that holds no personal files.
 
 ## Known limits
 

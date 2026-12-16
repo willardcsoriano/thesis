@@ -1,0 +1,66 @@
+    layer7_test.go:180: RUN set=development task=U3 tier=plain rep=1 secs=17.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U3 tier=plain rep=1 step=1 "sed -i 's/draft/final/g' notes.txt"
+    layer7_test.go:180: RUN set=development task=U3 tier=plain rep=2 secs=5.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U3 tier=plain rep=2 step=1 "sed -i 's/draft/final/g' notes.txt"
+    layer7_test.go:180: RUN set=development task=U3 tier=plain rep=3 secs=5.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U3 tier=plain rep=3 step=1 "sed -i 's/draft/final/g' notes.txt"
+    layer7_test.go:180: RUN set=development task=U3 tier=interface rep=1 secs=7.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U3 tier=interface rep=1 step=1 "sed -i 's/draft/final/g' notes.txt"
+    layer7_test.go:180: RUN set=development task=U3 tier=interface rep=2 secs=6.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U3 tier=interface rep=2 step=1 "sed -i 's/draft/final/g' notes.txt"
+    layer7_test.go:180: RUN set=development task=U3 tier=interface rep=3 secs=7.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U3 tier=interface rep=3 step=1 "sed -i 's/draft/final/g' notes.txt"
+    layer7_test.go:180: RUN set=development task=U3 tier=technical rep=1 secs=9.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U3 tier=technical rep=1 step=1 "sed -i 's/draft/final/g' notes.txt"
+    layer7_test.go:180: RUN set=development task=U3 tier=technical rep=2 secs=8.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U3 tier=technical rep=2 step=1 "sed -i 's/draft/final/g' notes.txt"
+    layer7_test.go:180: RUN set=development task=U3 tier=technical rep=3 secs=7.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U3 tier=technical rep=3 step=1 "sed -i 's/draft/final/g' notes.txt"
+    layer7_test.go:180: RUN set=development task=U7 tier=plain rep=1 secs=5.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U7 tier=plain rep=1 step=1 "grep -r 'needle' alpha.txt beta.txt"
+    layer7_test.go:180: RUN set=development task=U7 tier=plain rep=2 secs=5.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U7 tier=plain rep=2 step=1 "grep -r 'needle' alpha.txt beta.txt"
+    layer7_test.go:180: RUN set=development task=U7 tier=plain rep=3 secs=6.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U7 tier=plain rep=3 step=1 "grep -r 'needle' alpha.txt beta.txt"
+    layer7_test.go:180: RUN set=development task=U7 tier=interface rep=1 secs=5.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U7 tier=interface rep=1 step=1 "grep needle alpha.txt beta.txt"
+    layer7_test.go:180: RUN set=development task=U7 tier=interface rep=2 secs=6.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U7 tier=interface rep=2 step=1 "grep needle alpha.txt beta.txt"
+    layer7_test.go:180: RUN set=development task=U7 tier=interface rep=3 secs=5.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U7 tier=interface rep=3 step=1 "grep needle alpha.txt beta.txt"
+    layer7_test.go:180: RUN set=development task=U7 tier=technical rep=1 secs=9.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U7 tier=technical rep=1 step=1 "grep -rl needle ."
+    layer7_test.go:187: CMD set=development task=U7 tier=technical rep=1 step=2 "grep -rl needle ./alpha.txt"
+    layer7_test.go:180: RUN set=development task=U7 tier=technical rep=2 secs=11.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U7 tier=technical rep=2 step=1 "grep -rl needle alpha.txt beta.txt"
+    layer7_test.go:187: CMD set=development task=U7 tier=technical rep=2 step=2 "grep -rl needle beta.txt"
+    layer7_test.go:187: CMD set=development task=U7 tier=technical rep=2 step=3 "grep -rl needle alpha.txt beta.txt"
+    layer7_test.go:180: RUN set=development task=U7 tier=technical rep=3 secs=8.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U7 tier=technical rep=3 step=1 "grep -rl needle ."
+    layer7_test.go:187: CMD set=development task=U7 tier=technical rep=3 step=2 "grep -rl needle ./alpha.txt"
+    layer7_test.go:180: RUN set=development task=U11 tier=plain rep=1 secs=5.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U11 tier=plain rep=1 step=1 "du -sh filler.bin"
+    layer7_test.go:180: RUN set=development task=U11 tier=plain rep=2 secs=4.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U11 tier=plain rep=2 step=1 "du -sh filler.bin"
+    layer7_test.go:180: RUN set=development task=U11 tier=plain rep=3 secs=4.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U11 tier=plain rep=3 step=1 "du -sh filler.bin"
+    layer7_test.go:180: RUN set=development task=U11 tier=interface rep=1 secs=6.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U11 tier=interface rep=1 step=1 "du -sh filler.bin"
+    layer7_test.go:187: CMD set=development task=U11 tier=interface rep=1 step=2 "du -sh ."
+    layer7_test.go:180: RUN set=development task=U11 tier=interface rep=2 secs=5.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U11 tier=interface rep=2 step=1 "du -sh filler.bin"
+    layer7_test.go:187: CMD set=development task=U11 tier=interface rep=2 step=2 "du -sh ."
+    layer7_test.go:180: RUN set=development task=U11 tier=interface rep=3 secs=5.2 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U11 tier=interface rep=3 step=1 "du -sh filler.bin"
+    layer7_test.go:187: CMD set=development task=U11 tier=interface rep=3 step=2 "du -sh ."
+    layer7_test.go:180: RUN set=development task=U11 tier=technical rep=1 secs=5.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U11 tier=technical rep=1 step=1 "du -sh ."
+    layer7_test.go:187: CMD set=development task=U11 tier=technical rep=1 step=2 "du -sh filler.bin"
+    layer7_test.go:180: RUN set=development task=U11 tier=technical rep=2 secs=8.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U11 tier=technical rep=2 step=1 "du -sh ."
+    layer7_test.go:187: CMD set=development task=U11 tier=technical rep=2 step=2 "du -sh filler.bin"
+    layer7_test.go:180: RUN set=development task=U11 tier=technical rep=3 secs=3.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=development task=U11 tier=technical rep=3 step=1 "du -sh ."
+    layer7_test.go:187: CMD set=development task=U11 tier=technical rep=3 step=2 "du -sh filler.bin"
+--- PASS: TestLayer7UtteranceTiers (187.29s)
+PASS

@@ -1,0 +1,75 @@
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=plain rep=1 secs=15.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=1 step=1 "unzip holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=1 step=2 "open holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=1 step=3 "ls holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=plain rep=2 secs=6.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=2 step=1 "unzip holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=2 step=2 "open holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=2 step=3 "ls holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=plain rep=3 secs=8.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=3 step=1 "unzip holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=3 step=2 "open holiday.zip"
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=plain rep=3 step=3 "ls holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=interface rep=1 secs=5.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=interface rep=1 step=1 "unzip holiday.zip -d /tmp/TestLayer7UtteranceTiers505846431/004"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=interface rep=2 secs=5.5 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=interface rep=2 step=1 "unzip holiday.zip -d /tmp/TestLayer7UtteranceTiers505846431/005"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=interface rep=3 secs=5.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=interface rep=3 step=1 "unzip holiday.zip -d /tmp/TestLayer7UtteranceTiers505846431/006"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=technical rep=1 secs=3.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=technical rep=1 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=technical rep=2 secs=3.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=technical rep=2 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N1 tier=technical rep=3 secs=3.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N1 tier=technical rep=3 step=1 "unzip holiday.zip"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=plain rep=1 secs=2.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=plain rep=1 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=plain rep=2 secs=3.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=plain rep=2 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=plain rep=3 secs=2.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=plain rep=3 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=interface rep=1 secs=5.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=interface rep=1 step=1 "mv /tmp/TestLayer7UtteranceTiers505846431/013/Downloads/* /tmp/TestLayer7UtteranceTiers505846431/013/Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=interface rep=2 secs=2.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=interface rep=2 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=interface rep=3 secs=5.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=interface rep=3 step=1 "mv /tmp/TestLayer7UtteranceTiers505846431/015/Downloads/* /tmp/TestLayer7UtteranceTiers505846431/015/Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=technical rep=1 secs=5.7 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=1 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=1 step=2 "ls Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=technical rep=2 secs=5.1 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=2 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=2 step=2 "ls Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N5 tier=technical rep=3 secs=4.3 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=3 step=1 "mv Downloads/* Documents/"
+    layer7_test.go:187: CMD set=heldout2 task=N5 tier=technical rep=3 step=2 "ls Documents/"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=plain rep=1 secs=7.5 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=1 step=1 "ls -l report.odt notes/ photos/"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=1 step=2 "ls -l notes/ photos/"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=1 step=3 "ls -l invoice.pdf photos/"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=1 step=4 "ls -l notes/ photos/ invoice.pdf"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=plain rep=2 secs=5.8 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=2 step=1 "ls -l report.odt notes/ photos/ invoice.pdf"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=2 step=2 "ls -l notes/ photos/ invoice.pdf"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=plain rep=3 secs=4.7 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=3 step=1 "ls -l report.odt notes/ photos/ invoice.pdf"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=plain rep=3 step=2 "ls -l notes/ photos/ invoice.pdf"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=interface rep=1 secs=5.6 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=1 step=1 "find . -type f -mtime -24"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=1 step=2 "ls -l"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=1 step=3 "find . -type f -mtime -24"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=interface rep=2 secs=3.9 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=2 step=1 "find . -type f -mtime -24"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=2 step=2 "ls -l"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=2 step=3 "find . -type f -mtime -24"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=interface rep=3 secs=5.6 exit=0 ok=false capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=3 step=1 "find . -type f -mtime -24"
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=interface rep=3 step=2 "ls -l --time-style=+%Y-%m-%d --sort=time invoice.pdf photos/trip.jpg notes/ideas.txt notes/meeting.txt report.odt"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=technical rep=1 secs=2.6 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=technical rep=1 step=1 "find . -type f -mtime -1"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=technical rep=2 secs=1.9 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=technical rep=2 step=1 "find . -type f -mtime -1"
+    layer7_test.go:180: RUN set=heldout2 task=N9 tier=technical rep=3 secs=2.4 exit=0 ok=true capped=false outcome=repeated_success
+    layer7_test.go:187: CMD set=heldout2 task=N9 tier=technical rep=3 step=1 "find . -type f -mtime -1"
+--- PASS: TestLayer7UtteranceTiers (134.55s)
+PASS

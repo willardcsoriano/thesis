@@ -29,7 +29,7 @@ import (
 	"time"
 )
 
-// EventType enumerates the six event kinds the study's analysis plan expects.
+// EventType enumerates the event kinds the study's analysis plan expects.
 // The string values are the wire format and are consumed by the offline
 // parser — renaming one is a breaking change to the dataset, not a
 // refactor.
@@ -37,6 +37,7 @@ type EventType string
 
 const (
 	TaskStart             EventType = "task_start"
+	Request               EventType = "request"
 	CommandIssued         EventType = "command_issued"
 	CommandResult         EventType = "command_result"
 	ConfirmationTriggered EventType = "confirmation_triggered"
@@ -77,6 +78,36 @@ type Event struct {
 	Outcome     string `json:"outcome,omitempty"`
 	Detail      string `json:"detail,omitempty"`
 	Step        int    `json:"step,omitempty"`
+
+	// Request is what the person typed (request events, study capture only).
+	Request string `json:"request,omitempty"`
+	// StudyCapture is set on command_issued under study capture only.
+	StudyCapture
+}
+
+// StudyCapture is what study capture adds to a command_issued event, so that
+// the command can be replayed and scored afterwards. The verdict itself goes
+// in Event.Verdict.
+type StudyCapture struct {
+	// Snapshot names the copy of the working folder, snapshots/<Snapshot>,
+	// taken before the command. Empty for a proposal the loop did not reach
+	// the point of running (DONE, an open, a refused command).
+	Snapshot string `json:"snapshot,omitempty"`
+	Cwd      string `json:"cwd,omitempty"`
+	// Reasons, Confident and CapturePlan are the analysis's, absent when the
+	// analysis is off. An absent CapturePlan beside a verdict is an empty one.
+	Reasons     []string         `json:"reasons,omitempty"`
+	Confident   *bool            `json:"confident,omitempty"`
+	CapturePlan []PlannedCapture `json:"capture_plan,omitempty"`
+}
+
+// PlannedCapture is one capture the analysis planned for a command.
+type PlannedCapture struct {
+	Mechanism string     `json:"mechanism"`
+	Path      string     `json:"path"`
+	Bytes     int64      `json:"bytes,omitempty"`
+	Inverse   [][]string `json:"inverse,omitempty"`
+	Sudo      bool       `json:"sudo,omitempty"`
 }
 
 // Logger appends events for one participant session.
@@ -98,6 +129,8 @@ type Logger struct {
 	// every later event in silence (volkswagen audit, finding 10).
 	OnError  func(error)
 	reported bool
+	// held is a command_issued event waiting for its study fields.
+	held *Event
 }
 
 // New returns a Logger appending to w for the given participant code. If w
@@ -131,7 +164,25 @@ func (l *Logger) emit(ev Event) error {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	// A held event happened before this one, so it is written first.
+	if err := l.writeHeld(); err != nil {
+		return err
+	}
 	ev.TimestampMs = l.now().UnixMilli()
+	return l.write(ev)
+}
+
+func (l *Logger) writeHeld() error {
+	if l.held == nil {
+		return nil
+	}
+	ev := *l.held
+	l.held = nil
+	return l.write(ev)
+}
+
+// write appends ev as one line. l.mu is held.
+func (l *Logger) write(ev Event) error {
 	ev.ParticipantID = l.participantID
 	ev.Condition = ConditionA
 	line, err := json.Marshal(ev)
@@ -169,6 +220,40 @@ func (l *Logger) TaskStart(taskID, prompt string) error {
 
 func (l *Logger) CommandIssued(taskID string, step int, command string) error {
 	return l.emit(Event{Type: CommandIssued, TaskID: taskID, Step: step, Command: command})
+}
+
+// HoldCommandIssued is CommandIssued for study capture, whose snapshot and
+// verdict are known only later. The event keeps this moment's timestamp and is
+// written by ReleaseCommandIssued, or ahead of whatever is logged next, so a
+// path that runs nothing still records the proposal.
+func (l *Logger) HoldCommandIssued(taskID string, step int, command string) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	_ = l.writeHeld() // reported through OnError
+	l.held = &Event{Type: CommandIssued, TaskID: taskID, Step: step, Command: command, TimestampMs: l.now().UnixMilli()}
+}
+
+// ReleaseCommandIssued writes the held command_issued with what study capture
+// learned about it. With nothing held it does nothing.
+func (l *Logger) ReleaseCommandIssued(verdict string, c StudyCapture) error {
+	if l == nil {
+		return nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.held == nil {
+		return nil
+	}
+	l.held.Verdict, l.held.StudyCapture = verdict, c
+	return l.writeHeld()
+}
+
+// Request records what the person typed (study capture).
+func (l *Logger) Request(taskID, text string) error {
+	return l.emit(Event{Type: Request, TaskID: taskID, Request: text})
 }
 
 // CommandOutcome carries everything known about how one command ended. It is
