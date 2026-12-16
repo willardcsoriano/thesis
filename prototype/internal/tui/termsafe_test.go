@@ -4,9 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
 	"synapseos/internal/loopevent"
+	"synapseos/internal/termsafe"
 )
 
 // The TUI shows a command's control sequences instead of obeying them, in its
@@ -101,5 +103,38 @@ func TestTUIInputBoxShowsPastedBidiControls(t *testing.T) {
 	}
 	if got := m.input.Value(); got != "rm a\u202eb" {
 		t.Errorf("the task was changed: %q", got)
+	}
+}
+
+// Escaping a control makes the task longer than the input box scrolled for, so
+// the box must scroll again: with the cursor anywhere, it shows a full box of
+// the escaped text, never a task that seems to end early.
+func TestInputBoxScrollsForTheEscapedText(t *testing.T) {
+	const width = 16
+	for _, raw := range []string{
+		"rm a\u202ebyyyyyyyy",
+		"rm " + strings.Repeat("\u202e", 8) + "tail",
+	} {
+		shown := []rune(termsafe.Display(raw))
+		for pos := 0; pos <= len([]rune(raw)); pos++ {
+			in := textinput.New()
+			in.Prompt = ""
+			in.SetWidth(width)
+			in.SetValue(raw)
+			in.SetCursor(pos)
+			row := ansiSeq.ReplaceAllString(inputView(in), "")
+			text := strings.TrimRight(row, " ")
+			if n := len([]rune(text)); n < width || n > width+1 || !strings.Contains(string(shown), text) {
+				t.Errorf("%q cursor %d: the row is %q", raw, pos, row)
+			}
+			// A cursor inside the first box's worth leaves the start in view.
+			at := len([]rune(termsafe.Display(string([]rune(raw)[:pos]))))
+			if at < width && !strings.HasPrefix(string(shown), text) {
+				t.Errorf("%q cursor %d: the start scrolled away: %q", raw, pos, row)
+			}
+			if in.Value() != raw || in.Position() != pos {
+				t.Errorf("%q cursor %d: the box itself changed", raw, pos)
+			}
+		}
 	}
 }
