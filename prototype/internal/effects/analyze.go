@@ -391,10 +391,12 @@ type state struct {
 	depth          int
 	substs         map[*syntax.CmdSubst]*Analysis
 	virt           *overlay
+	// fed is set while interpreting a command whose standard input the line supplies.
+	fed bool
 }
 
 func (st *state) child(depth int) *state {
-	return &state{a: st.a, ctx: st.ctx, src: st.src, an: &Analysis{}, depth: depth, substs: st.substs, virt: st.virt}
+	return &state{a: st.a, ctx: st.ctx, src: st.src, an: &Analysis{}, depth: depth, substs: st.substs, virt: st.virt, fed: st.fed}
 }
 
 func (st *state) text(n syntax.Node) string {
@@ -462,6 +464,9 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		st.issue(IssueUnresolved, st.text(s), sc.changed)
 		return
 	}
+	fed := st.fed
+	st.fed = fed || readsStdinElsewhere(s) || pc != nil && pc.idx > 0
+	defer func() { st.fed = fed }()
 	st.preAssign(s, sc)
 	for _, r := range s.Redirs {
 		st.redirect(r, sc)
@@ -1498,6 +1503,10 @@ func (st *state) dispatch(c *call) {
 		// It runs in the current shell, so its assignments and cd outlive it.
 		an := st.a.analyzeText(st.ctx, strings.Join(c.args, " "), c.sc, st.depth+1, st.virt)
 		st.an.merge(an)
+		return
+	}
+	if st.fed && readsKeystrokes(name, c.args) {
+		st.opaque(c, name+" takes the input fed to it as editing commands")
 		return
 	}
 	if readOnlyForm(name, c.args, c.aerr == nil) {
