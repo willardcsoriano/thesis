@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -142,5 +143,35 @@ func TestUndoDropsAStepThatChangedNothing(t *testing.T) {
 	}
 	if _, ok, _ := undo.PeekLastJournal(journal); ok {
 		t.Error("the entry is still in the journal")
+	}
+}
+
+// While the writer is alive its command may still be running: undoing then
+// would leave the history with an entry that cannot apply.
+func TestUndoIsRefusedWhileTheStepRuns(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	journal := filepath.Join(t.TempDir(), "undo.log")
+	writer := exec.Command("sleep", "30")
+	if err := writer.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer writer.Process.Kill()
+	writeFile(t, filepath.Join(dir, "x"), "made")
+	entry := undo.Entry{Command: "touch x; sleep 30", Dir: dir, Created: []string{"x"}, Pending: true, Writer: undo.WriterID(writer.Process.Pid)}
+	if err := undo.AppendJournal(journal, entry); err != nil {
+		t.Fatal(err)
+	}
+
+	var out, errOut bytes.Buffer
+	code := runUndo(func(string) bool { t.Fatal("asked while the step runs"); return false }, true, &out, &errOut, journal, nil, "t")
+	if code == 0 || !strings.Contains(errOut.String(), "still running") || !fileExists(filepath.Join(dir, "x")) {
+		t.Fatalf("code %d\n%s%s", code, out.String(), errOut.String())
+	}
+
+	writer.Process.Kill()
+	writer.Wait()
+	if code = runUndo(func(string) bool { return true }, true, &out, &errOut, journal, nil, "t"); code != 0 || fileExists(filepath.Join(dir, "x")) {
+		t.Fatalf("after the writer ended: code %d\n%s%s", code, out.String(), errOut.String())
 	}
 }

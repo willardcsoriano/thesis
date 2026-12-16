@@ -57,9 +57,17 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	// shown and applied is what the disk says happened. The journal is matched
 	// on the entry as recorded.
 	recorded := entry
+	if recorded.Running() {
+		fmt.Fprintf(errOut, "error: the last step (%s) is still running, so nothing was undone. Run synapse undo again when it has finished.\n", displaySafe(recorded.Command))
+		return 1
+	}
 	entry = entry.Settled()
 
 	d := displaySafe
+	// The reset a cut-off step was going to make is not undone (Settled).
+	if recorded.Pending && recorded.GitReset != "" {
+		fmt.Fprintf(out, "Git history is left as it is: the last step did not finish, so its git command may never have run. Before it, HEAD was %s.\n", d(recorded.GitReset))
+	}
 	// A step that only recorded changes it could not save has nothing to put
 	// back; "Undo complete" for it was false (finding r2-atk5-08). It is
 	// dropped from the history so the step before it can be undone.
@@ -67,6 +75,9 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		why := "the changes it made could not be saved before it ran"
 		if recorded.Pending {
 			why = "it was stopped before it changed anything"
+			if recorded.GitReset != "" {
+				why = "it was stopped, and nothing else it saved needs putting back"
+			}
 		}
 		fmt.Fprintf(out, "Nothing from the last step (%s) can be put back: %s.\n", d(entry.Command), why)
 		if err := undo.PopLastJournalIf(journalPath, recorded); err == nil {
