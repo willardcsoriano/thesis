@@ -1115,10 +1115,13 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		var pending *undo.Entry
 		if ahead.Restorable() {
 			ahead.Session, ahead.Pending = undo.CurrentSession(), true
+			ahead.Writer = undo.WriterID(os.Getpid())
 			// A failed write is not fatal here: recording is tried again after
 			// the command, and that failure is reported.
 			if undo.AppendJournal(journalPath, ahead) == nil {
 				pending = &ahead
+			} else {
+				ahead.Pending, ahead.Writer = false, ""
 			}
 		}
 
@@ -1130,9 +1133,20 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		if result.Err != nil {
 			// A command that never started changed nothing, so its entry goes.
 			// One whose output pipes outlived it did run, and keeps it.
-			if pending != nil && !errors.Is(result.Err, exec.ErrWaitDelay) {
-				if err := undo.ReplaceJournal(journalPath, *pending, nil); err != nil {
-					fmt.Fprintf(errOut, "warning: could not remove the undo entry of a command that did not run: %v\n", err)
+			if pending != nil {
+				var final *undo.Entry
+				if errors.Is(result.Err, exec.ErrWaitDelay) {
+					done := *pending
+					if gateEntry != nil {
+						done = done.KeepObserved()
+					}
+					done.Pending, done.Writer = false, ""
+					if done.Restorable() {
+						final = &done
+					}
+				}
+				if err := undo.ReplaceJournal(journalPath, *pending, final); err != nil {
+					fmt.Fprintf(errOut, "warning: could not update the undo entry: %v\n", err)
 				}
 			}
 			cfg.problem(errOut, "I couldn't run that command.", result.Err.Error(), fmt.Sprintf("error: command did not run: %v\n", result.Err))
@@ -1203,7 +1217,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			final := observed
 			if final != nil {
 				done := *final
-				done.Session, done.Pending = pending.Session, false
+				done.Session, done.Pending, done.Writer = pending.Session, false, ""
 				final = &done
 			}
 			if err := undo.ReplaceJournal(journalPath, *pending, final); err != nil {
