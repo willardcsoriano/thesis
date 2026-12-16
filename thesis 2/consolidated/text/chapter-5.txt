@@ -227,16 +227,16 @@ place. Section 1.7 gives the scope within which they hold.
 
 the fixes, of this paper, and of the analyzer’s code have since found further defects, of
 
-which 25 were open on 16 December 2026, besides the twenty-five fixed ones of
+which 28 were open on 16 December 2026, besides the twenty-five fixed ones of
 Appendix D. Grouped by what they would cost a user, they are as follows.
 
-         A file can be lost with no question asked (10). Among them, git clean is
+         A file can be lost with no question asked (12). Among them, git clean is
          previewed before the rest of its line runs (Issue 314), git reset --hard after git
 
          add is not guarded (318), and some programs treated as read-only can write
-         through an option (330). One of the ten was found by reading the code, and no
+         through an option (330). One of the twelve was found by reading the code, and
 
-         loss has been shown for it (316).
+         no loss has been shown for it (316).
 
 ──────── p. 97 ────────
                                                                                             97
@@ -248,7 +248,7 @@ Appendix D. Grouped by what they would cost a user, they are as follows.
          dropped connection or a termination signal leaves a command running with no
 
          undo entry or with no one watching it (312, 319).
-         The analysis asks when it need not, or stalls (4). Among them, on a running
+         The analysis asks when it need not, or stalls (5). Among them, on a running
 
          system the query of a service’s state is refused, so a service change is asked
          about and no inverse is recorded (325).
@@ -256,19 +256,19 @@ Appendix D. Grouped by what they would cost a user, they are as follows.
          The measurement itself (2).
          Two further losses through git clean, not counted above, have been fixed (306
 
-and 310).     Round 7’s sandboxed check found no file lost unwarned among its
-commands, so these losses lie outside what it exercised; the exception is one case of
+and 310).     Round 7’s sandboxed check found no file lost unwarned among the
+commands it executed, so these losses lie outside what it exercised. Its one restore
 
-Issue 208, the failed rsync pair of Section 4.1, which the analysis now asks about. The
-round 7 figures stand as measured. Whether a later fix changes a decision on the corpus
+failure, the failed rsync pair of Section 4.1, left extra files behind rather than losing any
+(Issue 208), and the analysis now asks about that command. The round 7 figures stand
 
-is measured when the fix is made: the candidate fixes for Issues 314 and 318 changed
-none of the 5,439, while fixes for the defects that ask too often may lower the rate at
+as measured. Whether a later fix changes a decision on the corpus is measured when the
+fix is made: the candidate fixes for Issues 314 and 318 changed none of the 5,439, while
 
-which the analysis asks.            Each open defect is recorded with its issue in
-docs/analyzer-defects.md in the project’s repository; the list holds what has
+fixes for the defects that ask too often may lower the rate at which the analysis asks.
+Each open defect is recorded with its issue in docs/analyzer-defects.md in
 
-been found and is not exhaustive.
+the project’s repository; the list holds what has been found and is not exhaustive.
          Appendix D lists the further open limits of the copy rules.
 
          What the comparisons cover. The coding-agent comparison scores only those
