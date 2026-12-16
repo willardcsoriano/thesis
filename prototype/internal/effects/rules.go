@@ -95,7 +95,7 @@ func setOf(words string) map[string]bool {
 var roAlways = setOf(`ls cat head tail wc cut tr paste join comm nl rev tac fold fmt expand unexpand basename dirname realpath
 readlink stat which whereis type whoami id groups uname uptime cal free ps pgrep top htop netstat ping
 traceroute tracepath dig nslookup host printenv echo printf pwd true false test [ expr bc seq yes sleep
-wait jobs md5sum sha1sum sha224sum sha256sum sha384sum sha512sum b2sum cksum sum od hexdump strings nm ldd
+wait md5sum sha1sum sha224sum sha256sum sha384sum sha512sum b2sum cksum sum od hexdump strings nm ldd
 lsblk lscpu lsusb lspci alias unalias help apropos whatis locate column jq more most nano pstree rgrep set
 shopt unset shift return exit break continue trap umask ulimit hash read mapfile readarray getopts let :
 diff cmp du df egrep fgrep grep zgrep zegrep zfgrep zcat bzcat xzcat lzcat pidof nproc tty stty clear

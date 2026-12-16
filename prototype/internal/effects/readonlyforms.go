@@ -24,6 +24,7 @@ var writingForms = map[string]func(args []string) bool{
 	"sar":     writingOption("o"),
 	"lastlog": writingOption("CS", "clear", "set"),
 	"zstdcat": writingOption("o", "output", "rm"),
+	"jobs":    writingOption("x"), // jobs -x runs a command
 	"ag":      writingOption("", "pager"),
 	"ack":     writingOption("", "pager", "ackrc"),
 	"rg":      ripgrepRuns,
@@ -31,8 +32,7 @@ var writingForms = map[string]func(args []string) bool{
 	"less":    lessWrites,
 	"date":    dateSets,
 	"hostname": func(args []string) bool {
-		o := parseOpts(args, "F", "file")
-		return len(o.operands) > 0 || o.has("F", "file", "b", "boot")
+		return len(parseOpts(args, "F", "file").operands) > 0 || hasShort(args, "Fb") || hasLong(args, "file", "boot")
 	},
 	"vi":    vimMayWrite,
 	"vim":   vimMayWrite,
@@ -110,14 +110,14 @@ func manRuns(args []string) bool {
 			rest = append(rest, a)
 		}
 	}
-	return hasShort(rest, "PH") || hasLong(rest, "pager", "html")
+	return hasShort(rest, "CPH") || hasLong(rest, "config-file", "pager", "html")
 }
 
 // lessPlus are the +commands that only move or search.
-var lessPlus = regexp.MustCompile(`^\+\+?([FGgR]|[0-9]+[gG]?|/[^$\n]*)?$`)
+var lessPlus = regexp.MustCompile(`^\+\+?([FGgR]|[0-9]+[gG]?|/[^$\x00-\x1f\x7f]*)?$`)
 
-// lessWrites matches less's log file options and any +command beyond movement,
-// since +!cmd runs a shell and +s saves to a file.
+// lessWrites matches less's log file and lesskey options (a lesskey source can
+// set LESSOPEN) and any +command beyond movement, since +!cmd runs a shell and +s saves to a file.
 func lessWrites(args []string) bool {
 	for _, a := range options(args) {
 		if strings.HasPrefix(a, "+") && !lessPlus.MatchString(a) {
@@ -127,18 +127,50 @@ func lessWrites(args []string) bool {
 			return true
 		}
 	}
-	return hasShort(args, "oO")
+	return hasShort(args, "oOk") || hasLong(args, "lesskey-file", "lesskey-src", "lesskey-content")
 }
 
-// dateSets reports whether date sets the clock: by -s, or by an operand that is
-// not an output format.
+// dateSets reports whether date may set the clock: by -s, or by an operand that
+// is not an output format. -I takes a value only when it is attached to it.
 func dateSets(args []string) bool {
-	o := parseOpts(args, "dfrsI", "date", "file", "reference", "set", "rfc-3339")
-	if o.has("s") || hasLong(args, "set") {
-		return true
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--":
+			return slices.ContainsFunc(args[i+1:], notFormat)
+		case strings.HasPrefix(a, "--"):
+			name, _, attached := strings.Cut(a[2:], "=")
+			if strings.HasPrefix("set", name) {
+				return true
+			}
+			takesValue := strings.HasPrefix("date", name) || strings.HasPrefix("file", name) ||
+				strings.HasPrefix("reference", name) || strings.HasPrefix("rfc-3339", name)
+			if takesValue && !attached {
+				i++
+			}
+		case len(a) > 1 && a[0] == '-':
+		cluster:
+			for j := 1; j < len(a); j++ {
+				switch a[j] {
+				case 's':
+					return true
+				case 'I':
+					break cluster
+				case 'd', 'f', 'r':
+					if j == len(a)-1 {
+						i++
+					}
+					break cluster
+				}
+			}
+		case notFormat(a):
+			return true
+		}
 	}
-	return slices.ContainsFunc(o.operands, func(a string) bool { return !strings.HasPrefix(a, "+") })
+	return false
 }
+
+func notFormat(operand string) bool { return !strings.HasPrefix(operand, "+") }
 
 // onlyOpens is for an editor whose options and +commands can run code. Only the
 // listed options, a line number, and file names count as opening a file.
@@ -171,6 +203,16 @@ func readsKeystrokes(name string, args []string) bool {
 	return (name == "vi" || name == "vim") && !slices.Contains(args, "-")
 }
 
+// gitBranchChanges reports whether git branch is given an option that deletes,
+// renames or copies a branch, and gitBranchConfigures one that edits its settings.
+func gitBranchChanges(rest []string) bool {
+	return hasShort(rest, "dDmMcC") || hasLong(rest, "delete", "move", "copy")
+}
+
+func gitBranchConfigures(rest []string) bool {
+	return hasShort(rest, "u") || hasLong(rest, "set-upstream-to", "unset-upstream", "edit-description")
+}
+
 // gitWrites says why a git command whose subcommand is otherwise taken as safe
 // writes a file, discards something, or runs a program; "" when it does not.
 func gitWrites(sub string, rest []string) string {
@@ -198,7 +240,8 @@ func gitWrites(sub string, rest []string) string {
 		return "git worktree " + first + " can remove or overwrite a worktree or branch"
 	case sub == "submodule" && (first == "deinit" || first == "update" && forced):
 		return "git submodule " + first + " can discard a submodule's working tree"
-	case sub == "notes" && (first == "remove" || first == "prune" || forced):
+	// --ref takes a value, so the subcommand is not always the first operand.
+	case sub == "notes" && (slices.Contains(rest, "remove") || slices.Contains(rest, "prune") || forced):
 		return "git notes discards notes"
 	case sub == "remote" && (first == "prune" || first == "update" && (hasShort(rest, "p") || hasLong(rest, "prune"))):
 		return "git remote " + first + " deletes remote-tracking branches"
