@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"synapseos/internal/loopevent"
 )
 
@@ -87,5 +89,17 @@ func TestTUIShowsBidiControls(t *testing.T) {
 				t.Errorf("verbose=%v: %q is missing: %q", verbose, want, out)
 			}
 		}
+	}
+}
+
+func TestTUIInputBoxShowsPastedBidiControls(t *testing.T) {
+	m, _ := newCaptured()
+	m = step(t, m, tea.PasteMsg{Content: "rm a\u202eb"})
+	v := m.View().Content
+	if strings.Contains(v, "\u202e") || !strings.Contains(ansiSeq.ReplaceAllString(v, ""), `rm a\u202eb`) {
+		t.Errorf("the pasted control is not shown as text: %q", v)
+	}
+	if got := m.input.Value(); got != "rm a\u202eb" {
+		t.Errorf("the task was changed: %q", got)
 	}
 }
