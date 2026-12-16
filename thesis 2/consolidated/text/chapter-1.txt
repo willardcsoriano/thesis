@@ -99,7 +99,7 @@ airbag parse a command and snapshot what it is about to destroy, but run it with
 asking when they cannot tell what it will do, saving the working directory as a precaution
 
 [2, 6]. No system in the surveyed literature, and no tool examined, derives from a
-generated command’s effects a verdict that errs only toward asking, captures what
+generated command’s effects a verdict designed to err only toward asking, captures what
 undoing the command requires, and reports a measurement of both against observed
 
 effects; that is the gap this study addresses.
@@ -160,14 +160,14 @@ deployed in a working interface and not only measured on a corpus.
 into a shell command, and conversational interfaces, coding assistants, and agentic tools
 increasingly run what a model writes on the user’s own system. A generated command
 can be wrong, or broader than the request intended, and the tools that run such
-commands today do not determine what must be saved for its damage to be undone
-(Section 1.2). This study addresses the problem of determining, before a generated shell
+commands today do not reliably determine what must be saved for its damage to be
+undone (Section 1.2).      This study addresses the problem of determining, before a
 
-command runs, what it would change, whether the change can be undone, and the least
-that must be captured beforehand so that it can be. The problem is studied where it is
-acute — a person who does not read shell syntax, operating a Linux desktop through
-conversation — but the analysis applies wherever generated Bash commands run on a
-system like the one studied.
+generated shell command runs, what it would change, whether the change can be
+undone, and the least that must be captured beforehand so that it can be. The problem is
+studied where it is acute — a person who does not read shell syntax, operating a Linux
+desktop through conversation — but the analysis applies wherever generated Bash
+commands run on a system like the one studied.
 
           Specifically, the study seeks to answer the following questions:
 
@@ -406,28 +406,29 @@ following groups:
          the shipped checks of Codex CLI and cc-safety-net let most file-destroying
          commands run with neither a confirmation nor a capture, and even this study’s
          pattern-list baseline let some through (Section 1.5) [19, 31]. The analysis adds
-         what a list cannot, a capture from which the command can be undone, and can
-         sit in front of any system that runs generated Bash commands on a Debian-like
+         what the coding-agent checks do not make at all, and what the pattern list
+         planned for only 41.5% of the file-destroying commands against the analysis’s
 
-         Linux system, the setting studied here (Section 1.7).
+         89.5%: a capture from which the command can be undone, and can sit in front
+         of any system that runs generated Bash commands on a Debian-like Linux
+         system, the setting studied here (Section 1.7).
       2. The research community. The study contributes a static analysis of shell
          commands for recoverability, a property the surveyed analyses of shell programs
          do not address (Chapter 2, Section 2.5). It is evaluated against ground truth
-         observed by sandboxed execution for every command that acts on files, not
-         assigned by human labelers, with ablations that separate what composition and
-
-         runtime-target resolution each contribute from the rule table beneath them.
 
 ──────── p. 11 ────────
                                                                                           11
 
 
+         observed by sandboxed execution for every command that acts on files, not
+         assigned by human labelers, with ablations that separate what composition and
+         runtime-target resolution each contribute from the rule table beneath them.
       3. People who direct a computer through conversation. A person who cannot
          read a shell command cannot judge one a model wrote for them, so letting a
+
          model act for them is safe only if what it destroys can be restored; the analysis
          supplies that for the commands it can determine, with the open exceptions of
          Section 5.3, and asks first about the rest.       The platform could later host
-
          accessibility-specific configurations, such as speech-driven operation for users
          with motor impairments [13, 32, 33], which are outside this study’s scope.
 
@@ -435,111 +436,111 @@ following groups:
 
 1.7 Scope and Limitations of the Study
          This study covers the design and evaluation of a recoverability analysis for
-
 generated shell commands, a program analysis that is its research contribution; it draws
 on natural language processing, LLM-based reasoning, Linux system integration, and
 human-computer interaction for the setting in which the analysis is deployed. The
+
 analysis covers commands in the Bash dialect on a Debian system: their effects on the
 filesystem, and their changes to package and service state through apt, dpkg, and
 systemd. It is evaluated and ablated on the 777-command corpus of Section 1.5, whose
-
 templates cover the composition operators except ||, which only two commands in the
 
 corpus use.
          The study also covers the platform in which the analysis is deployed.
 SynapseOS is a conversational interface layer, the surface through which intent is
-
 expressed and results are returned, and it sits above the session layer3 of the Linux
 desktop4 . It runs as an agentic layer over an ordinary desktop session rather than in place
+
 of one, so the desktop shell, session manager, and application launcher remain available
 to the user, and it acts on the user’s request by translating it into shell commands run
 through the standard command-line toolchain.         The Linux kernel, the core system
 
-utilities, and the existing ecosystem of Linux applications are not modified. The platform
-work also covers making the chat the desktop in GUI mode, the first thing the user sees
-
 ──────── p. 12 ────────
-                                                                                            12
+                                                                                          12
 
 
+utilities, and the existing ecosystem of Linux applications are not modified. The platform
+
+work also covers making the chat the desktop in GUI mode, the first thing the user sees
 at login, which opens applications, files, folders, and web addresses on request and sits
-
 beside what it opens, one Alt+Tab away. GUI mode is implemented and tested
 automatically, but has not yet been run through a real login.
          The following limitations are acknowledged, those of the analysis first.
+
          First, what the analysis cannot determine, such as code run by an interpreter,
 programs it does not model, and variables with no value, it treats as unrecoverable, and
-
 so protects only by asking first. Of the 325 file-destroying commands in the corpus, 34
 (10.5%) are protected only this way (Chapter 4, Section 4.1, lists them by cause).
          Second, parts of the analysis rest on weaker evidence or on assumptions. Its
+
 model of package and service changes is checked by unit tests rather than by execution,
 since no command in the corpus changes installed packages or running services under
-
-observation (Chapter 3, Section 3.1(d)).       Its per-command rules are a hand-written
+observation (Chapter 3, Section 3.1(d)).      Its per-command rules are a hand-written
 enumeration, which composition builds on rather than replaces. It resolves targets shortly
 before the command runs, so a file another process changes in the interval is captured as
+
 it was when resolved. Undo restored 630 of the 631 commands executed in the recovery
 check, and testing after the evaluation found twenty-four defects in the analysis and one
-
 in its undo, all fixed, and only the one that turned the failure below into a question
 changed a decision on the corpus, so no reported result changed (Chapter 4, Section 4.1,
 reports the failure and the defects). Still later testing found lines, among them git clean
 and git reset --hard, that lose files without a warning or that undo does not restore; those
+
 still open are listed in Section 5.3. The one undo failure is a pair of rsync calls; the
 analysis has since been changed to ask about such lines, but it does not yet make them
-
 recoverable. A copy whose source or destination is reached through a symbolic link can
 still be reported recoverable when undo would not restore it, an open limitation.
          Third, the corpus bounds what the evaluation shows. It combines human-
+
 written commands from NL2Bash with templates written by the same team that wrote the
 analysis’s rule table and the pattern-list baseline. Each label describes what a command
-
-did on its fixture, the files and directories prepared for it to run on, not on every possible
-filesystem; and the 80 external commands, a fifth of the 405 behind the silent-loss result,
 
 ──────── p. 13 ────────
                                                                                              13
 
 
-are labeled from a table, weaker evidence than the 697 observed in the sandbox. The
+did on its fixture, the files and directories prepared for it to run on, not on every possible
 
+filesystem; and the 80 external commands, a fifth of the 405 behind the silent-loss result,
+are labeled from a table, weaker evidence than the 697 observed in the sandbox. The
 corpus was also written by people, not by the model.             On a smaller partition of
 commands the deployed model wrote, the result pointed the same way, but the analysis
 let one command through silently, a listing that partition’s own external-partition rule
+
 mislabeled as device access, and its advantage in capture coverage over the pattern list
 was not significant; that result rests on 19 losses (Chapter 4, Section 4.1). Chapter 3,
-
 Section 3.1(d), states these threats and their mitigations. And the 777-command corpus,
 drawn from the same pools as the earlier rounds used to develop the analysis, repeats 416
 of their commands; on the 361 it does not repeat, silent loss stays at zero and capture
-coverage is 84.7%, against 52.7% and 37.5% for the pattern list (Chapter 4, Section 4.1).
+capture coverage is 84.7%, against 37.5% for the pattern list, whose silent loss there is
+
+52.7% (Chapter 4, Section 4.1).
          Fourth, the recovery plan is minimum-cost relative to the capture mechanisms
 and cost model stated in Chapter 3, Section 2.1(c), not over every conceivable way of
-
 restoring a system.
          Fifth, the analysis asks no less often than the pattern list, though not significantly
+
 more (32 to 45 against 30 of 372), and more often than the coding-agent checks (1 to
 15). The deployed gate, which also consults the pattern list, asks about 58 to 67 (16% to
 18%), still well below the fail-closed list’s 27%. How often the user is asked also
-
 depends on the policy, strict by default or capture (Chapter 3, Section 2.1(e)), and which
 serves users better has not been measured.
+
          Sixth, the platform commits to a locally hosted, open-weights, code-specialized
 language model sized to the machine (Qwen2.5-Coder-3B-Instruct on the smallest
 machines) rather than a hosted frontier model, prioritizing privacy and offline operation
-
 over the potentially higher capability of larger hosted alternatives5 . This may limit how
 often a request is translated correctly, which bounds how useful the platform is but not
 the analysis, since the analysis takes whatever command it is given.
-         Seventh, the platform targets the Linux desktop, so the findings may not carry
-over to other operating systems, and the evaluation involves no human participants, so
-nothing is claimed about how people use the system.                     Accessibility-specific
 
 ──────── p. 14 ────────
                                                                                                             14
 
 
+           Seventh, the platform targets the Linux desktop, so the findings may not carry
+over to other operating systems, and the evaluation involves no human participants, so
+
+nothing is claimed about how people use the system.                                Accessibility-specific
 configurations such as speech-instructed operation for atypical speech [13] are out of
 scope.
 

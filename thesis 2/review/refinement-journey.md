@@ -11,3 +11,9 @@ Fixed: chapter 4 left out the re-measurement after the open-action prompt change
 Fixed: the gap as worded was already filled by snapshot hooks (doover, airbag, SafeShell); the 3B model's gain from the aids did not repeat in a later run; a differential-test result was not labelled development evidence; the coverage metric did not say that baseline captures are credited unexecuted; the plan cost model did not match hardlinked directory trees; templates do not cover `||`; limitations lacked the old-prompt and baseline caveats.
 
 Open, owner's decision: score doover on the corpus; cut the graphical-agent and interface material in chapter 2.
+
+## Round 3, 2026-12-16: chapter 5 passed, chapters 1 to 4 failed
+
+Before the round: chapter 2's interface material was cut (about 10,500 words to 6,700), the doover comparison was raised as #323, and round 2's minor findings were cleared.
+
+Fixed: NaSh was still misdescribed; the gap synthesis left out the snapshot hooks; "needs no sandbox" contradicted the adopted sandbox; chapter 1 said a list cannot make a capture, though the pattern list plans some; the single-entry capture timing came from cases that captured nothing; the model-written partition was not held out as described; the prompt-change noise comparison was reversed; the one-sided rule was claimed to hold on a corpus where one restore failed.

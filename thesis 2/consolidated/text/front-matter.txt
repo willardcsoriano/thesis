@@ -160,7 +160,7 @@ Table 2.1: Approaches to the safety of shell commands, compared on the propertie
 the study’s algorithm combines
 
 Table 3.1: SynapseOS minimum deployment requirements                                      39
-Table 3.2: Metrics for the recoverability algorithm, and what each is for                 61
+Table 3.2: Metrics for the recoverability algorithm, and what each is for                 62
 
 Table 4.1: Paired comparisons of the effect analysis against each list on the held-out    71
 corpus, with Holm-corrected significance
