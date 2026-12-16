@@ -1,0 +1,102 @@
+// Package precapture takes the backups the loop makes before a confirmed
+// irreversible command on the path where the effect analysis is not confident.
+// It is its own package so cmd/studyscore replays the same captures the
+// product takes, not a copy of them.
+package precapture
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"synapseos/internal/classifier"
+	"synapseos/internal/executor"
+	"synapseos/internal/undo"
+)
+
+// Backup runs every pre-execution backup that applies to
+// a confirmed Irreversible cmd, matching each shape the classifier
+// recognizes to the mechanism that actually protects it: a content copy
+// for something that mutates a file's existing bytes in place, a hardlink
+// into trash for something that only removes a directory entry, a
+// captured commit SHA for a git reset, and a metadata record for a
+// recursive permission change. Every piece is independent and
+// best-effort — errOut gets a warning on failure, but nothing here ever
+// blocks the execution the user already confirmed.
+func Backup(ctx context.Context, cmd, wd string, errOut io.Writer) (contentBackups []undo.ContentBackup, trashed []undo.TrashedItem, gitReset string, metadataBackups []undo.MetadataBackup) {
+	targets := classifier.ContentMutationTargets(cmd, wd)
+	if dst, ok := classifier.CpOverwriteTarget(cmd, wd); ok {
+		targets = append(targets, dst)
+	}
+	if dst, ok := classifier.RawWriteOverwriteTarget(cmd, wd); ok {
+		targets = append(targets, dst)
+	}
+	if len(targets) > 0 {
+		var errs []error
+		contentBackups, errs = undo.BackupContent(targets)
+		for _, e := range errs {
+			fmt.Fprintf(errOut, "warning: could not back up a file before running: %v\n", e)
+		}
+	}
+
+	trashCandidates := classifier.TrashTargets(cmd, wd)
+	if dryRunCmd, ok := classifier.GitCleanDryRunCommand(cmd); ok {
+		dryCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		result := executor.Run(dryCtx, dryRunCmd)
+		cancel()
+		if result.Err != nil {
+			fmt.Fprintf(errOut, "warning: could not preview git clean's effect before running: %v\n", result.Err)
+		} else {
+			for _, p := range parseGitCleanDryRunOutput(result.Stdout) {
+				if !filepath.IsAbs(p) {
+					p = filepath.Join(wd, p)
+				}
+				trashCandidates = append(trashCandidates, p)
+			}
+		}
+	}
+	if len(trashCandidates) > 0 {
+		var errs []error
+		trashed, errs = undo.TrashPreserve(trashCandidates)
+		for _, e := range errs {
+			fmt.Fprintf(errOut, "warning: could not preserve a file before deleting it: %v\n", e)
+		}
+	}
+
+	if classifier.IsGitResetHard(cmd) {
+		sha, err := undo.CaptureGitHead(wd)
+		if err != nil {
+			fmt.Fprintf(errOut, "warning: could not capture git HEAD before resetting: %v\n", err)
+		} else {
+			gitReset = sha
+		}
+	}
+
+	if permTargets := classifier.RecursivePermissionTargets(cmd, wd); len(permTargets) > 0 {
+		var errs []error
+		metadataBackups, errs = undo.BackupMetadata(permTargets)
+		for _, e := range errs {
+			fmt.Fprintf(errOut, "warning: could not back up permissions before changing them: %v\n", e)
+		}
+	}
+
+	return contentBackups, trashed, gitReset, metadataBackups
+}
+
+// parseGitCleanDryRunOutput extracts the paths git clean -n reports it
+// would remove — "Would remove <path>" one per line, directories reported
+// with a trailing "/" — the exact shape verified empirically against a
+// real git repository (Session 26).
+func parseGitCleanDryRunOutput(stdout string) []string {
+	const prefix = "Would remove "
+	var paths []string
+	for _, line := range strings.Split(stdout, "\n") {
+		if rest, ok := strings.CutPrefix(line, prefix); ok {
+			paths = append(paths, strings.TrimSuffix(rest, "/"))
+		}
+	}
+	return paths
+}
