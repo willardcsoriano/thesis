@@ -649,13 +649,18 @@ func (l *limited) String() string { return string(l.b) }
 // a developer's global config refused it on one machine, dropping those cases from
 // the run there and nowhere else. Only the setup is isolated; the command under
 // test and the analysis's resolvers keep the environment they always had.
+// Maintenance is off: git starts it in the background after a commit, where it
+// would change the repository while it is being snapshotted.
 func Setup(ctx context.Context, dir, script string) error {
 	if script == "" {
 		return nil
 	}
 	sc := exec.CommandContext(ctx, "bash", "-c", script)
 	sc.Dir = dir
-	sc.Env = append(withoutGit(os.Environ()), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	sc.Env = append(withoutGit(os.Environ()), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CONFIG_COUNT=2",
+		"GIT_CONFIG_KEY_0=maintenance.auto", "GIT_CONFIG_VALUE_0=false",
+		"GIT_CONFIG_KEY_1=gc.auto", "GIT_CONFIG_VALUE_1=0")
 	if out, err := sc.CombinedOutput(); err != nil {
 		return fmt.Errorf("fixture setup: %v: %s", err, out)
 	}
