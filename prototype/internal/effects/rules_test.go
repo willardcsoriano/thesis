@@ -136,6 +136,7 @@ func TestRuleTable(t *testing.T) {
 		{"ls > /dev/null 2>&1", false, Recoverable, nil, nil},
 		// rsync options whose own output is a file, even in a dry run, cannot be resolved by one.
 		{"rsync -a --log-file=r.log src/ dest/", true, Unrecoverable, nil, nil},
+		{"rsync -a --read-batch=b dest/", true, Unrecoverable, nil, nil},
 		{"rsync -a src/ host:dest/", true, Unrecoverable, nil, nil},
 		{"rsync -n -a src/ dest/", true, Recoverable, nil, nil},
 		// git: read-only subcommands and local-safe ones pass; history rewrites ask.
