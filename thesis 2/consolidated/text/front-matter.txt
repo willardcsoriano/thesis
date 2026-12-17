@@ -62,32 +62,32 @@ Recoverability Analysis of Language-Model-
 
 
 
-       Language models can turn a plain request into a shell command, and a wrong
+       Language models can turn a plain request into a shell command, but a wrong
 
-command can destroy files for good. Existing tools mostly match commands against lists
+command can delete or overwrite files permanently. Most safeguards either block
 
-of dangerous patterns or restore from snapshots. This study designs and evaluates an
-analysis that, before a command runs, derives its effects from its structure, decides
+commands that match a list of dangerous patterns or restore a whole snapshot afterward.
+This study presents an algorithm that, before a command runs, works out which files it
 
-whether they can be undone, plans the least costly copies undo needs, and asks the user
+will change, decides whether that change can be undone, backs up only what undo
 
-when it cannot tell. It is deployed in SynapseOS, a Linux desktop interface layer. On a
+needs, and asks the user first when it cannot tell. It is built into SynapseOS, a natural-
 
-held-out corpus of 777 commands written by people, none of the 405 that lose data or act
-outside the filesystem ran silently, and undo covered 291 of the 325 that destroy files
+language interface layer for the Linux desktop. On a test set of 777 commands written by
+people, no command that would lose data ran without a backup or a question to the user.
 
-(89.5%), against 41.5% for a pattern list. A list that asks about anything unrecognized
+Of the 325 commands that destroy files, 291 (89.5%) could be fully undone, against
 
-also had no silent loss but captured nothing. A snapshot tool, doover, restored as many
+41.5% with a dangerous-pattern list. A snapshot tool undid as many but lost the other 34
 
-but lost the other 34 without warning. The analysis asked about 9% to 12% of harmless
-commands, more than the command checks of two coding agents, which let 72.6% to
+without warning, and the safety checks of two AI coding assistants let most file-
+destroying commands run without asking. In exchange, the algorithm also asked about
 
-96.6% of file-destroying commands run unasked. The results hold for this corpus; later
+9% to 12% of harmless commands. Later testing found cases outside the test set where a
 
-testing found further losses outside it, now being fixed and re-measured on commands
+file can still be lost unnoticed; these are being fixed and will be re-tested on new
 
-disjoint from development, and no users took part.
+commands.
 Keywords: shell commands, recoverability, program analysis, undo, language models
 
 
