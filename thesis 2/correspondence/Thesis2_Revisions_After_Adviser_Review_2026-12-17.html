@@ -5,89 +5,74 @@
 <title>Response to the Adviser's Evaluation, 2026-12-17</title>
 <style>
   @page { size: letter; margin: 0.6in 0.6in; }
-  body { font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.22; color: #111; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 10.5pt; line-height: 1.25; color: #111; }
   h1 { font-size: 14pt; text-align: center; margin: 0 0 2pt; }
   .sub { text-align: center; margin: 0 0 10pt; font-size: 10pt; }
   p { margin: 0 0 6pt; text-align: justify; }
-  table { width: 100%; border-collapse: collapse; margin: 6pt 0 8pt; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0 10pt; }
   th, td { border: 0.6pt solid #444; padding: 3pt 5pt; vertical-align: top; text-align: left; }
-  th { background: #e9e9e9; font-size: 10pt; }
+  th { background: #e9e9e9; }
   td.where { font-size: 9.5pt; }
-  td.status { font-size: 9.5pt; width: 1.25in; }
-  .done { font-weight: bold; }
-  .coming { font-weight: bold; font-style: italic; }
   tr { break-inside: avoid; }
   h2 { font-size: 11.5pt; margin: 10pt 0 4pt; }
   ul { margin: 0 0 6pt 16pt; padding: 0; }
-  li { margin-bottom: 2pt; }
+  li { margin-bottom: 3pt; }
 </style>
 </head>
 <body>
 <h1>Response to the Adviser&rsquo;s Evaluation</h1>
 <p class="sub">Thesis 2 manuscript, evaluation received and revisions dated 17 December 2026</p>
 
-<p>Each concern raised in the evaluation is listed below with how it was addressed and where. <span class="done">Done</span> means the revision is in the attached manuscript. <span class="coming">Coming with the fixes</span> means the manuscript now states the point and its plan, and the result depends on development work already under way; the issue number is the tracked task. Page numbers refer to the attached revision.</p>
+<p>Each concern is listed with the revision made and where it appears in the attached manuscript. Work that depends on further development is listed separately below the table.</p>
 
 <table>
 <thead>
-<tr><th style="width:26%">Concern</th><th>Response</th><th style="width:14%">Where</th><th>Status</th></tr>
+<tr><th style="width:30%">Concern</th><th>Revision</th><th style="width:16%">Where</th></tr>
 </thead>
 <tbody>
 
-<tr><td>Objective 1 needs explicit validation criteria.</td>
-<td>The objectives now end with a criterion for each. Objective&nbsp;1 is met if the model is sound: no command it judges recoverable loses data that its plan cannot restore when run in the sandbox.</td>
-<td class="where">Ch.&nbsp;1, 1.4, p.&nbsp;7</td>
-<td class="status"><span class="done">Done</span></td></tr>
+<tr><td>Objectives 1 and 2 need explicit validation and success criteria.</td>
+<td>Each objective now ends with its criterion of success: soundness for Objective&nbsp;1, and added recovery without added silent loss for Objective&nbsp;2.</td>
+<td class="where">Ch.&nbsp;1, 1.4, p.&nbsp;7</td></tr>
 
-<tr><td>Objective 2 needs clearer success criteria.</td>
-<td>Met if composition and run-time resolution recover commands the rule table alone cannot (measured by the ablations as capture coverage) without adding silent loss, and if no dry run changes the files it reads.</td>
-<td class="where">Ch.&nbsp;1, 1.4, p.&nbsp;7</td>
-<td class="status"><span class="done">Done</span></td></tr>
+<tr><td>Objective 3 and Finding&nbsp;4: minimality is only argued; state the optimization problem and show whether it is solved exactly.</td>
+<td>The problem is stated as min<sub>P&sube;M</sub>&nbsp;C(P) subject to Restore(P,&nbsp;E)&nbsp;=&nbsp;S<sub>before</sub>, with a proof that the algorithm solves it exactly under the stated cost assumptions, relative to the predicted effects.</td>
+<td class="where">Ch.&nbsp;3, 2.1(c), pp.&nbsp;56&ndash;58</td></tr>
 
-<tr><td>Objective 3 and Finding&nbsp;4: minimality is argued by construction; state the optimization problem and show whether it is solved exactly or by a heuristic.</td>
-<td>Chapter&nbsp;3 now states the problem as min<sub>P&sube;M</sub>&nbsp;C(P) subject to Restore(P,&nbsp;E)&nbsp;=&nbsp;S<sub>before</sub>, defines P, M, C and E, states the cost model&rsquo;s three assumptions, and proves that the algorithm solves the problem <em>exactly</em> (a lower bound every sufficient plan must pay, which the algorithm attains). It explains why the problem separates by path, when it would not (deduplicated or copy-on-write storage), and that optimality is relative to the predicted effect set. The &ldquo;minimum-cost&rdquo; claim is kept, qualified by these assumptions. The objective&rsquo;s criterion separates sufficiency (measured) from minimality (proven). As the second form of evidence the evaluation asked for, the algorithm is being compared with exhaustive enumeration of every plan on small instances.</td>
-<td class="where">Ch.&nbsp;3, 2.1(c), pp.&nbsp;56–58<br>Ch.&nbsp;1, 1.4 and 1.7, pp.&nbsp;7, 15</td>
-<td class="status"><span class="done">Proof done</span><br><span class="coming">Enumeration check coming with the fixes</span> (Issue&nbsp;380)</td></tr>
+<tr><td>Finding&nbsp;1: zero silent loss is contradicted by later testing.</td>
+<td>Zero silent loss is now reported as a result on the test corpus only, with the defects found afterward disclosed beside it.</td>
+<td class="where">Abstract; Ch.&nbsp;4, pp.&nbsp;78&ndash;79, 86; Ch.&nbsp;5, p.&nbsp;105</td></tr>
 
-<tr><td>Finding&nbsp;1: zero silent loss is contradicted by later testing; the known critical defects must be addressed before the fail-closed claim is made.</td>
-<td>The manuscript no longer claims the property holds in general. The zero is reported as a result on the evaluation corpus; the defects found afterward are listed beside it and in Appendix&nbsp;D. The defects are being fixed, and the analysis will be measured again on a fresh corpus before any general claim is made.</td>
-<td class="where">Abstract; Ch.&nbsp;4, pp.&nbsp;78–79, 86, 100; Ch.&nbsp;5, pp.&nbsp;105, 110</td>
-<td class="status"><span class="done">Qualified now</span><br><span class="coming">Fixes and re-run coming</span> (Issue&nbsp;367)</td></tr>
+<tr><td>Finding&nbsp;2: the held-out corpus overlaps development.</td>
+<td>The design now specifies a second held-out corpus that shares no command with development, frozen before any fix and never used for tuning.</td>
+<td class="where">Ch.&nbsp;3, pp.&nbsp;41, 48</td></tr>
 
-<tr><td>Finding&nbsp;2: 416 of the 777 held-out commands appeared in development; a separate frozen confirmatory corpus is needed.</td>
-<td>Chapter&nbsp;3 now specifies a second held-out corpus sharing no command with any earlier round, drawn by the same procedure, and including model-generated commands, new operator combinations, untested structures, and commands that fail or run conditionally. It is hashed and committed before any correction is measured on it, run once, and never used for tuning. The current corpus is re-run beside it as a regression check.</td>
-<td class="where">Ch.&nbsp;3, Research Design and 1.2(a), pp.&nbsp;41, 48; Ch.&nbsp;1, 1.4 and 1.7, pp.&nbsp;7, 15</td>
-<td class="status"><span class="done">Design done</span><br><span class="coming">Corpus and results coming</span> (Issue&nbsp;376)</td></tr>
+<tr><td>Finding&nbsp;3: failing and interrupted commands are excluded.</td>
+<td>Stated as a limitation, with the failure-oriented evaluation described.</td>
+<td class="where">Ch.&nbsp;3, p.&nbsp;49; Ch.&nbsp;1, p.&nbsp;13</td></tr>
 
-<tr><td>Finding&nbsp;3: the corpus excludes failing, timed-out and out-of-fixture commands, though a command can partly destroy files and then fail.</td>
-<td>Stated as a limitation where the exclusion is made and in the study&rsquo;s limitations. A failure-oriented evaluation is planned: partial failures, conditionals with <code>&amp;&amp;</code> and <code>||</code>, pipelines with a failing stage, and interrupted or terminated file operations, with restoration and silent loss reported separately.</td>
-<td class="where">Ch.&nbsp;3, 1.2(b), p.&nbsp;49; Ch.&nbsp;1, 1.7, p.&nbsp;13</td>
-<td class="status"><span class="done">Limitation done</span><br><span class="coming">Evaluation coming</span> (Issue&nbsp;379)</td></tr>
+<tr><td>Ablations: discuss how composition and resolution interact.</td>
+<td>Section&nbsp;4.2 now explains why their effects are not additive: many commands need both.</td>
+<td class="where">Ch.&nbsp;4, pp.&nbsp;87&ndash;88</td></tr>
 
-<tr><td>Ablations: report them on an independent held-out set, and discuss the interaction between composition and resolution.</td>
-<td>Section&nbsp;4.2 now discusses the interaction: the effects are not additive, because many commands need both, so either one disabled loses most of the gain. The ablations will be repeated on the new corpus.</td>
-<td class="where">Ch.&nbsp;4, 4.2, pp.&nbsp;87–88</td>
-<td class="status"><span class="done">Interaction done</span><br><span class="coming">Re-run coming</span> (Issues&nbsp;376, 378)</td></tr>
+<tr><td>Chapter&nbsp;4 should separate established, later, and unverified findings.</td>
+<td>Each finding is labelled by its source, and the unverified properties are stated.</td>
+<td class="where">Ch.&nbsp;4, pp.&nbsp;77, 100&ndash;101</td></tr>
 
-<tr><td>Chapter&nbsp;4 should separate the principal evaluation, later development testing, and unverified properties.</td>
-<td>Chapter&nbsp;4 now labels each finding by its source, and states which properties remain unverified.</td>
-<td class="where">Ch.&nbsp;4, pp.&nbsp;77, 100–101</td>
-<td class="status"><span class="done">Done</span></td></tr>
-
-<tr><td>Chapter&nbsp;5: conclusions should match the objectives, be qualified, and separate proven correctness from experimental results; recommendations should separate essential work from future research.</td>
-<td>Section&nbsp;5.2 gives one conclusion per objective, each qualified. Section&nbsp;5.4 states the limitations directly. Section&nbsp;5.5 is split into (a) the work required to complete the study and (b) future research.</td>
-<td class="where">Ch.&nbsp;5, pp.&nbsp;105, 110, 114</td>
-<td class="status"><span class="done">Done</span><br><span class="coming">Final figures after the re-run</span> (Issue&nbsp;378)</td></tr>
-
-<tr><td>Scope: justify the boundary.</td>
-<td>Scope now explains why the study covers Bash on Debian (the default shell of the major distributions, and one distribution fixes the behavior of the programs). The evaluation deliberately involves no human participants, since the research questions concern what a command does, which execution observes directly.</td>
-<td class="where">Ch.&nbsp;1, 1.7, pp.&nbsp;12–15</td>
-<td class="status"><span class="done">Done</span></td></tr>
+<tr><td>Chapter&nbsp;5: conclusions should match the objectives and be qualified; recommendations should separate remaining work from future research.</td>
+<td>One qualified conclusion per objective; recommendations split into work to complete the study and future research.</td>
+<td class="where">Ch.&nbsp;5, pp.&nbsp;105, 110, 114</td></tr>
 
 </tbody>
 </table>
 
-<h2>What comes next</h2>
-<p>The development work is ordered so that the confirmatory result stays clean. The fresh held-out corpus is frozen first (Issue&nbsp;376). The defects are fixed against development data only (Issue&nbsp;367), alongside the failure-oriented evaluation (Issue&nbsp;379) and the enumeration check of minimality (Issue&nbsp;380). The fixed analysis is then run once on the frozen corpus, and Chapters&nbsp;4 and&nbsp;5 are updated with those results (Issue&nbsp;378). The prototype will be ready for evaluation before the defense.</p>
+<h2>In progress</h2>
+<ul>
+  <li>Fixing the known silent-loss defects.</li>
+  <li>A new held-out test set, frozen before the fixes, including model-generated commands and new operator combinations; the ablations are repeated on it.</li>
+  <li>A failure-oriented evaluation: partial failures, <code>&amp;&amp;</code> and <code>||</code>, failing pipeline stages, and interrupted commands.</li>
+  <li>An exhaustive-enumeration check of the minimum-cost result on small instances.</li>
+</ul>
+<p>Chapters&nbsp;4 and&nbsp;5 will be updated with these results once they are done.</p>
 </body>
 </html>
