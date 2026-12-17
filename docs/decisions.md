@@ -64,6 +64,7 @@ This file records architectural and research design decisions that have been mad
   - [D56 — Undo asks before reverting a step done in another folder or session, and refuses one with no one to ask](#d56--undo-asks-before-reverting-a-step-done-in-another-folder-or-session-and-refuses-one-with-no-one-to-ask)
   - [D57 — The algorithm is the thesis's one contribution; the user study validates it in use, with Windows-primary participants on two machines](#d57--the-algorithm-is-the-thesiss-one-contribution-the-user-study-validates-it-in-use-with-windows-primary-participants-on-two-machines)
   - [D58 — synapse chooses its model from the machine's memory and cores at each start](#d58--synapse-chooses-its-model-from-the-machines-memory-and-cores-at-each-start)
+  - [D59 — The user study observes natural use of SynapseOS on one rented server, with no interface comparison](#d59--the-user-study-observes-natural-use-of-synapseos-on-one-rented-server-with-no-interface-comparison)
 
 ## Decisions
 
@@ -1107,3 +1108,15 @@ Matching the lag removes only its unequal part. By the same reasoning, equal lag
 **What would change it.** A measured tier where 14B misses its time on 8 cores and 15 GiB, or one where it fits on fewer; 32B measured on Layers 7 and 9 and found better; a study observation that participants on 14B machines wait too long.
 
 **Enforced by:** `TestChooseModel` (each threshold and its boundary, the cpx42 value, 2 cores with plenty of memory, the missing 14B, an unavailable model list, unreadable memory, zero cores, and the override winning in every case without asking Ollama), `TestParseMemTotal` (odd `/proc/meminfo` text), `TestTheModelLineNamesTheModelUsedAndWhy` (the stderr line names the model every request uses), `TestCommandsWithoutTheModelNeverAskOllama`, and `TestAnswerConversational` (the reply names the chosen model).
+
+### D59 — The user study observes natural use of SynapseOS on one rented server, with no interface comparison
+
+**Status:** Revised 2026-12-16, the day it was decided (#321): the study does not run as part of this thesis and is future work. Ethics approval cannot be obtained before the defense (the application was never submitted), so the evaluation is the corpus evaluation of D29 (round 7) alone, and Chapter 5 keeps a short outline of this study. The study instruments leave the appendices. Originally decided by the owner (#301). As decided, it replaced D57's study design (the comparison with each participant's own OS, the two machines, n=40) and D55's machines; D57's one contribution, the algorithm, stands. D5, D9, D11, D13 and D14 describe the replaced design.
+
+**Context.** The study validates the analysis, not the interface. A comparison with Windows, usability and workload scales and a proficiency screener measure things the research questions do not ask, and could not be run before the deadline.
+
+**Decision.** 12 to 15 participants after a one-person pilot, about 30 minutes each, 18 or older and Windows-primary. Each tidies a prepared student folder however they like, in their own words, with no task list and no second operating system. They type into the researcher's laptop, an SSH terminal into a rented Hetzner server running SynapseOS in CLI mode, restored between sessions. The one closing question is whether anything changed that they did not want changed. No screen or audio recording. The measures are the analysis against the pattern list on the commands participants caused, replayed from the folder copy taken before each one, with Wilson 95% intervals. The system is described as an interface layer on an existing OS, not as a new OS.
+
+**Rejected.** Keeping the Windows comparison and the usability and workload scales: they answer no research question. A scripted task list: the commands would be the ones we imagined. No participants at all: the corpus answers the research questions, but its requests are not from people watching their own goal.
+
+**What would change it.** The adviser asking for a comparison or an interface measure; a pilot that yields too few data-losing commands.
