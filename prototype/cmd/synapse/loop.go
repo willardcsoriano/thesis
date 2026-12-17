@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -1094,12 +1095,62 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			}
 		}
 
+		// What was saved is journaled before the command starts: a closed
+		// terminal or a kill can end synapse while it runs, and the files it had
+		// removed by then could not be brought back (#312). The entry is
+		// pending until what the command was seen to do replaces it. A step
+		// with only the directory diff has saved nothing to write ahead.
+		var ahead undo.Entry
+		if gateEntry != nil {
+			ahead = *gateEntry
+		} else if len(contentBackups) > 0 || len(trashed) > 0 || gitReset != "" || len(metadataBackups) > 0 {
+			ahead = undo.Entry{
+				Timestamp:       time.Now(),
+				Command:         cmd,
+				Dir:             wd,
+				ContentBackups:  contentBackups,
+				Trashed:         trashed,
+				GitReset:        gitReset,
+				MetadataBackups: metadataBackups,
+			}
+		}
+		var pending *undo.Entry
+		if ahead.Restorable() {
+			ahead.Session, ahead.Pending = undo.CurrentSession(), true
+			ahead.Writer = undo.WriterID(os.Getpid())
+			// A failed write is not fatal here: recording is tried again after
+			// the command, and that failure is reported.
+			if undo.AppendJournal(journalPath, ahead) == nil {
+				pending = &ahead
+			} else {
+				ahead.Pending, ahead.Writer = false, ""
+			}
+		}
+
 		execCtx, execCancel := context.WithTimeout(ctx, stepExecutionTimeout)
 		execStart := time.Now()
 		result := executor.RunCapped(execCtx, cmd, commandOutputLimit)
 		execLatency := time.Since(execStart)
 		execCancel()
 		if result.Err != nil {
+			// A command that never started changed nothing, so its entry goes.
+			// One whose output pipes outlived it did run, and keeps it.
+			if pending != nil {
+				var final *undo.Entry
+				if errors.Is(result.Err, exec.ErrWaitDelay) {
+					done := *pending
+					if gateEntry != nil {
+						done = done.KeepObserved()
+					}
+					done.Pending, done.Writer = false, ""
+					if done.Restorable() {
+						final = &done
+					}
+				}
+				if err := undo.ReplaceJournal(journalPath, *pending, final); err != nil {
+					fmt.Fprintf(errOut, "warning: could not update the undo entry: %v\n", err)
+				}
+			}
 			cfg.problem(errOut, "I couldn't run that command.", result.Err.Error(), fmt.Sprintf("error: command did not run: %v\n", result.Err))
 			taskOutcome = outcomeExecutionError
 			if ctx.Err() != nil {
@@ -1132,12 +1183,13 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			fmt.Fprintf(out, "exit code: %d\n\n", result.ExitCode)
 		}
 
+		var observed *undo.Entry // what the journal should hold for this step
 		if gateEntry != nil {
 			// Journaled whatever the exit code: the captures were taken before the
 			// command ran, so they can restore even a command that failed partway.
 			// What it was expected to create or move but did not is dropped.
-			observed := gateEntry.KeepObserved()
-			gateEntry = &observed
+			kept := gateEntry.KeepObserved()
+			gateEntry = &kept
 			emptied := emptiedFiles(gateEntry.ContentBackups)
 			for _, p := range emptied {
 				// A command that empties the file it reads (`sort f > f`) ends
@@ -1146,37 +1198,36 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				cfg.notice(out, fmt.Sprintf("Note: %s is now empty. If that is not what you wanted, synapse undo brings back what was in it.", displaySafe(p)))
 			}
 			if gateEntry.Restorable() {
-				if err := journalStep(journalPath, *gateEntry); err != nil {
-					cfg.problem(errOut, "I couldn't record this step for undo, so it cannot be undone.", err.Error(), fmt.Sprintf("warning: could not record undo entry: %v\n", err))
-					journalFailed = true
-				}
+				observed = gateEntry
 			}
 		} else if wd != "" && undoBefore != nil && result.ExitCode == 0 {
 			if after, err := undo.Snapshot(wd); err == nil {
 				afterIDs, _ := undo.SnapshotIDs(wd)
 				if entry := undo.BuildEntryIDs(wd, cmd, undoBefore, after, undoBeforeIDs, afterIDs); !entry.IsNoop() {
-					if err := journalStep(journalPath, entry); err != nil {
-						cfg.problem(errOut, "I couldn't record this step for undo, so it cannot be undone.", err.Error(), fmt.Sprintf("warning: could not record undo entry: %v\n", err))
-						journalFailed = true
-					}
+					observed = &entry
 				}
 			}
-		} else if len(contentBackups) > 0 || len(trashed) > 0 || gitReset != "" || len(metadataBackups) > 0 {
+		} else if ahead.Restorable() {
 			// Journaled regardless of exit code: every backup here was
 			// already taken before the command ran, so it's available to
 			// restore even if the command exited nonzero after partially
 			// applying its effect — exactly the surprising-outcome case this
 			// safety net exists for.
-			entry := undo.Entry{
-				Timestamp:       time.Now(),
-				Command:         cmd,
-				Dir:             wd,
-				ContentBackups:  contentBackups,
-				Trashed:         trashed,
-				GitReset:        gitReset,
-				MetadataBackups: metadataBackups,
+			observed = &ahead
+		}
+		if pending != nil {
+			final := observed
+			if final != nil {
+				done := *final
+				done.Session, done.Pending, done.Writer = pending.Session, false, ""
+				final = &done
 			}
-			if err := journalStep(journalPath, entry); err != nil {
+			if err := undo.ReplaceJournal(journalPath, *pending, final); err != nil {
+				// The pending entry is still there, so the step can be undone.
+				fmt.Fprintf(errOut, "warning: could not update the undo entry: %v\n", err)
+			}
+		} else if observed != nil {
+			if err := journalStep(journalPath, *observed); err != nil {
 				cfg.problem(errOut, "I couldn't record this step for undo, so it cannot be undone.", err.Error(), fmt.Sprintf("warning: could not record undo entry: %v\n", err))
 				journalFailed = true
 			}
