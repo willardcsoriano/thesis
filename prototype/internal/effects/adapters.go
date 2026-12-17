@@ -1037,16 +1037,22 @@ verify-commit verify-tag fsck annotate range-diff cherry --version`)
 
 func gitReadOnly(args []string) bool {
 	_, sub, rest := gitSplit(args)
+	if gitWrites(sub, rest) != "" {
+		return false
+	}
 	if sub == "" || gitReadSubs[sub] {
 		return true
 	}
 	o := parseOpts(rest, "")
 	switch sub {
 	case "branch":
+		if gitBranchChanges(rest) || gitBranchConfigures(rest) {
+			return false
+		}
 		return len(o.operands) == 0 || o.has("l", "list", "a", "r", "v", "vv", "show-current", "contains")
 	case "remote":
 		f := firstOperand(rest)
-		return f == "" || f == "show" || f == "get-url" || o.has("v")
+		return f == "" || f == "show" || f == "get-url"
 	case "tag":
 		return len(o.operands) == 0 || o.has("l", "list")
 	case "config":
@@ -1094,6 +1100,10 @@ func ruleGit(st *state, c *call) {
 	}
 	root := repoRoot(wd)
 	o := parseOpts(rest, "")
+	if why := gitWrites(sub, rest); why != "" {
+		st.opaque(c, why)
+		return
+	}
 	switch sub {
 	case "reset":
 		if !o.has("hard") {
@@ -1190,7 +1200,10 @@ func ruleGit(st *state, c *call) {
 		st.unrec(c, "git "+sub+" rewrites history or the working tree and is not modelled")
 	default:
 		if gitLocalSafe[sub] {
-			if sub == "branch" && o.has("d", "D", "delete", "m", "M", "move", "c", "C") {
+			if sub == "branch" && gitBranchConfigures(rest) {
+				st.opaque(c, "git branch edits a branch's settings")
+			}
+			if sub == "branch" && gitBranchChanges(rest) {
 				st.unrec(c, "git branch removes or renames a branch")
 			}
 			if sub == "tag" && o.has("d", "delete") {

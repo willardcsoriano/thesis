@@ -1,0 +1,253 @@
+package effects
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// writingForms are the commands of the read-only set that have an option or mode
+// which writes a file, changes the system, or runs another program. Each reports
+// whether args may select one. A command that does is not in the read-only form,
+// no rule covers it, and so it asks. The checks err towards asking: a letter
+// anywhere in a cluster counts, and so does any abbreviation of a long option.
+var writingForms = map[string]func(args []string) bool{
+	"file":    writingOption("C", "compile"),
+	"ss":      writingOption("KD", "kill", "diag"),
+	"lsof":    writingOption("D"),
+	"blkid":   writingOption("cg", "cache-file", "garbage-collect"),
+	"dmesg":   writingOption("CcDEn", "clear", "read-clear", "console-off", "console-on", "console-level"),
+	"history": writingOption("wa"),
+	"info":    writingOption("o", "output", "dribble"),
+	"tree":    writingOption("oR"), // -R writes 00Tree.html into each directory
+	"sdiff":   writingOption("o", "output", "diff-program"),
+	"sar":     writingOption("o"),
+	"lastlog": writingOption("CS", "clear", "set"),
+	"zstdcat": writingOption("o", "output", "rm"),
+	"jobs":    writingOption("x"), // jobs -x runs a command
+	"ag":      writingOption("", "pager"),
+	"ack":     writingOption("", "pager", "ackrc"),
+	"rg":      ripgrepRuns,
+	"man":     manRuns,
+	"less":    lessWrites,
+	"date":    dateSets,
+	"hostname": func(args []string) bool {
+		return len(parseOpts(args, "F", "file").operands) > 0 || hasShort(args, "Fb") || hasLong(args, "file", "boot")
+	},
+	"vi":    vimMayWrite,
+	"vim":   vimMayWrite,
+	"emacs": onlyOpens(`-nw|--no-window-system|-q|-Q|--quick|--no-init-file|--no-splash`),
+	"code":  editorMayAct,
+	"subl":  editorMayAct,
+	"mate":  editorMayAct,
+	"gedit": editorMayAct,
+	"kate":  editorMayAct,
+}
+
+// writingOption matches any of the short letters, or any of the long options.
+func writingOption(short string, long ...string) func([]string) bool {
+	return func(args []string) bool { return hasShort(args, short) || hasLong(args, long...) }
+}
+
+// options returns the arguments before "--".
+func options(args []string) []string {
+	if i := slices.Index(args, "--"); i >= 0 {
+		return args[:i]
+	}
+	return args
+}
+
+// hasShort reports whether a single-dash argument contains one of the letters.
+func hasShort(args []string, letters string) bool {
+	for _, a := range options(args) {
+		if len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.ContainsAny(a[1:], letters) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasLong reports whether an argument is one of the long options, or an
+// abbreviation of one.
+func hasLong(args []string, names ...string) bool {
+	for _, a := range options(args) {
+		given, ok := strings.CutPrefix(a, "--")
+		given, _, _ = strings.Cut(given, "=")
+		if !ok || given == "" {
+			continue
+		}
+		for _, n := range names {
+			if strings.HasPrefix(n, given) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ripgrepRuns matches the options that name a program for rg to run. rg takes no
+// abbreviations, and --pretty must not match --pre.
+func ripgrepRuns(args []string) bool {
+	for _, a := range options(args) {
+		name, _, _ := strings.Cut(a, "=")
+		if name == "--pre" || name == "--hostname-bin" {
+			return true
+		}
+	}
+	return false
+}
+
+// manRuns matches the options that name a program for man to run. Naming cat as
+// the pager is the usual way to print a page, and runs nothing that writes.
+func manRuns(args []string) bool {
+	var rest []string
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; {
+		case a == "--pager=cat" || a == "-Pcat":
+		case (a == "-P" || a == "--pager") && i+1 < len(args) && args[i+1] == "cat":
+			i++
+		default:
+			rest = append(rest, a)
+		}
+	}
+	return hasShort(rest, "CPH") || hasLong(rest, "config-file", "pager", "html")
+}
+
+// lessPlus are the +commands that only move or search.
+var lessPlus = regexp.MustCompile(`^\+\+?([FGgR]|[0-9]+[gG]?|/[^$\x00-\x1f\x7f]*)?$`)
+
+// lessWrites matches less's log file and lesskey options (a lesskey source can
+// set LESSOPEN) and any +command beyond movement, since +!cmd runs a shell and +s saves to a file.
+func lessWrites(args []string) bool {
+	for _, a := range options(args) {
+		if strings.HasPrefix(a, "+") && !lessPlus.MatchString(a) {
+			return true
+		}
+		if strings.HasPrefix(strings.ToLower(a), "--log") {
+			return true
+		}
+	}
+	return hasShort(args, "oOk") || hasLong(args, "lesskey-file", "lesskey-src", "lesskey-content")
+}
+
+// dateSets reports whether date may set the clock: by -s, or by an operand that
+// is not an output format. -I takes a value only when it is attached to it.
+func dateSets(args []string) bool {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--":
+			return slices.ContainsFunc(args[i+1:], notFormat)
+		case strings.HasPrefix(a, "--"):
+			name, _, attached := strings.Cut(a[2:], "=")
+			if strings.HasPrefix("set", name) {
+				return true
+			}
+			takesValue := strings.HasPrefix("date", name) || strings.HasPrefix("file", name) ||
+				strings.HasPrefix("reference", name) || strings.HasPrefix("rfc-3339", name)
+			if takesValue && !attached {
+				i++
+			}
+		case len(a) > 1 && a[0] == '-':
+		cluster:
+			for j := 1; j < len(a); j++ {
+				switch a[j] {
+				case 's':
+					return true
+				case 'I':
+					break cluster
+				case 'd', 'f', 'r':
+					if j == len(a)-1 {
+						i++
+					}
+					break cluster
+				}
+			}
+		case notFormat(a):
+			return true
+		}
+	}
+	return false
+}
+
+func notFormat(operand string) bool { return !strings.HasPrefix(operand, "+") }
+
+// onlyOpens is for an editor whose options and +commands can run code. Only the
+// listed options, a line number, and file names count as opening a file.
+func onlyOpens(flags string) func([]string) bool {
+	ok := regexp.MustCompile(`^(--|--help|--version|\+[0-9]*(:[0-9]+)?|` + flags + `)$`)
+	return func(args []string) bool {
+		for _, a := range options(args) {
+			if (strings.HasPrefix(a, "-") && a != "-" || strings.HasPrefix(a, "+")) && !ok.MatchString(a) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+var (
+	vimMayWrite  = onlyOpens(`-R|-n|-d|-b|-M|-m|-N|-v|-h|-[oOp][0-9]*|--noplugin|--clean`)
+	editorMayAct = func() func([]string) bool {
+		opens := onlyOpens(`-n|-a|-w|-r|-d|-g|-b|-h|-v|--new-window|--reuse-window|--add|--wait|--diff|--goto|--background|--new-document|--new-tab|--standalone|--list-extensions|--show-versions`)
+		return func(args []string) bool {
+			// code tunnel and code serve-web start servers.
+			return opens(args) || len(args) > 0 && (args[0] == "tunnel" || args[0] == "serve-web")
+		}
+	}()
+)
+
+// readsKeystrokes reports whether name, with standard input fed by the command
+// line, takes that input as editing commands. "vim -" reads it as text instead.
+func readsKeystrokes(name string, args []string) bool {
+	return (name == "vi" || name == "vim") && !slices.Contains(args, "-")
+}
+
+// gitBranchChanges reports whether git branch is given an option that deletes,
+// renames or copies a branch, and gitBranchConfigures one that edits its settings.
+func gitBranchChanges(rest []string) bool {
+	return hasShort(rest, "dDmMcC") || hasLong(rest, "delete", "move", "copy")
+}
+
+func gitBranchConfigures(rest []string) bool {
+	return hasShort(rest, "u") || hasLong(rest, "set-upstream-to", "unset-upstream", "edit-description")
+}
+
+// gitWrites says why a git command whose subcommand is otherwise taken as safe
+// writes a file, discards something, or runs a program; "" when it does not.
+func gitWrites(sub string, rest []string) string {
+	first := firstOperand(rest)
+	forced := hasShort(rest, "f") || hasLong(rest, "force")
+	switch {
+	case sub == "":
+		return ""
+	case (gitReadSubs[sub] || sub == "reflog" || sub == "stash") && slices.ContainsFunc(options(rest), func(a string) bool {
+		return a == "--output" || strings.HasPrefix(a, "--output=")
+	}):
+		return "git " + sub + " --output writes a file"
+	case sub == "grep" && (hasShort(rest, "O") || hasLong(rest, "open-files-in-pager")),
+		(sub == "ls-remote" || sub == "fetch" || sub == "clone") && hasLong(rest, "upload-pack"),
+		sub == "clone" && hasShort(rest, "u"),
+		sub == "push" && hasLong(rest, "receive-pack", "exec"),
+		sub == "submodule" && first == "foreach":
+		return "git " + sub + " runs a program it is given"
+	case sub == "fsck" && hasLong(rest, "lost-found"):
+		return "git fsck --lost-found writes files"
+	case (sub == "branch" || sub == "tag") && forced:
+		return "git " + sub + " --force moves an existing " + sub
+	case sub == "worktree" && (first == "remove" || first == "prune" || first == "move"),
+		sub == "worktree" && first == "add" && (forced || hasShort(rest, "B")):
+		return "git worktree " + first + " can remove or overwrite a worktree or branch"
+	case sub == "submodule" && (first == "deinit" || first == "update" && forced):
+		return "git submodule " + first + " can discard a submodule's working tree"
+	// --ref takes a value, so the subcommand is not always the first operand.
+	case sub == "notes" && (slices.Contains(rest, "remove") || slices.Contains(rest, "prune") || forced):
+		return "git notes discards notes"
+	case sub == "remote" && (first == "prune" || first == "update" && (hasShort(rest, "p") || hasLong(rest, "prune"))):
+		return "git remote " + first + " deletes remote-tracking branches"
+	case sub == "fetch" && (forced || hasShort(rest, "pP") || hasLong(rest, "prune", "prune-tags") ||
+		slices.ContainsFunc(rest, func(a string) bool { return strings.HasPrefix(a, "+") })):
+		return "git fetch can overwrite or delete refs"
+	}
+	return ""
+}
