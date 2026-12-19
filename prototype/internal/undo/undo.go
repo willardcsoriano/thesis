@@ -179,6 +179,48 @@ type Entry struct {
 	// an earlier part of the line to have moved or removed the path, and if that part
 	// did not happen, what stands there after undo is the original and is kept.
 	Preexisting map[string]FileID `json:"preexisting,omitempty"`
+	// Pending marks the entry written before its command ran and not yet
+	// replaced by what the command was seen to do: synapse was stopped in the
+	// middle, or the command is still running (#312).
+	Pending bool `json:"pending,omitempty"`
+	// Writer is the WriterID of the synapse that wrote a pending entry.
+	Writer string `json:"writer,omitempty"`
+}
+
+// Settled is what undo may act on. A finished entry is returned as it is. A
+// pending one only says what the command was expected to do, so it is judged
+// against what is on disk now: a move whose file is still where it started did
+// not happen, and neither did a creation or a move whose result is nowhere. A
+// git reset is never applied: nothing on disk says it ran, and applying it for
+// one that did not would drop commits made since.
+func (e Entry) Settled() Entry {
+	if !e.Pending {
+		return e
+	}
+	at := func(p string) string { return filepath.Join(e.Dir, p) }
+	// A file still sitting where one of its moves starts has made only the
+	// moves before that one.
+	stopped := map[FileID]bool{}
+	var moves []Move
+	for _, m := range e.Moves {
+		if m.ID != nil {
+			if id, ok := IDOf(at(m.OldPath)); ok && id == *m.ID {
+				stopped[id] = true
+			}
+			if stopped[*m.ID] {
+				continue
+			}
+		}
+		// With no identity to go by, only a destination that was free before
+		// and a source that is gone say the move happened.
+		if _, err := os.Lstat(at(m.OldPath)); m.ID == nil && (m.NewExisted || err == nil) {
+			continue
+		}
+		moves = append(moves, m)
+	}
+	e.Moves = moves
+	e.GitReset = ""
+	return e.KeepObserved()
 }
 
 // Inverse is one command that undoes a change to package or service state.
@@ -1260,6 +1302,56 @@ func AppendJournal(path string, e Entry) error {
 	})
 }
 
+// ReplaceJournal replaces the newest entry equal to old with new, or removes
+// it when new is nil. Another session may have appended since old was written,
+// so it need not be the last. If old is gone, nothing is written and the error
+// is ErrJournalChanged: putting back an entry that was already undone would
+// leave one that can never apply in front of every older one.
+func ReplaceJournal(path string, old Entry, new *Entry) error {
+	want, err := json.Marshal(old)
+	if err != nil {
+		return fmt.Errorf("encoding undo entry: %w", err)
+	}
+	var line []byte
+	if new != nil {
+		if line, err = json.Marshal(new); err != nil {
+			return fmt.Errorf("encoding undo entry: %w", err)
+		}
+	}
+	// An entry read back from the journal has lost the bytes of a name that is
+	// not UTF-8, so old is compared as it would read.
+	var read Entry
+	if err := json.Unmarshal(want, &read); err != nil {
+		return fmt.Errorf("decoding undo entry: %w", err)
+	}
+	if want, err = json.Marshal(read); err != nil {
+		return fmt.Errorf("encoding undo entry: %w", err)
+	}
+	return withJournalLock(path, func() error {
+		lines, err := readJournal(path)
+		if err != nil {
+			return err
+		}
+		for i := len(lines) - 1; i >= 0; i-- {
+			if lines[i].entry == nil {
+				continue
+			}
+			if b, _ := json.Marshal(lines[i].entry); bytes.Equal(b, want) {
+				if new == nil {
+					lines = append(lines[:i], lines[i+1:]...)
+				} else {
+					lines[i].raw = line
+				}
+				return rewriteJournal(path, lines)
+			}
+		}
+		if new != nil {
+			return ErrJournalChanged
+		}
+		return nil
+	})
+}
+
 // PeekLastJournal returns the most recent entry in the journal at path
 // without removing it — for showing the user what an undo would do before
 // they've confirmed it. ok is false (with a zero Entry) if the journal
@@ -1334,20 +1426,26 @@ func popLocked(path string, want *Entry) (Entry, bool, error) {
 		}
 	}
 	popped := *lines[i].entry
+	if err := rewriteJournal(path, append(lines[:i], lines[i+1:]...)); err != nil {
+		return Entry{}, false, err
+	}
+	return popped, true, nil
+}
+
+// rewriteJournal replaces the journal at path with lines. The caller holds the
+// lock.
+func rewriteJournal(path string, lines []journalLine) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".undo-journal-*")
 	if err != nil {
-		return Entry{}, false, fmt.Errorf("rewriting undo journal %s: %w", path, err)
+		return fmt.Errorf("rewriting undo journal %s: %w", path, err)
 	}
 	defer os.Remove(tmp.Name()) // no-op once renamed
 	w := bufio.NewWriter(tmp)
-	for j, l := range lines {
-		if j == i {
-			continue
-		}
+	for _, l := range lines {
 		w.Write(l.raw)
 		w.WriteByte('\n')
 	}
-	if err := w.Flush(); err == nil {
+	if err = w.Flush(); err == nil {
 		err = tmp.Sync()
 	}
 	if cerr := tmp.Close(); err == nil {
@@ -1360,9 +1458,9 @@ func popLocked(path string, want *Entry) (Entry, bool, error) {
 		err = os.Rename(tmp.Name(), path)
 	}
 	if err != nil {
-		return Entry{}, false, fmt.Errorf("rewriting undo journal %s: %w", path, err)
+		return fmt.Errorf("rewriting undo journal %s: %w", path, err)
 	}
-	return popped, true, nil
+	return nil
 }
 
 // journalLine is one line of the journal: its bytes, and its entry when it
