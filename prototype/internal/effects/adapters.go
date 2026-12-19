@@ -1044,6 +1044,7 @@ func gitReadOnly(args []string) bool {
 		return true
 	}
 	o := parseOpts(rest, "")
+	rest = gitOptions(sub, rest)
 	switch sub {
 	case "branch":
 		if gitBranchChanges(rest) || gitBranchConfigures(rest) {
@@ -1200,13 +1201,14 @@ func ruleGit(st *state, c *call) {
 		st.unrec(c, "git "+sub+" rewrites history or the working tree and is not modelled")
 	default:
 		if gitLocalSafe[sub] {
+			rest := gitOptions(sub, rest)
 			if sub == "branch" && gitBranchConfigures(rest) {
 				st.opaque(c, "git branch edits a branch's settings")
 			}
 			if sub == "branch" && gitBranchChanges(rest) {
 				st.unrec(c, "git branch removes or renames a branch")
 			}
-			if sub == "tag" && o.has("d", "delete") {
+			if sub == "tag" && (hasShort(rest, "d") || hasLong(rest, "delete")) {
 				st.unrec(c, "git tag removes a tag")
 			}
 			if sub == "stash" && (firstOperand(rest) == "drop" || firstOperand(rest) == "clear") {

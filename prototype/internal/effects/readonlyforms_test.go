@@ -81,6 +81,20 @@ func TestWritingFormsAsk(t *testing.T) {
 		"date -u -I 010100002030",
 		"date -us 2030-01-01",
 		"hostname --fil=a.txt",
+		"less -p $'a\\r!touch x\\r' a.txt",
+		"less $'-pa\\r!touch x\\r' a.txt",
+		"less $'-Sp' $'a\\r!touch x\\r' a.txt",
+		"less $'--pattern=a\\r!touch x\\r' a.txt",
+		"less --PATTERN $'a\\r!touch x\\r' a.txt",
+		"less '-Pfoo$+!touch x' a.txt",
+		"less -P 'foo$Ox' a.txt",
+		"git tag --del v1",
+		"git notes edit -m '' HEAD",
+		"git remote set-url -d origin x",
+		"git remote rename -d origin other",
+		"git remote rename origin other",
+		"git remote set-head -d origin",
+		"git remote set-head origin --del",
 	} {
 		t.Run(cmd, func(t *testing.T) {
 			an := analyze(t, fixture(t), cmd, true)
@@ -102,6 +116,8 @@ func TestReadingFormsStillRun(t *testing.T) {
 		"git tag -l", "git worktree list", "git submodule status", "git fetch origin main",
 		"git branch side", "git tag v2",
 		"jobs -l", "git remote -v", "git branch -v", "git branch -r --contains HEAD", "date -r a.txt +%s", "date -uIseconds",
+		"less -p 'end$' a.txt", "less -pmain a.txt", "git branch --sort -committerdate", "git branch -a --sort -committerdate",
+		"git tag -l --sort -v:refname", "git tag --sort -creatordate", "git remote set-head origin -a",
 	} {
 		t.Run(cmd, func(t *testing.T) {
 			an := analyze(t, fixture(t), cmd, true)
