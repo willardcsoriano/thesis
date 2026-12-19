@@ -79,5 +79,5 @@ gomod	mvdan.cc/sh/v3	-	no	build: shell parser and expander compiled into synapse
 gomod	charm.land/bubbletea/v2	-	no	build: the TUI's event loop, compiled into synapse
 gomod	charm.land/bubbles/v2	-	no	build: the TUI's text input and spinner, compiled into synapse
 gomod	charm.land/lipgloss/v2	-	no	build: the TUI's styling, compiled into synapse
-gomod	golang.org/x/sys	-	no	build: system calls for restoring files across filesystems, compiled into synapse
+gomod	golang.org/x/sys	-	no	build: system calls, here statx for file birth times, compiled into synapse
 apt	libsecret-tools	secret-tool	no	study: tools/agentprobe-run/run.sh reads the Claude token from the desktop keyring, so it is never typed or stored in a file

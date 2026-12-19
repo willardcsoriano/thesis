@@ -49,3 +49,30 @@ func TestAReusedInodeIsNotARename(t *testing.T) {
 		t.Errorf("a real rename gave moves %v, want one", e.Moves)
 	}
 }
+
+// The same pairing with birth times set directly: an inode that matches under a
+// new birth time is a rename only when kind, size and mtime match too, and is
+// otherwise left where it is.
+func TestPairingWhenBirthTimesDiffer(t *testing.T) {
+	was := Seen{ID: FileID{Dev: 1, Ino: 2}, Born: 10, Size: 3, ModTime: 100}
+	for name, c := range map[string]struct {
+		change         func(*Seen)
+		moves, created int
+		unhandled      int
+	}{
+		"same birth time":   {func(s *Seen) { s.Size = 9 }, 1, 0, 0},
+		"only born differs": {func(s *Seen) { s.Born = 20 }, 1, 0, 0},
+		"size differs":      {func(s *Seen) { s.Born, s.Size = 20, 4 }, 0, 0, 2},
+		"mtime differs":     {func(s *Seen) { s.Born, s.ModTime = 20, 101 }, 0, 0, 2},
+		"kind differs":      {func(s *Seen) { s.Born, s.Type = 20, os.ModeSymlink }, 0, 0, 2},
+		"another inode":     {func(s *Seen) { s.ID.Ino = 3 }, 0, 1, 1},
+	} {
+		now := was
+		c.change(&now)
+		e := BuildEntryIDs("/d", "mv a b", map[string]bool{"a": true}, map[string]bool{"b": true},
+			map[string]Seen{"a": was}, map[string]Seen{"b": now})
+		if len(e.Moves) != c.moves || len(e.Created) != c.created || len(e.Unhandled) != c.unhandled {
+			t.Errorf("%s: moves %v created %q unhandled %q", name, e.Moves, e.Created, e.Unhandled)
+		}
+	}
+}

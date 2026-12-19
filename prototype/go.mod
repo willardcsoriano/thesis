@@ -6,8 +6,8 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.2.0
 	charm.land/lipgloss/v2 v2.1.1
-	mvdan.cc/sh/v3 v3.15.0
 	golang.org/x/sys v0.50.0
+	mvdan.cc/sh/v3 v3.15.0
 )
 
 require (
