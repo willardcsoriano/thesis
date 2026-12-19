@@ -1046,7 +1046,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		// a single step when the command itself is a chain (e.g. "chmod -R
 		// 755 dir && rm other.txt" triggers both metadata backup and trash).
 		var undoBefore map[string]bool
-		var undoBeforeIDs map[string]undo.FileID
+		var undoBeforeIDs map[string]undo.Seen
 		var gateEntry *undo.Entry
 		var contentBackups []undo.ContentBackup
 		var trashed []undo.TrashedItem

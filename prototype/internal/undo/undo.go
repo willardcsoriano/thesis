@@ -69,6 +69,8 @@ import (
 	"time"
 
 	"synapseos/internal/executor"
+
+	"synapseos/internal/birthtime"
 )
 
 // Move is one file or directory this package believes moved from OldPath to
@@ -345,11 +347,18 @@ func Snapshot(dir string) (map[string]bool, error) {
 // that appeared with the same FileID is a rename or move, whatever either is called.
 type FileID struct{ Dev, Ino uint64 }
 
+// Seen is a file as one snapshot listed it. The birth time tells it from a later
+// file that was given its inode, which would otherwise read as a rename of it.
+type Seen struct {
+	ID   FileID
+	Born int64 // 0 where the filesystem does not say
+}
+
 // SnapshotIDs is Snapshot's companion: the FileID of each path Snapshot would
 // list, from lstat so a symlink is identified as itself. Take both before the
 // command runs and both after, and pass them to BuildEntryIDs.
-func SnapshotIDs(dir string) (map[string]FileID, error) {
-	ids := map[string]FileID{}
+func SnapshotIDs(dir string) (map[string]Seen, error) {
+	ids := map[string]Seen{}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("snapshot %s: %w", dir, err)
@@ -357,7 +366,7 @@ func SnapshotIDs(dir string) (map[string]FileID, error) {
 	record := func(rel, abs string) {
 		if fi, err := os.Lstat(abs); err == nil {
 			if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-				ids[rel] = FileID{Dev: uint64(st.Dev), Ino: uint64(st.Ino)}
+				ids[rel] = Seen{ID: FileID{Dev: uint64(st.Dev), Ino: uint64(st.Ino)}, Born: birthtime.Of(abs)}
 			}
 		}
 	}
@@ -392,7 +401,7 @@ func BuildEntry(dir, cmd string, before, after map[string]bool) Entry {
 // record "renamed.txt" as created and delete it on undo. Whatever identity
 // cannot pair falls back to the basename rule, which still covers moves across
 // filesystems (a new inode). Nil id maps give plain BuildEntry behaviour.
-func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, afterIDs map[string]FileID) Entry {
+func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, afterIDs map[string]Seen) Entry {
 	var appeared, disappeared []string
 	for p := range after {
 		if !before[p] {
@@ -419,7 +428,7 @@ func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, af
 	usedAppeared := map[string]bool{}
 
 	if beforeIDs != nil && afterIDs != nil {
-		byID := map[FileID][]string{}
+		byID := map[Seen][]string{}
 		for _, p := range disappeared {
 			if id, ok := beforeIDs[p]; ok {
 				byID[id] = append(byID[id], p)

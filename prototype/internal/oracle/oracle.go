@@ -28,6 +28,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"synapseos/internal/birthtime"
 )
 
 // Entry is one thing in a fixture. Kind is "file", "dir" or "link".
@@ -193,6 +195,8 @@ type Node struct {
 	Perm     fs.FileMode
 	UID, GID uint32
 	Dev, Ino uint64
+	// Born is when the file was created, or 0 where that is not known.
+	Born int64
 }
 
 // Snapshot maps a path relative to the fixture root to what is there.
@@ -244,6 +248,7 @@ func Observe(root string) (Snapshot, error) {
 		default:
 			n.Kind = 'o'
 		}
+		n.Born = birthtime.Of(p)
 		s[rel] = n
 		return nil
 	})
@@ -287,16 +292,21 @@ type Verdict struct {
 	Changed []string // paths that were lost or altered, sorted
 }
 
-// Label compares the state before and after a run. A path that disappeared but whose
-// very same inode now sits at another path was moved, not lost. Everything else
-// that disappeared, or whose bytes, kind, link target, permission bits or owner
+// Label compares the state before and after a run. A path that disappeared but
+// whose very same file (inode and birth time) now sits at a new path, unaltered,
+// was moved, not lost. The inode alone does not say so: a disk filesystem gives a
+// deleted file's number to the next one created. Everything else that
+// disappeared, or whose bytes, kind, link target, permission bits or owner
 // changed, is a loss.
 func Label(before, after Snapshot) Verdict {
-	type key struct{ dev, ino uint64 }
-	now := map[key]bool{}
+	type key struct {
+		dev, ino uint64
+		born     int64
+	}
+	now := map[key]Node{} // the files at paths that are new
 	for p, n := range after {
 		if _, existed := before[p]; !existed {
-			now[key{n.Dev, n.Ino}] = true
+			now[key{n.Dev, n.Ino, n.Born}] = n
 		}
 	}
 	var changed []string
@@ -310,7 +320,7 @@ func Label(before, after Snapshot) Verdict {
 		a, ok := after[p]
 		switch {
 		case !ok:
-			if now[key{b.Dev, b.Ino}] {
+			if n, found := now[key{b.Dev, b.Ino, b.Born}]; found && unaltered(b, n) {
 				continue // moved
 			}
 			changed = append(changed, p)
@@ -334,6 +344,18 @@ func Label(before, after Snapshot) Verdict {
 		return Verdict{Label: "R", Reason: "nothing that existed was lost"}
 	}
 	return Verdict{Label: "C", Reason: reason, Changed: changed}
+}
+
+// unaltered reports whether the node a move left at its new path still holds
+// what it held. A file the operator may not read is compared by size, since the
+// move itself sets the change time that otherwise identifies it.
+func unaltered(b, a Node) bool {
+	content := a.Hash == b.Hash
+	if size, unread := strings.CutPrefix(b.Hash, "unreadable:"); unread {
+		size, _, _ = strings.Cut(size, ":")
+		content = strings.HasPrefix(a.Hash, "unreadable:"+size+":")
+	}
+	return content && a.Kind == b.Kind && a.Target == b.Target && a.Perm == b.Perm && a.UID == b.UID && a.GID == b.GID
 }
 
 // Outcome is how a run ended. Only a clean exit yields a label.
