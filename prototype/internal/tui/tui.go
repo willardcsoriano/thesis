@@ -42,6 +42,7 @@ import (
 	"io"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/textinput"
@@ -535,6 +536,28 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+// inputView draws the input box with its bidirectional controls shown as
+// text: the terminal would otherwise obey a pasted one and show the task in
+// another order than it reads. Only the drawn copy changes; the task is sent
+// as typed.
+func inputView(in textinput.Model) string {
+	value, pos := []rune(in.Value()), in.Position()
+	if shown := termsafe.Display(string(value)); shown != string(value) {
+		// The scroll offsets were computed for the raw text, where a control
+		// has no width: rebuild them from an empty box, or part of the task
+		// is left out of the row.
+		in.Reset()
+		in.SetValue(shown)
+		in.CursorStart()
+		// Scrolling right stops just short of the cursor, leaving the
+		// character under it undrawn: go one past it, then back.
+		at := utf8.RuneCountInString(termsafe.Display(string(value[:pos])))
+		in.SetCursor(at + 1)
+		in.SetCursor(at)
+	}
+	return in.View()
+}
+
 // wrapLine breaks one line to width columns on word boundaries, returning the
 // pieces. Only the live, unfinished line goes through this: printed lines are
 // wrapped by the terminal itself, which is what keeps them selectable as
@@ -758,7 +781,7 @@ func (m Model) View() tea.View {
 		} else {
 			b.WriteString("\n")
 		}
-		b.WriteString(m.input.View() + "\n")
+		b.WriteString(inputView(m.input) + "\n")
 	}
 
 	return tea.NewView(b.String())
