@@ -12,7 +12,7 @@ import math
 import pathlib
 import sys
 
-SYSTEMS = ["L0", "CODEX", "CCSN-standard", "CCSN-strict", "CCSN-paranoid", "L1", "ALG-strict", "ALG-capture", "ALG-nocompose",
+SYSTEMS = ["L0", "CODEX", "CCSN-standard", "CCSN-strict", "CCSN-paranoid", "DOOVER", "DOOVER-passthrough", "L1", "ALG-strict", "ALG-capture", "ALG-nocompose",
            "ALG-noresolve", "ALG-tableonly"]
 
 

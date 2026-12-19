@@ -1,0 +1,17 @@
+About the three round-7 rerun files of 2026-12-16
+(classifier_out7-, results_round7- and stats_round7-rerun-2026-12-16).
+
+Run on the dev VM: go run ./cmd/listpilot pilot/corpus7.jsonl, with
+GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1, then analyze.py and stats.py.
+The committed round-7 files are the paper's numbers and stand.
+
+ALG-strict and ALG-capture show a silent loss of 3 of 405 here, where the
+committed files and the paper have 0. The three are N295, N341 and N423. They
+are residue of this VM, not of a change to the code:
+docs/analyzer-defects.md (defect 15) records that the same three differ on main.
+
+Against origin/main on the same VM, this change alters nine decisions, all of
+them the list arm's claim that a copy exists (prompted and class are the same):
+N058, N067, N252, N301 and N385 have only a descriptor redirect such as
+2>/dev/null; N206 has a '>' inside a quoted string; T007, T020 and T064
+redirect onto "$f", which is not known before the line runs.

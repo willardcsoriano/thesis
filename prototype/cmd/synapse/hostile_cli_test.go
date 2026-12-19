@@ -23,6 +23,7 @@ import (
 	"synapseos/internal/effects"
 	"synapseos/internal/gate"
 	"synapseos/internal/ollama"
+	"synapseos/internal/racetest"
 	"synapseos/internal/undo"
 )
 
@@ -151,6 +152,9 @@ func TestCommandsStillGetTheDefaultSIGPIPE(t *testing.T) {
 // A command that prints hundreds of megabytes must not make synapse hold
 // them all in memory.
 func TestHugeCommandOutputIsBounded(t *testing.T) {
+	if racetest.Reran(t, "HOME="+realHome) { // HOME for the build cache
+		return
+	}
 	m := newFakeModel(t, runStep("head -c 300000000 /dev/zero | tr '\\0' a"))
 	r := execSynapse(t, synapseRun{args: []string{"run", "--json", "print a lot"}, env: m.env()})
 	if r.code != exitOK {
@@ -191,6 +195,40 @@ func TestTextModeNeutralisesTerminalEscapes(t *testing.T) {
 	j := execSynapse(t, synapseRun{args: []string{"run", "--json", "print it"}, env: m2.env()})
 	if !strings.Contains(j.stdout, `\u001b`) {
 		t.Errorf("--json did not keep the raw escape: %q", j.stdout)
+	}
+}
+
+// The same for bidirectional controls, which make a terminal show text in
+// another order than it runs: the command, its output, and what undo and the
+// session's memory print back show them as escapes. --json keeps them.
+func TestTextModeShowsBidiControls(t *testing.T) {
+	const rlo = "\u202e"
+	cmd := "printf 'a" + rlo + "b\\n'; touch 'made" + rlo + "txt'"
+	m := newFakeModel(t, runStep(cmd))
+	home, dir := t.TempDir(), t.TempDir()
+	r := execSynapse(t, synapseRun{args: []string{"run", "print it"}, env: m.env(), home: home, dir: dir})
+	if strings.Contains(r.stdout+r.stderr, rlo) || !strings.Contains(r.stdout, `a\u202eb`) {
+		t.Errorf("run: stdout %q stderr %q", r.stdout, r.stderr)
+	}
+	u := execSynapse(t, synapseRun{args: []string{"undo"}, home: home, dir: dir, stdin: "n\n"})
+	if strings.Contains(u.stdout+u.stderr, rlo) || !strings.Contains(u.stdout, `made\u202etxt`) {
+		t.Errorf("undo: stdout %q stderr %q", u.stdout, u.stderr)
+	}
+	asked := newFakeModel(t, runStep("shred 'gone"+rlo+"txt'"))
+	a := execSynapse(t, synapseRun{args: []string{"run", "delete it"}, env: asked.env()})
+	if strings.Contains(a.stdout+a.stderr, rlo) || !strings.Contains(a.stdout+a.stderr, `gone\u202etxt`) {
+		t.Errorf("not run: stdout %q stderr %q", a.stdout, a.stderr)
+	}
+	told := newFakeModel(t, runStep("true"))
+	told.answer.Store("safe" + rlo + "answer")
+	s := execSynapse(t, synapseRun{args: []string{"run", "tell me"}, env: told.env()})
+	if strings.Contains(s.stdout+s.stderr, rlo) || !strings.Contains(s.stdout, `safe\u202eanswer`) {
+		t.Errorf("answer: stdout %q stderr %q", s.stdout, s.stderr)
+	}
+	m2 := newFakeModel(t, runStep(cmd))
+	j := execSynapse(t, synapseRun{args: []string{"run", "--json", "print it"}, env: m2.env()})
+	if !strings.Contains(j.stdout, rlo) {
+		t.Errorf("--json did not keep the raw control: %q", j.stdout)
 	}
 }
 
@@ -425,6 +463,9 @@ func TestTermAndHangupJournalWhatRanAndExitCleanly(t *testing.T) {
 
 // stdin from /dev/zero: bounded memory, and the confirmation declines.
 func TestEndlessStdinIsBoundedAndDeclines(t *testing.T) {
+	if racetest.Reran(t, "HOME="+realHome) { // HOME for the build cache
+		return
+	}
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "keep.txt"), "x")
 	m := newFakeModel(t, runStep("rm keep.txt"))
@@ -579,5 +620,14 @@ func TestGiveUpNoticeFindsTheFailedStepsError(t *testing.T) {
 	}
 	if !strings.Contains(r.stdout, "Its error message is above") {
 		t.Errorf("the notice does not point at the error:\n%s", r.stdout)
+	}
+}
+
+func TestDemoShowsControlsInTheCommand(t *testing.T) {
+	const rlo = "\u202e"
+	m := newFakeModel(t, runStep("echo a"+rlo+"b"))
+	r := execSynapse(t, synapseRun{args: []string{"demo"}, env: m.env()})
+	if strings.Contains(r.stdout, rlo) || !strings.Contains(r.stdout, `a\u202eb`) {
+		t.Errorf("stdout %q stderr %q", r.stdout, r.stderr)
 	}
 }
