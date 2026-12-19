@@ -6,6 +6,12 @@ import "testing"
 func TestGitSettingWritesAsk(t *testing.T) {
 	wd := fixture(t)
 	for _, cmd := range []string{
+		// xargs adds the operands when it runs (the review of #364).
+		"echo user.name x | xargs git config",
+		"printf 'user.name\\nx\\n' | xargs -n2 git config",
+		"printf 'user.name x\\n' | xargs git config --global",
+		"echo x | xargs git config user.name",
+		"echo -e 'user.name\\0x' | xargs -0 git config",
 		"git config user.email new@example.invalid",
 		"git config --global core.editor vim",
 		"git config --unset user.email",
@@ -43,6 +49,9 @@ func TestGitSettingWritesAsk(t *testing.T) {
 func TestGitSettingReadsPass(t *testing.T) {
 	wd := fixture(t)
 	for _, cmd := range []string{
+		// A read option before the operands xargs adds keeps it a read.
+		"echo user.name | xargs git config --get",
+		"echo a.b | xargs git config --global --get-all",
 		"git config user.email",
 		"git config --get user.email",
 		"git config --global --get-all a.b",
@@ -58,6 +67,23 @@ func TestGitSettingReadsPass(t *testing.T) {
 	} {
 		if v := analyze(t, wd, cmd, false).Verdict(); v.Class != Recoverable {
 			t.Errorf("%q: %v %q, want recoverable", cmd, v.Class, v.Reasons)
+		}
+	}
+}
+
+// With resolution on, what xargs feeds git config is read and judged.
+func TestGitConfigFedByXargsIsResolved(t *testing.T) {
+	wd := fixture(t)
+	for cmd, want := range map[string]Class{
+		"echo user.name x | xargs git config":                 Unrecoverable,
+		"printf 'user.name\\nx\\n' | xargs -n2 git config":    Unrecoverable,
+		"printf 'user.name x\\n' | xargs git config --global": Unrecoverable,
+		"echo x | xargs git config user.name":                 Unrecoverable,
+		"echo -e 'user.name\\0x' | xargs -0 git config":       Unrecoverable,
+		"echo user.name | xargs git config":                   Recoverable,
+	} {
+		if v := analyze(t, wd, cmd, true).Verdict(); v.Class != want {
+			t.Errorf("%q: %v %q, want %v", cmd, v.Class, v.Reasons, want)
 		}
 	}
 }
