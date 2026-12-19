@@ -41,6 +41,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -114,6 +115,8 @@ type (
 	// toggleDetailsMsg flips the details view. It travels through the events
 	// channel so it takes effect in order with the events around it.
 	toggleDetailsMsg struct{}
+	// stopMsg says synapse has been told to stop.
+	stopMsg struct{}
 	// warmDoneMsg reports that the startup warm-up has finished, successfully or not.
 	warmDoneMsg struct{}
 )
@@ -189,6 +192,16 @@ type Model struct {
 	// answers carries a confirmation verdict back to the blocked task.
 	// Buffered by one so Update never blocks the UI thread delivering it.
 	answers chan bool
+
+	// session ends when synapse has been told to stop; every task's context
+	// comes from it. closed is closed once the program has stopped reading
+	// events, so a task still finishing never blocks on a UI that is gone.
+	// tasks counts the tasks still running.
+	session context.Context
+	closed  chan struct{}
+	tasks   *sync.WaitGroup
+	// stopping is set once synapse has been told to stop.
+	stopping bool
 
 	// pendingConfirm is the prompt text while a confirmation is awaiting
 	// a keypress; empty when no confirmation is outstanding.
@@ -277,6 +290,9 @@ func newModel(run TaskRunner, stateless bool) Model {
 		width:   defaultWidth,
 		events:  make(chan tea.Msg, 256),
 		answers: make(chan bool, 1),
+		session: context.Background(),
+		closed:  make(chan struct{}),
+		tasks:   &sync.WaitGroup{},
 		print:   func(s string) tea.Cmd { return tea.Println(s) },
 		header:  strings.Join(hints, "\n"),
 	}
@@ -479,6 +495,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, cmd
 
+	case stopMsg:
+		// The task's context has already ended. Quit once it has reported,
+		// so what it says on the way out is shown.
+		if !m.running {
+			m.quitting = true
+			return m, tea.Quit
+		}
+		m.stopping, m.cancelled, m.pendingConfirm = true, true, ""
+		return m, nil
+
 	case warmDoneMsg:
 		m.warming = false
 		return m, nil
@@ -500,6 +526,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, sequence(out, waitForEvent(m.events))
 
 	case confirmRequestMsg:
+		if m.stopping || m.cancelled {
+			// The task is no longer waiting for this answer.
+			return m, waitForEvent(m.events)
+		}
 		m.pendingConfirm = termsafe.Display(string(msg))
 		return m, waitForEvent(m.events)
 
@@ -527,6 +557,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.last = m.cur
 		}
 		m.cur, m.status, m.blockOpen, m.cancelled = taskRecord{}, "", false, false
+		if m.stopping {
+			m.quitting = true
+			return m, sequence(append(tail, m.appendOutput(closing), tea.Quit)...)
+		}
 		tail = append(tail, m.appendOutput(closing), waitForEvent(m.events))
 		return m, sequence(tail...)
 	}
@@ -590,6 +624,9 @@ func (m Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		if m.running && m.cancelTask != nil {
 			m.cancelTask()
 			m.cancelled = true
+			// The task is no longer waiting: a "y" pressed now approves
+			// nothing.
+			m.pendingConfirm = ""
 			// No scrollback line here on purpose: the in-flight step may
 			// still finish, or already have, and a flat "cancelling" printed
 			// now would misreport that. taskDoneMsg has the real picture.
@@ -677,10 +714,13 @@ func (m Model) answerConfirm(ok bool) (tea.Model, tea.Cmd) {
 // startTask launches the injected runner on its own goroutine, wiring its
 // output and its confirmation callback back through the event channels.
 func (m Model) startTask(task string) (tea.Model, tea.Cmd) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(m.session)
 	m.running = true
 	m.cancelTask = cancel
 	m.cancelled = false // defensive: taskDoneMsg already clears this, but a new task must never start reading a stale flag
+	// Each task has its own channel: an answer its task never read must not
+	// answer the next task's question.
+	m.answers = make(chan bool, 1)
 	var forceRepaint tea.Cmd
 	if m.neat {
 		// The previous turn stays visible until this moment on purpose — a
@@ -708,18 +748,29 @@ func (m Model) startTask(task string) (tea.Model, tea.Cmd) {
 	echo := m.echo(task)
 	m.blockOpen = false
 
-	events, answers, run := m.events, m.answers, m.run
-	w := msgWriter{events: events}
+	events, answers, run, tasks := m.events, m.answers, m.run, m.tasks
+	w := msgWriter{events: events, closed: m.closed}
 
+	// An ended context declines: nobody is going to answer.
 	confirm := func(prompt string) bool {
-		events <- confirmRequestMsg(prompt)
-		return <-answers
+		if ctx.Err() != nil {
+			return false
+		}
+		w.send(confirmRequestMsg(prompt))
+		select {
+		case ok := <-answers:
+			return ok && ctx.Err() == nil
+		case <-ctx.Done():
+			return false
+		}
 	}
 
+	tasks.Add(1)
 	go func() {
+		defer tasks.Done()
 		defer cancel()
 		code := run(ctx, task, confirm, w, w)
-		events <- taskDoneMsg{code: code}
+		w.send(taskDoneMsg{code: code})
 	}()
 
 	// Deliberately no waitForEvent here. Exactly one listener may be
@@ -790,16 +841,27 @@ func (m Model) View() tea.View {
 // msgWriter adapts the io.Writer the task loop writes progress to into
 // bubbletea messages. Write copies its argument (via string conversion)
 // because io.Writer explicitly permits callers to reuse the buffer.
-type msgWriter struct{ events chan<- tea.Msg }
+type msgWriter struct {
+	events chan<- tea.Msg
+	closed <-chan struct{}
+}
+
+// send delivers msg, or drops it once the program has stopped reading.
+func (w msgWriter) send(msg tea.Msg) {
+	select {
+	case w.events <- msg:
+	case <-w.closed:
+	}
+}
 
 func (w msgWriter) Write(p []byte) (int, error) {
-	w.events <- outputMsg(string(p))
+	w.send(outputMsg(string(p)))
 	return len(p), nil
 }
 
 // Emit makes msgWriter a loopevent.Emitter: a loop handed this writer reports
 // commands, results, and answers as events instead of writing them as text.
-func (w msgWriter) Emit(e loopevent.Event) { w.events <- eventMsg(e) }
+func (w msgWriter) Emit(e loopevent.Event) { w.send(eventMsg(e)) }
 
 // Run starts TUI mode against the real terminal, driving the supplied
 // runner. Returns whatever error bubbletea's own Run reports.
@@ -811,18 +873,40 @@ func Run(run TaskRunner) error {
 // (typically loading the language model) while the session is already usable,
 // and the UI says so until it returns. A nil warm behaves exactly like Run.
 func RunWithWarmup(run TaskRunner, warm func(context.Context) error) error {
-	return RunModelWithWarmup(NewModel(run), warm)
+	return RunModelWithWarmup(context.Background(), NewModel(run), warm)
 }
 
 // RunModelWithWarmup is RunWithWarmup for a caller that built its own Model —
 // NewScratchModel, for instance — rather than the default NewModel. Kept
 // separate rather than adding a constructor parameter to RunWithWarmup: that
 // would change a signature every existing caller and test already uses.
-func RunModelWithWarmup(m Model, warm func(context.Context) error) error {
+//
+// Ending ctx tells the session to stop: the running task is cancelled and the
+// program quits once it has reported. However the program ends, this returns
+// only after every task has, so no command it started is left running. The
+// program installs no signal handler of its own; the caller turns signals into
+// the end of ctx.
+func RunModelWithWarmup(ctx context.Context, m Model, warm func(context.Context) error, opts ...tea.ProgramOption) error {
 	if warm != nil {
 		m.warm, m.warming = warm, true
 	}
-	_, err := tea.NewProgram(m).Run()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	m.session = ctx
+	p := tea.NewProgram(m, append(opts, tea.WithoutSignalHandler())...)
+	ended := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			p.Send(stopMsg{})
+		case <-ended:
+		}
+	}()
+	_, err := p.Run()
+	close(ended)
+	cancel()
+	close(m.closed)
+	m.tasks.Wait()
 	return err
 }
 
