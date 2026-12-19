@@ -51,6 +51,10 @@ var cleanAfterLines = []struct {
 	{line: "git clean -fdq; rm .gitignore; git clean -fdq"},
 	{line: "rm .gitignore | git clean -fdq"},
 	{line: "git clean -fdq | rm .gitignore"},
+	// The change comes before the pipeline: the stages run together, but after it.
+	{line: "echo > .gitignore; git clean -fdq | cat"},
+	{line: "rm .gitignore; git clean -fdq | cat"},
+	{line: "git config core.excludesFile /dev/null; git clean -fdq | cat"},
 	// The four shapes the review of #327 found (a loop condition, a removal or a
 	// clean running beside, a git directory or exclude file that is not under .git).
 	{line: "while git clean -fdq && [ -e .gitignore ]; do rm .gitignore; done"},
