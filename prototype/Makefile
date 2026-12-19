@@ -139,7 +139,7 @@ tools-check: gitsentinel
 bench-sandbox-check: gitsentinel
 	$(SENTINEL) bash manual-tests/bench-sandbox_test.sh
 
-# The tests, through the skip gate: go test counts a skip as a pass, so a
+# The tests, under the race detector (#228), through the skip gate: go test counts a skip as a pass, so a
 # host without a working sandbox would pass having run none of the sandbox
 # tests. cmd/skipgate fails on any failure and on any skip that
 # ci-allowed-skips.txt does not name with its reason. Set
@@ -158,7 +158,7 @@ gitsentinel:
 
 .PHONY: test-gated
 test-gated: gitsentinel
-	@$(SENTINEL) $(GO) test -json ./... > bin/test.json; s=$$?; \
+	@$(SENTINEL) $(GO) test -race -json ./... > bin/test.json; s=$$?; \
 	$(GO) run ./cmd/skipgate -allow ci-allowed-skips.txt < bin/test.json || s=1; exit $$s
 
 # The analysis's statement coverage (by the effects and gate tests) may not fall

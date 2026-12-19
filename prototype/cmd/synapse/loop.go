@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"mvdan.cc/sh/v3/syntax"
 
@@ -1253,10 +1255,62 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 	if answer, aerr := maybeAnswer(ctx, client, model, task, history, cfg); aerr == nil && answer != "" {
 		cfg.tellAnswer(out, task, history, answer)
 	}
-	cfg.problem(errOut, "I ran out of steps before finishing this task.",
-		fmt.Sprintf("step limit reached (%d steps) without the task being reported complete", maxLoopSteps),
-		fmt.Sprintf("error: step limit reached (%d steps) without the task being reported complete — stopping.\n", maxLoopSteps))
+	plain, legacy := stepLimitWording(history)
+	cfg.problem(errOut, plain,
+		fmt.Sprintf("step limit reached (%d steps) without the task being reported complete", maxLoopSteps), legacy)
 	return exitCodeFor(taskOutcome)
+}
+
+// stepLimitShown bounds how much of the last step's command and output the
+// step-limit message quotes: enough to recognise them, not a second copy of
+// what the person already saw.
+const stepLimitShown = 120
+
+// stepLimitWording is what the person is told when the task ends at the step
+// limit, chosen by how the last step went. After a failed or timed-out step,
+// the task ran out of steps while still failing. After a step that worked,
+// saying only that it ran out of steps reads as a failure the person can see
+// was not one (a listing printed, then "there is no such folder"), so it says
+// what that step showed. Either way the task was never reported finished, so
+// the outcome stays step_limit and the detail is the same (D48).
+func stepLimitWording(history []loopStep) (plain, legacy string) {
+	limit := fmt.Sprintf("step limit reached (%d steps) without the task being reported complete", maxLoopSteps)
+	if len(history) == 0 {
+		return "I ran out of steps before finishing this task.", "error: " + limit + " — stopping.\n"
+	}
+	last := history[len(history)-1]
+	r := last.result
+	if r.ExitCode != 0 || r.TimedOut || r.Err != nil {
+		return "I ran out of steps before finishing this task.", "error: " + limit + " — stopping.\n"
+	}
+	cmd := shorten(strings.Join(strings.Fields(displaySafe(last.command)), " "), stepLimitShown)
+	// git, among others, reports success on stderr.
+	if line := cmp.Or(firstNonBlankLine(r.Stdout), firstNonBlankLine(r.Stderr)); line != "" {
+		shown := shorten(displaySafe(line), stepLimitShown)
+		return "I reached the step limit before the task was marked finished. The last step, " + cmd + ", worked and showed: " + shown,
+			"note: " + limit + "; the last step (" + cmd + ") worked and showed: " + shown + "\n"
+	}
+	return "I reached the step limit before the task was marked finished. The last step, " + cmd + ", worked but printed nothing.",
+		"note: " + limit + "; the last step (" + cmd + ") worked but printed nothing\n"
+}
+
+// firstNonBlankLine returns s's first line that is not only white space,
+// trimmed, or "" when there is none.
+func firstNonBlankLine(s string) string {
+	for _, line := range strings.Split(s, "\n") {
+		if t := strings.TrimSpace(line); t != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+// shorten cuts s to at most n runes, marking the cut with an ellipsis.
+func shorten(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n]) + "…"
 }
 
 // backupBeforeIrreversible is precapture.Backup.
