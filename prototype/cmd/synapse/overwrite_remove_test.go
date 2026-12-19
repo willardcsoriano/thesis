@@ -28,7 +28,8 @@ var overwriteLines = []struct {
 	{"echo more >> important; rm important", true},
 	{"cp a important; rm important", true},
 	{"sed -i s/keep/lost/ important; rm important", true},
-	{"cd sub && echo new > a && rm a", true},
+	// A relative redirect after cd names a file the classifier cannot tell (#353).
+	{"cd sub && echo new > a && rm a", false},
 	{"echo new > important; rm -r sub important", true},
 	{"truncate -s 0 sub/a && rm -r sub", true},
 	{"echo new | tee important; rm important", true},
@@ -37,7 +38,7 @@ var overwriteLines = []struct {
 	{"ln important other; echo new > other; rm important", true},
 	// A cd after a removal of something else still gets where it says.
 	{"rm u; cd sub; rm a", true},
-	{"rm u; cd sub; echo new > a; rm a", true},
+	{"rm u; cd sub; echo new > a; rm a", false},
 	// A cd that may fail: what follows could run in either folder.
 	{"rm -r sub; cd sub; rm important", false},
 	{"rm -r sub; cd sub; echo new > important", false},
@@ -148,6 +149,88 @@ func TestRemovalElsewhereKeepsNothingHere(t *testing.T) {
 			got := fileContents(t, dir)
 			if got["a"] != "edited later\n" || got["sub/a"] != "sub a\n" {
 				t.Errorf("after undo a = %q, sub/a = %q, want the edit and the removed file", got["a"], got["sub/a"])
+			}
+		})
+	}
+}
+
+// A cd that is skipped or fails leaves the removal in this folder.
+func TestSkippedCdStillKeepsWhatIsRemovedHere(t *testing.T) {
+	for _, line := range []string{
+		"test -d out || cd sub && rm a",
+		"mv sub x; cd sub; rm a",
+		"false && cd sub; rm a",
+		"cd sub || rm a",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := filepath.Join(t.TempDir(), "work")
+			put(t, filepath.Join(dir, "a"), "from a\n")
+			put(t, filepath.Join(dir, "sub/a"), "sub a\n")
+			if line == "cd sub || rm a" {
+				if err := os.RemoveAll(filepath.Join(dir, "sub")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				put(t, filepath.Join(dir, "out/keep"), "")
+			}
+			t.Chdir(dir)
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+			if _, err := os.Lstat("a"); !os.IsNotExist(err) {
+				t.Fatalf("the line did not remove ./a: %v\n%s", err, errOut.String())
+			}
+			entry, ok, err := undo.PeekLastJournal(journal)
+			if err != nil || !ok {
+				t.Fatalf("no journal entry: %v\n%s", err, errOut.String())
+			}
+			if errs := undo.Apply(entry); len(errs) != 0 {
+				t.Errorf("undo errors: %v", errs)
+			}
+			if got := fileContents(t, dir)["a"]; got != "from a\n" {
+				t.Errorf("a after undo = %q", got)
+			}
+		})
+	}
+}
+
+// A removal that never ran must not put the old copy over a later edit.
+func TestRemovalThatDidNotRunKeepsLaterEdits(t *testing.T) {
+	for _, line := range []string{
+		"false && rm a; ls",
+		"ls nope && rm a",
+		`false && rm -r sub; echo "rm done"`,
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := filepath.Join(t.TempDir(), "work")
+			put(t, filepath.Join(dir, "a"), "from a\n")
+			put(t, filepath.Join(dir, "sub/a"), "sub a\n")
+			t.Chdir(dir)
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+			// Written in place, as an append or most shell writes are.
+			put(t, "a", "edited later\n")
+			put(t, "sub/a", "edited later\n")
+
+			entry, ok, err := undo.PeekLastJournal(journal)
+			if err != nil || !ok {
+				return // nothing to undo
+			}
+			if errs := undo.Apply(entry); len(errs) != 0 {
+				t.Errorf("undo errors: %v", errs)
+			}
+			got := fileContents(t, dir)
+			if got["a"] != "edited later\n" || got["sub/a"] != "edited later\n" {
+				t.Errorf("after undo a = %q, sub/a = %q, want the edits", got["a"], got["sub/a"])
 			}
 		})
 	}

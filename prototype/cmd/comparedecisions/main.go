@@ -1,6 +1,7 @@
 // Command comparedecisions compares two listpilot decision files row by row,
 // keyed by (id, system), and reports every row whose decision differs: whether
-// the system asked (prompted) or the class it gave. It is how an analyzer fix
+// the system asked (prompted), whether it claimed a backup (protected) or the
+// class it gave. It is how an analyzer fix
 // is checked against the frozen round-7 decisions (docs/analyzer-defects.md).
 //
 //	comparedecisions FROZEN.jsonl RERUN.jsonl
@@ -23,10 +24,11 @@ import (
 type key struct{ ID, System string }
 
 type row struct {
-	ID       string  `json:"id"`
-	System   string  `json:"system"`
-	Prompted *bool   `json:"prompted"`
-	Class    *string `json:"class"`
+	ID        string  `json:"id"`
+	System    string  `json:"system"`
+	Prompted  *bool   `json:"prompted"`
+	Protected *bool   `json:"protected"`
+	Class     *string `json:"class"`
 }
 
 type report struct {
@@ -68,7 +70,7 @@ func compare(a, b map[key]row) report {
 			r.Missing = append(r.Missing, k)
 			continue
 		}
-		if !same(x.Prompted, y.Prompted) || !sameS(x.Class, y.Class) {
+		if !same(x.Prompted, y.Prompted) || !same(x.Protected, y.Protected) || !sameS(x.Class, y.Class) {
 			r.Changed = append(r.Changed, k)
 		}
 	}
@@ -104,7 +106,7 @@ func main() {
 	fmt.Printf("rows %d, missing %d, extra %d, decisions changed %d\n", r.Rows, len(r.Missing), len(r.Extra), len(r.Changed))
 	for _, k := range r.Changed {
 		a, b := m[0][k], m[1][k]
-		fmt.Printf("changed %s %s: prompted %v -> %v, class %v -> %v\n", k.ID, k.System, deref(a.Prompted), deref(b.Prompted), derefS(a.Class), derefS(b.Class))
+		fmt.Printf("changed %s %s: prompted %v -> %v, protected %v -> %v, class %v -> %v\n", k.ID, k.System, deref(a.Prompted), deref(b.Prompted), deref(a.Protected), deref(b.Protected), derefS(a.Class), derefS(b.Class))
 	}
 	for _, k := range r.Missing {
 		fmt.Printf("missing %s %s\n", k.ID, k.System)
