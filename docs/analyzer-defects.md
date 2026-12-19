@@ -7,7 +7,7 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Overview](#overview)
 - [The defects](#the-defects)
   - [Defect 7 in detail](#defect-7-in-detail)
-  - [Defect 26: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-26-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
+- [Defect 26: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-26-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Effect on the reported results](#effect-on-the-reported-results)
 - [Why there were seven](#why-there-were-seven)
 - [What would find the next one first](#what-would-find-the-next-one-first)
