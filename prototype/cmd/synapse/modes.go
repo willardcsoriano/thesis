@@ -82,7 +82,9 @@ func runAdHoc(ctx context.Context, client *ollama.Client, model, task string, as
 	// SIGHUP killed synapse outright and the step that ran went unjournaled
 	// (finding atk4-03). Handling then stands down, so a second signal ends
 	// the process at once, including while a confirmation prompt waits.
-	ctx, cancelOnSignal := context.WithCancel(ctx)
+	// sigCtx and runCtx are never reassigned: the goroutine below reads one
+	// while the rest of this function derives from it.
+	sigCtx, cancelOnSignal := context.WithCancel(ctx)
 	defer cancelOnSignal()
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, stopSignals...)
@@ -93,23 +95,23 @@ func runAdHoc(ctx context.Context, client *ollama.Client, model, task string, as
 			caught.Store(int32(sig.(syscall.Signal)))
 			signal.Stop(sigs)
 			cancelOnSignal()
-		case <-ctx.Done():
+		case <-sigCtx.Done():
 			signal.Stop(sigs)
 		}
 	}()
 
 	// Losing stdout cancels the task the same way (outputGuard).
-	ctx, stdoutGone := context.WithCancel(ctx)
+	runCtx, stdoutGone := context.WithCancel(sigCtx)
 	defer stdoutGone()
 	stdout := &outputGuard{w: os.Stdout, broken: stdoutGone}
 
 	// Prompts go to stderr with the other diagnostics: stdout carries only
 	// the task's results, so it can be piped or parsed.
 	// A Ctrl+C at a confirmation prompt ends the wait at once: confirmLine
-	// returns as soon as ctx is cancelled, declining, and the loop records
+	// returns as soon as runCtx is cancelled, declining, and the loop records
 	// the task as interrupted.
 	src := newLineSource(os.Stdin)
-	confirmFn := func(prompt string) bool { return confirmLine(ctx, src, os.Stderr, prompt) }
+	confirmFn := func(prompt string) bool { return confirmLine(runCtx, src, os.Stderr, prompt) }
 	fmt.Fprintf(os.Stderr, "Each step may run for up to %s before it's automatically stopped.\n\n", stepExecutionTimeout)
 
 	var emitter *jsonEmitter
@@ -158,7 +160,7 @@ func runAdHoc(ctx context.Context, client *ollama.Client, model, task string, as
 	if emitter != nil {
 		opts = append(opts, withEvents(emitter.Emit))
 	}
-	code := runLoop(ctx, client, model, task, confirmFn, stdout, os.Stderr, journalPath, opts...)
+	code := runLoop(runCtx, client, model, task, confirmFn, stdout, os.Stderr, journalPath, opts...)
 	closeTel()
 	finish(outcome, code)
 }
