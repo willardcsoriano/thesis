@@ -24,10 +24,11 @@ type Runner func(ctx context.Context, dir, line string) executor.Result
 
 // Covered reports whether Backup can save everything cmd removes. It is false
 // for a line with a git clean that holds a part whose effect cannot be told
-// without running it, and for a git reset --hard that may be of another
-// repository; the person is told before being asked.
+// without running it, for a git reset --hard that may be of another
+// repository, and for a redirect to a file that cannot be told from the text;
+// the person is told before being asked.
 func Covered(cmd, wd string) bool {
-	if classifier.IsOptionedGitResetHard(cmd) {
+	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) {
 		return false
 	}
 	plan := planClean(cmd, wd)
