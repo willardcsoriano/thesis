@@ -1,6 +1,6 @@
 ## Overview
 
-This file tracks every concrete deliverable the methodology chapter (SA3.1) has already committed to. If the paper describes it as existing, the study depends on it, or results are computed from it — it goes here. That now includes the algorithm track (D29), whose results are computed from a labelled command corpus rather than from participants, and which therefore appears here as a deliverable the user study does not gate. Nothing in this list is optional. Items are grouped by type and marked with their current status. The goal is to prevent arriving at study time and discovering the paper promised something that was never built. Companion to `notes/future-features.md` (deferred ideas) and `stack.md` (implementation stack reference).
+This file tracks every concrete deliverable the methodology chapter (SA3.1) has already committed to. If the paper describes it as existing, the evaluation depends on it, or results are computed from it — it goes here. That now includes the algorithm track (D29), whose results are computed from a labelled command corpus  and which therefore appears here as a deliverable no participant data gates. Nothing in this list is optional. Items are grouped by type and marked with their current status. The goal is to prevent arriving at the defense and discovering the paper promised something that was never built. Companion to `notes/future-features.md` (deferred ideas) and `stack.md` (implementation stack reference).
 
 ## Table of Contents
 
@@ -11,12 +11,9 @@ This file tracks every concrete deliverable the methodology chapter (SA3.1) has 
 - [Software — Algorithm Track (Recoverability Analysis)](#software--algorithm-track-recoverability-analysis)
 - [Software — Python Build Pipeline](#software--python-build-pipeline)
 - [Software — Data Collection and Analysis](#software--data-collection-and-analysis)
-- [Study Instruments — Documents](#study-instruments--documents)
-- [Study Instruments — Task Suites](#study-instruments--task-suites)
 - [Infrastructure — Hardware](#infrastructure--hardware)
 - [Infrastructure — Third-Party Setup](#infrastructure--third-party-setup)
-- [Process — Ethics and Recruitment](#process--ethics-and-recruitment)
-- [Process — Study Execution](#process--study-execution)
+- [Future Work — User Study](#future-work--user-study)
 - [Final Thesis Compilation](#final-thesis-compilation)
 
 ## Status Key
@@ -30,17 +27,11 @@ This file tracks every concrete deliverable the methodology chapter (SA3.1) has 
 
 ## Critical Path
 
-Three tracks run in parallel. Two of them — Build and Ethics — must both finish before the **Pilot study** can run, and one of those sits behind a hard external gate. The third produces results without waiting on either.
+The thesis is evaluated on the labelled command corpus alone (D29; D59 as revised 2026-12-16, #321). No user study runs before the defense, ethics approval is not applied for, and nothing here waits on it.
 
-- **Track A — Build** (paced by our own velocity, no external gate): LoRA fine-tuning script → Model export → Go Runtime complete (Session logger `[x]`, Confirmation gate `[x]`, Undo log in particular) → Ollama connectivity check passes → SynapseOS server and the three baseline machines provisioned (rented, D55) → Screen capture software installed and tested.
-- **Track B — Ethics** (long-lead-time track, currently blocked): Study Instruments — Documents drafted and reviewed (`[~]` — drafted into the consolidated proposal's appendices, awaiting pilot validation) → Ethics application package compiled → IRB / ethics approval (`[!]` blocked — application not yet submitted) → Participant recruitment.
-- **Track C — Algorithm** (no external gate, and no dependency on Track B): A1 effect model + labelled corpus → A2 compositional recoverability classifier → A3 evaluation. Independence from IRB is the point rather than a side effect — D29 chose a contribution that evaluates against a corpus specifically so a results chapter exists whether or not ethics approval lands on time, and D32 makes it the manuscript's RQ1. Sequencing is in `prototype/build-order.md`'s Algorithm Track; the specifications and evaluation designs are in `algorithms.md`.
-
-**Convergence:** Track A ∧ Track B → Custom cross-platform task suite finalized + OSWorld benchmark setup verified → Pilot study → instrument/task revisions → Main study → Log parser / Metric computation / Anonymization / Statistical analysis → Qualitative coding → Final Thesis Compilation. Track C never joins this chain — it converges only at Final Thesis Compilation, feeding its own results section.
-
-**Priority order, decided (D36, 2026-09-26):** Track C (algorithm) and the distro-facing half of Track A (GUI-mode session launch, provisioning) are the mandatory deliverable — the thesis's one contribution is the algorithm (Track C), and the distro is the platform it is deployed in (D57; the distro as a product people choose is the post-thesis north star). Tracks A's model-training items and Track B (the user study, which validates the algorithm in use) are secondary in build order: real, still planned, but the first things to shrink or slip if time runs out. Track C is essentially done (round 7); the GUI session launch is starting now.
-
-**Current bottleneck:** the Ethics application package has not been compiled yet. The instruments it is compiled *from* now exist in draft, so the remaining work is assembly and submission rather than authorship. Since IRB turnaround is the least controllable variable in this whole plan, that assembly should be prioritized now, in parallel with Track A build work and Track C — not sequenced after either.
+- **Mandatory (D36, D57):** the algorithm and its evaluation (the one contribution; done at round 7), and the distribution it is deployed in (GUI-mode session launch, provisioning).
+- **Secondary:** the model-training items, the first to shrink or slip if time runs out.
+- **Future work:** the natural-use study of D59, outlined in Chapter 5.
 
 ---
 
@@ -50,13 +41,13 @@ These are features of the SynapseOS binary that the paper explicitly describes. 
 
 - `[x]` **CLI mode** — one-shot invocation (`synapse run "<task>"` → proposed command → classify → auto-run or confirm → execute → exit), no persistent session; formalized as a permanent shipped mode rather than TUI scaffolding (D19). **Done and validated live 2026-07-12** — all three stages (propose, classify, execute) demonstrated against Ollama with real auto-run, block-and-cancel, and block-and-confirm-then-run paths (see `prototype/build-order.md` M1)
 - `[x]` **Conversational TUI** — full-screen persistent chat interface (bubbletea + lipgloss); accepts NL input, renders responses and command output; wraps CLI mode's already-working intent parser, classifier, and executor rather than rebuilding them. **Done Session 28** (`synapse tui`, `internal/tui`) — the propose/classify/confirm/execute loop is injected and driven, never reimplemented, so safety gating is identical across modes; adds token streaming, terminal-native scrollback (inline, no alternate screen, D38), and the confirmation gate rendered as UI. See `prototype/build-order.md` M5. **Caveat kept visible:** a TUI needs a real TTY, so this is the one deliverable no automated test can exercise end-to-end — `prototype/manual-tests/m5-tui-mode.md` is the verification path.
-- `[~]` **GUI-mode session launch** — the existing TUI launched fullscreen as an XFCE session, layered *over* the participant's ordinary desktop; this is Condition A as actually run in the study, rather than `synapse tui` at a terminal. **Rescoped by D27:** SynapseOS no longer replaces the desktop shell, session manager, or application launcher, so none of those is a deliverable — what remains is session plumbing (an `.xsession`/session-manager entry) on top of the runtime seams M5/M6 already established. **Built 2026-09-26:** `distro/synapseos.desktop`, `distro/synapseos-session`, `distro/install-session.sh`; not yet tried through a real login/logout cycle. See `prototype/build-order.md` M8, and D11/D12 for the study-condition and substrate reasoning this supersedes
-- `[ ]` **GUI-mode XFCE fallback** — participant-accessible path back to the XFCE session running underneath, if SynapseOS becomes unresponsive or the participant wants to stop mid-task; every invocation logged (participant ID, task ID, timestamp) as its own telemetry event type, separate from the six events below (see D20). Under D27 the desktop beneath was never taken away, so this is ordinary window management rather than crash recovery — its telemetry requirement is unchanged, since fallback reliance is still a confound the study has to measure
+- `[~]` **GUI-mode session launch** — the existing TUI launched fullscreen as an XFCE session, layered *over* the ordinary desktop, rather than `synapse tui` at a terminal. **Rescoped by D27:** SynapseOS no longer replaces the desktop shell, session manager, or application launcher, so none of those is a deliverable — what remains is session plumbing (an `.xsession`/session-manager entry) on top of the runtime seams M5/M6 already established. **Built 2026-09-26:** `distro/synapseos.desktop`, `distro/synapseos-session`, `distro/install-session.sh`; not yet tried through a real login/logout cycle. See `prototype/build-order.md` M8, and D11/D12 for the study-condition and substrate reasoning this supersedes
+- `[ ]` **GUI-mode XFCE fallback** — a path back to the XFCE session running underneath if SynapseOS becomes unresponsive, with each use logged as its own telemetry event, separate from the six events below (D20). Under D27 the desktop beneath was never taken away, so this is ordinary window management rather than crash recovery.
 - `[x]` **Intent parser client** — sends user utterance + session context to Ollama REST API; streams response tokens back to the TUI. **Done Session 28** — non-streaming `Generate` (M1) plus `GenerateStream` (M5 step 4, NDJSON token-by-token). Streaming is opt-in per mode: TUI streams, CLI/REPL deliberately do not (`docs/interface-modes.md`). A stream ending without a completion marker is rejected outright rather than returned short, so a truncated generation can never reach the classifier as a valid-but-different command.
 - `[x]` **Bash execution engine** — dispatches shell commands as subprocesses via `os/exec`; captures stdout/stderr and surfaces the exit code. **Done 2026-07-12** (`internal/executor`), delivered via CLI mode first (`prototype/build-order.md` M1, previously scoped as a standalone M2); captures rather than streams for now — streaming to a live session is TUI-mode scope (M5), reusing this same package
 - `[x]` **Confirmation gate** — classifies pending commands as reversible/irreversible before dispatch; blocks irreversible commands pending explicit user approval. **Done 2026-07-12** (`internal/classifier`), delivered via CLI mode first (`prototype/build-order.md` M1, previously scoped as a standalone M3), reused by the TUI. **Rule set substantially extended since** (F1: `sed -i`/`awk -i inplace`/`truncate`/unsafe `tee`; F3/D22: recursive `chmod`/`chown`, fetch-decode-exec, bare `eval`) — see `prototype/build-order.md` F1/F3 and `../docs/decisions.md` D22 for the current full rule set
 - `[~]` **Undo log** — records reversible operations; exposes an undo command that restores prior system state. **Mechanical half done** (F2, `internal/undo`, `synapse undo`) and **extended to confirmed irreversible commands too** (F5: content-backup, hardlink-based trash, metadata backup, and git-reset-SHA capture — see `../docs/safety-model.md` for the full mechanism-per-shape taxonomy). **Telemetry half done Session 31** (M7): `synapse undo` emits an `undo_invoked` event on every outcome — applied, declined, failed, and refused (an undo from another folder or session with no one at a terminal to confirm it, D56) — since a participant who tried to recover and could not is a finding, not an absent record
-- `[x]` **Session logger** — writes structured log entries for every event: task start, command issued, command output, undo events, confirmation gate triggers, task end. This is the source of all telemetry data the study depends on. **Done Session 31** (`internal/telemetry`, wired into `runLoop` via `withTelemetry` and into `synapse undo`). JSON Lines, one event per line, flushed per event so a crash loses at most the final line; a nil logger is a no-op so non-study runs are unaffected and no call site needs a branch. Enabled by `SYNAPSE_SESSION_LOG` + `SYNAPSE_PARTICIPANT`; a set log path with no participant code is a startup error rather than unattributable telemetry.
+- `[x]` **Session logger** — writes structured log entries for every event: task start, command issued, command output, undo events, confirmation gate triggers, task end. This is the source of all session telemetry. **Done Session 31** (`internal/telemetry`, wired into `runLoop` via `withTelemetry` and into `synapse undo`). JSON Lines, one event per line, flushed per event so a crash loses at most the final line; a nil logger is a no-op so non-study runs are unaffected and no call site needs a branch. Enabled by `SYNAPSE_SESSION_LOG` + `SYNAPSE_PARTICIPANT`; a set log path with no participant code is a startup error rather than unattributable telemetry.
 - `[x]` **Telemetry fields logged per event** — all six event types emitted end-to-end through the real loop and covered by `cmd/synapse/telemetry_loop_test.go`; `exit_code`, `latency_ms`, and `approved` are pointers so that a zero exit code, a zero latency, and a declined confirmation are recorded rather than omitted:
   - Timestamp (ms precision)
   - Event type (task_start / command_issued / command_result / confirmation_triggered / undo_invoked / task_end)
@@ -100,75 +91,32 @@ Runs offline before the study. Never executes during the user study.
 
 ## Software — Data Collection and Analysis
 
-Scripts that process raw study data into results.
+Scripts and tests that check the system itself.
 
-- `[ ]` **Task normalization** — standardizes task descriptions and expected outcomes across the OSWorld benchmark suite and the custom task suite into a consistent evaluation format (Section 2.2), so both suites can be scored the same way
-- `[ ]` **Safety mechanism validation** — pre-study test pass verifying (a) every irreversible operation in the task set triggers the confirmation prompt and none execute without approval, and (b) a representative set of reversible operations can be undone with correct state restoration (Section 2.3); a build/test task, not just a chapter description
-- `[ ]` **Log parser** — reads SynapseOS session logs; extracts per-task metrics: completion time (task_start → task_end delta), error events (typed: intent parsing error / execution error / recovery failure, per Section 3.3b), undo events, confirmation events, conversational turns per task (derived from command_issued event counts per task ID)
-- `[ ]` **Metric computation script** — computes task completion time, error rate (Failed + Incorrect Outcomes / Total Task Attempts, per Section 3.3b), broken out by error type, SUS scores (standard formula: odd items: score−1; even items: 5−score; sum × 2.5), NASA-TLX composite (average of six subscales)
-- `[ ]` **Anonymization step** — replaces all participant identifiers with participant ID codes before any analysis; runs before any output file is written
-- `[ ]` **Command replay and scoring** — the primary-outcome instrument (D57). Replays the commands participants caused, from the session logs, against the analysis in a sandbox, and scores each: silent loss (data lost with no confirmation and no recovery), verified restoration (the recovery put back what the command destroyed, checked against the filesystem, not the analysis's own report) and needless confirmation (the person was asked, and nothing at risk existed). Reports counts and rates with confidence intervals, per participant group. n = 40 is justified by how many data-losing commands participants cause, and this script is what counts them.
-- `[ ]` **Statistical analysis script** — Shapiro-Wilk normality test; paired-samples t-test or Wilcoxon signed-rank (depending on normality result); Cohen's d effect size; descriptive statistics (mean, SD, 95% CI) per condition and for the lowest and highest thirds of the proficiency score, all as the **secondary, descriptive characterization of the platform** against each participant's own OS (D57), not a confirmatory test; the condition × proficiency-score interaction, estimated on the continuous score of Chapter 3 Section 1.4 and reported descriptively with its interval (the interaction is the least precisely estimated quantity; the study is not split into novice and power-user groups, D14, D57); correlation of prior AI exposure (frequency) with SynapseOS performance metrics, also exploratory (see D15)
-- `[ ]` **Screen capture setup** — recording software configured on the researcher's laptop, which shows every condition (D55), before the study begins; output synced to participant session IDs
-
----
-
-## Study Instruments — Documents
-
-Physical or digital documents administered during the study. All need to be drafted, reviewed, and approved before participant recruitment opens. **Seven of them were drafted in Session 31** and are reproduced in the consolidated proposal's appendices (`thesis 2/consolidated/SynapseOS_Paper.html`) in the form intended for ethics review — `[~]` here means exactly that: drafted, not yet validated. Wording, difficulty calibration, and form equivalence are validated in the pilot study and revised before the main study, so none of these reaches `[x]` until the pilot has run.
-
-- `[~]` **Pre-study screening questionnaire** — captures: years of computer use, primary OS (Windows, ≥4 hrs/day; the screener excludes other primary OSes, D57), proficiency on primary OS (basic/intermediate/advanced), command-line familiarity (none/basic/intermediate/advanced), prior conversational AI exposure (frequency: never/occasionally/regularly/daily, and which tools), and a three-task behavioral screener (file organization, process monitoring, application management) that confirms self-reported proficiency against unaided performance (see D14). Used to compute the 0–8 proficiency score (screener tasks passed, plus self-reported proficiency, plus command-line familiarity); no participant is excluded for a mismatch between self-report and screener, and eligibility is only age and Windows as the primary OS. AI exposure is an exploratory covariate only (see D15), not a grouping variable. **Drafted Session 31** — Appendix D.
-- `[~]` **Informed consent form** — describes study purpose, procedures, data collected, right to withdraw, anonymization policy. Signed before session begins. Must satisfy Mapúa IRB requirements. **Drafted Session 31** — Appendix F.
-- `[~]` **Participant information sheet** — plain-language summary of the study given to participants before they consent. **Drafted Session 31** — Appendix E.
-- `[ ]` **Task prompt sheet** — printed sheet listing all tasks in the assigned order, one task per page or clearly separated. Task wording in plain language, OS- and CLI-neutral.
-- `[~]` **SUS questionnaire form** — the standard 10-item System Usability Scale, administered immediately after each condition. **Drafted Session 31** — Appendix A.
-- `[~]` **NASA-TLX questionnaire form** — the standard 6-subscale form (Mental Demand, Physical Demand, Temporal Demand, Performance, Effort, Frustration), administered immediately after each condition. **Drafted Session 31** — Appendix B.
-- `[ ]` **Semi-structured interview guide** — facilitator script covering: perceived ease of use, trust in the conversational interface, preference between conditions, open-ended feedback. 10–15 minutes post-study.
-- `[ ]` **Debrief script** — full disclosure of study objectives; talking points for answering participant questions
-- `[~]` **Session facilitator checklist** — step-by-step checklist for running a session consistently across all 40 participants (machine setup — including resetting each rented machine to its clean state and connecting to the participant's baseline OS beforehand (D55) and provisioning the designated test applications the application-management tasks depend on, recording start, questionnaire handoff, break timing, session close). **Drafted Session 31** — Appendix G.
-
----
-
-## Study Instruments — Task Suites
-
-- `[~]` **Custom cross-platform task suite** — individual tasks with: unique ID, natural language prompt (as shown to participant), expected outcome, difficulty level (simple/moderate/complex), and per-platform equivalence note (how it is accomplished on SynapseOS bash / Windows). Covers four categories: file search and organization, system and process monitoring, application and package management, text and data processing. **Drafted Session 31** — Appendix C: sixteen tasks, being twelve core tasks (the primary comparison) plus four boundary tasks deliberately outside what a shell-mediated interface can express, scored and reported separately so the capability boundary is characterized rather than hidden; every task exists in two matched parallel forms. Difficulty calibration and form equivalence await pilot validation, which is what keeps this `[~]` rather than `[x]`.
-- `[ ]` **OSWorld benchmark setup** — OSWorld evaluation environment configured on the SynapseOS machine; automated benchmark runs verified end-to-end before the main study. At risk under D55: OSWorld runs its tasks in a virtual machine, and whether a rented Hetzner Cloud server can host one (nested virtualization) is unchecked
+- `[ ]` **Safety mechanism validation** — a test pass verifying (a) every irreversible operation in the test set triggers the confirmation prompt and none execute without approval, and (b) a representative set of reversible operations can be undone with correct state restoration (Section 2.3); a build/test task, not just a chapter description
 
 ---
 
 ## Infrastructure — Hardware
 
-Under D55 and D57 both conditions run on a rented cloud machine, shown through a remote desktop client on the researcher's laptop, with the same keyboard and mouse in both of a participant's conditions (D55). The laptop also records the screen. The study has two machines, SynapseOS and Windows 11, because participants are Windows-primary (D57). The machines below are rented rather than physical; the specifications that are about the OS still hold.
+No study machines are owed (D59, revised): the evaluation runs on rented or development machines (D29, D55).
 
-- `[ ]` **Trial of the remote setup (D55)** — one rented machine of each kind (SynapseOS and Windows), reached from the laptop: a few study tasks done on each, the lag measured per condition, keyboard shortcuts checked, the Azure for Students subscription checked for the regions and cores it allows, each machine's reset to a clean state timed, the laptop's load while recording measured, and the study servers' provisioning written (not `rent.sh`, which deletes servers; D55). Do this before the ethics application, since a failed trial changes the study.
-- `[ ]` **SynapseOS machine** — x86-64, 8 GB RAM recommended, 10 GB storage, XFCE desktop environment (X11 session) required as the host desktop SynapseOS layers onto; runs SynapseOS in GUI mode (fullscreen conversational interface) on a Debian 13 (Trixie) base (see decision D12). **Under D27 the XFCE session is not an invisible substrate** — it keeps running underneath, remains the participant's fallback target, and is not replaced. The Debian/XFCE choice is a methodological necessity rather than a finding: an agent layer that observes and acts on a desktop session needs a platform that permits it, and the proprietary platforms do not (D28)
-- `[ ]` **Windows baseline machine** — a Windows 11 virtual machine on Azure under Azure for Students (D55), in the Southeast Asia region if the subscription allows it. Standard user account, no custom software beyond what a typical user would have.
+- `[ ]` **SynapseOS machine** — x86-64, 8 GB RAM recommended, 10 GB storage, XFCE desktop environment (X11 session) required as the host desktop SynapseOS layers onto; runs SynapseOS in GUI mode (fullscreen conversational interface) on a Debian 13 (Trixie) base (see decision D12). Under D27 the XFCE session keeps running underneath.
 
 ---
 
 ## Infrastructure — Third-Party Setup
 
 - `[ ]` **Ollama installed and verified** — Ollama running at `localhost:11434` on the SynapseOS machine; Qwen2.5-Coder-3B-Instruct Q4_K_M pulled and loaded
-- `[ ]` **Bubblewrap (`bwrap`) on the evaluation and study machines** — required, not optional: run-time target resolution and the corpus oracle both execute commands under it. Without it resolution is off and such commands ask for confirmation (safe, but more cautious than the measured system)
+- `[ ]` **Bubblewrap (`bwrap`) on the evaluation machines** — required, not optional: run-time target resolution and the corpus oracle both execute commands under it. Without it resolution is off and such commands ask for confirmation (safe, but more cautious than the measured system)
 - `[~]` **Dependency hoard for the bootable image** — the distribution will ship as a bootable image, so every dependency (Debian packages, the Go toolchain and modules, models, the model runtime) is collected ahead of time and the build reads only from the hoard. `distro/manifest.tsv` names each dependency, `distro/check.sh` reports what is missing, `distro/hoard.sh` downloads into `distro/hoard/` (git-ignored), and `distro/README.md` documents it. Existing tools are preferred over new code
 - `[x]` **Continuous integration** — `.github/workflows/ci.yml` runs `make -C prototype ci` (gofmt check, `go vet`, `go test`) on every change
-- `[ ]` **Screen capture software** — installed and tested on the researcher's laptop, which shows every condition (D55); output format and storage location standardized, and recordings kept on the laptop only
 
 ---
 
-## Process — Ethics and Recruitment
+## Future Work — User Study
 
-- `[!]` **IRB / ethics approval** — Mapúa University – Makati ethics committee approval required before any participant recruitment begins. Blocked until application is submitted.
-- `[ ]` **Ethics application package** — compiled from the instruments above: consent form, information sheet, screening questionnaire, session procedure, data handling policy
-- `[ ]` **Participant recruitment** — 40 participants, all Windows-primary users, recruited on campus after ethics approval (D57), spanning novice to power user by a continuous proficiency score (recruitment aims for at least 15 reporting basic and at least 15 reporting advanced proficiency); n is to be agreed with the adviser and is justified by how many data-losing commands participants cause. There is no per-OS quota (D18 is withdrawn); macOS and Linux users are a stated limitation and future work
-
----
-
-## Process — Study Execution
-
-- `[ ]` **Pilot study** — 5 participants before the main study; validates task difficulty calibration, questionnaire clarity, and session procedure; findings used to revise instruments
-- `[ ]` **Main study** — 40 participants spanning the proficiency score; sessions run on the researcher's laptop wherever the session is held (D55); data collected, anonymized, and stored securely
-- `[ ]` **Qualitative coding** — semi-structured interview transcripts coded using Braun & Clarke reflexive thematic analysis; two-coder agreement check
+Not part of this thesis (D59, revised 2026-12-16). No instruments, ethics application, recruitment or sessions are owed. The design is in D59 and outlined in Chapter 5; running it needs ethics approval first.
 
 ---
 
