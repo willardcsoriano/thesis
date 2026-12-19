@@ -118,8 +118,17 @@ var lessPlus = regexp.MustCompile(`^\+\+?([FGgR]|[0-9]+[gG]?|/[^$\x00-\x1f\x7f]*
 
 // lessWrites matches less's log file and lesskey options (a lesskey source can
 // set LESSOPEN) and any +command beyond movement, since +!cmd runs a shell and +s saves to a file.
+// A control character ends the search pattern of -p, and a $ ends any string
+// option, so what follows either one is run as commands or read as more options.
 func lessWrites(args []string) bool {
-	for _, a := range options(args) {
+	opts := options(args)
+	for i, a := range opts {
+		isControl := func(r rune) bool { return r < ' ' || r == 0x7f }
+		optionOrValue := strings.HasPrefix(a, "-") || i > 0 && strings.HasPrefix(opts[i-1], "-")
+		if strings.IndexFunc(a, isControl) >= 0 ||
+			optionOrValue && strings.Contains(strings.TrimSuffix(a, "$"), "$") {
+			return true
+		}
 		if strings.HasPrefix(a, "+") && !lessPlus.MatchString(a) {
 			return true
 		}
@@ -213,9 +222,29 @@ func gitBranchConfigures(rest []string) bool {
 	return hasShort(rest, "u") || hasLong(rest, "set-upstream-to", "unset-upstream", "edit-description")
 }
 
+// gitOptions drops the sort key or format of a branch or tag listing, which may
+// begin with a dash and is not a cluster of options.
+func gitOptions(sub string, rest []string) []string {
+	if sub != "branch" && sub != "tag" {
+		return rest
+	}
+	var kept []string
+	for i := 0; i < len(rest); i++ {
+		kept = append(kept, rest[i])
+		if rest[i] == "--" {
+			return append(kept, rest[i+1:]...)
+		}
+		if rest[i] == "--sort" || rest[i] == "--format" {
+			i++
+		}
+	}
+	return kept
+}
+
 // gitWrites says why a git command whose subcommand is otherwise taken as safe
 // writes a file, discards something, or runs a program; "" when it does not.
 func gitWrites(sub string, rest []string) string {
+	rest = gitOptions(sub, rest)
 	first := firstOperand(rest)
 	forced := hasShort(rest, "f") || hasLong(rest, "force")
 	switch {
@@ -241,10 +270,14 @@ func gitWrites(sub string, rest []string) string {
 	case sub == "submodule" && (first == "deinit" || first == "update" && forced):
 		return "git submodule " + first + " can discard a submodule's working tree"
 	// --ref takes a value, so the subcommand is not always the first operand.
-	case sub == "notes" && (slices.Contains(rest, "remove") || slices.Contains(rest, "prune") || forced):
+	case sub == "notes" && (slices.Contains(rest, "remove") || slices.Contains(rest, "prune") ||
+		slices.Contains(rest, "edit") || forced):
 		return "git notes discards notes"
 	case sub == "remote" && (first == "prune" || first == "update" && (hasShort(rest, "p") || hasLong(rest, "prune"))):
 		return "git remote " + first + " deletes remote-tracking branches"
+	case sub == "remote" && (first == "set-url" || first == "rename" ||
+		first == "set-head" && (hasShort(rest, "d") || hasLong(rest, "delete"))):
+		return "git remote " + first + " overwrites or deletes a setting"
 	case sub == "fetch" && (forced || hasShort(rest, "pP") || hasLong(rest, "prune", "prune-tags") ||
 		slices.ContainsFunc(rest, func(a string) bool { return strings.HasPrefix(a, "+") })):
 		return "git fetch can overwrite or delete refs"

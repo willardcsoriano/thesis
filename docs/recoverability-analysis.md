@@ -815,7 +815,7 @@ Read-only only in some forms:
 | `hostname` | with no operand and without -F or -b |
 | `vi, vim` | opening files with view options only: no +command but a line number, no -c, -e, -s or -S, and no keystrokes fed on standard input |
 | `emacs, code, subl, mate, gedit, kate` | opening files: no batch, eval, load, command, install or server option |
-| `less` | without -o, -O, --log-file, -k or --lesskey*, and with no +command but movement or search |
+| `less` | without -o, -O, --log-file, -k or --lesskey*, and with no +command but movement or search, no control character, and no $ before the end of an option or its value |
 | `man` | without -C, -H, or -P other than cat |
 | `tree` | without -o or -R |
 | `sdiff` | without -o or --diff-program |
