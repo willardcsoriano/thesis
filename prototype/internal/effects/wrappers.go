@@ -600,12 +600,12 @@ scan:
 	var data []byte
 	switch {
 	case argFile != "":
-		b, err := os.ReadFile(c.abs(argFile))
+		b, err := readPoptFile(c.abs(argFile))
 		if err != nil {
 			st.unresolved(c, "cannot read xargs' argument file")
 			return
 		}
-		data = b
+		data = []byte(b)
 	case c.pc != nil && c.pc.idx > 0:
 		out, _, why := st.resolveProducer(c, "xargs", "xargs'")
 		if why != "" {

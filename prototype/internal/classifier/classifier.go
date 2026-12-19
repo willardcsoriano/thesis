@@ -9,6 +9,9 @@
 // actually safe) cost the user one confirmation keypress; false negatives
 // (auto-running something destructive) cost data, so every ambiguous case
 // below resolves toward Irreversible.
+//
+// The exception is redirects. What to back up is read from a parse of the
+// command (redirect.go), because a '>' read as text names the wrong file.
 package classifier
 
 import (
@@ -16,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -353,7 +357,7 @@ var cpInvocation = regexp.MustCompile(`\bcp\b[^|;&]*`)
 // than guessed at, consistent with this package's stated trade of
 // precision for auditability.
 func cpOverwritesExisting(cmd, wd string) (string, bool) {
-	seg := cpInvocation.FindString(cmd)
+	seg := cpInvocation.FindString(readRedirects(cmd).args)
 	if seg == "" {
 		return "", false
 	}
@@ -472,21 +476,35 @@ func ContentMutationTargets(cmd, wd string) []string {
 		return []string{resolve(last)}
 	}
 
+	redirects := readRedirects(cmd)
+	cmd = redirects.args
+	// What the line's redirects overwrite is saved along with anything else.
+	var redirected []string
+	for _, w := range redirects.writes {
+		if r := resolve(w); !slices.Contains(redirected, r) && !special(r) {
+			redirected = append(redirected, r)
+		}
+	}
+	if u := redirects.unread; u != "" && !slices.Contains(redirected, resolve(u)) && !special(resolve(u)) {
+		redirected = append(redirected, resolve(u))
+	}
+	withRedirected := func(targets []string) []string {
+		for _, r := range redirected {
+			if !slices.Contains(targets, r) {
+				targets = append(targets, r)
+			}
+		}
+		return targets
+	}
+
 	if seg := sedSegment.FindString(cmd); seg != "" && sedInPlaceFlag.MatchString(seg) {
-		return lastNonFlagToken(seg)
+		return withRedirected(lastNonFlagToken(seg))
 	}
 	if seg := awkSegment.FindString(cmd); seg != "" && awkInPlaceFlag.MatchString(seg) {
-		return lastNonFlagToken(seg)
+		return withRedirected(lastNonFlagToken(seg))
 	}
 	if seg := truncateSegment.FindString(cmd); seg != "" {
-		return lastNonFlagToken(seg)
-	}
-	if idx := lastTruncatingRedirectIndex(cmd); idx != -1 {
-		tokens := tokenizeShellWords(cmd[idx+1:])
-		if len(tokens) > 0 {
-			return []string{resolve(tokens[0])}
-		}
-		return nil
+		return withRedirected(lastNonFlagToken(seg))
 	}
 	if hasUnsafeTee(cmd) {
 		seg := teeSegment.FindString(cmd)
@@ -497,29 +515,9 @@ func ContentMutationTargets(cmd, wd string) []string {
 				targets = append(targets, resolve(tok))
 			}
 		}
-		return targets
+		return withRedirected(targets)
 	}
-	return nil
-}
-
-// lastTruncatingRedirectIndex returns the byte index of the last '>' in cmd
-// that isn't part of an append redirect ('>>'), or -1 if there isn't one.
-// Same character-scan rationale as hasTruncatingRedirect (RE2 has no
-// lookbehind) — this variant additionally returns the position, since
-// ContentMutationTargets needs to know what follows it.
-func lastTruncatingRedirectIndex(cmd string) int {
-	last := -1
-	for i := 0; i < len(cmd); i++ {
-		if cmd[i] != '>' {
-			continue
-		}
-		if i+1 < len(cmd) && cmd[i+1] == '>' {
-			i++
-			continue
-		}
-		last = i
-	}
-	return last
+	return redirected
 }
 
 // rmSegment isolates an rm command's own segment of the line, the same
@@ -567,6 +565,8 @@ var findDeletePattern = regexp.MustCompile(`\bfind\b[^|;&]*\s-delete\b`)
 // What this makes possible is honest consent — telling the user, before they
 // answer, that this particular command cannot be undone.
 func DeletionTargetsUnresolvable(cmd, wd string) bool {
+	raw := cmd
+	cmd = readRedirects(cmd).args
 	deletes := rmSegment.FindString(cmd) != "" || findDeletePattern.MatchString(cmd)
 	if !deletes {
 		return false
@@ -583,7 +583,7 @@ func DeletionTargetsUnresolvable(cmd, wd string) bool {
 	if seg := rmSegment.FindString(cmd); seg != "" && runtimeComputed.MatchString(seg) {
 		return true
 	}
-	if len(TrashTargets(cmd, wd)) > 0 {
+	if len(TrashTargets(raw, wd)) > 0 {
 		return false
 	}
 	// A bare `rm` with no operands is a usage error, not a danger.
@@ -617,7 +617,7 @@ func execPlaceholder(tok string) bool {
 // at; DeletionTargetsUnresolvable reports their presence so the user can be
 // warned that undo will not cover the command.
 func TrashTargets(cmd, wd string) []string {
-	seg := rmSegment.FindString(cmd)
+	seg := rmSegment.FindString(readRedirects(cmd).args)
 	if seg == "" {
 		return nil
 	}
@@ -643,18 +643,37 @@ func TrashTargets(cmd, wd string) []string {
 	return targets
 }
 
+// gitWord is one character of a shell word, a quoted stretch counting as one,
+// and gitOption one of git's own options with its argument: what may stand
+// between "git" and the subcommand (git -C dir clean, git -c k=v reset).
+const (
+	gitWord   = `(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s|;&"'\\])`
+	gitOption = `\s+(?:(?:-C|-c|--git-dir|--work-tree|--namespace|--config-env|--attr-source)\s+` + gitWord + `+|-` + gitWord + `*)`
+	resetHard = `\s+reset\b[^|;&]*--hard\b`
+)
+
 // gitResetHardPattern and gitCleanForcePattern are the same patterns the
 // "git reset --hard"/"git clean -f" rules above match, factored out so
 // IsGitResetHard/IsGitCleanForce can reuse them
 // without duplicating or recompiling the pattern.
-var gitResetHardPattern = regexp.MustCompile(`\bgit\s+reset\b[^|;&]*--hard\b`)
-var gitCleanForcePattern = regexp.MustCompile(`\bgit\s+clean\b[^|;&]*-\w*f`)
+var gitResetHardPattern = regexp.MustCompile(`\bgit(?:` + gitOption + `)*` + resetHard)
+var gitCleanForcePattern = regexp.MustCompile(`\bgit(?:` + gitOption + `)*\s+clean\b[^|;&]*-\w*f`)
 
-// IsGitResetHard reports whether cmd contains a git reset --hard
-// invocation — internal/undo uses this to decide whether to capture the
-// repository's current HEAD commit before a confirmed reset runs.
+var optionedResetHardPattern = regexp.MustCompile(`\bgit(?:` + gitOption + `)+` + resetHard)
+
+// IsGitResetHard reports whether cmd holds a git reset --hard with none of
+// git's own options, the only form whose HEAD is read before it runs.
 func IsGitResetHard(cmd string) bool {
-	return gitResetHardPattern.MatchString(cmd)
+	// Not a plain match of its own: "--git-dir=.git reset" reads as "git reset".
+	return gitResetHardPattern.MatchString(cmd) && !IsOptionedGitResetHard(cmd)
+}
+
+// IsOptionedGitResetHard reports whether cmd holds a git reset --hard with
+// git's own options before reset. Those can name another repository (-C,
+// --git-dir), so the HEAD of the folder the line starts in would be the wrong
+// one to go back to (#329).
+func IsOptionedGitResetHard(cmd string) bool {
+	return optionedResetHardPattern.MatchString(cmd)
 }
 
 // IsGitCleanForce reports whether cmd contains a git clean -f invocation.
@@ -678,6 +697,7 @@ var recursiveFlag = regexp.MustCompile(`-[a-zA-Z]*R[a-zA-Z]*\b|--recursive\b`)
 // non-flag token is a target, since both commands accept multiple targets
 // in one invocation the same way rm does.
 func RecursivePermissionTargets(cmd, wd string) []string {
+	cmd = readRedirects(cmd).args
 	seg := chmodSegment.FindString(cmd)
 	if seg == "" || !recursiveFlag.MatchString(seg) {
 		seg = chownSegment.FindString(cmd)
@@ -724,6 +744,7 @@ var mkfsSegment = regexp.MustCompile(`\bmkfs(\.\w+)?\b[^|;&]*`)
 // which a bounded pre-execution backup cannot meaningfully do (see
 // docs/safety-model.md).
 func RawWriteOverwriteTarget(cmd, wd string) (string, bool) {
+	cmd = readRedirects(cmd).args
 	var target string
 	if seg := ddSegment.FindString(cmd); seg != "" {
 		for _, tok := range tokenizeShellWords(seg) {
@@ -786,7 +807,9 @@ func tokenizeShellWords(s string) []string {
 		case c == '"':
 			inDouble, has = true, true
 		case c == ' ' || c == '\t':
-			if has {
+			// An empty word is never a path, and joined to the working folder
+			// it would name the folder itself.
+			if has && cur.Len() > 0 {
 				words = append(words, cur.String())
 				cur.Reset()
 				has = false
@@ -796,7 +819,7 @@ func tokenizeShellWords(s string) []string {
 			has = true
 		}
 	}
-	if has {
+	if has && cur.Len() > 0 {
 		words = append(words, cur.String())
 	}
 	return words
@@ -819,4 +842,11 @@ func Protected(cmd, wd string) bool {
 	return len(TrashTargets(cmd, wd)) > 0 ||
 		len(RecursivePermissionTargets(cmd, wd)) > 0 ||
 		IsGitResetHard(cmd) || IsGitCleanForce(cmd)
+}
+
+// special reports a FIFO, socket or device, which has no content to save and
+// can block whatever opens it.
+func special(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode()&(os.ModeNamedPipe|os.ModeSocket|os.ModeDevice) != 0
 }

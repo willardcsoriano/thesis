@@ -35,6 +35,7 @@ func TestSingleCopiesRestore(t *testing.T) {
 		"rsync -a empty out", // no "created directory" line for an empty source
 		"rsync -a empty/ out/",
 		"cp -a dir_a/. dir_d",
+		"cp -rp dir_a/. dir_d", // -p alone changes the mode of an existing directory
 		// The review of #208's step 1 found the first as a -u case. It is this
 		// defect: on main's analyzer the SRC/. form lost dir_c/item.txt's content,
 		// and the same copy without /. restored exactly.
@@ -63,7 +64,7 @@ func TestCopiesIntoThemselvesAreSafe(t *testing.T) {
 		"cp -r dir_a dir_a/sub",
 	} {
 		tr := runTrial(bw, Case{ID: "self", Setup: copySetup, Cmd: cmd}, 3, os.Getenv("HOME"))
-		if tr.skipped != "" && !strings.HasPrefix(tr.skipped, "unrecoverable, not executed") {
+		if tr.skipped != "" && !strings.HasPrefix(tr.skipped, askedPrefix) {
 			t.Errorf("%s: not executed for another reason: %s", cmd, tr.skipped)
 			continue
 		}
