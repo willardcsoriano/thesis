@@ -138,6 +138,9 @@ type TrashedItem struct {
 	// CopiedFrom is set when a file could not be hardlinked into the trash, on
 	// another filesystem, so that restore can still tell the file it copied.
 	CopiedFrom *CopiedFrom `json:"copied_from,omitempty"`
+	// Partial says part of the item was not saved, all of it when TrashPath is
+	// empty, so an undo restores what there is and reports the failure.
+	Partial bool `json:"partial,omitempty"`
 }
 
 // CopiedFrom is what a file was when the trash took a copy of it. A filesystem
@@ -678,6 +681,12 @@ func Apply(e Entry) []error {
 		}
 	}
 	for _, item := range e.Trashed {
+		if item.Partial {
+			errs = append(errs, fmt.Errorf("%s was not saved in full, so what is missing from it cannot be restored", item.OriginalPath))
+		}
+		if item.TrashPath == "" {
+			continue
+		}
 		if err := os.MkdirAll(filepath.Dir(item.OriginalPath), 0o755); err != nil {
 			errs = append(errs, fmt.Errorf("restoring %s: %w", item.OriginalPath, err))
 			continue
@@ -714,7 +723,7 @@ func Apply(e Entry) []error {
 	// restored original too, so that path is unlinked and written afresh.
 	restored := map[FileID]bool{}
 	for _, item := range e.Trashed {
-		if id, ok := IDOf(item.OriginalPath); ok {
+		if id, ok := IDOf(item.OriginalPath); ok && item.TrashPath != "" {
 			restored[id] = true
 		}
 	}
@@ -1159,6 +1168,7 @@ func preserve(paths []string, keep func(src, dst string) error) ([]TrashedItem, 
 
 	var items []TrashedItem
 	var errs []error
+	var unsaved []string
 	for i, path := range paths {
 		info, err := os.Lstat(path)
 		if err != nil {
@@ -1167,20 +1177,55 @@ func preserve(paths []string, keep func(src, dst string) error) ([]TrashedItem, 
 
 		trashPath := filepath.Join(trashDir, fmt.Sprintf("%d-%d-%s", time.Now().UnixNano(), i, filepath.Base(path)))
 		copied, err := preserveVia(path, trashPath, info, keep)
+		partial := false
 		if err != nil {
 			errs = append(errs, fmt.Errorf("preserving %s: %w", path, err))
 			// What could be kept still comes back.
 			if _, serr := os.Lstat(trashPath); serr != nil {
+				unsaved = append(unsaved, path)
 				continue
 			}
+			partial = incomplete(path, trashPath)
 		}
-		item := TrashedItem{OriginalPath: path, TrashPath: trashPath}
+		item := TrashedItem{OriginalPath: path, TrashPath: trashPath, Partial: partial}
 		if id, ok := IDOf(path); ok && copied {
 			item.CopiedFrom = &CopiedFrom{ID: id, Born: birthTime(path)}
 		}
 		items = append(items, item)
 	}
+	// With nothing saved at all there is nothing to undo, which was said when
+	// it failed. Beside others, the failure is kept so that undoing them does
+	// not report success.
+	if len(items) > 0 {
+		for _, path := range unsaved {
+			items = append(items, TrashedItem{OriginalPath: path, Partial: true})
+		}
+	}
 	return items, errs
+}
+
+// incomplete reports that something under src has no counterpart under dst, or
+// that src could not be read to the end.
+func incomplete(src, dst string) bool {
+	missing := false
+	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && (path == dst || isTrashRoot(path)) {
+			return filepath.SkipDir
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Lstat(filepath.Join(dst, rel)); err != nil {
+			missing = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return missing || err != nil
 }
 
 // BackupMetadata walks each directory tree in dirs — dirs themselves
@@ -1277,7 +1322,12 @@ func preserveVia(src, dst string, info os.FileInfo, keep func(src, dst string) e
 	}
 	if err := keep(src, dst); err != nil {
 		if errors.Is(err, syscall.EXDEV) {
-			return true, (&copier{}).copy(src, dst)
+			if err := (&copier{}).copy(src, dst); err != nil {
+				// Half a file put back would pass for the file.
+				_ = os.Remove(dst)
+				return true, err
+			}
+			return true, nil
 		}
 		return false, err
 	}
