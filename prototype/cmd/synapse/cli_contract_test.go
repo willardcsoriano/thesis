@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -152,6 +153,16 @@ func readJSONLines(t *testing.T, stdout string) []jsonRecord {
 	return recs
 }
 
+// limitSteps is maxLoopSteps different commands that work and never finish
+// the task.
+func limitSteps() []stepDecision {
+	var steps []stepDecision
+	for i := 1; i <= maxLoopSteps; i++ {
+		steps = append(steps, runStep(fmt.Sprintf("echo %d", i)))
+	}
+	return steps
+}
+
 func TestJSONStreamEndsWithTheProcessOutcome(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -162,6 +173,9 @@ func TestJSONStreamEndsWithTheProcessOutcome(t *testing.T) {
 		{"complete", []stepDecision{runStep("printf '%s\\n' 'a<b&c'")}, outcomeComplete, exitOK},
 		{"declined", []stepDecision{runStep("rm keep.txt")}, outcomeDeclined, exitDeclined},
 		{"unsupported", []stepDecision{{Action: "unsupported"}}, outcomeUnsupported, exitUnsupported},
+		// A last step that worked changes what the person is told, never the
+		// outcome (#207).
+		{"step limit after a success", limitSteps(), outcomeStepLimit, exitStepLimit},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

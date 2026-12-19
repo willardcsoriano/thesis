@@ -35,6 +35,7 @@ func TestSingleCopiesRestore(t *testing.T) {
 		"rsync -a empty out", // no "created directory" line for an empty source
 		"rsync -a empty/ out/",
 		"cp -a dir_a/. dir_d",
+		"cp -rp dir_a/. dir_d", // -p alone changes the mode of an existing directory
 		// The review of #208's step 1 found the first as a -u case. It is this
 		// defect: on main's analyzer the SRC/. form lost dir_c/item.txt's content,
 		// and the same copy without /. restored exactly.
