@@ -23,6 +23,9 @@ var cleanAfterLines = []struct {
 	// byDefault leaves core.excludesFile unset, so git reads its default ignore
 	// file; setting it replaces that one.
 	byDefault bool
+	// separate keeps the git directory beside the work tree, and linked puts
+	// info/exclude behind a symlink.
+	separate, linked bool
 }{
 	{line: "rm .gitignore; git clean -fdq"},
 	{line: "rm .gitignore && git clean -fdq"},
@@ -48,12 +51,26 @@ var cleanAfterLines = []struct {
 	{line: "git clean -fdq; rm .gitignore; git clean -fdq"},
 	{line: "rm .gitignore | git clean -fdq"},
 	{line: "git clean -fdq | rm .gitignore"},
-	{line: "rm important; git clean -fdq", undone: true},
-	{line: "rm ignored; git clean -fdq", undone: true},
+	// The four shapes the review of #327 found (a loop condition, a removal or a
+	// clean running beside, a git directory or exclude file that is not under .git).
+	{line: "while git clean -fdq && [ -e .gitignore ]; do rm .gitignore; done"},
+	{line: "(sleep 1; git clean -fdq) | find .gitignore -delete"},
+	{line: ": <(sleep 1; git clean -fdq); rm .gitignore; sleep 2"},
+	{line: ": >(sleep 1; git clean -fdq); rm .gitignore; sleep 2"},
+	{line: "coproc { sleep 1; git clean -fdq; }; rm .gitignore; sleep 2"},
+	{line: "rm ../sg/index; git clean -fdq", separate: true},
+	{line: "rm ../sg/info/exclude; git clean -fdq", separate: true},
+	{line: "rm ../excludes.d/exclude; git clean -fdq", linked: true},
+	{line: "trap 'rm -f .gitignore' DEBUG; git clean -fdq"},
+	{line: "sleep 1 & git clean -fdq"},
+	// Now more than the preview can be trusted for.
+	{line: "rm important; git clean -fdq"},
+	{line: "rm ignored; git clean -fdq"},
 	{line: "git status; git clean -fdq", undone: true},
 	{line: "git clean -n; git clean -fdq", undone: true},
 	{line: "cd sub && git clean -fdq", undone: true},
-	{line: "git clean -fdq | cat", undone: true},
+	{line: "ls >/dev/null && cat .gitignore 2>/dev/null; git clean -fdq", undone: true},
+	{line: "git clean -fdq | cat"},
 	{line: "git clean -fdq > /dev/null 2>&1", undone: true},
 	{line: "echo cleaning 2>/dev/null; git clean -fdq", undone: true},
 }
@@ -80,6 +97,20 @@ func TestGitCleanAfterAChangeIsUndoneOrSaidNotToBe(t *testing.T) {
 				put(t, filepath.Join(parent, "excludes"), outside+"\n")
 			}
 			runGit(t, dir, "commit", "-q", "-am", "ignore")
+			if c.separate {
+				runGit(t, dir, "init", "-q", "--separate-git-dir", filepath.Join(parent, "sg"))
+			}
+			if c.linked {
+				exclude := filepath.Join(dir, ".git", "info", "exclude")
+				moved := filepath.Join(parent, "excludes.d", "exclude")
+				put(t, moved, "by-info\n")
+				if err := os.Remove(exclude); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(moved, exclude); err != nil {
+					t.Fatal(err)
+				}
+			}
 			for _, name := range []string{"ignored", "by-info", outside} {
 				put(t, filepath.Join(dir, name), "content of "+name)
 				runGit(t, dir, "check-ignore", "-q", name) // or the case shows nothing

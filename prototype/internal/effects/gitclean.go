@@ -1,12 +1,15 @@
 package effects
 
 import (
-	"iter"
-	"maps"
+	"errors"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+
+	"mvdan.cc/sh/v3/syntax"
 )
 
 // git clean is resolved by its own dry run, and an empty listing means "removes
@@ -111,9 +114,18 @@ func (st *state) gitClean(c *call, rest []string) {
 		st.unresolved(c, "git clean with "+unknown+", which is not modelled")
 		return
 	}
-	c.cleanOnly = true
+	if cmd.dry {
+		return
+	}
+	// The dry run below is made before the line runs. Rather than model what the
+	// rest of the line can change about it, it is trusted only for a line that
+	// can change nothing (#314). The listing still names what would be removed
+	// now, so it is read either way.
+	if !st.lineTrustsClean() {
+		st.unresolved(c, "the line holds more than this git clean, cd and read-only commands, so what it removes cannot be listed beforehand")
+	}
 	root := repoRoot(wd)
-	if cmd.dry || root == "" {
+	if root == "" {
 		return
 	}
 	// The listing is read, so it is asked for untranslated and with every unusual
@@ -131,12 +143,9 @@ func (st *state) gitClean(c *call, rest []string) {
 	if !ok {
 		return
 	}
-	// The listing below still names what would be removed now; when the line can
-	// change that first, it is not the whole answer.
-	if why := st.cleanStale(&cc, root); why != "" {
-		st.unresolved(c, why+", so what git clean removes cannot be listed beforehand")
+	if !st.plainGitDir(&cc, root) {
+		st.unresolved(c, "the repository's git directory or exclude file is not a plain file under .git, so what git clean removes cannot be listed beforehand")
 	}
-	defer func() { st.virt.cleans++ }()
 	out, status := splitStatus(raw)
 	if status != "0" {
 		st.unresolved(c, "git clean's dry run failed (exit status "+status+"), so what it removes cannot be listed beforehand")
@@ -162,53 +171,127 @@ func (st *state) gitClean(c *call, rest []string) {
 	}
 }
 
-// cleanStale says why what git clean finds when it runs may differ from what its
-// dry run found before the line, or "" when it cannot. It does not model the
-// change: anything but a plain removal of something git does not read counts.
-func (st *state) cleanStale(c *call, root string) string {
-	switch {
-	case st.virt.stale:
-		return "an earlier part of the line can change files or git's settings"
-	case st.virt.cleans > 0:
-		return "an earlier git clean on the line removes files first"
-	case changesGitEnv(c.sc):
-		return "the line sets variables that decide which settings git reads"
-	case len(st.virt.removed) == 0:
-		return ""
+// shellState are the builtins of the read-only set that can change what a later
+// command on the line does, or run one, and the editors, which can write.
+var shellState = setOf(`trap set shopt unset read mapfile readarray getopts alias unalias hash let shift
+return exit break continue history fc vi vim nano emacs code subl mate gedit kate`)
+
+// lineTrustsClean reports whether the line as typed holds nothing but cd,
+// read-only commands and one git clean that removes, joined by ; or &&. A loop,
+// a substitution, a pipe, a background job, a redirect to a file, an assignment,
+// a wrapper and a nested script are all outside that.
+func (st *state) lineTrustsClean() bool {
+	if st.depth != 0 {
+		return false
 	}
-	// Removing an ignore file, anything in a git directory, or a file git takes
-	// settings from changes what counts as ignored.
-	raw, ok := st.dry(c, append(append([]string{}, gitSafe...), "config", "--list", "--show-origin", "-z"))
-	if !ok {
-		return "git's settings could not be read"
+	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(st.src), "")
+	if err != nil {
+		return false
 	}
-	home, _, _ := c.sc.lookup("HOME", st.a.Env)
-	xdg, _, _ := c.sc.lookup("XDG_CONFIG_HOME", st.a.Env)
-	if xdg == "" {
-		xdg = filepath.Join(home, ".config")
-	}
-	abs := func(p string) string {
-		if rest, tilde := strings.CutPrefix(p, "~/"); tilde {
-			return filepath.Join(home, rest)
+	cleans := 0
+	var plain func(*syntax.Stmt) bool
+	plain = func(s *syntax.Stmt) bool {
+		if s.Background || s.Coprocess || s.Negated || !harmlessRedirs(s.Redirs) {
+			return false
 		}
-		if !filepath.IsAbs(p) {
-			return filepath.Join(root, p)
-		}
-		return filepath.Clean(p)
-	}
-	read := []string{filepath.Join(xdg, "git", "ignore")}
-	var gitDirs []string
-	fields := strings.Split(string(raw), "\x00")
-	for i := 0; i+1 < len(fields); i += 2 {
-		if file, ok := strings.CutPrefix(fields[i], "file:"); ok {
-			read = append(read, abs(file))
-			if filepath.Base(file) == "config" && !filepath.IsAbs(file) {
-				gitDirs = append(gitDirs, filepath.Dir(abs(file)))
+		switch x := s.Cmd.(type) {
+		case *syntax.BinaryCmd:
+			return x.Op == syntax.AndStmt && plain(x.X) && plain(x.Y)
+		case *syntax.CallExpr:
+			if len(x.Assigns) > 0 || len(x.Args) == 0 {
+				return false
 			}
+			words := make([]string, len(x.Args))
+			literal := true
+			for i, w := range x.Args {
+				text, known, inert := inertWord(w.Parts)
+				if !inert || i == 0 && !known {
+					return false
+				}
+				words[i], literal = text, literal && known
+			}
+			name, args := words[0], words[1:]
+			if name == "git" {
+				if _, sub, rest := gitSplit(args); sub == "clean" {
+					if cmd, unknown := parseClean(rest); unknown != "" || !cmd.dry {
+						cleans++
+					}
+					return true
+				}
+			}
+			switch {
+			case name == "cd":
+				return true
+			case shellState[name], name == "env" && len(args) > 0:
+				return false
+			case (name == "printf" || name == "test" || name == "[") && slices.Contains(args, "-v"):
+				return false // -v assigns, or evaluates a subscript
+			}
+			return readOnlyForm(name, args, literal)
 		}
-		if key, value, _ := strings.Cut(fields[i+1], "\n"); key == "core.excludesfile" && value != "" {
-			read = append(read, abs(value))
+		return false
+	}
+	for _, s := range f.Stmts {
+		if !plain(s) {
+			return false
 		}
+	}
+	return cleans == 1
+}
+
+// inertWord reports whether expanding a word can run or assign nothing, and its
+// text when that is known without expanding it.
+func inertWord(parts []syntax.WordPart) (text string, known, inert bool) {
+	known = true
+	for _, part := range parts {
+		switch p := part.(type) {
+		case *syntax.Lit:
+			text += p.Value
+			known = known && !strings.ContainsAny(p.Value, `*?[{\`) || p.Value == "[" || p.Value == "]"
+		case *syntax.SglQuoted:
+			text += p.Value
+			known = known && !p.Dollar
+		case *syntax.DblQuoted:
+			t, k, ok := inertWord(p.Parts)
+			if !ok {
+				return "", false, false
+			}
+			text, known = text+t, known && k
+		case *syntax.ParamExp:
+			if p.Excl || p.Length || p.Width || p.Index != nil || p.Slice != nil || p.Repl != nil || p.Exp != nil || p.Names != 0 {
+				return "", false, false
+			}
+			known = false
+		default:
+			return "", false, false
+		}
+	}
+	return text, known, true
+}
+
+// harmlessRedirs allows only redirects that write no file.
+func harmlessRedirs(redirs []*syntax.Redirect) bool {
+	for _, r := range redirs {
+		if r.Word == nil {
+			return false
+		}
+		to := r.Word.Lit()
+		null := to == "/dev/null"
+		dup := r.Op == syntax.DplOut && (to == "1" || to == "2" || to == "-")
+		if !null && !dup {
+			return false
+		}
+	}
+	return true
+}
+
+// plainGitDir reports whether git keeps this repository in the .git directory at
+// its root, with info/exclude a plain file there. Elsewhere, what an ignore
+// check reads is not where the line's other parts would be judged to reach.
+func (st *state) plainGitDir(c *call, root string) bool {
+	raw, ok := st.dry(c, append(append([]string{}, gitSafe...), "rev-parse", "--git-dir", "--git-common-dir"))
+	if !ok {
+		return false
 	}
 	real := func(p string) string {
 		if r, err := filepath.EvalSymlinks(p); err == nil {
@@ -216,35 +299,27 @@ func (st *state) cleanStale(c *call, root string) string {
 		}
 		return p
 	}
-	for _, f := range read {
-		read = append(read, real(f))
+	dot := filepath.Join(real(root), ".git")
+	dirs := lines(raw)
+	if len(dirs) != 2 {
+		return false
 	}
-	within := func(p, dir string) bool { return p == dir || strings.HasPrefix(p, dir+"/") }
-	for removed := range st.virt.removed {
-		for _, p := range []string{removed, filepath.Join(real(filepath.Dir(removed)), filepath.Base(removed))} {
-			hit := filepath.Base(p) == ".gitignore" || slices.Contains(strings.Split(p, "/"), ".git")
-			hit = hit || slices.ContainsFunc(read, func(f string) bool { return within(f, p) })
-			hit = hit || slices.ContainsFunc(gitDirs, func(d string) bool { return within(p, d) })
-			if hit {
-				return "an earlier part of the line removes " + removed + ", which git reads"
-			}
+	for _, d := range dirs {
+		if real(absIn(c.sc, d)) != dot {
+			return false
 		}
 	}
-	return ""
-}
-
-// changesGitEnv reports whether the line has changed where git finds its
-// settings or repository.
-func changesGitEnv(sc *scope) bool {
-	if sc.everything || sc.envUnknown || sc.touchesVar("HOME") || sc.touchesVar("XDG_CONFIG_HOME") {
-		return true
-	}
-	for _, names := range []iter.Seq[string]{maps.Keys(sc.vars), maps.Keys(sc.unset), maps.Keys(sc.unknown)} {
-		for k := range names {
-			if strings.HasPrefix(k, "GIT_") {
-				return true
-			}
+	for _, f := range []struct {
+		path string
+		dir  bool
+	}{{dot, true}, {filepath.Join(dot, "info"), true}, {filepath.Join(dot, "info", "exclude"), false}} {
+		info, err := os.Lstat(f.path)
+		if errors.Is(err, fs.ErrNotExist) && f.path != dot {
+			continue
+		}
+		if err != nil || f.dir && !info.IsDir() || !f.dir && !info.Mode().IsRegular() {
+			return false
 		}
 	}
-	return false
+	return true
 }
