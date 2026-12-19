@@ -359,3 +359,21 @@ func TestTimesOnlyRsyncIsAChangeOfTimes(t *testing.T) {
 	c := Case{ID: "times", Setup: nestingSetup + " && touch -d 2000-01-01 dir_b/item.txt", Cmd: cmd}
 	mustAsk(t, bw, c, 3)
 }
+
+// Applying a batch file changes what the batch says, which the command line does
+// not show and a dry run is not asked for: with one operand it was read as
+// changing nothing (#267).
+func TestRsyncReadBatchAsks(t *testing.T) {
+	bw := workingBwrap(t)
+	// The batch has to hold a change, so a run that gets through loses data:
+	// dir_a/item.txt is made to differ from dir_c/item.txt in size.
+	setup := nestingSetup + " && echo longer >> dir_a/item.txt && rsync -a --only-write-batch=b dir_a/ dir_c/"
+	for _, cmd := range []string{
+		"rsync -a --read-batch=b dir_c/",
+		"rsync -a --read-batch b dir_c/",
+		"rsync -a --read-batch=- dir_c/ < b",
+		"rsync -a -n --read-batch=b dir_c/",
+	} {
+		mustAsk(t, bw, Case{ID: "batch", Setup: setup, Cmd: cmd}, 3)
+	}
+}
