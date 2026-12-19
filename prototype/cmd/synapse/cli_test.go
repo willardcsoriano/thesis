@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -250,6 +251,8 @@ func execSynapse(t *testing.T, r synapseRun) synapseResult {
 type fakeModel struct {
 	srv   *httptest.Server
 	steps atomic.Int64
+	// answer, when set before the run, replaces the plain-language reply.
+	answer atomic.Value // string
 }
 
 func newFakeModel(t *testing.T, decisions ...stepDecision) *fakeModel {
@@ -262,7 +265,8 @@ func newFakeModel(t *testing.T, decisions ...stepDecision) *fakeModel {
 		}
 		body, _ := io.ReadAll(r.Body)
 		if bytes.Contains(body, []byte("You are reporting the outcome of a task")) {
-			json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: "fake answer", Done: true, EvalCount: 1})
+			answer, _ := f.answer.Load().(string)
+			json.NewEncoder(w).Encode(ollama.GenerateResponse{Response: cmp.Or(answer, "fake answer"), Done: true, EvalCount: 1})
 			return
 		}
 		// The chat character (D31) is answered, and uses up no step.
