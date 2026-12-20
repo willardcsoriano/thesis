@@ -1139,9 +1139,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				var final *undo.Entry
 				if errors.Is(result.Err, exec.ErrWaitDelay) {
 					done := *pending
-					if gateEntry != nil {
-						done = done.KeepObserved()
-					}
+					done = done.KeepObserved()
 					done.Pending, done.Writer = false, ""
 					if done.Restorable() {
 						final = &done
@@ -1213,7 +1211,8 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			// restore even if the command exited nonzero after partially
 			// applying its effect — exactly the surprising-outcome case this
 			// safety net exists for.
-			observed = &ahead
+			kept := ahead.KeepObserved()
+			observed = &kept
 		}
 		if pending != nil {
 			final := observed

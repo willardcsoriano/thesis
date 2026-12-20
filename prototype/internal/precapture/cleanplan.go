@@ -30,13 +30,18 @@ type cleanPlan struct {
 	removes  []string
 	previews []preview
 	writes   []string // files a redirect writes, copied before the line runs
+
+	other  bool // some part can do more than remove: cd, rm and git clean cannot
+	moves  bool // some part is mv or git mv
+	unsure bool // a cd may not get where the plan followed it
+	astray bool // something is removed or written after such a cd
 }
 
 func planClean(cmd, wd string) cleanPlan {
 	p := &cleanPlan{src: cmd, complete: true}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
-		p.complete = false
+		p.complete, p.other = false, true
 		return *p
 	}
 	// git names files by where the folder really is, so paths are joined to that.
@@ -111,6 +116,8 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 	name, _, ok := plainWord(c.Args[0])
 	args := c.Args[1:]
 	switch {
+	case ok && filepath.Base(name) == "mv":
+		p.complete, p.other, p.moves = false, true, true
 	case ok && name == "cd":
 		*dir = p.cd(args, *dir)
 	case ok && name == "rm":
@@ -120,12 +127,13 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 			p.gitClean(args[1:], *dir)
 			return
 		}
-		p.complete = false
+		p.complete, p.other = false, true
+		p.moves = p.moves || behindOptions(args) == "mv"
 		// git -C dir clean, git -c k=v clean: a git clean all the same, run
 		// somewhere or some way the dry run here would not copy.
 		p.found = p.found || behindOptions(args) == "clean"
 	default:
-		p.complete = false
+		p.complete, p.other = false, true
 	}
 }
 
@@ -139,6 +147,8 @@ func (p *cleanPlan) redirects(redirs []*syntax.Redirect, dir string) {
 		default:
 			continue
 		}
+		p.other = true
+		p.astray = p.astray || p.unsure
 		v, glob, ok := plainWord(r.Word)
 		if !ok || glob || (dir == "" && !filepath.IsAbs(v)) {
 			continue
@@ -167,40 +177,59 @@ func behindOptions(args []*syntax.Word) string {
 	return ""
 }
 
-// cd returns the folder after cd args, or "" when it cannot be told. A cd that
-// fails at run time leaves what follows ; in the folder above, which was never
-// previewed, so it must be sure to succeed: nothing removed before it (the
-// folder, or a part of its path, could be gone), a folder that may be entered,
-// and no symlink, where the shell's ".." and the kernel's differ. That holds for
-// the starting folder too: bash takes ".." from the name it was started under.
+// cd returns the folder after cd args, or "" when it cannot be followed, and
+// notes when it may not get there. A cd that fails at run time leaves what
+// follows ; in the folder above, which was never previewed, so it must be sure
+// to succeed: the folder not removed before it, one that may be entered, and no
+// symlink, where the shell's ".." and the kernel's differ. That holds for the
+// starting folder too: bash takes ".." from the name it was started under. An
+// unsure folder is still followed, so that what it holds is saved.
 func (p *cleanPlan) cd(args []*syntax.Word, dir string) string {
-	if len(args) == 1 && dir != "" && len(p.removes) == 0 && !p.found {
+	if len(args) == 1 && dir != "" {
 		to, glob, ok := plainWord(args[0])
 		if ok && !glob && to != "" && !strings.HasPrefix(to, "-") &&
-			!(p.linked && slices.Contains(strings.Split(to, "/"), "..")) &&
 			(os.Getenv("CDPATH") == "" || filepath.IsAbs(to) || strings.HasPrefix(to, ".")) {
+			dots := slices.Contains(strings.Split(to, "/"), "..")
 			asWritten := to
 			if !filepath.IsAbs(to) {
 				asWritten = dir + string(filepath.Separator) + to
 				to = filepath.Join(dir, to)
 			}
-			// Both spellings must reach the same folder, with no symlink on
-			// the way: "nx/.." cleans to a folder the shell refuses.
-			const mayEnter = 1 // X_OK
-			real, err := filepath.EvalSymlinks(asWritten)
-			fi, statErr := os.Stat(asWritten)
-			if err == nil && statErr == nil && fi.IsDir() && filepath.Clean(real) == to && syscall.Access(to, mayEnter) == nil {
+			if fi, err := os.Stat(to); err == nil && fi.IsDir() {
+				// Both spellings must reach the same folder, with no symlink
+				// on the way: "nx/.." cleans to a folder the shell refuses.
+				const mayEnter = 1 // X_OK
+				real, err := filepath.EvalSymlinks(asWritten)
+				sure := err == nil && filepath.Clean(real) == to && syscall.Access(to, mayEnter) == nil &&
+					!p.found && !p.gone(to) && !(dots && (p.linked || len(p.removes) > 0))
+				if !sure {
+					p.complete, p.unsure = false, true
+				}
+				if err == nil {
+					return real
+				}
 				return to
 			}
 		}
 	}
-	p.complete = false
+	p.complete, p.unsure = false, true
 	return ""
 }
 
+// gone reports that an earlier removal takes dir, or a folder above it, away.
+func (p *cleanPlan) gone(dir string) bool {
+	return slices.ContainsFunc(p.removes, func(r string) bool {
+		if parent, err := filepath.EvalSymlinks(filepath.Dir(r)); err == nil {
+			r = filepath.Join(parent, filepath.Base(r))
+		}
+		return dir == r || strings.HasPrefix(dir, r+string(filepath.Separator))
+	})
+}
+
 func (p *cleanPlan) rm(args []*syntax.Word, dir string) {
+	p.astray = p.astray || p.unsure
 	if dir == "" {
-		p.complete = false
+		p.complete, p.astray = false, true
 		return
 	}
 	operandsOnly := false

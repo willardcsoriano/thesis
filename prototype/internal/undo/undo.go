@@ -245,8 +245,10 @@ func (i Inverse) String() string {
 // whose undo reported "move back" for files that never moved and "Undo
 // complete" with nothing done, and that entry stood in front of the person's
 // real last change (finding r3-atk9-03). Captures stay: they were taken
-// before the command ran and restore whatever it did manage.
+// before the command ran and restore whatever it did manage. A copy of
+// something the command left as it was becomes a hardlink (relinkUntouched).
 func (e Entry) KeepObserved() Entry {
+	relinkUntouched(e.Trashed)
 	exists := func(p string) bool {
 		_, err := os.Lstat(filepath.Join(e.Dir, p))
 		return err == nil
@@ -1018,6 +1020,49 @@ func DefaultTrashDir() (string, error) {
 // hardlinked (EXDEV) — falls back to an actual copy for that path only,
 // the one case where preservation genuinely costs proportional to size.
 func TrashPreserve(paths []string) ([]TrashedItem, []error) {
+	return preserve(paths, linkFunc)
+}
+
+// TrashCopy is TrashPreserve with copies instead of hardlinks, for a line that
+// can write into a file before removing it: a hardlink is the same file, so it
+// would hold what was written, not what was there.
+func TrashCopy(paths []string) ([]TrashedItem, []error) {
+	return preserve(paths, copyEntry)
+}
+
+// copyEntry makes dst an independent copy of the file or symlink src. Anything
+// else has no content to overwrite and is hardlinked. So is a file that cannot
+// be copied (no read permission, no space left), which is reported: the link
+// still brings it back after a removal, though not after a write into it.
+func copyEntry(src, dst string) error {
+	info, err := os.Lstat(src)
+	switch {
+	case err != nil:
+		return err
+	case info.Mode()&os.ModeSymlink != 0:
+		text, err := os.Readlink(src)
+		if err != nil {
+			return err
+		}
+		return os.Symlink(text, dst)
+	case !info.Mode().IsRegular():
+		return os.Link(src, dst)
+	}
+	if err := copyFile(src, dst, info.Mode()); err != nil {
+		// A partial copy put back over a file would lose its content.
+		if rerr := os.Remove(dst); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
+			return errors.Join(err, rerr)
+		}
+		if os.Link(src, dst) == nil {
+			return fmt.Errorf("%w; kept as a link, so undo cannot take back a write into it", err)
+		}
+		return err
+	}
+	// The mode given at creation is narrowed by the umask.
+	return os.Chmod(dst, info.Mode())
+}
+
+func preserve(paths []string, keep func(src, dst string) error) ([]TrashedItem, []error) {
 	trashDir, err := DefaultTrashDir()
 	if err != nil {
 		return nil, []error{err}
@@ -1032,9 +1077,12 @@ func TrashPreserve(paths []string) ([]TrashedItem, []error) {
 		}
 
 		trashPath := filepath.Join(trashDir, fmt.Sprintf("%d-%d-%s", time.Now().UnixNano(), i, filepath.Base(path)))
-		if err := preserveViaHardlink(path, trashPath, info); err != nil {
+		if err := preserveVia(path, trashPath, info, keep); err != nil {
 			errs = append(errs, fmt.Errorf("preserving %s: %w", path, err))
-			continue
+			// What could be kept still comes back.
+			if _, serr := os.Lstat(trashPath); serr != nil {
+				continue
+			}
 		}
 		items = append(items, TrashedItem{OriginalPath: path, TrashPath: trashPath})
 	}
@@ -1123,10 +1171,15 @@ func CaptureGitHead(dir string) (string, error) {
 // regular file inside it. Falls back to a real copy per-file only on
 // EXDEV (src and dst on different filesystems).
 func preserveViaHardlink(src, dst string, info os.FileInfo) error {
+	return preserveVia(src, dst, info, linkFunc)
+}
+
+// preserveVia is preserveViaHardlink with each file kept by keep.
+func preserveVia(src, dst string, info os.FileInfo, keep func(src, dst string) error) error {
 	if info.IsDir() {
-		return hardlinkTree(src, dst)
+		return keepTree(src, dst, keep)
 	}
-	if err := linkFunc(src, dst); err != nil {
+	if err := keep(src, dst); err != nil {
 		if errors.Is(err, syscall.EXDEV) {
 			return copyFile(src, dst, info.Mode())
 		}
@@ -1150,6 +1203,12 @@ func isTrashRoot(dir string) bool {
 }
 
 func hardlinkTree(srcDir, dstDir string) error {
+	return keepTree(srcDir, dstDir, linkFunc)
+}
+
+// keepTree is hardlinkTree with each file kept by keep. An entry that cannot be
+// kept does not stop the others: all the failures are returned together.
+func keepTree(srcDir, dstDir string, keep func(src, dst string) error) error {
 	// Directory modes are applied after the walk, deepest first: a directory
 	// captured as read-only could not otherwise receive its own children, and
 	// a hardlink shares its file's mode but a new directory would come back as
@@ -1159,9 +1218,11 @@ func hardlinkTree(srcDir, dstDir string) error {
 		mode os.FileMode
 	}
 	var dirs []dirMode
+	var errs []error
 	err := filepath.WalkDir(srcDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return err
+			errs = append(errs, err) // unreadable: the walk goes on past it
+			return nil
 		}
 		rel, err := filepath.Rel(srcDir, path)
 		if err != nil {
@@ -1177,21 +1238,27 @@ func hardlinkTree(srcDir, dstDir string) error {
 		}
 		if d.IsDir() {
 			info, ierr := d.Info()
+			if ierr == nil {
+				ierr = os.MkdirAll(target, 0o755)
+			}
 			if ierr != nil {
-				return ierr
+				errs = append(errs, ierr)
+				return filepath.SkipDir
 			}
 			dirs = append(dirs, dirMode{target, info.Mode().Perm()})
-			return os.MkdirAll(target, 0o755)
+			return nil
 		}
-		if err := linkFunc(path, target); err != nil {
-			if errors.Is(err, syscall.EXDEV) {
-				info, statErr := d.Info()
-				if statErr != nil {
-					return statErr
-				}
-				return copyFile(path, target, info.Mode())
+		err = keep(path, target)
+		if errors.Is(err, syscall.EXDEV) {
+			info, statErr := d.Info()
+			if statErr != nil {
+				err = statErr
+			} else if err = copyFile(path, target, info.Mode()); err != nil {
+				os.Remove(target)
 			}
-			return err
+		}
+		if err != nil {
+			errs = append(errs, err)
 		}
 		return nil
 	})
@@ -1200,10 +1267,10 @@ func hardlinkTree(srcDir, dstDir string) error {
 	}
 	for i := len(dirs) - 1; i >= 0; i-- {
 		if cerr := os.Chmod(dirs[i].path, dirs[i].mode); cerr != nil {
-			return cerr
+			errs = append(errs, cerr)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // copyFile copies src to dst, creating dst with the given mode.
