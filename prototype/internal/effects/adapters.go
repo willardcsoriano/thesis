@@ -1063,7 +1063,7 @@ func gitReadOnly(args []string) bool {
 	case "tag":
 		return len(o.operands) == 0 || o.has("l", "list")
 	case "config":
-		return o.has("get", "get-all", "list", "l", "get-regexp", "get-urlmatch")
+		return !gitConfigWrites(rest)
 	case "stash":
 		f := firstOperand(rest)
 		return f == "list" || f == "show"
@@ -1075,6 +1075,66 @@ func gitReadOnly(args []string) bool {
 	case "submodule":
 		f := firstOperand(rest)
 		return f == "" || f == "status" || f == "summary"
+	}
+	return false
+}
+
+// gitConfigReads are the options that make git config only read, and
+// gitConfigOptions the others a read may carry, true when a value follows.
+var (
+	gitConfigReads   = setOf(`--get --get-all --get-regexp --get-urlmatch --get-color --get-colorbool --list -l`)
+	gitConfigOptions = map[string]bool{"-f": true, "--file": true, "--blob": true, "--type": true,
+		"--default": true, "--value": true, "--url": true, "--global": false, "--system": false, "--local": false,
+		"--worktree": false, "--includes": false, "--no-includes": false, "--show-origin": false,
+		"--show-scope": false, "--show-names": false, "--name-only": false, "--null": false, "-z": false,
+		"--bool": false, "--int": false, "--bool-or-int": false, "--path": false, "--expiry-date": false,
+		"--fixed-value": false, "--all": false, "--regexp": false}
+)
+
+// gitConfigWrites reports whether git config may change a setting. Only the
+// forms known to read count as reading: a read option, the get and list
+// subcommands, or a single key. As git does, it stops reading options at the
+// first operand, so one that follows a key is a value; after get and list the
+// rest cannot write. An option not listed, an abbreviation included, counts as
+// writing.
+func gitConfigWrites(rest []string) bool {
+	if len(rest) > 0 && (rest[0] == "get" || rest[0] == "list") {
+		return false
+	}
+	read := false
+	var operands []string
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		if len(a) < 2 || a[0] != '-' {
+			operands = rest[i:]
+			break
+		}
+		name, _, attached := strings.Cut(a, "=")
+		takesValue, known := gitConfigOptions[name]
+		switch {
+		case gitConfigReads[name]:
+			read = true
+		case !known:
+			return true
+		case takesValue && !attached:
+			i++
+		}
+	}
+	switch {
+	case read || len(operands) == 0:
+		return false
+	}
+	return len(operands) > 1 || !strings.Contains(operands[0], ".")
+}
+
+// gitRemoteReplaces reports whether git remote replaces a remote's URLs or its
+// list of tracked branches.
+func gitRemoteReplaces(rest []string) bool {
+	switch firstOperand(rest) {
+	case "set-url":
+		return true
+	case "set-branches":
+		return !slices.Contains(rest, "--add")
 	}
 	return false
 }
@@ -1219,6 +1279,12 @@ func ruleGit(st *state, c *call) {
 			}
 			if sub == "stash" && (firstOperand(rest) == "drop" || firstOperand(rest) == "clear") {
 				st.unrec(c, "git stash drop discards saved work")
+			}
+			if sub == "config" && gitConfigWrites(rest) {
+				st.unrec(c, "git config changes a setting, and the old value is not kept")
+			}
+			if sub == "remote" && gitRemoteReplaces(rest) {
+				st.unrec(c, "git remote replaces a remote's settings, and the old value is not kept")
 			}
 			if sub == "remote" && (firstOperand(rest) == "remove" || firstOperand(rest) == "rm") {
 				st.unrec(c, "git remote remove discards configuration")
