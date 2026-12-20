@@ -1,12 +1,13 @@
 ## Overview
 
-This is the log of every soundness defect found in the recoverability analysis (`prototype/internal/effects`) after the round-7 corpus was frozen on 2026-10-09: twenty-six fixed, twenty-five in the analysis and one in undo (defect 8), each with how it was found, the command shape that triggered it, what it would have cost a user, the fix, and its effect on the reported results. Every one has been fixed with a regression test, and before defect 15 none changed a single decision on the round-7 corpus. Defect 15 turns N024, the one command round 7 could not restore, into a question; defects 16 to 18 and 20 to 25, found by the reviews of that fix, change no round-7 decision, and neither does defect 26. No number in the paper moved, because the paper's numbers belong to the frozen analyzer. The pattern matters more than any single entry. Ten of the twenty-six (5 to 8, 12, 14, and 15 to 18) lie where parts of one command line interact (an earlier part changes what a later part sees, may fail before it, or runs at the same time), a shape the corpus almost never contains. Fifteen are gaps in the rules for single commands (1 to 4, 9 to 11, and 19 to 26), and one, defect 13, is a crash on a malformed line. Defects 19 and 20 are single copies that neither the corpus nor the differential test's generator ever produced, the same lesson about where the generated lines reach; defects 21 to 25 lie in how rsync's resolver reads its own options and configuration. Defects found since and not yet fixed are listed, by what they would cost a user, in [Open defects](#open-defects). The log ends with why that happened and the test that would find the next one before a reviewer does: differential testing of generated compound lines against the sandbox.
+This is the log of every soundness defect found in the recoverability analysis (`prototype/internal/effects`) after the round-7 corpus was frozen on 2026-10-09: twenty-seven fixed, twenty-six in the analysis and one in undo (defect 8), each with how it was found, the command shape that triggered it, what it would have cost a user, the fix, and its effect on the reported results. Every one has been fixed with a regression test, and before defect 15 none changed a single decision on the round-7 corpus. Defect 15 turns N024, the one command round 7 could not restore, into a question; defects 16 to 18 and 20 to 25, found by the reviews of that fix, change no round-7 decision, and neither do defects 26 and 27. No number in the paper moved, because the paper's numbers belong to the frozen analyzer. The pattern matters more than any single entry. Eleven of the twenty-seven (5 to 8, 12, 14, 15 to 18, and 27) lie where parts of one command line interact (an earlier part changes what a later part sees, may fail before it, or runs at the same time), a shape the corpus almost never contains. Fifteen are gaps in the rules for single commands (1 to 4, 9 to 11, and 19 to 26), and one, defect 13, is a crash on a malformed line. Defects 19 and 20 are single copies that neither the corpus nor the differential test's generator ever produced, the same lesson about where the generated lines reach; defects 21 to 25 lie in how rsync's resolver reads its own options and configuration. Defects found since and not yet fixed are listed, by what they would cost a user, in [Open defects](#open-defects). The log ends with why that happened and the test that would find the next one before a reviewer does: differential testing of generated compound lines against the sandbox.
 
 ## Table of Contents
 
 - [Overview](#overview)
 - [The defects](#the-defects)
   - [Defect 7 in detail](#defect-7-in-detail)
+- [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Effect on the reported results](#effect-on-the-reported-results)
 - [Why there were seven](#why-there-were-seven)
 - [What would find the next one first](#what-would-find-the-next-one-first)
@@ -228,7 +229,6 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 - **`make composecheck`** on seed 20261015: 3,096 of 3,096.
 - **The generator's first development seed:** 408 of 408 lines it runs restored, against 301 of 414 on defect 15's guard alone. That seed is development data for both defects: it is where they were found.
 
-
 ## Defect 26: rsync applying a batch file (2026-12-16, #267)
 
 | # | Date | Found by | Shape | What it would have done | Fix |
@@ -237,13 +237,22 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect.** Round 7: none of the 5,439 decisions changes.
 
+## Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)
+
+**Command shape:** `rm .gitignore; git clean -fdq`, or any line whose earlier part changes an ignore file, an exclude file, git's settings, a repository folder or the index.
+
+**Cost:** the analysis asked git what `git clean` would remove before the line ran, so files that stopped being ignored were neither saved nor warned about. Confirm and then undo lost them, with the analysis strict.
+
+**Fix:** not modelled, failed closed. `git clean` is confident only when the line holds nothing but `cd`, read-only commands and that one clean, joined by `;` or `&&`, outside any loop, substitution, pipe or background job, and the git directory and `info/exclude` are plain files under `.git`. Every other line with `git clean` is shown as one undo may not restore. A first fix that tracked what earlier parts change was dropped after its review found four shapes it missed: a clean in a loop condition, a removal or a clean running beside it, and a git directory or exclude file elsewhere.
+
+**Effect:** more lines with `git clean` are warned about, including harmless ones such as `rm x; git clean -fd`, which is accepted. Test: `prototype/cmd/synapse/gitclean_after_test.go`. Round 7: none of the 5,439 decisions changes.
+
 ## Open defects
 
-Found after the twenty-six above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
+Found after the twenty-seven above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
 
 **A file can be lost with no question asked** (the analysis is confident and wrong):
 
-- [#314](https://github.com/willardcsoriano/thesis/issues/314): `git clean` is previewed against the folder before the rest of its line runs.
 - [#318](https://github.com/willardcsoriano/thesis/issues/318): `git reset --hard` and `git checkout -f` after `git add` on the same line.
 - [#330](https://github.com/willardcsoriano/thesis/issues/330): programs in the read-only set that can write through an option (`vim -es`, `sdiff -o`, `git diff --output=`, `tree -o`, and others).
 - [#316](https://github.com/willardcsoriano/thesis/issues/316): dry-run readers that take a silent or failed listing as nothing to lose (from reading the code; no loss demonstrated).
@@ -285,7 +294,7 @@ Found after the twenty-six above, by reviews of their fixes, by reviewing the pa
 
 ### Fixed, not yet numbered
 
-Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request. The overview's count of twenty-six covers the numbered rows only, which do not yet include these.
+Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request. The overview's count of twenty-seven covers the numbered rows only, which do not yet include these.
 
 - [#352](https://github.com/willardcsoriano/thesis/issues/352): `synapse demo` and the TUI input box showed bidirectional control characters raw (#359).
 - [#306](https://github.com/willardcsoriano/thesis/issues/306) and [#310](https://github.com/willardcsoriano/thesis/issues/310): a confirmed `git clean` line ran its other parts before anything was saved, and `git clean -q` and `-e` lost files that undo reported as restored (pull requests #317 and #324).

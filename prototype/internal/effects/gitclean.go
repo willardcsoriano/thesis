@@ -1,9 +1,15 @@
 package effects
 
 import (
+	"errors"
+	"io/fs"
+	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+
+	"mvdan.cc/sh/v3/syntax"
 )
 
 // git clean is resolved by its own dry run, and an empty listing means "removes
@@ -108,7 +114,18 @@ func (st *state) gitClean(c *call, rest []string) {
 		st.unresolved(c, "git clean with "+unknown+", which is not modelled")
 		return
 	}
-	if cmd.dry || repoRoot(wd) == "" {
+	if cmd.dry {
+		return
+	}
+	// The dry run below is made before the line runs. Rather than model what the
+	// rest of the line can change about it, it is trusted only for a line that
+	// can change nothing (#314). The listing still names what would be removed
+	// now, so it is read either way.
+	if !st.lineTrustsClean() {
+		st.unresolved(c, "the line holds more than this git clean, cd and read-only commands, so what it removes cannot be listed beforehand")
+	}
+	root := repoRoot(wd)
+	if root == "" {
 		return
 	}
 	// The listing is read, so it is asked for untranslated and with every unusual
@@ -125,6 +142,9 @@ func (st *state) gitClean(c *call, rest []string) {
 	raw, ok := st.dry(&cc, argv)
 	if !ok {
 		return
+	}
+	if !st.plainGitDir(&cc, root) {
+		st.unresolved(c, "the repository's git directory or exclude file is not a plain file under .git, so what git clean removes cannot be listed beforehand")
 	}
 	out, status := splitStatus(raw)
 	if status != "0" {
@@ -149,4 +169,157 @@ func (st *state) gitClean(c *call, rest []string) {
 		}
 		st.add(c, Effect{Kind: Remove, Path: filepath.Join(wd, strings.TrimSuffix(p, "/"))})
 	}
+}
+
+// shellState are the builtins of the read-only set that can change what a later
+// command on the line does, or run one, and the editors, which can write.
+var shellState = setOf(`trap set shopt unset read mapfile readarray getopts alias unalias hash let shift
+return exit break continue history fc vi vim nano emacs code subl mate gedit kate`)
+
+// lineTrustsClean reports whether the line as typed holds nothing but cd,
+// read-only commands and one git clean that removes, joined by ; or &&. A loop,
+// a substitution, a pipe, a background job, a redirect to a file, an assignment,
+// a wrapper and a nested script are all outside that.
+func (st *state) lineTrustsClean() bool {
+	if st.depth != 0 {
+		return false
+	}
+	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(st.src), "")
+	if err != nil {
+		return false
+	}
+	cleans := 0
+	var plain func(*syntax.Stmt) bool
+	plain = func(s *syntax.Stmt) bool {
+		if s.Background || s.Coprocess || s.Negated || !harmlessRedirs(s.Redirs) {
+			return false
+		}
+		switch x := s.Cmd.(type) {
+		case *syntax.BinaryCmd:
+			return x.Op == syntax.AndStmt && plain(x.X) && plain(x.Y)
+		case *syntax.CallExpr:
+			if len(x.Assigns) > 0 || len(x.Args) == 0 {
+				return false
+			}
+			words := make([]string, len(x.Args))
+			literal := true
+			for i, w := range x.Args {
+				text, known, inert := inertWord(w.Parts)
+				if !inert || i == 0 && !known {
+					return false
+				}
+				words[i], literal = text, literal && known
+			}
+			name, args := words[0], words[1:]
+			if name == "git" {
+				if _, sub, rest := gitSplit(args); sub == "clean" {
+					if cmd, unknown := parseClean(rest); unknown != "" || !cmd.dry {
+						cleans++
+					}
+					return true
+				}
+			}
+			switch {
+			case name == "cd":
+				return true
+			case shellState[name], name == "env" && len(args) > 0:
+				return false
+			case (name == "printf" || name == "test" || name == "[") && slices.Contains(args, "-v"):
+				return false // -v assigns, or evaluates a subscript
+			}
+			return readOnlyForm(name, args, literal)
+		}
+		return false
+	}
+	for _, s := range f.Stmts {
+		if !plain(s) {
+			return false
+		}
+	}
+	return cleans == 1
+}
+
+// inertWord reports whether expanding a word can run or assign nothing, and its
+// text when that is known without expanding it.
+func inertWord(parts []syntax.WordPart) (text string, known, inert bool) {
+	known = true
+	for _, part := range parts {
+		switch p := part.(type) {
+		case *syntax.Lit:
+			text += p.Value
+			known = known && !strings.ContainsAny(p.Value, `*?[{\`) || p.Value == "[" || p.Value == "]"
+		case *syntax.SglQuoted:
+			text += p.Value
+			known = known && !p.Dollar
+		case *syntax.DblQuoted:
+			t, k, ok := inertWord(p.Parts)
+			if !ok {
+				return "", false, false
+			}
+			text, known = text+t, known && k
+		case *syntax.ParamExp:
+			if p.Excl || p.Length || p.Width || p.Index != nil || p.Slice != nil || p.Repl != nil || p.Exp != nil || p.Names != 0 {
+				return "", false, false
+			}
+			known = false
+		default:
+			return "", false, false
+		}
+	}
+	return text, known, true
+}
+
+// harmlessRedirs allows only redirects that write no file.
+func harmlessRedirs(redirs []*syntax.Redirect) bool {
+	for _, r := range redirs {
+		if r.Word == nil {
+			return false
+		}
+		to := r.Word.Lit()
+		null := to == "/dev/null"
+		dup := r.Op == syntax.DplOut && (to == "1" || to == "2" || to == "-")
+		if !null && !dup {
+			return false
+		}
+	}
+	return true
+}
+
+// plainGitDir reports whether git keeps this repository in the .git directory at
+// its root, with info/exclude a plain file there. Elsewhere, what an ignore
+// check reads is not where the line's other parts would be judged to reach.
+func (st *state) plainGitDir(c *call, root string) bool {
+	raw, ok := st.dry(c, append(append([]string{}, gitSafe...), "rev-parse", "--git-dir", "--git-common-dir"))
+	if !ok {
+		return false
+	}
+	real := func(p string) string {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return p
+	}
+	dot := filepath.Join(real(root), ".git")
+	dirs := lines(raw)
+	if len(dirs) != 2 {
+		return false
+	}
+	for _, d := range dirs {
+		if real(absIn(c.sc, d)) != dot {
+			return false
+		}
+	}
+	for _, f := range []struct {
+		path string
+		dir  bool
+	}{{dot, true}, {filepath.Join(dot, "info"), true}, {filepath.Join(dot, "info", "exclude"), false}} {
+		info, err := os.Lstat(f.path)
+		if errors.Is(err, fs.ErrNotExist) && f.path != dot {
+			continue
+		}
+		if err != nil || f.dir && !info.IsDir() || !f.dir && !info.Mode().IsRegular() {
+			return false
+		}
+	}
+	return true
 }

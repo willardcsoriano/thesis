@@ -26,7 +26,7 @@ var cleanOptionLines = []struct {
 	{"git clean -f --quiet", true},
 	{"git clean --quiet --force -d", true},
 	{"git clean -f -q -d; eval true", false},
-	{"rm important; git clean -fdq", true},
+	{"rm important; git clean -fdq", false},
 	{"git clean -fdx -e '*.log'", true},
 	{"git clean -fdx -e'*.log'", true},
 	{"git clean -e '*.log' -fdx", true},
