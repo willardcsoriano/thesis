@@ -20,6 +20,7 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 34: `xargs git` with the subcommand on stdin read as read-only (2026-12-25, #389)](#defect-34-xargs-git-with-the-subcommand-on-stdin-read-as-read-only-2026-12-25-389)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -264,6 +265,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Fix:** the line rule of defect 27 now covers these commands. They are confident only when the line holds nothing but `cd`, read-only commands and one such git command that changes files, joined by `;` or `&&`, outside any loop, substitution, pipe or background job. A first fix that tracked what earlier parts change was dropped, as for defect 27: it missed a command in a loop condition, in `<(...)` and under `coproc`, and it carried the same tracking code into more places. The owner chose the rule over the tracking on 2026-12-25.
 
 **Effect:** more lines are warned about, including harmless ones such as `git add -A; git stash`, `rm x; git reset --hard` and `git reset --hard | cat`, which is accepted. Test: `prototype/cmd/synapse/gitreset_after_test.go`, which runs each line through the loop with the analysis strict and checks the folder after undo. Round 7: see the report on #318. Found while testing it and raised apart (#328): a whole-tree `git checkout -f` or `git stash` run from a subfolder lists only that subfolder's changes.
+
+## Defect 34: `xargs git` with the subcommand on stdin read as read-only (2026-12-25, #389)
+
+**Command shape:** `echo reset -q --hard | xargs git`, `echo stash | xargs git`, `echo checkout -q -f | xargs git`, and the same with `-C .` after `git`.
+
+**Cost:** `git` with no subcommand on the line is read-only (it prints its help), and xargs adds the words from stdin only when it runs. So the line gave no question and no undo, and each one lost local changes. Found by the review of #332; the loss is the same on main before it.
+
+**Fix:** a git call that xargs adds operands to, and that names no subcommand yet, is analysed with one stand-in operand, as `git config` already was (#346), so it is no longer read-only. With resolution on, the producer is read and the subcommand that arrives is judged as usual. The fail-closed check of the line does the same. A subcommand on the line, or `-I` replacement, is not changed.
+
+**Effect:** `xargs git` with no subcommand asks when it cannot be resolved. A bare `git` or `git --version` on its own stays read-only. Tests: `prototype/internal/effects/gitxargs_test.go`, and `prototype/cmd/synapse/gitxargs_test.go`, which runs each line through the loop with the analysis strict and checks the folder after undo; with the new case taken out of the xargs rule, seven rows fail across the two. Round 7: see the report on #389.
 
 ## Open defects
 
