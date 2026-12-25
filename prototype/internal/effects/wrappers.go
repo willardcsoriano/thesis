@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -594,7 +595,19 @@ scan:
 	// xargs itself refuses such a line and runs nothing, which is what an
 	// empty command reads as here (defect 13, found by FuzzAnalysisDecision).
 	cmd := args[min(i, len(args)):]
-	if len(cmd) == 0 || readOnlyForm(cmd[0], cmd[1:], true) {
+	if len(cmd) == 0 {
+		return
+	}
+	// git config reads with a lone key and writes with a value after it, and
+	// without -I xargs adds operands when it runs, so the words here are not all
+	// git will get (#346). One stand-in operand says whether more could write.
+	words := cmd[1:]
+	if repl == "" && cmd[0] == "git" {
+		if _, sub, _ := gitSplit(words); sub == "config" {
+			words = append(slices.Clone(words), "operand")
+		}
+	}
+	if readOnlyForm(cmd[0], words, true) {
 		return
 	}
 	var data []byte

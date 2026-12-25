@@ -1,0 +1,281 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"synapseos/internal/ollama"
+	"synapseos/internal/undo"
+)
+
+// #309: a line that writes into a file and then removes it. A hardlink kept
+// for undo is the file written into, so these compare every file's content.
+
+// overwriteLines are confirmed lines. covered says undo must give back every
+// file's content without the question warning that it could not.
+var overwriteLines = []struct {
+	line    string
+	covered bool
+}{
+	{"echo new > important; rm important", true},
+	{"echo new > important && rm important", true},
+	{"echo new > important\nrm important", true},
+	{"echo more >> important; rm important", true},
+	{"cp a important; rm important", true},
+	{"sed -i s/keep/lost/ important; rm important", true},
+	// A relative redirect after cd names a file the classifier cannot tell (#353).
+	{"cd sub && echo new > a && rm a", false},
+	{"echo new > important; rm -r sub important", true},
+	{"truncate -s 0 sub/a && rm -r sub", true},
+	{"echo new | tee important; rm important", true},
+	{"python3 -c 'open(\"important\",\"w\")'; rm important", true},
+	{"echo new > important; echo done", true},
+	{"ln important other; echo new > other; rm important", true},
+	// A cd after a removal of something else still gets where it says.
+	{"rm u; cd sub; rm a", true},
+	{"rm u; cd sub; echo new > a; rm a", false},
+	// A cd that may fail: what follows could run in either folder.
+	{"rm -r sub; cd sub; rm important", false},
+	{"rm -r sub; cd sub; echo new > important", false},
+	{"cd nowhere; rm important", false},
+	{"cd link; rm a", false},
+	{"mv a important; rm important", false},
+	{"f=important; echo new > $f; rm important", false},
+	{"for f in important; do echo new > $f; done; rm u", false},
+	{"cd $PWD && echo new > important; rm u", false},
+}
+
+// contents is every file under root, by name, with what it holds.
+func fileContents(t *testing.T, root string) map[string]string {
+	t.Helper()
+	got := map[string]string{}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Type()&fs.ModeSymlink != 0 {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		got[p[len(root)+1:]] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestOverwriteThenRemoveIsUndoneOrSaidNotToBe(t *testing.T) {
+	for _, c := range overwriteLines {
+		t.Run(c.line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := filepath.Join(t.TempDir(), "work")
+			for name, content := range map[string]string{"important": "keep me\n", "a": "from a\n", "u": "u\n", "sub/a": "sub a\n"} {
+				put(t, filepath.Join(dir, name), content)
+			}
+			if err := os.Symlink("sub", filepath.Join(dir, "link")); err != nil {
+				t.Fatal(err)
+			}
+			t.Chdir(dir)
+			before := fileContents(t, dir)
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{c.line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			asked := false
+			runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { asked = true; return true }, &out, &errOut, journal)
+			if !asked {
+				// A line the classifier lets through unasked promises nothing.
+				t.Logf("not asked about: %s", errOut.String())
+			}
+
+			warned := strings.Contains(errOut.String(), "undo will NOT")
+			if asked && c.covered == warned {
+				t.Errorf("warned = %v, want %v:\n%s", warned, !c.covered, errOut.String())
+			}
+			if warned {
+				return
+			}
+			entry, ok, err := undo.PeekLastJournal(journal)
+			if err != nil || !ok {
+				t.Fatalf("no journal entry: %v\n%s", err, errOut.String())
+			}
+			if errs := undo.Apply(entry); len(errs) != 0 {
+				t.Errorf("undo errors: %v", errs)
+			}
+			after := fileContents(t, dir)
+			for name, want := range before {
+				if got, ok := after[name]; !ok || got != want {
+					t.Errorf("%s after undo = %q (there: %v), want %q", name, got, ok, want)
+				}
+			}
+		})
+	}
+}
+
+// A line that removes a in another folder says nothing about the a here, so
+// undo must not put an older copy over what was written to it since.
+func TestRemovalElsewhereKeepsNothingHere(t *testing.T) {
+	for _, line := range []string{
+		"cd sub && rm a && echo ok",
+		"cd sub; rm a; echo ok",
+		"cd sub && rm a || echo no",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := filepath.Join(t.TempDir(), "work")
+			put(t, filepath.Join(dir, "a"), "from a\n")
+			put(t, filepath.Join(dir, "sub/a"), "sub a\n")
+			t.Chdir(dir)
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+			put(t, "a", "edited later\n")
+
+			entry, ok, err := undo.PeekLastJournal(journal)
+			if err != nil || !ok {
+				t.Fatalf("no journal entry: %v\n%s", err, errOut.String())
+			}
+			if errs := undo.Apply(entry); len(errs) != 0 {
+				t.Errorf("undo errors: %v", errs)
+			}
+			got := fileContents(t, dir)
+			if got["a"] != "edited later\n" || got["sub/a"] != "sub a\n" {
+				t.Errorf("after undo a = %q, sub/a = %q, want the edit and the removed file", got["a"], got["sub/a"])
+			}
+		})
+	}
+}
+
+// A cd that is skipped or fails leaves the removal in this folder.
+func TestSkippedCdStillKeepsWhatIsRemovedHere(t *testing.T) {
+	for _, line := range []string{
+		"test -d out || cd sub && rm a",
+		"mv sub x; cd sub; rm a",
+		"false && cd sub; rm a",
+		"cd sub || rm a",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := filepath.Join(t.TempDir(), "work")
+			put(t, filepath.Join(dir, "a"), "from a\n")
+			put(t, filepath.Join(dir, "sub/a"), "sub a\n")
+			if line == "cd sub || rm a" {
+				if err := os.RemoveAll(filepath.Join(dir, "sub")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				put(t, filepath.Join(dir, "out/keep"), "")
+			}
+			t.Chdir(dir)
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+			if _, err := os.Lstat("a"); !os.IsNotExist(err) {
+				t.Fatalf("the line did not remove ./a: %v\n%s", err, errOut.String())
+			}
+			entry, ok, err := undo.PeekLastJournal(journal)
+			if err != nil || !ok {
+				t.Fatalf("no journal entry: %v\n%s", err, errOut.String())
+			}
+			if errs := undo.Apply(entry); len(errs) != 0 {
+				t.Errorf("undo errors: %v", errs)
+			}
+			if got := fileContents(t, dir)["a"]; got != "from a\n" {
+				t.Errorf("a after undo = %q", got)
+			}
+		})
+	}
+}
+
+// A removal that never ran must not put the old copy over a later edit.
+func TestRemovalThatDidNotRunKeepsLaterEdits(t *testing.T) {
+	for _, line := range []string{
+		"false && rm a; ls",
+		"ls nope && rm a",
+		`false && rm -r sub; echo "rm done"`,
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := filepath.Join(t.TempDir(), "work")
+			put(t, filepath.Join(dir, "a"), "from a\n")
+			put(t, filepath.Join(dir, "sub/a"), "sub a\n")
+			t.Chdir(dir)
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+			// Written in place, as an append or most shell writes are.
+			put(t, "a", "edited later\n")
+			put(t, "sub/a", "edited later\n")
+
+			entry, ok, err := undo.PeekLastJournal(journal)
+			if err != nil || !ok {
+				return // nothing to undo
+			}
+			if errs := undo.Apply(entry); len(errs) != 0 {
+				t.Errorf("undo errors: %v", errs)
+			}
+			got := fileContents(t, dir)
+			if got["a"] != "edited later\n" || got["sub/a"] != "edited later\n" {
+				t.Errorf("after undo a = %q, sub/a = %q, want the edits", got["a"], got["sub/a"])
+			}
+		})
+	}
+}
+
+// One file that cannot be read must not stop the rest of the tree being kept,
+// and what could not be copied is named.
+func TestUnreadableFileDoesNotStopTheTreeBeingKept(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads a file of any mode")
+	}
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("SYNAPSE_ANALYSIS", "off")
+	dir := filepath.Join(t.TempDir(), "work")
+	for name, content := range map[string]string{"build/a": "a\n", "build/locked": "secret\n", "build/sub/z": "z\n"} {
+		put(t, filepath.Join(dir, name), content)
+	}
+	locked := filepath.Join(dir, "build/locked")
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	journal := filepath.Join(t.TempDir(), "undo.log")
+	server := scriptedOllamaServer(t, []string{"ls; rm -rf build", "DONE"})
+	defer server.Close()
+	var out, errOut bytes.Buffer
+	runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+	if !strings.Contains(errOut.String(), "locked") {
+		t.Errorf("the file that could not be copied is not named:\n%s", errOut.String())
+	}
+
+	entry, ok, err := undo.PeekLastJournal(journal)
+	if err != nil || !ok {
+		t.Fatalf("no journal entry: %v\n%s", err, errOut.String())
+	}
+	if errs := undo.Apply(entry); len(errs) != 0 {
+		t.Errorf("undo errors: %v", errs)
+	}
+	if err := os.Chmod(locked, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := fileContents(t, dir)
+	for name, want := range map[string]string{"build/a": "a\n", "build/locked": "secret\n", "build/sub/z": "z\n"} {
+		if got[name] != want {
+			t.Errorf("%s after undo = %q, want %q", name, got[name], want)
+		}
+	}
+}

@@ -92,16 +92,15 @@ func setOf(words string) map[string]bool {
 // and pagers are here because opening a file in one is the user's own act, not the
 // system's. The list is deliberately an allowlist: a command not named here, and
 // not modelled by a rule, is unknown, and unknown asks.
-var roAlways = setOf(`ls cat head tail wc cut tr paste join comm nl rev tac fold fmt expand unexpand
-basename dirname realpath readlink stat file which whereis type whoami id groups uname uptime cal free
-ps pgrep top htop lsof ss netstat ping traceroute tracepath dig nslookup host printenv echo printf pwd
-true false test [ expr bc seq yes sleep wait jobs md5sum sha1sum sha224sum sha256sum sha384sum sha512sum
-b2sum cksum sum od hexdump strings nm ldd lsblk blkid lscpu lsusb lspci dmesg history alias unalias help
-info man apropos whatis locate tree column jq less more most vi vim nano emacs code subl mate gedit kate
-pstree rgrep set shopt unset shift return exit break continue trap umask ulimit hash read mapfile readarray getopts let : diff cmp sdiff
-du df egrep fgrep grep rg ag ack zgrep zegrep zfgrep zcat bzcat xzcat lzcat zstdcat pgrep pidof nproc
-tty stty clear reset tput sync date hostname env printenv arch lsmod groups logname users w who last
-lastlog finger getent nslookup whois iostat vmstat mpstat sar uptime free lsattr getfacl`)
+var roAlways = setOf(`ls cat head tail wc cut tr paste join comm nl rev tac fold fmt expand unexpand basename dirname realpath
+readlink stat which whereis type whoami id groups uname uptime cal free ps pgrep top htop netstat ping
+traceroute tracepath dig nslookup host printenv echo printf pwd true false test [ expr bc seq yes sleep
+wait md5sum sha1sum sha224sum sha256sum sha384sum sha512sum b2sum cksum sum od hexdump strings nm ldd
+lsblk lscpu lsusb lspci alias unalias help apropos whatis locate column jq more most nano pstree rgrep set
+shopt unset shift return exit break continue trap umask ulimit hash read mapfile readarray getopts let :
+diff cmp du df egrep fgrep grep zgrep zegrep zfgrep zcat bzcat xzcat lzcat pidof nproc tty stty clear
+reset tput sync env arch lsmod logname users w who last finger getent whois iostat vmstat mpstat lsattr
+getfacl`)
 
 var (
 	sedWriteCmd  = regexp.MustCompile(`(?m)(^|[;{}\n])\s*([0-9$]+(,[0-9$]+)?|/[^/]*/)?!?\s*[wWe](\s|$)`)
@@ -136,16 +135,13 @@ func matchesAny(res []*regexp.Regexp, s string) bool {
 // which case only commands read-only in every form qualify.
 func readOnlyForm(name string, args []string, argsKnown bool) bool {
 	if roAlways[name] {
-		switch name {
-		case "date":
-			return !argsKnown || !hasAny(args, "-s", "--set") && !hasPrefix(args, "-s") && !hasPrefix(args, "--set=")
-		case "hostname":
-			return !argsKnown || len(parseOpts(args, "").operands) == 0
-		}
 		return true
 	}
 	if !argsKnown {
 		return false
+	}
+	if writes, ok := writingForms[name]; ok {
+		return !writes(args)
 	}
 	o := parseOpts(args, "")
 	switch name {
@@ -156,7 +152,7 @@ func readOnlyForm(name string, args []string, argsKnown bool) bool {
 		in, prog, _ := awkInfo(args)
 		return !in && prog != "" && !awkUnsafe.MatchString(prog)
 	case "sort":
-		return !o.has("o", "output")
+		return !hasShort(args, "o") && !hasLong(args, "output", "compress-program")
 	case "uniq":
 		return len(o.operands) <= 1
 	case "xxd":
@@ -185,15 +181,6 @@ func hasAny(args []string, keys ...string) bool {
 			if a == k {
 				return true
 			}
-		}
-	}
-	return false
-}
-
-func hasPrefix(args []string, p string) bool {
-	for _, a := range args {
-		if strings.HasPrefix(a, p) && !strings.HasPrefix(a, "--") {
-			return true
 		}
 	}
 	return false
@@ -1099,8 +1086,13 @@ func ruleSort(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "otkTSKt", "output", "temporary-directory", "key", "field-separator", "buffer-size")
-	if v, ok := o.val("o", "output"); ok {
+	v, named := o.val("o", "output")
+	if named {
 		st.writeTo(c, c.abs(v))
+	}
+	// An abbreviated --output still writes, and --compress-program runs a program.
+	if hasLong(c.args, "compress-program") || !named && hasLong(c.args, "output") {
+		st.opaque(c, "sort is given an option that writes a file or runs a program")
 	}
 }
 

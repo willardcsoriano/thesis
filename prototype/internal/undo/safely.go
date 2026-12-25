@@ -89,6 +89,9 @@ func planKeeps(e Entry) []plannedKeep {
 		}
 	}
 	for _, item := range e.Trashed {
+		if item.TrashPath == "" {
+			continue // nothing is restored there
+		}
 		add(item.OriginalPath, keepClear) // restored from the trash into this slot
 	}
 	for _, cb := range e.ContentBackups {
@@ -154,7 +157,7 @@ func ApplySafely(e Entry) SafeResult {
 		}
 	}
 	for _, it := range e.Trashed {
-		if _, err := os.Lstat(it.TrashPath); err != nil {
+		if _, err := os.Lstat(it.TrashPath); err != nil && it.TrashPath != "" {
 			res.Errs = append(res.Errs, fmt.Errorf("nothing was undone: the saved copy of %s is missing (%s)", it.OriginalPath, it.TrashPath))
 		}
 	}
