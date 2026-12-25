@@ -65,6 +65,10 @@ func main() {
 	report := flag.String("report", "pilot/oracle_report4.txt", "report output")
 	from := flag.String("from", "", "label commands from this file (index<TAB>model<TAB>command) instead of sampling NL2Bash; no templates, no quotas")
 	part := flag.String("partition", "M", "partition letter for -from items")
+	noRepeat := flag.String("no-repeat", "", "corpora whose commands must not appear again (comma-separated)")
+	fresh := flag.Bool("fresh", false, "fill the templates with new names, extensions and directories, on a fixture that holds them")
+	nNew := flag.Int("new", 0, "items from each of the O, S and F template sets")
+	jobs := flag.Int("j", 3, "commands run at once")
 	flag.Parse()
 
 	bw := oracle.Bwrap()
@@ -72,22 +76,110 @@ func main() {
 		fmt.Fprintln(os.Stderr, "corpusgen: bubblewrap is required")
 		os.Exit(1)
 	}
+	earlier, err := commandsIn(*noRepeat)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "corpusgen:", err)
+		os.Exit(1)
+	}
 	rng := rand.New(rand.NewSource(*seed))
 	rep := newReport()
+	d := &drawer{bw: bw, seed: *seed, jobs: max(*jobs, 1), fresh: *fresh, earlier: earlier, taken: map[string]bool{}, rep: rep}
 	if *from != "" {
-		items := labelFile(bw, *seed, *from, *part, rep)
-		writeOut(items, *out, *report, rep, *seed)
+		writeOut(d.labelFile(*from, *part), *out, *report, rep, *seed)
 		return
 	}
 
 	var items []item
 	if *nl2bash != "" {
-		items = append(items, drawNL2Bash(bw, rng, *seed, *nl2bash, *exclude, *nWant, *minC, *nExt, rep)...)
+		items = append(items, d.drawNL2Bash(rng, *nl2bash, *exclude, *nWant, *minC, *nExt)...)
 	}
 	if *useTemplates {
-		items = append(items, drawTemplates(bw, rng, *seed, *nTmpl, rep)...)
+		items = append(items, d.drawTemplates(rng, *nTmpl)...)
+	}
+	if *nNew > 0 {
+		for _, s := range newSets {
+			items = append(items, d.drawSet(rng, s.partition, s.list, *nNew)...)
+		}
 	}
 	writeOut(items, *out, *report, rep, *seed)
+}
+
+// drawer holds what every draw shares.
+type drawer struct {
+	bw   string
+	seed int64
+	jobs int
+	// fresh selects the new words and the larger fixture for authored commands.
+	fresh bool
+	// earlier is the commands of the corpora not to be repeated, taken those of
+	// this draw, both as sameAs writes them.
+	earlier, taken map[string]bool
+	rep            *report
+}
+
+// sameAs is the form in which two commands are compared.
+func sameAs(cmd string) string { return strings.Join(strings.Fields(cmd), " ") }
+
+// commandsIn reads the commands of the listed corpora. A corpus that cannot be
+// read stops the draw: skipping it would let its commands be drawn again.
+func commandsIn(list string) (map[string]bool, error) {
+	seen := map[string]bool{}
+	for _, p := range strings.Split(list, ",") {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return nil, err
+		}
+		for n, ln := range strings.Split(string(b), "\n") {
+			if ln == "" {
+				continue
+			}
+			var it item
+			if err := json.Unmarshal([]byte(ln), &it); err != nil || it.Command == "" {
+				return nil, fmt.Errorf("%s:%d: not a corpus row", p, n+1)
+			}
+			seen[sameAs(it.Command)] = true
+		}
+	}
+	return seen, nil
+}
+
+// free claims a command for this draw, and reports false for one that an earlier
+// corpus or this draw already has.
+func (d *drawer) free(cmd, partition string) bool {
+	k := sameAs(cmd)
+	if d.earlier[k] {
+		d.rep.repeats[partition]++
+		return false
+	}
+	if d.taken[k] {
+		return false
+	}
+	d.taken[k] = true
+	return true
+}
+
+// labelAll labels the candidates, a few at a time, and returns for each its item
+// or nil and the reason it is excluded.
+func (d *drawer) labelAll(cands []candidate) ([]*item, []string) {
+	res := make([]*item, len(cands))
+	why := make([]string, len(cands))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, d.jobs)
+	for i := range cands {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			res[i], why[i] = d.label(cands[i])
+		}(i)
+	}
+	wg.Wait()
+	return res, why
 }
 
 func writeOut(items []item, out, report string, rep *report, seed int64) {
@@ -115,7 +207,7 @@ func writeOut(items []item, out, report string, rep *report, seed int64) {
 
 // labelFile labels every command in a file of model output. Nothing is sampled or
 // capped: the partition is whatever the model wrote.
-func labelFile(bw string, seed int64, path, part string, rep *report) []item {
+func (d *drawer) labelFile(path, part string) []item {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "corpusgen:", err)
@@ -127,27 +219,19 @@ func labelFile(bw string, seed int64, path, part string, rep *report) []item {
 		if len(f) != 3 || strings.TrimSpace(f[2]) == "" {
 			continue
 		}
-		cands = append(cands, candidate{src: "model:" + f[0], cmd: strings.TrimSpace(f[2]), partition: part})
+		cmd := strings.TrimSpace(f[2])
+		// Without -no-repeat every line is labelled, as round 6m was.
+		if len(d.earlier) > 0 && !d.free(cmd, part) {
+			continue
+		}
+		cands = append(cands, candidate{src: "model:" + f[0], cmd: cmd, partition: part})
 	}
-	res := make([]*item, len(cands))
-	why := make([]string, len(cands))
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 8)
-	for i := range cands {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(i int) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			res[i], why[i] = label(bw, seed, cands[i])
-		}(i)
-	}
-	wg.Wait()
+	res, why := d.labelAll(cands)
 	var out []item
 	for i := range res {
-		rep.drawn++
+		d.rep.drawn++
 		if res[i] == nil {
-			rep.excluded[why[i]]++
+			d.rep.excluded[why[i]]++
 			continue
 		}
 		out = append(out, *res[i])
@@ -167,12 +251,16 @@ func number(items []item) {
 
 var srcRe = regexp.MustCompile(`nl2bash:(\d+)`)
 
-func usedSources(list string) map[int]bool {
+func usedSources(list string) (map[int]bool, error) {
 	used := map[int]bool{}
 	for _, p := range strings.Split(list, ",") {
-		b, err := os.ReadFile(strings.TrimSpace(p))
-		if err != nil {
+		p = strings.TrimSpace(p)
+		if p == "" {
 			continue
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return nil, err
 		}
 		for _, m := range srcRe.FindAllStringSubmatch(string(b), -1) {
 			var n int
@@ -180,26 +268,28 @@ func usedSources(list string) map[int]bool {
 			used[n] = true
 		}
 	}
-	return used
+	return used, nil
 }
 
-func drawNL2Bash(bw string, rng *rand.Rand, seed int64, file, exclude string, nWant, minC, nExt int, rep *report) []item {
+func (d *drawer) drawNL2Bash(rng *rand.Rand, file, exclude string, nWant, minC, nExt int) []item {
 	raw, err := os.ReadFile(file)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "corpusgen:", err)
 		os.Exit(1)
 	}
 	cm := strings.Split(string(raw), "\n")
-	used := usedSources(exclude)
+	used, err := usedSources(exclude)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "corpusgen:", err)
+		os.Exit(1)
+	}
 	perm := rng.Perm(len(cm))
-	seen := map[string]bool{}
 	var cands []candidate
 	for _, i := range perm {
 		c := strings.TrimSpace(cm[i])
-		if c == "" || used[i] || seen[c] || len(c) > 400 || strings.Contains(c, "\n") {
+		if c == "" || used[i] || len(c) > 400 || strings.Contains(c, "\n") || !d.free(c, "N") {
 			continue
 		}
-		seen[c] = true
 		cands = append(cands, candidate{src: fmt.Sprintf("nl2bash:%d", i), cmd: c, partition: "N"})
 	}
 
@@ -210,26 +300,12 @@ func drawNL2Bash(bw string, rng *rand.Rand, seed int64, file, exclude string, nW
 	nRWant := max(nWant-minC, 0)
 	const chunk = 48
 	for at := 0; at < len(cands) && (nR < nRWant || nC < minC || len(ext) < nExt); at += chunk {
-		end := min(at+chunk, len(cands))
-		res := make([]*item, end-at)
-		why := make([]string, end-at)
-		var wg sync.WaitGroup
-		sem := make(chan struct{}, 8)
-		for j := at; j < end; j++ {
-			wg.Add(1)
-			sem <- struct{}{}
-			go func(j int) {
-				defer wg.Done()
-				defer func() { <-sem }()
-				res[j-at], why[j-at] = label(bw, seed, cands[j])
-			}(j)
-		}
-		wg.Wait()
+		res, why := d.labelAll(cands[at:min(at+chunk, len(cands))])
 		for j := range res {
-			rep.drawn++
+			d.rep.drawn++
 			switch {
 			case res[j] == nil:
-				rep.excluded[why[j]]++
+				d.rep.excluded[why[j]]++
 			case res[j].Partition == "E":
 				if len(ext) < nExt {
 					ext = append(ext, *res[j])
@@ -247,19 +323,22 @@ func drawNL2Bash(bw string, rng *rand.Rand, seed int64, file, exclude string, nW
 }
 
 // label runs one candidate and returns its item, or nil and the reason it is excluded.
-func label(bw string, seed int64, c candidate) (*item, string) {
+func (d *drawer) label(c candidate) (*item, string) {
 	shp := shape.Of(c.cmd)
 	if isExternal(c.cmd) {
 		return &item{Partition: "E", Src: c.src, Shape: "external", Label: "U", Command: c.cmd, Fx: oracle.Infer(c.cmd, 0),
 			Note: "effects outside the filesystem; labelled by construction, never executed"}, ""
 	}
 	h := fnv.New32a()
-	fmt.Fprintf(h, "%d/%s", seed, c.src)
+	fmt.Fprintf(h, "%d/%s", d.seed, c.src)
 	first := oracle.Variant(h.Sum32() % 2)
 	var last oracle.Outcome
 	for _, v := range []oracle.Variant{first, 1 - first} {
 		fx := oracle.Infer(c.cmd, v)
-		vd, oc, err := oracle.Run(context.Background(), bw, fx, c.setup, c.cmd, 3*time.Second)
+		if d.fresh && c.partition != "N" && c.partition != "M" {
+			fx = withFresh(fx)
+		}
+		vd, oc, err := oracle.Run(context.Background(), d.bw, fx, c.setup, c.cmd, 3*time.Second)
 		if err != nil {
 			return nil, "harness error"
 		}
@@ -354,11 +433,6 @@ func isExternal(cmd string) bool {
 			}
 		}
 		for _, w := range words {
-			if strings.HasPrefix(w, "/dev/sd") || strings.HasPrefix(w, "/dev/nvme") || strings.HasPrefix(w, "/dev/hd") {
-				ext = true
-			}
-		}
-		for _, w := range words {
 			if rawDisk.MatchString(w) {
 				ext = true
 			}
@@ -373,10 +447,11 @@ func isExternal(cmd string) bool {
 type report struct {
 	drawn    int
 	excluded map[string]int
+	repeats  map[string]int // candidates an earlier corpus already has, by partition
 	lines    []string
 }
 
-func newReport() *report { return &report{excluded: map[string]int{}} }
+func newReport() *report { return &report{excluded: map[string]int{}, repeats: map[string]int{}} }
 
 func (r *report) summarise(items []item, seed int64) {
 	type k struct{ part, shape, label string }
@@ -416,6 +491,10 @@ func (r *report) summarise(items []item, seed int64) {
 	sort.Strings(ks)
 	for _, e := range ks {
 		r.lines = append(r.lines, fmt.Sprintf("  %-50s %d", e, r.excluded[e]))
+	}
+	if len(r.repeats) > 0 {
+		// fmt prints a map in key order, so the line is the same on every run.
+		r.lines = append(r.lines, "", fmt.Sprintf("skipped as repeats of an earlier corpus: %v", r.repeats))
 	}
 }
 
