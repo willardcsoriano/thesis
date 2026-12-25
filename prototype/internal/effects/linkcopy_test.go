@@ -76,6 +76,17 @@ func TestCopiesThroughASymlinkAsk(t *testing.T) {
 		{"rsync -a dir_a/ broken", "does not lead to a directory"},
 		{"rsync -a dir_a/ flink", "dry run failed"},
 		{"cp -a dir_a/. broken", "does not lead to a directory"},
+		{"cp -rHP lnk out", "which one wins"},
+		{"cp -rLP lnk out", "which one wins"},
+		{"cp -Ha lnk out", "which one wins"},
+		{"ln -sfn dir_c lnk && cp -r dir_a/. lnk", "symlink"},
+		{"ln -sfn dir_c lnk && rsync -a dir_a/ lnk/", "removes or moves the destination"},
+		{"ln -s dir_c lnk2 && cp -a dir_a/. lnk2", "made"},
+		{"ln -s dir_c lnk2 && rsync -a dir_a/ lnk2/", "made"},
+		{"mkdir x && ln -s ../dir_c x/l && cp -a dir_a/. x/l", "made"},
+		{"mkdir x && ln -s ../dir_c x/l && cp -a x/l/. dir_a", "made"},
+		{"mv lnk lnk2 && cp -r dir_a/. lnk2", "made"},
+		{"cp -a lnk lnk2 && cp -r dir_a/. lnk2", "made"},
 	} {
 		a := analyze(t, wd, tc.cmd, true)
 		if v := a.Verdict(); v.Class != Unrecoverable {

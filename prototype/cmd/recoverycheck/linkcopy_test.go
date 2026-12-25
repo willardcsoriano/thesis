@@ -97,3 +97,22 @@ func TestLinkFollowingCopiesRestoreOrAsk(t *testing.T) {
 		"cp -r dir_b/up/ dir_e",
 	})
 }
+
+// Found by an independent review of the first fix: the last of -H, -L and -P wins,
+// and a link the line itself makes, replaces or moves is not on the disk the analysis reads.
+func TestLinkOptionOrderAndLinksMadeByTheLine(t *testing.T) {
+	askOrRestore(t, lnkSetup, []string{
+		"cp -rHP lnk out",
+		"cp -rLP lnk out",
+		"cp -Ha lnk out",
+		"cp -rPH lnk out",
+		"ln -sfn dir_c lnk && cp -r dir_a/. lnk",
+		"ln -sfn dir_c lnk && rsync -a dir_a/ lnk/",
+		"ln -s dir_c lnk2 && cp -a dir_a/. lnk2",
+		"ln -s dir_c lnk2 && rsync -a dir_a/ lnk2/",
+		"mkdir x && ln -s ../dir_c x/l && cp -a dir_a/. x/l",
+		"mkdir x && ln -s ../dir_c x/l && cp -a x/l/. dir_a",
+		"mv lnk lnk2 && cp -r dir_a/. lnk2",
+		"cp -a lnk lnk2 && cp -r dir_a/. lnk2",
+	})
+}
