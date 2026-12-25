@@ -71,6 +71,8 @@ import (
 	"time"
 
 	"synapseos/internal/executor"
+
+	"synapseos/internal/birthtime"
 )
 
 // Move is one file or directory this package believes moved from OldPath to
@@ -421,11 +423,30 @@ func Snapshot(dir string) (map[string]bool, error) {
 // that appeared with the same FileID is a rename or move, whatever either is called.
 type FileID struct{ Dev, Ino uint64 }
 
+// Seen is a file as one snapshot listed it. The birth time tells it from a later
+// file that was given its inode, which would otherwise read as a rename of it.
+type Seen struct {
+	ID      FileID
+	Born    int64 // 0 where the filesystem does not say
+	Type    fs.FileMode
+	Size    int64
+	ModTime int64 // nanoseconds
+}
+
+// sameBirth reports that the two listings are of the very same file.
+func (s Seen) sameBirth(o Seen) bool { return s.ID == o.ID && s.Born == o.Born }
+
+// sameShape is the evidence for a rename that changed the birth time, as
+// overlayfs does to a file it copies up: the rename kept everything else.
+func (s Seen) sameShape(o Seen) bool {
+	return s.ID == o.ID && s.Type == o.Type && s.Size == o.Size && s.ModTime == o.ModTime
+}
+
 // SnapshotIDs is Snapshot's companion: the FileID of each path Snapshot would
 // list, from lstat so a symlink is identified as itself. Take both before the
 // command runs and both after, and pass them to BuildEntryIDs.
-func SnapshotIDs(dir string) (map[string]FileID, error) {
-	ids := map[string]FileID{}
+func SnapshotIDs(dir string) (map[string]Seen, error) {
+	ids := map[string]Seen{}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("snapshot %s: %w", dir, err)
@@ -433,7 +454,10 @@ func SnapshotIDs(dir string) (map[string]FileID, error) {
 	record := func(rel, abs string) {
 		if fi, err := os.Lstat(abs); err == nil {
 			if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-				ids[rel] = FileID{Dev: uint64(st.Dev), Ino: uint64(st.Ino)}
+				ids[rel] = Seen{
+					ID:   FileID{Dev: uint64(st.Dev), Ino: uint64(st.Ino)},
+					Born: birthtime.Of(abs), Type: fi.Mode().Type(), Size: fi.Size(), ModTime: fi.ModTime().UnixNano(),
+				}
 			}
 		}
 	}
@@ -468,7 +492,7 @@ func BuildEntry(dir, cmd string, before, after map[string]bool) Entry {
 // record "renamed.txt" as created and delete it on undo. Whatever identity
 // cannot pair falls back to the basename rule, which still covers moves across
 // filesystems (a new inode). Nil id maps give plain BuildEntry behaviour.
-func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, afterIDs map[string]FileID) Entry {
+func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, afterIDs map[string]Seen) Entry {
 	var appeared, disappeared []string
 	for p := range after {
 		if !before[p] {
@@ -494,25 +518,40 @@ func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, af
 	used := map[string]bool{}
 	usedAppeared := map[string]bool{}
 
+	// unsure holds new paths that may or may not be a vanished file renamed.
+	// Undo leaves them alone, since removing one could remove the only copy.
+	unsure := map[string]bool{}
 	if beforeIDs != nil && afterIDs != nil {
 		byID := map[FileID][]string{}
 		for _, p := range disappeared {
-			if id, ok := beforeIDs[p]; ok {
-				byID[id] = append(byID[id], p)
+			if seen, ok := beforeIDs[p]; ok {
+				byID[seen.ID] = append(byID[seen.ID], p)
+			}
+		}
+		// The files that are certainly the same are paired first.
+		for _, same := range []func(Seen, Seen) bool{Seen.sameBirth, Seen.sameShape} {
+			for _, p := range appeared {
+				seen, ok := afterIDs[p]
+				if !ok || usedAppeared[p] {
+					continue
+				}
+				for _, cand := range byID[seen.ID] {
+					if !used[cand] && same(beforeIDs[cand], seen) {
+						used[cand] = true
+						usedAppeared[p] = true
+						moves = append(moves, Move{OldPath: cand, NewPath: p})
+						break
+					}
+				}
 			}
 		}
 		for _, p := range appeared {
-			id, ok := afterIDs[p]
-			if !ok {
+			seen, ok := afterIDs[p]
+			if !ok || usedAppeared[p] {
 				continue
 			}
-			for _, cand := range byID[id] {
-				if !used[cand] {
-					used[cand] = true
-					usedAppeared[p] = true
-					moves = append(moves, Move{OldPath: cand, NewPath: p})
-					break
-				}
+			for _, cand := range byID[seen.ID] {
+				unsure[p] = unsure[p] || !used[cand]
 			}
 		}
 	}
@@ -524,7 +563,7 @@ func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, af
 	moves = dropNestedMoves(moves)
 
 	for _, p := range appeared {
-		if usedAppeared[p] {
+		if usedAppeared[p] || unsure[p] {
 			continue
 		}
 		b := filepath.Base(p)
@@ -546,6 +585,11 @@ func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, af
 	var unhandled []string
 	for _, p := range disappeared {
 		if !used[p] {
+			unhandled = append(unhandled, p)
+		}
+	}
+	for _, p := range appeared {
+		if unsure[p] {
 			unhandled = append(unhandled, p)
 		}
 	}

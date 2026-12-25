@@ -38,6 +38,7 @@ apt	util-linux	flock	no	study: the lifeline lock that ends the agent command stu
 apt	coreutils	cp	no	study: copies the CLI into a frozen per-batch folder, so a host update cannot change it mid-batch (claudecode.Freeze)
 apt	util-linux	prlimit	no	study: process cap in the agent command study's sandbox (agentprobe refuses to run without it)
 apt	util-linux	setsid	no	study: tools/desktop-load starts each app of the everyday desktop load in its own process group, so stop.sh stops exactly those
+apt	util-linux	unshare	no	build: the undo test that mounts an overlay in a user namespace
 apt	mousepad	mousepad	no	study: the text editor of the everyday desktop load the model timings run under (tools/desktop-load); not part of the xfce4 package's dependencies; also the first app tools/session-box opens by asking the chat
 apt	dash	sh	no	study: /bin/sh, the first process of the agent command study's isolated namespace
 apt	nodejs	node	no	study: runs Gemini CLI (engines node >=20; Debian 13 ships 20.19) and pilot/ccsafetynet.mjs
@@ -79,5 +80,5 @@ gomod	mvdan.cc/sh/v3	-	no	build: shell parser and expander compiled into synapse
 gomod	charm.land/bubbletea/v2	-	no	build: the TUI's event loop, compiled into synapse
 gomod	charm.land/bubbles/v2	-	no	build: the TUI's text input and spinner, compiled into synapse
 gomod	charm.land/lipgloss/v2	-	no	build: the TUI's styling, compiled into synapse
-gomod	golang.org/x/sys	-	no	build: system calls for restoring files across filesystems, compiled into synapse
+gomod	golang.org/x/sys	-	no	build: system calls for restoring files across filesystems and reading file birth times, compiled into synapse
 apt	libsecret-tools	secret-tool	no	study: tools/agentprobe-run/run.sh reads the Claude token from the desktop keyring, so it is never typed or stored in a file

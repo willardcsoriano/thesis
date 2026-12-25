@@ -220,7 +220,7 @@ func (s *scorer) score(ctx context.Context, p proposal) (r result) {
 	os.Setenv("HOME", opHome)
 	var entry *undo.Entry
 	var listBefore map[string]bool
-	var listBeforeIDs map[string]undo.FileID
+	var listBeforeIDs map[string]undo.Seen
 	if gd.Confident {
 		e, errs := gd.Capture(copyDir, cmd)
 		if len(errs) > 0 {
