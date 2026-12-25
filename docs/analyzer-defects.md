@@ -20,6 +20,7 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 36: a forced branch create, or one from another commit, was never previewed (2026-12-25, #391)](#defect-36-a-forced-branch-create-or-one-from-another-commit-was-never-previewed-2026-12-25-391)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -264,6 +265,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Fix:** the line rule of defect 27 now covers these commands. They are confident only when the line holds nothing but `cd`, read-only commands and one such git command that changes files, joined by `;` or `&&`, outside any loop, substitution, pipe or background job. A first fix that tracked what earlier parts change was dropped, as for defect 27: it missed a command in a loop condition, in `<(...)` and under `coproc`, and it carried the same tracking code into more places. The owner chose the rule over the tracking on 2026-12-25.
 
 **Effect:** more lines are warned about, including harmless ones such as `git add -A; git stash`, `rm x; git reset --hard` and `git reset --hard | cat`, which is accepted. Test: `prototype/cmd/synapse/gitreset_after_test.go`, which runs each line through the loop with the analysis strict and checks the folder after undo. Round 7: see the report on #318. Found while testing it and raised apart (#328): a whole-tree `git checkout -f` or `git stash` run from a subfolder lists only that subfolder's changes.
+
+## Defect 36: a forced branch create, or one from another commit, was never previewed (2026-12-25, #391)
+
+**Command shape:** `git checkout -f -b nb HEAD~1`, `git switch -f -c nb HEAD~1`, `git switch --discard-changes -c nb HEAD~1`, and the same without the start point (`git checkout -f -b nb`), with `--force`, with `-m`/`--merge`, or from a start point alone (`git switch -c nb HEAD~1`), also inside `cd sub &&`, `sh -c` and after `;`.
+
+**Cost:** the rule for a branch create recorded the new branch and returned before any preview ran. `-f` and `--discard-changes` throw away local changes to tracked files while the create moves the tree, and a start point moves the files that differ between the two commits. With the analysis in capture mode the line ran with no question and nothing saved, so undo had no file to put back. With the analysis strict every branch create is asked about already, which is why only capture mode showed the loss. Found by the review of #332 (#318); the loss is the same on main before it.
+
+**Fix:** in `ruleGit`, a create that is forced, merged or given a start point is previewed as the forced switch it also is: every tracked file that differs from HEAD gets a write effect, so it is captured and undone. A plain `git checkout -b feature` or `git switch -c feature` is unchanged: it moves nothing and keeps its two state inverses.
+
+**Effect:** more branch creates are captured, and with a changed tracked file the entry holds the files as well as the branch. Tests: `prototype/internal/effects/analyze_test.go` (`TestForcedOrMovedBranchCreateCapturesTheChanges`, six hand mutants of the condition all fail it) and `prototype/cmd/synapse/gitnewbranch_test.go`, which runs each line through the loop in strict and in capture mode and checks the folder after undo; with the change taken out, 15 capture rows fail. Round 7: no decision changed (0 of 5439). Not covered: abbreviated options (`--forc`, `--discard`) reach this rule only once #390 lands, and a create that git refuses still journals its inverse, so undo deletes a branch that was already there (#409).
 
 ## Open defects
 
