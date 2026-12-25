@@ -182,19 +182,29 @@ func (c *Checker) capture(in Instance) (state, error) {
 	s := state{tree: t}
 	if in.Repo != "" {
 		dir := filepath.Join(c.wd, in.Repo)
-		var parts []string
-		for _, a := range [][]string{{"status", "--porcelain=v1", "-uall"}, {"rev-parse", "HEAD"}} {
-			cmd := exec.Command("git", append([]string{"-C", dir}, a...)...)
-			cmd.Env = append(gitEnv(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-				return state{}, fmt.Errorf("git %s: %v: %s", strings.Join(a, " "), err, out)
-			}
-			parts = append(parts, string(out))
+		status, err := gitOut(dir, "status", "--porcelain=v1", "-uall")
+		if err != nil {
+			return state{}, err
 		}
+		head, err := gitOut(dir, "rev-parse", "HEAD")
+		if err != nil {
+			return state{}, err
+		}
+		parts := []string{status, head}
 		s.git = strings.Join(parts, "--\n")
 	}
 	return s, nil
+}
+
+// gitOut runs git in dir with the user's configuration kept out of it.
+func gitOut(dir string, args ...string) (string, error) {
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(gitEnv(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("git %s: %v: %s", strings.Join(args, " "), err, out)
+	}
+	return string(out), nil
 }
 
 func gitEnv() []string {
