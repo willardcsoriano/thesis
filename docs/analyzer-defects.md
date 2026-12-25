@@ -20,6 +20,7 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 33: git commands that overwrite tracked files, run through a symlink or with a pathspec that names no file (2026-12-25, #335)](#defect-33-git-commands-that-overwrite-tracked-files-run-through-a-symlink-or-with-a-pathspec-that-names-no-file-2026-12-25-335)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -265,6 +266,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about, including harmless ones such as `git add -A; git stash`, `rm x; git reset --hard` and `git reset --hard | cat`, which is accepted. Test: `prototype/cmd/synapse/gitreset_after_test.go`, which runs each line through the loop with the analysis strict and checks the folder after undo. Round 7: see the report on #318. Found while testing it and raised apart (#328): a whole-tree `git checkout -f` or `git stash` run from a subfolder lists only that subfolder's changes.
 
+## Defect 33: git commands that overwrite tracked files, run through a symlink or with a pathspec that names no file (2026-12-25, #335)
+
+**Command shape:** `cd LINK && git checkout -f`, `git -C LINK reset --hard`, `git -C LINK stash`, where `LINK` is a symlink outside the repository that leads into one of its subfolders; and `git checkout ':/'`, `git checkout '*.go'`, `git checkout ':(top)a.txt'`, `git checkout HEAD 'k*'`, `git restore ':/'`, where the pathspec has no `--` and names no file that exists.
+
+**Cost:** the analysis listed nothing, so the line ran as recoverable with no capture and the changed files were overwritten unsaved. Through a link, the walk up for the repository's top folder followed the name as written, found no `.git`, and listed no files. A pathspec of this kind was dropped because it names nothing on disk, so the line was read as a branch switch, which overwrites nothing.
+
+**Fix:** `repoRoot` resolves the folder's links first, as git does, then walks up. An operand that holds a pathspec character (`*`, `?`, `[`, `\` or `:`) is kept as a path even when no such file exists; one without any of them may be a branch and is still dropped. Tests: `TestGitThroughALinkAndAPathspec` in `prototype/internal/effects/resolvers_test.go` (it failed on the unfixed code for each row above except the branch names and the `-C` form into a second repository) and `TestGitThroughALinkOrAPathspecIsUndone` in `prototype/cmd/synapse/gitlink_test.go`, which runs each line through the loop with the analysis strict and compares the tree after undo. The loop test's `cd LINK` rows passed before the fix; the analysis did miss them (checked with `effexplain`), and the loop recovered them by another route that was not traced.
+
+**Not fixed, raised apart:** `git -C OTHER reset --hard`, with the repository not the session's folder, keeps the wrong HEAD for the undo (#401, same family as #329); `git checkout --pathspec-from-file=FILE` takes its paths from a file and is read the same way as a branch switch (not reproduced).
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
@@ -276,13 +287,12 @@ Found after the twenty-eight above, by reviews of their fixes, by reviewing the 
 - [#293](https://github.com/willardcsoriano/thesis/issues/293): copies through a symlink.
 - [#257](https://github.com/willardcsoriano/thesis/issues/257): a symlink the line creates is not resolved, so undo can delete the file it reaches.
 - [#258](https://github.com/willardcsoriano/thesis/issues/258): `rmdir` reads emptiness from the disk, not from what the line changed.
-- [#335](https://github.com/willardcsoriano/thesis/issues/335): `git checkout -f` and `git reset --hard` run from a symlink into a repository, or with a pathspec that names no file.
 - [#346](https://github.com/willardcsoriano/thesis/issues/346): `git config <key> <value>`, `git config --unset` and `git remote set-url` replace a value in the repository's configuration, and nothing keeps the old one.
 - [#353](https://github.com/willardcsoriano/thesis/issues/353): with the analysis off, only some of the files a line's redirects overwrite are saved (`date > x; date > y` saves one), and a redirect inside a `trap`, or in a `bash -c` script with an expansion, is lost while the prompt promises a copy.
 
 **Undo restores wrongly or leaves something behind:**
 
-- [#329](https://github.com/willardcsoriano/thesis/issues/329): `git reset --hard` in another directory is not undone.
+- [#329](https://github.com/willardcsoriano/thesis/issues/329) and [#401](https://github.com/willardcsoriano/thesis/issues/401): `git reset --hard` in another directory is not undone (the journal keeps one SHA, and the capture takes the HEAD from the session's folder).
 - [#309](https://github.com/willardcsoriano/thesis/issues/309): where the analysis is off or not confident, a file overwritten and then deleted comes back with the new content.
 - [#361](https://github.com/willardcsoriano/thesis/issues/361): where the analysis is off or not confident, a write inside a command substitution or through `>&`, or a conditional `cd`, `pushd` or `command cd`, before a removal is not followed, so undo can bring back the wrong content or another folder's file.
 - [#308](https://github.com/willardcsoriano/thesis/issues/308): files trashed on another filesystem than the home folder cannot be restored.
