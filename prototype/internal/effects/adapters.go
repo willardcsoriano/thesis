@@ -599,6 +599,10 @@ func ruleRsync(st *state, c *call) {
 		return
 	}
 	dest := c.abs(ops[len(ops)-1])
+	if st.madeLinkAt(dest) {
+		st.unresolved(c, "rsync's destination is, or is under, a symlink an earlier part of the line made, so where it writes cannot be listed beforehand")
+		return
+	}
 	if fi, err := os.Lstat(dest); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
 		// rsync works in the directory a destination link leads to, so what changes
 		// is that directory, not the link.

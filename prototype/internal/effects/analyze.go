@@ -96,10 +96,13 @@ type overlay struct {
 	// no plan; it tells a later tool that compares times (rsync -u, its quick check)
 	// that it will not see the tree as it is now.
 	touched map[string]bool
+	// linked holds the names an earlier part of the line made or replaced with ln. The
+	// disk shows what was there before, so a later copy through one must not read it.
+	linked map[string]bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, linked: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -118,6 +121,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.touched {
 		n.touched[k] = v
+	}
+	for k, v := range o.linked {
+		n.linked[k] = v
 	}
 	return n
 }
@@ -1296,6 +1302,27 @@ func (st *state) removesAround(p string) bool {
 		rk := filepath.Join(resolvedPath(filepath.Dir(k)), filepath.Base(k))
 		for _, f := range forms {
 			if rk == f || strings.HasPrefix(f, rk+"/") || strings.HasPrefix(rk, f+"/") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// madeLinkAt reports whether an earlier part of the line made p, or a folder above it,
+// a symlink, or may have: a name ln made or replaced, a path created as something other
+// than a directory (cp of a link, which is copied as a link), or a move that brought a
+// symlink there. What the disk shows at such a path is not what the line leaves.
+func (st *state) madeLinkAt(p string) bool {
+	for a := filepath.Clean(p); a != "/" && a != "." && a != ""; a = filepath.Dir(a) {
+		if st.virt.linked[a] {
+			return true
+		}
+		if isDir, ok := st.virt.created[a]; ok && !isDir {
+			return true
+		}
+		if from, ok := st.virt.movedFrom[a]; ok {
+			if fi, err := os.Lstat(from); err != nil || fi.Mode()&fs.ModeSymlink != 0 || st.virt.linked[from] {
 				return true
 			}
 		}

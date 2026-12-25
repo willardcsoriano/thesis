@@ -624,6 +624,10 @@ func (st *state) copyInto(c *call, sp, target string, o optSet, follow bool) {
 	if !o.has("r", "R", "a", "recursive", "archive") {
 		return
 	}
+	if st.madeLinkAt(target) {
+		st.unresolved(c, "the destination is, or is under, a symlink an earlier part of the line made, so where cp writes cannot be listed beforehand")
+		return
+	}
 	// A destination that is a symlink to a directory is the directory: cp copies
 	// into it, and an archive copy gives that directory the source's mode and owner.
 	// One that leads anywhere else is not modelled.
@@ -686,7 +690,7 @@ func (st *state) copyInto(c *call, sp, target string, o optSet, follow bool) {
 // earlier part of the line removed, moved or made it, what it leads to, or what is
 // above either (the disk still shows what was there before the line).
 func (st *state) followLink(p string) (real string, fi fs.FileInfo, why string) {
-	if st.removesAround(p) || st.virt.hasCreatedAt(p) {
+	if st.removesAround(p) || st.virt.hasCreatedAt(p) || st.madeLinkAt(p) {
 		return "", nil, "symlink that an earlier part of the line removes, moves or makes, or whose target it removes or moves, so what it leads to cannot be listed beforehand"
 	}
 	real, err := filepath.EvalSymlinks(p)
@@ -774,6 +778,18 @@ func ruleCp(st *state, c *call) {
 		// cp follows a symlink source named with a trailing "/" or as "dir/.", and
 		// under -H, -L and --dereference (copyInto).
 		follow := strings.HasSuffix(s, "/") || filepath.Base(s) == "." || o.has("H", "L", "dereference")
+		// -H and -L follow a command-line link, -P and -a (which implies it) do not, and
+		// the last one given wins. The options are kept as a set, not in order.
+		if !strings.HasSuffix(s, "/") && filepath.Base(s) != "." && o.has("H", "L", "dereference") && o.has("P", "no-dereference", "a", "archive", "d") {
+			if fi, err := os.Lstat(sp); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+				st.unresolved(c, "cp is given a link with -H or -L together with -P or -a, and which one wins depends on their order")
+				return
+			}
+		}
+		if follow && st.madeLinkAt(sp) {
+			st.unresolved(c, "cp reads a symlink an earlier part of the line made, so what it leads to cannot be listed beforehand")
+			return
+		}
 		st.copyInto(c, sp, target, o, follow)
 	}
 }
@@ -823,7 +839,9 @@ func ruleLn(st *state, c *call) {
 		links = []string{filepath.Join(c.sc.wd, filepath.Base(ops[0]))}
 	} else {
 		last := c.abs(ops[len(ops)-1])
-		if st.isDir(last) {
+		// -n treats a link to a directory as a file to replace, and -T never treats
+		// the last operand as a directory to link into.
+		if st.isDir(last) && !o.has("T", "no-target-directory") && !(o.has("n", "no-dereference") && isSymlink(last)) {
 			for _, op := range ops[:len(ops)-1] {
 				links = append(links, filepath.Join(last, filepath.Base(op)))
 			}
@@ -832,6 +850,7 @@ func ruleLn(st *state, c *call) {
 		}
 	}
 	for _, l := range links {
+		st.virt.linked[filepath.Clean(l)] = true
 		if _, exists := st.lstat(l); exists {
 			if o.has("f", "force") {
 				// The link replaces the file with a different inode. Writing the old bytes
@@ -1303,4 +1322,10 @@ func wgetName(u string) string {
 		return "index.html"
 	}
 	return filepath.Base(p)
+}
+
+// isSymlink reports whether p is, on the disk, a symlink itself.
+func isSymlink(p string) bool {
+	fi, err := os.Lstat(p)
+	return err == nil && fi.Mode()&fs.ModeSymlink != 0
 }
