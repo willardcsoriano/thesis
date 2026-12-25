@@ -265,6 +265,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about, including harmless ones such as `git add -A; git stash`, `rm x; git reset --hard` and `git reset --hard | cat`, which is accepted. Test: `prototype/cmd/synapse/gitreset_after_test.go`, which runs each line through the loop with the analysis strict and checks the folder after undo. Round 7: see the report on #318. Found while testing it and raised apart (#328): a whole-tree `git checkout -f` or `git stash` run from a subfolder lists only that subfolder's changes.
 
+## Defect 31: copies through a symlink, and rsync filling a destination the line removed (2026-12-25, #293)
+
+**Command shape:** `cp -r lnk/. dir_c`, `cp -a lnk/. dir_c`, `cp -rL lnk/. dir_c`, `cp -r lnk/ out` (with `lnk` a link to a directory), `rsync -a dir_a/ lnk/` and `cp -a dir_a/. lnk` (the destination is the link), and `rm -r dir_c && rsync -a dir_a/ dir_c/`, `mv dir_c x && rsync -a dir_a/ dir_c/`.
+
+**Cost:** the analysis looked at the link instead of the directory it leads to. A copy from `lnk/.` overwrote a file in `dir_c` that was reported as untouched, so undo lost its content; copies into `out` left files behind; and an `rsync` into a link gave the directory behind it a new mode and an extra file that undo did not remove. After a removal of the destination, `rsync` listed what it would write against the disk, which still held the removed tree, so what it wrote was missed.
+
+**Fix:** `cp` follows a source link when the operand ends in `/` or `/.`, or under `-H` or `-L`, and the analysis now lists the directory it leads to, keeping destination names relative to the operand. A destination that is a link to a directory is followed the same way. A link that leads nowhere, loops, is made, removed or moved by an earlier part of the line, or leads to something that is, asks, as does a link to a directory or to nothing found inside a tree under `-L`, a trailing slash on a link to a file, and a copy into itself seen through a link. `rsync` follows a destination link the same way and asks when an earlier part of the line removed or moved anything at, under or above its destination.
+
+**Effect:** more lines ask, including harmless "clean then sync" lines such as `rm -r build && rsync -a src/ build/`, which is accepted. Not covered: `install` on a symlink source, which is not followed, and link-following copies of a tree (#254 item 3, a copy in a loop, stays open). Tests: `prototype/internal/effects/linkcopy_test.go` and `prototype/cmd/recoverycheck/linkcopy_test.go`, which ran 21 failing rows on main. Round 7: see the report on #293.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
@@ -273,7 +283,6 @@ Found after the twenty-eight above, by reviews of their fixes, by reviewing the 
 
 - [#330](https://github.com/willardcsoriano/thesis/issues/330): programs in the read-only set that can write through an option (`vim -es`, `sdiff -o`, `git diff --output=`, `tree -o`, and others).
 - [#316](https://github.com/willardcsoriano/thesis/issues/316): dry-run readers that take a silent or failed listing as nothing to lose (from reading the code; no loss demonstrated).
-- [#293](https://github.com/willardcsoriano/thesis/issues/293): copies through a symlink.
 - [#257](https://github.com/willardcsoriano/thesis/issues/257): a symlink the line creates is not resolved, so undo can delete the file it reaches.
 - [#258](https://github.com/willardcsoriano/thesis/issues/258): `rmdir` reads emptiness from the disk, not from what the line changed.
 - [#335](https://github.com/willardcsoriano/thesis/issues/335): `git checkout -f` and `git reset --hard` run from a symlink into a repository, or with a pathspec that names no file.
