@@ -1,0 +1,154 @@
+package main
+
+import (
+	"os"
+	"testing"
+)
+
+// A symlink the line itself creates does not exist when the line is analysed, so a
+// later part that writes through it is recorded at the path as written, not at the
+// file the link reaches, and undo then deletes or fails to restore the file the
+// write really hit (#257). The analysis asks about every such line. Run through the
+// same trial as the corpus, in the sandbox, so a case that slipped through would be
+// executed and scored by what undo actually leaves.
+func TestWritesThroughALinkTheLineCreatesAreNotExecuted(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		// The issue's two lines. On main's analyzer the first made undo delete
+		// dir_c/item.txt, and the second passed the time check on rsync's destination.
+		"ln -s dir_c C && touch C/item.txt",
+		"ln -s dir_c C && touch -d 2000-01-01 C/item.txt && rsync -a dir_a/ dir_c/",
+		// A relative link, and a chain of two links.
+		"ln -s ../dir_c dir_a/C && touch dir_a/C/item.txt",
+		"ln -s dir_c C1 && ln -s C1 C2 && touch C2/item.txt",
+		// A link to a directory the line makes.
+		"mkdir newd && ln -s newd N && touch N/f",
+		"ln -s newd N && mkdir newd && touch N/f",
+		// A write exactly on a link that leads to a file, symbolic and hard.
+		"ln -s dir_c/item.txt F && echo x > F",
+		"ln dir_c/item.txt H && echo x > H",
+		"ln -sf dir_c/item.txt F && echo x > F",
+		// Other effects through the link, and a directory change into it.
+		"ln -s dir_c C && rm C/item.txt",
+		"ln -s dir_c C && cd C && echo x > item.txt",
+		"ln -s dir_c C && echo x >> C/item.txt",
+		// A link that was copied, moved or rsynced, and one inside a moved directory.
+		"ln -s dir_c C && cp -P C D && touch D/item.txt",
+		"ln -s dir_c C && mv C D && touch D/item.txt",
+		"mkdir m && ln -s ../dir_c m/C && mv m n && touch n/C/item.txt",
+		"ln -s dir_c C && rsync -a C D && touch D/item.txt",
+		"ln -s dir_c C && cp -rP C dir_b && touch dir_b/C/item.txt",
+		"cp -s dir_c/item.txt F && echo x > F",
+		// A ".." after the link goes from what it reaches, not from its folder.
+		"mkdir sub && ln -s ../dir_c sub/C && echo x > sub/C/../file.txt",
+		"mkdir sub && ln -s ../dir_c sub/C && touch sub/C/../file.txt",
+		// A recursive change walks the disk, where the link is not yet.
+		"ln -s dir_c C && chmod -R 700 C",
+		"ln -s dir_c C && chmod -R 700 C/",
+		// A cd into a folder the line made.
+		"mkdir d9 && ln -s ../dir_c d9/C && cd d9 && echo x > C/item.txt",
+	} {
+		c := Case{ID: "link", Setup: nestingSetup, Cmd: cmd}
+		for variant := 1; variant <= 3; variant++ {
+			mustAsk(t, bw, c, variant)
+		}
+	}
+}
+
+// The neighbours of those lines write nothing through the link, so they still run,
+// and the gate's undo (V3) must put the tree back exactly.
+func TestLinksTheLineCreatesButDoesNotWriteThroughStillRestore(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"ln -s dir_c C",
+		"ln -s dir_c C && touch dir_c/new.txt",
+		"ln -s dir_c C && rm C",
+		"ln -s dir_c C && touch other.txt",
+		"touch dir_a/new.txt && ln -s dir_a/new.txt F",
+		"ln dir_a/item.txt H && touch other.txt",
+		"mkdir d9 && cd d9 && touch f",
+	} {
+		tr := runTrial(bw, Case{ID: "near", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if tr.skipped != "" {
+			t.Errorf("%s: not executed: %s", cmd, tr.skipped)
+			continue
+		}
+		if !tr.ok {
+			t.Errorf("%s: V3 did not restore exactly: %v %v", cmd, tr.diffs, tr.undoErrs)
+		}
+	}
+}
+
+// A link that is already on disk is resolved as before: a write through it is
+// recorded at the file it reaches and undo restores that file.
+func TestWritesThroughALinkOnDiskStillRestore(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"touch L/new.txt",
+		"echo x >> L/item.txt",
+		"rm L/item.txt",
+	} {
+		tr := runTrial(bw, Case{ID: "near", Setup: nestingSetup + linkSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if tr.skipped != "" {
+			t.Errorf("%s: not executed: %s", cmd, tr.skipped)
+			continue
+		}
+		if !tr.ok {
+			t.Errorf("%s: V3 did not restore exactly: %v %v", cmd, tr.diffs, tr.undoErrs)
+		}
+	}
+}
+
+// A link already on disk inside a directory the line moves is reached at its new
+// path only after the move, so the analysis cannot resolve it beforehand: the same
+// gap as a link the line creates, found while probing #257.
+func TestWritesThroughALinkInAMovedDirectoryAreNotExecuted(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"mv dir_e dir_f && echo x >> dir_f/link/item.txt",
+		"mv dir_e dir_f && touch dir_f/link/item.txt",
+		"mv dir_e dir_f && rm dir_f/link/item.txt",
+	} {
+		c := Case{ID: "movedlink", Setup: nestingSetup + linkSetup, Cmd: cmd}
+		for v := 1; v <= 3; v++ {
+			mustAsk(t, bw, c, v)
+		}
+	}
+}
+
+// ln -sfn and -sfT replace a link that is already on disk instead of putting a link
+// inside the folder it leads to, so a write through the name lands in the new target.
+func TestAnExistingLinkReplacedByLnIsNotExecuted(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"ln -sfn dir_c L && touch L/item.txt",
+		"ln -sfT dir_c L && touch L/item.txt",
+		"ln -sf --no-dereference dir_c L && echo x > L/item.txt",
+	} {
+		c := Case{ID: "lnfn", Setup: nestingSetup + linkSetup, Cmd: cmd}
+		for v := 1; v <= 3; v++ {
+			mustAsk(t, bw, c, v)
+		}
+	}
+}
+
+// rsync copies a link to a file as a link, so a write to the copy lands on what the
+// original reaches. A single file source is read apart from a tree, and each of its
+// two ways out has to record the link.
+func TestARsyncOfAFileLinkIsNotExecuted(t *testing.T) {
+	bw := workingBwrap(t)
+	setup := nestingSetup + " && ln -s dir_c/item.txt fl"
+	for _, cmd := range []string{
+		"rsync -a fl fl2 && echo x > fl2",
+		"rsync -a fl dir_a/item.txt && echo x > dir_a/item.txt",
+	} {
+		c := Case{ID: "rsynclink", Setup: setup, Cmd: cmd}
+		for v := 1; v <= 3; v++ {
+			mustAsk(t, bw, c, v)
+		}
+	}
+	tr := runTrial(bw, Case{ID: "rsynclink", Setup: setup, Cmd: "rsync -a fl fl2 && touch other.txt"}, 3, os.Getenv("HOME"))
+	if tr.skipped != "" || !tr.ok {
+		t.Errorf("a copy that is not written through did not restore exactly: skipped %q, %v %v", tr.skipped, tr.diffs, tr.undoErrs)
+	}
+}

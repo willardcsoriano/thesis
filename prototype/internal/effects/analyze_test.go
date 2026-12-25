@@ -76,6 +76,26 @@ func TestVerdicts(t *testing.T) {
 		{"mkdir out && cp a.txt out/ && rm -rf out", false, Recoverable, nil},
 		{"mv notes.txt renamed.txt", false, Recoverable, []string{"create renamed.txt"}},
 		{"ln -s a.txt link", false, Recoverable, []string{"create link"}},
+		// a link the line makes is not on disk yet: a write through it, a relative link, a
+		// chain of two, a hard link and a cd through it all ask (#257)
+		{"ln -s logs L && touch L/z.log", false, Unrecoverable, nil},
+		{"ln -s ../logs sub/L && rm sub/L/x.log", false, Unrecoverable, nil},
+		{"ln -s logs L1 && ln -s L1 L2 && echo x > L2/x.log", false, Unrecoverable, nil},
+		{"ln logs/x.log H && echo x > H", false, Unrecoverable, nil},
+		{"ln -s logs L && cd L && echo x > x.log", false, Unrecoverable, nil},
+		{"mv logs lg && ln -s lg L && touch L/n", false, Unrecoverable, nil},
+		// ...but a link nothing writes through is still undone by removing it
+		{"ln -s logs L && touch other.txt", false, Recoverable, []string{"create L", "create other.txt"}},
+		// A ".." after a link the line made goes from the link's target, not from the
+		// folder holding the link; a recursive change walks the disk, where it is not.
+		{"ln -s logs sub/L && echo x > sub/L/../f", false, Unrecoverable, nil},
+		{"ln -s logs sub/L && rm sub/L/../f", false, Unrecoverable, nil},
+		{"ln -s logs L && chmod -R 700 L", false, Unrecoverable, nil},
+		{"ln -s logs L && chmod -R 700 L/", false, Unrecoverable, nil},
+		// A folder the line made is where a later cd goes, so a link made in it counts.
+		{"mkdir d9 && ln -s ../logs d9/L && cd d9 && echo x > L/x.log", false, Unrecoverable, nil},
+		{"mkdir d9 && cd d9 && touch f", false, Recoverable, []string{"create d9", "create d9/f"}},
+		{"ln -s logs L && rm L", false, Recoverable, nil},
 		{"tar -czf src.tar.gz src && rm -rf src", false, RecoverableWithCapture, nil}, // rm still captured: the archive is not analysed as a backup
 		// compression is a transformation, not a move: the original must be captured
 		{"gzip big.log", false, RecoverableWithCapture, []string{"remove big.log", "create big.log.gz"}},
