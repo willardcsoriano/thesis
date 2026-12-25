@@ -19,7 +19,7 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 19: single copies listed wrongly (2026-12-14, #255)](#defect-19-single-copies-listed-wrongly-2026-12-14-255)
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
-- [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-16, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-16-318)
+- [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -255,7 +255,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines with `git clean` are warned about, including harmless ones such as `rm x; git clean -fd`, which is accepted. Test: `prototype/cmd/synapse/gitclean_after_test.go`. Round 7: none of the 5,439 decisions changes.
 
-## Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-16, #318)
+## Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)
 
 **Command shape:** `git add important; git reset -q --hard`, `git add -A && git reset -q --hard`, `git add -f ignored.log; git reset -q --hard`, `git add important; git checkout -q -f HEAD`, and the same with `restore`, `stash`, `git update-index`, `sh -c`, `xargs`, `GIT_INDEX_FILE`, or `rm .git/index` as the earlier part.
 
@@ -271,7 +271,6 @@ Found after the twenty-eight above, by reviews of their fixes, by reviewing the 
 
 **A file can be lost with no question asked** (the analysis is confident and wrong):
 
-- [#318](https://github.com/willardcsoriano/thesis/issues/318): `git reset --hard` and `git checkout -f` after `git add` on the same line.
 - [#330](https://github.com/willardcsoriano/thesis/issues/330): programs in the read-only set that can write through an option (`vim -es`, `sdiff -o`, `git diff --output=`, `tree -o`, and others).
 - [#316](https://github.com/willardcsoriano/thesis/issues/316): dry-run readers that take a silent or failed listing as nothing to lose (from reading the code; no loss demonstrated).
 - [#293](https://github.com/willardcsoriano/thesis/issues/293): copies through a symlink.
@@ -312,7 +311,7 @@ Found after the twenty-eight above, by reviews of their fixes, by reviewing the 
 
 ### Fixed, not yet numbered
 
-Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request. The overview's count of twenty-seven covers the numbered rows only, which do not yet include these.
+Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request. The overview's count of twenty-eight covers the numbered rows only, which do not yet include these.
 
 - [#352](https://github.com/willardcsoriano/thesis/issues/352): `synapse demo` and the TUI input box showed bidirectional control characters raw (#359).
 - [#306](https://github.com/willardcsoriano/thesis/issues/306) and [#310](https://github.com/willardcsoriano/thesis/issues/310): a confirmed `git clean` line ran its other parts before anything was saved, and `git clean -q` and `-e` lost files that undo reported as restored (pull requests #317 and #324).
