@@ -9,21 +9,21 @@ This file is the design record for everything SynapseOS **builds** rather than a
 - [Overview](#overview)
 - [What belongs here](#what-belongs-here)
 - [When an entry gets written, and when it gets amended](#when-an-entry-gets-written-and-when-it-gets-amended)
-- [Adopted, deliberately — the other side of the ledger](#adopted-deliberately-the-other-side-of-the-ledger)
-- [The formal model — an effect semantics for generated shell commands](#the-formal-model-an-effect-semantics-for-generated-shell-commands)
+- [Adopted, deliberately — the other side of the ledger](#adopted-deliberately--the-other-side-of-the-ledger)
+- [The formal model — an effect semantics for generated shell commands](#the-formal-model--an-effect-semantics-for-generated-shell-commands)
   - [The object](#the-object)
   - [Soundness, which is one-sided on purpose](#soundness-which-is-one-sided-on-purpose)
   - [Verdict and plan](#verdict-and-plan)
   - [Limits of the model, and they are part of the claim](#limits-of-the-model-and-they-are-part-of-the-claim)
   - [What this model does not cover](#what-this-model-does-not-cover)
-- [Entry 1 — Recoverability analysis of generated shell commands](#entry-1-recoverability-analysis-of-generated-shell-commands)
+- [Entry 1 — Recoverability analysis of generated shell commands](#entry-1--recoverability-analysis-of-generated-shell-commands)
   - [Problem statement](#problem-statement)
   - [Why nothing existing does this](#why-nothing-existing-does-this)
   - [Approach](#approach)
   - [Failure modes](#failure-modes)
   - [Evaluation](#evaluation)
   - [Original specification, kept as written (D29, 2026-09-12; formal model added 2026-09-14)](#original-specification-kept-as-written-d29-2026-09-12-formal-model-added-2026-09-14)
-- [Pilot — is a list already enough?](#pilot-is-a-list-already-enough)
+- [Pilot — is a list already enough?](#pilot--is-a-list-already-enough)
   - [Why this exists](#why-this-exists)
   - [Question](#question)
   - [Corpus](#corpus)
@@ -31,17 +31,18 @@ This file is the design record for everything SynapseOS **builds** rather than a
   - [Decision rules, fixed before running](#decision-rules-fixed-before-running)
   - [Limits, stated before the results](#limits-stated-before-the-results)
   - [Results](#results)
-  - [Round 2 — the fail-closed baseline and the effect analysis](#round-2-the-fail-closed-baseline-and-the-effect-analysis)
+  - [Round 2 — the fail-closed baseline and the effect analysis](#round-2--the-fail-closed-baseline-and-the-effect-analysis)
   - [Round 2 results, as run (2026-09-20)](#round-2-results-as-run-2026-09-20)
-  - [Round 2b — the same labels, with the targets present](#round-2b-the-same-labels-with-the-targets-present)
+  - [Round 2b — the same labels, with the targets present](#round-2b--the-same-labels-with-the-targets-present)
   - [Round 2b results (2026-09-20)](#round-2b-results-2026-09-20)
-  - [Round 3 — held-out (2026-09-20)](#round-3-held-out-2026-09-20)
+  - [Round 3 — held-out (2026-09-20)](#round-3--held-out-2026-09-20)
   - [Round 3 results (2026-09-20)](#round-3-results-2026-09-20)
   - [Recovery verification (2026-09-20)](#recovery-verification-2026-09-20)
-  - [Round 7 — final confirmatory run, supersedes round 6 (2026-09-22)](#round-7-final-confirmatory-run-supersedes-round-6-2026-09-22)
+  - [Round 7 — final confirmatory run, supersedes round 6 (2026-09-22)](#round-7--final-confirmatory-run-supersedes-round-6-2026-09-22)
   - [Snapshot-before-every-command, measured (2026-09-22)](#snapshot-before-every-command-measured-2026-09-22)
-  - [Rounds 4 and 5 — automated ground truth (2026-09-20)](#rounds-4-and-5-automated-ground-truth-2026-09-20)
-- [Entry 2 — Resolving a spoken app name to one installed application](#entry-2-resolving-a-spoken-app-name-to-one-installed-application)
+  - [Rounds 4 and 5 — automated ground truth (2026-09-20)](#rounds-4-and-5--automated-ground-truth-2026-09-20)
+  - [Round 8 — a second held-out corpus (design, written 2026-12-25 before any draw)](#round-8--a-second-held-out-corpus-design-written-2026-12-25-before-any-draw)
+- [Entry 2 — Resolving a spoken app name to one installed application](#entry-2--resolving-a-spoken-app-name-to-one-installed-application)
   - [Problem statement](#problem-statement-1)
   - [Why nothing existing does this](#why-nothing-existing-does-this-1)
   - [Approach](#approach-1)
@@ -49,7 +50,7 @@ This file is the design record for everything SynapseOS **builds** rather than a
   - [Evaluation](#evaluation-1)
 - [Cross-references](#cross-references)
 - [Candidates not taken](#candidates-not-taken)
-  - [Briefly promoted, then pulled back — 2026-09-14](#briefly-promoted-then-pulled-back-2026-09-14)
+  - [Briefly promoted, then pulled back — 2026-09-14](#briefly-promoted-then-pulled-back--2026-09-14)
 
 ## What belongs here
 
@@ -508,6 +509,28 @@ Holm-adjusted: silent loss ALG vs L0 p 1.3e-49 (risk difference +0.403); ALG vs 
 **The nine round-5 failures, fixed before round 6:** `find . -delete` removing the working directory (now asks); random or time-dependent producers, and substitutions or producers that read a file the same line writes (now unresolved); `find -exec` that writes inside the tree it searches (now unresolved); `rsync` onto a file or to a new single-file name; `git stash` and `git checkout -b` (inverse commands `git stash drop`, `git checkout <prev>` + `git branch -D`); and the escaped-glob bug, whose cause was the shell library expanding `\*` as a glob (then worked around by rewriting escaped glob characters as quoted; the library now keeps them literal itself, so the workaround is gone). Also `ln -sf` restore through a symlink and mode restore after a recreated file, in `internal/undo`. Rounds 4 and 5 are therefore development corpora; round 6 is the reported result.
 
 Limits: the oracle sees the working tree of one small fixture for a few seconds; commands that do not run cleanly are excluded (about 75% of NL2Bash candidates, mostly because they name paths or programs the fixture cannot supply), which biases the N partition toward commands that run on a small tree; E is partitioned by a table of state-changing tools, not observed. The confirmatory statistics (McNemar, effect sizes, Holm) are still to be applied to a corpus drawn after the design is final.
+
+### Round 8 — a second held-out corpus (design, written 2026-12-25 before any draw)
+
+The fixes that follow the adviser's evaluation ([#367](https://github.com/willardcsoriano/thesis/issues/367)) change the analyser, and round 7's commands have been seen, so the corrected analyser needs commands it has never met ([#376](https://github.com/willardcsoriano/thesis/issues/376)). Earlier rounds drew their corpus after freezing the analyser. This one is drawn and frozen first, and run once after those fixes land, with the analyser's hash recorded then. What keeps it held out is therefore procedure: the analysis is not run on it, and no change to the analyser is made against it. The corpus is on the main branch while the fixes are written, so the sessions that write them must not read it.
+
+| Partition | Target | Source |
+|---|---|---|
+| N | 450, at least 150 of them losing something | random NL2Bash commands |
+| T | 247 | round 7's templates with new names, extensions and directories; a template with nothing to vary gets a new twin |
+| E | 80 | 60 NL2Bash and 20 new templates; effects outside the filesystem, never executed |
+| O | 100 | new templates that combine operators and redirections, including `\|\|`, `&`, `\|&`, `2>`, `&>` and `>\|` |
+| S | 100 | new templates using shell constructs and command forms that no template of rounds 4 to 7 used |
+| F | 100 | new templates in which a step fails, is skipped or runs only on a condition |
+| M | from 350 descriptions | commands the 3B model writes for NL2Bash descriptions, as in round 6m; in its own file, `corpus8m.jsonl`, and only if the rented run it needs is approved |
+
+N, T and E keep round 7's mix. The seed is 20261225.
+
+**Rules of the draw.** No command repeats one of rounds 1 to 7 or 6m (compared with runs of whitespace folded), none appears twice, and no NL2Bash line those rounds used is drawn again. Labels come from the sandboxed oracle. A command that does not run cleanly is excluded, so F holds only lines that exit 0: lines that end non-zero, are interrupted or leave a change half applied are the failure partition of [#379](https://github.com/willardcsoriano/thesis/issues/379). O, S and F use round 7's fixture plus one file or directory for each new name. The templates are written without reading `internal/effects` or running the analysis, by an author who had read this record, including what earlier rounds got wrong. Before freezing, the labels are compared with those of the oracle carrying the fix for [#383](https://github.com/willardcsoriano/thesis/issues/383).
+
+**Evaluation, run once after the fixes.** The systems and measures are round 7's (L0, L1, ALG strict and ALG capture; silent loss, capture coverage, asks without capture, friction, undo restored), with the three ablations (composition off, resolution off, both off). The primary comparisons are on N, T and E together, tested as in round 7 (McNemar with Holm adjustment), so that the two rounds can be set side by side. O, S, F and M are reported partition by partition, as secondary results, and are not pooled into the headline figures.
+
+**Limits, stated before the results.** T tests new instances of shapes already seen, not new shapes. O, S and F are one author's templates, with at most two commands from a template, and the statistics treat commands as independent. The exclusion rule biases every executed partition towards commands that succeed on a small tree.
 
 ## Entry 2 — Resolving a spoken app name to one installed application
 
