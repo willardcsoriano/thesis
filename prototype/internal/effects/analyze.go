@@ -1285,6 +1285,30 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 	return false, changed
 }
 
+// removesAround reports whether an earlier part of the line removed or moved away p,
+// something inside it, or a directory above it. The disk still shows what was there
+// before the line, so a tool that reads p from the disk reads what the line took
+// away. p is compared as written and with its symlinks resolved; a removed path is
+// compared with the links above it resolved, not the link it may itself be.
+func (st *state) removesAround(p string) bool {
+	forms := []string{filepath.Clean(p), resolvedPath(p)}
+	for k := range st.virt.removed {
+		rk := filepath.Join(resolvedPath(filepath.Dir(k)), filepath.Base(k))
+		for _, f := range forms {
+			if rk == f || strings.HasPrefix(f, rk+"/") || strings.HasPrefix(rk, f+"/") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// hasCreatedAt reports whether an earlier part of the line created p.
+func (o *overlay) hasCreatedAt(p string) bool {
+	_, ok := o.created[filepath.Clean(p)]
+	return ok
+}
+
 // timesChangedUnder reports whether an earlier part of the line changed the times
 // of anything at or under root (touch, an rsync that sets only times). A tool
 // comparing size and time compares against times that are not on disk now, and

@@ -581,7 +581,11 @@ func ruleMv(st *state, c *call) {
 	}
 }
 
-func (st *state) copyInto(c *call, sp, target string, o optSet) {
+// copyInto lists what copying sp to target does. follow is for a source cp follows
+// when it is a symlink: an operand written with a trailing "/" or as "dir/." (cp
+// treats it as the directory the link names, where "dir" alone is copied as a link),
+// or any operand under -H, -L or --dereference.
+func (st *state) copyInto(c *call, sp, target string, o optSet, follow bool) {
 	fi, ok := st.lstat(sp)
 	if !ok {
 		return
@@ -595,6 +599,24 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 			st.add(c, Effect{Kind: Create, Path: dst})
 		}
 	}
+	// walk is the directory that is read: sp, or the directory a followed link leads to.
+	walk := sp
+	if follow && fi.Mode()&fs.ModeSymlink != 0 {
+		real, rfi, why := st.followLink(sp)
+		if why != "" {
+			st.unresolved(c, why)
+			return
+		}
+		if !rfi.IsDir() {
+			if !o.has("H", "L", "dereference") {
+				st.unresolved(c, "a trailing slash on a symlink to a file, which cp refuses")
+				return
+			}
+			put(target)
+			return
+		}
+		walk, fi = real, rfi
+	}
 	if !fi.IsDir() {
 		put(target)
 		return
@@ -602,17 +624,32 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 	if !o.has("r", "R", "a", "recursive", "archive") {
 		return
 	}
-	if target == sp || strings.HasPrefix(target, sp+"/") {
+	// A destination that is a symlink to a directory is the directory: cp copies
+	// into it, and an archive copy gives that directory the source's mode and owner.
+	// One that leads anywhere else is not modelled.
+	if tfi, err := os.Lstat(target); err == nil && tfi.Mode()&fs.ModeSymlink != 0 {
+		if !st.isDir(target) {
+			st.unresolved(c, "the destination is a symlink that does not lead to a directory")
+			return
+		}
+		real, _, why := st.followLink(target)
+		if why != "" {
+			st.unresolved(c, "the destination is a "+why)
+			return
+		}
+		target = real
+	}
+	if target == walk || strings.HasPrefix(target, walk+"/") || st.sameOrInside(target, walk) {
 		// cp refuses a copy into the directory it copies, but only after copying
 		// the entries it reached first, which cannot be listed beforehand.
 		st.unrec(c, "copies a directory into itself")
 		return
 	}
-	if st.copyReadsChangedTree(c, false, o.has("L", "dereference"), sp) {
+	if st.copyReadsChangedTree(c, false, o.has("L", "dereference"), walk) {
 		return
 	}
 	count := 0
-	_ = filepath.WalkDir(sp, func(p string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(walk, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
@@ -620,7 +657,15 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 			st.unresolved(c, errTooManyItems.Error())
 			return filepath.SkipAll
 		}
-		rel, _ := filepath.Rel(sp, p)
+		if o.has("L", "dereference") && d.Type()&fs.ModeSymlink != 0 {
+			// -L copies what a link leads to: a directory is read through it, which
+			// the walk does not do, and a link that leads nowhere is an error.
+			if lfi, err := os.Stat(p); err != nil || lfi.IsDir() {
+				st.unresolved(c, "cp -L meets a symlink to a directory or to nothing inside the tree, which is not followed")
+				return filepath.SkipAll
+			}
+		}
+		rel, _ := filepath.Rel(walk, p)
 		dst := filepath.Join(target, rel)
 		if d.IsDir() {
 			if _, exists := st.lstat(dst); !exists {
@@ -634,6 +679,32 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 		put(dst)
 		return nil
 	})
+}
+
+// followLink resolves the symlink at p to what it leads to. why is set, and the rest
+// is not, when it cannot be relied on: the link leads nowhere or in a loop, or an
+// earlier part of the line removed, moved or made it, what it leads to, or what is
+// above either (the disk still shows what was there before the line).
+func (st *state) followLink(p string) (real string, fi fs.FileInfo, why string) {
+	if st.removesAround(p) || st.virt.hasCreatedAt(p) {
+		return "", nil, "symlink that an earlier part of the line removes, moves or makes, or whose target it removes or moves, so what it leads to cannot be listed beforehand"
+	}
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return "", nil, "symlink that leads nowhere or in a loop"
+	}
+	fi, err = os.Stat(real)
+	if err != nil {
+		return "", nil, "symlink that leads nowhere or in a loop"
+	}
+	return real, fi, ""
+}
+
+// sameOrInside reports whether the directory a is, or is inside, the directory b,
+// with symlinks resolved, so a copy into itself is seen through a link.
+func (st *state) sameOrInside(a, b string) bool {
+	ra, rb := resolvedPath(a), resolvedPath(b)
+	return ra == rb || strings.HasPrefix(ra, rb+"/")
 }
 
 // copyReadsChangedTree refuses to resolve a copy whose source an earlier part of the
@@ -700,7 +771,10 @@ func ruleCp(st *state, c *call) {
 				st.createOrOverwrite(c, bp)
 			}
 		}
-		st.copyInto(c, sp, target, o)
+		// cp follows a symlink source named with a trailing "/" or as "dir/.", and
+		// under -H, -L and --dereference (copyInto).
+		follow := strings.HasSuffix(s, "/") || filepath.Base(s) == "." || o.has("H", "L", "dereference")
+		st.copyInto(c, sp, target, o, follow)
 	}
 }
 
@@ -727,7 +801,7 @@ func ruleInstall(st *state, c *call) {
 		if destIsDir || len(srcs) > 1 {
 			target = filepath.Join(dest, filepath.Base(sp))
 		}
-		st.copyInto(c, sp, target, o)
+		st.copyInto(c, sp, target, o, false)
 	}
 }
 

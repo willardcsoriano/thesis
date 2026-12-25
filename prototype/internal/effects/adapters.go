@@ -563,6 +563,13 @@ func ruleRsync(st *state, c *call) {
 		st.unresolved(c, "an earlier part of the line changes the times of a file in rsync's destination, so what it overwrites cannot be listed beforehand")
 		return
 	}
+	if st.removesAround(c.abs(ops[len(ops)-1])) {
+		// The dry run lists what is on the disk now. A destination, or a file in it,
+		// that an earlier part of the line removed or moved is still there for it, so
+		// it lists nothing to put back, and the run puts it back unlisted.
+		st.unresolved(c, "an earlier part of the line removes or moves the destination rsync fills, or something in it, so what rsync writes there cannot be listed beforehand")
+		return
+	}
 	if hasPrefixAny(c.args, "--del") {
 		// --delete prunes the destination by what the dry run sees in it, which is
 		// the disk before the line: whatever an earlier part added there would be
@@ -592,6 +599,16 @@ func ruleRsync(st *state, c *call) {
 		return
 	}
 	dest := c.abs(ops[len(ops)-1])
+	if fi, err := os.Lstat(dest); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		// rsync works in the directory a destination link leads to, so what changes
+		// is that directory, not the link.
+		real, rfi, why := st.followLink(dest)
+		if why != "" || !rfi.IsDir() {
+			st.unresolved(c, "rsync's destination is a symlink that does not lead to a directory it can be listed in")
+			return
+		}
+		dest = real
+	}
 	// A destination that is a file (or, for a single file source, a name that does not
 	// exist yet) is the file itself, not a directory to copy into.
 	if fi, err := os.Lstat(dest); err == nil && !fi.IsDir() {
