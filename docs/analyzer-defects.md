@@ -20,6 +20,7 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 37: an untracked file in the way of the target commit was overwritten unwarned (2026-12-25, #392)](#defect-37-an-untracked-file-in-the-way-of-the-target-commit-was-overwritten-unwarned-2026-12-25-392)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -264,6 +265,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Fix:** the line rule of defect 27 now covers these commands. They are confident only when the line holds nothing but `cd`, read-only commands and one such git command that changes files, joined by `;` or `&&`, outside any loop, substitution, pipe or background job. A first fix that tracked what earlier parts change was dropped, as for defect 27: it missed a command in a loop condition, in `<(...)` and under `coproc`, and it carried the same tracking code into more places. The owner chose the rule over the tracking on 2026-12-25.
 
 **Effect:** more lines are warned about, including harmless ones such as `git add -A; git stash`, `rm x; git reset --hard` and `git reset --hard | cat`, which is accepted. Test: `prototype/cmd/synapse/gitreset_after_test.go`, which runs each line through the loop with the analysis strict and checks the folder after undo. Round 7: see the report on #318. Found while testing it and raised apart (#328): a whole-tree `git checkout -f` or `git stash` run from a subfolder lists only that subfolder's changes.
+
+## Defect 37: an untracked file in the way of the target commit was overwritten unwarned (2026-12-25, #392)
+
+**Command shape:** `git checkout -f other`, `git reset --hard other`, `git switch -f other` (and `--discard-changes`), `git checkout other -- .`, `git restore --source=other .`, each with an untracked or ignored file that has the same name as a file `other` holds.
+
+**Cost:** the preview listed only the files that differ from HEAD, so a file git does not track was never on it. Git overwrites such a file with no refusal when the line forces the switch, resets hard, or names paths, and nobody was asked. Found by the review of #318, on the code before #318 as well. A second fault came out of the first test: `git reset --hard other` removes a folder that only `other` holds, and undo's content restore could not write a saved file back into the folder that was no longer there.
+
+**Fix:** the analysis reads the target commit's file list and the index (`git rev-parse`, `ls-tree`, `ls-files` through the read-only resolver) and writes, for each file of the target that the index lacks and that exists, the file itself, or the first file standing where the target has a folder. A folder where the target has a file, or a commit that cannot be read, makes the line ask. A resolver that exits non-zero is not an error, so the commit is first checked with `rev-parse --verify` to tell a missing commit from an empty tree. Undo's content restore now makes the saved file's folder again. The reviewer's other option, a snapshot of the whole working tree and index before every such command, was not taken: it is a larger design that would also change what the other git rules save, and the narrow read covers the lines in the issue.
+
+**Not covered:** a switch or checkout without a force flag and without paths is left alone, because git refuses when a non-ignored untracked file is in the way. It still overwrites an ignored file silently, which is raised apart. A branch name that only exists on a remote (`git checkout feature`) is not forced, so it is not read.
+
+**Effect:** a forced switch, a hard reset to another commit and a checkout or restore of paths from another commit save the files in their way, and ask when the commit cannot be read. Tests: `prototype/cmd/synapse/gituntracked_test.go` runs twelve lines through the loop in the strict and capture modes and checks the folder after undo (twenty rows failed before the fix); `TestGitTargetOverUntrackedFiles` in `internal/effects` and `TestContentRestoreMakesItsFolderAgain` in `internal/undo`. Round 7: see the report on #392.
 
 ## Open defects
 
