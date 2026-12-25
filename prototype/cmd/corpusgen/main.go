@@ -69,7 +69,7 @@ func main() {
 	fresh := flag.Bool("fresh", false, "fill the templates with new names, extensions and directories, on a fixture that holds them")
 	nNew := flag.Int("new", 0, "items from each of the O, S and F template sets")
 	jobs := flag.Int("j", 3, "commands run at once")
-	repeat := flag.Int("repeat", 1, "runs of each command; one whose outcome or label differs between them is left out")
+	repeat := flag.Int("repeat", 1, "runs of each command; one that does not run cleanly every time with the same label is left out")
 	flag.Parse()
 
 	bw := oracle.Bwrap()
@@ -165,8 +165,6 @@ func (d *drawer) free(cmd, partition string) bool {
 	return true
 }
 
-// labelAll labels the candidates, a few at a time, and returns for each its item
-// or nil and the reason it is excluded.
 // agreed runs a command times over and keeps it only if every run finishes
 // cleanly with the label of the first. A command that depends on which process
 // gets there first, or on the clock, has no single ground truth.
@@ -180,6 +178,8 @@ func agreed(times int, run func() (*item, string)) (*item, string) {
 	return first, why
 }
 
+// labelAll labels the candidates, a few at a time, and returns for each its item
+// or nil and the reason it is excluded.
 func (d *drawer) labelAll(cands []candidate) ([]*item, []string) {
 	res := make([]*item, len(cands))
 	why := make([]string, len(cands))
