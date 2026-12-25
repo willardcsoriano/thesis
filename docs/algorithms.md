@@ -9,21 +9,21 @@ This file is the design record for everything SynapseOS **builds** rather than a
 - [Overview](#overview)
 - [What belongs here](#what-belongs-here)
 - [When an entry gets written, and when it gets amended](#when-an-entry-gets-written-and-when-it-gets-amended)
-- [Adopted, deliberately — the other side of the ledger](#adopted-deliberately-the-other-side-of-the-ledger)
-- [The formal model — an effect semantics for generated shell commands](#the-formal-model-an-effect-semantics-for-generated-shell-commands)
+- [Adopted, deliberately — the other side of the ledger](#adopted-deliberately--the-other-side-of-the-ledger)
+- [The formal model — an effect semantics for generated shell commands](#the-formal-model--an-effect-semantics-for-generated-shell-commands)
   - [The object](#the-object)
   - [Soundness, which is one-sided on purpose](#soundness-which-is-one-sided-on-purpose)
   - [Verdict and plan](#verdict-and-plan)
   - [Limits of the model, and they are part of the claim](#limits-of-the-model-and-they-are-part-of-the-claim)
   - [What this model does not cover](#what-this-model-does-not-cover)
-- [Entry 1 — Recoverability analysis of generated shell commands](#entry-1-recoverability-analysis-of-generated-shell-commands)
+- [Entry 1 — Recoverability analysis of generated shell commands](#entry-1--recoverability-analysis-of-generated-shell-commands)
   - [Problem statement](#problem-statement)
   - [Why nothing existing does this](#why-nothing-existing-does-this)
   - [Approach](#approach)
   - [Failure modes](#failure-modes)
   - [Evaluation](#evaluation)
   - [Original specification, kept as written (D29, 2026-09-12; formal model added 2026-09-14)](#original-specification-kept-as-written-d29-2026-09-12-formal-model-added-2026-09-14)
-- [Pilot — is a list already enough?](#pilot-is-a-list-already-enough)
+- [Pilot — is a list already enough?](#pilot--is-a-list-already-enough)
   - [Why this exists](#why-this-exists)
   - [Question](#question)
   - [Corpus](#corpus)
@@ -31,17 +31,18 @@ This file is the design record for everything SynapseOS **builds** rather than a
   - [Decision rules, fixed before running](#decision-rules-fixed-before-running)
   - [Limits, stated before the results](#limits-stated-before-the-results)
   - [Results](#results)
-  - [Round 2 — the fail-closed baseline and the effect analysis](#round-2-the-fail-closed-baseline-and-the-effect-analysis)
+  - [Round 2 — the fail-closed baseline and the effect analysis](#round-2--the-fail-closed-baseline-and-the-effect-analysis)
   - [Round 2 results, as run (2026-09-20)](#round-2-results-as-run-2026-09-20)
-  - [Round 2b — the same labels, with the targets present](#round-2b-the-same-labels-with-the-targets-present)
+  - [Round 2b — the same labels, with the targets present](#round-2b--the-same-labels-with-the-targets-present)
   - [Round 2b results (2026-09-20)](#round-2b-results-2026-09-20)
-  - [Round 3 — held-out (2026-09-20)](#round-3-held-out-2026-09-20)
+  - [Round 3 — held-out (2026-09-20)](#round-3--held-out-2026-09-20)
   - [Round 3 results (2026-09-20)](#round-3-results-2026-09-20)
   - [Recovery verification (2026-09-20)](#recovery-verification-2026-09-20)
-  - [Round 7 — final confirmatory run, supersedes round 6 (2026-09-22)](#round-7-final-confirmatory-run-supersedes-round-6-2026-09-22)
+  - [Round 7 — final confirmatory run, supersedes round 6 (2026-09-22)](#round-7--final-confirmatory-run-supersedes-round-6-2026-09-22)
   - [Snapshot-before-every-command, measured (2026-09-22)](#snapshot-before-every-command-measured-2026-09-22)
-  - [Rounds 4 and 5 — automated ground truth (2026-09-20)](#rounds-4-and-5-automated-ground-truth-2026-09-20)
-- [Entry 2 — Resolving a spoken app name to one installed application](#entry-2-resolving-a-spoken-app-name-to-one-installed-application)
+  - [Rounds 4 and 5 — automated ground truth (2026-09-20)](#rounds-4-and-5--automated-ground-truth-2026-09-20)
+  - [PLAN's minimality against exhaustive enumeration (#380, design written 2026-12-25 before any run)](#plans-minimality-against-exhaustive-enumeration-380-design-written-2026-12-25-before-any-run)
+- [Entry 2 — Resolving a spoken app name to one installed application](#entry-2--resolving-a-spoken-app-name-to-one-installed-application)
   - [Problem statement](#problem-statement-1)
   - [Why nothing existing does this](#why-nothing-existing-does-this-1)
   - [Approach](#approach-1)
@@ -49,7 +50,7 @@ This file is the design record for everything SynapseOS **builds** rather than a
   - [Evaluation](#evaluation-1)
 - [Cross-references](#cross-references)
 - [Candidates not taken](#candidates-not-taken)
-  - [Briefly promoted, then pulled back — 2026-09-14](#briefly-promoted-then-pulled-back-2026-09-14)
+  - [Briefly promoted, then pulled back — 2026-09-14](#briefly-promoted-then-pulled-back--2026-09-14)
 
 ## What belongs here
 
@@ -508,6 +509,20 @@ Holm-adjusted: silent loss ALG vs L0 p 1.3e-49 (risk difference +0.403); ALG vs 
 **The nine round-5 failures, fixed before round 6:** `find . -delete` removing the working directory (now asks); random or time-dependent producers, and substitutions or producers that read a file the same line writes (now unresolved); `find -exec` that writes inside the tree it searches (now unresolved); `rsync` onto a file or to a new single-file name; `git stash` and `git checkout -b` (inverse commands `git stash drop`, `git checkout <prev>` + `git branch -D`); and the escaped-glob bug, whose cause was the shell library expanding `\*` as a glob (then worked around by rewriting escaped glob characters as quoted; the library now keeps them literal itself, so the workaround is gone). Also `ln -sf` restore through a symlink and mode restore after a recreated file, in `internal/undo`. Rounds 4 and 5 are therefore development corpora; round 6 is the reported result.
 
 Limits: the oracle sees the working tree of one small fixture for a few seconds; commands that do not run cleanly are excluded (about 75% of NL2Bash candidates, mostly because they name paths or programs the fixture cannot supply), which biases the N partition toward commands that run on a small tree; E is partitioned by a table of state-changing tools, not observed. The confirmatory statistics (McNemar, effect sizes, Holm) are still to be applied to a corpus drawn after the design is final.
+
+### PLAN's minimality against exhaustive enumeration (#380, design written 2026-12-25 before any run)
+
+**Why.** Chapter 3, Section 2.1(c), claims `Plan()` (`internal/effects/verdict.go`) is a minimum-cost recovery plan and argues it by construction: costs are independent per path except two shared captures. The adviser (Objective 3, Finding 4) asks for the formulation `min C(P)` over `P ⊆ M` subject to `Restore(P, E) = S_before`, with a proof or an exact baseline. The proof is `thesis-paper`'s (#377). This entry is the exact baseline: on small instances, find the cheapest restoring `P` by exhaustive search and compare it with what PLAN returns.
+
+**Formulation.** For one command and fixture, the universe `M` is every `(mechanism, target)` pair PLAN could choose among: `Trash(p)` and `Metadata(p)` for every path `p` at or under an effect path and for every ancestor directory of an effect path inside the fixture; `Content(p)` for every regular file among them; `GitHead(repo)` when the analysis names a repository. `Inverse` (package and service state) is left out: no instance changes such state, and its cost is one inverse command per state change, with nothing to choose. `Restore(P, E) = S_before` is not predicted: for each `P` the checker rebuilds the fixture, makes the captures of `P` through the shipped path (`gate.Decision.Capture`), runs the command in the sandbox whatever its exit status, applies `undo.Apply`, and compares the whole tree with the one before (`recoverycheck.Snapshot` and `Diff`: type, mode, size, content hash, link target, `.git/HEAD` and refs) and, for a repository, `git status` and `HEAD`. Execution, not prediction, matters because a hardlink shares the inode a write changes, so what a mechanism restores depends on how the command changes the file.
+
+**Cost.** The paper's model: bytes of content copied, then one constant per commit identifier; hardlinks and records cost nothing. Cost is the pair `(bytes, commit identifiers)`, compared lexicographically. PLAN matches when its pair equals the optimum's and its own plan restores. A mismatch is one of: PLAN restores at a higher cost than some other set (a cost inefficiency, which narrows the claim from "minimum" to "cost-efficient"), or PLAN's own plan does not restore (a recovery failure, raised as its own issue).
+
+**Search, and what it assumes.** Subsets of `M` are too many (a few dozen pairs per instance). The search fixes every `Trash` and `Metadata` pair, which cost nothing, and enumerates the subsets of `Content` pairs in increasing bytes, with and without `GitHead`; the first restoring subset at each setting gives the optimum bytes at that setting, and only subsets of at most PLAN's own bytes are tried. This is exact if restoration is monotone: adding a pair to a restoring set never makes it stop restoring. It is an assumption, not a fact, since two captures of one path interact in `undo.Apply` (a restored original inode and a content write). It is tested, not trusted: on tiny instances (at most two files and a directory, `M` of at most 10 pairs) the checker runs the full enumeration of all `2^|M|` subsets beside the pruned search and the report states whether the two optima agree on every one. A disagreement is a finding about monotonicity, reported as such.
+
+**Instances.** A seeded generator draws small fixtures (file sizes from a few bytes to a few hundred kilobytes, so copying and linking differ in cost) and commands, in six families: removals under a directory captured whole (`rm -r d`, file removals followed by the directory's); tracked, modified and committed files under a git reset (`reset --hard` with and without a target, `checkout .`); an overwrite and a removal of the same path; mode changes (single file, recursive, then a write); moves (onto an existing file, into a directory, a directory renamed); and paths created earlier on the line (made and removed, made and moved onto an existing file). No effect set exceeds eight paths. Each instance counts once, a command the analysis asks about (unrecoverable) is counted separately and not searched, and the seed and count are fixed here: seed 20261227, 40 instances per family, drawn once.
+
+**What it cannot show.** It shows minimality inside the mechanisms and the cost model, on generated small instances and the 40 per family drawn; it is not a proof, and it says nothing about commands the generator does not write. Trash is a hardlink only where the fixture and the trash share a filesystem; across filesystems it copies, and that cost is not modelled here.
 
 ## Entry 2 — Resolving a spoken app name to one installed application
 
