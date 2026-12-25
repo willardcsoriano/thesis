@@ -514,12 +514,23 @@ func ruleRm(st *state, c *call) {
 	}
 }
 
+// longOptionAbbreviates reports whether the line gives a long option that getopt
+// would read as name: the name itself or any prefix of it, such as --parent.
+func longOptionAbbreviates(o optSet, name string) bool {
+	for k := range o.flags {
+		if len(k) > 1 && strings.HasPrefix(name, k) {
+			return true
+		}
+	}
+	return false
+}
+
 func ruleRmdir(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
 	o := parseOpts(c.args, "")
-	if o.has("p", "parents") {
+	if o.has("p") || longOptionAbbreviates(o, "parents") {
 		// It removes each parent that becomes empty too, which is never recorded.
 		st.unresolved(c, "removes the parents of each directory too, which is not followed")
 		return

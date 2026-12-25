@@ -109,10 +109,13 @@ type overlay struct {
 	// A directory made any other way (cp -r, mv, rsync, tar) has contents no listing
 	// shows beforehand, so rmdir cannot decide whether it is empty (#258).
 	madeEmpty map[string]bool
+	// maybeMade holds the created paths whose creation may not have run, because a part
+	// that may have failed came after it: a directory they sit in may still be empty.
+	maybeMade map[string]bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -132,6 +135,9 @@ func (o *overlay) clone() *overlay {
 	for k, v := range o.madeEmpty {
 		n.madeEmpty[k] = v
 	}
+	for k, v := range o.maybeMade {
+		n.maybeMade[k] = v
+	}
 	for k, v := range o.movedFrom {
 		n.movedFrom[k] = v
 	}
@@ -142,14 +148,19 @@ func (o *overlay) clone() *overlay {
 }
 
 // doubt makes every removal so far, and every creation over a removed path, a
-// possibility rather than a fact.
+// possibility rather than a fact, and marks every other creation as one that may not
+// have run.
 func (o *overlay) doubt() {
+	for p := range o.created {
+		o.maybeMade[p] = true
+	}
 	for p := range o.removed {
 		o.removed[p] = false
 	}
 	for p := range o.recreated {
 		delete(o.created, p)
 		delete(o.madeEmpty, p)
+		delete(o.maybeMade, p)
 		delete(o.recreated, p)
 	}
 }
@@ -1198,7 +1209,8 @@ func (st *state) add(c *call, e Effect) {
 	}
 	switch e.Kind {
 	case Create:
-		delete(st.virt.madeEmpty, e.Path) // ruleMkdir marks its own after adding
+		delete(st.virt.madeEmpty, e.Path)
+		delete(st.virt.maybeMade, e.Path) // ruleMkdir marks its own after adding
 		if st.virt.wasRemoved(e.Path) {
 			st.virt.recreated[e.Path] = true
 		}
@@ -1471,10 +1483,12 @@ func (st *state) askLink() {
 func (st *state) unmake(p string) {
 	delete(st.virt.created, p)
 	delete(st.virt.madeEmpty, p)
+	delete(st.virt.maybeMade, p)
 	for q := range st.virt.created {
 		if strings.HasPrefix(q, p+"/") {
 			delete(st.virt.created, q)
 			delete(st.virt.madeEmpty, q)
+			delete(st.virt.maybeMade, q)
 		}
 	}
 }
@@ -1488,13 +1502,14 @@ func (st *state) unmake(p string) {
 // unsure, and the caller asks (#258).
 func (st *state) emptyByNow(dir string) (empty, sure bool) {
 	rd := resolvedPath(dir)
+	// A child's own link is not followed: linkKey resolves its parent only.
 	for k := range st.virt.created {
-		if filepath.Dir(resolvedPath(k)) == rd {
-			return false, true
+		if filepath.Dir(linkKey(k)) == rd {
+			return false, !st.virt.maybeMade[k]
 		}
 	}
 	for k, certain := range st.virt.removed {
-		if !certain && filepath.Dir(resolvedPath(k)) == rd {
+		if !certain && filepath.Dir(linkKey(k)) == rd {
 			return false, false
 		}
 	}
@@ -1508,7 +1523,7 @@ func (st *state) emptyByNow(dir string) (empty, sure bool) {
 	for _, e := range ents {
 		gone := false
 		for k, certain := range st.virt.removed {
-			if certain && resolvedPath(k) == filepath.Join(rd, e.Name()) {
+			if certain && linkKey(k) == filepath.Join(rd, e.Name()) {
 				gone = true
 				break
 			}
