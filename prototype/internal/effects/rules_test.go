@@ -364,3 +364,45 @@ func TestSubstitutionNestedTooDeeplyAsks(t *testing.T) {
 		t.Fatalf("a substitution past the depth bound must ask, got %s", v.Class)
 	}
 }
+
+// rmdir decides from the directory as the line leaves it by then, not as the disk
+// has it (#258): a directory the line made or emptied is removed, one it filled is
+// not, and what the analysis cannot decide it asks about.
+func TestRmdirByTheOverlay(t *testing.T) {
+	runRuleCases(t, []ruleCase{
+		// A directory the line made and removed is gone, so a link made there lands on it.
+		{"mkdir L2 && rmdir L2 && ln -s logs L2", false, Recoverable, nil, []string{"create L2/logs"}},
+		{"mkdir -p n/m && rmdir n/m n", false, Recoverable, []string{"create n", "create n/m"}, []string{"remove n", "remove n/m"}},
+		// A directory the line emptied.
+		{"rm logs/x.log logs/y.log && rmdir logs", false, RecoverableWithCapture, []string{"remove logs", "remove logs/x.log"}, nil},
+		{"mv logs/x.log logs/y.log . && rmdir logs", false, RecoverableWithCapture, []string{"remove logs"}, nil},
+		// A directory the line filled, or one with a file left in it.
+		{"touch tmp/x && rmdir tmp", false, Recoverable, nil, []string{"remove tmp"}},
+		{"rm logs/x.log && rmdir logs", false, RecoverableWithCapture, []string{"remove logs/x.log"}, []string{"remove logs"}},
+		{"mkdir z && touch z/x && rmdir z", false, Recoverable, nil, []string{"remove z"}},
+		// What it cannot decide asks.
+		{"rm logs/x.log logs/y.log ; rmdir logs", false, Unrecoverable, nil, nil},
+		{"cp -r logs lg && rm lg/x.log lg/y.log && rmdir lg", false, Unrecoverable, nil, nil},
+		{"rmdir -p tmp", false, Unrecoverable, nil, nil},
+	})
+}
+
+// An unreadable directory cannot be listed, so rmdir cannot know whether it is
+// empty: the analysis asks rather than guessing.
+func TestRmdirOfAnUnreadableDirectoryAsks(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every directory")
+	}
+	wd := t.TempDir()
+	d := filepath.Join(wd, "unr")
+	if err := os.Mkdir(d, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(d, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(d, 0o755) })
+	if got := analyze(t, wd, "rmdir unr", false).Verdict().Class; got != Unrecoverable {
+		t.Errorf("rmdir of an unreadable directory: class %v, want %v", got, Unrecoverable)
+	}
+}
