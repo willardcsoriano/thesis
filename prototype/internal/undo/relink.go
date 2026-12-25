@@ -1,8 +1,6 @@
 package undo
 
 import (
-	"bytes"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -36,7 +34,7 @@ func relink(original, saved string) {
 		return
 	}
 	s, err := os.Lstat(saved)
-	if err != nil || os.SameFile(o, s) || o.Mode() != s.Mode() || o.Size() != s.Size() || !sameContent(original, saved) {
+	if err != nil || os.SameFile(o, s) || o.Mode() != s.Mode() || !sameContent(original, saved) {
 		return
 	}
 	next := saved + ".link"
@@ -45,32 +43,5 @@ func relink(original, saved string) {
 	}
 	if os.Rename(next, saved) != nil {
 		_ = os.Remove(next)
-	}
-}
-
-func sameContent(a, b string) bool {
-	fa, err := os.Open(a)
-	if err != nil {
-		return false
-	}
-	defer fa.Close()
-	fb, err := os.Open(b)
-	if err != nil {
-		return false
-	}
-	defer fb.Close()
-	ba, bb := make([]byte, 64<<10), make([]byte, 64<<10)
-	for {
-		na, ea := io.ReadFull(fa, ba)
-		nb, eb := io.ReadFull(fb, bb)
-		if !bytes.Equal(ba[:na], bb[:nb]) {
-			return false
-		}
-		if ea == io.EOF || ea == io.ErrUnexpectedEOF {
-			return eb == io.EOF || eb == io.ErrUnexpectedEOF
-		}
-		if ea != nil || eb != nil {
-			return false
-		}
 	}
 }

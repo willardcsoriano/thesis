@@ -99,7 +99,14 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		fmt.Fprintf(out, "  restore content: %s\n", d(cb.Path))
 	}
 	for _, item := range entry.Trashed {
-		fmt.Fprintf(out, "  restore from trash: %s\n", d(item.OriginalPath))
+		switch {
+		case item.TrashPath == "":
+			fmt.Fprintf(out, "  cannot restore, it was not saved: %s\n", d(item.OriginalPath))
+		case item.Partial:
+			fmt.Fprintf(out, "  restore from trash, only in part: %s\n", d(item.OriginalPath))
+		default:
+			fmt.Fprintf(out, "  restore from trash: %s\n", d(item.OriginalPath))
+		}
 	}
 	for _, mb := range entry.MetadataBackups {
 		fmt.Fprintf(out, "  restore permissions: %s\n", d(mb.Path))
