@@ -170,3 +170,29 @@ func TestFreeClaimsOnce(t *testing.T) {
 		t.Errorf("repeats %v", d.rep.repeats)
 	}
 }
+
+func TestAgreed(t *testing.T) {
+	kept := func(label string) *item { return &item{Label: label} }
+	for _, c := range []struct {
+		name  string
+		times int
+		runs  []*item
+		keep  bool
+	}{
+		{"one run is enough when asked for one", 1, []*item{kept("R")}, true},
+		{"three alike", 3, []*item{kept("R"), kept("R"), kept("R")}, true},
+		{"a label that changes", 3, []*item{kept("R"), kept("R"), kept("C")}, false},
+		{"a later run that fails", 3, []*item{kept("C"), nil}, false},
+		{"a first run that fails is not rerun", 3, []*item{nil}, false},
+	} {
+		n := 0
+		got, _ := agreed(c.times, func() (*item, string) {
+			it := c.runs[n]
+			n++
+			return it, ""
+		})
+		if (got != nil) != c.keep || n != len(c.runs) {
+			t.Errorf("%s: kept=%v after %d runs, want kept=%v after %d", c.name, got != nil, n, c.keep, len(c.runs))
+		}
+	}
+}

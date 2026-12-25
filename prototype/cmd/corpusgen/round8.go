@@ -177,7 +177,6 @@ var operatorTemplates = plain(
 	"diff {name} {name2} > delta.txt || mv {name2} {name}",
 	"head -n1 {name} > {name}.tmp && mv {name}.tmp {name}",
 	"cat {name} | grep -v beta > {name2}",
-	"sort {name} | uniq | tee {name} >/dev/null",
 	"tar czf {dir}.tgz {dir} && rm -rf {dir} || rm -f {dir}.tgz",
 	"cp -r {dir} {dir}.bak && find {dir} -type f -delete",
 	"[ -d {dir} ] && rm -rf {dir}; mkdir {dir}",

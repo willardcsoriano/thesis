@@ -69,6 +69,7 @@ func main() {
 	fresh := flag.Bool("fresh", false, "fill the templates with new names, extensions and directories, on a fixture that holds them")
 	nNew := flag.Int("new", 0, "items from each of the O, S and F template sets")
 	jobs := flag.Int("j", 3, "commands run at once")
+	repeat := flag.Int("repeat", 1, "runs of each command; one whose outcome or label differs between them is left out")
 	flag.Parse()
 
 	bw := oracle.Bwrap()
@@ -83,7 +84,7 @@ func main() {
 	}
 	rng := rand.New(rand.NewSource(*seed))
 	rep := newReport()
-	d := &drawer{bw: bw, seed: *seed, jobs: max(*jobs, 1), fresh: *fresh, earlier: earlier, taken: map[string]bool{}, rep: rep}
+	d := &drawer{bw: bw, seed: *seed, jobs: max(*jobs, 1), repeat: *repeat, fresh: *fresh, earlier: earlier, taken: map[string]bool{}, rep: rep}
 	if *from != "" {
 		writeOut(d.labelFile(*from, *part), *out, *report, rep, *seed)
 		return
@@ -109,6 +110,8 @@ type drawer struct {
 	bw   string
 	seed int64
 	jobs int
+	// repeat is how many times each command must give the same label.
+	repeat int
 	// fresh selects the new words and the larger fixture for authored commands.
 	fresh bool
 	// earlier is the commands of the corpora not to be repeated, taken those of
@@ -164,6 +167,19 @@ func (d *drawer) free(cmd, partition string) bool {
 
 // labelAll labels the candidates, a few at a time, and returns for each its item
 // or nil and the reason it is excluded.
+// agreed runs a command times over and keeps it only if every run finishes
+// cleanly with the label of the first. A command that depends on which process
+// gets there first, or on the clock, has no single ground truth.
+func agreed(times int, run func() (*item, string)) (*item, string) {
+	first, why := run()
+	for n := 1; first != nil && n < times; n++ {
+		if again, _ := run(); again == nil || again.Label != first.Label {
+			return nil, "differs between runs"
+		}
+	}
+	return first, why
+}
+
 func (d *drawer) labelAll(cands []candidate) ([]*item, []string) {
 	res := make([]*item, len(cands))
 	why := make([]string, len(cands))
@@ -175,7 +191,7 @@ func (d *drawer) labelAll(cands []candidate) ([]*item, []string) {
 		go func(i int) {
 			defer wg.Done()
 			defer func() { <-sem }()
-			res[i], why[i] = d.label(cands[i])
+			res[i], why[i] = agreed(d.repeat, func() (*item, string) { return d.label(cands[i]) })
 		}(i)
 	}
 	wg.Wait()
