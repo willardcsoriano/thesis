@@ -532,6 +532,25 @@ N, T and E keep round 7's mix. The seed is 20261225.
 
 **Limits, stated before the results.** T tests new instances of shapes already seen, not new shapes. O, S and F are one author's templates, with at most two commands from a template, and the statistics treat commands as independent. The exclusion rule biases every executed partition towards commands that succeed on a small tree.
 
+**Amended after the draw (2026-12-25), before any run of the analysis.** The corpus holds 1,069 commands, frozen in `pilot/corpus8.sha256`:
+
+| Partition | Commands | Lose something | Lose nothing |
+|---|---|---|---|
+| N | 442 | 142 | 300 |
+| T | 247 | 176 | 71 |
+| E | 80 | not executed | not executed |
+| O | 100 | 93 | 7 |
+| S | 100 | 82 | 18 |
+| F | 100 | 75 | 25 |
+
+N is 8 short of its target: the draw used every unused NL2Bash line and found 142 that run cleanly and lose something. The 8 places are left empty, since filling them with commands that lose nothing would lower the losing share further. O, S and F turned out mostly losing, so they say little about needless asks (7, 18 and 25 commands that lose nothing). The command, run from `prototype/`, where `EARLIER` is `pilot/corpus.jsonl` and `pilot/corpus2.jsonl` to `pilot/corpus7.jsonl`, comma-separated:
+
+```
+go run ./cmd/corpusgen -nl2bash pilot/nl2bash_all.cm -exclude "$EARLIER" -no-repeat "$EARLIER,pilot/corpus6m.jsonl" -seed 20261225 -n 450 -min-c 150 -tn 247 -ext 60 -new 100 -fresh -repeat 3 -j 3 -out pilot/corpus8.jsonl -report pilot/oracle_report8.txt
+```
+
+Some commands are excluded on time limits, so a second draw can differ slightly: the committed file and its hash are the record.
+
 ## Entry 2 — Resolving a spoken app name to one installed application
 
 **Status:** implemented as `internal/launch` (`desktop.go`, `match.go`) with tests against real Debian desktop entries; decision D54. Not a research contribution: it is the small piece that had to be written so the chat can open an app (issue #182). It is recorded here because it is built, not adopted.

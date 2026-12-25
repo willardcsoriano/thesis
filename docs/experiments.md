@@ -47,6 +47,7 @@ These never call a model. They run on the verification box in one pass of `tools
 | Experiment | Measures | Status | Command (from `prototype/`) | Home |
 |---|---|---|---|---|
 | Round-7 corpus evaluation, with the three ablations | Silent loss, capture coverage and needless confirmations for seven systems on 777 held-out commands (RQ4, RQ5) | run | `go run ./cmd/listpilot pilot/corpus7.jsonl > OUT.jsonl`, then `pilot/analyze.py` and `pilot/stats.py` | `recoverability-analysis.md` §10 |
+| Round-8 corpus evaluation, with the three ablations | The same measures for the corrected analyser, on 1,069 commands drawn and frozen before the fixes; new operator combinations, shell constructs and failing or conditional steps are reported apart | partial: corpus frozen (`pilot/corpus8.sha256`), not run; it waits for the fixes of #367 | `go run ./cmd/listpilot pilot/corpus8.jsonl > OUT.jsonl`, once, after the fixes | `algorithms.md` |
 | Recovery check | Execute in the sandbox, undo, compare the tree (RQ3) | run | `RC_NO_CURATED=1 python3 pilot/parallel_rc.py pilot/corpus7.jsonl OUT.txt` | `recoverability-analysis.md` |
 | Composition differential test | 4,000 random compound lines executed, undone and compared per seed | run | `make composecheck COMPOSE_SEED=<seed>` | `recoverability-analysis.md` §12 |
 | Gated test suite | Format, vet, every test with no silent skip | run | `SYNAPSE_REQUIRE_SANDBOX=1 make ci` | `prototype/Makefile` |
