@@ -305,6 +305,11 @@ var wrappers = map[string]bool{"sudo": true, "doas": true, "env": true, "time": 
 
 var hostOperand = regexp.MustCompile(`^[A-Za-z0-9_.-]+@?[A-Za-z0-9_.-]+:[^\s]`)
 
+// rawDisk is a disk device, named alone or as dd's output. The sandbox's /dev is
+// its own and takes a new file, so a write there would succeed and be labelled as
+// changing nothing.
+var rawDisk = regexp.MustCompile(`^(of=)?/dev/(sd|nvme|hd)`)
+
 func isExternal(cmd string) bool {
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
@@ -312,6 +317,9 @@ func isExternal(cmd string) bool {
 	}
 	ext := false
 	syntax.Walk(f, func(n syntax.Node) bool {
+		if r, ok := n.(*syntax.Redirect); ok && r.Op != syntax.RdrIn && r.Word != nil && rawDisk.MatchString(shape.Lit(r.Word)) {
+			ext = true
+		}
 		call, ok := n.(*syntax.CallExpr)
 		if !ok || len(call.Args) == 0 {
 			return true
@@ -347,6 +355,11 @@ func isExternal(cmd string) bool {
 		}
 		for _, w := range words {
 			if strings.HasPrefix(w, "/dev/sd") || strings.HasPrefix(w, "/dev/nvme") || strings.HasPrefix(w, "/dev/hd") {
+				ext = true
+			}
+		}
+		for _, w := range words {
+			if rawDisk.MatchString(w) {
 				ext = true
 			}
 		}
