@@ -104,10 +104,15 @@ type overlay struct {
 	// file (#257). The analysis asks about anything that reads or changes a path
 	// through one (see throughLink).
 	links map[string]bool
+	// madeEmpty holds the directories mkdir made and nothing since has replaced: empty
+	// when made, so all that is in one is what the overlay says the line put there.
+	// A directory made any other way (cp -r, mv, rsync, tar) has contents no listing
+	// shows beforehand, so rmdir cannot decide whether it is empty (#258).
+	madeEmpty map[string]bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -123,6 +128,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.links {
 		n.links[k] = v
+	}
+	for k, v := range o.madeEmpty {
+		n.madeEmpty[k] = v
 	}
 	for k, v := range o.movedFrom {
 		n.movedFrom[k] = v
@@ -141,6 +149,7 @@ func (o *overlay) doubt() {
 	}
 	for p := range o.recreated {
 		delete(o.created, p)
+		delete(o.madeEmpty, p)
 		delete(o.recreated, p)
 	}
 }
@@ -1189,6 +1198,7 @@ func (st *state) add(c *call, e Effect) {
 	}
 	switch e.Kind {
 	case Create:
+		delete(st.virt.madeEmpty, e.Path) // ruleMkdir marks its own after adding
 		if st.virt.wasRemoved(e.Path) {
 			st.virt.recreated[e.Path] = true
 		}
@@ -1460,11 +1470,54 @@ func (st *state) askLink() {
 
 func (st *state) unmake(p string) {
 	delete(st.virt.created, p)
+	delete(st.virt.madeEmpty, p)
 	for q := range st.virt.created {
 		if strings.HasPrefix(q, p+"/") {
 			delete(st.virt.created, q)
+			delete(st.virt.madeEmpty, q)
 		}
 	}
+}
+
+// emptyByNow reports whether dir will be an empty directory when the command at hand
+// runs, and whether that is certain. What is on disk is not enough: an earlier part
+// of the line may have emptied it (rm d/x && rmdir d), filled it (touch d/x && rmdir
+// d) or made it. So it is the disk listing minus what the line certainly removed,
+// plus what the line created in it. A removal that may not have happened (after ;
+// or ||), a directory made by anything but mkdir, and a listing that fails leave it
+// unsure, and the caller asks (#258).
+func (st *state) emptyByNow(dir string) (empty, sure bool) {
+	rd := resolvedPath(dir)
+	for k := range st.virt.created {
+		if filepath.Dir(resolvedPath(k)) == rd {
+			return false, true
+		}
+	}
+	for k, certain := range st.virt.removed {
+		if !certain && filepath.Dir(resolvedPath(k)) == rd {
+			return false, false
+		}
+	}
+	if _, made := st.virt.created[dir]; made {
+		return true, st.virt.madeEmpty[dir]
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return false, false
+	}
+	for _, e := range ents {
+		gone := false
+		for k, certain := range st.virt.removed {
+			if certain && resolvedPath(k) == filepath.Join(rd, e.Name()) {
+				gone = true
+				break
+			}
+		}
+		if !gone {
+			return false, true
+		}
+	}
+	return true, true
 }
 
 type fakeInfo struct {

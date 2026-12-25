@@ -518,10 +518,21 @@ func ruleRmdir(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	for _, op := range parseOpts(c.args, "").operands {
+	o := parseOpts(c.args, "")
+	if o.has("p", "parents") {
+		// It removes each parent that becomes empty too, which is never recorded.
+		st.unresolved(c, "removes the parents of each directory too, which is not followed")
+		return
+	}
+	for _, op := range o.operands {
 		p := c.abs(op)
 		if fi, ok := st.lstat(p); ok && fi.IsDir() {
-			if ents, err := os.ReadDir(p); err == nil && len(ents) == 0 {
+			empty, sure := st.emptyByNow(p)
+			switch {
+			case !sure:
+				st.unresolved(c, "removes a directory whose contents an earlier part of the line changes or the disk does not show, so whether it is empty is not known beforehand")
+				return
+			case empty:
 				st.add(c, Effect{Kind: Remove, Path: p})
 			}
 		}
@@ -838,6 +849,9 @@ func ruleMkdir(st *state, c *call) {
 		}
 		for i := len(missing) - 1; i >= 0; i-- {
 			st.add(c, Effect{Kind: Create, Path: missing[i], Dir: true})
+			if _, made := st.virt.created[missing[i]]; made {
+				st.virt.madeEmpty[missing[i]] = true
+			}
 		}
 	}
 }
