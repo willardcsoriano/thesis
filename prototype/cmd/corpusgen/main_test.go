@@ -105,6 +105,15 @@ func TestExternalClassification(t *testing.T) {
 			t.Errorf("not classed as external: %q", cmd)
 		}
 	}
+	for part, list := range allSets() {
+		for _, tm := range list {
+			for range 50 {
+				if cmd := freshWords.fill(rng, tm.text); isExternal(cmd) {
+					t.Fatalf("%s: classed as external: %q", part, cmd)
+				}
+			}
+		}
+	}
 }
 
 func TestWithFresh(t *testing.T) {
