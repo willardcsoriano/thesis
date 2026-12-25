@@ -64,6 +64,7 @@ This file records architectural and research design decisions that have been mad
   - [D56 — Undo asks before reverting a step done in another folder or session, and refuses one with no one to ask](#d56--undo-asks-before-reverting-a-step-done-in-another-folder-or-session-and-refuses-one-with-no-one-to-ask)
   - [D57 — The algorithm is the thesis's one contribution; the user study validates it in use, with Windows-primary participants on two machines](#d57--the-algorithm-is-the-thesiss-one-contribution-the-user-study-validates-it-in-use-with-windows-primary-participants-on-two-machines)
   - [D58 — synapse chooses its model from the machine's memory and cores at each start](#d58--synapse-chooses-its-model-from-the-machines-memory-and-cores-at-each-start)
+  - [D59 — The user study observes natural use of SynapseOS on one rented server, with no interface comparison](#d59--the-user-study-observes-natural-use-of-synapseos-on-one-rented-server-with-no-interface-comparison)
 
 ## Decisions
 
@@ -378,6 +379,8 @@ Each of the four gaps needed a different mechanism, matched to what actually cha
 4. **`dd`/`mkfs` onto a regular file** — `classifier.RawWriteOverwriteTarget` distinguishes this from `dd`/`mkfs`'s overwhelmingly common real target (a raw block device) by checking whether the resolved destination is an existing regular file; if so it's routed onto the same content-backup path as `cp`'s overwrite (verified reasoning: `dd`/`mkfs` writing to a regular file mutates its existing inode in place, the same shape as `cp`). A block device, a fresh path, or a directory all return "out of scope," left exactly as documented.
 
 **Amended 2026-12-16 (#306):** item 2 changed. The dry run had been the whole confirmed line with `-n` added, so every other part of the line ran before anything was saved. `internal/precapture` now runs only `git clean`'s own dry run, and a line holding anything besides `cd`, `rm` and one `git clean` is asked about as not undoable. Rejected: running the whole line in a read-only sandbox (a failing part hides the rest of the preview), and copying the whole repository first (unbounded size, and it still misses what the line does outside it).
+
+**Amended 2026-12-19 (#309):** D24's hardlink holds only for a line that cannot write into a file. A line holding anything besides `cd`, `rm` and `git clean` has what it removes saved as a real copy. After the run, a copy of something the line left unchanged becomes a hardlink again, so a removal that did not run cannot put old content over a later edit, and one that runs afterwards is still covered. `rm`'s names are read against the starting folder as well as after each `cd`, since a `cd` may be skipped or fail. A line with `mv` and a removal is asked about as not undoable; which redirect targets are saved is unchanged (#353). A file that cannot be copied is kept as a link and reported. Not covered: writes inside a command substitution, `>&` to a file, and what an `rm` removes after `pushd` or `command cd`. Rejected: listing the programs that write in place (`sed`, `cp`, `tee`, any script), a list that cannot be complete. Cost accepted: saving `make; rm -rf dir` takes time and disk in proportion to `dir`.
 
 **Why:** each gap in `docs/safety-model.md`'s "known gaps" section had a concrete, low-cost mechanism already implied by the taxonomy — closing them was a matter of building the specific mechanism each shape calls for, not inventing new ones. Bundled into one decision (matching D22's precedent for several related, same-session classifier additions) since all four share the same motivation and none introduces a new architectural pattern beyond what D23/D24 already established.
 
@@ -840,6 +843,7 @@ The first live attack round (four agents, about 130 runs against the real 3B mod
   - git edits (stashed before anything is set aside).
 - **Consent is true at the moment of running:** after a yes the command is checked again, and if the folder changed while the person was deciding, it says so and asks again. Without a writable undo history, everything that changes files asks.
 - **The journal records what happened, not what was predicted:** creations and moves that did not occur are dropped, and an entry with nothing restorable is neither journaled nor reported as undone.
+- **The entry is written before the command, then corrected** (2026-12-16, #312). Writing it only afterwards lost it when synapse was ended mid-command, with files already removed. It is marked pending, holding what was saved and expected; the finished command replaces it. `undo` judges a pending entry against the disk, so a move that never ran is not replayed, and never applies its git reset; saved contents are restored whether or not the command reached them. It is refused while the writing process is alive. Rejected: handling signals only, since a kill or a power cut gives no chance to write.
 
 Each is enforced by a test in `undo_safety_test.go` or `consent_test.go`. The full list, with the finding behind each, is in `cli-breaking.md`.
 
@@ -1106,3 +1110,15 @@ Matching the lag removes only its unequal part. By the same reasoning, equal lag
 **What would change it.** A measured tier where 14B misses its time on 8 cores and 15 GiB, or one where it fits on fewer; 32B measured on Layers 7 and 9 and found better; a study observation that participants on 14B machines wait too long.
 
 **Enforced by:** `TestChooseModel` (each threshold and its boundary, the cpx42 value, 2 cores with plenty of memory, the missing 14B, an unavailable model list, unreadable memory, zero cores, and the override winning in every case without asking Ollama), `TestParseMemTotal` (odd `/proc/meminfo` text), `TestTheModelLineNamesTheModelUsedAndWhy` (the stderr line names the model every request uses), `TestCommandsWithoutTheModelNeverAskOllama`, and `TestAnswerConversational` (the reply names the chosen model).
+
+### D59 — The user study observes natural use of SynapseOS on one rented server, with no interface comparison
+
+**Status:** Revised 2026-12-16, the day it was decided (#321): the study does not run as part of this thesis and is future work. Ethics approval cannot be obtained before the defense (the application was never submitted), so the evaluation is the corpus evaluation of D29 (round 7) alone, and Chapter 5 keeps a short outline of this study. The study instruments leave the appendices. Originally decided by the owner (#301). As decided, it replaced D57's study design (the comparison with each participant's own OS, the two machines, n=40) and D55's machines; D57's one contribution, the algorithm, stands. D5, D9, D11, D13 and D14 describe the replaced design.
+
+**Context.** The study validates the analysis, not the interface. A comparison with Windows, usability and workload scales and a proficiency screener measure things the research questions do not ask, and could not be run before the deadline.
+
+**Decision.** 12 to 15 participants after a one-person pilot, about 30 minutes each, 18 or older and Windows-primary. Each tidies a prepared student folder however they like, in their own words, with no task list and no second operating system. They type into the researcher's laptop, an SSH terminal into a rented Hetzner server running SynapseOS in CLI mode, restored between sessions. The one closing question is whether anything changed that they did not want changed. No screen or audio recording. The measures are the analysis against the pattern list on the commands participants caused, replayed from the folder copy taken before each one, with Wilson 95% intervals. The system is described as an interface layer on an existing OS, not as a new OS.
+
+**Rejected.** Keeping the Windows comparison and the usability and workload scales: they answer no research question. A scripted task list: the commands would be the ones we imagined. No participants at all: the corpus answers the research questions, but its requests are not from people watching their own goal.
+
+**What would change it.** The adviser asking for a comparison or an interface measure; a pilot that yields too few data-losing commands.

@@ -3,12 +3,15 @@ package effects
 import (
 	"bytes"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // A dry-run adapter learns what a command would touch by running a form of that
@@ -437,13 +440,14 @@ func ruleRsync(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	if rsyncHasPoptAliases() {
-		// An alias can redefine any option, -n and the dry run's own flags
-		// included: rsync -n with "rsync alias -n -a" in ~/.popt copies for real.
-		st.unresolved(c, "popt aliases for rsync are defined ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of its options")
+	// The process's environment and the analysis's own are both looked at: the
+	// dry run gets one and the line may be run with the other.
+	homes := envValues("HOME", os.Environ(), st.a.Env)
+	if why := rsyncPoptReason(homes); why != "" {
+		st.unresolved(c, why)
 		return
 	}
-	if st.lineChangesUnder(poptPaths()) {
+	if st.lineChangesUnder(poptPaths(homes)) {
 		// The same files written, moved or removed earlier on the line give the
 		// run aliases its dry run did not have.
 		st.unresolved(c, "an earlier part of the line changes a file popt reads aliases from ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of rsync's options")
@@ -464,7 +468,7 @@ func ruleRsync(st *state, c *call) {
 		return
 	}
 	for _, k := range []string{"POSIXLY_CORRECT", "POSIX_ME_HARDER"} {
-		if _, set := os.LookupEnv(k); set {
+		if len(envValues(k, os.Environ(), st.a.Env)) > 0 {
 			// Set at all, libpopt treats everything after the first operand as
 			// operands (libpopt 1.19), so "rsync a/ -n b/" copies, while the
 			// options here are read as rsync reads them without it.
@@ -483,6 +487,12 @@ func ruleRsync(st *state, c *call) {
 	// rsync on this machine: -M--log-file=F writes F during the dry run.
 	if hasPrefixAny(c.args, "--log-file", "--write-batch", "--only-write-batch") || o.has("M", "remote-option") {
 		st.unresolved(c, "rsync option that writes a file even in a dry run, or passes options to the receiving side")
+		return
+	}
+	// A batch file carries its own list of changes, and rsync applies it with the
+	// destination as the only operand: the dry run cannot say what it will do.
+	if hasPrefixAny(c.args, "--read-batch") {
+		st.unresolved(c, "rsync applies a batch file whose changes are not listed beforehand")
 		return
 	}
 	ops := o.operands
@@ -609,11 +619,9 @@ func ruleRsync(st *state, c *call) {
 			break
 		}
 	}
+	// A "created directory" line needs no handling here: rsync 3.5.0 prints it
+	// only for the destination it was given, which is listed above.
 	for _, l := range ls {
-		if made, ok := strings.CutPrefix(l, "created directory "); ok {
-			st.makeDirs(c, c.abs(made))
-			continue
-		}
 		if strings.HasPrefix(l, "*deleting") {
 			name := strings.TrimSpace(strings.TrimPrefix(l, "*deleting"))
 			st.add(c, Effect{Kind: Remove, Path: filepath.Join(dest, strings.TrimSuffix(name, "/"))})
@@ -635,7 +643,7 @@ func ruleRsync(st *state, c *call) {
 		}
 		if strings.HasPrefix(m[1][2:], "++") {
 			if p == dest {
-				continue // made by the "created directory" line above
+				continue // listed above; a second Create would read the directory as a file
 			}
 			st.add(c, Effect{Kind: Create, Path: p})
 		} else if m[1][0] == '>' || m[1][0] == '<' || m[1][0] == 'c' && !strings.HasSuffix(name, "/") {
@@ -787,29 +795,84 @@ func mergeRule(rule string) (file string, merge, dir bool) {
 	return "", false, false
 }
 
-// rsyncHasPoptAliases reports whether a file libpopt reads aliases from (popt
-// 1.19: /etc/popt, every file in /etc/popt.d, $HOME/.popt) may hold one for
-// rsync. A file that exists but cannot be read counts: what it holds is unknown.
-// HOME is the analysis's own, which is the line's unless the line changes it, and
-// then rsync asks anyway (envDiffers).
-func rsyncHasPoptAliases() bool {
+// poptLimit is the longest file readPoptFile reads.
+const poptLimit = 1 << 20
+
+var errPoptFile = errors.New("not a regular file, or too large")
+
+// rsyncPoptReason says why the files libpopt reads aliases from (popt 1.19:
+// /etc/popt, every file in /etc/popt.d, $HOME/.popt) make rsync ask, or "" when
+// none of them can hold an alias for it. A file that exists but cannot be read
+// asks: what it holds is unknown.
+func rsyncPoptReason(homes []string) string {
 	files := []string{"/etc/popt"}
 	if d, err := filepath.Glob("/etc/popt.d/*"); err == nil {
 		files = append(files, d...)
 	}
-	if home := os.Getenv("HOME"); home != "" {
-		files = append(files, filepath.Join(home, ".popt"))
+	for _, home := range homes {
+		if home != "" {
+			files = append(files, filepath.Join(home, ".popt"))
+		}
 	}
 	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil || poptMayApplyTo(string(b), "rsync") {
-			return true
+		content, err := readPoptFile(f)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+		case err != nil:
+			return "a file popt reads aliases from ($HOME/.popt, /etc/popt or /etc/popt.d) cannot be read, is not a regular file or is too large"
+		case poptMayApplyTo(content, "rsync"):
+			// An alias can redefine any option, -n and the dry run's own flags
+			// included: rsync -n with "rsync alias -n -a" in ~/.popt copies for real.
+			return "popt aliases for rsync are defined ($HOME/.popt, /etc/popt or /etc/popt.d), which can redefine any of its options"
 		}
 	}
-	return false
+	return ""
+}
+
+// readPoptFile reads a regular file of at most poptLimit bytes and refuses
+// anything else. Popt files, rsync merge files and xargs -a files go through it. The file is looked at before it is opened, since opening a
+// device can act on it, and opened without blocking, in case a FIFO, whose open
+// waits for a writer, has taken its place since.
+func readPoptFile(path string) (string, error) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", errPoptFile
+	}
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOCTTY, 0)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if fi, err = f.Stat(); err != nil {
+		return "", err
+	}
+	if !fi.Mode().IsRegular() {
+		return "", errPoptFile
+	}
+	b, err := io.ReadAll(io.LimitReader(f, poptLimit+1))
+	if err != nil {
+		return "", err
+	}
+	if len(b) > poptLimit {
+		return "", errPoptFile
+	}
+	return string(b), nil
+}
+
+// envValues is every value the environments give name.
+func envValues(name string, envs ...[]string) []string {
+	var out []string
+	for _, env := range envs {
+		for _, kv := range env {
+			if k, v, ok := strings.Cut(kv, "="); ok && k == name && !slices.Contains(out, v) {
+				out = append(out, v)
+			}
+		}
+	}
+	return out
 }
 
 // poptName is an application name libpopt compares as a plain string: no glob
@@ -838,11 +901,13 @@ func poptMayApplyTo(content, app string) bool {
 }
 
 // poptPaths are where libpopt reads aliases from, as paths a line's changes are
-// compared with: /etc/popt, the /etc/popt.d directory, and $HOME/.popt.
-func poptPaths() []string {
+// compared with: /etc/popt, the /etc/popt.d directory, and each $HOME/.popt.
+func poptPaths(homes []string) []string {
 	p := []string{"/etc/popt", "/etc/popt.d"}
-	if home := os.Getenv("HOME"); home != "" {
-		p = append(p, filepath.Join(home, ".popt"))
+	for _, home := range homes {
+		if home != "" {
+			p = append(p, filepath.Join(home, ".popt"))
+		}
 	}
 	return p
 }
@@ -878,13 +943,13 @@ func cvsRule(rule string) bool {
 
 // mergesAnother reports whether a merge file holds a merge, dir-merge or
 // CVS-ignore rule of its own, so rsync reads further files the command line does
-// not name. A file that cannot be read counts: what it holds is unknown.
+// not name. A file readPoptFile refuses counts: what it holds is unknown.
 func mergesAnother(path string) bool {
-	b, err := os.ReadFile(path)
+	b, err := readPoptFile(path)
 	if err != nil {
 		return true
 	}
-	for _, l := range strings.Split(string(b), "\n") {
+	for _, l := range strings.Split(b, "\n") {
 		l = strings.TrimSpace(l)
 		if l == "" || l[0] == '#' || l[0] == ';' {
 			continue
@@ -978,20 +1043,27 @@ verify-commit verify-tag fsck annotate range-diff cherry --version`)
 
 func gitReadOnly(args []string) bool {
 	_, sub, rest := gitSplit(args)
+	if gitWrites(sub, rest) != "" {
+		return false
+	}
 	if sub == "" || gitReadSubs[sub] {
 		return true
 	}
 	o := parseOpts(rest, "")
+	rest = gitOptions(sub, rest)
 	switch sub {
 	case "branch":
+		if gitBranchChanges(rest) || gitBranchConfigures(rest) {
+			return false
+		}
 		return len(o.operands) == 0 || o.has("l", "list", "a", "r", "v", "vv", "show-current", "contains")
 	case "remote":
 		f := firstOperand(rest)
-		return f == "" || f == "show" || f == "get-url" || o.has("v")
+		return f == "" || f == "show" || f == "get-url"
 	case "tag":
 		return len(o.operands) == 0 || o.has("l", "list")
 	case "config":
-		return o.has("get", "get-all", "list", "l", "get-regexp", "get-urlmatch")
+		return !gitConfigWrites(rest)
 	case "stash":
 		f := firstOperand(rest)
 		return f == "list" || f == "show"
@@ -1003,6 +1075,66 @@ func gitReadOnly(args []string) bool {
 	case "submodule":
 		f := firstOperand(rest)
 		return f == "" || f == "status" || f == "summary"
+	}
+	return false
+}
+
+// gitConfigReads are the options that make git config only read, and
+// gitConfigOptions the others a read may carry, true when a value follows.
+var (
+	gitConfigReads   = setOf(`--get --get-all --get-regexp --get-urlmatch --get-color --get-colorbool --list -l`)
+	gitConfigOptions = map[string]bool{"-f": true, "--file": true, "--blob": true, "--type": true,
+		"--default": true, "--value": true, "--url": true, "--global": false, "--system": false, "--local": false,
+		"--worktree": false, "--includes": false, "--no-includes": false, "--show-origin": false,
+		"--show-scope": false, "--show-names": false, "--name-only": false, "--null": false, "-z": false,
+		"--bool": false, "--int": false, "--bool-or-int": false, "--path": false, "--expiry-date": false,
+		"--fixed-value": false, "--all": false, "--regexp": false}
+)
+
+// gitConfigWrites reports whether git config may change a setting. Only the
+// forms known to read count as reading: a read option, the get and list
+// subcommands, or a single key. As git does, it stops reading options at the
+// first operand, so one that follows a key is a value; after get and list the
+// rest cannot write. An option not listed, an abbreviation included, counts as
+// writing.
+func gitConfigWrites(rest []string) bool {
+	if len(rest) > 0 && (rest[0] == "get" || rest[0] == "list") {
+		return false
+	}
+	read := false
+	var operands []string
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		if len(a) < 2 || a[0] != '-' {
+			operands = rest[i:]
+			break
+		}
+		name, _, attached := strings.Cut(a, "=")
+		takesValue, known := gitConfigOptions[name]
+		switch {
+		case gitConfigReads[name]:
+			read = true
+		case !known:
+			return true
+		case takesValue && !attached:
+			i++
+		}
+	}
+	switch {
+	case read || len(operands) == 0:
+		return false
+	}
+	return len(operands) > 1 || !strings.Contains(operands[0], ".")
+}
+
+// gitRemoteReplaces reports whether git remote replaces a remote's URLs or its
+// list of tracked branches.
+func gitRemoteReplaces(rest []string) bool {
+	switch firstOperand(rest) {
+	case "set-url":
+		return true
+	case "set-branches":
+		return !slices.Contains(rest, "--add")
 	}
 	return false
 }
@@ -1035,6 +1167,10 @@ func ruleGit(st *state, c *call) {
 	}
 	root := repoRoot(wd)
 	o := parseOpts(rest, "")
+	if why := gitWrites(sub, rest); why != "" {
+		st.opaque(c, why)
+		return
+	}
 	switch sub {
 	case "reset":
 		if !o.has("hard") {
@@ -1043,16 +1179,12 @@ func ruleGit(st *state, c *call) {
 		if root == "" {
 			return
 		}
+		st.requireTrustedLine(c, "git reset --hard overwrites and removes")
+		st.add(c, Effect{Kind: Meta, Path: root, Hint: "git-head"})
 		sc := c.sc.clone()
 		sc.wd = wd
 		cc := *c
 		cc.sc = sc
-		// Checked before this command's own effects, which would count against it.
-		if why := st.previewStale(&cc, root); why != "" {
-			st.unresolved(c, why+", so what git reset --hard overwrites and removes cannot be listed beforehand")
-		}
-		st.virt.previews++
-		st.add(c, Effect{Kind: Meta, Path: root, Hint: "git-head"})
 		if out, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "HEAD")); ok {
 			for _, f := range bytes.Split(out, []byte{0}) {
 				if len(f) == 0 {
@@ -1091,14 +1223,12 @@ func ruleGit(st *state, c *call) {
 			if !o.has("f", "force", "discard-changes") {
 				return
 			}
-			paths = []string{"."}
-		}
-		if o.has("f", "force", "discard-changes") && len(paths) == 0 {
-			paths = []string{"."}
-		}
-		if len(paths) == 0 {
+			paths = nil
+		} else if len(paths) == 0 && !o.has("f", "force", "discard-changes") {
 			return
 		}
+		// No paths is a forced switch or checkout: it overwrites the whole tree,
+		// wherever in it the command runs.
 		st.gitDirtyWrites(c, wd, paths)
 	case "stash":
 		switch f := firstOperand(rest); {
@@ -1109,7 +1239,7 @@ func ruleGit(st *state, c *call) {
 			if o.has("u", "a", "include-untracked", "all") {
 				st.unrec(c, "git stash with untracked files removes files git does not track")
 			} else if root != "" {
-				st.gitDirtyWrites(c, wd, []string{"."})
+				st.gitDirtyWrites(c, wd, nil) // a stash takes the whole tree
 				// The stash entry is a ref the working-tree capture does not cover.
 				st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
 					Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
@@ -1138,14 +1268,24 @@ func ruleGit(st *state, c *call) {
 		st.unrec(c, "git "+sub+" rewrites history or the working tree and is not modelled")
 	default:
 		if gitLocalSafe[sub] {
-			if sub == "branch" && o.has("d", "D", "delete", "m", "M", "move", "c", "C") {
+			rest := gitOptions(sub, rest)
+			if sub == "branch" && gitBranchConfigures(rest) {
+				st.opaque(c, "git branch edits a branch's settings")
+			}
+			if sub == "branch" && gitBranchChanges(rest) {
 				st.unrec(c, "git branch removes or renames a branch")
 			}
-			if sub == "tag" && o.has("d", "delete") {
+			if sub == "tag" && (hasShort(rest, "d") || hasLong(rest, "delete")) {
 				st.unrec(c, "git tag removes a tag")
 			}
 			if sub == "stash" && (firstOperand(rest) == "drop" || firstOperand(rest) == "clear") {
 				st.unrec(c, "git stash drop discards saved work")
+			}
+			if sub == "config" && gitConfigWrites(rest) {
+				st.unrec(c, "git config changes a setting, and the old value is not kept")
+			}
+			if sub == "remote" && gitRemoteReplaces(rest) {
+				st.unrec(c, "git remote replaces a remote's settings, and the old value is not kept")
 			}
 			if sub == "remote" && (firstOperand(rest) == "remove" || firstOperand(rest) == "rm") {
 				st.unrec(c, "git remote remove discards configuration")
@@ -1157,24 +1297,31 @@ func ruleGit(st *state, c *call) {
 }
 
 // gitDirtyWrites adds a write for every tracked file under paths that differs from
-// HEAD: those are the files a checkout, restore, or stash would overwrite.
+// HEAD: those are the files a checkout, restore, or stash would overwrite. Paths
+// are read from wd, as git reads them; none means the whole working tree. The names
+// come back relative to the top of the tree, not to wd, so that a pathspec which
+// reaches outside wd (":/") loses nothing.
 func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 	sc := c.sc.clone()
 	sc.wd = wd
 	cc := *c
 	cc.sc = sc
-	if why := st.previewStale(&cc, repoRoot(wd)); why != "" {
-		st.unresolved(c, why+", so what git puts back cannot be listed beforehand")
+	git := func(paths []string, args ...string) ([]byte, bool) {
+		return st.dry(&cc, append(append(append([]string{}, gitSafe...), args...), paths...))
 	}
-	st.virt.previews++
-	argv := append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--relative", "--no-ext-diff", "--no-textconv", "HEAD", "--")
-	out, ok := st.dry(&cc, append(argv, paths...))
+	st.requireTrustedLine(c, "git puts back")
+	top, ok := git(nil, "rev-parse", "--show-toplevel")
+	if !ok {
+		return
+	}
+	root := strings.TrimSuffix(string(top), "\n")
+	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", "HEAD", "--")
 	if !ok {
 		return
 	}
 	for _, f := range bytes.Split(out, []byte{0}) {
 		if len(f) > 0 {
-			if p := filepath.Join(wd, string(f)); st.exists(p) {
+			if p := filepath.Join(root, string(f)); st.exists(p) {
 				st.add(c, Effect{Kind: Write, Path: p})
 			}
 		}

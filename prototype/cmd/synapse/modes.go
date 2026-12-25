@@ -57,8 +57,18 @@ func runTUI(ctx context.Context, client *ollama.Client, model string, stateless 
 	if stateless {
 		newModel = tui.NewScratchModel
 	}
-	if err := tui.RunModelWithWarmup(newModel(runner), warm); err != nil {
+	// Every stop signal ends the TUI, as it does a run. (Ctrl+C typed at the
+	// terminal is a keypress here, not a signal.)
+	ctx, stoppedBy, release := cancelOnSignals(ctx, stopSignals...)
+	defer release()
+	err = tui.RunModelWithWarmup(ctx, newModel(runner), warm)
+	if code := stoppedBy(); code != 0 {
+		closeTel()
+		os.Exit(code)
+	}
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		closeTel()
 		os.Exit(1)
 	}
 }
@@ -82,34 +92,21 @@ func runAdHoc(ctx context.Context, client *ollama.Client, model, task string, as
 	// SIGHUP killed synapse outright and the step that ran went unjournaled
 	// (finding atk4-03). Handling then stands down, so a second signal ends
 	// the process at once, including while a confirmation prompt waits.
-	ctx, cancelOnSignal := context.WithCancel(ctx)
-	defer cancelOnSignal()
-	sigs := make(chan os.Signal, 1)
-	signal.Notify(sigs, stopSignals...)
-	var caught atomic.Int32
-	go func() {
-		select {
-		case sig := <-sigs:
-			caught.Store(int32(sig.(syscall.Signal)))
-			signal.Stop(sigs)
-			cancelOnSignal()
-		case <-ctx.Done():
-			signal.Stop(sigs)
-		}
-	}()
+	ctx, stoppedBy, release := cancelOnSignals(ctx, stopSignals...)
+	defer release()
 
 	// Losing stdout cancels the task the same way (outputGuard).
-	ctx, stdoutGone := context.WithCancel(ctx)
+	runCtx, stdoutGone := context.WithCancel(ctx)
 	defer stdoutGone()
 	stdout := &outputGuard{w: os.Stdout, broken: stdoutGone}
 
 	// Prompts go to stderr with the other diagnostics: stdout carries only
 	// the task's results, so it can be piped or parsed.
 	// A Ctrl+C at a confirmation prompt ends the wait at once: confirmLine
-	// returns as soon as ctx is cancelled, declining, and the loop records
+	// returns as soon as runCtx is cancelled, declining, and the loop records
 	// the task as interrupted.
 	src := newLineSource(os.Stdin)
-	confirmFn := func(prompt string) bool { return confirmLine(ctx, src, os.Stderr, prompt) }
+	confirmFn := func(prompt string) bool { return confirmLine(runCtx, src, os.Stderr, prompt) }
 	fmt.Fprintf(os.Stderr, "Each step may run for up to %s before it's automatically stopped.\n\n", stepExecutionTimeout)
 
 	var emitter *jsonEmitter
@@ -117,8 +114,8 @@ func runAdHoc(ctx context.Context, client *ollama.Client, model, task string, as
 		emitter = newJSONEmitter(stdout)
 	}
 	finish := func(outcome string, code int) {
-		if sig := caught.Load(); sig != 0 && outcome == outcomeInterrupted {
-			code = 128 + int(sig) // 130 Ctrl+C, 143 SIGTERM, 129 SIGHUP
+		if sig := stoppedBy(); sig != 0 && outcome == outcomeInterrupted {
+			code = sig
 		}
 		if err := stdout.failure(); err != nil {
 			fmt.Fprintf(os.Stderr, "error: could not write the results to standard output: %v\n", err)
@@ -158,7 +155,7 @@ func runAdHoc(ctx context.Context, client *ollama.Client, model, task string, as
 	if emitter != nil {
 		opts = append(opts, withEvents(emitter.Emit))
 	}
-	code := runLoop(ctx, client, model, task, confirmFn, stdout, os.Stderr, journalPath, opts...)
+	code := runLoop(runCtx, client, model, task, confirmFn, stdout, os.Stderr, journalPath, opts...)
 	closeTel()
 	finish(outcome, code)
 }
@@ -266,11 +263,22 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 	tel, closeTel := studyLogger(errOut)
 	defer closeTel()
 
+	// SIGTERM or SIGHUP ends the session: the running command is stopped and
+	// journaled as in run, and synapse exits 128 plus the signal's number.
+	ctx, stoppedBy, release := cancelOnSignals(ctx, endSignals...)
+	defer release()
+
 	for {
+		if code := stoppedBy(); code != 0 {
+			return code
+		}
 		fmt.Fprint(errOut, "> ")
 		// Idle at the prompt no interrupt handler is installed, so Ctrl+C
-		// here ends the process as a user expects; nothing cancels this read.
-		line, readErr := src.next(context.Background())
+		// here ends the process as a user expects.
+		line, readErr := src.next(ctx)
+		if code := stoppedBy(); code != 0 {
+			return code
+		}
 		if errors.Is(readErr, errLineTooLong) {
 			fmt.Fprintf(errOut, "That line was longer than %d KiB, so it was ignored. Please type a shorter request.\n", maxLine>>10)
 			continue
@@ -348,6 +356,32 @@ func tuiRunner(client *ollama.Client, model, journalPath string, sc *session.Con
 		return runLoop(taskCtx, client, model, task, confirmFn, out, errOut, journalPath, opts...)
 	}
 }
+
+// cancelOnSignals returns a context that ends at the first of sigs, a function
+// giving 128 plus that signal's number (130 Ctrl+C, 143 SIGTERM, 129 SIGHUP;
+// 0 while none has arrived), and a release for the handler. Handling stands
+// down after the first, so a second signal ends the process at once.
+func cancelOnSignals(parent context.Context, sigs ...os.Signal) (context.Context, func() int, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(parent)
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, sigs...)
+	var code atomic.Int32
+	go func() {
+		defer signal.Stop(ch)
+		select {
+		case sig := <-ch:
+			code.Store(128 + int32(sig.(syscall.Signal)))
+			signal.Stop(ch)
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, func() int { return int(code.Load()) }, cancel
+}
+
+// endSignals end a whole session, at its prompt or in the middle of a task.
+// Ctrl+C is not one: in a session it cancels only the task.
+var endSignals = []os.Signal{syscall.SIGTERM, syscall.SIGHUP}
 
 // stopSignals are the signals that stop a task: the step running is ended and
 // recorded, and synapse exits 128 plus the signal's number. The help lists
@@ -576,7 +610,7 @@ func handleMemoryCommand(task string, sc *session.Context, out io.Writer) bool {
 			fmt.Fprintln(out, "no memory is kept in this mode — every task starts fresh.")
 			return true
 		}
-		fmt.Fprintln(out, sc.Summary())
+		fmt.Fprintln(out, displaySafe(sc.Summary()))
 		return true
 	case "clear":
 		if sc == nil {

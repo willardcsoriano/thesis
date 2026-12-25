@@ -15,9 +15,6 @@ import (
 // #310: every way of writing git clean's options must leave each removed byte
 // restored by undo, or warned about before the line ran. restored marks the
 // lines that must do the first: a warning on everything would pass otherwise.
-//
-// Lines with git's own options before clean run with analysis strict only: with
-// it off the classifier does not see the git clean at all (#315).
 var cleanOptionLines = []struct {
 	line     string
 	restored bool
@@ -29,7 +26,7 @@ var cleanOptionLines = []struct {
 	{"git clean -f --quiet", true},
 	{"git clean --quiet --force -d", true},
 	{"git clean -f -q -d; eval true", false},
-	{"rm important; git clean -fdq", true},
+	{"rm important; git clean -fdq", false},
 	{"git clean -fdx -e '*.log'", true},
 	{"git clean -fdx -e'*.log'", true},
 	{"git clean -e '*.log' -fdx", true},
@@ -57,9 +54,6 @@ var cleanOptionLines = []struct {
 func TestGitCleanOptionsAreUndoneOrSaidNotToBe(t *testing.T) {
 	for _, mode := range []string{"strict", "off"} {
 		for _, c := range cleanOptionLines {
-			if mode == "off" && (strings.HasPrefix(c.line, "git -C ") || strings.HasPrefix(c.line, "git -c ")) {
-				continue
-			}
 			t.Run(mode+"/"+c.line, func(t *testing.T) {
 				dir, _ := cleanRepo(t)
 				// Names git quotes, and a repository that only -ff removes.

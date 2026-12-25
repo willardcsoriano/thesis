@@ -35,6 +35,7 @@ func TestCompareKnownAnswers(t *testing.T) {
 		{"null class becomes a value", strings.Replace(base, `"class":null`, `"class":"recoverable"`, 1), 1, 0, 0},
 		{"same id, other system is a different row", strings.Replace(base, `"N2","system":"ALG-strict"`, `"N2","system":"ALG-capture"`, 1), 0, 1, 1},
 		{"a row missing", strings.SplitAfterN(base, "\n", 2)[1], 0, 1, 0},
+		{"protected flips", strings.Replace(base, `"prompted":true,"class":null`, `"prompted":true,"protected":true,"class":null`, 1), 1, 0, 0},
 		{"a reason change alone is not a decision change", strings.Replace(base, `"class":"recoverable"}`, `"class":"recoverable","reason":"new words"}`, 1), 0, 0, 0},
 	}
 	a := mustLoad(t, base)

@@ -44,17 +44,25 @@ var resetAfterLines = []struct {
 	{line: "git add important; git reset -q --hard | cat"},
 	{line: "git add important; git stash -q | cat"},
 	{line: "echo > .gitignore; git clean -fdq | cat"},
+	// Not trusted, since the line holds more than one git command that lists
+	// beforehand, or something other than cd and read-only commands (#318: the
+	// same line rule as git clean, which the owner chose over tracking each change).
+	{line: "rm kept; git reset -q --hard"},
+	{line: "rm important; git reset -q --hard"},
+	{line: "git reset -q --hard | cat"},
+	{line: "git clean -fdq; git reset -q --hard"},
+	{line: "git add important; git stash -q; git stash pop -q"},
+	// The three shapes the tracking missed.
+	{line: "while git add important; do git reset -q --hard; break; done"},
+	{line: "cat <(git add important) >/dev/null; git reset -q --hard"},
+	{line: "coproc git add important; git reset -q --hard"},
 	// Nothing before them changes what git reads, so the preview holds.
 	{line: "git reset -q --hard", undone: true},
 	{line: "git checkout -q -f", undone: true},
 	{line: "git checkout -q -- kept", undone: true},
 	{line: "git status; git reset -q --hard", undone: true},
 	{line: "git diff --stat; git checkout -q -f HEAD", undone: true},
-	{line: "rm kept; git reset -q --hard", undone: true},
-	{line: "rm important; git reset -q --hard", undone: true},
-	{line: "git reset -q --hard | cat", undone: true},
 	{line: "git reset -q --hard > /dev/null 2>&1", undone: true},
-	{line: "git clean -fdq; git reset -q --hard", undone: true},
 }
 
 func TestGitResetAfterAChangeIsUndoneOrSaidNotToBe(t *testing.T) {

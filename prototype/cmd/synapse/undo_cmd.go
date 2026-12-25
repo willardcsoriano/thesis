@@ -37,7 +37,7 @@ import (
 func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Writer, journalPath string, tel *telemetry.Logger, taskID string) int {
 	entry, ok, err := undo.PeekLastJournal(journalPath)
 	if err != nil {
-		fmt.Fprintf(errOut, "error: %v\n", err)
+		fmt.Fprintf(errOut, "error: %s\n", displaySafe(err.Error()))
 		return 1
 	}
 	if n, _ := undo.UnreadableJournalLines(journalPath); n > 0 {
@@ -53,18 +53,42 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		return 0
 	}
 
+	// A step cut off in the middle only says what was expected of it; what is
+	// shown and applied is what the disk says happened. The journal is matched
+	// on the entry as recorded.
+	recorded := entry
+	if recorded.Running() {
+		fmt.Fprintf(errOut, "error: the last step (%s) is still running, so nothing was undone. Run synapse undo again when it has finished.\n", displaySafe(recorded.Command))
+		return 1
+	}
+	entry = entry.Settled()
+
 	d := displaySafe
+	// The reset a cut-off step was going to make is not undone (Settled).
+	if recorded.Pending && recorded.GitReset != "" {
+		fmt.Fprintf(out, "Git history is left as it is: the last step did not finish, so its git command may never have run. Before it, HEAD was %s.\n", d(recorded.GitReset))
+	}
 	// A step that only recorded changes it could not save has nothing to put
 	// back; "Undo complete" for it was false (finding r2-atk5-08). It is
 	// dropped from the history so the step before it can be undone.
 	if !entry.Restorable() {
-		fmt.Fprintf(out, "Nothing from the last step (%s) can be put back: the changes it made could not be saved before it ran.\n", d(entry.Command))
-		if err := undo.PopLastJournalIf(journalPath, entry); err == nil {
+		why := "the changes it made could not be saved before it ran"
+		if recorded.Pending {
+			why = "it was stopped before it changed anything"
+			if recorded.GitReset != "" {
+				why = "it was stopped, and nothing else it saved needs putting back"
+			}
+		}
+		fmt.Fprintf(out, "Nothing from the last step (%s) can be put back: %s.\n", d(entry.Command), why)
+		if err := undo.PopLastJournalIf(journalPath, recorded); err == nil {
 			fmt.Fprintln(out, "I've removed it from the undo history. Run synapse undo again to undo the step before it.")
 		}
 		return 1
 	}
 	fmt.Fprintf(out, "Undoing: %s\n  (ran in %s, %s)\n", d(entry.Command), d(entry.Dir), ago(entry.Timestamp))
+	if entry.Pending {
+		fmt.Fprintln(out, "  This step did not finish: synapse was stopped while it ran, or it is still running. It may have done only part of this.")
+	}
 	for _, m := range entry.Moves {
 		fmt.Fprintf(out, "  move back: %s -> %s\n", d(m.NewPath), d(m.OldPath))
 	}
@@ -75,7 +99,14 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		fmt.Fprintf(out, "  restore content: %s\n", d(cb.Path))
 	}
 	for _, item := range entry.Trashed {
-		fmt.Fprintf(out, "  restore from trash: %s\n", d(item.OriginalPath))
+		switch {
+		case item.TrashPath == "":
+			fmt.Fprintf(out, "  cannot restore, it was not saved: %s\n", d(item.OriginalPath))
+		case item.Partial:
+			fmt.Fprintf(out, "  restore from trash, only in part: %s\n", d(item.OriginalPath))
+		default:
+			fmt.Fprintf(out, "  restore from trash: %s\n", d(item.OriginalPath))
+		}
 	}
 	for _, mb := range entry.MetadataBackups {
 		fmt.Fprintf(out, "  restore permissions: %s\n", d(mb.Path))
@@ -84,7 +115,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		fmt.Fprintf(out, "  reset git HEAD back to: %s\n", entry.GitReset)
 	}
 	if len(entry.Unhandled) > 0 {
-		fmt.Fprintf(out, "  note: %d change(s) from this command could not be safely reconstructed and are not part of this undo: %v\n", len(entry.Unhandled), entry.Unhandled)
+		fmt.Fprintf(out, "  note: %d change(s) from this command could not be safely reconstructed and are not part of this undo: %s\n", len(entry.Unhandled), d(fmt.Sprint(entry.Unhandled)))
 	}
 	// Said before asking, in plain words: what is there now is never thrown
 	// away by an undo, so a person who changed a file since can still say yes.
@@ -125,11 +156,11 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	// Removed only if it is still the entry shown: another synapse may have
 	// added or undone something while the person was deciding, and applying
 	// the shown entry after a different one was removed would lose that one.
-	if err := undo.PopLastJournalIf(journalPath, entry); err != nil {
+	if err := undo.PopLastJournalIf(journalPath, recorded); err != nil {
 		if errors.Is(err, undo.ErrJournalChanged) {
 			fmt.Fprintln(errOut, "error: the undo history changed while you were deciding (another synapse was running), so nothing was undone. Run synapse undo again to see the newest entry.")
 		} else {
-			fmt.Fprintf(errOut, "error: %v\n", err)
+			fmt.Fprintf(errOut, "error: %s\n", d(err.Error()))
 		}
 		tel.UndoInvoked(taskID, entry.Command, telemetry.UndoFailed, err.Error())
 		return 1
@@ -137,8 +168,8 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	res := undo.ApplySafely(entry)
 	if res.Aborted {
 		// Nothing changed, so the entry goes back: it can still be undone.
-		if err := undo.AppendJournal(journalPath, entry); err != nil {
-			fmt.Fprintf(errOut, "error: could not put the entry back in the undo journal: %v\n", err)
+		if err := undo.AppendJournal(journalPath, recorded); err != nil {
+			fmt.Fprintf(errOut, "error: could not put the entry back in the undo journal: %s\n", d(err.Error()))
 		}
 	}
 	for _, k := range res.Kept {
@@ -153,7 +184,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	}
 	if errs := res.Errs; len(errs) > 0 {
 		for _, e := range errs {
-			fmt.Fprintf(errOut, "error: %v\n", e)
+			fmt.Fprintf(errOut, "error: %s\n", d(e.Error()))
 		}
 		// "The participant tried to recover and could not" is precisely the
 		// observation the study needs; logging only successes would bias the
