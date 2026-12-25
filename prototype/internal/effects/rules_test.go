@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -384,6 +385,8 @@ func TestRmdirByTheOverlay(t *testing.T) {
 		{"rm logs/x.log logs/y.log ; rmdir logs", false, Unrecoverable, nil, nil},
 		{"cp -r logs lg && rm lg/x.log lg/y.log && rmdir lg", false, Unrecoverable, nil, nil},
 		{"rmdir -p tmp", false, Unrecoverable, nil, nil},
+		{"rmdir --parent tmp", false, Unrecoverable, nil, nil},
+		{"false && touch tmp/x ; rmdir tmp", false, Unrecoverable, nil, nil},
 	})
 }
 
@@ -404,5 +407,27 @@ func TestRmdirOfAnUnreadableDirectoryAsks(t *testing.T) {
 	t.Cleanup(func() { os.Chmod(d, 0o755) })
 	if got := analyze(t, wd, "rmdir unr", false).Verdict().Class; got != Unrecoverable {
 		t.Errorf("rmdir of an unreadable directory: class %v, want %v", got, Unrecoverable)
+	}
+}
+
+// A directory whose only entry is a link: removing the link empties it, and the link
+// is the entry that goes, not what it points at (#258).
+func TestRmdirAfterRemovingALink(t *testing.T) {
+	wd := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(wd, "symd"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wd, "f.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../f.txt", filepath.Join(wd, "symd", "s")); err != nil {
+		t.Fatal(err)
+	}
+	a := analyze(t, wd, "rm symd/s && rmdir symd", false)
+	if !slices.Contains(rel(wd, a), "remove symd") {
+		t.Errorf("effects %v: want remove symd", rel(wd, a))
+	}
+	if got := analyze(t, wd, "rm symd/s ; rmdir symd", false).Verdict().Class; got != Unrecoverable {
+		t.Errorf("after ;: class %v, want %v", got, Unrecoverable)
 	}
 }

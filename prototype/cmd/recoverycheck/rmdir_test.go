@@ -6,8 +6,8 @@ import (
 )
 
 // rmdirSetup adds an empty directory, and one holding an empty directory,
-// beside plain dir_a with its single file.
-const rmdirSetup = nestingSetup + " && mkdir -p emptyd dir_x/sub"
+// and symd, which holds only a link, beside plain dir_a with its single file.
+const rmdirSetup = nestingSetup + " && mkdir -p emptyd dir_x/sub symd && ln -s ../dir_a/item.txt symd/s"
 
 // rmdir decides whether a directory is empty by what is on disk, which a line that
 // changed the directory earlier has made untrue (#258). A line that empties, fills
@@ -28,6 +28,8 @@ func TestRmdirOfADirectoryTheLineChangedRestoresExactly(t *testing.T) {
 		"mkdir z && touch z/x && rmdir z",
 		// Neighbours that never change what rmdir sees.
 		"rmdir emptyd",
+		"rm symd/s && rmdir symd",
+		"mv symd/s . && rmdir symd",
 		"rmdir dir_a",
 		"mkdir z && rmdir z",
 	} {
@@ -54,6 +56,11 @@ func TestRmdirItCannotDecideIsNotExecuted(t *testing.T) {
 		"cp -r dir_a dir_n && rm dir_n/item.txt && rmdir dir_n",
 		"mv emptyd em2 && rmdir em2",
 		"rmdir -p dir_x/sub",
+		"rmdir --parent dir_x/sub",
+		"false && touch emptyd/x ; rmdir emptyd",
+		"[ -e nofile ] && touch emptyd/x ; rmdir emptyd",
+		"if [ -e nofile ]; then touch emptyd/x; fi; rmdir emptyd",
+		"rm symd/s ; rmdir symd",
 		"rmdir --parents emptyd",
 	} {
 		c := Case{ID: "rmdir", Setup: rmdirSetup, Cmd: cmd}
