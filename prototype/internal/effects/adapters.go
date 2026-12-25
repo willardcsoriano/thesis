@@ -1195,6 +1195,11 @@ func ruleGit(st *state, c *call) {
 				}
 			}
 		}
+		// Reset to another commit also writes what that commit holds over a file
+		// git does not track.
+		if t := gitFirstTreeish(rest); t != "" {
+			st.gitTargetWrites(c, wd, root, t, nil)
+		}
 	case "clean":
 		st.gitClean(c, rest)
 	case "checkout", "restore", "switch":
@@ -1204,6 +1209,11 @@ func ruleGit(st *state, c *call) {
 		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && o.has("c", "C", "create", "force-create")) {
 			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
 			return
+		}
+		// What the target commit writes over a file git does not track is not in
+		// the list of what differs from HEAD, so it is read from the target.
+		if target, scope, ok := st.gitCheckoutTarget(sub, rest, wd, o); ok {
+			st.gitTargetWrites(c, wd, root, target, scope)
 		}
 		var paths []string
 		afterDash := false
@@ -1323,6 +1333,145 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 		if len(f) > 0 {
 			if p := filepath.Join(root, string(f)); st.exists(p) {
 				st.add(c, Effect{Kind: Write, Path: p})
+			}
+		}
+	}
+}
+
+// gitFirstTreeish is the first operand of a reset line that names a commit, as
+// the "-" of a switch or checkout names the branch before. Options are skipped.
+func gitFirstTreeish(rest []string) string {
+	for _, a := range rest {
+		switch {
+		case a == "--":
+			return ""
+		case a == "-":
+			return "@{-1}"
+		case strings.HasPrefix(a, "-"):
+		default:
+			return a
+		}
+	}
+	return ""
+}
+
+// gitCheckoutTarget reads which commit a checkout, switch or restore line puts in
+// the working tree, and which paths of it. A switch or checkout that forces, and
+// any form that names paths, writes over what is in its way with no refusal. An
+// unforced switch is left alone: git refuses when an untracked file is in the way.
+// ok is false when the line takes nothing from another commit.
+func (st *state) gitCheckoutTarget(sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
+	forced := o.has("f", "force", "discard-changes")
+	var before, after []string
+	dashed := false
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		switch {
+		case a == "--" && !dashed:
+			dashed = true
+		case dashed:
+			after = append(after, a)
+		case sub == "restore" && (a == "-s" || a == "--source") && i+1 < len(rest):
+			i++
+			target = rest[i]
+		case sub == "restore" && strings.HasPrefix(a, "--source="):
+			target = strings.TrimPrefix(a, "--source=")
+		case sub == "restore" && strings.HasPrefix(a, "-s") && !strings.HasPrefix(a, "--") && len(a) > 2:
+			target = a[2:]
+		case a == "-":
+			before = append(before, "@{-1}")
+		case strings.HasPrefix(a, "-"):
+		default:
+			before = append(before, a)
+		}
+	}
+	if sub == "restore" {
+		return target, append(before, after...), target != ""
+	}
+	if len(before) == 0 {
+		return "", nil, false
+	}
+	first := before[0]
+	if first != "@{-1}" && (first == "." || st.exists(filepath.Join(wd, first))) {
+		return "", nil, false // a path of the index, not another commit
+	}
+	scope := append(before[1:], after...)
+	if len(scope) == 0 && !forced {
+		return "", nil, false
+	}
+	return first, scope, true
+}
+
+// gitTargetWrites adds a write for each file the target commit holds, within
+// paths (none means all of it), that git does not track now and that exists:
+// the working tree has it as an untracked or an ignored file, or has a file where
+// the commit needs a folder. A directory where the commit has a file cannot be
+// saved, so the line is not resolved. A target that cannot be listed is not
+// resolved either, so the line asks.
+func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []string) {
+	sc := c.sc.clone()
+	sc.wd = root
+	cc := *c
+	cc.sc = sc
+	st.requireTrustedLine(c, "git puts back")
+	// A resolver that exits non-zero is not an error (runner.go), so a name that is
+	// no commit would list as an empty tree. It is told apart by its own answer.
+	if id, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", target+"^{tree}")); !ok {
+		return
+	} else if len(bytes.TrimSpace(id)) == 0 {
+		st.unresolved(c, "the commit being put back, "+target+", cannot be read")
+		return
+	}
+	tree, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-tree", "-r", "-z", "--name-only", "--full-tree", target))
+	if !ok {
+		return
+	}
+	idx, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-files", "-z"))
+	if !ok {
+		return
+	}
+	tracked := map[string]bool{}
+	for _, f := range bytes.Split(idx, []byte{0}) {
+		tracked[string(f)] = true
+	}
+	var scope []string // names relative to the top of the tree
+	for _, p := range paths {
+		rel, err := filepath.Rel(root, filepath.Join(wd, p))
+		if err != nil || strings.HasPrefix(rel, "..") || strings.HasPrefix(p, ":") || strings.ContainsAny(p, "*?[\\") || rel == "." {
+			scope = nil // a pathspec read as wide as it can be: the whole tree
+			break
+		}
+		scope = append(scope, rel)
+	}
+	inScope := func(f string) bool {
+		if len(scope) == 0 {
+			return true
+		}
+		for _, s := range scope {
+			if f == s || strings.HasPrefix(f, s+"/") {
+				return true
+			}
+		}
+		return false
+	}
+	for _, name := range bytes.Split(tree, []byte{0}) {
+		f := string(name)
+		if f == "" || tracked[f] || !inScope(f) {
+			continue
+		}
+		p := filepath.Join(root, f)
+		if fi, there := st.lstat(p); there {
+			if fi.IsDir() {
+				st.unresolved(c, "a folder is where the commit being checked out has a file")
+				continue
+			}
+			st.add(c, Effect{Kind: Write, Path: p})
+			continue
+		}
+		for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+			if fi, there := st.lstat(d); there && !fi.IsDir() {
+				st.add(c, Effect{Kind: Write, Path: d})
+				break
 			}
 		}
 	}
