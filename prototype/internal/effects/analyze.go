@@ -141,10 +141,24 @@ func (o *overlay) doubt() {
 	}
 }
 
+// madeAt reports whether an earlier part of the line created p, and whether as a
+// directory. The overlay is keyed by canonSpelling, so a file made through one
+// spelling is found through another (#474).
+func (o *overlay) madeAt(p string) (dir, ok bool) {
+	if len(o.created) == 0 {
+		return false, false
+	}
+	dir, ok = o.created[canonSpelling(p)]
+	return dir, ok
+}
+
 // wasRemoved reports whether an earlier part of the line removed p or a directory
 // above it, certainly or possibly.
 func (o *overlay) wasRemoved(p string) bool {
-	for q := p; ; q = filepath.Dir(q) {
+	if len(o.removed) == 0 {
+		return false
+	}
+	for q := canonSpelling(p); ; q = filepath.Dir(q) {
 		if _, ok := o.removed[q]; ok {
 			return true
 		}
@@ -156,7 +170,10 @@ func (o *overlay) wasRemoved(p string) bool {
 
 // removedUnder reports whether p, or a directory above it, is certainly gone.
 func (o *overlay) removedUnder(p string) bool {
-	for q := p; ; q = filepath.Dir(q) {
+	if len(o.removed) == 0 {
+		return false
+	}
+	for q := canonSpelling(p); ; q = filepath.Dir(q) {
 		if o.removed[q] {
 			return true
 		}
@@ -605,11 +622,14 @@ func (st *state) racingMoves(starts []int) {
 				continue
 			}
 			hit, written := false, false
+			dst := canonSpelling(mv.MovedTo)
 			for _, e := range st.an.Effects[starts[0]:starts[j]] {
-				if (e.Kind == Write || e.Kind == Remove) && e.Hint == "" &&
-					(e.Path == mv.MovedTo || strings.HasPrefix(mv.MovedTo, e.Path+"/")) {
+				if e.Kind != Write && e.Kind != Remove || e.Hint != "" {
+					continue
+				}
+				if ep := canonSpelling(e.Path); ep == dst || strings.HasPrefix(dst, ep+"/") {
 					hit = true
-					written = written || e.Kind == Write && e.Path == mv.MovedTo
+					written = written || e.Kind == Write && ep == dst
 				}
 			}
 			if hit {
@@ -1199,29 +1219,30 @@ func (st *state) add(c *call, e Effect) {
 		return
 	}
 	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta) {
-		if _, made := st.virt.created[e.Path]; made {
+		if _, made := st.virt.madeAt(e.Path); made {
 			// The same command line created this path, so there is no earlier
 			// content to lose and nothing to capture.
 			if e.Kind == Remove {
 				st.unmake(e.Path)
 				// Recorded, so that if this part may not have run (false && rm new;
 				// ...), the path is known to be possibly still there.
-				st.virt.removed[e.Path] = true
+				st.virt.removed[canonSpelling(e.Path)] = true
 			}
 			return
 		}
 	}
 	switch e.Kind {
 	case Create:
-		if st.virt.wasRemoved(e.Path) {
-			st.virt.recreated[e.Path] = true
+		ep := canonSpelling(e.Path)
+		if st.virt.wasRemoved(ep) {
+			st.virt.recreated[ep] = true
 		}
-		st.virt.created[e.Path] = e.Dir
+		st.virt.created[ep] = e.Dir
 	case Remove:
 		st.unmake(e.Path)
-		st.virt.removed[e.Path] = true
+		st.virt.removed[canonSpelling(e.Path)] = true
 		if e.MovedTo != "" {
-			st.virt.movedFrom[e.MovedTo] = e.Path
+			st.virt.movedFrom[canonSpelling(e.MovedTo)] = e.Path
 		}
 	}
 	st.an.Effects = append(st.an.Effects, e)
@@ -1234,16 +1255,22 @@ func (st *state) add(c *call, e Effect) {
 // the original location, which is where the data is at capture time. It reports
 // whether the effect was fully handled.
 func (st *state) destroyMoved(c *call, e *Effect) bool {
+	if len(st.virt.shares) == 0 && len(st.virt.movedFrom) == 0 {
+		return false
+	}
+	// Both books are keyed by the path as the kernel names the file, so another
+	// spelling of it (through a link, or after a `..`) is found too (#474).
+	ep := canonSpelling(e.Path)
 	// A path holding the inode of a file the line removed (#403): a write to it needs
 	// that file's bytes, and a move or removal of it carries or ends the sharing.
-	if org, ok := st.virt.shares[e.Path]; ok {
+	if org, ok := st.virt.shares[ep]; ok {
 		switch e.Kind {
 		case Write:
 			st.keepBytes(org, e.Source)
 		case Remove:
-			delete(st.virt.shares, e.Path)
+			delete(st.virt.shares, ep)
 			if e.MovedTo != "" {
-				st.virt.shares[e.MovedTo] = org
+				st.virt.shares[canonSpelling(e.MovedTo)] = org
 			}
 		}
 	}
@@ -1252,26 +1279,26 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 	// hold: demote each such move to a captured removal of its source.
 	if e.Kind == Remove {
 		for q, src := range st.virt.movedFrom {
-			if strings.HasPrefix(q, e.Path+"/") {
+			if strings.HasPrefix(q, ep+"/") {
 				st.demoteMove(src, q, false)
 			}
 		}
 	}
-	for q := e.Path; q != "/" && q != "."; q = filepath.Dir(q) {
+	for q := ep; q != "/" && q != "."; q = filepath.Dir(q) {
 		src, moved := st.virt.movedFrom[q]
 		if !moved {
 			continue
 		}
-		if q == e.Path {
+		if q == ep {
 			st.demoteMove(src, q, e.Kind == Write)
 			if e.Kind == Remove && e.MovedTo != "" {
 				// Moved on: the data is now at the new name, still the inode src's
 				// capture holds.
-				st.virt.shares[e.MovedTo] = src
+				st.virt.shares[canonSpelling(e.MovedTo)] = src
 			}
 			return false // still apply the effect: the destination is one the line made
 		}
-		rel, _ := filepath.Rel(q, e.Path)
+		rel, _ := filepath.Rel(q, ep)
 		orig := *e
 		orig.Path = filepath.Join(src, rel)
 		if _, err := os.Lstat(orig.Path); err != nil {
@@ -1281,6 +1308,18 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 		return true
 	}
 	return false
+}
+
+// canonSpelling is p with the links above its last element resolved and the `..` and
+// `.` in it applied, so that two spellings of one file give one string: the kernel
+// names a file by where its parent really is. The last element is kept as it is,
+// since a link there is the link itself, not what it points to. A path that is not
+// absolute, or whose folder does not exist yet, is kept as far as it can be resolved.
+func canonSpelling(p string) string {
+	if !filepath.IsAbs(p) {
+		return p
+	}
+	return filepath.Join(resolvedPath(filepath.Dir(p)), filepath.Base(p))
 }
 
 // keepBytes records a write of the regular file src, which the plan captures as
@@ -1304,8 +1343,9 @@ func (st *state) keepBytes(src, source string) {
 // the write goes into, so src would come back empty (#403). That is recorded as a
 // write of src, which the plan captures as content.
 func (st *state) demoteMove(src, dst string, written bool) {
+	dst = canonSpelling(dst)
 	for i := range st.an.Effects {
-		if x := &st.an.Effects[i]; x.Kind == Remove && x.Path == src && x.MovedTo == dst {
+		if x := &st.an.Effects[i]; x.Kind == Remove && x.Path == src && x.MovedTo != "" && canonSpelling(x.MovedTo) == dst {
 			x.MovedTo = ""
 			if written {
 				st.keepBytes(src, x.Source)
@@ -1412,7 +1452,7 @@ func readDirLikeBash(dir string) ([]fs.DirEntry, error) {
 // moved into place: the disk has nothing there yet. Its ancestors need no check,
 // because the shell library lists every literal directory on a glob's path.
 func (st *state) madeByTheLine(dir string) bool {
-	_, ok := st.virt.created[filepath.Clean(dir)]
+	_, ok := st.virt.madeAt(filepath.Clean(dir))
 	return ok
 }
 
@@ -1447,6 +1487,7 @@ func resolvedPath(p string) string {
 }
 
 func (st *state) unmake(p string) {
+	p = canonSpelling(p)
 	delete(st.virt.created, p)
 	for q := range st.virt.created {
 		if strings.HasPrefix(q, p+"/") {
@@ -1475,7 +1516,7 @@ func (f fakeInfo) Sys() any           { return nil }
 // lstat is os.Lstat as the filesystem will look once the earlier parts of the
 // command line have run.
 func (st *state) lstat(p string) (fs.FileInfo, bool) {
-	if dir, ok := st.virt.created[p]; ok {
+	if dir, ok := st.virt.madeAt(p); ok {
 		return fakeInfo{name: filepath.Base(p), dir: dir}, true
 	}
 	if st.virt.removedUnder(p) {
@@ -1489,7 +1530,7 @@ func (st *state) exists(p string) bool { _, ok := st.lstat(p); return ok }
 
 // isDir follows symlinks for real paths and consults the overlay for virtual ones.
 func (st *state) isDir(p string) bool {
-	if dir, ok := st.virt.created[p]; ok {
+	if dir, ok := st.virt.madeAt(p); ok {
 		return dir
 	}
 	if st.virt.removedUnder(p) {

@@ -419,7 +419,7 @@ func ruleUnzip(st *state, c *call) {
 // line creates or replaces, fails with no output, which would read as "extracts
 // nothing" and let the extraction overwrite files unprotected.
 func (st *state) archiveReadable(c *call, p string) bool {
-	if _, made := st.virt.created[p]; made || !st.exists(p) {
+	if _, made := st.virt.madeAt(p); made || !st.exists(p) {
 		st.unresolved(c, "the archive does not exist yet, so what it would extract cannot be listed")
 		return false
 	}
