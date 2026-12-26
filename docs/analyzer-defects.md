@@ -285,6 +285,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** these lines are undone exactly, except that `--keep`, `--merge` and a line that fails the line rule are warned about. Tests: `prototype/cmd/synapse/git_rewind_test.go` runs each line through the loop with the analysis strict and compares the branch, the index, the diffs and the tree after undo (17 of 21 original rows failed on the unfixed code); `prototype/internal/effects/gitrewind_test.go` checks the plan. Found while testing it and raised apart (#432): `git add` and `git rm --cached` change the index with no capture. Not covered: several `-C` options, `GIT_DIR` in the environment, a directory source (see #430), and the cost of one index copy per such line.
 
+## Defect 55: `git add`, `git stage`, `git rm --cached` and `git mv` change the index and were called recoverable with an empty plan (2026-12-26, #432)
+
+**Command shape:** `git add tracked.txt`, `git add -A`, `git add .`, `git add -u`, `git add -f FILE`, `git add -N FILE`, `git stage FILE`, `git rm --cached FILE`, `git rm --cached -r .` and `git mv OLD NEW`. Found as the follow-up of #404, which covered the index for `reset`, `checkout REV -- FILE` and `restore`; the `git mv` row was found while testing this one.
+
+**Cost:** `git add` fell through to the list of subcommands that are safe because they leave the working tree alone, and `git rm --cached` returned at once, so the plan held nothing. After either, `git status` and `git diff --cached` differed from before and `synapse undo` did not put them back. `git mv` records the file move, but the rename it makes in the index was not.
+
+**Fix:** each of these captures a copy of `<gitdir>/index`, the way `reset` and `restore --staged` do, and takes the line rule of defect 27 (one such command plus `cd` and read-only commands). A dry run (`-n`, `--dry-run`) changes nothing and captures nothing. `git rm` without `--cached` is unchanged: it removes files, which are captured as before.
+
+**Not changed:** the objects `git add` writes into the object store stay (they are new files nothing refers to, and `git gc` removes them), and `git commit` after an add is still not undone by this (a line with a commit and an add is a separate gap, not part of this fix).
+
+**Effect:** these lines are undone exactly. Tests: `prototype/cmd/synapse/git_rewind_test.go` runs 17 rows through the loop with the analysis strict and compares the branch, the index, the diffs and the tree after undo (15 of the 17 failed on the unfixed code; the two that passed are dry runs), and a second test requires the single-command rows to be undone, never asked about; `prototype/internal/effects/resolvers_test.go` checks the plan. A line with two of these commands, `git add -A && git mv a b`, asks.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
