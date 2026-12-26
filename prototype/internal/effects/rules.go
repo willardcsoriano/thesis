@@ -521,7 +521,15 @@ func ruleRmdir(st *state, c *call) {
 	for _, op := range parseOpts(c.args, "").operands {
 		p := c.abs(op)
 		if fi, ok := st.lstat(p); ok && fi.IsDir() {
-			if ents, err := os.ReadDir(p); err == nil && len(ents) == 0 {
+			ents, err := os.ReadDir(p)
+			if err != nil {
+				// A folder that cannot be read (mode 000) may be empty, and then
+				// rmdir removes it; saying nothing would call the line harmless
+				// with the folder gone, and saving it unread cannot be exact (#489).
+				st.unresolved(c, "cannot tell whether "+op+" is empty: it cannot be read")
+				continue
+			}
+			if len(ents) == 0 {
 				st.add(c, Effect{Kind: Remove, Path: p})
 			}
 		}
