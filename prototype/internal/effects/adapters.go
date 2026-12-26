@@ -1200,7 +1200,15 @@ func ruleGit(st *state, c *call) {
 	}
 	switch sub {
 	case "reset":
+		if root == "" && !o.has("hard") {
+			return
+		}
+		if o.has("keep", "merge") {
+			st.unrec(c, "git reset --keep and --merge rewrite the working tree and are not modelled")
+			return
+		}
 		if !o.has("hard") {
+			st.gitResetRefs(c, wd, root, rest, o)
 			return
 		}
 		if st.gitRepoElsewhere(c, "git reset --hard overwrites") {
@@ -1231,6 +1239,11 @@ func ruleGit(st *state, c *call) {
 		st.gitClean(c, rest)
 	case "checkout", "restore", "switch":
 		if o.has("staged") && !o.has("worktree", "W") {
+			// Only the index changes, and it is put back from a copy.
+			st.requireTrustedLine(c, "git restore --staged changes the index")
+			if root != "" {
+				st.gitIndexWrite(c, wd)
+			}
 			return
 		}
 		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && o.has("c", "C", "create", "force-create")) {
@@ -1238,6 +1251,9 @@ func ruleGit(st *state, c *call) {
 				return
 			}
 			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
+			return
+		}
+		if st.gitSourceWrites(c, wd, sub, rest) {
 			return
 		}
 		var paths []string
@@ -1342,6 +1358,14 @@ func ruleGit(st *state, c *call) {
 // come back relative to the top of the tree, not to wd, so that a pathspec which
 // reaches outside wd (":/") loses nothing.
 func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
+	st.gitRevWrites(c, wd, "HEAD", paths, false)
+}
+
+// gitRevWrites records what a command that puts the files of rev (HEAD, or the
+// commit a checkout or restore names) into the working tree rewrites: every file
+// under paths whose bytes differ from rev's. With fromRev, a file the tree lacks is
+// created, which undo removes again.
+func (st *state) gitRevWrites(c *call, wd, rev string, paths []string, fromRev bool) {
 	sc := c.sc.clone()
 	sc.wd = wd
 	cc := *c
@@ -1363,7 +1387,7 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 	if root == "" {
 		return
 	}
-	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", "HEAD", "--")
+	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", rev, "--")
 	if !ok {
 		return
 	}
@@ -1371,9 +1395,131 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 		if len(f) > 0 {
 			if p := filepath.Join(root, string(f)); st.exists(p) {
 				st.add(c, Effect{Kind: Write, Path: p})
+			} else if fromRev {
+				st.add(c, Effect{Kind: Create, Path: p})
 			}
 		}
 	}
+}
+
+// gitIndexWrite records that a command rewrites the index, which undo restores
+// from a copy of the file.
+func (st *state) gitIndexWrite(c *call, wd string) {
+	sc := c.sc.clone()
+	sc.wd = wd
+	cc := *c
+	cc.sc = sc
+	out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--absolute-git-dir"), false)
+	if !ok {
+		return
+	}
+	if p := filepath.Join(strings.TrimSuffix(string(out), "\n"), "index"); st.exists(p) {
+		st.add(c, Effect{Kind: Write, Path: p})
+	}
+}
+
+// gitRevOK reports whether git resolves name to an object of the given type
+// (commit or tree). A name that does not resolve is a path, or a command that fails.
+func (st *state) gitRevOK(c *call, wd, name, typ string) (ok, answered bool) {
+	if name == "" || strings.HasPrefix(name, "-") {
+		return false, true
+	}
+	sc := c.sc.clone()
+	sc.wd = wd
+	cc := *c
+	cc.sc = sc
+	out, got := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", name+"^{"+typ+"}"), false, "1")
+	return got && strings.TrimSpace(string(out)) != "", got
+}
+
+// gitResetRefs handles git reset without --hard. It moves the branch when it names
+// one commit and no paths, and a mixed or path reset rewrites the index. The branch
+// is put back by a soft reset to the commit it was on, the index from a copy.
+func (st *state) gitResetRefs(c *call, wd, root string, rest []string, o optSet) {
+	st.requireTrustedLine(c, "git reset changes the index")
+	before, after := rest, []string(nil)
+	if i := slices.Index(rest, "--"); i >= 0 {
+		before, after = rest[:i], rest[i+1:]
+	}
+	ops := parseOpts(before, "").operands
+	moves := false
+	switch {
+	case len(after) > 0 || o.has("patch", "p", "pathspec-from-file"):
+	case len(ops) == 1:
+		var answered bool
+		if moves, answered = st.gitRevOK(c, wd, ops[0], "commit"); !answered {
+			return
+		}
+	}
+	if !o.has("soft") {
+		st.gitIndexWrite(c, wd)
+	}
+	if !moves {
+		return
+	}
+	sc := c.sc.clone()
+	sc.wd = wd
+	cc := *c
+	cc.sc = sc
+	head, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "HEAD"), false)
+	if !ok {
+		return
+	}
+	sha := strings.TrimSpace(string(head))
+	// A reset to the commit already checked out moves nothing, so there is nothing to put back.
+	if tgt, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", ops[0]+"^{commit}"), false); ok && strings.TrimSpace(string(tgt)) == sha {
+		return
+	}
+	st.an.States = append(st.an.States, StateChange{Subject: "git:head", Change: "git reset moves the current branch",
+		Inverse: [][]string{{"git", "-C", root, "reset", "--soft", sha}}, Source: c.src})
+}
+
+// gitSourceWrites handles git checkout REV -- PATHS, git checkout REV PATHS and git
+// restore --source=REV PATHS, which rewrite the files under PATHS from REV whether or
+// not they differ from HEAD, and the index with them. It reports whether the line was one.
+func (st *state) gitSourceWrites(c *call, wd, sub string, rest []string) bool {
+	var rev string
+	var paths []string
+	switch sub {
+	case "restore":
+		po := parseOpts(rest, "s", "source")
+		for _, k := range []string{"source", "s"} {
+			if v, ok := po.flags[k]; ok {
+				rev = v
+			}
+		}
+		if rev == "" || po.has("patch", "p") {
+			return false
+		}
+		paths = po.operands
+	case "checkout":
+		before, after, dash := rest, []string(nil), false
+		if i := slices.Index(rest, "--"); i >= 0 {
+			before, after, dash = rest[:i], rest[i+1:], true
+		}
+		ops := parseOpts(before, "").operands
+		if parseOpts(before, "").has("patch", "p") || len(ops) == 0 {
+			return false
+		}
+		rev = ops[0]
+		if dash {
+			paths = append(append([]string{}, ops[1:]...), after...)
+		} else {
+			paths = ops[1:]
+		}
+	default:
+		return false
+	}
+	if len(paths) == 0 {
+		return false
+	}
+	if ok, answered := st.gitRevOK(c, wd, rev, "tree"); !answered || !ok {
+		return !answered
+	}
+	st.requireTrustedLine(c, "git puts back")
+	st.gitRevWrites(c, wd, rev, paths, true)
+	st.gitIndexWrite(c, wd)
+	return true
 }
 
 // gitNewBranch records that a command creates a branch and switches to it. The undo
