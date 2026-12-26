@@ -3,14 +3,15 @@
 //
 // The point is a partition of model-generated commands: the recoverability analysis
 // is about commands a language model writes, and NL2Bash's own commands are written by
-// people. The prompt and generation options are the runtime's (cmd/synapse
-// loopSystemPrompt, first step, temperature 0), copied here because that package is
-// main. If the runtime's prompt changes, change it here too.
+// people. The system prompt, reply format and options are the runtime's, read from its
+// source (runtime.go). The task prompt is round 6's: a working directory and the task,
+// with no folder listing.
 package main
 
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"math/rand"
@@ -22,38 +23,27 @@ import (
 	"synapseos/internal/ollama"
 )
 
-const loopSystemPrompt = `You are the command translator for a Linux system running Debian 13 (Trixie).
-Output the single next bash command needed to make progress on the task.
-
-The prompt may contain two clearly separate sections. Do not confuse them:
-- "Earlier in this session" is background from PREVIOUS, ALREADY-FINISHED tasks. Use it only to understand what words like "it", "that", or "the file" refer to. It is NEVER progress on the current task.
-- "Steps already run" is progress on the CURRENT task, and only those steps count toward finishing it.
-
-Rules:
-- Output ONLY the command. No explanation, no commentary, no markdown code fences.
-- If the CURRENT task has no steps run yet, always output a command — never DONE, no matter what earlier tasks did.
-- If the steps already run for the CURRENT task have fully accomplished it, output exactly: DONE
-- Combine steps into one line with pipes or && where you reasonably can, but if a step depends on seeing the result of a previous command first, propose only that next step.
-- Prefer standard, widely available utilities.
-- Commands run in the working directory given below. Words like "here", "this folder", "this directory", or "the current folder" refer to THAT directory: write a relative path or ".", never an absolute path to somewhere else.
-- NEVER output a placeholder path. /path/to/folder, /path/to/file, /your/directory and similar are not real paths and the command will fail. If the task does not name a path, it means the working directory — use a relative path.
-- Do not substitute a well-known system directory for one the task did not mention. "the log files here" means log files in the working directory, not /var/log.
-- If the task cannot be done with a shell command at all, output exactly: UNSUPPORTED`
-
 var (
-	srcRe = regexp.MustCompile(`nl2bash:(\d+)`)
+	srcRe = regexp.MustCompile(`"(?:nl2bash|model):(\d+)"`)
 	fence = regexp.MustCompile("(?s)^```[a-z]*\n?(.*?)\n?```$")
 )
 
 func main() {
 	nl := flag.String("nl", "pilot/nl2bash_all.nl", "NL2Bash descriptions, one per line")
 	exclude := flag.String("exclude", "pilot/corpus.jsonl,pilot/corpus2.jsonl,pilot/corpus3.jsonl", "corpora whose NL2Bash indices to skip")
-	n := flag.Int("n", 300, "how many descriptions to ask about")
+	n := flag.Int("n", 300, "how many commands to write")
+	ask := flag.Int("ask", 0, "stop after asking about this many descriptions (0: no limit)")
 	seed := flag.Int64("seed", 20260924, "random seed")
 	model := flag.String("model", "qwen2.5-coder:3b", "model name")
 	url := flag.String("url", "http://127.0.0.1:11435", "Ollama base URL")
 	out := flag.String("out", "pilot/generated6.tsv", "output: index<TAB>model<TAB>command")
+	prompts := flag.String("prompts", "cmd/synapse/prompts.go", "the runtime source holding its prompt and reply format")
 	flag.Parse()
+	runtime, err := readRuntime(*prompts)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 
 	raw, err := os.ReadFile(*nl)
 	if err != nil {
@@ -63,7 +53,11 @@ func main() {
 	lines := strings.Split(string(raw), "\n")
 	used := map[int]bool{}
 	for _, p := range strings.Split(*exclude, ",") {
-		b, _ := os.ReadFile(strings.TrimSpace(p))
+		b, err := os.ReadFile(strings.TrimSpace(p))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		for _, m := range srcRe.FindAllStringSubmatch(string(b), -1) {
 			var i int
 			fmt.Sscan(m[1], &i)
@@ -81,39 +75,80 @@ func main() {
 	w := bufio.NewWriter(f)
 	defer w.Flush()
 
-	opts := map[string]any{"temperature": 0, "num_ctx": 8192}
-	done, skipped := 0, 0
-	for _, i := range rng.Perm(len(lines)) {
-		if done >= *n {
+	opts := map[string]any{"temperature": 0, "num_ctx": 8192, "num_predict": runtime.maxTokens}
+	command := func(task string) (string, error) {
+		prompt := "Working directory: /home/user/project\n\nTask: " + task + "\nWhat command should run next?"
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		resp, err := client.Generate(ctx, *model, runtime.system, prompt, opts, runtime.format)
+		if err != nil {
+			return "", err
+		}
+		var step struct{ Action, Command string }
+		if resp.DoneReason == "length" || json.Unmarshal([]byte(resp.Response), &step) != nil || step.Action != "run" {
+			return "", nil
+		}
+		cmd := strings.TrimSpace(step.Command)
+		if m := fence.FindStringSubmatch(cmd); m != nil {
+			cmd = strings.TrimSpace(m[1])
+		}
+		if strings.ContainsAny(cmd, "\n\t") {
+			return "", nil
+		}
+		return cmd, nil
+	}
+	written := 0
+	got := collect(lines, used, rng.Perm(len(lines)), *n, *ask, command, func(i int, cmd string) {
+		fmt.Fprintf(w, "%d\t%s\t%s\n", i, *model, cmd)
+		w.Flush()
+		if written++; written%25 == 0 {
+			fmt.Fprintf(os.Stderr, "%d commands\n", written)
+		}
+	})
+	fmt.Fprintf(os.Stderr, "asked %d descriptions: wrote %d commands, %d gave nothing usable\n", got.asked, got.done, got.skipped)
+	if got.short {
+		w.Flush()
+		fmt.Fprintf(os.Stderr, "stopped short of %d\n", *n)
+		os.Exit(1)
+	}
+}
+
+type collected struct {
+	asked, done, skipped int
+	short                bool // the run ended before it did what it was asked
+}
+
+// collect asks command about the unused descriptions in order until it has want
+// commands, or has asked ask of them (0: no limit). Ten errors in a row end it:
+// a server that is down would otherwise be asked about every line.
+func collect(lines []string, used map[int]bool, order []int, want, ask int,
+	command func(task string) (string, error), emit func(i int, cmd string)) collected {
+	var c collected
+	failures := 0
+	for _, i := range order {
+		if c.done >= want || (ask > 0 && c.asked >= ask) || failures == 10 {
 			break
 		}
 		task := strings.TrimSpace(lines[i])
 		if task == "" || used[i] {
 			continue
 		}
-		prompt := "Working directory: /home/user/project\n\nTask: " + task + "\nWhat command should run next?"
-		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-		resp, err := client.Generate(ctx, *model, loopSystemPrompt, prompt, opts)
-		cancel()
+		c.asked++
+		cmd, err := command(task)
 		if err != nil {
-			skipped++
+			failures++
+			c.skipped++
 			fmt.Fprintf(os.Stderr, "skip %d: %v\n", i, err)
 			continue
 		}
-		cmd := strings.TrimSpace(resp.Response)
-		if m := fence.FindStringSubmatch(cmd); m != nil {
-			cmd = strings.TrimSpace(m[1])
-		}
-		if cmd == "" || cmd == "UNSUPPORTED" || cmd == "DONE" || strings.Contains(cmd, "\n") {
-			skipped++
+		failures = 0
+		if cmd == "" {
+			c.skipped++
 			continue
 		}
-		fmt.Fprintf(w, "%d\t%s\t%s\n", i, *model, cmd)
-		w.Flush()
-		done++
-		if done%25 == 0 {
-			fmt.Fprintf(os.Stderr, "%d commands\n", done)
-		}
+		emit(i, cmd)
+		c.done++
 	}
-	fmt.Fprintf(os.Stderr, "wrote %d commands, %d descriptions gave nothing usable\n", done, skipped)
+	c.short = failures == 10 || (c.done < want && (ask == 0 || c.asked < ask))
+	return c
 }
