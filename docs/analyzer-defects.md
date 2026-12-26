@@ -287,6 +287,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
 
+## Defect 66: `git checkout --track -b` at a start point that is not a branch (2026-12-26, #466)
+
+**Command shape:** `git checkout -t -b nb HEAD~1`, `git checkout --track -b nb HEAD~1`, `git checkout --track=direct -b nb HEAD~1`, `git switch --track -c nb HEAD~1`, `git switch -t -c nb HEAD~1`, in a repository where HEAD~1 differs from HEAD.
+
+**Cost:** git moves the index and the work tree to the start point first and only then finds that it cannot set up tracking ("starting point is not a branch"). The line exits 128 with the files already rewritten, and the journal entry exists all the same. The analysis recorded only the branch creation, whose undo (`checkout -q <from>`, then `branch -D nb`) failed on the branch that was never made and left the old file content in the work tree and the old entry in the index. Nothing warned of it.
+
+**Fix:** a branch-creating `checkout` or `switch` that asks for tracking (`-t`, `--track`, an abbreviation, a short cluster holding `t`; the last of `--track` and `--no-track` wins) and names a start point now asks unless the start point is spelled as a local or remote-tracking branch that exists (`refs/heads/<name>` or `refs/remotes/<name>`, looked up read-only). A start point such as `HEAD~1`, a tag, a commit, or `heads/older` asks; so does one that cannot be looked up. Without tracking, or at a real branch, the usual inverse stays: the loop test shows undo restores both. The warning is the whole fix: capturing the files and the index for a line that is going to fail was judged not worth it, since the line can do nothing useful.
+
+**Not covered:** `branch.autoSetupMerge=always` makes git track by default, so a plain `git checkout -b nb HEAD~1` can fail the same way under that setting. It was not tried: reading git's configuration is not on the list of read-only resolvers, and the list is not widened for it.
+
+**Effect:** more lines are warned about: tracking at a start point that is not a branch. Tests: `prototype/cmd/synapse/git_trackstart_test.go` (the loop, 10 lines, 5 failing on the base), `prototype/internal/effects/analyze_test.go` (`TestTrackingAtANonBranchStartPointAsks`). Round 7: see the report on #466.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
