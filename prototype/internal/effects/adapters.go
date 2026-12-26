@@ -1054,7 +1054,7 @@ func gitSplit(args []string) (dir, sub string, rest []string) {
 		case a == "-C" && i+1 < len(args):
 			i++
 			dir = args[i]
-		case a == "-c" && i+1 < len(args):
+		case (a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace") && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:
@@ -1203,10 +1203,15 @@ func ruleGit(st *state, c *call) {
 		if !o.has("hard") {
 			return
 		}
+		if st.gitRepoElsewhere(c, "git reset --hard overwrites") {
+			return
+		}
+		// With no repository yet the line may still make one, so the line is
+		// checked before this returns (#393).
+		st.requireTrustedLine(c, "git reset --hard overwrites and removes")
 		if root == "" {
 			return
 		}
-		st.requireTrustedLine(c, "git reset --hard overwrites and removes")
 		st.add(c, Effect{Kind: Meta, Path: root, Hint: "git-head"})
 		sc := c.sc.clone()
 		sc.wd = wd
@@ -1225,10 +1230,13 @@ func ruleGit(st *state, c *call) {
 	case "clean":
 		st.gitClean(c, rest)
 	case "checkout", "restore", "switch":
-		if root == "" || o.has("staged") && !o.has("worktree", "W") {
+		if o.has("staged") && !o.has("worktree", "W") {
 			return
 		}
 		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && o.has("c", "C", "create", "force-create")) {
+			if root == "" {
+				return
+			}
 			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
 			// A create moves the tree as well when it is forced (the changes are
 			// thrown away), merged, or starts from a commit other than the one
@@ -1262,6 +1270,9 @@ func ruleGit(st *state, c *call) {
 		}
 		// No paths is a forced switch or checkout: it overwrites the whole tree,
 		// wherever in it the command runs.
+		if st.gitRepoElsewhere(c, "git "+sub+" overwrites") {
+			return
+		}
 		st.gitDirtyWrites(c, wd, paths)
 	case "stash":
 		switch f := firstOperand(rest); {
@@ -1271,11 +1282,13 @@ func ruleGit(st *state, c *call) {
 		case f == "" || f == "push" || f == "save":
 			if o.has("u", "a", "include-untracked", "all") {
 				st.unrec(c, "git stash with untracked files removes files git does not track")
-			} else if root != "" {
+			} else if !st.gitRepoElsewhere(c, "git stash takes") {
 				st.gitDirtyWrites(c, wd, nil) // a stash takes the whole tree
-				// The stash entry is a ref the working-tree capture does not cover.
-				st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
-					Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
+				if root != "" {
+					// The stash entry is a ref the working-tree capture does not cover.
+					st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
+						Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
+				}
 			}
 		default:
 			st.unrec(c, "git stash "+f+" rewrites the working tree from the stash")
@@ -1343,11 +1356,19 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 		return st.dryChecked(&cc, append(append(append([]string{}, gitSafe...), args...), paths...), false)
 	}
 	st.requireTrustedLine(c, "git puts back")
+	if repoRoot(wd) == "" {
+		// No repository yet: there are no tracked files to overwrite. A failing
+		// rev-parse here is the answer, not a listing that stopped part way.
+		return
+	}
 	top, ok := git(nil, "rev-parse", "--show-toplevel")
 	if !ok {
 		return
 	}
 	root := strings.TrimSuffix(string(top), "\n")
+	if root == "" {
+		return
+	}
 	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", "HEAD", "--")
 	if !ok {
 		return
