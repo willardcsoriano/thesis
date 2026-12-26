@@ -20,6 +20,8 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 37: an untracked file in the way of the target commit was overwritten unwarned (2026-12-25, #392)](#defect-37-an-untracked-file-in-the-way-of-the-target-commit-was-overwritten-unwarned-2026-12-25-392)
+- [Defect 58: a forced branch creation overwrote an untracked file in the way (2026-12-26, #449)](#defect-58-a-forced-branch-creation-overwrote-an-untracked-file-in-the-way-2026-12-26-449)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -274,6 +276,28 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Reproduced on the real tool (2026-12-25):** tar and zip (truncated archive listed the members before the cut, then exited non-zero), git (corrupt `.git/index` printed nothing on standard output and exited non-zero), util-linux `rename.ul -n` (nothing printed, exit 0; with `-nv` it prints each rename; exit 4 means no file matched). The Perl `rename` is not affected: its `-n` prints each rename. The apt row is covered by a fake runner only, since a simulation that fails without `E:` was not produced on this machine.
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
+
+## Defect 37: an untracked file in the way of the target commit was overwritten unwarned (2026-12-25, #392)
+
+**Command shape:** `git checkout -f other`, `git reset --hard other`, `git switch -f other` (and `--discard-changes`), `git checkout other -- .`, `git restore --source=other .`, each with an untracked or ignored file that has the same name as a file `other` holds.
+
+**Cost:** the preview listed only the files that differ from HEAD, so a file git does not track was never on it. Git overwrites such a file with no refusal when the line forces the switch, resets hard, or names paths, and nobody was asked. Found by the review of #318, on the code before #318 as well. A second fault came out of the first test: `git reset --hard other` removes a folder that only `other` holds, and undo's content restore could not write a saved file back into the folder that was no longer there.
+
+**Fix:** the analysis reads the target commit's file list and the index (`git rev-parse`, `ls-tree`, `ls-files` through the read-only resolver) and writes, for each file of the target that the index lacks and that exists, the file itself, or the first file standing where the target has a folder. A folder where the target has a file, or a commit that cannot be read, makes the line ask. A resolver that exits non-zero is not an error, so the commit is first checked with `rev-parse --verify` to tell a missing commit from an empty tree. Undo's content restore now makes the saved file's folder again. The reviewer's other option, a snapshot of the whole working tree and index before every such command, was not taken: it is a larger design that would also change what the other git rules save, and the narrow read covers the lines in the issue.
+
+**Not covered:** a switch or checkout without a force flag and without paths is left alone, because git refuses when a non-ignored untracked file is in the way. It still overwrites an ignored file silently, which is raised apart. A branch name that only exists on a remote (`git checkout feature`) is not forced, so it is not read.
+
+**Effect:** a forced switch, a hard reset to another commit and a checkout or restore of paths from another commit save the files in their way, and ask when the commit cannot be read. Tests: `prototype/cmd/synapse/gituntracked_test.go` runs twelve lines through the loop in the strict and capture modes and checks the folder after undo (twenty rows failed before the fix); `TestGitTargetOverUntrackedFiles` in `internal/effects` and `TestContentRestoreMakesItsFolderAgain` in `internal/undo`. Round 7: see the report on #392.
+
+## Defect 58: a forced branch creation overwrote an untracked file in the way (2026-12-26, #449)
+
+**Command shape:** `git checkout -f -b nb other` and `git switch -f -c nb other` (also `-fb`, `--force --create`, `--create=nb`), each with an untracked or ignored file that has the same name as a file `other` holds.
+
+**Cost:** these write `other`'s files over the working tree exactly as `git checkout -f other` does, but the git rule returned after recording the new branch and never read the starting point, so defect 37's save did not run. Checked against git: `checkout -f -b nb other` and `switch -f -c nb other` overwrite the file; `checkout -f -b nb` with no starting point also discards changes to tracked files. The same forms without `-f` are refused by git, and `-B` and `-C` already asked because moving an existing branch is not undone. `--discard-changes` alone does not overwrite untracked files, and git refuses it.
+
+**Fix:** a forced creation now runs the same two reads as a forced switch: the starting point's files against the untracked files, and the tracked changes the force discards. The branch name and starting point are read by `gitNewBranchOperands`. A name attached to its option (`-bnb`, `--create=nb`), a `--`, or an operand count it cannot read makes the line ask. The old code took the first operand as the name, so for `git checkout -bnb other` undo would have deleted the user's branch `other`; that line now asks.
+
+**Effect:** forced creations save the files in their way or ask. Test: the eight rows added to `gituntracked_test.go` (defect 37's), six of which failed in both the strict and capture modes before the fix (the `-B` and `-C` rows already asked). Round 7: see the report on #449.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 

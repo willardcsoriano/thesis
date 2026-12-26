@@ -885,3 +885,96 @@ func TestRsyncCreatedDestinationIsListedOnce(t *testing.T) {
 		t.Fatalf("out is listed %d times as created: %v %+v", n, rel(wd, a), a.Issues)
 	}
 }
+
+// Defect 37: git writes the files of the commit it puts back over an untracked
+// or ignored file of the same name without a word, and the preview only listed
+// the files that differ from HEAD. The files the target has that the index does
+// not must be captured when they exist, and the line must ask when the target
+// cannot be listed or a folder is where it has a file.
+func TestGitTargetOverUntrackedFiles(t *testing.T) {
+	setup := func(t *testing.T) string {
+		wd := fixture(t)
+		for _, c := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"},
+			{"checkout", "-q", "-b", "other"}} {
+			if out, err := execIn(wd, "git", c...); err != nil {
+				t.Fatalf("git %v: %v %s", c, err, out)
+			}
+		}
+		os.MkdirAll(filepath.Join(wd, "deep"), 0o755)
+		os.WriteFile(filepath.Join(wd, "gone.txt"), []byte("theirs\n"), 0o644)
+		os.WriteFile(filepath.Join(wd, "deep", "x"), []byte("theirs\n"), 0o644)
+		for _, c := range [][]string{{"add", "-A"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "o"}, {"checkout", "-q", "-"}} {
+			if out, err := execIn(wd, "git", c...); err != nil {
+				t.Fatalf("git %v: %v %s", c, err, out)
+			}
+		}
+		return wd
+	}
+	captured := func(wd string, a *Analysis) []string {
+		var out []string
+		for _, c := range a.Plan().Captures {
+			out = append(out, strings.TrimPrefix(c.Path, wd+"/"))
+		}
+		return out
+	}
+	t.Run("an untracked file the target has is captured", func(t *testing.T) {
+		wd := setup(t)
+		os.WriteFile(filepath.Join(wd, "gone.txt"), []byte("mine\n"), 0o644)
+		for _, cmd := range []string{"git checkout -f other", "git reset --hard other", "git switch -f other", "git checkout other -- .", "git restore --source=other ."} {
+			got := strings.Join(captured(wd, analyze(t, wd, cmd, true)), ",")
+			if !strings.Contains(got, "gone.txt") {
+				t.Errorf("%s: gone.txt not captured: %s", cmd, got)
+			}
+			if strings.Contains(got, "a.txt") {
+				t.Errorf("%s: a tracked file nothing changed was captured: %s", cmd, got)
+			}
+		}
+	})
+	t.Run("a file under a path that is a file is captured through the file", func(t *testing.T) {
+		wd := setup(t)
+		os.WriteFile(filepath.Join(wd, "deep"), []byte("mine\n"), 0o644)
+		got := strings.Join(captured(wd, analyze(t, wd, "git checkout -f other", true)), ",")
+		if !strings.Contains(got, "deep") {
+			t.Errorf("the file in the way of the folder deep is not captured: %s", got)
+		}
+	})
+	t.Run("a path scopes the capture", func(t *testing.T) {
+		wd := setup(t)
+		os.WriteFile(filepath.Join(wd, "gone.txt"), []byte("mine\n"), 0o644)
+		os.MkdirAll(filepath.Join(wd, "deep"), 0o755)
+		os.WriteFile(filepath.Join(wd, "deep", "x"), []byte("mine\n"), 0o644)
+		got := strings.Join(captured(wd, analyze(t, wd, "git checkout other -- deep", true)), ",")
+		if !strings.Contains(got, "deep/x") || strings.Contains(got, "gone.txt") {
+			t.Errorf("git checkout other -- deep captured %s", got)
+		}
+	})
+	t.Run("a folder where the target has a file asks", func(t *testing.T) {
+		wd := setup(t)
+		os.MkdirAll(filepath.Join(wd, "gone.txt"), 0o755)
+		os.WriteFile(filepath.Join(wd, "gone.txt", "inner"), []byte("mine\n"), 0o644)
+		if v := analyze(t, wd, "git checkout -f other", true).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("a folder in the way: %v", v.Class)
+		}
+	})
+	t.Run("a target that cannot be listed asks", func(t *testing.T) {
+		wd := setup(t)
+		if v := analyze(t, wd, "git reset --hard no-such-commit", true).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("an unknown commit: %v", v.Class)
+		}
+	})
+	t.Run("a forced checkout of a file of the folder is a path, not a commit", func(t *testing.T) {
+		wd := setup(t)
+		os.WriteFile(filepath.Join(wd, "a.txt"), []byte("dirty\n"), 0o644)
+		a := analyze(t, wd, "git checkout -f a.txt", true)
+		if v := a.Verdict(); v.Class == Unrecoverable {
+			t.Errorf("a path read as a commit: %v %+v", v.Class, a.Issues)
+		}
+	})
+	t.Run("a plain switch to a branch captures nothing it did not before", func(t *testing.T) {
+		wd := setup(t)
+		os.WriteFile(filepath.Join(wd, "gone.txt"), []byte("mine\n"), 0o644)
+		if got := captured(wd, analyze(t, wd, "git checkout other", true)); len(got) != 0 {
+			t.Errorf("an unforced checkout captured %v (git refuses, so nothing is overwritten)", got)
+		}
+	})
+}

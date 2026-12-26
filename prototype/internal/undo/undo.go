@@ -995,6 +995,12 @@ func restoreContent(cb ContentBackup) error {
 			return fmt.Errorf("removing the link that replaced %s: %w", cb.Path, err)
 		}
 	}
+	// An earlier undo step may have removed the folder the file was in (git
+	// reset --hard back to the old commit removes the folder of a file the other
+	// commit added), so the folder is made again.
+	if err := os.MkdirAll(filepath.Dir(cb.Path), 0o755); err != nil {
+		return fmt.Errorf("making the folder of %s again: %w", cb.Path, err)
+	}
 	if err := copyFile(cb.BackupPath, cb.Path, cb.Mode); err != nil {
 		return err
 	}
