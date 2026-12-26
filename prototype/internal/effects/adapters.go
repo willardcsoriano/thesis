@@ -67,6 +67,11 @@ type tarCmd struct {
 	short    map[byte]string   // short options seen, with their values
 	long     map[string]string // long options seen, with their values
 	strip    int               // --strip-components; -1 when it could not be read
+	// ambiguous is the first long option that is a prefix of several (tar rejects it).
+	ambiguous string
+	// oneTopDerived is set by --one-top-level given without a value (the folder is named
+	// after the archive); with an empty value (--one-top-level=) tar adds no folder.
+	oneTopDerived bool
 }
 
 // tarValueLetters are GNU tar's short options that take a value.
@@ -122,11 +127,19 @@ blocking-factor format label owner group mode mtime newer after-date newer-mtime
 			i = len(args)
 		case strings.HasPrefix(a, "--"):
 			name, val, has := strings.Cut(a[2:], "=")
+			full, amb := tarLongName(name)
+			if amb && t.ambiguous == "" {
+				t.ambiguous = a
+			}
+			name = full
 			if !has && longValue[name] && i+1 < len(args) {
 				i++
 				val = args[i]
 			}
 			t.long[name] = val
+			if name == "one-top-level" {
+				t.oneTopDerived = !has
+			}
 			switch name {
 			case "file":
 				t.file = val
@@ -210,6 +223,10 @@ func ruleTar(st *state, c *call) {
 	}
 	t := parseTar(c.args)
 	if t.mode == 0 || t.mode == 't' || t.mode == 'd' {
+		return
+	}
+	if t.ambiguous != "" {
+		st.unresolved(c, "tar "+t.ambiguous+" is a prefix of several options, so what it does is not known")
 		return
 	}
 	// Options that make tar run another program, whose effects are not visible here.
@@ -299,6 +316,18 @@ func ruleTar(st *state, c *call) {
 		}
 		if t.has('O', "to-stdout") {
 			return // members go to standard output
+		}
+		if top := t.long["one-top-level"]; top != "" || t.oneTopDerived {
+			// Everything goes into one folder, made if it is not there: the name given,
+			// or one derived from the archive's name.
+			if t.oneTopDerived {
+				var ok bool
+				if top, ok = tarArchiveDir(t.file); !ok {
+					st.unresolved(c, "tar --one-top-level derives the folder from the archive's name, which is not read for this name")
+					return
+				}
+			}
+			base = absIn(&scope{wd: base}, top)
 		}
 		keep := t.has('k', "keep-old-files", "skip-old-files")
 		st.extractInto(c, base, lines(out), extractOpts{strip: t.strip, noClobber: keep, replaces: true, recursiveUnlink: t.has(0, "recursive-unlink")})
