@@ -89,6 +89,20 @@ func TestWritingFormsAsk(t *testing.T) {
 		"less '-Pfoo$+!touch x' a.txt",
 		"less -P 'foo$Ox' a.txt",
 		"git tag --del v1",
+		// #465: the value of an option is not an option, and a stash's message
+		// may be a word that looks like a subcommand or an option.
+		"git tag --cleanup --list -d v1",
+		"git tag --cleanup --format -d v1",
+		"git tag --cleanup -l -d v1",
+		"git tag --clean --list -d v1",
+		"git tag -m -l -d v1",
+		"git tag -F -l -d v1",
+		"git tag -u -l -d v1",
+		"git switch --orphan fresh",
+		"git switch --orph fresh",
+		"git switch --orphan=fresh",
+		"git stash -m -- -u",
+		"git stash push --pathspec-from-file=paths.txt",
 		"git notes edit -m '' HEAD",
 		"git remote set-url -d origin x",
 		"git remote rename -d origin other",
@@ -117,7 +131,8 @@ func TestReadingFormsStillRun(t *testing.T) {
 		"git branch side", "git tag v2",
 		"jobs -l", "git remote -v", "git branch -v", "git branch -r --contains HEAD", "date -r a.txt +%s", "date -uIseconds",
 		"less -p 'end$' a.txt", "less -pmain a.txt", "git branch --sort -committerdate", "git branch -a --sort -committerdate",
-		"git tag -l --sort -v:refname", "git tag --sort -creatordate", "git remote set-head origin -a",
+		"git tag -l --sort -v:refname", "git tag --sort -creatordate",
+		"git tag --cleanup=strip -l", "git tag -l --points-at HEAD", "git tag --format -l", "git stash list", "git stash show", "git remote set-head origin -a",
 	} {
 		t.Run(cmd, func(t *testing.T) {
 			an := analyze(t, fixture(t), cmd, true)
