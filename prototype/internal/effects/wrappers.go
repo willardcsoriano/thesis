@@ -179,7 +179,7 @@ scan:
 				st.unresolved(c, errUnknownWD.Error())
 				return
 			}
-			p := absIn(isc, dir)
+			p := st.rawAbs(isc, dir)
 			if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
 				return // the wrapper cannot change to it, and runs nothing
 			}
