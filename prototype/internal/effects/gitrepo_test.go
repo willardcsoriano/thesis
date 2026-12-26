@@ -73,7 +73,9 @@ func TestGitRepositoryNotFoundOrNamedElsewhereAsks(t *testing.T) {
 
 	// A line that names no other repository and runs in one is unchanged: it is
 	// listed as before, and asks about nothing.
-	for _, args := range [][]string{{"init", "-q"}, {"add", "."}} {
+	// It has a commit: with none, HEAD cannot be read and the listing fails, which
+	// asks (#316).
+	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"}} {
 		if out, err := execIn(work, "git", args...); err != nil {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
