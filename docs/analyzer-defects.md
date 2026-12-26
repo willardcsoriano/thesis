@@ -275,6 +275,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
 
+## Defect 50: a branch create that git refuses was journaled with an inverse that deletes the branch already there (2026-12-26, #409)
+
+**Command shape:** `git checkout -b other` and `git switch -c other` when `other` already exists, and `git switch -c nb --track HEAD~1` or `git checkout -b nb --track HEAD~1` (git refuses: the start point is not a branch).
+
+**Cost:** git refuses these with exit 128 and changes nothing, but the analysis had already recorded the state change "creates branch" with the inverse `git branch -D <name>`, and the journal entry is written when the line ends, whatever its exit status. Undo then deleted the branch that was there before the line ran. A branch that was never merged is reachable only by that name, so its commits are lost. Measured with a loop test that approves the line: on the base all six rows fail, the `other` rows because undo deletes the existing branch, and the `--track` rows because undo runs a delete for a branch that was never made and reports an error.
+
+**Fix:** two parts. If `refs/heads/<name>` already exists when the line is analysed, git will refuse, so no state change and no inverse are recorded. For a refusal the analysis cannot predict (the `--track` rows), the inverse is now a guarded delete that runs `git branch -D` only if the branch exists when undo runs, so a create that failed leaves nothing to delete. The guard is weaker than knowing the line succeeded: a branch that appears between the line and its undo is still deleted. Recording the exit status of the line in the journal would close that and is a larger change, not made here.
+
+**Effect:** the loop asks as before (a state change always asks). `gitNewBranch` in `prototype/internal/effects/adapters.go` records the new inverse form, which `TestGitStashAndNewBranchHaveInverses` now pins. Tests: `prototype/internal/effects/gitnewbranch_test.go` (the analysis, and the guarded delete run for real) and `prototype/cmd/synapse/gitbranch_refused_test.go` (six lines through the loop, refs compared before and after undo). Related, not fixed: a state change with no file write may leave no journal entry, and a loop test that compares the folder tree leaves out `.git`, so it cannot show a branch left behind.
+
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
 **Command shape:** `cp -a ../src/.git .git && git reset --hard`, and the same with `checkout -f`, `restore .`, `switch -f --detach`, `stash`; `git --git-dir=../src/.git --work-tree=. reset --hard` (and `--git-dir ../src/.git` with a space, `-c core.worktree=.`, `GIT_DIR=… GIT_WORK_TREE=… git reset --hard`, `export GIT_DIR=…`, `env GIT_DIR=…`, and a `GIT_DIR` already in the environment).

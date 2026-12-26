@@ -1398,6 +1398,22 @@ func (st *state) gitNewBranch(c *call, root, name string, force bool) {
 		}
 		from = strings.TrimSpace(string(out))
 	}
+	// A branch of that name that is already there makes git refuse (exit 128) and
+	// change nothing, so there is nothing to undo, and an inverse that deleted it
+	// would delete work that this line did not create (#409).
+	if out, err := st.readOnly(c, []string{"git", "-C", root, "rev-parse", "--verify", "-q", "refs/heads/" + name}); err == nil && strings.TrimSpace(string(out)) != "" {
+		return
+	}
+	// The inverse deletes the branch only if it is there when the undo runs: git
+	// also refuses a create for a start point that is not valid or not a branch
+	// (`switch -c nb --track HEAD~1`), which this cannot always tell beforehand,
+	// and then there is no branch to delete.
 	st.an.States = append(st.an.States, StateChange{Subject: "git:branch:" + name, Change: "git creates branch " + name,
-		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, {"git", "-C", root, "branch", "-D", name}}, Source: c.src})
+		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, deleteBranchIfThere(root, name)}, Source: c.src})
+}
+
+// deleteBranchIfThere is the inverse of a branch create: it deletes the branch when it
+// exists and does nothing when the create was refused and left none.
+func deleteBranchIfThere(root, name string) []string {
+	return []string{"sh", "-c", `if git -C "$1" rev-parse --verify -q "refs/heads/$2" >/dev/null; then git -C "$1" branch -D -- "$2"; fi`, "sh", root, name}
 }
