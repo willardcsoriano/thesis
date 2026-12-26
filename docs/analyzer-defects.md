@@ -21,6 +21,7 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
 - [Defect 37: an untracked file in the way of the target commit was overwritten unwarned (2026-12-25, #392)](#defect-37-an-untracked-file-in-the-way-of-the-target-commit-was-overwritten-unwarned-2026-12-25-392)
+- [Defect 58: a forced branch creation overwrote an untracked file in the way (2026-12-26, #449)](#defect-58-a-forced-branch-creation-overwrote-an-untracked-file-in-the-way-2026-12-26-449)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -277,6 +278,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Not covered:** a switch or checkout without a force flag and without paths is left alone, because git refuses when a non-ignored untracked file is in the way. It still overwrites an ignored file silently, which is raised apart. A branch name that only exists on a remote (`git checkout feature`) is not forced, so it is not read.
 
 **Effect:** a forced switch, a hard reset to another commit and a checkout or restore of paths from another commit save the files in their way, and ask when the commit cannot be read. Tests: `prototype/cmd/synapse/gituntracked_test.go` runs twelve lines through the loop in the strict and capture modes and checks the folder after undo (twenty rows failed before the fix); `TestGitTargetOverUntrackedFiles` in `internal/effects` and `TestContentRestoreMakesItsFolderAgain` in `internal/undo`. Round 7: see the report on #392.
+
+## Defect 58: a forced branch creation overwrote an untracked file in the way (2026-12-26, #449)
+
+**Command shape:** `git checkout -f -b nb other` and `git switch -f -c nb other` (also `-fb`, `--force --create`, `--create=nb`), each with an untracked or ignored file that has the same name as a file `other` holds.
+
+**Cost:** these write `other`'s files over the working tree exactly as `git checkout -f other` does, but the git rule returned after recording the new branch and never read the starting point, so defect 37's save did not run. Checked against git: `checkout -f -b nb other` and `switch -f -c nb other` overwrite the file; `checkout -f -b nb` with no starting point also discards changes to tracked files. The same forms without `-f` are refused by git, and `-B` and `-C` already asked because moving an existing branch is not undone. `--discard-changes` alone does not overwrite untracked files, and git refuses it.
+
+**Fix:** a forced creation now runs the same two reads as a forced switch: the starting point's files against the untracked files, and the tracked changes the force discards. The branch name and starting point are read by `gitNewBranchOperands`. A name attached to its option (`-bnb`, `--create=nb`), a `--`, or an operand count it cannot read makes the line ask. The old code took the first operand as the name, so for `git checkout -bnb other` undo would have deleted the user's branch `other`; that line now asks.
+
+**Effect:** forced creations save the files in their way or ask. Test: the eight rows added to `gituntracked_test.go` (defect 37's), six of which failed in both the strict and capture modes before the fix (the `-B` and `-C` rows already asked). Round 7: see the report on #449.
 
 ## Open defects
 
