@@ -16,6 +16,15 @@ func TestGitSubcommandFromXargsAsksWhenUnresolved(t *testing.T) {
 		"cat subcommands | xargs git",
 		"echo . reset -q --hard | xargs git -C",
 		"echo user.name=x stash | xargs git -c",
+		// Through env, which hands git the same late operands (#412).
+		"echo reset -q --hard | xargs env git",
+		"echo -q --hard | xargs env git reset",
+		"echo reset -q --hard | xargs env VAR=x git",
+		"echo reset -q --hard | xargs env -i git",
+		"echo reset -q --hard | xargs env -u HOME VAR=x git -C .",
+		"echo reset -q --hard | xargs -n 1 env git",
+		"echo reset -q --hard | xargs nice env git",
+		"echo . reset -q --hard | xargs env git -C",
 	} {
 		if v := analyze(t, wd, cmd, false).Verdict(); v.Class != Unrecoverable {
 			t.Errorf("%q: %v %q, want unrecoverable", cmd, v.Class, v.Reasons)
@@ -29,12 +38,16 @@ func TestGitSubcommandFromXargsAsksWhenUnresolved(t *testing.T) {
 func TestGitSubcommandFromXargsIsJudgedWhenResolved(t *testing.T) {
 	wd := fixture(t)
 	for cmd, want := range map[string]Class{
-		"echo status | xargs git":          Recoverable,
-		"echo log --oneline | xargs git":   Recoverable,
-		"echo reset -q --hard | xargs git": Recoverable,
-		"echo -q --hard | xargs git reset": Recoverable,
-		"echo stash | xargs git":           Recoverable,
-		"echo clean -fdq | xargs git":      Unrecoverable,
+		"echo status | xargs git":                    Recoverable,
+		"echo log --oneline | xargs git":             Recoverable,
+		"echo reset -q --hard | xargs git":           Recoverable,
+		"echo -q --hard | xargs git reset":           Recoverable,
+		"echo stash | xargs git":                     Recoverable,
+		"echo clean -fdq | xargs git":                Unrecoverable,
+		"echo status | xargs env git":                Recoverable,
+		"echo reset -q --hard | xargs env VAR=x git": Recoverable,
+		"echo -q --hard | xargs env git reset":       Recoverable,
+		"echo clean -fdq | xargs env git":            Unrecoverable,
 	} {
 		v := analyze(t, wd, cmd, true).Verdict()
 		if v.Class != want {
@@ -51,6 +64,9 @@ func TestGitReadsStayReadOnlyUnderXargs(t *testing.T) {
 		"echo x | xargs git status",
 		"echo x | xargs git log -n1",
 		"echo x | xargs -I{} git log {}",
+		"echo x | xargs env git status",
+		"echo x | xargs env VAR=x git log -n1",
+		"echo x | xargs -I{} env git log {}",
 		"git",
 		"git --version",
 	} {
