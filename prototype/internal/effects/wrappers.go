@@ -695,7 +695,12 @@ func gitLateOperand(name string, words []string) []string {
 		return words
 	}
 	if _, sub, _ := gitSplit(words); sub == "" || sub == "config" {
-		return append(slices.Clone(words), "operand")
+		words = append(slices.Clone(words), "operand")
+		// A trailing -C or -c takes that operand as its value, which leaves the
+		// subcommand still missing: add the one xargs may supply after it.
+		if _, sub, _ := gitSplit(words); sub == "" {
+			words = append(words, "operand")
+		}
 	}
 	return words
 }

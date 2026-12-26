@@ -14,6 +14,8 @@ func TestGitSubcommandFromXargsAsksWhenUnresolved(t *testing.T) {
 		"echo reset -q --hard | xargs git -C .",
 		"echo reset -q --hard | xargs -n 1 git",
 		"cat subcommands | xargs git",
+		"echo . reset -q --hard | xargs git -C",
+		"echo user.name=x stash | xargs git -c",
 	} {
 		if v := analyze(t, wd, cmd, false).Verdict(); v.Class != Unrecoverable {
 			t.Errorf("%q: %v %q, want unrecoverable", cmd, v.Class, v.Reasons)

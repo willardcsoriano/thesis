@@ -23,6 +23,9 @@ var gitSubcommandOnStdin = []string{
 	// The same through the other ways to hand git its subcommand late.
 	"echo reset -q --hard | xargs -n 1 git",
 	"echo reset -q --hard | xargs git -C .",
+	// A trailing -C or -c takes the first stand-in as its value.
+	"echo . reset -q --hard | xargs git -C",
+	"echo user.name=x stash | xargs git -c",
 	"echo reset -q --hard | xargs -I{} git {}",
 	"echo -q --hard | xargs git reset",
 }
