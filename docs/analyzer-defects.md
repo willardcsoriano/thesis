@@ -293,7 +293,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** each of these captures a copy of `<gitdir>/index`, the way `reset` and `restore --staged` do, and takes the line rule of defect 27 (one such command plus `cd` and read-only commands). A dry run (`-n`, `--dry-run`) changes nothing and captures nothing. `git rm` without `--cached` is unchanged: it removes files, which are captured as before.
 
-**Not changed:** the objects `git add` writes into the object store stay (they are new files nothing refers to, and `git gc` removes them), and `git commit` after an add is still not undone by this (a line with a commit and an add is a separate gap, not part of this fix).
+**Not changed:** the objects `git add` writes into the object store stay (they are new files nothing refers to, and `git gc` removes them), and `git add -A && git commit -m x` asks (checked with the loop on 2026-12-26), so the commit is warned about rather than undone.
 
 **Effect:** these lines are undone exactly. Tests: `prototype/cmd/synapse/git_rewind_test.go` runs 17 rows through the loop with the analysis strict and compares the branch, the index, the diffs and the tree after undo (15 of the 17 failed on the unfixed code; the two that passed are dry runs), and a second test requires the single-command rows to be undone, never asked about; `prototype/internal/effects/resolvers_test.go` checks the plan. A line with two of these commands, `git add -A && git mv a b`, asks.
 
