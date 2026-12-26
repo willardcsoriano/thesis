@@ -295,7 +295,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** `git rm` (without `--cached`) and `git mv` call `gitRepoElsewhere`, and `gitRepoElsewhere` now also asks when the line's own scope has set either variable, or when the analysis cannot tell (`lineSetsGitRepo` in `gitrepo.go`). The command-line forms (`--git-dir`, `--work-tree`, `-c core.worktree`) are the business of #448 and are not changed here.
 
-**Effect:** a line that sets `GIT_DIR` or `GIT_WORK_TREE` for a git command that overwrites files now asks with the reason "GIT_DIR or GIT_WORK_TREE may be set" instead of the reason from a later check. Tests: `prototype/cmd/synapse/gitrmmvenv_test.go` (the loop, strict and capture, 11 lines, 10 subtests failing on the base) and `TestGitRmAndMvInARepositoryNamedByTheEnvironmentAsk` in `prototype/internal/effects/gitrepo_test.go`.
+**Effect:** a line that sets `GIT_DIR` or `GIT_WORK_TREE` for a git command that overwrites files now asks with the reason "GIT_DIR or GIT_WORK_TREE may be set" instead of the reason from a later check. Tests: `prototype/cmd/synapse/gitrmmvenv_test.go` (the loop, strict and capture, 11 lines, 10 subtests failing on the base) and `TestGitRmAndMvInARepositoryNamedByTheEnvironmentAsk` in `prototype/internal/effects/gitrepo_test.go`. CI: 3283 tests, 0 failed, 4 skipped (4 allowed), analysis coverage 85.7%. Round 7 rerun (2026-12-26): 5439 of 5439 rows unchanged.
 
 ## Open defects
 
