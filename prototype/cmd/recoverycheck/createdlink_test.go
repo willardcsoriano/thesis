@@ -47,6 +47,15 @@ func TestWritesThroughALinkTheLineCreatesAreNotExecuted(t *testing.T) {
 		"ln -s dir_c C && chmod -R 700 C/",
 		// A cd into a folder the line made.
 		"mkdir d9 && ln -s ../dir_c d9/C && cd d9 && echo x > C/item.txt",
+		// "rm -r C/" removes what the link leads to, not the link.
+		"ln -s dir_c C && rm -r C/",
+		"ln -s dir_c C && rm -rf C/",
+		"ln -s dir_c C && rm -r ./C/",
+		"ln -s dir_c C && rm --recursive C/",
+		// A cd to a name the shell leaves unexpanded goes where the analysis cannot see.
+		"mkdir d && cd d && cd ~- && rm -r dir_a",
+		"mkdir d && cd d && cd ~1 && rm -r dir_a",
+		"mkdir d && cd d && cd ~+ && rm -r dir_a",
 	} {
 		c := Case{ID: "link", Setup: nestingSetup, Cmd: cmd}
 		for variant := 1; variant <= 3; variant++ {
@@ -95,6 +104,25 @@ func TestWritesThroughALinkOnDiskStillRestore(t *testing.T) {
 		}
 		if !tr.ok {
 			t.Errorf("%s: V3 did not restore exactly: %v %v", cmd, tr.diffs, tr.undoErrs)
+		}
+	}
+}
+
+// "rm -r L/" on a link that is already on disk removes the contents of the folder it
+// leads to and keeps the link, which the analysis would record as a removal of the
+// link itself. "rm -r L" removes the link alone and is still undone.
+func TestRecursiveRemoveOfALinkOnDiskWithASlash(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{"rm -r L/", "rm -rf L/", "rm -r ./L/", "rm --recursive L/"} {
+		c := Case{ID: "rmlink", Setup: nestingSetup + linkSetup, Cmd: cmd}
+		for v := 1; v <= 3; v++ {
+			mustAsk(t, bw, c, v)
+		}
+	}
+	for _, cmd := range []string{"rm -r L", "rm L"} {
+		tr := runTrial(bw, Case{ID: "rmlink", Setup: nestingSetup + linkSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if tr.skipped != "" || !tr.ok {
+			t.Errorf("%s: skipped %q, V3 did not restore exactly: %v %v", cmd, tr.skipped, tr.diffs, tr.undoErrs)
 		}
 	}
 }

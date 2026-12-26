@@ -96,6 +96,14 @@ func TestVerdicts(t *testing.T) {
 		{"mkdir d9 && ln -s ../logs d9/L && cd d9 && echo x > L/x.log", false, Unrecoverable, nil},
 		{"mkdir d9 && cd d9 && touch f", false, Recoverable, []string{"create d9", "create d9/f"}},
 		{"ln -s logs L && rm L", false, Recoverable, nil},
+		// "rm -r L/" removes what the link leads to; a cd to an unexpanded tilde name
+		// leaves the folder unknown (#397).
+		{"ln -s logs L && rm -r L/", false, Unrecoverable, nil},
+		{"ln -s logs L && rm -rf ./L/", false, Unrecoverable, nil},
+		{"ln -s logs L && rm --recursive L/", false, Unrecoverable, nil},
+		{"mkdir d && cd d && cd ~- && rm -r logs", false, Unrecoverable, nil},
+		{"mkdir d && cd d && cd ~1 && rm -r logs", false, Unrecoverable, nil},
+		{"ln -s logs L && rm -r L", false, Recoverable, nil},
 		{"tar -czf src.tar.gz src && rm -rf src", false, RecoverableWithCapture, nil}, // rm still captured: the archive is not analysed as a backup
 		// compression is a transformation, not a move: the original must be captured
 		{"gzip big.log", false, RecoverableWithCapture, []string{"remove big.log", "create big.log.gz"}},
