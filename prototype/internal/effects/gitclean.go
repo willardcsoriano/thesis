@@ -235,6 +235,20 @@ func (st *state) lineTrustsClean() bool {
 						cleans++
 					}
 					return true
+				case "add", "stage", "mv":
+					// changes the index, which is copied (#432)
+					if parseOpts(rest, "").has("n", "dry-run") {
+						return true
+					}
+					cleans++
+					return true
+				case "rm":
+					// only the --cached form is listed by the index copy
+					o := parseOpts(rest, "")
+					if o.has("cached") && !o.has("n", "dry-run") {
+						cleans++
+					}
+					return true
 				}
 			}
 			switch {

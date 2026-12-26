@@ -275,6 +275,30 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
 
+## Defect 48: `git reset` without `--hard`, `checkout REV -- FILE` and `restore` from a revision or `--staged` were called recoverable with an empty plan (2026-12-26, #404)
+
+**Command shape:** `git reset --soft HEAD~1`, `git reset HEAD~1`, `git reset --mixed HEAD~2`, `git reset HEAD~1 -- FILE`, `git checkout HEAD~1 -- FILE`, `git checkout HEAD~1 FILE`, `git restore --source=HEAD~1 FILE`, `git restore -s HEAD~2 FILE`, `git restore --staged FILE`, and `git reset --keep` or `--merge`. Found by the exhaustive enumeration of #380: 14 of the 40 `git-reset` instances in its draw.
+
+**Cost:** the git-head capture was emitted only for `git reset --hard`, and the checkout adapter listed only files that differ from HEAD. A soft or mixed reset moved the branch with nothing recording where it was, and a mixed reset or a restore of the index lost the staged state. A checkout from an older revision rewrote a file that matched HEAD, which the dirty-file list never held, so its bytes were gone. Confirm and then undo left the branch, index or file different, with the analysis strict. `--keep` and `--merge` rewrite the working tree and were also silently recoverable.
+
+**Fix:** a reset that names one commit and no paths records the commit the branch was on as a state change, put back by `git reset --soft <sha>`, and skips the record when the target is that commit. Every reset except `--soft`, every restore with `--staged`, and every checkout or restore from a revision captures a copy of `<gitdir>/index`. `checkout REV -- PATHS` and `restore --source=REV PATHS` capture each file under PATHS that differs from REV, and a file REV has that the tree lacks is removed on undo. These lines take the line rule of defect 27. `--keep` and `--merge` ask. A revision git cannot resolve is left to the old behaviour, never guessed at.
+
+**Effect:** these lines are undone exactly, except that `--keep`, `--merge` and a line that fails the line rule are warned about. Tests: `prototype/cmd/synapse/git_rewind_test.go` runs each line through the loop with the analysis strict and compares the branch, the index, the diffs and the tree after undo (17 of 21 original rows failed on the unfixed code); `prototype/internal/effects/gitrewind_test.go` checks the plan. Found while testing it and raised apart (#432): `git add` and `git rm --cached` change the index with no capture. Not covered: several `-C` options, `GIT_DIR` in the environment, a directory source (see #430), and the cost of one index copy per such line.
+
+## Defect 55: `git add`, `git stage`, `git rm --cached` and `git mv` change the index and were called recoverable with an empty plan (2026-12-26, #432)
+
+**Command shape:** `git add tracked.txt`, `git add -A`, `git add .`, `git add -u`, `git add -f FILE`, `git add -N FILE`, `git stage FILE`, `git rm --cached FILE`, `git rm --cached -r .` and `git mv OLD NEW`. Found as the follow-up of #404, which covered the index for `reset`, `checkout REV -- FILE` and `restore`; the `git mv` row was found while testing this one.
+
+**Cost:** `git add` fell through to the list of subcommands that are safe because they leave the working tree alone, and `git rm --cached` returned at once, so the plan held nothing. After either, `git status` and `git diff --cached` differed from before and `synapse undo` did not put them back. `git mv` records the file move, but the rename it makes in the index was not.
+
+**Fix:** each of these captures a copy of `<gitdir>/index`, the way `reset` and `restore --staged` do, and takes the line rule of defect 27 (one such command plus `cd` and read-only commands). A dry run (`-n`, `--dry-run`) changes nothing and captures nothing. `git rm` without `--cached` is unchanged: it removes files, which are captured as before.
+
+**Not changed:** the objects `git add` writes into the object store stay (they are new files nothing refers to, and `git gc` removes them), and `git add -A && git commit -m x` asks (checked with the loop on 2026-12-26), so the commit is warned about rather than undone.
+
+**After merging #393 (defect 38):** a repository named by `--git-dir`, `--work-tree` or `GIT_DIR` is not the one whose index is copied, so the index copy asks in those cases (`gitIndexWrite` calls `gitRepoElsewhere`); `TestGitIndexCommandsNamingARepositoryAsk` has seven lines, five of which read as safe without it.
+
+**Effect:** these lines are undone exactly. Tests: `prototype/cmd/synapse/git_rewind_test.go` runs 17 rows through the loop with the analysis strict and compares the branch, the index, the diffs and the tree after undo (15 of the 17 failed on the unfixed code; the two that passed are dry runs), and a second test requires the single-command rows to be undone, never asked about; `prototype/internal/effects/resolvers_test.go` checks the plan. A line with two of these commands, `git add -A && git mv a b`, asks.
+
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
 **Command shape:** `cp -a ../src/.git .git && git reset --hard`, and the same with `checkout -f`, `restore .`, `switch -f --detach`, `stash`; `git --git-dir=../src/.git --work-tree=. reset --hard` (and `--git-dir ../src/.git` with a space, `-c core.worktree=.`, `GIT_DIR=… GIT_WORK_TREE=… git reset --hard`, `export GIT_DIR=…`, `env GIT_DIR=…`, and a `GIT_DIR` already in the environment).
