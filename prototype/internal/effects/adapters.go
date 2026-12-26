@@ -514,6 +514,17 @@ func ruleRsync(st *state, c *call) {
 		st.unrec(c, "rsync with a reference tree (--compare-dest, --copy-dest, --link-dest) removes destination files its dry run does not list")
 		return
 	}
+	// A backup (-b, or --backup-dir, which implies it) is a file the dry run itemizes
+	// no creation for, and --mkpath makes the destination's missing parents, which
+	// the dry run reports only as a count (rsync 3.5.0), so undo would leave them.
+	// A backup's name depends on --suffix and on where --backup-dir is, --delete
+	// backs up too and an existing backup is overwritten, so they ask instead of
+	// being modelled. --suffix alone makes no backup (rsync 3.5.0), so it is not a
+	// trigger; with -b it asks through -b (#268).
+	if o.has("b", "backup", "backup-dir", "mkpath") {
+		st.unresolved(c, "rsync option that makes backups or parent directories its dry run does not list")
+		return
+	}
 	// The dry run's itemized output is what is read: these silence it, turn it
 	// off, replace its format or send it to standard error, and an empty listing
 	// reads as "transfers nothing". On main's analyzer -q and --out-format did so.
