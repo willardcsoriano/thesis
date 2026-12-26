@@ -740,24 +740,32 @@ func ruleLn(st *state, c *call) {
 	if len(ops) == 0 {
 		return
 	}
-	var links []string
+	// pairs holds each link with the operand it points at.
+	type pair struct{ link, target string }
+	var pairs []pair
 	if t, has := o.val("t", "target-directory"); has {
 		for _, op := range ops {
-			links = append(links, filepath.Join(c.abs(t), filepath.Base(op)))
+			pairs = append(pairs, pair{filepath.Join(c.abs(t), filepath.Base(op)), op})
 		}
 	} else if len(ops) == 1 {
-		links = []string{filepath.Join(c.sc.wd, filepath.Base(ops[0]))}
+		pairs = []pair{{filepath.Join(c.sc.wd, filepath.Base(ops[0])), ops[0]}}
 	} else {
 		last := c.abs(ops[len(ops)-1])
 		if st.isDir(last) {
 			for _, op := range ops[:len(ops)-1] {
-				links = append(links, filepath.Join(last, filepath.Base(op)))
+				pairs = append(pairs, pair{filepath.Join(last, filepath.Base(op)), op})
 			}
 		} else {
-			links = []string{last}
+			pairs = []pair{{last, ops[0]}}
 		}
 	}
-	for _, l := range links {
+	for _, pr := range pairs {
+		l := pr.link
+		target := pr.target
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(l), target)
+		}
+		symbolic := o.has("s", "symbolic")
 		if _, exists := st.lstat(l); exists {
 			if o.has("f", "force") {
 				// The link replaces the file with a different inode. Writing the old bytes
@@ -768,6 +776,9 @@ func ruleLn(st *state, c *call) {
 			continue
 		}
 		st.add(c, Effect{Kind: Create, Path: l})
+		if symbolic {
+			st.virt.linkTo[l] = filepath.Clean(target)
+		}
 	}
 }
 

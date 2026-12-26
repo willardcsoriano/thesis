@@ -1415,6 +1415,27 @@ func (st *state) gitInit(c *call, wd string, global, rest []string) {
 		return
 	}
 	gitDir := filepath.Join(dir, ".git")
+	if st.virt.wasRemoved(gitDir) {
+		// An earlier part of the line took the real .git (or the folder) away, and
+		// undo puts it back where the .git this init makes would be. Removing the new
+		// one cannot be told apart from removing the original, so the line asks.
+		st.unresolved(c, "git init runs after the line removed or moved the repository it would make")
+		return
+	}
+	real, ok := st.followLinks(dir)
+	if !ok {
+		st.unresolved(c, "git init names a folder through links that cannot be followed")
+		return
+	}
+	if real != dir {
+		if st.virt.wasRemoved(filepath.Join(real, ".git")) {
+			st.unresolved(c, "git init runs after the line removed or moved the repository it would make")
+			return
+		}
+		if st.exists(filepath.Join(real, ".git")) {
+			return // the link leads to a repository already: a re-init
+		}
+	}
 	if st.exists(gitDir) {
 		return
 	}
@@ -1429,8 +1450,33 @@ func (st *state) gitInit(c *call, wd string, global, rest []string) {
 		st.add(c, Effect{Kind: Create, Path: missing[i], Dir: true})
 	}
 	st.add(c, Effect{Kind: Create, Path: gitDir, Dir: true})
-	st.an.States = append(st.an.States, StateChange{Subject: "git:init:" + dir, Change: "git init makes a repository in " + dir,
-		Inverse: [][]string{removeUnbornGitDir(dir)}, Source: c.src})
+	st.an.States = append(st.an.States, StateChange{Subject: "git:init:" + real, Change: "git init makes a repository in " + real,
+		Inverse: [][]string{removeUnbornGitDir(real)}, Source: c.src})
+}
+
+// followLinks resolves the symbolic links this line made on the way to p, so that
+// work done at a path is attributed to the folder the path really leads to. Links
+// that were on disk before the line are followed by the file system when the path
+// is looked up, so they are left alone. It reports false when the links loop.
+func (st *state) followLinks(p string) (string, bool) {
+	for hops := 0; hops < 16; hops++ {
+		moved := false
+		for q := p; q != "/" && q != "."; q = filepath.Dir(q) {
+			dir, made := st.virt.created[q]
+			target, linked := st.virt.linkTo[q]
+			if !made || dir || !linked {
+				continue
+			}
+			rest, _ := filepath.Rel(q, p)
+			p = filepath.Join(target, rest)
+			moved = true
+			break
+		}
+		if !moved {
+			return p, true
+		}
+	}
+	return p, false
 }
 
 // removeUnbornGitDir is the inverse of git init: it deletes dir/.git if it is there
@@ -1440,7 +1486,7 @@ func (st *state) gitInit(c *call, wd string, global, rest []string) {
 func removeUnbornGitDir(dir string) []string {
 	script := `d="$1/.git"
 [ -d "$d" ] || exit 0
-if git --git-dir="$d" rev-parse --verify -q HEAD >/dev/null 2>&1; then
+if git --git-dir="$d" rev-parse --verify -q HEAD >/dev/null 2>&1 || [ -n "$(git --git-dir="$d" for-each-ref --count=1 2>/dev/null)" ]; then
 	echo "not removing $d: the repository has commits made since git init" >&2
 	exit 1
 fi
