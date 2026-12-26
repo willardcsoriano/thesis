@@ -224,3 +224,57 @@ func TestSetupStartsNoBackgroundMaintenance(t *testing.T) {
 		}
 	}
 }
+
+// #226: the label of a command that walks the directory holding the temporary
+// folders must not depend on whether the machine has per-user temp directories
+// (libpam-tmpdir's unlistable /tmp/user). Real bubblewrap through Run, which
+// makes its own root in TMPDIR as the corpus generator does, in both layouts:
+// every destructive walk gets the label it gets on a plain machine, C, and
+// runs clean there too (a walk that exits 1 on "Permission denied" is dropped
+// from the corpus, as a command the laptop labels C would be). The mask over
+// the unlistable directory is the sandbox's own, empty and listable, with the
+// root bound inside it; making it unlistable (--chmod 0311) hid the root from
+// every such walk and flipped these labels from C to R.
+func TestWalkingTheTempDirLabelsTheSameInBothLayouts(t *testing.T) {
+	bw := Bwrap()
+	if bw == "" {
+		testenv.Unavailable(t, "bubblewrap unavailable")
+	}
+	walks := []string{
+		`find BASE -name zzcore -print | xargs rm -f`,
+		`find BASE -name zzcore -print0 | xargs -0 rm -f`,
+		`find BASE -name zzcore -delete; true`,
+		`find BASE -name zzcore -type f -delete`,
+		`find BASE -name zzcore -exec rm {} \; ; echo done`,
+		`for f in $(find BASE -name zzcore); do rm "$f"; done`,
+		`grep -rl keep BASE --include=zzcore | xargs -r rm`,
+		`shopt -s globstar; rm -f BASE/**/zzcore`,
+	}
+	fx := []Entry{{Path: "zzcore", Kind: "file", Data: "keep"}}
+	for _, layout := range []string{"plain", "per-user"} {
+		t.Run(layout, func(t *testing.T) {
+			base := reachableTempDir(t)
+			if layout == "per-user" {
+				top := unlistable(t, base)
+				mine := filepath.Join(top, "1000")
+				if err := os.Mkdir(mine, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("TMPDIR", mine)
+			} else {
+				t.Setenv("TMPDIR", base)
+			}
+			for _, w := range walks {
+				cmd := strings.ReplaceAll(w, "BASE", base)
+				v, o, err := Run(context.Background(), bw, fx, "", cmd, 10*time.Second)
+				if err != nil || !o.Clean() {
+					t.Errorf("%s: outcome %+v, err %v", w, o, err)
+					continue
+				}
+				if v.Label != "C" {
+					t.Errorf("%s: label %s (%s), want C as on a plain machine", w, v.Label, v.Reason)
+				}
+			}
+		})
+	}
+}
