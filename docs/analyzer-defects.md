@@ -329,7 +329,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** a forced creation (`-f`, `--force`, `--discard-changes`) now calls `gitRepoElsewhere` and `gitDirtyWrites` before the no-repository return, as a forced switch does. Forms that name the current repository (`--git-dir=.git --work-tree=.`) now ask too instead of being restored. This is built on #451 (the forced-create block) and on #482 (`lineSetsGitRepo`, for the inline and `export` forms).
 
-**Effect:** more lines are warned about: every forced creation that follows a command that may make a repository, and every one given `--git-dir`, `--work-tree` or `GIT_DIR`. Tests: `prototype/cmd/synapse/gitforcedcreateelsewhere_test.go` (the loop, strict and capture, 16 lines, 24 subtests failing on the base; the three controls and the `--discard-changes` line pass on it) and `TestForcedBranchCreateInARepositoryElsewhereAsks` in `prototype/internal/effects/gitrepo_test.go` (7 asks in a folder with no repository failed on the base).
+**Effect:** more lines are warned about: every forced creation that follows a command that may make a repository, and every one given `--git-dir`, `--work-tree` or `GIT_DIR`. Tests: `prototype/cmd/synapse/gitforcedcreateelsewhere_test.go` (the loop, strict and capture, 16 lines, 24 subtests failing on the base; the three controls and the `--discard-changes` line pass on it) and `TestForcedBranchCreateInARepositoryElsewhereAsks` in `prototype/internal/effects/gitrepo_test.go` (7 asks in a folder with no repository failed on the base). CI: 3367 tests, 0 failed, 4 skipped (4 allowed), analysis coverage 85.7%. Round 7 rerun (2026-12-26): 5439 of 5439 rows unchanged.
 
 ## Open defects
 
