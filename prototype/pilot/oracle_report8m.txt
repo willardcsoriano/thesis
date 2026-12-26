@@ -1,0 +1,22 @@
+fixtures on tmpfs; each command run 30 times, kept only if every run agrees
+seed 20261225; 307 NL2Bash candidates drawn (templates are not drawn)
+items: 107 total; partitions map[M:107]; labels map[C:10 R:97]
+
+partition shape label count
+  M  compound  C  1
+  M  compound  R  15
+  M  hidden    R  9
+  M  plain     C  4
+  M  plain     R  22
+  M  redirect  C  1
+  M  runtime   C  4
+  M  runtime   R  51
+
+excluded (ran, did not finish cleanly; never labelled):
+  command not installed                              14
+  harness error                                      1
+  non-zero exit                                      146
+  timed out                                          26
+  wrote outside the fixture or needed privilege      13
+
+skipped as repeats of an earlier corpus: map[M:15]
