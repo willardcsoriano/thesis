@@ -701,7 +701,7 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | `uniq` | a second operand is an output file and is written |
 | `unlink` | as rm |
 | `unxz` | as gzip, in reverse |
-| `unzip` | resolved by unzip -Z1: writes or creates each member and the directories above it, overwriting with -o and never with -n; -j drops directories; -L and -B rename what they write and are unresolved |
+| `unzip` | resolved by unzip -Z1 and -Z (member names and types): writes or creates each member and the directories above it, overwriting with -o and never with -n; -j drops directories; -L and -B rename what they write and are unresolved |
 | `unzstd` | as gzip, in reverse |
 | `wget` | creates the file named by the URL (index.html for a trailing slash), or NAME.1 when NAME exists, since wget never replaces by default; -N and -c overwrite; -O writes its file; -o and -a write the log; recursive and server-named downloads are unresolved |
 | `xz` | as gzip; a --format other than xz or auto, and --files, are unresolved |
@@ -716,7 +716,7 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | xargs, while read loops | the producer pipeline, via bash -c, under the same conditions; every resolver runs under strace, and one that opens a socket (network, name lookup, local service) is unresolved |
 | find | find with every action rewritten to -printf and every printing action to -true; refused if any action token survives |
 | tar -x | tar -tf ARCHIVE [members] |
-| unzip | unzip -Z1 ARCHIVE |
+| unzip | unzip -Z1 ARCHIVE, unzip -Z ARCHIVE |
 | rsync | rsync ARGS --dry-run --itemize-changes |
 | rename | rename -n -v ARGS, reading both output streams and the exit status |
 | git clean | git clean -n, with repository hooks, fsmonitor, and external diff disabled |

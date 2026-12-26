@@ -510,8 +510,20 @@ func ruleRm(st *state, c *call) {
 			st.unrec(c, "removes a top-level system directory "+p)
 			continue
 		}
+		if rec && strings.HasSuffix(op, "/") && (st.isLink(p) || isDiskLink(p)) {
+			// "rm -r L/" with L a link to a folder removes what the link leads to,
+			// not the link, so what is lost is the target's contents, which are
+			// recorded under the link's name here (#397).
+			st.askLink()
+		}
 		st.add(c, Effect{Kind: Remove, Path: p})
 	}
+}
+
+// isDiskLink reports whether p, as it stands on disk, is a symbolic link.
+func isDiskLink(p string) bool {
+	fi, err := os.Lstat(p)
+	return err == nil && fi.Mode()&fs.ModeSymlink != 0
 }
 
 func ruleRmdir(st *state, c *call) {
@@ -578,6 +590,39 @@ func ruleMv(st *state, c *call) {
 			st.add(c, Effect{Kind: Create, Path: target, Dir: sfi.IsDir()})
 		}
 		st.add(c, Effect{Kind: Remove, Path: sp, MovedTo: target})
+		st.moveLinks(sp, target, sfi.Mode()&fs.ModeSymlink != 0)
+	}
+}
+
+// moveLinks follows the links an earlier part of the line made when it moves sp to
+// target: sp itself, if it is a link (isSym says so for one on disk), and every link
+// below it.
+func (st *state) moveLinks(sp, target string, isSym bool) {
+	from, to := linkKey(sp), linkKey(target)
+	for k := range st.virt.links {
+		if strings.HasPrefix(k, from+"/") {
+			st.virt.links[to+strings.TrimPrefix(k, from)] = true
+		}
+	}
+	// A link on disk inside a moved directory is no longer reached by the new path,
+	// which does not exist yet, so it is recorded like one the line made.
+	count := 0
+	_ = filepath.WalkDir(sp, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if count++; count > st.a.MaxItems {
+			st.virt.links[to] = true // too many to list: anything below is doubted
+			return filepath.SkipAll
+		}
+		if d.Type()&fs.ModeSymlink != 0 && p != sp {
+			rel, _ := filepath.Rel(sp, p)
+			st.virt.links[filepath.Join(to, rel)] = true
+		}
+		return nil
+	})
+	if isSym || st.virt.links[from] {
+		st.virt.links[to] = true
 	}
 }
 
@@ -586,17 +631,28 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 	if !ok {
 		return
 	}
-	put := func(dst string) {
+	// A copy is a link to its source for cp -s and -l. A source that is a link is
+	// copied as a link by a recursive copy and by -P and -d, and followed by -L and by
+	// a plain cp; one inside a copied directory is followed only by -L.
+	linked := o.has("s", "symbolic-link", "l", "link")
+	asLink := !o.has("L", "dereference")
+	put := func(dst string, srcIsLink bool) {
+		existed := false
 		if _, exists := st.lstat(dst); exists {
+			existed = true
 			if !o.has("n", "no-clobber") {
 				st.add(c, Effect{Kind: Write, Path: dst})
 			}
 		} else {
 			st.add(c, Effect{Kind: Create, Path: dst})
 		}
+		if (linked || srcIsLink && asLink) && !(existed && o.has("n", "no-clobber")) {
+			st.markLink(dst)
+		}
 	}
+	srcLinks := fi.Mode()&fs.ModeSymlink != 0 || st.isLink(sp)
 	if !fi.IsDir() {
-		put(target)
+		put(target, srcLinks && o.has("r", "R", "a", "P", "d", "recursive", "archive", "no-dereference"))
 		return
 	}
 	if !o.has("r", "R", "a", "recursive", "archive") {
@@ -631,7 +687,7 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 			}
 			return nil
 		}
-		put(dst)
+		put(dst, d.Type()&fs.ModeSymlink != 0)
 		return nil
 	})
 }
@@ -749,7 +805,9 @@ func ruleLn(st *state, c *call) {
 		links = []string{filepath.Join(c.sc.wd, filepath.Base(ops[0]))}
 	} else {
 		last := c.abs(ops[len(ops)-1])
-		if st.isDir(last) {
+		// -n and -T treat the last operand as the link itself, never as a
+		// directory to put the links in, even when it is a link to one.
+		if !o.has("n", "no-dereference") && !o.has("T", "no-target-directory") && st.isDir(last) {
 			for _, op := range ops[:len(ops)-1] {
 				links = append(links, filepath.Join(last, filepath.Base(op)))
 			}
@@ -764,10 +822,12 @@ func ruleLn(st *state, c *call) {
 				// back through the new link would corrupt what it points at, so the old
 				// file is captured whole (a hardlink to its inode) and put back by rename.
 				st.add(c, Effect{Kind: Remove, Path: l})
+				st.markLink(l)
 			}
 			continue
 		}
 		st.add(c, Effect{Kind: Create, Path: l})
+		st.markLink(l) // symbolic or hard: a write through it lands on what it reaches
 	}
 }
 
@@ -801,7 +861,10 @@ func ruleTouch(st *state, c *call) {
 	o := parseOpts(c.args, "dtrD", "date", "reference")
 	for _, op := range o.operands {
 		p := c.abs(op)
-		if st.exists(p) {
+		if st.isLink(p) {
+			// touch sets the times of what the link reaches.
+			st.askLink()
+		} else if st.exists(p) {
 			st.virt.touched[p] = true
 		} else if !o.has("c", "no-create") {
 			st.add(c, Effect{Kind: Create, Path: p})
@@ -820,7 +883,7 @@ func metaRule(st *state, c *call, owner bool) {
 	if !st.needArgs(c) {
 		return
 	}
-	rec := false
+	rec, follow := false, false
 	var rest []string
 	for i, a := range c.args {
 		switch {
@@ -833,6 +896,9 @@ func metaRule(st *state, c *call, owner bool) {
 		case chmodFlag.MatchString(a):
 			if strings.ContainsAny(a, "R") {
 				rec = true
+			}
+			if strings.ContainsAny(a, "LH") {
+				follow = true
 			}
 		default:
 			rest = append(rest, a)
@@ -862,6 +928,12 @@ func metaRule(st *state, c *call, owner bool) {
 			if !unchanged(p) {
 				st.add(c, Effect{Kind: Meta, Path: p})
 			}
+			continue
+		}
+		// The walk below reads the disk, where a link the line made does not exist
+		// yet, so it would see nothing and record nothing.
+		if st.isLink(p) || st.throughLink(p) || (follow && st.linkUnder(p)) {
+			st.askLink()
 			continue
 		}
 		count := 0

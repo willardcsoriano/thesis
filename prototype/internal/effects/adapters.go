@@ -293,6 +293,11 @@ func ruleTar(st *state, c *call) {
 		if !ok {
 			return
 		}
+		names := lines(out)
+		verbose, ok := st.dryChecked(c, append([]string{"tar", "-tvf", c.abs(t.file)}, members...), false)
+		if !ok {
+			return
+		}
 		base := c.sc.wd
 		if t.dir != "" {
 			base = c.abs(t.dir)
@@ -301,7 +306,7 @@ func ruleTar(st *state, c *call) {
 			return // members go to standard output
 		}
 		keep := t.has('k', "keep-old-files", "skip-old-files")
-		st.extractInto(c, base, lines(out), extractOpts{strip: t.strip, noClobber: keep, replaces: true, recursiveUnlink: t.has(0, "recursive-unlink")})
+		st.extractInto(c, base, names, extractOpts{strip: t.strip, noClobber: keep, replaces: true, recursiveUnlink: t.has(0, "recursive-unlink"), plain: tarPlain(names, lines(verbose))})
 	default:
 		st.opaque(c, "tar mode not modelled")
 	}
@@ -317,11 +322,63 @@ type extractOpts struct {
 	replaces bool
 	// recursiveUnlink: tar removes a directory tree where the archive has a file.
 	recursiveUnlink bool
+	// plain says, for each listed name, that the member is a regular file and so
+	// cannot be a link. nil means the types are not known: every member that is not
+	// a directory counts as a possible link.
+	plain []bool
+}
+
+// tarPlain reads the types out of a `tar -tvf` listing, whose lines are in the same
+// order as the names of `tar -tf`: the first character is - for a regular file, and
+// l, h, c, b, p or d for anything else. A regular file's line ends with its name; a
+// listing of another length, or a regular file's line that does not, leaves every
+// member unknown (nil), so each is treated as a possible link.
+func tarPlain(names, verbose []string) []bool {
+	if len(names) != len(verbose) {
+		return nil
+	}
+	plain := make([]bool, len(names))
+	for i, line := range verbose {
+		// Only a regular file is trusted, and only when its line ends in its name; a
+		// link's line ends in its target, so any other type is simply not plain.
+		plain[i] = line[0] == '-'
+		if plain[i] && !strings.HasSuffix(line, " "+names[i]) {
+			return nil
+		}
+	}
+	return plain
+}
+
+// zipEntry matches an entry line of `unzip -Z`: the permission string (its first
+// character is the type: - file, l symbolic link, d directory), the version of the
+// program that made it and its host system. The header and footer lines do not match.
+var zipEntry = regexp.MustCompile(`^[-a-zA-Z?][-rwxsStTa?]{5,9}\s+\d+\.\d+\s+\S+\s`)
+
+// zipPlain reads the types out of an `unzip -Z` listing. As with tarPlain, any
+// mismatch with the names of `unzip -Z1` leaves every member unknown.
+func zipPlain(names, long []string) []bool {
+	var entries []string
+	for _, line := range long {
+		if zipEntry.MatchString(line) {
+			entries = append(entries, line)
+		}
+	}
+	if len(entries) != len(names) {
+		return nil
+	}
+	plain := make([]bool, len(names))
+	for i, line := range entries {
+		plain[i] = line[0] == '-'
+		if plain[i] && !strings.HasSuffix(line, " "+names[i]) {
+			return nil
+		}
+	}
+	return plain
 }
 
 func (st *state) extractInto(c *call, base string, names []string, o extractOpts) {
 	st.makeDirs(c, base)
-	for _, name := range names {
+	for i, name := range names {
 		isDir := strings.HasSuffix(name, "/")
 		name = strings.TrimSuffix(name, "/")
 		if o.junk {
@@ -368,6 +425,11 @@ func (st *state) extractInto(c *call, base string, names []string, o extractOpts
 			continue
 		}
 		st.writeTo(c, p)
+		// A link a later part writes through leads out of the tree; only a member
+		// the type listing shows to be a regular file cannot be one.
+		if o.plain == nil || !o.plain[i] {
+			st.markLink(p)
+		}
 	}
 }
 
@@ -411,7 +473,12 @@ func ruleUnzip(st *state, c *call) {
 	if !ok {
 		return
 	}
-	st.extractInto(c, base, lines(out), extractOpts{junk: o.has("j"), noClobber: o.has("n")})
+	names := lines(out)
+	long, ok := st.dryChecked(c, []string{"unzip", "-Z", c.abs(o.operands[0])}, false)
+	if !ok {
+		return
+	}
+	st.extractInto(c, base, names, extractOpts{junk: o.has("j"), noClobber: o.has("n"), plain: zipPlain(names, lines(long))})
 }
 
 // archiveReadable reports whether an archive can be listed now as it will be when the
@@ -596,8 +663,11 @@ func ruleRsync(st *state, c *call) {
 	// exist yet) is the file itself, not a directory to copy into.
 	if fi, err := os.Lstat(dest); err == nil && !fi.IsDir() {
 		for _, l := range lines(out) {
-			if itemizeLine.MatchString(l) {
+			if m := itemizeLine.FindStringSubmatch(l); m != nil {
 				st.add(c, Effect{Kind: Write, Path: dest})
+				if m[1][1] == 'L' || m[1][0] == 'h' {
+					st.markLink(dest) // it replaced the file with a link
+				}
 				return
 			}
 		}
@@ -605,6 +675,9 @@ func ruleRsync(st *state, c *call) {
 	} else if err != nil && len(ops) == 2 && !strings.HasSuffix(ops[1], "/") {
 		if sfi, serr := os.Lstat(c.abs(ops[0])); serr == nil && !sfi.IsDir() {
 			st.add(c, Effect{Kind: Create, Path: dest})
+			if sfi.Mode()&fs.ModeSymlink != 0 {
+				st.markLink(dest) // a link copied as a link
+			}
 			return
 		}
 	}
@@ -652,6 +725,9 @@ func ruleRsync(st *state, c *call) {
 			// An existing entry whose content stays: rsync changes its permissions,
 			// owner, group, ACL or extended attributes.
 			st.add(c, Effect{Kind: Meta, Path: p})
+		}
+		if m[1][1] == 'L' || m[1][0] == 'h' {
+			st.markLink(p) // a symlink, or a hard link to another file of the transfer
 		}
 	}
 }
