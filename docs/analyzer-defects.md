@@ -284,7 +284,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Not changed:** the fix asks; it does not resolve the copy against everything the other stages can add. `wait` is not modelled, so a job counts against everything after it, even after a `wait`. A change before the job on the line is covered by the text-order guard. Not covered (#481): a glob copy (`cp dir_a/* dir_b`) is not recorded as a read, a racing write to rsync's `--files-from` list, and racing writes on the destination side (`rsync --delete`, `cp -r dir_a/.` against a `mv` into the destination). A copy inside a script level is checked for what an earlier part of the enclosing line did only through the shared overlay (creations, removals, touches), not through the enclosing line's writes.
 
-**Effect:** the round-7 corpus (5439 lines) gives the same verdict on every line after the fix (2026-12-26, `listpilot` rerun compared with the committed result), so the committed numbers stand. The racing shapes are not in that corpus; the sandbox test is what measures them.
+**Effect:** the round-7 corpus (5439 lines) gives the same verdict on every line after the fix, including the script-level and touch changes (2026-12-26, `listpilot` rerun compared with the committed result; only N057's `ls -t` reason text moved, which is mtime-tie noise that changes no verdict), so the committed numbers stand. The racing shapes are not in that corpus; the sandbox test is what measures them.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
