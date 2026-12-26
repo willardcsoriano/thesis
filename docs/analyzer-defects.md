@@ -20,6 +20,8 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 52: `..` after a symlink cleaned as text (2026-12-26, #399)](#defect-52--after-a-symlink-cleaned-as-text-2026-12-26-399)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -286,6 +288,20 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Not changed:** a move whose destination is never written is still undone by moving back (nothing is copied); a chain of moves with no write is already captured by hardlink, which is safe because nothing changes the inode.
 
 **Effect:** the loop test `prototype/cmd/synapse/moved_then_written_test.go` runs eleven lines through the loop with the analysis strict, undoes each and compares every file's content; ten of the eleven failed before the fix. Unit tests in `prototype/internal/effects/movedwritten_test.go` check the plan. Round 7: see the report on #403.
+
+## Defect 52: `..` after a symlink cleaned as text (2026-12-26, #399)
+
+**Command shape:** with `lk2` a symlink to `sub/deep`, `cp -r dir_a lk2/../out`, `echo x > lk2/../r.txt`, `rm lk2/../z.txt`, `mv`, `mkdir`, `touch`, `chmod` and `ln -s` with a `lk2/..` path, and the same after `cd lk2` with `../z.txt`.
+
+**Cost:** the analysis cleaned a path as text (`absIn` used `filepath.Clean`), so `lk2/../out` became the folder holding the link. The shell hands `..` to the kernel, which goes to the folder above where the link leads, `sub`. Every effect was listed in the wrong folder: the copy, the redirect or the mkdir created `sub/out` and undo reported it as extra and left it; a `rm` or `mv` removed `sub/z.txt` with nothing saved, and a write or `chmod` changed it with nothing captured. Found by the independent review of #293's fix; it predates that change.
+
+**Reproduced in the sandbox (2026-12-26):** 19 of 28 lines in `TestDotDotAfterASymlinkAsksOrRestores` left the tree different after undo (`extra sub/out`, `missing sub/z.txt`, `content sub/z.txt`, `mode sub/z.txt`). The other nine already restored: `..` after a real folder, `cd -P`, and lines such as `cd lk2 && cp ../z.txt out_z` where only the file read is misplaced and what is written lands where it was listed.
+
+**Fix:** `absIn`, which resolves every operand and redirect, now walks a path containing `..` the way the kernel does (`physicalClean` in `analyze.go`): each `..` applies to the part before it with its symlinks resolved (`resolvedPath`). A part that does not exist cannot be resolved, so there the text is cleaned as written, which is also where the command fails. A path without `..` is cleaned as before. `cd` keeps the shell's logical path (`absLogical`), because bash cleans `cd a/../b` as text; `cd -P` was already physical.
+
+**Tests:** `internal/effects/dotdot_test.go` (the path table and `cd lk2 && touch ../t.txt`) and `cmd/recoverycheck/dotdot_test.go` (the 28 lines, each asking or restored exactly by V3). Both fail without the fix.
+
+**Not covered:** a symlink the same line creates, then `..` after it (`ln -s sub lk && cp a lk/../b`). The link does not exist when the line is analysed, so the part before `..` cannot be resolved and the text is cleaned. #257 (created symlinks) is the place for it.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
