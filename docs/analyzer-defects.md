@@ -287,6 +287,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
 
+## Defect 80: `git rm` and `git mv` in a repository named by `GIT_DIR` or `GIT_WORK_TREE` on the line (2026-12-26, #482)
+
+**Command shape:** `GIT_DIR=r2/.git GIT_WORK_TREE=r2 git rm -f keep.txt`, the same after `export GIT_DIR=r2/.git GIT_WORK_TREE=r2`, with `env`, and `GIT_DIR=r2/.git GIT_WORK_TREE=r2 git mv -f keep.txt untracked.txt`, run in a folder that is itself a repository.
+
+**Cost:** the two variables name another repository, so git removes or overwrites that repository's `keep.txt` and `untracked.txt`. The analysis judged the line against the folder it ran in, called it recoverable, captured the folder's own copy and ran it unasked. The other repository's uncommitted edits were gone, and `synapse undo` restored the wrong files. Two causes: `git rm` and `git mv` never asked when a repository was named elsewhere, and the check that did ask for `reset --hard`, `checkout`, `restore`, `switch`, `stash` and `git clean` (defect 38) read only the process environment and the caller's, so a `NAME=value git ...` prefix or an earlier `export` on the line itself was never seen. Those callers asked only because another check also fired.
+
+**Fix:** `git rm` (without `--cached`) and `git mv` call `gitRepoElsewhere`, and `gitRepoElsewhere` now also asks when the line's own scope has set either variable, or when the analysis cannot tell (`lineSetsGitRepo` in `gitrepo.go`). The command-line forms (`--git-dir`, `--work-tree`, `-c core.worktree`) are the business of #448 and are not changed here.
+
+**Effect:** a line that sets `GIT_DIR` or `GIT_WORK_TREE` for a git command that overwrites files now asks with the reason "GIT_DIR or GIT_WORK_TREE may be set" instead of the reason from a later check. Tests: `prototype/cmd/synapse/gitrmmvenv_test.go` (the loop, strict and capture, 11 lines, 10 subtests failing on the base) and `TestGitRmAndMvInARepositoryNamedByTheEnvironmentAsk` in `prototype/internal/effects/gitrepo_test.go`.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
