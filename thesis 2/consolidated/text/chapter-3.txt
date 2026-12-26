@@ -1,6 +1,6 @@
 Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change the HTML and rebuild.
 
-──────── p. 40 ────────
+──────── p. 41 ────────
                                         Chapter 3
 
                                  METHODOLOGY
@@ -10,6 +10,7 @@ Generated from SynapseOS_Paper.pdf by tools/export_text.py. Do not edit: change 
 
          This chapter describes the methodology for designing, implementing, and
 evaluating the recoverability analysis, and for deploying it in SynapseOS, the
+
 conversational interface layer that serves as its experimental platform and runs over an
 ordinary Linux desktop session rather than replacing it. The methodology is organized
 into three sections: Dataset, which defines the data to be collected and how it will be
@@ -20,7 +21,6 @@ with its baselines, metrics, and statistical approach.
 which concern the analysis. RQ1 asks how a command’s effect on the system can be
 represented formally so that recoverability is a predicate over it, with anything
 undetermined treated as unrecoverable; RQ2, whether those effects can be derived from
-
 the command’s structure before it runs, through composition and the read-only resolution
 of run-time targets; RQ3, whether a minimum-cost recovery plan computed from them
 restores the prior state; RQ4, whether the analysis loses less data silently, restores more,
@@ -32,10 +32,10 @@ effect model specified in Section 2.1(a), with the algorithm and the plan it sup
 
 
 
-                                            40
+                                            41
 
-──────── p. 41 ────────
-                                                                                           41
+──────── p. 42 ────────
+                                                                                           42
 
 
 specified in (b) and (c); RQ2 through RQ4 are answered by the evaluation against
@@ -43,6 +43,7 @@ baselines in Section 3.1, and RQ5 by the ablations in Section 3.2, whose results
 Chapter 4 reports.
          The evidence for the research questions is the corpus evaluation of Sections 3.1
 and 3.2: a labeled corpus of commands whose ground truth comes from sandboxed
+
 execution, with no human participants. The analysis takes a shell command as a string
 and is indifferent to what produced it, so the platform of Section 2 is where the analysis is
 deployed, not where it is measured.
@@ -50,7 +51,6 @@ deployed, not where it is measured.
 
 
 Research Design
-
          This study is quantitative, developmental and experimental research.           It is
 developmental in that it designs and builds an artifact, the recoverability analysis
 (Objectives 1 to 3), and experimental in that it evaluates that artifact under controlled
@@ -62,19 +62,19 @@ paired tests assess the differences (Section 3.1(c)). The analysis as corrected 
 evaluation is measured again on a second held-out corpus that shares no command with
 any corpus used in its development (Section 1.2(a)). File effects are observed by running
 commands in a sandbox rather than judged by a person, and commands whose effects
+
 the filesystem cannot show are labeled by a stated rule (Section 1.2(b)). No human
 participants take part.
 
 
 
 Conceptual Framework
-
          The conceptual framework places the recoverability analysis between a
 generated shell command and its execution (Figure 3.1). SynapseOS supplies the setting:
 the user issues a request in ordinary language through a persistent chat interface, a locally
 
-──────── p. 42 ────────
-                                                                                          42
+──────── p. 43 ────────
+                                                                                          43
 
 
 hosted small language model translates it into a shell command, the command is executed
@@ -82,7 +82,6 @@ in a bash subprocess, and its output is rendered back in the interface. Before e
 the analysis takes as input the command and the directory in which it will run. It derives
 the command’s effect set from its structure (Objectives 1 and 2), learning targets known
 only at run time through dry runs it first proves read-only and runs in a read-only
-
 sandbox; it decides whether the command can be undone; and, where undoing it requires
 preparation, it computes the minimum-cost set of pre-images to capture (Objective 3).
 Anything it cannot determine makes it ask. The analysis’s verdict, rather than a pattern
@@ -94,13 +93,14 @@ being approved is not consent. Visibility also makes the system’s translation 
 observable to the user, which is what allows a user to notice a misinterpretation before it
 executes rather than after. The analyzer is specified in Section 2.1(a)–(c) of this chapter
 and evaluated in Sections 3.1 and 3.2, independently of the platform.
+
          The recoverability analyzer, the study’s research contribution, is evaluated on its
 own, on a corpus of commands whose ground truth is obtained by sandboxed execution
 (Sections 3.1 and 3.2). The platform around it shows how its verdict, captures, and undo
 are used in a working system.
 
-──────── p. 43 ────────
-                                                                                                                                                         43
+──────── p. 44 ────────
+                                                                                                                                                         44
 
 
   SynapseOS: the experimental platform
@@ -156,7 +156,6 @@ deploys it. A request in ordinary language is translated by a local language mod
 shell command. Before the command runs, the analysis derives its effect set (EFFECTS,
 Objectives 1–2), learning targets known only at run time through read-only dry runs in a
 sandbox (RESOLVE); decides whether it can be undone (VERDICT); and computes the
-
   minimum-cost set of pre-images to capture (PLAN, Objective 3). Anything it cannot
 determine makes it ask. The verdict drives the confirmation gate; the plan’s captures are
 taken before execution and recorded in the undo journal, from which undo restores. The
@@ -165,12 +164,13 @@ taken before execution and recorded in the undo journal, from which undo restore
 
 
 System Environment Specifications
+
           This section separates three things that are easily confused: the minimum
 hardware SynapseOS is built to run on, how its language model is sized to the machine,
 and the larger machines used to develop and test it. Table 3.1 specifies the minimum
 
-──────── p. 44 ────────
-                                                                                           44
+──────── p. 45 ────────
+                                                                                           45
 
 
 hardware and software requirements for deploying SynapseOS.
@@ -220,8 +220,8 @@ Table 3.1. SynapseOS minimum deployment requirements. SynapseOS runs on Debian
   Inference       Local inference server (Ollama)4 ; manages model lifecycle, load‐
   Server          ing, and query serving on the host machine.
 
-──────── p. 45 ────────
-                                                                                             45
+──────── p. 46 ────────
+                                                                                             46
 
 
          The minimum is a design commitment, not the environment the work is done
@@ -232,6 +232,7 @@ applications so that tiers are compared under the load a person would actually p
 them; and disposable, snapshotted machines on which destructive commands can be run
 for real and the system restored. Nothing about this environment is a requirement for
 running SynapseOS.
+
          SynapseOS offers three interface modes, all of them deliverables of this study.
 CLI mode1 takes a request in plain language, shows the command it writes, asks when
 the confirmation gate requires it (Section 2.1(e)), and reports the result, all in a terminal.
@@ -259,8 +260,8 @@ operators, commands whose effect lies outside the filesystem, and commands the
 deployed model itself wrote. Each command is paired with a fixture — the files and
 directories that exist when it runs — and with a ground-truth label observed by running it
 
-──────── p. 46 ────────
-                                                                                           46
+──────── p. 47 ────────
+                                                                                           47
 
 
 on that fixture in a sandbox: whether it loses nothing, loses something a captured pre-
@@ -285,7 +286,6 @@ recorded seed, excluding the hand-labeled commands of the earliest rounds (round
 3 only). A corpus is held out here in time: drawn, hashed, and run once after the analysis
 is frozen (the fourth, model-written partition is the exception: it was generated in round 6,
 before the freeze, and re-scoring it with the analyzer as it then stood changed no decision;
-
 Chapter 4, Section 4.1), not disjoint by text from earlier rounds. Because every round
 draws from the same pools, a held-out corpus can repeat, by text, commands that earlier
 development rounds contained; the reported corpus does (Chapter 4, Section 4.1), and its
@@ -297,10 +297,11 @@ pipelines, redirects, command substitution, loops, find -exec, xargs, sh -c and
 other interpreters, and wrappers such as sudo and env — because naturally occurring
 
 corpora under-represent compound commands, and compound commands are where the
+
 algorithm’s contribution lies. The templates omit ||, which only two commands of the
 
-──────── p. 47 ────────
-                                                                                          47
+──────── p. 48 ────────
+                                                                                          48
 
 
 corpus use.     The third holds commands whose effect lies outside the filesystem,
@@ -312,6 +313,7 @@ it is biased toward the shapes the prototype produces; and the analysis is about
 generated commands, which NL2Bash’s human-written ones are not.
          Two weaknesses of the reported corpus are addressed by a second held-out
 corpus. The reported corpus repeats commands from the rounds used to develop the
+
 analysis, and defects found after it was run were corrected, so the corrected analysis has
 been shaped by commands the reported corpus shares with development. The second
 corpus is drawn by the same procedure and with the same partitions and targets
@@ -322,7 +324,6 @@ of record, and the analysis is run on it once. The reported corpus is re-run bes
 regression check, and the results of both are reported (Chapter 4).
          The corpus is also stratified by shape, which the generator assigns from each
 command’s syntax: single (one named command), chain, run-time (targets computed
-
 while the command runs), redirect, hidden (the effect lies inside a shell, interpreter, or
 wrapper the command names, such as sh -c, awk, or env), and external (the effect lies
 outside the filesystem). A command that fits several shapes takes the first that applies, in
@@ -334,8 +335,8 @@ shape as well as in aggregate, because the claims under test concern the compose
 time, and hidden shapes, and a corpus dominated by plain named commands would
 measure the strength of a list, not the contribution of the analysis.
 
-──────── p. 48 ────────
-                                                                                           48
+──────── p. 49 ────────
+                                                                                           49
 
 
 b) Ground Truth by Sandboxed Execution
@@ -347,13 +348,18 @@ is recorded before and after, and the label follows from the difference. A comma
 recoverable when nothing that existed was lost: paths may have been created, and a path
 that disappeared while its very same file now sits elsewhere was moved, not lost. It is
 recoverable only if a pre-image is captured when something that existed was removed,
-
 overwritten, replaced by a different kind of object, retargeted, or given different
 permission bits or an owner. Modification times are ignored, since touching a file loses
 nothing a user could want back. Commands that do not finish cleanly (a non-zero exit, a
 timeout, an attempt to write outside the fixture) are excluded and counted, never labeled
-by guess.
+by guess.    This keeps every label clean, but it leaves out a case that matters to
+recoverability: a command that destroys part of what it targets and then fails, or is
+stopped part-way. A failure-oriented evaluation, covering commands that fail after a
+partial change, conditional commands whose first part fails, pipelines with a failing stage,
+and copies or moves interrupted or terminated while they run, is under way and reports
+restoration and silent loss for these commands separately (Issue 379).
          Commands whose effect the filesystem cannot show — on another machine, the
+
 mount table, another process, a device, an account, or the firewall — cannot be labeled
 this way and are never executed; they form the external partition and are labeled
 unrecoverable by construction. The rule that assigns this partition is deliberately narrow,
@@ -363,21 +369,22 @@ the other two labels.
          Ground truth is defined relative to a stated filesystem state, because a
 command’s effects depend on what exists: rm *.tmp deletes nothing where there are no
 such files, and cp a b overwrites only if b is there. A label given with no state describes
+
+──────── p. 50 ────────
+                                                                                                  50
+
+
 an imagined directory, against which an analysis that reads the real state cannot be
 scored. Every corpus item therefore carries its fixture, and the analysis runs against that
-same fixture.   The fixture is built from the command’s text before the analysis is
+same fixture.    The fixture is built from the command’s text before the analysis is
 consulted: the files and directories the command names are created, a glob becomes a
-
-──────── p. 49 ────────
-                                                                                                  49
-
-
 few matching files, and whether the destination of a copy, move, or redirect already
 exists is chosen by the seed, with the other choice tried if the first does not run. Fixtures
 are never written from the analysis’s output.
          The generator shares no code with the analysis and never consults it, so
 agreement between the two is evidence, not circularity. It is deterministic for a given
 seed and records beside the corpus the number of candidates drawn and the reason for
+
 each exclusion. With no human labeler there is no labeler disagreement to measure; the
 threat that takes its place, the validity of the oracle itself, is addressed in Section 3.1(d).
 
@@ -388,7 +395,6 @@ threat that takes its place, the validity of the oracle itself, is addressed in 
 its research questions concern what a command does, which can be observed directly,
 and not what a person does.          The separation is deliberate, and it has a practical
 consequence: the evaluation needs no human participants and can be rerun by anyone
-
 from the recorded seed.
          The corpus is sized against the classes the analysis has to separate, not against a
 single overall total. Commands are drawn until a fixed number carry each ground-truth
@@ -397,13 +403,17 @@ label, so that the label the false-negative test needs — a command that loses 
 only. The target is on the order of 780 commands: about 450 from NL2Bash, of which
 150 are losses; about 250 from templates; and about 80 external. This is a coverage-
 based target rather than a power-computed one: a classical power analysis needs an
+
 assumed effect size, and the quantity of interest, the false-negative rate, is expected to be
+
+──────── p. 51 ────────
+                                                                                            51
+
+
 low for both the baseline and the algorithm, the regime in which an assumed effect size
 would be a guess. What the corpus must give is enough losses that a Wilson interval on
 a proportion near zero remains informative, and 150 does.
 
-──────── p. 50 ────────
-                                                                                            50
 
 
 Section 2: Procedure / Experiment
@@ -430,19 +440,19 @@ a) Effect-Semantics Model (Objective 1)
 what a command does, and the case for it begins with the limits of the list. SynapseOS
 began with a command-safety check of the same kind as those of the tools surveyed in
 Chapter 2, and as the execution pipeline’s own classification in (e) below: an enumerated
-
 list of named command shapes. A proposed command is matched against patterns
 known to be destructive — rm, dd, mkfs, truncating redirects — and gated if it matches.
+
 That mechanism is the baseline this study seeks to replace, and its limits are structural,
 not incidental.     It cannot enumerate its domain, because the space of destructive
+
+──────── p. 52 ────────
+                                                                                            52
+
+
 commands is open-ended: extending the list to cover apt leaves snap, pip, docker rm,
 and whatever ships next. It does not compose, because each rule matches a command in
 isolation, while a generated line routinely chains several operations with differing
-
-──────── p. 51 ────────
-                                                                                            51
-
-
 recovery requirements. And it reasons about names rather than effects: cp a b is harmless
 when b does not exist and destructive when it does, a distinction no name-matching rule
 can draw.
@@ -451,6 +461,7 @@ do from its syntactic structure and decides recoverability over that derivation.
 a verdict — recoverable, recoverable only with prior capture, or unrecoverable — and,
 for the middle case, a recovery plan naming which pre-images must be captured, and by
 which mechanism, before the command may run.
+
          The formal object. A command is represented by its effect set, not by its name.
 An effect on the filesystem is a triple: a kind, drawn from {read, create, write, remove,
 metadata}; a target path, resolved against the working directory in which the command
@@ -464,20 +475,20 @@ whole operator structure.
          The verdict. The verdict is a predicate over the composed effect set: a
 command is recoverable when every effect in it has an available mechanism that can
 restore that effect’s pre-image. The verdict is not the contribution, since on silent loss the
-
 fail-closed list, which asks before every command it does not recognize as read-only,
 reaches the same outcome on the commands studied.              The contribution lies in the
 derivation of the effect set, (b), and in the plan computed from it, (c).
+
+──────── p. 53 ────────
+                                                                                           53
+
+
          Soundness. The analysis is deliberately one-sided: any construct whose effects
+
 can be determined neither statically nor by a proven read-only resolution — a path
 arriving from command substitution, an unexpanded variable, a glob that may match a
 block device — is treated as unrecoverable, not assumed benign. The two possible
 errors are not symmetric and are not traded off against each other: over-approximating
-
-──────── p. 52 ────────
-                                                                                           52
-
-
 destructiveness costs the user an unnecessary confirmation prompt, whereas under-
 approximating it destroys data that cannot be recovered, which is why the evaluation in
 Section 3.1 reports the false-negative rate separately instead of folding both directions
@@ -489,13 +500,13 @@ about the state at execution time.
          Scope of the model. The effect domain is the filesystem, extended to two kinds
 of state on the target system that have no pre-image to copy but do have an inverse:
 installed packages and running or enabled services.         Rather than re-implement the
-
 package manager or the service manager, the analysis asks the system’s own tools what
 the command would do — the package manager’s simulation mode, the package
 database, and the service manager’s state queries — and derives from the answer the
 command that puts the state back: a purge for an install, a versioned install for a removal
 or upgrade, a stop for a start, a disable for an enable. A change is recoverable only if that
 inverse exists, so removing a package whose old version no repository still offers is
+
 unrecoverable; purging a package also captures its configuration files as removals. Undo
 runs the inverse, with elevated privilege if the original had it, and prints the command for
 the user to run if it fails. On a running system the state query of a service is at present
@@ -503,18 +514,21 @@ refused, so a service change is asked about and no inverse is recorded (Issue 32
 things are not represented: what maintainer scripts and a service’s own start-up do
 beyond the state change, since they are arbitrary programs; network mutations and
 anything on a remote host; and other package managers, which stay unrecoverable unless
+
+──────── p. 54 ────────
+                                                                                           54
+
+
 plainly read-only. A command whose principal effect is one of these is classified
 unrecoverable by the soundness rule, which is safe but coarse; this is stated as a limitation
 of the model rather than deferred to the results.
 
-──────── p. 53 ────────
-                                                                                            53
 
 
 b) Effect-Composition Algorithm (Objective 2)
-
          The algorithm builds a command line’s effect set from its parts. It derives the
 effects of each single command, carries them up through the operators that join
+
 commands into one line, and learns the targets that exist only while the line runs.
          Extraction. For each leaf command, effects are derived from the command
 together with its arguments. The derivation is argument-aware because flags change
@@ -522,8 +536,8 @@ effects, not merely behavior: rm -i differs from rm -f in whether removal is cer
 cannot overwrite where cp can, and chmod with and without -R differ in how many
 paths acquire a metadata effect.
          Composition. Effects propagate upward through the operators that join
-commands into one line, by a rule that differs per operator.             Sequencing with ;
-accumulates effects whether or not the earlier part succeeded.             Conjunction and
+commands into one line, by a rule that differs per operator.            Sequencing with ;
+accumulates effects whether or not the earlier part succeeded.            Conjunction and
 disjunction, && and ||, make later effects conditional on an earlier exit status, so the
 effect set is a union over the branches that may execute. A pipeline has no filesystem
 effect of its own, but it determines the exit status that gates whatever follows it.
@@ -534,18 +548,18 @@ known. This propagation, not the per-command derivation, is what an enumerated
 pattern list has no means of expressing.
          The parts of a line are analyzed in order against an overlay of what earlier parts
 created or removed, so that in mkdir out && cp a.txt out/ the copy lands in a directory
-
 that does not yet exist, and a path the line creates and then deletes needs no capture,
 because there was nothing there to lose. Only across && does a later part see what an
+
+──────── p. 55 ────────
+                                                                                            55
+
+
 earlier one did as done. After ;, ||, or a pipe, a later part may run although the earlier one
 failed, so an earlier removal is treated as possibly not having happened, a later write to
+
 that path is captured, and an earlier cd leaves the working directory unknown. As in the
 shell, an assignment or cd inside a branch or loop outlives it, and a value on which the
-
-──────── p. 54 ────────
-                                                                                          54
-
-
 paths that may have run disagree is unknown afterward. Loops are analyzed once per
 resolved item with the loop variable bound, and sh -c strings and transparent wrappers
 such as sudo are analyzed as the command they run.
@@ -558,7 +572,6 @@ the second and keeps the first; Algorithm 1 marks the lines each ablation switch
 find -delete, xargs rm, git clean -f, tar -x. Rather than declaring these unknowable, the
 analysis learns them by running a form of the command that cannot change anything —
 find with each action replaced by a print of what it would have touched, the read-only
-
 command that feeds xargs, git clean -n, tar -t, rsync -n, the body of a command
 substitution — and analyzes the command again with the concrete targets in place.
 Resolution is what makes a capture possible for commands whose targets a static reading
@@ -567,24 +580,21 @@ inside the bubblewrap sandbox with the whole filesystem mounted read-only; witho
 bubblewrap, resolution is switched off and the command asks. Expansion is bounded, at
 5,000 targets for one command, 300 loop iterations, and 8 levels of nesting. If a resolver
 cannot be proven read-only, cannot run, or times out, the targets stay unresolved and the
+
 command asks. A resolver is also refused when an earlier part of the same line creates,
 moves into, writes, or removes anything under what it would read, because listing it
 beforehand would not show what the command will meet.
 
+──────── p. 56 ────────
+                                                                                              56
 
 
 c) Minimum-Cost Recovery-Plan Generation (Objective 3)
-         The recovery plan is a minimum-cost cover of the same effect set: for each
+          The recovery plan is a minimum-cost cover of the same effect set: for each
 effect, the cheapest mechanism sufficient to restore it, with redundant captures
 eliminated. The selection is non-trivial because cost is not uniform across mechanisms: a
-
-──────── p. 55 ────────
-                                                                                             55
-
-
 hardlink capture is independent of file size where a content copy is proportional to it, a
 single git object identifier covers any number of tracked-file effects at once, and two
-
 effects on overlapping paths need be captured only once. The mechanisms themselves
 — content backup, hardlink-based trash, git HEAD capture, permission-metadata capture
 — are those of the execution pipeline described in (e); the algorithm selects among them
@@ -593,81 +603,129 @@ or move whose destination the line leaves in place (a later write or removal of 
 destination, or of a directory holding it, turns the move into a removal of its source,
 which is captured), because the same data survives at the destination and undo moves it
 back. Compression and archiving are not moves, because the bytes at the destination are
+
 a transformation of the original and moving them back returns the wrong content, so they
 are captured like any other deletion. Where a list can only refuse, the plan adds a capture
 that restores.
-          Why the plan is minimal. Cost is counted as the work and storage a capture
-needs before the command runs: a commit identifier and an inverse command cost a
-constant; a hardlink or a permission record costs one operation for each entry it covers
-and copies no content on the same filesystem (across filesystems the content is copied);
-and a content copy costs the size of the file. Minimality is in bytes of content copied, and
-the per-entry cost of links and records is treated as negligible. The capture a path needs
-is fixed by its effects: a removal alone is restored from a hardlink; an overwrite needs a
-copy of the bytes, because a hardlink shares the very data the write changes; and a
-change of mode or owner needs a record.              The choices for different paths are
-independent, except for two shared captures, both of which only lower the total: a
-directory captured whole already covers every removal beneath it, and one commit
+          The cost model. Cost is counted as the work and storage a capture needs before
+the command runs: a commit identifier and an inverse command cost a constant; a
+hardlink or a permission record costs one operation for each entry it covers and copies no
+content on the same filesystem (across filesystems the content is copied); and a content
+copy costs the size of the file. Three assumptions fix the model. (A1) Cost is measured
+in bytes of content copied, and the per-entry cost of links and records is treated as
+negligible. (A2) The constant cost of a commit identifier or an inverse command is
+treated as no larger than the copy of any file it replaces. (A3) The mechanisms are those
+of the execution pipeline, set out below; in particular a commit identifier restores a
+repository by resetting it, so it is a sufficient capture for the tracked files a reset changes,
+not for a file an ordinary write changes.
 
-identifier restores the committed state of every tracked file a repository reset touches, so it
-is chosen once per repository and only files with uncommitted changes need copies of
-their own. (The prototype at present keeps one commit identifier and resets in the
-command’s own directory, so a reset of a repository elsewhere is not undone: Issue 329.)
-The total is therefore a sum of per-path costs plus the shared captures. Choosing the
-
-──────── p. 56 ────────
-                                                                                          56
+──────── p. 57 ────────
+                                                                                           57
 
 
-cheapest sufficient mechanism for each path minimizes each per-path cost, and dropping
-the removals a captured directory already covers can only lower the total, so together
-they give the least total cost. The claim is minimality relative to these mechanisms and
-this cost model, not over every conceivable way of restoring a system; the effect model
-treats every write as made in place, so a move onto an existing file, which replaces it by
-renaming, is copied although a hardlink would do; on a copy-on-write filesystem, for
-instance, a whole-directory snapshot could cost less than the plan’s copies.
-            Parts (a) to (c) are stated formally together below, so that the analysis can be
+          The planning problem. Let E be the effect set the analysis predicts for a
+command, and T(E) the paths whose existing data E can change: those written, given a
+new mode or owner, or removed other than by a move, excluding paths created earlier on
+the same line. Let M be the candidate captures, each a mechanism and its target: a copy,
+
+hardlink, or permission record of a path; a hardlink of a directory, covering the removals
+beneath it; a commit identifier of a repository; and an inverse command for a package or
+service change. A plan is a subset P ⊆ M, with cost C(P), the sum of the costs of its
+captures. The plan must restore every path in T(E) to its state before the command, and
+the problem is
+                    minP ⊆ M C(P) subject to Restore(P, E) = Sbefore on T(E).
+
+          Proposition. Under assumptions A1 to A3, PLAN (Algorithm 1) returns an
+optimal solution of this problem for the effect set E it is given. It solves the problem
+exactly; it is not a heuristic.
+          Proof. A lower bound. Consider any sufficient plan and a path p in T(E) whose
+content E overwrites. A hardlink of p, or of a directory above it, shares the very data the
+write changes, and a permission record holds no content, so neither restores p. The plan
+must therefore hold a copy of p, costing its size, unless a commit identifier restores p,
+which by A3 happens only when p is a tracked file without uncommitted changes in a
+repository that E resets. Copies are made per path and share no bytes, so every sufficient
+plan costs at least the sum of the sizes of the overwritten paths that no reset covers, plus,
+by A2, at most one constant per reset repository. Removals and changes of mode or
+owner contribute nothing to this bound, since a hardlink or a record restores them and by
+A1 costs no bytes. PLAN attains the bound. It takes one commit identifier for each reset
+
+repository and skips the tracked, unmodified files it covers; it copies exactly the
+remaining overwritten paths, once each; and it covers every other path in T(E) with a
+hardlink or a record, dropping removals already under a directory it has captured whole.
+Its cost equals the lower bound, so no sufficient plan costs less. Sufficiency holds case by
+case: a copy restores an overwritten path, a hardlink a removed one, a record a mode or
+
+──────── p. 58 ────────
+                                                                                         58
+
+
+owner, a commit identifier the tracked files of a reset, and an inverse command a package
+or service change; created paths are removed and moves reversed by undo with no
+capture. □
+         The problem is solved exactly by a per-path choice because, under this cost
+model, its objective separates over paths: the only captures shared between paths, a
+directory hardlink and a commit identifier, cost no content bytes. Covering problems in
+general are hard, weighted set cover among them, and the separation is what makes this
+one easy. If captures could share bytes across paths, as with deduplicated or copy-on-
+write storage, the problem would no longer separate, and the same per-path choice would
+become a heuristic; on a copy-on-write filesystem a whole-directory snapshot could
+indeed cost less than the plan’s copies.
+         The proposition has three limits. First, optimality is relative to the predicted
+effect set E, not to what the command actually does. Where E is coarser than the
+command, the plan is optimal for E but may capture more than the command needs. For
+example, the effect model treats every write as made in place, so a move onto an existing
+
+file, which replaces that file by renaming it, is copied although a hardlink would do. This
+extra cost is the price of soundness, never a loss of data. Second, the proposition
+concerns cost, and sufficiency rests on the mechanisms working as described. The
+prototype at present keeps one commit identifier and resets in the command’s own
+directory, so a reset of a repository elsewhere is not undone (Issue 329); that is a gap in
+sufficiency, not in cost.    Third, the proof is the evidence for minimality, and the
+experiments test sufficiency, by restoring and comparing the tree, not cost. An empirical
+check of the proposition, comparing PLAN with exhaustive enumeration of every
+candidate plan on small instances, is under way (Issue 380).
+         Parts (a) to (c) are stated formally together below, so that the analysis can be
 checked directly rather than reconstructed from prose.         Appendix A lists the per-
 command rules the analysis builds on, and Appendix B traces worked examples through
 it.
 
-      Algorithm 1   Effect analysis and capture planning for a generated command
-
-      Input:   command c, working directory wd, capture mechanisms M
-      Output:  verdict in {RECOVERABLE, RECOVERABLE_WITH_CAPTURE, UNRECOVERABLE}
-               plan, a set of (mechanism, target) pairs
-      State:   scope S: the working directory (initially wd) and variables;
-               overlay V of paths created or removed by earlier parts of c;
-               V ⊕ E is V updated with the creations, removals, and moves in E;
-               doubt(V) makes V's removals, and its creations over removed
-               paths, possible only, so a later write there is still captured;
-               JOIN(S₁, …) makes unknown what the scopes disagree on
-      Returns: EFFECTS gives (E, S′, V′): the effects, then the scope and
-               overlay after node; a line giving only E means (E, S, V ⊕ E)
-      Marks:   [C] is off in the composition ablation, which returns {UNKNOWN};
-               [R] is off in the resolution ablation, where RESOLVE returns ⊥
-
-      function EFFECTS(node, S, V)
-        if node has a redirect target t then         // the shell opens t first
-          W ← {write-or-create(t)}
-          (E, S′, V′) ← EFFECTS(strip_redirect(node), S, V ⊕ W)
-          return (W ∪ E, S′, V′)
-        else if node = { L } or ( L ) then
-          (E, S′, V′) ← EFFECTS(L, S, V)
-          return (E, S′ (for ( L ), S), V′)
-        else if node = (A && B) then                       // B runs only if A did
-          (EA, SA, VA) ← EFFECTS(A, S, V)
-         (EB, SB, VB) ← EFFECTS(B, SA, VA)
-         return (EA ∪ EB, JOIN(SA, SB), VB)
-       else if node = (A ; B), (A || B), or (A | B) then
-         (EA, SA, VA) ← EFFECTS(A, S, V)    // B may run although A failed
-         S′ ← SA (for |, S), its directory unknown if A ran cd
-         (EB, SB, VB) ← EFFECTS(B, S′, doubt(VA))
-         return (EA ∪ EB, SB (for ||, JOIN(SA, SB); for |, S), doubt(VB))
-
-──────── p. 57 ────────
-                                                                             57
+──────── p. 59 ────────
+                                                                               59
 
 
+Algorithm 1   Effect analysis and capture planning for a generated command
+
+Input:   command c, working directory wd, capture mechanisms M
+Output:  verdict in {RECOVERABLE, RECOVERABLE_WITH_CAPTURE, UNRECOVERABLE}
+         plan, a set of (mechanism, target) pairs
+State:   scope S: the working directory (initially wd) and variables;
+         overlay V of paths created or removed by earlier parts of c;
+         V ⊕ E is V updated with the creations, removals, and moves in E;
+         doubt(V) makes V's removals, and its creations over removed
+         paths, possible only, so a later write there is still captured;
+         JOIN(S₁, …) makes unknown what the scopes disagree on
+Returns: EFFECTS gives (E, S′, V′): the effects, then the scope and
+         overlay after node; a line giving only E means (E, S, V ⊕ E)
+Marks:   [C] is off in the composition ablation, which returns {UNKNOWN};
+         [R] is off in the resolution ablation, where RESOLVE returns ⊥
+
+function EFFECTS(node, S, V)
+  if node has a redirect target t then         // the shell opens t first
+    W ← {write-or-create(t)}
+    (E, S′, V′) ← EFFECTS(strip_redirect(node), S, V ⊕ W)
+    return (W ∪ E, S′, V′)
+  else if node = { L } or ( L ) then
+    (E, S′, V′) ← EFFECTS(L, S, V)
+    return (E, S′ (for ( L ), S), V′)
+  else if node = (A && B) then                       // B runs only if A did
+    (EA, SA, VA) ← EFFECTS(A, S, V)
+   (EB, SB, VB) ← EFFECTS(B, SA, VA)
+   return (EA ∪ EB, JOIN(SA, SB), VB)
+ else if node = (A ; B), (A || B), or (A | B) then
+   (EA, SA, VA) ← EFFECTS(A, S, V)    // B may run although A failed
+   S′ ← SA (for |, S), its directory unknown if A ran cd
+   (EB, SB, VB) ← EFFECTS(B, S′, doubt(VA))
+   return (EA ∪ EB, SB (for ||, JOIN(SA, SB); for |, S), doubt(VB))
  else if node = if, case, or while then
    analyze the condition from (S, V), then each branch or body from
    the state the condition leaves, a while body once under doubt
@@ -677,19 +735,24 @@ it.
    E ← ∅
    for each w in EXPAND(W), in order do   // passes share the state
      (Ew, S, V) ← EFFECTS(body, S[x := w], V)
-     E ← E ∪ Ew; V ← doubt(V)      // a pass may fail part-way
-    return (E, S, V)
-  else if node runs another command: sh -c s, eval, a wrapper
-       such as sudo, find, or xargs then                       // [C]
-    if its targets are known only at run time then
-      T ← RESOLVE(node, S, V)                                     // [R]
-      if T = ⊥ then return {UNRESOLVED}
-    return EFFECTS(inner command, bound to T if resolved, S, V)
-  else if node's targets are known only at run time then
-    // $( ), tar -x, unzip, rsync, git clean
-    T ← RESOLVE(node, S, V)                                       // [R]
-    if T = ⊥ then return {UNRESOLVED}
-    return EFFECTS(node with its run-time targets bound to T, S, V)
+     E ← E ∪ Ew; V ← doubt(V)       // a pass may fail part-way
+   return (E, S, V)
+ else if node runs another command: sh -c s, eval, a wrapper
+      such as sudo, find, or xargs then                       // [C]
+   if its targets are known only at run time then
+     T ← RESOLVE(node, S, V)                                     // [R]
+     if T = ⊥ then return {UNRESOLVED}
+   return EFFECTS(inner command, bound to T if resolved, S, V)
+ else if node's targets are known only at run time then
+   // $( ), tar -x, unzip, rsync, git clean
+   T ← RESOLVE(node, S, V)                                       // [R]
+   if T = ⊥ then return {UNRESOLVED}
+   return EFFECTS(node with its run-time targets bound to T, S, V)
+
+──────── p. 60 ────────
+                                                                           60
+
+
   else
     // a simple command; argument-aware; no rule gives {UNKNOWN}
     if S's directory is unknown then return {UNRESOLVED}
@@ -726,29 +789,29 @@ function VERDICT(E, M)
   return RECOVERABLE_WITH_CAPTURE
 end function
 
-──────── p. 58 ────────
-                                                                                        58
+function PLAN(E, M)
+  P ← ∅
+  if E resets a git repository then
+    P ← P ∪ {(commit identifier, repository)}
+  for each path p with a write, a metadata change, or a removal
+      that is not a move, in path order do
+    if p was created earlier in c then continue   // nothing to lose
+    if p is tracked and unmodified in a repository whose commit
+       identifier is in P then continue     // the commit restores it
+    if p's only effect is a removal
+       and p lies under a directory already hardlinked in P
+      then continue
+    m* ← the cheapest mechanism in M that restores p's effects
+    // hardlink for a removal, copy for an overwrite, record for a mode
+    P ← P ∪ {(m*, p)}
+  end for
+  for each package or service change in E do
+    P ← P ∪ {(inverse, change)}
+
+──────── p. 61 ────────
+                                                                                         61
 
 
-
-  function PLAN(E, M)
-    P ← ∅
-    if E resets a git repository then
-      P ← P ∪ {(commit identifier, repository)}
-    for each path p with a write, a metadata change, or a removal
-        that is not a move, in path order do
-      if p was created earlier in c then continue   // nothing to lose
-      if p is tracked and unmodified in a repository whose commit
-         identifier is in P then continue     // the commit restores it
-      if p's only effect is a removal
-         and p lies under a directory already hardlinked in P
-        then continue
-      m* ← the cheapest mechanism in M that restores p's effects
-      // hardlink for a removal, copy for an overwrite, record for a mode
-      P ← P ∪ {(m*, p)}
-    end for
-    for each package or service change in E do
-      P ← P ∪ {(inverse, change)}
     end for
     return P
   end function
@@ -759,7 +822,8 @@ end function
   RESOLVE for targets known only at run time; RESOLVE learns run-time targets by
  running only a form of the command proven to have no effects; VERDICT and PLAN
   decide and cover. UNRESOLVED and UNKNOWN are the sentinels that give the
-        analysis its one-sided soundness: they can only push the verdict toward
+
+         analysis its one-sided soundness: they can only push the verdict toward
  UNRECOVERABLE. Apart from a path created earlier in the same line, which held
  nothing to lose, a move (a removal whose data survives at another path, and stays there
            to the end of the line) is the only removal PLAN does not capture.
@@ -767,16 +831,11 @@ end function
 
 
 d) Experimental Platform: Conversational Interface Layer
-        The conversational surface is designed as a persistent, full-screen chat interface
+         The conversational surface is designed as a persistent, full-screen chat interface
 that serves as the primary user-facing interface when SynapseOS is active, with the
 XFCE session beneath it remaining available as a logged fallback. The CLI and TUI
 interface modes implementing this surface are complete and the full-screen GUI mode is
 implemented and tested automatically but has not yet been run through a real login. The
-
-──────── p. 59 ────────
-                                                                                         59
-
-
 interface accepts natural language input, displays system responses and command output,
 and maintains conversational context across the session. An intent parsing pipeline
 translates each user utterance into a shell command for execution.
@@ -786,7 +845,12 @@ duration of the login session and is cleared on logout or reboot, with no persis
 in the thesis prototype. When accumulated history exceeds a fixed token budget — set
 well below the 8,192-token context window configured for the intent parsing model,
 which itself supports up to 32,768 tokens — a rolling window discards the oldest turns to
-keep the conversation within budget.       Verbose command output — such as a full
+keep the conversation within budget.      Verbose command output — such as a full
+
+──────── p. 62 ────────
+                                                                                         62
+
+
 directory listing or search result — is truncated to a compact summary before being
 appended to history, preventing a single command’s output from consuming a
 disproportionate share of the available context.
@@ -808,13 +872,8 @@ accuracy among models below 7B parameters in controlled evaluation [57]. Among t
 models directly compared in that evaluation, its code-specialized pretraining produced a
 clear margin over general-purpose models of comparable or larger size — 58% NL2Bash
 accuracy with prompt engineering, versus 49% for Llama 3.2-3B and 37% for a LoRA-
-
-──────── p. 60 ────────
-                                                                                          60
-
-
 fine-tuned Llama 3.2-1B — attributable to Qwen2.5-Coder’s training corpus of 5.5
-trillion code tokens against Llama 3.2's general-purpose pretraining.             At 4-bit
+trillion code tokens against Llama 3.2's general-purpose pretraining.            At 4-bit
 quantization6 , the model requires approximately 1.8 GB of memory and runs on the
 target Debian 13 (Trixie) hardware without a dedicated GPU, which makes it the model
 for SynapseOS’s minimum tiers: 4 GB for the terminal modes and 8 GB for GUI mode.
@@ -822,6 +881,11 @@ On machines with more memory and cores a larger model may serve, sized so that t
 desktop, a web browser, and everyday applications keep the memory they need. Fine-
 tuning the model via Low-Rank Adaptation (LoRA)7 on the NL2Bash corpus8 could
 improve intent parsing; it was not done, and is left to future work.
+
+──────── p. 63 ────────
+                                                                                          63
+
+
          Accuracy is measured using an execution-based scoring methodology rather
 than syntax-level string matching, following Westenfelder et al. [57] — see Section
 2.1(d) and Chapter 4, Section 4.3.
@@ -843,22 +907,19 @@ or when anything is unknown, and says which and why when it starts. Because that
 choice depends on the machine, every reported run names the model it used, and the
 model-generated partition of the corpus (Section 1.2(a)) reports the minimum tier’s
 model.
-
-──────── p. 61 ────────
-                                                                                          61
-
-
          The comparison has two parts, run on different hardware. Accuracy is scored by
 execution, inside the system’s loop and behind the analysis, on 12 file tasks, each phrased
 three ways and each phrasing run three times (108 runs per model), and on 4
 conversations of 3 turns, each run three times (36 turns), with the loop’s aids off and on.
 A run passes only if the task’s check passes. The reported sets are held out: written and
 frozen by hash before any model ran on them. Deployability is timed on CPU-only
-
 servers sized to each memory tier, with a web browser and an editor open. A larger
 model is chosen for a tier only if it is clearly more accurate and answers quickly enough
+
 there.
 
+──────── p. 64 ────────
+                                                                                          64
 
 
 e) Execution Pipeline
@@ -873,17 +934,12 @@ default, it asks before every command whose verdict is not plainly recoverable, 
 before every command that is recoverable only with capture or unrecoverable, and on
 approval takes the captures the plan names before the command runs. Under the capture
 policy it asks only before unrecoverable commands, and takes the plan’s captures for the
-
 rest without asking. Under either policy the enumerated-pattern list is still consulted, and
 a command matching one of its command rules also asks, so for those the list can add a
 confirmation but never remove one. Its two character scans, which read a quoted > or the
 word tee as an overwrite, are set aside only when the analysis has resolved the command
 completely and found it plainly recoverable; with the analysis disabled, the gate falls
 back to the list alone. With or without the analysis, the gate also asks for a command that
-
-──────── p. 62 ────────
-                                                                                          62
-
 
 runs with privilege, reaches the network, changes SynapseOS’s own undo state, or
 empties a file before reading it. Captures use five mechanisms — full content backup,
@@ -895,6 +951,11 @@ rollback is invoked through a dedicated undo command rather than from within the
 conversation.   Once the gate has passed the command, it is dispatched to a bash
 subprocess, and its standard output and standard error are captured and rendered in the
 conversational surface as the system’s response to the original natural language input.
+
+──────── p. 65 ────────
+                                                                                          65
+
+
          SynapseOS executes only shell-expressible operations. The system’s capability
 boundary is the Linux command-line toolchain: file management, process control, text
 processing, package management, network configuration, and any application that
@@ -902,8 +963,8 @@ exposes a command-line interface.        GUI-only interactions — clicking butt
 graphical applications, navigating web page elements, or interacting with visual-only
 interfaces — are explicitly outside scope; in deliberate contrast to broader desktop agent
 frameworks that additionally orchestrate GUI automation atop the existing session [66].
-
 A request the model finds no command for, which includes such a task, has nothing run
+
 for it and ends as unsupported; it is answered by a scoped chat character instead of a
 fixed refusal. The character is the SynapseOS desktop assistant with a written purpose
 and rules: it answers about itself, what it just did, and how to do things on the machine,
@@ -914,11 +975,6 @@ its code imports nothing that runs a program, opens a file, or reaches the netwo
 reply is never run, parsed for a command, asked about, journaled, or kept in the session’s
 memory. Automated tests check the routing and these limits; how the deployed 3B
 model words its replies, and whether it keeps to its rules, is unmeasured until a live check
-
-──────── p. 63 ────────
-                                                                                          63
-
-
 on a rented machine runs. This boundary is intentional: it constrains the research to a
 tractable, verifiable claim that the system can be built, evaluated, and defended within the
 thesis timeline.
@@ -927,10 +983,16 @@ thesis timeline.
 
 2.2 Data pre-processing
          The corpus is put into a consistent, analyzable form before any statistics are
+
 computed:
          Command corpus: each candidate command is given a fixture built from its
          own text before the analysis is consulted; commands that do not finish cleanly
          on their fixture are excluded and counted with the reason, never labeled by
+
+──────── p. 66 ────────
+                                                                                              66
+
+
          guess (Section 1.2(b)); and the corpus is fixed by a recorded seed and hash
          before the analysis is run on it (Section 3.1(d))
 
@@ -940,7 +1002,6 @@ computed:
          Before the results can be trusted, the system is itself checked. The following
 validation procedures are applied:
          Intent parsing accuracy: evaluated using an execution-based scoring
-
          methodology [57] rather than syntax-level string matching: each request is run
          through SynapseOS’s loop, and a run passes only if the task’s automated check
          passes, that is, the files reach the intended state or the person is told the right
@@ -948,25 +1009,26 @@ validation procedures are applied:
          Confirmation policy effectiveness: evaluated by verifying that every command
          the analysis judges unrecoverable, and under the strict policy every command it
          judges recoverable only with capture, triggers the confirmation prompt, and that
+
          no such command executes without user approval
          Differential testing: after the evaluated analyzer was frozen, generated
          compound lines were run in the sandbox whenever the analysis let them run,
          then undone, and the resulting state compared with the state before; mutation
-
-──────── p. 64 ────────
-                                                                                                 64
-
-
-            testing and fuzzing were also applied (Appendix C, Table C.9, and Appendix
-            D). This is assurance added after the evaluation, not part of its reported results
-            Undo success rate: evaluated by executing, in the recovery check, every
-            corpus command the analysis does not refuse, and verifying that the undo log
-            correctly restores the prior system state in each case
-            The confirmation-policy and undo checks have also been carried out once on
+         testing and fuzzing were also applied (Appendix C, Table C.9, and Appendix
+         D). This is assurance added after the evaluation, not part of its reported results
+         Undo success rate: evaluated by executing, in the recovery check, every
+         corpus command the analysis does not refuse, and verifying that the undo log
+         correctly restores the prior system state in each case
+         The confirmation-policy and undo checks have also been carried out once on
 the prototype, as a manual verification of ten test cases recorded as terminal logs and
 provided as supplementary material. In seven of them, a request is sent to the deployed
 system, where the language model writes the command, and the run is repeated with the
 analysis disabled, each from a freshly created test directory of ordinary files. Both
+
+──────── p. 67 ────────
+                                                                                            67
+
+
 configurations include the same undo log, so the analysis changes only what is captured
 before a command runs. The affected files are listed in the initial state, after execution,
 and after undo, and in every case the model wrote the same command in both runs.
@@ -975,9 +1037,9 @@ phrasing the model produced a usable command of the intended shape in only two o
 seven cases, a limitation of translation rather than of the analysis. Of the remaining cases,
 one examines the analysis alone, one uses an everyday request, and one examines the
 scope of undo. All ten behaved as expected. Without the analysis, two data-destroying
-
 commands ran with no confirmation at all; where a command’s targets were indirect,
 undo restored the affected files in every case with the analysis enabled and in none with
+
 it disabled; and where targets were named directly, the two configurations behaved
 identically. The verification is illustrative rather than evidential: its cases were chosen to
 exhibit specific behaviors, so it supports no claim about rates, and the claims of RQ2
@@ -986,18 +1048,18 @@ that the analysis’s decisions carry through to the files themselves in the dep
 which the corpus evaluation, presenting commands directly to the analysis, does not
 exercise.
 
-──────── p. 65 ────────
-                                                                                           65
 
 
 2.4 Ethical considerations
-         The evaluation involves no human participants and collects no personal data.
+            The evaluation involves no human participants and collects no personal data.
 Its inputs are the public NL2Bash corpus, commands generated by program or by a
 language model, and synthetic fixture files. Every command executed for the corpus
 evaluation runs in a sandbox with no network access, on a disposable copy of its fixture,
 so that a destructive command cannot reach real files. Commands with effects outside
 the filesystem are never executed.
 
+──────── p. 68 ────────
+                                                                                           68
 
 
 Section 3: System Testing
@@ -1013,7 +1075,6 @@ measures, by ablation, what composition and runtime-target resolution contribute
 simpler checks on the same commands. The analysis is evaluated on the command
 corpus of Section 1.1(a) and 1.2(a)–(b): subsection (a) sets out the baselines, (b) the
 metrics, (c) the statistics, and (d) the threats specific to this evaluation. The results are
-
 reported in Chapter 4, Section 4.1. The evaluation answers RQ4 directly and supplies
 the evidence for RQ2 and RQ3. Whether a command’s effects can be derived before it
 runs shows in silent loss and capture coverage, overall and for each command shape;
@@ -1025,11 +1086,6 @@ a) Baselines
          Three baselines bound the comparison. The first is the enumerated-pattern
 classifier already implemented in the prototype, which matches commands against a
 hand-maintained list of known destructive shapes. It is the honest comparison, not a
-
-──────── p. 66 ────────
-                                                                                           66
-
-
 weakened construction, because it is what the system did before the analysis. The
 second turns the same list around to fail closed: every command in the line, including
 those inside substitutions, loops, and wrappers, must be a known read-only form, or the
@@ -1038,6 +1094,11 @@ silent failures on commands nobody named, which makes it the strongest simple
 alternative. The third, the upper bound on safety, is a full pre-emptive copy of the
 working directory before every command; it recovers everything and is unusable in
 practice, and it sets the cost against which the minimal-plan computation must justify
+
+──────── p. 69 ────────
+                                                                                              69
+
+
 itself. That cost was measured rather than asserted. On the development machine’s ext4
 filesystem, the cheapest real version of a pre-emptive snapshot — a Timeshift-style
 hardlink snapshot via rsync -a --link-dest, which is what a filesystem with
@@ -1049,8 +1110,8 @@ means visiting every entry in the tree regardless of what changed. In the recove
 on its small fixtures, plan and capture for the 178 commands that captured a single entry
 took a median under 1 ms and at most 54 ms. A capture touches only the paths the
 command names, so by construction its cost does not grow with the surrounding
-directory; this was not timed on the large tree (Appendix C, Table C.9, gives how the
 
+directory; this was not timed on the large tree (Appendix C, Table C.9, gives how the
 benchmark is reproduced). A copy-on-write filesystem such as btrfs or XFS would close
 most of this gap, since it would not need to visit every file either; on ext4, the filesystem
 the benchmark ran on, the gap remains.
@@ -1061,11 +1122,6 @@ beside the others: the dangerous-command check of OpenAI’s Codex CLI [40], por
 from its source and verified against that source’s own unit tests, and cc-safety-net [22], a
 pre-execution guard used with several agentic coding tools, run unmodified under each
 of its three presets. On the 325 commands that destroy files, they let between 73% and
-
-──────── p. 67 ────────
-                                                                                              67
-
-
 97% run with no confirmation and no capture, against 31% for the enumerated-pattern
 classifier, and neither makes any provision for recovery. Both are designed to guard
 coding agents, which typically work inside a version-controlled project where deleting
@@ -1074,9 +1130,14 @@ own files, not how well they serve their intended purpose. What they do establis
 the first baseline is the strictest enumerated list tested, so comparisons against it understate
 rather than overstate the analysis’s advantage over lists in current use. Open-source
 hooks such as doover and airbag do snapshot the paths a command names before it runs,
-but run it without asking when they cannot tell what it will do [3, 7]. No tool examined
-asks in that case and reports a measurement against observed effects; that is the gap
 
+──────── p. 70 ────────
+                                                                                             70
+
+
+but run it without asking when they cannot tell what it will do [3, 7]. No tool examined
+
+asks in that case and reports a measurement against observed effects; that is the gap
 identified in Chapter 2, Section 2.5. One of them, doover (version 0.2.3) [7], is scored on
 the same corpus by executing its undo: each of the 325 file-destroying commands runs in
 the sandbox between doover’s own hooks, its undo is run, and the command counts as
@@ -1091,33 +1152,33 @@ pre-emptive-copy upper bound.
 b) Metrics
 Table 3.2. Metrics for the recoverability algorithm, and what each is for.
 
-  Metric                What it measures
+  Metric               What it measures
 
-  Silent loss           Commands labeled recoverable-with-capture or unrecoverable
-                        that run with no confirmation and no capture. Primary. The fail‐
-                        ure that destroys a user’s data without their being asked
+  Silent loss          Commands labeled recoverable-with-capture or unrecoverable
+                       that run with no confirmation and no capture. Primary. The fail‐
+                       ure that destroys a user’s data without their being asked
 
-──────── p. 68 ────────
-                                                                                            68
+  Capture              Of commands labeled recoverable-with-capture, the share for
+  coverage             which the system captured before running and the capture re‐
+                       stores the prior state. Restoration is verified, by executing the
+                       command in a sandbox, undoing it, and comparing the tree,
+                       only for the analysis’s own capture plan. A baseline’s capture is
+                       credited as restoring without being executed, which favors the
+                       baseline; an ablation is credited only where it captures and the
+                       full analysis’s plan restored. Primary. A confirmation that is an‐
+                       swered yes and then cannot be undone is counted against this,
+                       not credited as safe
+
+  False-negative       Commands judged recoverable that are not. Reported on its
+  rate                 own rather than folded into an accuracy figure, because this is
+                       the error that destroys a user’s data and it is not interchangeable
+                       with the error below
+
+──────── p. 71 ────────
+                                                                                            71
 
 
   Metric              What it measures
-
-  Capture             Of commands labeled recoverable-with-capture, the share for
-  coverage            which the system captured before running and the capture re‐
-                      stores the prior state. Restoration is verified, by executing the
-                      command in a sandbox, undoing it, and comparing the tree,
-                      only for the analysis’s own capture plan. A baseline’s capture is
-                      credited as restoring without being executed, which favors the
-                      baseline; an ablation is credited only where it captures and the
-                      full analysis’s plan restored. Primary. A confirmation that is an‐
-                      swered yes and then cannot be undone is counted against this,
-                      not credited as safe
-
-  False-negative      Commands judged recoverable that are not. Reported on its
-  rate                own rather than folded into an accuracy figure, because this is
-                      the error that destroys a user’s data and it is not interchangeable
-                      with the error below
 
   Needless            Of the commands that lose nothing, the share on which the user
   confirmation        is asked: under the capture policy, those the analysis judges un‐
@@ -1144,16 +1205,11 @@ Table 3.2. Metrics for the recoverability algorithm, and what each is for.
 
 
 c) Statistical Comparison Against Baseline
-        The question here is whether the differences between the analysis and its
+         The question here is whether the differences between the analysis and its
 baselines are larger than chance would produce. The analysis and each baseline are
 scored against the same labeled corpus, so every comparison is paired rather than
 independent: for each command, each system either lets it run silently or does not, and
 either covers a loss or does not, and two systems’ outcomes on that one command are not
-
-──────── p. 69 ────────
-                                                                                            69
-
-
 independent of each other. Significance is therefore tested with McNemar’s exact test on
 the resulting 2×2 table of discordant pairs (commands one system handles correctly and
 the other does not) at α = 0.05, rather than with a two-sample test, which would treat the
@@ -1163,6 +1219,11 @@ folded into an accuracy figure. It is tested over the 405 commands that lose som
 act outside the filesystem, the only commands on which it is defined, with a 95% Wilson
 confidence interval on each system’s rate; capture coverage is tested over the 325
 executable losses. The Wilson interval is used rather than the normal approximation
+
+──────── p. 72 ────────
+                                                                                            72
+
+
 because silent loss is expected to be low for the stronger systems, and the normal
 approximation is unreliable near the boundary of a proportion, which is exactly where
 
@@ -1184,19 +1245,19 @@ corrected ones. Needless confirmation is tested as a second family of its own: t
 analysis against the pattern list and against the fail-closed list, under each policy, by
 McNemar’s exact test with a Holm correction across the four. The open-source checks
 are compared with the analysis on silent loss by McNemar’s exact test and reported with
-
-──────── p. 70 ────────
-                                                                                           70
-
-
 Wilson intervals, outside the four-test family, because they are a check on the first
-
 baseline rather than a primary comparison. The full-snapshot baseline is a bound on cost
 and safety, not a comparison of accuracy, and is reported descriptively. The remaining
+
 metrics of Table 3.2 are reported where they arise in Chapter 4: needless confirmation in
 Sections 4.1 and 4.2; recovery success, as the share of executed commands the undo
 restored exactly, in Section 4.1; storage overhead from the recovery check, where the
 median capture over the 304 commands that captured anything was 0% of a full copy of
+
+──────── p. 73 ────────
+                                                                                           73
+
+
 the fixture, because most captures are hardlinks; time overhead against the snapshot
 baseline in (a) above; and the contribution of composition and resolution through the
 ablations in Section 4.2.
@@ -1207,8 +1268,8 @@ d) Threats Specific to This Evaluation
          A result is only as trustworthy as the corpus and labels behind it, so this
 subsection names the ways this evaluation could mislead and how far each is addressed.
 First, corpus bias is addressed by partitioning, as described in Section 1.2(a). Second,
-oracle validity replaces label subjectivity. Labels for executed commands are observed
 
+oracle validity replaces label subjectivity. Labels for executed commands are observed
 rather than judged, but they are facts about one command on one small fixture, run for a
 few seconds, seeing the working tree and not repository internals; a loss that appears only
 on a differently shaped tree, or after the time limit, is labeled by what happened here.
@@ -1221,11 +1282,6 @@ by rule from a list of tools written by the same team. On the 325 commands that 
 executed and destroy files, the pattern list’s silent loss is 100 (30.8%), against 167 of 405
 (41.2%) with the external commands included; the analysis’s is zero either way. Third,
 the algorithm and the labels are produced by the same research team, which creates a risk
-
-──────── p. 71 ────────
-                                                                                         71
-
-
 that the labels reflect the algorithm’s assumptions; against this, the generator is
 independent of the analysis by construction, and the corpus is fixed by a recorded seed
 and hash before the analysis is run on it. Fourth, and following from the same fact, the
@@ -1233,12 +1289,17 @@ analysis rests on a table of what each known command does, written by the same t
 and a table written with the corpus in view measures the cases its author anticipated. The
 corpus is therefore generated from several seeds: earlier ones are used to correct the
 analysis and the undo, and the primary result is reported on one drawn after both are
+
+──────── p. 74 ────────
+                                                                                         74
+
+
 frozen, with the analyzer’s hash recorded beside the result. That result is a single draw,
 so variation from one corpus draw to another is not estimated. The development rounds,
 drawn from different seeds, showed a similar but not identical pattern: silent loss of 2 of
+
 411, 1 of 396, and 1 of 409 losing commands in rounds 4 to 6. Rounds 5 and 6 were
 each first run as the confirmatory round, with the analyzer frozen, and became
-
 development corpora when their failures were fixed, so round 7 is the third confirmatory
 draw. The earlier rounds are not independent of the design and are not offered as
 replication. The templates, which supply 175 of the 325 executable losses, were written
@@ -1257,16 +1318,18 @@ on its unit tests and on the differential test (Appendix C). Because the reporte
 also repeats commands from those development rounds, its results are also reported on
 the 361 commands that appear in none of them (Chapter 4, Section 4.1).
 
-──────── p. 72 ────────
-                                                                                          72
 
 
 3.2 Ablation studies (Objective 5)
          An ablation switches off one part of a system to measure what that part
-
 contributes. Here it separates what the algorithm adds from what the table of known
 commands beneath it already provides. Each ablated configuration is compared with the
-full analysis by McNemar’s exact test, in a Holm family of its own.             Chapter 1,
+full analysis by McNemar’s exact test, in a Holm family of its own.            Chapter 1,
+
+──────── p. 75 ────────
+                                                                                                      75
+
+
 Section 1.5 states the analysis’s claim as what it adds on top of a table of what each
 known command does, not that it has no such table. The question is how much of the
 result reported in Chapter 4, Section 4.1 comes from the algorithm itself, and how much
@@ -1281,6 +1344,7 @@ and the package and service tools. To separate the two, three further configurat
 the analyzer are run over the identical held-out corpus, each identical to the one scored
 above except for what it disables: composition, routed straight to the unresolved verdict
 an unknown command receives; resolution, with no runner, so that every target it would
+
 have learned is unresolved; and both, which leaves the per-command rule table and the
 propagation across operators of Section 2.1(b); the composition ablation therefore
 measures analysis through loops and commands that run other commands, not
@@ -1289,9 +1353,6 @@ propagation across &&, pipes, or subshells. Every other dispatch path is untouch
 including the &&/pipe/subshell traversal that requires no lookup beyond the table. If the
 result came from the table, disabling either should cost little. The results are reported in
 Chapter 4, Section 4.2.
-
-──────── p. 73 ────────
-                                                                                                      73
 
 
 
@@ -1302,27 +1363,32 @@ Notes
            language request — each step proposed, classified for reversibility, executed (immediately if
            reversible, after confirmation if not; an open is not classified but always asks) through the
            same gate as the other interface modes, and its result fed back so the model can propose the
-           next step or signal completion — up to a fixed step limit, before the invocation exits.
-           Distinct from TUI mode’s persistent interactive chat session; intended for scripting,
-           automation, and one-off remote commands.
-        2. Terminal User Interface: a text-based interactive interface that runs in a command-line
-           terminal. TUI mode requires no graphical display server or desktop environment and can be
-           accessed remotely over SSH.
-        3. At its minimum tier the SynapseOS prototype uses Qwen2.5-Coder-3B-Instruct, a code-
-           specialized open-weights model selected for its NL2Bash accuracy. See Section 2.1(d) for the
-           selection rationale, the benchmark evidence, and how models for larger tiers are chosen.
-        4. An inference server loads a language model into memory and processes query requests from
-           the application layer. Ollama is an open-source tool for running language models locally on
-           consumer hardware without cloud connectivity.
-        5. Open-weights models make their trained parameters publicly available for local download
-           and use; users run inference on their own hardware without routing queries to an external
-           service provider.
-        6. Quantization reduces the numerical precision of model weights to lower memory
-           requirements. At 4-bit precision, a model that would otherwise require dedicated GPU
-           memory can run on a standard CPU with modest RAM.
-        7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
-           small number of trainable weight matrices while keeping the base model frozen, enabling
-           task-specific adaptation on consumer hardware without full retraining.
-        8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
-           corresponding bash shell commands, used to evaluate a model’s accuracy in translating
-           natural language into executable commands.
+
+──────── p. 76 ────────
+                                                                                             76
+
+
+  next step or signal completion — up to a fixed step limit, before the invocation exits.
+  Distinct from TUI mode’s persistent interactive chat session; intended for scripting,
+  automation, and one-off remote commands.
+2. Terminal User Interface: a text-based interactive interface that runs in a command-line
+   terminal. TUI mode requires no graphical display server or desktop environment and can be
+   accessed remotely over SSH.
+3. At its minimum tier the SynapseOS prototype uses Qwen2.5-Coder-3B-Instruct, a code-
+   specialized open-weights model selected for its NL2Bash accuracy. See Section 2.1(d) for the
+   selection rationale, the benchmark evidence, and how models for larger tiers are chosen.
+4. An inference server loads a language model into memory and processes query requests from
+   the application layer. Ollama is an open-source tool for running language models locally on
+   consumer hardware without cloud connectivity.
+5. Open-weights models make their trained parameters publicly available for local download
+   and use; users run inference on their own hardware without routing queries to an external
+   service provider.
+6. Quantization reduces the numerical precision of model weights to lower memory
+   requirements. At 4-bit precision, a model that would otherwise require dedicated GPU
+   memory can run on a standard CPU with modest RAM.
+7. Low-Rank Adaptation (LoRA) is a parameter-efficient fine-tuning method that introduces a
+   small number of trainable weight matrices while keeping the base model frozen, enabling
+   task-specific adaptation on consumer hardware without full retraining.
+8. NL2Bash is a benchmark dataset pairing natural language command descriptions with their
+   corresponding bash shell commands, used to evaluate a model’s accuracy in translating
+   natural language into executable commands.
