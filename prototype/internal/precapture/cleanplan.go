@@ -24,9 +24,10 @@ type preview struct{ dir, line string }
 
 type cleanPlan struct {
 	src      string
-	found    bool // the line holds a git clean call
-	complete bool // everything the line removes is in removes or a preview
-	linked   bool // the starting folder is named through a symlink
+	backtick map[*syntax.CallExpr]bool // calls inside a backquoted substitution
+	found    bool                      // the line holds a git clean call
+	complete bool                      // everything the line removes is in removes or a preview
+	linked   bool                      // the starting folder is named through a symlink
 	removes  []string
 	previews []preview
 	writes   []string // files a redirect writes, copied before the line runs
@@ -50,6 +51,21 @@ func planClean(cmd, wd string) cleanPlan {
 		dir, p.complete = "", false
 	}
 	p.linked = err == nil && dir != filepath.Clean(wd)
+	// Inside backquotes the shell takes \" and \\ off before it parses, so the
+	// source text of a word there is not what runs: a preview built from it
+	// can turn a quoted pathspec into a command.
+	p.backtick = map[*syntax.CallExpr]bool{}
+	syntax.Walk(f, func(n syntax.Node) bool {
+		if cs, ok := n.(*syntax.CmdSubst); ok && cs.Backquotes {
+			syntax.Walk(cs, func(in syntax.Node) bool {
+				if c, ok := in.(*syntax.CallExpr); ok {
+					p.backtick[c] = true
+				}
+				return true
+			})
+		}
+		return true
+	})
 	for _, st := range f.Stmts {
 		p.stmt(st, &dir)
 	}
@@ -150,6 +166,12 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 		p.rm(args, *dir)
 	case ok && name == "git" && len(args) > 0:
 		if sub, _, ok := plainWord(args[0]); ok && sub == "clean" {
+			if p.backtick[c] {
+				// No preview is built from source text the shell reads
+				// differently: say it cannot be previewed, and ask.
+				p.found, p.complete, p.other = true, false, true
+				return
+			}
 			p.gitClean(args[1:], *dir)
 			return
 		}

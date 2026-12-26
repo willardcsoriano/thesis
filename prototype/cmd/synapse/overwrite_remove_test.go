@@ -296,3 +296,37 @@ func TestUnreadableFileDoesNotStopTheTreeBeingKept(t *testing.T) {
 		}
 	}
 }
+
+// A git clean inside backquotes is not previewed from its source text: inside
+// backquotes the shell takes \" off first, so a pathspec that looks quoted in
+// the source ran as a command in the dry run, after the person approved
+// (#361, review). The file must still be there, and the line asked about.
+func TestGitCleanInBackquotesIsNotPreviewedFromSource(t *testing.T) {
+	const clean = "`git clean -fd -e \\\"p\\\" -- \\\"q;find . -name important -delete;\\\"`"
+	for _, line := range []string{
+		`x="` + clean + `"`,
+		`false && x="` + clean + `"`,
+		`false && echo "` + clean + `"`,
+		`false && rm u "` + clean + `"`,
+		`if false; then echo "` + clean + `"; fi`,
+	} {
+		for _, mode := range []string{"off", "strict"} {
+			t.Run(mode+"/"+line, func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				dir := filepath.Join(t.TempDir(), "work")
+				put(t, filepath.Join(dir, "important"), "keep me\n")
+				put(t, filepath.Join(dir, "u"), "u\n")
+				t.Chdir(dir)
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+				if _, err := os.Stat(filepath.Join(dir, "important")); err != nil {
+					t.Errorf("important was removed by the dry run: %v\n%s", err, errOut.String())
+				}
+			})
+		}
+	}
+}
