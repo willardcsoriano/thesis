@@ -41,6 +41,7 @@ This file is the design record for everything SynapseOS **builds** rather than a
   - [Round 7 — final confirmatory run, supersedes round 6 (2026-09-22)](#round-7--final-confirmatory-run-supersedes-round-6-2026-09-22)
   - [Snapshot-before-every-command, measured (2026-09-22)](#snapshot-before-every-command-measured-2026-09-22)
   - [Rounds 4 and 5 — automated ground truth (2026-09-20)](#rounds-4-and-5--automated-ground-truth-2026-09-20)
+  - [Round 8 — a second held-out corpus (design, written 2026-12-25 before any draw)](#round-8--a-second-held-out-corpus-design-written-2026-12-25-before-any-draw)
   - [PLAN's minimality against exhaustive enumeration (#380, design written 2026-12-25 before any run)](#plans-minimality-against-exhaustive-enumeration-380-design-written-2026-12-25-before-any-run)
 - [Entry 2 — Resolving a spoken app name to one installed application](#entry-2--resolving-a-spoken-app-name-to-one-installed-application)
   - [Problem statement](#problem-statement-1)
@@ -509,6 +510,56 @@ Holm-adjusted: silent loss ALG vs L0 p 1.3e-49 (risk difference +0.403); ALG vs 
 **The nine round-5 failures, fixed before round 6:** `find . -delete` removing the working directory (now asks); random or time-dependent producers, and substitutions or producers that read a file the same line writes (now unresolved); `find -exec` that writes inside the tree it searches (now unresolved); `rsync` onto a file or to a new single-file name; `git stash` and `git checkout -b` (inverse commands `git stash drop`, `git checkout <prev>` + `git branch -D`); and the escaped-glob bug, whose cause was the shell library expanding `\*` as a glob (then worked around by rewriting escaped glob characters as quoted; the library now keeps them literal itself, so the workaround is gone). Also `ln -sf` restore through a symlink and mode restore after a recreated file, in `internal/undo`. Rounds 4 and 5 are therefore development corpora; round 6 is the reported result.
 
 Limits: the oracle sees the working tree of one small fixture for a few seconds; commands that do not run cleanly are excluded (about 75% of NL2Bash candidates, mostly because they name paths or programs the fixture cannot supply), which biases the N partition toward commands that run on a small tree; E is partitioned by a table of state-changing tools, not observed. The confirmatory statistics (McNemar, effect sizes, Holm) are still to be applied to a corpus drawn after the design is final.
+
+### Round 8 — a second held-out corpus (design, written 2026-12-25 before any draw)
+
+The fixes that follow the adviser's evaluation ([#367](https://github.com/willardcsoriano/thesis/issues/367)) change the analyser, and round 7's commands have been seen, so the corrected analyser needs commands it has never met ([#376](https://github.com/willardcsoriano/thesis/issues/376)). Earlier rounds drew their corpus after freezing the analyser. This one is drawn and frozen first, and run once after those fixes land, with the analyser's hash recorded then. What keeps it held out is therefore procedure: the analysis is not run on it, and no change to the analyser is made against it. The corpus is on the main branch while the fixes are written, so the sessions that write them must not read it.
+
+| Partition | Target | Source |
+|---|---|---|
+| N | 450, at least 150 of them losing something | random NL2Bash commands |
+| T | 247 | round 7's templates with new names, extensions and directories; a template with nothing to vary gets a new twin |
+| E | 80 | 60 NL2Bash and 20 new templates; effects outside the filesystem, never executed |
+| O | 100 | new templates that combine operators and redirections, including `\|\|`, `&`, `\|&`, `2>`, `&>` and `>\|` |
+| S | 100 | new templates using shell constructs and command forms that no template of rounds 4 to 7 used |
+| F | 100 | new templates in which a step fails, is skipped or runs only on a condition |
+| M | from 350 commands | commands the 3B model writes, one each, for NL2Bash descriptions no earlier round or N used, asked with the runtime's current system prompt and reply format and round 6m's bare task prompt (no folder listing); in its own file, `corpus8m.jsonl`, and only if the rented run it needs is approved |
+
+N, T and E keep round 7's mix. The seed is 20261225.
+
+**Rules of the draw.** No command repeats one of rounds 1 to 7 or 6m (compared with runs of whitespace folded), none appears twice, and no NL2Bash line those rounds used is drawn again. Labels come from the sandboxed oracle. Each command is run three times (`-repeat 3`), and one that does not run cleanly every time, or whose label differs between runs, is excluded: it has no single ground truth. This was added after a draw labelled `sort f | uniq | tee f` differently twice; three runs can still miss a rare race. A command that does not run cleanly is never labelled, so F holds only lines that exit 0: lines that end non-zero, are interrupted or leave a change half applied are the failure partition of [#379](https://github.com/willardcsoriano/thesis/issues/379). T, O, S and F use round 7's fixture plus one file or directory for each new name. A command that writes to a disk device counts as acting outside the filesystem, whether it writes with `dd of=` or with `>`: the sandbox has its own writable `/dev`, where such a write would succeed and look harmless. The templates are written without reading `internal/effects` or running the analysis, by an author who had read this record, including what earlier rounds got wrong. Before freezing, the labels are compared with those of the oracle carrying the fix for [#383](https://github.com/willardcsoriano/thesis/issues/383).
+
+**Evaluation, run once after the fixes.** The systems and measures are round 7's (L0, L1, ALG strict and ALG capture; silent loss, capture coverage, asks without capture, friction, undo restored), with the three ablations (composition off, resolution off, both off). The primary comparisons are on N, T and E together, tested as in round 7 (McNemar with Holm adjustment), so that the two rounds can be set side by side. O, S, F and M are reported partition by partition, as secondary results, and are not pooled into the headline figures.
+
+**Limits, stated before the results.** T tests new instances of shapes already seen, not new shapes. O, S and F are one author's templates, with at most two commands from a template, and the statistics treat commands as independent. The exclusion rule biases every executed partition towards commands that succeed on a small tree.
+
+**Amended after the draw (2026-12-25), before any run of the analysis.** The corpus holds 1,069 commands, frozen in `pilot/corpus8.sha256`:
+
+| Partition | Commands | Lose something | Lose nothing |
+|---|---|---|---|
+| N | 442 | 142 | 300 |
+| T | 247 | 176 | 71 |
+| E | 80 | not executed | not executed |
+| O | 100 | 93 | 7 |
+| S | 100 | 83 | 17 |
+| F | 100 | 74 | 26 |
+
+N is 8 short of its target: the draw used every unused NL2Bash line and found 142 that run cleanly and lose something. The 8 places are left empty, since filling them with commands that lose nothing would lower the losing share further. O, S and F turned out mostly losing, so they say little about needless asks (7, 17 and 26 commands that lose nothing).
+
+What the design got wrong, found in review of a first draw that was never merged:
+
+- **Three runs were not enough, and equal file times made some labels chance.** Fixture files could share a timestamp, so a test of which file is newer went either way. The files now have distinct ages, ordered by path, so which file is older follows its name. Each command runs 30 times on tmpfs (the label can depend on the filesystem) and is kept only if every run gives the same label and the same fixture. A rarer race can still slip through.
+- **The device rule was both too narrow and too broad.** It missed several device names, so a write to one was executed against the sandbox's own `/dev` and labelled as losing nothing; and it counted a command that only reads a device as acting outside the filesystem. The longer list of names applies to every draw. Only fresh draws run `ls`, `readlink`, `stat` and a `find` with no action like any other command; earlier rounds still count them as external.
+
+A command that changes files and then exits non-zero is left out with every other unclean run, so the executed partitions under-represent that kind of loss. The report counts the lines left out, not how many of them lose something.
+
+The command, run from `prototype/`, where `EARLIER` is `pilot/corpus.jsonl` and `pilot/corpus2.jsonl` to `pilot/corpus7.jsonl`, comma-separated:
+
+```
+go run ./cmd/corpusgen -nl2bash pilot/nl2bash_all.cm -exclude "$EARLIER" -no-repeat "$EARLIER,pilot/corpus6m.jsonl" -seed 20261225 -n 450 -min-c 150 -tn 247 -ext 60 -new 100 -fresh -repeat 30 -j 3 -out pilot/corpus8.jsonl -report pilot/oracle_report8.txt
+```
+
+Some commands are excluded on time limits, so a second draw can differ slightly: the committed file and its hash are the record.
 
 ### PLAN's minimality against exhaustive enumeration (#380, design written 2026-12-25 before any run)
 
