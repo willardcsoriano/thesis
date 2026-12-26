@@ -1233,11 +1233,11 @@ func ruleGit(st *state, c *call) {
 		if o.has("staged") && !o.has("worktree", "W") {
 			return
 		}
-		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && o.has("c", "C", "create", "force-create")) {
+		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && (o.has("c", "C") || hasLong(rest, "create", "force-create"))) {
 			if root == "" {
 				return
 			}
-			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
+			st.gitNewBranch(c, root, gitCreatedBranch(sub, rest), o.has("B", "C") || hasLong(rest, "force-create"))
 			return
 		}
 		var paths []string
@@ -1376,6 +1376,98 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 	}
 }
 
+// gitSwitchLongs is every long option of git switch, which git accepts as any
+// unambiguous prefix. It is here only to tell whether a prefix names create.
+var gitSwitchLongs = []string{"create", "force-create", "orphan", "conflict", "detach", "track",
+	"force", "merge", "discard-changes", "guess", "quiet", "progress", "recurse-submodules",
+	"ignore-other-worktrees"}
+
+// gitCreatedBranch returns the name a checkout -b or a switch -c gives the new
+// branch, read as git reads the line: the value of the create option wherever it
+// stands among the other words, as `-b nb`, `-bnb`, `-qc nb`, `--create nb` or
+// `--create=nb`, and never the first word that is not an option, which is the
+// start point when it is written before the option. It returns "" when it cannot
+// tell the name apart, so that the line asks: two create options, an abbreviation
+// that fits more than one option, a negated option, or a name that is empty or
+// starts with a dash.
+func gitCreatedBranch(sub string, rest []string) string {
+	letters := "bB"
+	if sub == "switch" {
+		letters = "cC"
+	}
+	args := options(rest)
+	var names []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case strings.HasPrefix(a, "--"):
+			given, val, hasVal := strings.Cut(a[2:], "=")
+			if sub != "switch" || given == "" {
+				continue
+			}
+			if strings.HasPrefix(given, "no-") {
+				if n := strings.TrimPrefix(given, "no-"); n != "" && (strings.HasPrefix("create", n) || strings.HasPrefix("force-create", n)) {
+					return ""
+				}
+				continue
+			}
+			var fits []string
+			exact := ""
+			for _, l := range gitSwitchLongs {
+				if l == given {
+					exact = l
+				}
+				if strings.HasPrefix(l, given) {
+					fits = append(fits, l)
+				}
+			}
+			long := exact
+			if long == "" && len(fits) == 1 {
+				long = fits[0]
+			}
+			if long == "" {
+				for _, l := range fits {
+					if l == "create" || l == "force-create" {
+						return ""
+					}
+				}
+				continue
+			}
+			if long != "create" && long != "force-create" {
+				continue
+			}
+			if !hasVal {
+				if i+1 >= len(args) {
+					return ""
+				}
+				i++
+				val = args[i]
+			}
+			names = append(names, val)
+		case len(a) > 1 && a[0] == '-':
+			cluster := a[1:]
+			if strings.Contains(cluster, "U") {
+				return ""
+			}
+			if j := strings.IndexAny(cluster, letters); j >= 0 {
+				val := cluster[j+1:]
+				if val == "" {
+					if i+1 >= len(args) {
+						return ""
+					}
+					i++
+					val = args[i]
+				}
+				names = append(names, val)
+			}
+		}
+	}
+	if len(names) != 1 || names[0] == "" || strings.HasPrefix(names[0], "-") {
+		return ""
+	}
+	return names[0]
+}
+
 // gitNewBranch records that a command creates a branch and switches to it. The undo
 // switches back and deletes the branch, which is safe because it holds no commits of
 // its own yet. Forcing onto an existing branch moves it, which this does not undo.
@@ -1397,6 +1489,12 @@ func (st *state) gitNewBranch(c *call, root, name string, force bool) {
 			return
 		}
 		from = strings.TrimSpace(string(out))
+	}
+	// A branch of that name that is already there makes git refuse (exit 128) and
+	// change nothing, so there is nothing to undo, and an inverse that deleted it
+	// would delete work that this line did not create (#409).
+	if out, err := st.readOnly(c, []string{"git", "-C", root, "rev-parse", "--verify", "-q", "refs/heads/" + name}); err == nil && strings.TrimSpace(string(out)) != "" {
+		return
 	}
 	st.an.States = append(st.an.States, StateChange{Subject: "git:branch:" + name, Change: "git creates branch " + name,
 		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, {"git", "-C", root, "branch", "-D", name}}, Source: c.src})
