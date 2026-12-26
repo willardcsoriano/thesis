@@ -275,6 +275,34 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
 
+## Defect 45: undo reset a repository in the wrong folder, and kept one commit for a line that reset two (2026-12-26, #329)
+
+**Command shape:** `git -C r1 reset --hard HEAD~1` and `cd r1 && git reset --hard HEAD~1`, run from a folder that holds the repository but is not one; and a plan that captures two repositories (`git -C r1 reset --hard HEAD~1 && git -C r2 reset --hard HEAD~1`).
+
+**Cost:** the journal entry kept one commit id (`Entry.GitReset`) and undo ran `git reset --hard <id>` in the folder the command ran from. For a repository somewhere else that failed with "not a git repository" and the repository stayed at the older commit; `synapse undo` said "nothing was undone". With two captures only the second id was kept, so neither repository came back.
+
+**Fix:** the entry holds each repository with its own commit (`Entry.GitRepos`, a folder and a commit id), the gate and the recovery check write it, and `Apply` and `ApplySafely` reset, and stash uncommitted changes in, each repository in its own folder. `Entry.GitReset` is still read, for journals written before and for the legacy capture, which always means the folder the command ran in; `Entry.GitResets()` merges the two. The undo preview names the repository when it is not the working folder.
+
+**Not changed:** a line with two git commands that change files is still not trusted for the listing of what it changes (#318), so in the loop it asks and says undo will not bring it back; the two-repository journal is tested at the gate (`TestCaptureTwoRepositoriesResetsEachInItsOwn`), where the plan is built by hand. Several `-C` options on one command (git composes them, `gitSplit` keeps the last) are not looked at here.
+
+**Recovery check (2026-12-26):** it undoes with `undo.Apply`, and `synapse undo` runs `undo.ApplySafely`, which also sets aside what is there and stashes uncommitted changes. On the curated rows V3 is exact with both. With `ApplySafely` V1 and V2 each recover one more row (S45, where `Apply` stops on an existing file). The instrument was not changed, so the figures stay comparable with the committed results.
+
+**Effect:** tests: `prototype/cmd/synapse/gitreset_otherrepo_test.go` runs each line from outside the repositories through the loop (`undo.Apply`) and through `synapse run` then `synapse undo`, and compares both commits and the folder's files afterwards; `prototype/internal/gate/gate_test.go` covers the two-repository entry. The tests fail on the code before the fix.
+
+## Defect 46: `git --git-dir=… --work-tree=… reset --hard` was analysed against the folder the line ran in (2026-12-26, #401)
+
+**Command shape:** `git --git-dir=../r2/.git --work-tree=../r2 reset -q --hard`, and the same with `HEAD~1`, run from inside another repository (`r1`) or from any folder.
+
+**Cost:** `gitSplit` models `-C` and skips every other option that starts with a dash, so git's own `--git-dir`, `--work-tree`, `--namespace` and `--bare` were ignored and the analysis read the line as acting on the repository it ran in. It judged the line recoverable and captured the wrong repository's commit. After the line, `synapse undo` left the other repository at the commit the reset moved it to, or reset the wrong repository, and nothing warned beforehand. The space form (`--git-dir ../r2/.git`) read the value as the subcommand and was already unresolved by accident.
+
+**What #401 reported was already fixed:** `git -C OTHER reset --hard` is analysed against OTHER and the gate's `GitHead` capture names OTHER's own folder; since #329 undo resets each repository in its own folder. The legacy capture in `precapture` does not run for an optioned reset (`classifier.IsGitResetHard` leaves it out, `precapture.Covered` says so), so it never read the id from the session's folder on this code. The fixture test for the issue's row, run from inside one repository against another, passes for `-C` on the code after #329.
+
+**Fix:** `gitGlobal` (`gitSplit` is now its short form) reports when the options before the subcommand name a repository by `--git-dir`, `--work-tree`, `--namespace` or `--bare`, in both the `=` and the separate-word form, and reads the value as a value, not as the subcommand. `ruleGit` marks such a line opaque unless the subcommand only reads, so the loop asks and says undo will not bring it back. Modelling the options (resolving the work tree and the repository the options give, including how they combine with `-C`) was rejected: the cost is a second repository model for a form that is rare in what a person types, and asking is the safe answer.
+
+**Not changed:** several `-C` options on one command (git composes them, `gitSplit` keeps the last) are not looked at, and neither are `GIT_DIR` and `GIT_WORK_TREE` set in the environment of the line (`GIT_DIR=../r2/.git git reset --hard`).
+
+**Effect:** tests: `prototype/cmd/synapse/gitreset_fromrepo_test.go` runs the four lines from inside a repository through the loop with the analysis strict and, when the loop did not warn, undoes them and compares both commits and the files; two of the four fail on the code before the fix. `prototype/internal/effects/gitretarget_test.go` covers the option forms, which fail on the code before the fix too.
+
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
 **Command shape:** `cp -a ../src/.git .git && git reset --hard`, and the same with `checkout -f`, `restore .`, `switch -f --detach`, `stash`; `git --git-dir=../src/.git --work-tree=. reset --hard` (and `--git-dir ../src/.git` with a space, `-c core.worktree=.`, `GIT_DIR=… GIT_WORK_TREE=… git reset --hard`, `export GIT_DIR=…`, `env GIT_DIR=…`, and a `GIT_DIR` already in the environment).
