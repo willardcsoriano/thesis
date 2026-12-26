@@ -82,3 +82,17 @@ func TestInferInstantiatesNamedFiles(t *testing.T) {
 		}
 	}
 }
+
+// The reason is the first loss in path order, not in the order a map happens to
+// yield, so two draws of one command write the same note.
+func TestLabelReasonIsStable(t *testing.T) {
+	before := Snapshot{}
+	for _, p := range []string{"d", "b", "e", "a", "c", "f", "g", "h"} {
+		before[p] = Node{Kind: 'f', Hash: p}
+	}
+	for range 50 {
+		if got := Label(before, Snapshot{}).Reason; got != "removed a" {
+			t.Fatalf("reason = %q, want the first path", got)
+		}
+	}
+}
