@@ -218,6 +218,12 @@ func TestGitThroughALinkAndAPathspec(t *testing.T) {
 		{"git -C " + L + " stash", true, RecoverableWithCapture, nil, nil},
 		{"cd " + L + " && git checkout -f", true, RecoverableWithCapture, nil, nil},
 		{"cd " + L + " && git reset --hard", true, RecoverableWithCapture, nil, nil},
+		// A ".." after a link is read from where the link leads, as git does, not
+		// from the folder that holds the link (#402).
+		{"git -C " + L + "/.. checkout -f", true, RecoverableWithCapture, inRepo, nil},
+		{"git -C " + L + "/.. reset --hard", true, RecoverableWithCapture, inRepo, nil},
+		{"git -C " + L + "/../.. stash", true, Recoverable, nil, nil},
+		{"git -C " + L + "/../src/.. stash", true, RecoverableWithCapture, inRepo, nil},
 		{"git -C " + O + " checkout -f", true, RecoverableWithCapture, nil, nil},
 		{"git -C " + O + " stash", true, RecoverableWithCapture, nil, nil},
 		{"git checkout ':/'", true, RecoverableWithCapture, inRepo, nil},
@@ -238,6 +244,8 @@ func TestGitThroughALinkAndAPathspec(t *testing.T) {
 		{"git -C " + L + " checkout -f", inRepo},
 		{"git -C " + L + " reset --hard", inRepo},
 		{"git -C " + L + " stash", inRepo},
+		{"git -C " + L + "/.. checkout -f", inRepo},
+		{"git -C " + L + "/.. reset --hard", inRepo},
 		{"git -C " + O + " checkout -f", []string{filepath.Join(other, "o.txt")}},
 		{"git -C " + O + " stash", []string{filepath.Join(other, "o.txt")}},
 	} {

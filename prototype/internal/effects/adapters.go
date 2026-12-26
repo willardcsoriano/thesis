@@ -1173,6 +1173,19 @@ func ruleGit(st *state, c *call) {
 	wd := c.sc.wd
 	if dirOpt != "" {
 		wd = c.abs(dirOpt)
+		// The system follows a link before the `..` after it, and Clean does not:
+		// `-C L/..` with L a link into a repository names the repository's root
+		// (#335). Resolve the path as written; when it does not exist yet, keep
+		// the lexical one.
+		if c.sc.wd != unknownWD {
+			raw := dirOpt
+			if !filepath.IsAbs(raw) {
+				raw = c.sc.wd + "/" + raw
+			}
+			if real, err := filepath.EvalSymlinks(raw); err == nil {
+				wd = real
+			}
+		}
 	}
 	root := repoRoot(wd)
 	o := parseOpts(rest, "")

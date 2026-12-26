@@ -35,6 +35,11 @@ var gitLinkLines = []string{
 	"git -C P/L checkout -q -f",
 	"git -C P/L reset -q --hard",
 	"git -C P/L stash -q",
+	// A ".." after a link is read from where the link leads, so it names the top.
+	"git -C P/L/.. checkout -q -f",
+	"git -C P/L/.. reset -q --hard",
+	"git -C P/L/.. stash -q",
+	"git -C P/L/../sub checkout -q -f",
 	// The pathspec is read from the folder the link leads to, and names the top.
 	"cd P/L && git checkout -q :/",
 	"cd P/L && git checkout -q -- :/",
