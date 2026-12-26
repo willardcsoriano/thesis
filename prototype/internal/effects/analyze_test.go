@@ -460,6 +460,43 @@ func TestGitStashAndNewBranchHaveInverses(t *testing.T) {
 	}
 }
 
+// TestTrackingAtANonBranchStartPointAsks: git checkout --track -b at a start point
+// that is not a branch moves the index and the work tree to it and only then fails,
+// so the line leaves the files rewritten and nothing to undo them from (#466). A
+// start point that is a branch, or no tracking, works and has the usual inverse.
+func TestTrackingAtANonBranchStartPointAsks(t *testing.T) {
+	wd := fixture(t)
+	for _, c := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"},
+		{"branch", "older"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "j"}} {
+		if out, err := execIn(wd, "git", c...); err != nil {
+			t.Fatalf("git %v: %v %s", c, err, out)
+		}
+	}
+	for _, cmd := range []string{
+		"git checkout -t -b nb HEAD~1", "git checkout --track -b nb HEAD~1", "git checkout --track=direct -b nb HEAD~1",
+		"git checkout -b nb --track HEAD~1", "git checkout -tb nb HEAD~1", "git checkout --tr -b nb HEAD~1",
+		"git checkout --no-track --track -b nb HEAD~1", "git checkout -t -b nb refs/heads/older~0", "git checkout -t -b nb heads/older",
+		"git switch --track -c nb HEAD~1", "git switch -t -c nb HEAD~1", "git switch -c nb --track HEAD~1",
+	} {
+		if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: class %v, want Unrecoverable", cmd, v.Class)
+		}
+	}
+	for _, cmd := range []string{
+		"git checkout -b nb HEAD~1", "git switch -c nb HEAD~1", "git checkout -t -b nb older", "git switch --track -c nb older",
+		"git checkout --track -b nb", "git checkout --track --no-track -b nb HEAD~1", "git checkout -b nb --no-track HEAD~1",
+	} {
+		a := analyze(t, wd, cmd, true)
+		if got := inverses(a); len(got) != 2 || !strings.HasSuffix(got[1], "branch -D nb") {
+			t.Errorf("%s: inverse %v issues %+v", cmd, got, a.Issues)
+		}
+	}
+	// With no way to look the start point up, the line asks rather than guessing.
+	if v := analyze(t, wd, "git checkout -t -b nb older", false).Verdict(); v.Class == Recoverable || v.Class == RecoverableWithCapture {
+		t.Errorf("tracking with no resolver: class %v", v.Class)
+	}
+}
+
 // TestPipelineStageMayDestroyALaterMove: pipeline stages run at the same time, so an
 // earlier stage can remove or overwrite what a later stage moved into place after the
 // move. Found by the differential test of composition (K1343 of seed 20261015, lost in
