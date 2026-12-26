@@ -92,10 +92,10 @@ func TestCheckRows(t *testing.T) {
 		// A rename onto a file that exists: the cheaper set is a hardlink, which
 		// survives a rename but not a write; PLAN copies.
 		{"a replace PLAN copies although a hardlink restores", "cp f.txt g.txt && mv g.txt f.txt", CostGap, 40},
-		// A moved file written afterwards: the trash hardlink shares the inode the
-		// write truncates, so nothing restores the original. The defect behind
-		// the recovery row in docs/experiments.md.
-		{"a moved file written at its new name", "mv f.txt g.txt && echo x > g.txt", Recovery, 0},
+		// A moved file written afterwards: the trash hardlink would share the inode
+		// the write truncates, so PLAN copies the source's bytes (#403, defect 47).
+		// This row was the recovery case of docs/experiments.md before the fix.
+		{"a moved file written at its new name", "mv f.txt g.txt && echo x > g.txt", Match, 40},
 	} {
 		t.Run(r.name, func(t *testing.T) {
 			res := c.Check(ctx, Instance{Family: "t", Setup: two(), Cmd: r.cmd})
