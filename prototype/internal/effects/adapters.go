@@ -1239,6 +1239,17 @@ func ruleGit(st *state, c *call) {
 			return
 		}
 		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && o.has("c", "C", "create", "force-create")) {
+			forced := o.has("f", "force", "discard-changes")
+			// A forced creation writes the starting point over the working tree
+			// exactly as a forced switch to it does, so it asks wherever a forced
+			// switch does: where git is pointed at another repository, and where the
+			// line may still make one (#483).
+			if forced {
+				if st.gitRepoElsewhere(c, "git "+sub+" overwrites") {
+					return
+				}
+				st.gitDirtyWrites(c, wd, nil)
+			}
 			if root == "" {
 				return
 			}
@@ -1247,12 +1258,9 @@ func ruleGit(st *state, c *call) {
 				st.unresolved(c, "the branch name or its starting point could not be determined")
 				return
 			}
-			// A forced creation writes the starting point over the working tree
-			// exactly as a forced switch to it does, over files git does not track
-			// and over changes it does.
-			if o.has("f", "force", "discard-changes") {
+			// ... over files git does not track and over changes it does.
+			if forced {
 				st.gitTargetWrites(c, wd, root, start, nil)
-				st.gitDirtyWrites(c, wd, nil)
 			}
 			st.gitNewBranch(c, root, name, o.has("B", "C", "force-create"))
 			return
