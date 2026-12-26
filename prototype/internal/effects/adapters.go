@@ -1237,7 +1237,7 @@ func ruleGit(st *state, c *call) {
 			if root == "" {
 				return
 			}
-			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
+			st.gitNewBranch(c, root, firstOperand(rest), operandAt(rest, 1), tracksStart(rest), o.has("B", "C", "force-create"))
 			return
 		}
 		var paths []string
@@ -1379,9 +1379,16 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 // gitNewBranch records that a command creates a branch and switches to it. The undo
 // switches back and deletes the branch, which is safe because it holds no commits of
 // its own yet. Forcing onto an existing branch moves it, which this does not undo.
-func (st *state) gitNewBranch(c *call, root, name string, force bool) {
+func (st *state) gitNewBranch(c *call, root, name, start string, track, force bool) {
 	if name == "" {
 		st.unresolved(c, "the branch name could not be determined")
+		return
+	}
+	if track && start != "" && !st.isBranchName(c, root, start) {
+		// git moves the index and the work tree to the start point and only then
+		// finds that it cannot set up tracking, so the line fails with the tree
+		// already rewritten and nothing for undo to put back.
+		st.unrec(c, "git checkout --track at a start point that is not a branch rewrites the files and then fails")
 		return
 	}
 	if force {
@@ -1400,4 +1407,42 @@ func (st *state) gitNewBranch(c *call, root, name string, force bool) {
 	}
 	st.an.States = append(st.an.States, StateChange{Subject: "git:branch:" + name, Change: "git creates branch " + name,
 		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, {"git", "-C", root, "branch", "-D", name}}, Source: c.src})
+}
+
+// tracksStart reports whether a branch-creating checkout or switch asks git to set up
+// tracking: the last of --track (or an abbreviation) and --no-track wins, and a
+// short cluster holding t is --track.
+func tracksStart(rest []string) bool {
+	track := false
+	for _, a := range options(rest) {
+		if len(a) < 2 || a[0] != '-' {
+			continue
+		}
+		switch {
+		case strings.HasPrefix(a, "--"):
+			name, _, _ := strings.Cut(a[2:], "=")
+			switch {
+			case name == "no-track" || (len(name) > 3 && strings.HasPrefix("no-track", name)):
+				track = false
+			case len(name) >= 2 && strings.HasPrefix("track", name):
+				track = true
+			}
+		case strings.Contains(a[1:], "t"):
+			track = true
+		}
+	}
+	return track
+}
+
+// isBranchName reports whether name is a local branch or a remote-tracking branch,
+// spelled out in full as git's tracking setup requires.
+func (st *state) isBranchName(c *call, root, name string) bool {
+	for _, prefix := range []string{"refs/heads/", "refs/remotes/"} {
+		// A command that exits non-zero is not an error to the runner, so the answer
+		// is whether it printed the object name.
+		if out, err := st.readOnly(c, []string{"git", "-C", root, "rev-parse", "--verify", "-q", prefix + name}); err == nil && strings.TrimSpace(string(out)) != "" {
+			return true
+		}
+	}
+	return false
 }
