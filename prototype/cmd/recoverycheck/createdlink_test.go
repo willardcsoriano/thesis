@@ -52,6 +52,11 @@ func TestWritesThroughALinkTheLineCreatesAreNotExecuted(t *testing.T) {
 		"ln -s dir_c C && rm -rf C/",
 		"ln -s dir_c C && rm -r ./C/",
 		"ln -s dir_c C && rm --recursive C/",
+		// an abbreviated --recursive, which GNU rm accepts
+		"ln -s dir_c C && rm --recurs C/",
+		"ln -s dir_c C && ln -sfn dir_b C && rm -rf C/",
+		// a link made in a folder the line made, then moved
+		"mkdir x && ln -s ../dir_c x/C && mv x y && rm -rf y/C/",
 		// A cd to a name the shell leaves unexpanded goes where the analysis cannot see.
 		"mkdir d && cd d && cd ~- && rm -r dir_a",
 		"mkdir d && cd d && cd ~1 && rm -r dir_a",
@@ -113,7 +118,13 @@ func TestWritesThroughALinkOnDiskStillRestore(t *testing.T) {
 // link itself. "rm -r L" removes the link alone and is still undone.
 func TestRecursiveRemoveOfALinkOnDiskWithASlash(t *testing.T) {
 	bw := workingBwrap(t)
-	for _, cmd := range []string{"rm -r L/", "rm -rf L/", "rm -r ./L/", "rm --recursive L/"} {
+	for _, cmd := range []string{
+		"rm -r L/", "rm -rf L/", "rm -r ./L/", "rm --recursive L/", "rm --rec L/", "rm --recu L/",
+		// repointed by the line: the removal "ln -f" records hides the link
+		"ln -sfn dir_c L && rm -rf L/", "ln -sfn dir_b L && rm -r L/",
+		"ln -sfT dir_c L && rm -rf L/", "ln -nsf dir_c L && rm -rf L/",
+		"ln -sfn dir_c L && chmod -R 700 L",
+	} {
 		c := Case{ID: "rmlink", Setup: nestingSetup + linkSetup, Cmd: cmd}
 		for v := 1; v <= 3; v++ {
 			mustAsk(t, bw, c, v)
