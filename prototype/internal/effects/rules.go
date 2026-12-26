@@ -595,45 +595,89 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 			st.add(c, Effect{Kind: Create, Path: dst})
 		}
 	}
+	recursive := o.has("r", "R", "a", "recursive", "archive")
+	// -L follows every link, -H the ones named on the command line. A followed link to
+	// a directory is copied as a directory with what is in it, not as one new file, so
+	// it has to be walked like one (#418). -a and -P also set the opposite, and which
+	// of the two comes last is not kept, so a mix is not guessed at.
+	followAll := o.has("L", "dereference")
+	follow := followAll || o.has("H")
+	if follow && recursive && o.has("P", "a", "archive", "no-dereference") {
+		st.unresolved(c, "a recursive copy both follows and keeps links, and which comes last is not read")
+		return
+	}
+	root := sp
+	if follow && recursive && fi.Mode()&fs.ModeSymlink != 0 {
+		if tfi, err := os.Stat(sp); err == nil && tfi.IsDir() {
+			root = resolvedPath(sp)
+			fi = tfi
+		}
+	} else if _, made := st.virt.created[sp]; made && follow && recursive && !fi.IsDir() {
+		// A path the line made may be a link, which the overlay does not tell apart.
+		st.unresolved(c, "copies through a path the line made, which may be a link to a directory")
+		return
+	}
 	if !fi.IsDir() {
 		put(target)
 		return
 	}
-	if !o.has("r", "R", "a", "recursive", "archive") {
+	if !recursive {
 		return
 	}
-	if target == sp || strings.HasPrefix(target, sp+"/") {
+	if target == sp || strings.HasPrefix(target, sp+"/") || target == root || strings.HasPrefix(target, root+"/") {
 		// cp refuses a copy into the directory it copies, but only after copying
 		// the entries it reached first, which cannot be listed beforehand.
 		st.unrec(c, "copies a directory into itself")
 		return
 	}
-	if st.copyReadsChangedTree(c, false, o.has("L", "dereference"), sp) {
+	if st.copyReadsChangedTree(c, false, followAll, sp) {
 		return
 	}
 	count := 0
-	_ = filepath.WalkDir(sp, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if count++; count > st.a.MaxItems {
-			st.unresolved(c, errTooManyItems.Error())
-			return filepath.SkipAll
-		}
-		rel, _ := filepath.Rel(sp, p)
-		dst := filepath.Join(target, rel)
-		if d.IsDir() {
-			if _, exists := st.lstat(dst); !exists {
-				st.add(c, Effect{Kind: Create, Path: dst, Dir: true})
-			} else if o.has("a", "p", "archive", "preserve") {
-				// An existing directory takes the source's mode and owner.
-				st.add(c, Effect{Kind: Meta, Path: dst})
+	onStack := map[string]bool{}
+	var walk func(root, target string)
+	walk = func(root, target string) {
+		onStack[root] = true
+		defer delete(onStack, root)
+		_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
 			}
+			if count++; count > st.a.MaxItems {
+				st.unresolved(c, errTooManyItems.Error())
+				return filepath.SkipAll
+			}
+			rel, _ := filepath.Rel(root, p)
+			dst := filepath.Join(target, rel)
+			if followAll && d.Type()&fs.ModeSymlink != 0 {
+				// A link to a directory inside the tree is a directory in the copy.
+				if tfi, err := os.Stat(p); err == nil && tfi.IsDir() {
+					real := resolvedPath(p)
+					if onStack[real] {
+						st.unresolved(c, "a link in the tree leads back to a folder being copied")
+						return filepath.SkipAll
+					}
+					if _, exists := st.lstat(dst); !exists {
+						st.add(c, Effect{Kind: Create, Path: dst, Dir: true})
+					}
+					walk(real, dst)
+					return nil
+				}
+			}
+			if d.IsDir() {
+				if _, exists := st.lstat(dst); !exists {
+					st.add(c, Effect{Kind: Create, Path: dst, Dir: true})
+				} else if o.has("a", "p", "archive", "preserve") {
+					// An existing directory takes the source's mode and owner.
+					st.add(c, Effect{Kind: Meta, Path: dst})
+				}
+				return nil
+			}
+			put(dst)
 			return nil
-		}
-		put(dst)
-		return nil
-	})
+		})
+	}
+	walk(root, target)
 }
 
 // copyReadsChangedTree refuses to resolve a copy whose source an earlier part of the
