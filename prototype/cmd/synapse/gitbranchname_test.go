@@ -84,6 +84,50 @@ func TestUndoOfABranchCreateNeverDeletesTheStartPoint(t *testing.T) {
 	}
 }
 
+// A create of a name that is already a branch fails in git and changes nothing, so
+// its undo must change nothing too: the journal must not hold a deletion of nb, whose
+// own commit would be lost with it (#409, and the abbreviated spellings of #414).
+func TestUndoOfACreateOfAnExistingBranchKeepsIt(t *testing.T) {
+	for _, line := range []string{
+		"git checkout -q -b nb dev",
+		"git switch -q -c nb dev",
+		"git switch -q --create nb dev",
+		"git switch -q --crea=nb dev",
+		"git switch -q --cr=nb dev",
+		"git switch -q --cre nb dev",
+		"git switch -q --crea nb dev",
+		"git switch -q dev --crea=nb",
+	} {
+		for _, mode := range []string{"strict", "capture"} {
+			t.Run(mode+"/"+line, func(t *testing.T) {
+				dir := branchRepo(t)
+				runGit(t, dir, "switch", "-q", "-c", "nb")
+				put(t, filepath.Join(dir, "nbonly"), "only on nb\n")
+				runGit(t, dir, "add", "-A")
+				runGit(t, dir, "commit", "-qm", "nb's own commit")
+				runGit(t, dir, "switch", "-q", "main")
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				before := gitOut(t, dir, "branch", "--format=%(refname:short) %(objectname)")
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				runLoop(context.Background(), ollama.New(server.URL), "m", "branch", func(string) bool { return true }, &out, &errOut, journal)
+				if entry, ok, err := undo.PeekLastJournal(journal); err != nil {
+					t.Fatal(err)
+				} else if ok {
+					if errs := undo.Apply(entry); len(errs) != 0 {
+						t.Errorf("undo errors: %v", errs)
+					}
+				}
+				if after := gitOut(t, dir, "branch", "--format=%(refname:short) %(objectname)"); after != before {
+					t.Errorf("the branches changed:\nbefore:\n%s\nafter:\n%s\n%s", before, after, errOut.String())
+				}
+			})
+		}
+	}
+}
+
 // branchRepo is a repository on main with a branch dev that holds a commit main
 // lacks, and makes it the working directory.
 func branchRepo(t *testing.T) string {
