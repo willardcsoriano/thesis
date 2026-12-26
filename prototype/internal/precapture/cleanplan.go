@@ -95,13 +95,21 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 	default:
 		p.complete = false
 		if st.Cmd != nil {
+			// Branches and loops may or may not run a cd in them, so after one
+			// that changes the folder it cannot be told, and what is removed
+			// next is asked about (#361). Inside, the folder is followed in
+			// the order written, so that a removal after the cd is read there.
+			here := *dir
 			syntax.Walk(st.Cmd, func(n syntax.Node) bool {
 				if call, ok := n.(*syntax.CallExpr); ok {
-					here := *dir
 					p.call(call, &here)
 				}
 				return true
 			})
+			if here != *dir {
+				*dir = ""
+				p.complete, p.unsure = false, true
+			}
 		}
 	}
 }
@@ -110,12 +118,30 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 	if len(c.Assigns) > 0 || len(c.Args) == 0 {
 		p.complete = false
 	}
+	for _, a := range c.Assigns {
+		p.substitutions(a, *dir)
+	}
+	for _, w := range c.Args {
+		p.substitutions(w, *dir)
+	}
 	if len(c.Args) == 0 {
 		return
 	}
 	name, _, ok := plainWord(c.Args[0])
 	args := c.Args[1:]
+	// "command cd" and "builtin cd" change folder like cd does.
+	if ok && (name == "command" || name == "builtin") && len(args) > 0 {
+		if inner, _, ok2 := plainWord(args[0]); ok2 && (inner == "cd" || inner == "pushd" || inner == "popd") {
+			name, args = inner, args[1:]
+		}
+	}
 	switch {
+	case ok && name == "pushd" && len(args) == 1:
+		*dir = p.cd(args, *dir)
+	case ok && (name == "pushd" || name == "popd"):
+		// The stack decides where it goes.
+		p.complete, p.unsure = false, true
+		*dir = ""
 	case ok && filepath.Base(name) == "mv":
 		p.complete, p.other, p.moves = false, true, true
 	case ok && name == "cd":
@@ -135,6 +161,29 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 	default:
 		p.complete, p.other = false, true
 	}
+}
+
+// substitutions plans what a command or process substitution inside n runs.
+// Its words are read before the command that holds them, in a shell of their
+// own, so a write in one reaches a file the line then removes (#361).
+func (p *cleanPlan) substitutions(n syntax.Node, dir string) {
+	syntax.Walk(n, func(n syntax.Node) bool {
+		var stmts []*syntax.Stmt
+		switch x := n.(type) {
+		case *syntax.CmdSubst:
+			stmts = x.Stmts
+		case *syntax.ProcSubst:
+			stmts = x.Stmts
+		default:
+			return true
+		}
+		p.complete, p.other = false, true
+		sub := dir
+		for _, s := range stmts {
+			p.stmt(s, &sub)
+		}
+		return false
+	})
 }
 
 // redirects notes the files written by name. A redirect writes into the file

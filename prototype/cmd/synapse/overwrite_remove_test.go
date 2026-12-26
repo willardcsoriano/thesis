@@ -48,6 +48,23 @@ var overwriteLines = []struct {
 	{"f=important; echo new > $f; rm important", false},
 	{"for f in important; do echo new > $f; done; rm u", false},
 	{"cd $PWD && echo new > important; rm u", false},
+	// #361: a write inside a substitution or through >&, then a removal.
+	{"x=$(echo new | tee important); rm important", true},
+	{"v=$(cp a important); rm important", true},
+	{"echo new >& important; rm important", true},
+	{"echo hi $(echo new > important); rm important", true},
+	{"cat <(echo new > important) > /dev/null; rm important", true},
+	{"x=$(rm a); echo $x", true},
+	{"x=$(cd sub; rm a); echo $x", true},
+	{"if true; then cd sub; rm a; fi", true},
+	// #361: a cd that may not run, or a folder change that is not cd.
+	{"true || cd sub; rm a", true},
+	{"false && cd sub; rm a", true},
+	{"if true; then cd sub; fi; rm a", false},
+	{"pushd sub; rm a", true},
+	{"command cd sub; rm a", true},
+	{"true || cd sub; echo new > a; rm a", false},
+	{"pushd sub; echo new > a; rm a", false},
 }
 
 // contents is every file under root, by name, with what it holds.
