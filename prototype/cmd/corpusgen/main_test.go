@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"synapseos/internal/oracle"
 )
@@ -177,6 +179,62 @@ func TestFreeClaimsOnce(t *testing.T) {
 	}
 	if d.rep.repeats["O"] != 1 || d.rep.repeats["S"] != 0 {
 		t.Errorf("repeats %v", d.rep.repeats)
+	}
+}
+
+// Two entries written one after the other can share a timestamp, which leaves
+// -nt and -newer to chance. Every aged entry must have a time of its own, in the
+// same order on every run, and none a minute old.
+func TestAgedFixtureHasDistinctTimes(t *testing.T) {
+	in := append(withFresh(nil), oracle.Entry{Path: "old", Kind: "file", Age: 90000},
+		oracle.Entry{Path: "link", Kind: "link", Target: "plan.md"})
+	fx := aged(in)
+	for range 3 {
+		root := t.TempDir()
+		if err := oracle.Materialize(root, fx); err != nil {
+			t.Fatal(err)
+		}
+		seen := map[time.Time]string{}
+		var last time.Time
+		for _, e := range slices.SortedFunc(slices.Values(fx), func(a, b oracle.Entry) int { return strings.Compare(a.Path, b.Path) }) {
+			if e.Kind == "link" || e.Path == "old" {
+				continue
+			}
+			fi, err := os.Stat(filepath.Join(root, e.Path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			at := fi.ModTime()
+			if other, dup := seen[at]; dup {
+				t.Fatalf("%s and %s share a time", other, e.Path)
+			}
+			seen[at] = e.Path
+			if !last.IsZero() && !at.Before(last) {
+				t.Errorf("%s is not older than the entry before it", e.Path)
+			}
+			if time.Since(at) > 59*time.Second {
+				t.Errorf("%s is %v old", e.Path, time.Since(at))
+			}
+			last = at
+		}
+	}
+	for i, e := range fx {
+		if (e.Path == "old" && e.Age != 90000) || (e.Kind == "link" && e.Age != 0) || in[i].Path != e.Path || (e.Path != "old" && in[i].Age != 0) {
+			t.Errorf("aged %+v from %+v", e, in[i])
+		}
+	}
+}
+
+// A rerun that lands on the other fixture variant is not agreement, whatever it
+// is labelled.
+func TestAgreedNeedsTheSameFixture(t *testing.T) {
+	n := 0
+	got, why := agreed(2, func() (*item, string) {
+		n++
+		return &item{Label: "R", Fx: []oracle.Entry{{Path: fmt.Sprint(n), Kind: "file"}}}, ""
+	})
+	if got != nil || why != "differs between runs" {
+		t.Errorf("kept %+v (%q) across two fixtures", got, why)
 	}
 }
 

@@ -8,6 +8,8 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"sort"
+	"syscall"
 
 	"synapseos/internal/oracle"
 )
@@ -56,6 +58,35 @@ next:
 		out = append(out, at[p])
 	}
 	return out
+}
+
+// aged gives every entry without an age its own, one second apart in path order,
+// so that -nt, -newer and the like answer the same way on every run: entries
+// written one after another can otherwise share a timestamp. The ages stay under
+// a minute for fixtures of this size, so no test of minutes or days changes its
+// answer. A link has no age. What a setup script rewrites afterwards is as new as
+// the script.
+func aged(fx []oracle.Entry) []oracle.Entry {
+	out := slices.Clone(fx)
+	order := make([]int, len(out))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool { return out[order[a]].Path < out[order[b]].Path })
+	for rank, i := range order {
+		if out[i].Kind != "link" && out[i].Age == 0 {
+			out[i].Age = int64(rank + 1)
+		}
+	}
+	return out
+}
+
+// tmpfsMagic is the type statfs(2) reports for a tmpfs.
+const tmpfsMagic = 0x01021994
+
+func onTmpfs(dir string) bool {
+	var st syscall.Statfs_t
+	return syscall.Statfs(dir, &st) == nil && int64(st.Type) == tmpfsMagic
 }
 
 const freshGitSetup = gitSetup + ` && echo changed >> plan.md && echo changed >> config.yaml`
