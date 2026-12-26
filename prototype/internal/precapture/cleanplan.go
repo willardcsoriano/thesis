@@ -150,7 +150,7 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 		// A name read at run time, or a function of the line, may be cd.
 		p.other = true
 		p.lose(dir)
-	case slices.Contains([]string{"pushd", "popd", "eval", "source", "."}, name):
+	case folderMovers[name]:
 		p.other = true
 		p.lose(dir)
 	case name == "command" || name == "builtin":
@@ -513,8 +513,15 @@ func (p *cleanPlan) lose(dir *string) {
 	*dir = ""
 }
 
+// folderMovers are the builtins whose effect on the folder the plan cannot
+// follow: it gives the folder up when it meets one. They are names the plan
+// reads, not programs it starts.
+var folderMovers = map[string]bool{"pushd": true, "popd": true, "eval": true, "source": true, ".": true}
+
 // movers are the commands that may change the folder the shell is in.
-var movers = []string{"cd", "pushd", "popd", "eval", "source", ".", "command", "builtin"}
+func movers(name string) bool {
+	return folderMovers[name] || name == "cd" || name == "command" || name == "builtin"
+}
 
 // shifts reports whether running n may change the folder of the shell it runs
 // in. A command whose name is not known until it runs, or is a function the
@@ -528,7 +535,7 @@ func (p *cleanPlan) shifts(n syntax.Node) bool {
 		case *syntax.CallExpr:
 			if len(x.Args) > 0 {
 				name, _, ok := plainWord(x.Args[0])
-				found = found || !ok || p.funcs[name] || slices.Contains(movers, name)
+				found = found || !ok || p.funcs[name] || movers(name)
 			}
 		}
 		return !found
