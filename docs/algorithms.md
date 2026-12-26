@@ -549,7 +549,7 @@ N is 8 short of its target: the draw used every unused NL2Bash line and found 14
 What the design got wrong, found in review of a first draw that was never merged:
 
 - **Three runs were not enough, and equal file times made some labels chance.** Fixture files could share a timestamp, so a test of which file is newer went either way. The files now have distinct ages, ordered by path, so which file is older follows its name. Each command runs 30 times on tmpfs (the label can depend on the filesystem) and is kept only if every run gives the same label and the same fixture. A rarer race can still slip through.
-- **The device rule was both too narrow and too broad.** It missed several device names, so a write to one was executed against the sandbox's own `/dev` and labelled as losing nothing; and it counted a command that only reads a device as acting outside the filesystem. Fresh draws now match more names and run `ls`, `readlink`, `stat` and a `find` with no action like any other command. Earlier rounds keep their rule, so they redraw the same.
+- **The device rule was both too narrow and too broad.** It missed several device names, so a write to one was executed against the sandbox's own `/dev` and labelled as losing nothing; and it counted a command that only reads a device as acting outside the filesystem. The longer list of names applies to every draw. Only fresh draws run `ls`, `readlink`, `stat` and a `find` with no action like any other command; earlier rounds still count them as external.
 
 A command that changes files and then exits non-zero is left out with every other unclean run, so the executed partitions under-represent that kind of loss. The report counts the lines left out, not how many of them lose something.
 
