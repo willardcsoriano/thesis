@@ -749,6 +749,10 @@ func ruleLn(st *state, c *call) {
 	}
 	var links []string
 	if t, has := o.val("t", "target-directory"); has {
+		if st.possiblyRemoved(c.abs(t)) {
+			st.unresolved(c, "links into a directory an earlier part of the line may have removed")
+			return
+		}
 		for _, op := range ops {
 			links = append(links, filepath.Join(c.abs(t), filepath.Base(op)))
 		}
@@ -756,6 +760,13 @@ func ruleLn(st *state, c *call) {
 		links = []string{filepath.Join(c.sc.wd, filepath.Base(ops[0]))}
 	} else {
 		last := c.abs(ops[len(ops)-1])
+		if st.isDir(last) && st.possiblyRemoved(last) {
+			// If the removal ran, the link takes the name; if it did not, the link
+			// lands inside the directory that is still there. Undo can put back
+			// only one of the two, so it is not guessed at (#416).
+			st.unresolved(c, "links at a name an earlier part of the line may have removed")
+			return
+		}
 		if st.isDir(last) {
 			for _, op := range ops[:len(ops)-1] {
 				links = append(links, filepath.Join(last, filepath.Base(op)))
@@ -765,7 +776,13 @@ func ruleLn(st *state, c *call) {
 		}
 	}
 	for _, l := range links {
-		if _, exists := st.lstat(l); exists {
+		if _, exists := st.lstat(l); exists && st.possiblyRemoved(l) {
+			// If the removal ran, the link takes the name; if it did not, the link
+			// lands inside the directory that is still there. Undo can put back
+			// only one of the two, so it is not guessed at (#416).
+			st.unresolved(c, "links at a name an earlier part of the line may have removed")
+			continue
+		} else if exists {
 			if o.has("f", "force") {
 				// The link replaces the file with a different inode. Writing the old bytes
 				// back through the new link would corrupt what it points at, so the old

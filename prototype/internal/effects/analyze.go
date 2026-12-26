@@ -1391,11 +1391,50 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	if dir, ok := st.virt.created[p]; ok {
 		return fakeInfo{name: filepath.Base(p), dir: dir}, true
 	}
-	if st.virt.removedUnder(p) {
+	if q, moved := st.throughMove(p); moved {
+		if q == "" {
+			return nil, false
+		}
+		p = q
+	} else if st.virt.removedUnder(p) {
 		return nil, false
 	}
 	fi, err := os.Lstat(p)
 	return fi, err == nil
+}
+
+// throughMove resolves a path that lies strictly under the destination of a move
+// this line made: the data is still at the move's source on the disk, so that is
+// where a later part will find it (mv src src_old && touch src_old/main.go touches
+// the file that is at src/main.go now). It returns the path on the disk and true,
+// or "" and true when something below the source was removed since; false when p
+// is under no move.
+func (st *state) throughMove(p string) (string, bool) {
+	moved := false
+	for n := 0; n < 16; n++ {
+		next := ""
+		for q := filepath.Dir(p); q != "/" && q != "."; q = filepath.Dir(q) {
+			src, ok := st.virt.movedFrom[q]
+			if !ok {
+				continue
+			}
+			rel, _ := filepath.Rel(q, p)
+			next = filepath.Join(src, rel)
+			// The source is recorded removed by the move itself; only a removal at
+			// or below the translated path counts.
+			for r := next; r != src; r = filepath.Dir(r) {
+				if st.virt.removed[r] {
+					return "", true
+				}
+			}
+			break
+		}
+		if next == "" {
+			break
+		}
+		p, moved = next, true
+	}
+	return p, moved
 }
 
 // possiblyRemoved reports whether p is on the disk but an earlier part of the line may

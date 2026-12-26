@@ -80,6 +80,20 @@ func TestRemadeDirectoryUndoRestoresTheFolder(t *testing.T) {
 		{"a directory moved, a directory made inside", mk([]string{"emptyd"}, nil), "mv emptyd emptyd2 && mkdir emptyd2/x", true},
 		{"a directory moved, a file made inside", mk([]string{"emptyd"}, nil), "mv emptyd emptyd2 && touch emptyd2/x", true},
 		{"a directory moved, a file written inside", mk([]string{"emptyd"}, nil), "mv emptyd emptyd2 && echo hi > emptyd2/x", true},
+		// Writing to a file that already exists under a folder the line moved is a write
+		// to the original, never a creation: undo must not delete the original.
+		{"a folder moved, an existing file touched inside", mk([]string{"src"}, map[string]string{"src/main.go": "keep"}), "mv src src_old && touch src_old/main.go", true},
+		{"a folder moved, touched with a date", mk([]string{"logs"}, map[string]string{"logs/x.log": "keep"}), "mv logs logs.bak && touch -d 2020-01-01 logs.bak/x.log", true},
+		{"a folder moved, touched after ;", mk([]string{"src"}, map[string]string{"src/main.go": "keep"}), "mv src src_old; touch src_old/main.go", true},
+		{"a folder moved, touched in a subshell", mk([]string{"src"}, map[string]string{"src/main.go": "keep"}), "mv src src_old && (touch src_old/main.go)", true},
+		{"a folder moved, an existing file copied over with -n", mk([]string{"src"}, map[string]string{"src/main.go": "keep", "other": "o"}), "mv src src_old && cp -n other src_old/main.go", true},
+		{"a folder moved, a link made over an existing name", mk([]string{"fulld"}, map[string]string{"fulld/y": "keep", "a.txt": "a"}), "mv fulld f2 && ln -s ../a.txt f2/y", true},
+		{"a folder moved, a new link inside", mk([]string{"fulld"}, map[string]string{"fulld/x": "keep", "a.txt": "a"}), "mv fulld f2 && ln -s ../a.txt f2/y", true},
+		{"a folder moved, an existing folder made again with -p", mk([]string{"fulld/sub"}, nil), "mv fulld f2 && mkdir -p f2/sub", true},
+		{"a folder moved, a deeper folder made", mk([]string{"fulld/sub"}, nil), "mv fulld f2 && mkdir -p f2/sub/deep", true},
+		{"a folder moved, a file touched in a nested folder", mk([]string{"fulld/sub/deep"}, map[string]string{"fulld/sub/deep/z": "keep"}), "mv fulld f2 && touch f2/sub/deep/z", true},
+		{"a folder moved twice, an existing file touched", mk([]string{"src"}, map[string]string{"src/main.go": "keep"}), "mv src s2 && mv s2 s3 && touch s3/main.go", true},
+		{"a directory removed, a link made at its name", mk([]string{"emptyd"}, map[string]string{"a.txt": "a"}), "rmdir emptyd; ln -s a.txt emptyd", false},
 		{"an empty directory removed with rm -d, then its parent", mk([]string{"dir_x/sub"}, nil), "rm -d dir_x/sub && rmdir dir_x", false},
 	}
 	for _, mode := range []string{"strict", "capture"} {

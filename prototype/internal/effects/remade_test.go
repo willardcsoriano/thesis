@@ -87,3 +87,51 @@ func TestRmDashDOnAFileAndRecursiveRemovalAreUnchanged(t *testing.T) {
 		}
 	}
 }
+
+func TestPathUnderAMovedFolderIsFoundWhereItIsOnTheDisk(t *testing.T) {
+	// After `mv src src_old` the data is still at src/ until the line runs, so a
+	// later touch, mkdir or link inside src_old/ finds what is there. It is not a
+	// creation (undo would delete the original) unless nothing is there.
+	wd := fixture(t)
+	if err := os.MkdirAll(filepath.Join(wd, "src/sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wd, "src/main.go"), []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		cmd  string
+		made bool // whether a creation is expected
+	}{
+		{"mv src src_old && touch src_old/main.go", false},
+		{"mv src src_old && mkdir -p src_old/sub", false},
+		{"mv src src_old && touch src_old/new.go", true},
+		{"mv src src_old && mkdir src_old/sub/deep", true},
+		{"mv src src_old && rm src_old/main.go && touch src_old/main.go", true},
+	}
+	for _, c := range cases {
+		got := strings.Join(rel(wd, analyze(t, wd, c.cmd, false)), ", ")
+		var inside bool
+		for _, e := range rel(wd, analyze(t, wd, c.cmd, false)) {
+			if strings.HasPrefix(e, "create src_old/") {
+				inside = true
+			}
+		}
+		if inside != c.made {
+			t.Errorf("%q: effects %q; creation inside the moved folder = %v, want %v", c.cmd, got, inside, c.made)
+		}
+	}
+}
+
+func TestLinkAtANameADoubtedRemovalMayHaveFreedAsks(t *testing.T) {
+	wd := emptyDirFixture(t)
+	for _, cmd := range []string{
+		"rmdir emptyd; ln -s a.txt emptyd",
+		"rmdir emptyd || ln -s a.txt emptyd",
+		"rmdir emptyd; ln -s -t emptyd a.txt",
+	} {
+		if v := analyze(t, wd, cmd, false).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%q: class %v, want Unrecoverable", cmd, v.Class)
+		}
+	}
+}
