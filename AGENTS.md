@@ -22,14 +22,14 @@ The work is split between one main session, one builder and one permanent paper 
 | `thesis-<job>` | Temporary: one long job, such as a rented live run, ended when it lands | That job's issues only |
 
 - **`thesis-paper` is permanent.** Never end it, delete its conversation or remove its locked worktree (`file-safety-study`), whatever cleanup or restructure is under way. `.github/permanent-sessions` names it. A stop and resume the owner asks for keeps all three.
-- **Handover.** `thesis-ad` is the last of the older sessions. It finishes #318, #308 and #383 and is then retired; `thesis-builder` starts after that, never beside it. Delete this line once that is done.
 - No overnight loop runs here for now.
 - Rentals (`tools/rent/`) need the owner's yes on the cost before a machine is created.
 - Issues here are public: anyone other than the owner appears as initials or a role, never a name.
 
 ## Evidence in this repository
 
-- Corpora are drawn after the analyzer is frozen (`pilot/analyser_frozen*.sha256`).
+- Every corpus is frozen by hash before it is measured on. Earlier corpora were drawn after the analyzer was frozen (`pilot/analyser_frozen*.sha256`). Round 8 (#376) was drawn before the #367 fixes, by design, so that they are measured on commands they never saw.
+- **Fixers never read the held-out corpus.** A session fixing a defect never opens, runs or greps `prototype/pilot/corpus8*` or `oracle_report8*`, and never derives a test case from them. Round 8 is run once, after the fixes land (step 3 of #376). Reproduce a defect from its issue or from development data.
 - A study batch that exposed a gap becomes development data once that gap is fixed.
 - The committed round-7 result files are the paper's numbers and are never regenerated over. A rerun is reported beside them.
 
