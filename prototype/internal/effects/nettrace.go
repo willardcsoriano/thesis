@@ -187,11 +187,17 @@ func (tr *traceReader) line(l string) string {
 	if tr.pending == nil {
 		tr.pending = map[string]string{}
 	}
-	if l == "???( <detached ...>" {
-		// A thread stopped at a traced call died before strace could read which call
-		// (another thread's exit_group), and strace dropped it. It is dead, not
-		// detached and running on (--kill-on-exit), and its call never ran. A named
-		// call dropped mid-line is judged below, as outside input.
+	if strings.HasPrefix(l, "???(") {
+		// "???" is strace's stand-in name when it could not read which call a thread
+		// made, because the thread was gone: killed at a traced stop by another
+		// thread's exit_group, whose registers can no longer be read. It prints the
+		// line in three shapes ("???( <detached ...>", "???( <unfinished ...>" with
+		// no resumption ever following, and "???()  = ?"), at random, with
+		// a Go helper that exits while its other threads are still stopping. A dead
+		// thread's call never ran, and --kill-on-exit means no traced process is left
+		// running untraced. The name comes from strace's own table, never from the
+		// resolver, so it cannot be forged. A named call dropped the same way is still
+		// judged below, as outside input.
 		return ""
 	}
 	if head, ok := strings.CutSuffix(l, " <unfinished ...>"); ok {

@@ -270,6 +270,17 @@ func TestTraceJudgement(t *testing.T) {
 		// thread's exit_group): strace prints "???(" and drops it. --kill-on-exit means
 		// no traced process is ever left running untraced, so this made no call.
 		{[]string{`7 ???( <detached ...>`}, false},
+		// The same race prints two more shapes, seen in 4500 traced runs of a helper
+		// that writes a file and exits (#322): the call cut short with a result
+		// of "?", and an unfinished head that no resumption ever follows (the
+		// thread is dropped next). Neither is a call, and neither may be left
+		// pending for flush to count.
+		{[]string{`2302279 ???()                           = ?`}, false},
+		{[]string{`2268526 ???( <unfinished ...>`, `2268527 ???( <detached ...>`}, false},
+		{[]string{`7 ???( <unfinished ...>`}, false},
+		// A named call that is cut short the same way is still outside input.
+		{[]string{`7 socket(AF_INET, SOCK_STREAM, IPPROTO_IP) = ? <unavailable>`}, true},
+		{[]string{`7 connect(4, {sa_family=AF_INET, sin_port=htons(80), sin_addr=inet_addr("1.2.3.4")}, 16 <unfinished ...>`, `8 ???( <unfinished ...>`}, true},
 		// A named call dropped mid-line is still judged as outside input.
 		{[]string{`7 socket(AF_INET, SOCK_STREAM, IPPROTO_IP <detached ...>`}, true},
 		// What strace may print that these rules do not know is outside input.
