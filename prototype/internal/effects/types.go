@@ -71,6 +71,17 @@ type Analysis struct {
 	Issues  []Issue
 	// States are reversible changes to package or service state, each with an inverse.
 	States []StateChange
+
+	// What the checks of parts that run at the same time need (racingCopies,
+	// racingJobs). They live here, not in the walk's state, so that a script analysed
+	// inside another ($( ), <( ), sh -c, eval) hands them up through merge: a copy
+	// there races what the enclosing line does as much as one written directly.
+	// reads is each copy that listed its source from the disk, in the order the
+	// analysis met it; touches is each existing path whose times a part changed and
+	// nothing else; jobs is each command that continues while what follows runs.
+	reads   []copyRead
+	touches []string
+	jobs    []bgJob
 }
 
 // ReadOnly reports whether the command has no effects and no unresolved parts.
@@ -83,4 +94,12 @@ func (a *Analysis) merge(b *Analysis) {
 	a.Effects = append(a.Effects, b.Effects...)
 	a.Issues = append(a.Issues, b.Issues...)
 	a.States = append(a.States, b.States...)
+	for _, j := range b.jobs {
+		j.end.effects += len(a.Effects) - len(b.Effects)
+		j.end.reads += len(a.reads)
+		j.end.touches += len(a.touches)
+		a.jobs = append(a.jobs, j)
+	}
+	a.reads = append(a.reads, b.reads...)
+	a.touches = append(a.touches, b.touches...)
 }

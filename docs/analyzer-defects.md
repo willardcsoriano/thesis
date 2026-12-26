@@ -146,7 +146,6 @@ The paper's numbers belong to the frozen analyzer and are unchanged.
 Fixture setups now run through `oracle.Setup`, which keeps git from reading the user's and the system's configuration (`TestSetupIgnoresTheUsersGitConfig`). The oracle, the recovery check and `listpilot` share it. A fixture that cannot be built invalidates the recovery check's run.
 
 **Still open:**
-- A copy in a pipeline stage, or in a job sent to the background, races the other stages, which the analysis reads in text order (#253).
 - Three copy shapes leave residue without any earlier part of the line (#254).
 
 This guard is step 1 of #208. A real fix, re-resolving what the line added before the copy reads it, comes next and is judged on data it never saw.
@@ -275,6 +274,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
 
+## Defect 56: A copy that races a change to its source (2026-12-26, #253)
+
+**Command shape:** `{ sleep 0.3; cp -r dir_a dir_d; } | touch dir_a/new.txt`, the same with `&` (`{ sleep 0.3; cp -r dir_a dir_d; } & touch dir_a/new.txt; wait`), and `rsync -a dir_a/ dir_c/` against a stage that appends to a file under `dir_a`.
+
+**Cost:** the stages of a pipeline, and a job sent to the background, run at the same time, but the analysis reads a line in text order. The guard from #208 asks only when an earlier part, in text, adds to the tree a copy reads. A copy that comes first in the text and runs after the other stage's change copied more than the analysis listed, so undo left the extra copy behind (`extra dir_c/dir_a/new.txt`, `content dir_d/item.txt`). Reproduced in the sandbox at all three variants, nine cases, with a failing-first test.
+
+**Fix:** `copyReadsChangedTree` now records each copy it does not refuse (`copyRead`). A pipeline asks when a copy in one stage has, in any other stage, a create under its source roots (for rsync, which compares content, also a write, remove or metadata change). A copy in a job sent to the background is checked against everything after it on the line. A copy that follows a stage that adds to its source was already refused by the text-order guard. The records live on the `Analysis`, so a script inside another hands its copies up when it is merged (`sh -c`, `bash -c`, `eval`, `$( )`, `<( )`, `>( )`), and the line checks them as if they were written in place. `coproc` and a process substitution count as jobs, like `&`, since they keep running while what follows does. A `touch` of an existing file, or an rsync that changes only times, adds no effect, so each is recorded in order as a touch; for rsync, whose quick check compares times, a touch under its source in another stage, or after the job, counts like a change of metadata (the second review's two blockers). Tests: `TestCopyRacingAStageOrAJobAsks` and `TestCopyRacingAcrossScriptLevelsAsks` (unit) and `TestRacingCopiesAreNotExecuted` (sandbox, V1 to V3), with neighbours that must still be restored.
+
+**Not changed:** the fix asks; it does not resolve the copy against everything the other stages can add. `wait` is not modelled, so a job counts against everything after it, even after a `wait`. A change before the job on the line is covered by the text-order guard. Not covered (#481): a glob copy (`cp dir_a/* dir_b`) is not recorded as a read, a racing write to rsync's `--files-from` list, and racing writes on the destination side (`rsync --delete`, `cp -r dir_a/.` against a `mv` into the destination). A copy inside a script level is checked for what an earlier part of the enclosing line did only through the shared overlay (creations, removals, touches), not through the enclosing line's writes.
+
+**Effect:** the round-7 corpus (5439 lines) gives the same verdict on every line after the fix, including the script-level and touch changes (2026-12-26, `listpilot` rerun compared with the committed result; only N057's `ls -t` reason text moved, which is mtime-tie noise that changes no verdict), so the committed numbers stand. The racing shapes are not in that corpus; the sandbox test is what measures them.
+
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
 **Command shape:** `cp -a ../src/.git .git && git reset --hard`, and the same with `checkout -f`, `restore .`, `switch -f --detach`, `stash`; `git --git-dir=../src/.git --work-tree=. reset --hard` (and `--git-dir ../src/.git` with a space, `-c core.worktree=.`, `GIT_DIR=… GIT_WORK_TREE=… git reset --hard`, `export GIT_DIR=…`, `env GIT_DIR=…`, and a `GIT_DIR` already in the environment).
@@ -308,7 +319,7 @@ Found after the twenty-eight above, by reviews of their fixes, by reviewing the 
 - [#361](https://github.com/willardcsoriano/thesis/issues/361): where the analysis is off or not confident, a write inside a command substitution or through `>&`, or a conditional `cd`, `pushd` or `command cd`, before a removal is not followed, so undo can bring back the wrong content or another folder's file.
 - [#308](https://github.com/willardcsoriano/thesis/issues/308): files trashed on another filesystem than the home folder cannot be restored.
 - [#312](https://github.com/willardcsoriano/thesis/issues/312) and [#319](https://github.com/willardcsoriano/thesis/issues/319): a dropped connection or a terminate signal leaves the command running with no undo entry, or with no one watching it.
-- [#208](https://github.com/willardcsoriano/thesis/issues/208), [#253](https://github.com/willardcsoriano/thesis/issues/253), [#254](https://github.com/willardcsoriano/thesis/issues/254) and [#268](https://github.com/willardcsoriano/thesis/issues/268): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15), a copy racing a pipeline stage, two copy shapes (link-following copies and a copy in a loop), and rsync's backups and `--mkpath` parents.
+- [#208](https://github.com/willardcsoriano/thesis/issues/208), [#254](https://github.com/willardcsoriano/thesis/issues/254) and [#268](https://github.com/willardcsoriano/thesis/issues/268): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15), two copy shapes (link-following copies and a copy in a loop), and rsync's backups and `--mkpath` parents.
 
 **The analysis asks when it need not, or stalls:**
 
