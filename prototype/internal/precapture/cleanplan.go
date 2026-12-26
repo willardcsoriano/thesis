@@ -39,6 +39,17 @@ type cleanPlan struct {
 
 func planClean(cmd, wd string) cleanPlan {
 	p := &cleanPlan{src: cmd, complete: true}
+	// bash takes a carriage return as an ordinary character of a word, and the
+	// parser ends the word there, so the dry run built from the parsed words
+	// would list something other than what the line removes (#485). Give no
+	// preview. found is set on any mention of clean, so the person is warned
+	// rather than the line falling through to the checks that would parse it
+	// the same way.
+	if strings.Contains(cmd, "\r") {
+		p.found = strings.Contains(cmd, "clean")
+		p.complete, p.other = false, true
+		return *p
+	}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
 		p.complete, p.other = false, true
@@ -361,7 +372,8 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 }
 
 // plainWord returns a word the shell takes as written, apart from filename
-// expansion (glob): no variable, substitution, brace, tilde or escape.
+// expansion (glob): no variable, substitution, brace, tilde (also after = or :)
+// or escape.
 func plainWord(w *syntax.Word) (value string, glob, ok bool) {
 	var b strings.Builder
 	quotedMeta := false
@@ -372,7 +384,10 @@ func plainWord(w *syntax.Word) (value string, glob, ok bool) {
 	for i, part := range w.Parts {
 		switch x := part.(type) {
 		case *syntax.Lit:
-			if strings.ContainsAny(x.Value, `\{`) || (i == 0 && strings.HasPrefix(x.Value, "~")) {
+			// bash also expands a tilde after = or : in a word that starts
+			// like an assignment (a=~, a=x:~), which the parser leaves as text.
+			if strings.ContainsAny(x.Value, `\{`) || (i == 0 && strings.HasPrefix(x.Value, "~")) ||
+				strings.Contains(x.Value, "=~") || strings.Contains(x.Value, ":~") {
 				return "", false, false
 			}
 			glob = glob || strings.ContainsAny(x.Value, "*?[")
