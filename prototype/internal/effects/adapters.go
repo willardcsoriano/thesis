@@ -533,6 +533,17 @@ func ruleRsync(st *state, c *call) {
 		return
 	}
 	in := rsyncListFiles(c.args)
+	// What rsync copies, overwrites or prunes is decided by its dry run against the
+	// destination and the list files as they are before the line. A part running at
+	// the same time that changes either leaves that decision stale (#481).
+	racing := []string{c.abs(ops[len(ops)-1])}
+	for _, f := range in.files {
+		if f != "-" {
+			racing = append(racing, c.abs(f))
+		}
+	}
+	// Even a dry run that lists nothing is stale then: the list may now name files.
+	st.an.reads = append(st.an.reads, copyRead{c: c, roots: racing, byContent: true})
 	for _, f := range in.files {
 		if f != "-" && st.lineChangesUnder([]string{c.abs(f)}) {
 			// rsync reads the list when it runs, and the dry run read it from the
