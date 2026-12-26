@@ -20,6 +20,7 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 35: an abbreviated long option bypassed the `git reset`, `checkout`, `restore`, `switch` and `stash` rules (2026-12-25, #390)](#defect-35-an-abbreviated-long-option-bypassed-the-git-reset-checkout-restore-switch-and-stash-rules-2026-12-25-390)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -274,6 +275,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Reproduced on the real tool (2026-12-25):** tar and zip (truncated archive listed the members before the cut, then exited non-zero), git (corrupt `.git/index` printed nothing on standard output and exited non-zero), util-linux `rename.ul -n` (nothing printed, exit 0; with `-nv` it prints each rename; exit 4 means no file matched). The Perl `rename` is not affected: its `-n` prints each rename. The apt row is covered by a fake runner only, since a simulation that fails without `E:` was not produced on this machine.
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
+
+## Defect 35: an abbreviated long option bypassed the `git reset`, `checkout`, `restore`, `switch` and `stash` rules (2026-12-25, #390)
+
+**Command shape:** `git reset -q --har`, `git reset --ha`, `git checkout --forc`, `git checkout --for`, `git stash --incl`, `git stash --inc`, and the same for `switch --discard`, `restore --worktre` and `stash push --include-un`.
+
+**Cost:** git takes any unique prefix of a long option, but the rules matched option names exactly. A line with `--har` was not read as `--hard`, so it got no question and no undo, and it lost local changes. Found by the review of #332; the loss is the same on main before it.
+
+**Fix:** `prototype/internal/effects/gitopts.go` holds the long options of those five commands. Before the rules match names, each `--name` is written in full the way git resolves it: an exact name wins, otherwise a prefix that fits one option. A name that fits none or several is asked about, since git would reject it or the table may be missing it, and a question costs less than a lost file. For `stash` the reading stops only at a stash subcommand other than `push` and `save` (`list`, `show`, `pop`, `apply`, `drop`, `clear`, `branch`, `create`, `store`) and steps over the value of `-m` or `--message`, so `git stash push -m msg --incl` and `git stash save msg --incl` are expanded (found by the review). `git clean` already asked on options it does not know and is not changed.
+
+**Effect:** an option that git accepts is judged as the full one; an unknown option on these commands asks. The tables come from git's completion helper, its usage text and manual pages, so an option missing from them only costs a question. Tests: `prototype/internal/effects/gitopts_test.go` (every prefix of six options in nine lines is judged as the full form or asked about), and `prototype/cmd/synapse/gitabbrev_test.go`, which runs each line through the loop with the analysis strict and checks the folder after undo; with the expansion taken out, ten rows fail. Not covered, raised apart: `git stash -m list --include-untracked` is read as `stash list` and loses the untracked files on `main` (#419); the same weakness in the rules for the other git subcommands (`push --forc`, `branch --forc`, `tag --delet`, `fetch --prun`, and the like) and in the classifier's `--hard` pattern (#407). Round 7: see the report on #390.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 

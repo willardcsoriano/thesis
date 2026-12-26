@@ -1193,6 +1193,13 @@ func ruleGit(st *state, c *call) {
 		wd = c.abs(dirOpt)
 	}
 	root := repoRoot(wd)
+	// git takes any unique prefix of a long option, so write each in full before
+	// the rules below match names; one that cannot be resolved is asked about.
+	rest, unknown := gitLongOptions(sub, rest)
+	if unknown != "" {
+		st.unresolved(c, "git "+sub+" with "+unknown+", which is not modelled")
+		return
+	}
 	o := parseOpts(rest, "")
 	if why := gitWrites(sub, rest); why != "" {
 		st.opaque(c, why)
