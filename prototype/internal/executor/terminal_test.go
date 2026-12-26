@@ -112,15 +112,26 @@ func newPty(t *testing.T) *os.File {
 // group of its own.
 const bgEnv = "SYNAPSE_EXECUTOR_TERMINAL_BG"
 
+// TestTerminalBackgroundChild is the helper process of
+// TestBackgroundRunIsNotStoppedByTheTerminalRestore: it is the session leader
+// or the job, as bgEnv says, and does nothing otherwise.
+func TestTerminalBackgroundChild(t *testing.T) {
+	switch os.Getenv(bgEnv) {
+	case "leader":
+		terminalLeader(t)
+	case "job":
+		terminalJob()
+	default:
+		t.Skip("helper process only; its parent test runs it")
+	}
+}
+
 // The session leader owns the terminal and is its foreground group. It starts
 // the job (a background group), changes the terminal's settings while the job
 // runs a command that is then cut off by its time limit, and reports whether
 // the job ended or was stopped.
-func TestTerminalLeaderChild(t *testing.T) {
-	if os.Getenv(bgEnv) != "leader" {
-		t.Skip("run by TestBackgroundRunIsNotStoppedByTheTerminalRestore")
-	}
-	job := exec.Command(os.Args[0], "-test.run=^TestTerminalJobChild$", "-test.v")
+func terminalLeader(t *testing.T) {
+	job := exec.Command(os.Args[0], "-test.run=^TestTerminalBackgroundChild$", "-test.v")
 	job.Env = append(os.Environ(), bgEnv+"=job")
 	job.Stdin = os.Stdin
 	job.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -170,10 +181,7 @@ func TestTerminalLeaderChild(t *testing.T) {
 }
 
 // The job runs a command that its time limit cuts off.
-func TestTerminalJobChild(t *testing.T) {
-	if os.Getenv(bgEnv) != "job" {
-		t.Skip("run by TestTerminalLeaderChild")
-	}
+func terminalJob() {
 	fmt.Println("start")
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
@@ -187,7 +195,7 @@ func TestTerminalJobChild(t *testing.T) {
 // review of its first fix).
 func TestBackgroundRunIsNotStoppedByTheTerminalRestore(t *testing.T) {
 	slave := newPty(t)
-	cmd := exec.Command(os.Args[0], "-test.run=^TestTerminalLeaderChild$", "-test.v")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestTerminalBackgroundChild$", "-test.v")
 	cmd.Env = append(os.Environ(), bgEnv+"=leader")
 	cmd.Stdin = slave
 	var out bytes.Buffer

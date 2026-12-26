@@ -26,3 +26,4 @@ synapseos/internal/launch TestHelperOpenAndExit helper process only; its parent 
 
 # Runs only as the child process TestKilledReadDashSDoesNotLeaveEchoOff starts, with a terminal of its own.
 synapseos/internal/executor TestTerminalChild helper process only; its parent test runs it
+synapseos/internal/executor TestTerminalBackgroundChild helper process only; its parent test runs it
