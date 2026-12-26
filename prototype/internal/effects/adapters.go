@@ -1059,21 +1059,24 @@ func ruleRename(st *state, c *call) {
 
 // ---- git ----
 
-func gitSplit(args []string) (dir, sub string, rest []string) {
+// gitSplit splits a git command line into the folders its -C options name, in
+// order (git applies each one from the folder the one before it led to), the
+// subcommand and the words after it.
+func gitSplit(args []string) (dirs []string, sub string, rest []string) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
 		case a == "-C" && i+1 < len(args):
 			i++
-			dir = args[i]
+			dirs = append(dirs, args[i])
 		case (a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace") && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:
-			return dir, a, args[i+1:]
+			return dirs, a, args[i+1:]
 		}
 	}
-	return dir, "", nil
+	return dirs, "", nil
 }
 
 var gitReadSubs = setOf(`status log diff show ls-files ls-tree blame rev-parse rev-list describe grep shortlog whatchanged
@@ -1201,9 +1204,11 @@ func repoRoot(from string) string {
 // gitChdir is the folder git moves to for "-C to" when it starts in dir. The system
 // follows a link before the `..` after it, and Clean does not: `-C L/..` with L a
 // link into a repository names the repository's root (#335). Resolve the path as
-// written; when it does not exist yet, keep the lexical one. ruleGit and cleanDir
-// share it, so no git subcommand reads the folder differently.
-func gitChdir(c *call, dir, to string) string {
+// written; when it does not exist yet, keep the lexical one. A name that passes
+// through a link the line itself made leads somewhere not known beforehand, so the
+// line asks (#457). ruleGit and cleanDir share it, so no git subcommand reads the
+// folder differently.
+func (st *state) gitChdir(c *call, dir, to string) string {
 	var lexical string
 	switch {
 	case filepath.IsAbs(to) || dir == c.sc.wd:
@@ -1216,11 +1221,48 @@ func gitChdir(c *call, dir, to string) string {
 		if !filepath.IsAbs(raw) {
 			raw = dir + "/" + raw
 		}
+		st.askIfThroughLink(raw)
 		if real, err := filepath.EvalSymlinks(raw); err == nil {
 			return real
 		}
 	}
 	return lexical
+}
+
+// gitFolder is the folder git runs in once it has applied every -C option in
+// order, starting from the folder the line is in.
+func (st *state) gitFolder(c *call, dirs []string) string {
+	wd := c.sc.wd
+	for _, to := range dirs {
+		if to != "" {
+			wd = st.gitChdir(c, wd, to)
+		}
+	}
+	return wd
+}
+
+// askIfThroughLink makes the line ask when the path as written passes through, or
+// ends at, a link an earlier part of the line made: such a link is not on disk, so
+// nothing resolves it.
+func (st *state) askIfThroughLink(p string) {
+	if len(st.virt.links) == 0 {
+		return
+	}
+	cur := ""
+	for _, part := range strings.Split(p, "/") {
+		switch part {
+		case "", ".":
+			continue
+		case "..":
+			cur = filepath.Dir(cur)
+		default:
+			cur = filepath.Join(cur, part)
+		}
+		if cur != "" && (st.isLink("/"+strings.TrimPrefix(cur, "/")) || st.throughLink("/"+strings.TrimPrefix(cur, "/"))) {
+			st.askLink()
+			return
+		}
+	}
 }
 
 // gitSafe names the -c options that keep a read-only git query from running
@@ -1233,11 +1275,8 @@ func ruleGit(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	dirOpt, sub, rest := gitSplit(c.args)
-	wd := c.sc.wd
-	if dirOpt != "" {
-		wd = gitChdir(c, wd, dirOpt)
-	}
+	dirs, sub, rest := gitSplit(c.args)
+	wd := st.gitFolder(c, dirs)
 	root := repoRoot(wd)
 	o := parseOpts(rest, "")
 	if why := gitWrites(sub, rest); why != "" {

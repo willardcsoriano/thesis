@@ -1761,9 +1761,17 @@ func (st *state) cd(c *call) {
 		lost()
 		return
 	}
-	if physical && strings.Contains(target, "..") {
-		// -P resolves links before .., where the textual path does not.
-		real, err := filepath.EvalSymlinks(filepath.Join(sc.wd, target))
+	if physical {
+		// -P leaves the shell in the folder a link leads to, and resolves links
+		// before "..", where the textual path does not. The path is resolved as
+		// written, never cleaned first: Join would drop a "..", and with it the link
+		// before it (#457).
+		raw := target
+		if !filepath.IsAbs(raw) {
+			raw = sc.wd + "/" + raw
+		}
+		st.askIfThroughLink(raw)
+		real, err := filepath.EvalSymlinks(raw)
 		if err != nil {
 			lost()
 			return
