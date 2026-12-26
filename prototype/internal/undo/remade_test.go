@@ -115,3 +115,38 @@ func TestMovedBackTranslatesOnlyPathsUnderAMove(t *testing.T) {
 		}
 	}
 }
+
+func TestFileInTheInodeOfARemovedDirectoryIsNotItsOriginal(t *testing.T) {
+	// `rmdir emptyd; touch emptyd` on ext4: the filesystem gives the file the
+	// number of the directory just freed, and the recorded identity of the path
+	// matches it. The tmpfs a test usually runs on never reuses a number so soon,
+	// so the identity is set by hand. A file is never the directory the capture
+	// holds, so it is removed and the directory comes back.
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	emptyd := filepath.Join(dir, "emptyd")
+	if err := os.Mkdir(emptyd, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	trashed, errs := TrashPreserve([]string{emptyd})
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	if err := os.Remove(emptyd); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(emptyd, nil, 0o644); err != nil { // touch emptyd
+		t.Fatal(err)
+	}
+	id, ok := IDOf(emptyd)
+	if !ok {
+		t.Skip("no file identity on this platform")
+	}
+	e := Entry{Dir: dir, Command: "rmdir emptyd; touch emptyd", Trashed: trashed, Created: []string{"emptyd"}, Preexisting: map[string]FileID{"emptyd": id}}
+	if errs := Apply(e); len(errs) != 0 {
+		t.Fatalf("Apply: %v", errs)
+	}
+	if fi, err := os.Lstat(emptyd); err != nil || !fi.IsDir() {
+		t.Fatalf("emptyd = %v, %v; want the directory restored", fi, err)
+	}
+}

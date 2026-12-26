@@ -836,10 +836,14 @@ type restoreSet struct {
 	// original only at that path; the same file under another name (a second link
 	// the line left behind) is a leftover.
 	held map[FileID]string
+	// dirs holds the paths where a capture kept a directory. A file made there
+	// after the directory was removed is not that directory, even where the
+	// filesystem has given it the freed inode number (ext4 does at once).
+	dirs map[string]bool
 }
 
 func restoreTargets(e Entry) restoreSet {
-	r := restoreSet{originals: map[string]FileID{}, content: map[string]bool{}, trashed: map[string]bool{}, held: map[FileID]string{}}
+	r := restoreSet{originals: map[string]FileID{}, content: map[string]bool{}, trashed: map[string]bool{}, held: map[FileID]string{}, dirs: map[string]bool{}}
 	for _, m := range e.Moves {
 		abs := filepath.Join(e.Dir, m.OldPath)
 		r.paths = append(r.paths, abs)
@@ -868,6 +872,9 @@ func restoreTargets(e Entry) restoreSet {
 		})
 		r.paths = append(r.paths, t.OriginalPath)
 		r.trashed[t.OriginalPath] = true
+		if fi, err := os.Lstat(t.TrashPath); err == nil && fi.IsDir() {
+			r.dirs[t.OriginalPath] = true
+		}
 		if c := t.CopiedFrom; c != nil {
 			if c.sameFile(t.OriginalPath) {
 				r.originals[t.OriginalPath] = c.ID
@@ -903,6 +910,11 @@ func (r restoreSet) isOriginal(abs string) bool {
 	id, ok := IDOf(abs)
 	if !ok {
 		return false
+	}
+	if r.dirs[abs] {
+		if fi, err := os.Lstat(abs); err != nil || !fi.IsDir() {
+			return false
+		}
 	}
 	if want, ok := r.originals[abs]; ok && id == want {
 		return true
