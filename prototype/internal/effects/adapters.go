@@ -1350,6 +1350,11 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 		return st.dryChecked(&cc, append(append(append([]string{}, gitSafe...), args...), paths...), false)
 	}
 	st.requireTrustedLine(c, "git puts back")
+	if repoRoot(wd) == "" {
+		// No repository yet: there are no tracked files to overwrite. A failing
+		// rev-parse here is the answer, not a listing that stopped part way.
+		return
+	}
 	top, ok := git(nil, "rev-parse", "--show-toplevel")
 	if !ok {
 		return
