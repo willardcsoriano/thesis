@@ -20,6 +20,9 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)](#defect-38-git-reset---hard-checkout-restore-switch-and-stash-with-no-repository-yet-or-one-named-by-an-option-2026-12-25-393)
+- [Defect 61: `find -empty` with `-delete` or `-depth`, and `rmdir` of several folders, left the folders they empty uncaptured (2026-12-26, #458)](#defect-61-find--empty-with--delete-or--depth-and-rmdir-of-several-folders-left-the-folders-they-empty-uncaptured-2026-12-26-458)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -297,7 +300,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** `findcascade.go` follows find's own order. When the expression holds `-empty` and is depth-first, a folder joins the matches when every entry in it is already among the removals and it passes the rest of the expression, repeating up the tree. The rest of the expression is read from a second listing with `-empty` replaced by `-true`, which is exact only for a plain chain of tests joined by "and". For a parenthesis, `!`, `-o` or a comma, a line that empties a folder asks. A command other than `rm`, `rmdir` and `unlink` on a folder that may be empty only after it is changed asks too. `ruleRmdir` now uses `emptyByThen`, which counts what earlier parts of the line remove (a removal that may not have happened counts as done: capturing a folder that stays costs nothing).
 
-**Not covered:** a mode-555 empty folder cannot be moved back from the trash, since renaming a directory to a new parent needs write permission on it; that is a separate defect (see the follow-up on #458).
+**Not covered:** a mode-555 empty folder cannot be moved back from the trash, since renaming a directory to a new parent needs write permission on it; that is a separate defect (see #489).
 
 **Tests:** `prototype/cmd/recoverycheck/emptydirmode_test.go` (sandboxed, V3, seven lines), `prototype/cmd/synapse/findemptydir_test.go` (the loop, strict and capture, 7 lines), `prototype/internal/effects/findcascade_test.go`. Each fails with the cascade and the rmdir change switched off.
 
