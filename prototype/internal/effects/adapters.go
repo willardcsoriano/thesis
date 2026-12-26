@@ -1069,7 +1069,7 @@ func gitGlobal(args []string) (dir, sub string, rest []string, retargets bool) {
 		case a == "-C" && i+1 < len(args):
 			i++
 			dir = args[i]
-		case (a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace") && i+1 < len(args):
+		case a == "-c" && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
 			name, _, hasValue := strings.Cut(a, "=")
