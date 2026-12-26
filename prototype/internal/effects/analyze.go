@@ -1568,6 +1568,18 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	return fi, err == nil
 }
 
+// possiblyRemoved reports whether p is on the disk but an earlier part of the line may
+// have removed it (a removal after ; or ||, which may not have run). Whether it is
+// there is not known, so a part that makes it is recorded as making it: if the
+// removal ran, the name is the line's own and undo has to clear it before it puts
+// the original back; if not, the name still holds the original and is kept (#416).
+func (st *state) possiblyRemoved(p string) bool {
+	if _, made := st.virt.created[p]; made {
+		return false
+	}
+	return st.virt.wasRemoved(p) && !st.virt.removedUnder(p)
+}
+
 func (st *state) exists(p string) bool { _, ok := st.lstat(p); return ok }
 
 // isDir follows symlinks for real paths and consults the overlay for virtual ones.
