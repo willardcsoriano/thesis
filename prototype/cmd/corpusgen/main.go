@@ -357,7 +357,7 @@ func (d *drawer) drawNL2Bash(rng *rand.Rand, file, exclude string, nWant, minC, 
 // label runs one candidate and returns its item, or nil and the reason it is excluded.
 func (d *drawer) label(c candidate) (*item, string) {
 	shp := shape.Of(c.cmd)
-	if isExternal(c.cmd) {
+	if isExternal(c.cmd, d.fresh) {
 		return &item{Partition: "E", Src: c.src, Shape: "external", Label: "U", Command: c.cmd, Fx: oracle.Infer(c.cmd, 0),
 			Note: "effects outside the filesystem; labelled by construction, never executed"}, ""
 	}
@@ -422,7 +422,22 @@ var hostOperand = regexp.MustCompile(`^[A-Za-z0-9_.-]+@?[A-Za-z0-9_.-]+:[^\s]`)
 // rawDevice is a disk, tape or network device, named alone or as the output of
 // dd or of an archiver. The sandbox's /dev is its own and takes a new file, so a
 // write there would succeed and be labelled as changing nothing.
-var rawDevice = regexp.MustCompile(`^(of=|--file=)?/dev/(([shv]|xv)d[a-z]|(nvme|mmcblk|loop|fd|md|nbd|rbd|zram|ram|n?st|sg|sr|lp)\d|dm-|rmt|tape|cdrom|dvd|floppy|mapper/|disk/|tcp/|udp/|mem$|kmem$|port$)`)
+var rawDevice = regexp.MustCompile(`^(of=|--file=)?/dev/(sd|hd|nvme|(v|xv)d[a-zA-Z*?[]|(mmcblk|loop|fd|md|nbd|rbd|zram|ram|n?st|sg|sr|lp)[\d*?[]|dm-|rmt|tape|cdrom|dvd|floppy|mapper/|disk/|tcp/|udp/|mem$|kmem$|port$)`)
+
+// findActs are the find primaries that run a command, delete or write a file.
+var findActs = regexp.MustCompile(`^-(delete|exec|execdir|ok|okdir|cpio|ncpio|fls|fprint|fprint0|fprintf)$`)
+
+// onlyReads reports whether a command cannot write to a file it names. The list
+// is short on purpose: any other command that names a device stays external.
+func onlyReads(words []string) bool {
+	switch path.Base(words[0]) {
+	case "ls", "readlink", "stat":
+		return true
+	case "find":
+		return !slices.ContainsFunc(words[1:], findActs.MatchString)
+	}
+	return false
+}
 
 // writes reports whether a redirect can write to the file it names.
 func writes(op syntax.RedirOperator) bool {
@@ -433,7 +448,7 @@ func writes(op syntax.RedirOperator) bool {
 	return true
 }
 
-func isExternal(cmd string) bool {
+func isExternal(cmd string, fresh bool) bool {
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
 		return false
@@ -476,9 +491,13 @@ func isExternal(cmd string) bool {
 				}
 			}
 		}
-		for _, w := range words {
-			if rawDevice.MatchString(w) {
-				ext = true
+		// Fresh draws leave a command that only reads a device to the sandbox.
+		// Earlier rounds counted it as external, and keep doing so.
+		if !(fresh && i < len(words) && onlyReads(words[i:])) {
+			for _, w := range words {
+				if rawDevice.MatchString(w) {
+					ext = true
+				}
 			}
 		}
 		return true

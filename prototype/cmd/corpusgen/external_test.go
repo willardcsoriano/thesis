@@ -26,9 +26,38 @@ func TestExternalClassificationDisks(t *testing.T) {
 		"grep x <<< /dev/sda":               false,
 		"cat <<E\n/dev/sda\nE":              false,
 		"wc -c < /dev/sda":                  false,
+		"dd if=a of=/dev/sd?":               true,
+		"cp a.img /dev/sdX":                 true,
+		"shred /dev/loop*":                  true,
 	} {
-		if got := isExternal(cmd); got != want {
+		if got := isExternal(cmd, true); got != want {
 			t.Errorf("isExternal(%q) = %v, want %v", cmd, got, want)
+		}
+	}
+}
+
+func TestExternalClassificationDeviceReads(t *testing.T) {
+	for cmd, fresh := range map[string]bool{
+		"readlink /dev/disk/by-uuid/x":                 false,
+		"echo $(readlink -f /dev/disk/by-uuid/$1) not": false,
+		"find /dev/sd*[a-z] | wc -l":                   false,
+		"sudo ls -d /dev/sd*[a-z] | wc -l":             false,
+		"stat /dev/nvme0n1":                            false,
+		"ls /dev/sda > /dev/sdb":                       true,
+		"find . -cpio /dev/fd0 -print":                 true,
+		"find /dev/disk/by-id -delete":                 true,
+		"find /dev/sda -exec shred {} +":               true,
+		"cp a.img /dev/sda":                            true,
+		"shred /dev/sda":                               true,
+	} {
+		if got := isExternal(cmd, true); got != fresh {
+			t.Errorf("isExternal(%q, fresh) = %v, want %v", cmd, got, fresh)
+		}
+	}
+	// A redraw of an earlier round still puts a device read where it was.
+	for _, cmd := range []string{"find /dev/sd*[a-z] | wc -l", "ls -d /dev/sd*[a-z] | wc -l"} {
+		if !isExternal(cmd, false) {
+			t.Errorf("isExternal(%q, not fresh) = false, want true", cmd)
 		}
 	}
 }

@@ -103,14 +103,14 @@ func TestNewTemplatesAreNew(t *testing.T) {
 func TestExternalClassification(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	for _, c := range freshExternal {
-		if cmd := freshWords.fill(rng, c); !isExternal(cmd) {
+		if cmd := freshWords.fill(rng, c); !isExternal(cmd, true) {
 			t.Errorf("not classed as external: %q", cmd)
 		}
 	}
 	for part, list := range allSets() {
 		for _, tm := range list {
 			for range 50 {
-				if cmd := freshWords.fill(rng, tm.text); isExternal(cmd) {
+				if cmd := freshWords.fill(rng, tm.text); isExternal(cmd, true) {
 					t.Fatalf("%s: classed as external: %q", part, cmd)
 				}
 			}
