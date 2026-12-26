@@ -1179,6 +1179,7 @@ func ruleGit(st *state, c *call) {
 		if root == "" {
 			return
 		}
+		st.requireTrustedLine(c, "git reset --hard overwrites and removes")
 		st.add(c, Effect{Kind: Meta, Path: root, Hint: "git-head"})
 		sc := c.sc.clone()
 		sc.wd = wd
@@ -1308,6 +1309,7 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 	git := func(paths []string, args ...string) ([]byte, bool) {
 		return st.dry(&cc, append(append(append([]string{}, gitSafe...), args...), paths...))
 	}
+	st.requireTrustedLine(c, "git puts back")
 	top, ok := git(nil, "rev-parse", "--show-toplevel")
 	if !ok {
 		return

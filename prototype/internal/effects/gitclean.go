@@ -121,9 +121,7 @@ func (st *state) gitClean(c *call, rest []string) {
 	// rest of the line can change about it, it is trusted only for a line that
 	// can change nothing (#314). The listing still names what would be removed
 	// now, so it is read either way.
-	if !st.lineTrustsClean() {
-		st.unresolved(c, "the line holds more than this git clean, cd and read-only commands, so what it removes cannot be listed beforehand")
-	}
+	st.requireTrustedLine(c, "git clean removes")
 	root := repoRoot(wd)
 	if root == "" {
 		return
@@ -171,13 +169,24 @@ func (st *state) gitClean(c *call, rest []string) {
 	}
 }
 
+// requireTrustedLine makes the command ask unless the line is one that its
+// listing of what it changes, made before the line runs, can be trusted for (#314).
+// The same holds for git reset --hard, checkout, restore, switch and stash, which
+// list what they put back the same way (#318).
+func (st *state) requireTrustedLine(c *call, what string) {
+	if !st.lineTrustsClean() {
+		st.unresolved(c, "the line holds more than this one git command that lists what it changes beforehand, cd and read-only commands, so what "+what+" cannot be listed beforehand")
+	}
+}
+
 // shellState are the builtins of the read-only set that can change what a later
 // command on the line does, or run one, and the editors, which can write.
 var shellState = setOf(`trap set shopt unset read mapfile readarray getopts alias unalias hash let shift
 return exit break continue history fc vi vim nano emacs code subl mate gedit kate`)
 
 // lineTrustsClean reports whether the line as typed holds nothing but cd,
-// read-only commands and one git clean that removes, joined by ; or &&. A loop,
+// read-only commands and one git clean, reset, checkout, restore, switch or stash
+// that changes files, joined by ; or &&. A loop,
 // a substitution, a pipe, a background job, a redirect to a file, an assignment,
 // a wrapper and a nested script are all outside that.
 func (st *state) lineTrustsClean() bool {
@@ -212,8 +221,14 @@ func (st *state) lineTrustsClean() bool {
 			}
 			name, args := words[0], words[1:]
 			if name == "git" {
-				if _, sub, rest := gitSplit(args); sub == "clean" {
+				switch _, sub, rest := gitSplit(args); sub {
+				case "clean":
 					if cmd, unknown := parseClean(rest); unknown != "" || !cmd.dry {
+						cleans++
+					}
+					return true
+				case "reset", "checkout", "restore", "switch", "stash":
+					if !readOnlyForm(name, args, literal) {
 						cleans++
 					}
 					return true
