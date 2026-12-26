@@ -175,7 +175,11 @@ func (a *Analyzer) analyzeText(ctx context.Context, text string, sc *scope, dept
 	}
 	st := &state{a: a, ctx: ctx, src: text, an: an, depth: depth, substs: map[*syntax.CmdSubst]*Analysis{}, virt: virt}
 	st.stmts(f.Stmts, sc)
-	st.racingJobs()
+	if depth == 0 {
+		// A script inside another hands its jobs up (Analysis.merge); the enclosing
+		// line decides what runs at the same time as them.
+		st.racingJobs()
+	}
 	return an
 }
 
@@ -394,13 +398,6 @@ type state struct {
 	virt           *overlay
 	// fed is set while interpreting a command whose standard input the line supplies.
 	fed bool
-	// copyReads records each copy that listed its source from the disk, in the
-	// order the analysis met it, for the checks of parts that run at the same time
-	// (racingCopies).
-	copyReads []copyRead
-	// jobs holds the commands sent to the background (cmd &): each runs while
-	// everything after it in the line does.
-	jobs []bgJob
 }
 
 // copyRead is a copy that listed what it creates from the tree at root as the
@@ -411,11 +408,34 @@ type copyRead struct {
 	byContent bool
 }
 
-// bgJob is a command sent to the background: the copies it made, and the index of
-// the first effect after it, where what runs at the same time as it begins.
+// mark is a position in the analysis: how many effects, copies and touches there
+// were. Parts that run at the same time are the ranges between marks.
+type mark struct{ effects, reads, touches int }
+
+func (st *state) mark() mark {
+	return mark{len(st.an.Effects), len(st.an.reads), len(st.an.touches)}
+}
+
+// bgJob is a command that continues while what follows runs (cmd &, coproc, a
+// process substitution): the copies it made, and where what runs at the same time as
+// it begins.
 type bgJob struct {
 	reads []copyRead
-	end   int
+	end   mark
+}
+
+// job records the copies made since m as a command that keeps running.
+func (st *state) job(m mark) {
+	if reads := st.an.reads[m.reads:]; len(reads) > 0 {
+		st.an.jobs = append(st.an.jobs, bgJob{reads: reads[:len(reads):len(reads)], end: st.mark()})
+	}
+}
+
+// touch notes that an earlier part of the line changed the times of the existing
+// path p and nothing else.
+func (st *state) touch(p string) {
+	st.virt.touched[p] = true
+	st.an.touches = append(st.an.touches, p)
 }
 
 func (st *state) child(depth int) *state {
@@ -491,10 +511,8 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 	st.fed = fed || readsStdinElsewhere(s) || pc != nil && pc.idx > 0
 	defer func() { st.fed = fed }()
 	if s.Background {
-		first := len(st.copyReads)
-		defer func() {
-			st.jobs = append(st.jobs, bgJob{reads: st.copyReads[first:len(st.copyReads):len(st.copyReads)], end: len(st.an.Effects)})
-		}()
+		m := st.mark()
+		defer st.job(m)
 	}
 	st.preAssign(s, sc)
 	for _, r := range s.Redirs {
@@ -510,18 +528,20 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			// Every stage runs in a subshell, at the same time as the others, and any
 			// of them may fail.
 			stages := flattenPipe(x)
+			marks := make([]mark, len(stages)+1)
 			starts := make([]int, len(stages)+1)
-			reads := make([]int, len(stages)+1)
 			for i, stage := range stages {
 				if i > 0 {
 					st.virt.doubt()
 				}
-				starts[i], reads[i] = len(st.an.Effects), len(st.copyReads)
+				marks[i] = st.mark()
+				starts[i] = marks[i].effects
 				st.stmt(stage, sc.clone(), &pipeCtx{stages: stages, idx: i})
 			}
-			starts[len(stages)], reads[len(stages)] = len(st.an.Effects), len(st.copyReads)
+			marks[len(stages)] = st.mark()
+			starts[len(stages)] = marks[len(stages)].effects
 			st.racingMoves(starts)
-			st.racingCopies(starts, reads)
+			st.racingCopies(marks)
 			st.virt.doubt()
 		case syntax.OrStmt:
 			sc.fresh(func() {
@@ -588,7 +608,9 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			st.stmt(x.Stmt, sc, pc)
 		}
 	case *syntax.CoprocClause:
+		m := st.mark()
 		st.stmt(x.Stmt, sc.clone(), nil)
+		st.job(m) // it runs on while what follows does
 		name := "COPROC"
 		if x.Name != nil {
 			if n := x.Name.Lit(); n != "" {
@@ -643,14 +665,13 @@ func (st *state) racingMoves(starts []int) {
 // one stage lists what it creates from the disk before the line, so a path another
 // stage adds under its source, which may or may not be copied, is created unlisted
 // and left behind by undo (#253). The walk in text order sees only what an earlier
-// part changed, which copyReadsChangedTree already refuses. starts[i] is the index of
-// stage i's first effect and reads[i] of its first copy, each with the end at the
-// last index.
-func (st *state) racingCopies(starts, reads []int) {
-	for j := 0; j+1 < len(starts); j++ {
-		for _, r := range st.copyReads[reads[j]:reads[j+1]] {
-			for k := 0; k+1 < len(starts); k++ {
-				if k != j && st.racesWith(r, st.an.Effects[starts[k]:starts[k+1]]) {
+// part changed, which copyReadsChangedTree already refuses. marks[i] is where stage i
+// begins, with the end of the last at the last index.
+func (st *state) racingCopies(marks []mark) {
+	for j := 0; j+1 < len(marks); j++ {
+		for _, r := range st.an.reads[marks[j].reads:marks[j+1].reads] {
+			for k := 0; k+1 < len(marks); k++ {
+				if k != j && st.racesWith(r, st.an.Effects[marks[k].effects:marks[k+1].effects], st.an.touches[marks[k].touches:marks[k+1].touches]) {
 					st.unresolved(r.c, "a copy runs at the same time as another stage of the pipeline that changes the tree it copies, so what it copies cannot be listed beforehand")
 					break
 				}
@@ -661,9 +682,17 @@ func (st *state) racingCopies(starts, reads []int) {
 
 // racesWith reports whether any of effects, which run at the same time as the copy
 // r, adds under the tree r copies, or for a copy that chooses by content (rsync)
-// changes it in any way (see copyReadsChangedTree).
-func (st *state) racesWith(r copyRead, effects []Effect) bool {
+// changes it in any way (see copyReadsChangedTree). touches are the existing paths
+// whose times those parts change: no effect, but rsync's quick check compares times.
+func (st *state) racesWith(r copyRead, effects []Effect, touches []string) bool {
 	under := underAny(r.roots)
+	if r.byContent {
+		for _, p := range touches {
+			if under(p) {
+				return true
+			}
+		}
+	}
 	for _, e := range effects {
 		switch e.Kind {
 		case Create:
@@ -682,9 +711,9 @@ func (st *state) racesWith(r copyRead, effects []Effect) bool {
 // racingJobs does the same for each command sent to the background (cmd &): it runs
 // while everything after it in the line does, so an effect after it races its copies.
 func (st *state) racingJobs() {
-	for _, j := range st.jobs {
+	for _, j := range st.an.jobs {
 		for _, r := range j.reads {
-			if st.racesWith(r, st.an.Effects[j.end:]) {
+			if st.racesWith(r, st.an.Effects[j.end.effects:], st.an.touches[j.end.touches:]) {
 				st.unresolved(r.c, "a copy in a job sent to the background runs at the same time as what follows, which changes the tree it copies, so what it copies cannot be listed beforehand")
 			}
 		}
@@ -881,7 +910,9 @@ func (st *state) collectNode(n syntax.Node, sc *scope) {
 		case *syntax.ProcSubst:
 			c := st.child(st.depth + 1)
 			c.stmts(s.Stmts, sc.clone())
+			m := st.mark()
 			st.an.merge(c.an)
+			st.job(m) // it keeps running after the command that reads or writes it starts
 			return false
 		}
 		return true

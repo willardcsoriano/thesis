@@ -129,8 +129,39 @@ func TestRacingCopiesAreNotExecuted(t *testing.T) {
 		// rsync also chooses by content, so a write under its source counts.
 		"{ sleep 0.3; rsync -a dir_a/ dir_d/; } | echo more >> dir_a/item.txt",
 		"{ sleep 0.3; rsync -a dir_a/ dir_d/; } & echo more >> dir_a/item.txt; wait",
+		// The same copies inside another script level, which a walk of the line's own
+		// parts does not see into.
+		"{ sleep 0.3; sh -c 'cp -r dir_a dir_c'; } | touch dir_a/new.txt",
+		"sh -c 'sleep 0.3; cp -r dir_a dir_c' | touch dir_a/new.txt",
+		"bash -c 'sleep 0.3; cp -r dir_a dir_c' | touch dir_a/new.txt",
+		"eval 'sleep 0.3; cp -r dir_a dir_c' | touch dir_a/new.txt",
+		"sh -c 'sleep 0.3; cp -r dir_a dir_c' & touch dir_a/new.txt; wait",
+		"sh -c '{ sleep 0.3; cp -r dir_a dir_c; } &'; touch dir_a/new.txt; sleep 1",
+		"echo \"$(sleep 0.3; cp -r dir_a dir_c)\" | touch dir_a/new.txt",
+		"x=$(sleep 0.3; cp -r dir_a dir_c) & touch dir_a/new.txt; wait",
+		"cat <(sleep 0.3; cp -r dir_a dir_c) | touch dir_a/new.txt",
+		"echo z > >(sleep 0.3; cp -r dir_a dir_c) | touch dir_a/new.txt; sleep 1",
+		"coproc { sleep 0.3; cp -r dir_a dir_c; }; touch dir_a/new.txt; wait",
+		"{ sleep 0.3; sh -c 'rsync -a dir_a/ dir_c/'; } | echo changed-content > dir_a/item.txt",
 	} {
 		c := Case{ID: "race", Setup: nestingSetup + linkSetup, Cmd: cmd}
+		for variant := 1; variant <= 3; variant++ {
+			mustAsk(t, bw, c, variant)
+		}
+	}
+	// A touch of an existing file adds no effect, but rsync's quick check compares
+	// times: item.txt matches in size, so only its time says it differs, and the copy
+	// then overwrites dir_c/item.txt with content nothing saved. The files are dated
+	// long ago, so that the touch makes them differ and a copy within the same second
+	// is not judged equal.
+	const oldTimes = nestingSetup + " && touch -d 2020-01-01 dir_a/item.txt dir_b/item.txt dir_c/item.txt"
+	for _, cmd := range []string{
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } | touch dir_a/item.txt",
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } & touch dir_a/item.txt; wait",
+		"{ sleep 0.3; rsync -au dir_a/ dir_c/; } | touch dir_a/item.txt",
+		"sh -c 'sleep 0.3; rsync -a dir_a/ dir_c/' & touch dir_a/item.txt; wait",
+	} {
+		c := Case{ID: "race", Setup: oldTimes, Cmd: cmd}
 		for variant := 1; variant <= 3; variant++ {
 			mustAsk(t, bw, c, variant)
 		}
