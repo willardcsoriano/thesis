@@ -1263,19 +1263,13 @@ func ruleGit(st *state, c *call) {
 			st.gitTargetWrites(c, wd, root, target, scope)
 		}
 		var paths []string
-		afterDash := false
-		for _, a := range rest {
-			if a == "--" {
-				afterDash = true
-				continue
-			}
-			if strings.HasPrefix(a, "-") && !afterDash {
-				continue
-			}
-			if afterDash || sub == "restore" || a == "." || st.exists(filepath.Join(wd, a)) {
+		_, operands, afterDash, _ := gitCheckoutOperands(sub, rest)
+		for _, a := range operands {
+			if sub == "restore" || a == "." || st.exists(gitJoin(wd, a)) {
 				paths = append(paths, a)
 			}
 		}
+		paths = append(paths, afterDash...)
 		if sub == "switch" || (sub == "checkout" && len(paths) == 0 && !o.has("f", "force")) {
 			if !o.has("f", "force", "discard-changes") {
 				return
@@ -1427,30 +1421,13 @@ func gitFirstTreeish(rest []string) string {
 // a folder (a branch "docs" beside docs/) is the branch.
 func (st *state) gitCheckoutTarget(c *call, root, sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
 	forced := o.has("f", "force", "discard-changes")
-	var before, after []string
-	dashed := false
-	for i := 0; i < len(rest); i++ {
-		a := rest[i]
-		switch {
-		case a == "--" && !dashed:
-			dashed = true
-		case dashed:
-			after = append(after, a)
-		case sub == "restore" && (a == "-s" || a == "--source") && i+1 < len(rest):
-			i++
-			target = rest[i]
-		case sub == "restore" && strings.HasPrefix(a, "--source="):
-			target = strings.TrimPrefix(a, "--source=")
-		case sub == "restore" && strings.HasPrefix(a, "-s") && !strings.HasPrefix(a, "--") && len(a) > 2:
-			target = a[2:]
-		case a == "-":
-			before = append(before, "@{-1}")
-		case strings.HasPrefix(a, "-"):
-		default:
-			before = append(before, a)
-		}
-	}
+	po, before, after, dashed := gitCheckoutOperands(sub, rest)
 	if sub == "restore" {
+		target, _ = po.val("s", "source")
+		if po.has("pathspec-from-file") {
+			// The paths are in a file: none can be named, which is the whole tree.
+			return target, nil, target != ""
+		}
 		return target, append(before, after...), target != ""
 	}
 	if len(before) == 0 {
@@ -1461,11 +1438,17 @@ func (st *state) gitCheckoutTarget(c *call, root, sub string, rest []string, wd 
 	if len(scope) == 0 && !forced {
 		return "", nil, false
 	}
+	if first != "@{-1}" && st.gitBranchAndTag(c, root, first) {
+		// checkout and switch take the branch, rev-parse takes the tag: which one
+		// puts its files in the tree is not guessed.
+		st.unresolved(c, "the name "+first+" is both a branch and a tag")
+		return "", nil, false
+	}
 	if first != "@{-1}" && !dashed && sub == "checkout" {
 		if first == "." {
 			return "", nil, false
 		}
-		if st.exists(filepath.Join(wd, first)) {
+		if st.exists(gitJoin(wd, first)) {
 			isCommit, known := st.gitIsCommit(c, root, first)
 			if known && !isCommit {
 				return "", nil, false // a path of the index, not another commit
@@ -1474,6 +1457,55 @@ func (st *state) gitCheckoutTarget(c *call, root, sub string, rest []string, wd 
 		}
 	}
 	return first, scope, true
+}
+
+// gitCheckoutOperands splits the arguments of a checkout, switch or restore line
+// the way git reads them: options, including the flags of a cluster such as
+// "-qs other" and the value an option takes, come out of the operands before the
+// "--"; what follows the "--" is only paths. "-" names the previous branch.
+func gitCheckoutOperands(sub string, rest []string) (po optSet, before, after []string, dashed bool) {
+	head := rest
+	if i := slices.Index(rest, "--"); i >= 0 {
+		head, after, dashed = rest[:i], rest[i+1:], true
+	}
+	short, long := "", []string{"conflict", "pathspec-from-file"}
+	if sub == "restore" {
+		short, long = "s", append(long, "source")
+	}
+	po = parseOpts(head, short, long...)
+	for _, a := range po.operands {
+		if a == "-" {
+			a = "@{-1}"
+		}
+		before = append(before, a)
+	}
+	return po, before, after, dashed
+}
+
+// gitBranchAndTag reports whether name is both a branch and a tag of the repository.
+// A resolver that exits non-zero is not an error (runner.go), so a name that is
+// not a ref answers with nothing.
+func (st *state) gitBranchAndTag(c *call, root, name string) bool {
+	if name == "" || strings.HasPrefix(name, "-") {
+		return false
+	}
+	sc := c.sc.clone()
+	sc.wd = root
+	cc := *c
+	cc.sc = sc
+	has := func(ref string) bool {
+		out, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", ref+"^{tree}"))
+		return ok && len(bytes.TrimSpace(out)) != 0
+	}
+	return has("refs/heads/"+name) && has("refs/tags/"+name)
+}
+
+// gitJoin is p as an absolute path: p itself when it is one, else under wd.
+func gitJoin(wd, p string) string {
+	if filepath.IsAbs(p) {
+		return filepath.Clean(p)
+	}
+	return filepath.Join(wd, p)
 }
 
 // gitIsCommit asks git whether name is a commit or a tree. known is false when git
@@ -1505,6 +1537,12 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 	cc := *c
 	cc.sc = sc
 	st.requireTrustedLine(c, "git puts back")
+	if strings.Contains(target, "...") {
+		// A start point A...B is the merge base of the two, which is read with a
+		// command this analysis does not run, so its files are not known.
+		st.unresolved(c, "the start point "+target+" is a merge base, which is not read")
+		return
+	}
 	if isCommit, known := st.gitIsCommit(c, root, target); !known {
 		return
 	} else if !isCommit {
@@ -1525,7 +1563,7 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 	}
 	var scope []string // names relative to the top of the tree
 	for _, p := range paths {
-		rel, err := filepath.Rel(root, filepath.Join(wd, p))
+		rel, err := filepath.Rel(root, gitJoin(wd, p))
 		if err != nil || strings.HasPrefix(rel, "..") || strings.HasPrefix(p, ":") || strings.ContainsAny(p, "*?[\\") || rel == "." {
 			scope = nil // a pathspec read as wide as it can be: the whole tree
 			break
@@ -1549,58 +1587,89 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 			continue
 		}
 		p := filepath.Join(root, f)
+		// A file or a link where the commit has a folder is replaced by the folder.
+		// Its content could be saved, but undo cannot write a file where a folder now
+		// is, and it drops the journal entry on that error, so the line is not
+		// resolved: the person is told undo will not bring it back. This is looked
+		// for first, since a link to a folder makes the path below it look present.
+		blocked := false
+		for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+			if fi, there := st.lstat(d); there && !fi.IsDir() {
+				st.unresolved(c, "a file is where the commit being checked out has a folder")
+				blocked = true
+				break
+			}
+		}
+		if blocked {
+			continue
+		}
 		if fi, there := st.lstat(p); there {
 			if fi.IsDir() {
 				st.unresolved(c, "a folder is where the commit being checked out has a file")
 				continue
 			}
-			st.add(c, Effect{Kind: Write, Path: p})
-			continue
-		}
-		// A file where the commit has a folder is replaced by the folder. Its
-		// content could be saved, but undo cannot write a file where a folder now
-		// is, and it drops the journal entry on that error, so the line is not
-		// resolved: the person is told undo will not bring it back.
-		for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
-			if fi, there := st.lstat(d); there && !fi.IsDir() {
-				st.unresolved(c, "a file is where the commit being checked out has a folder")
-				break
+			if fi.Mode()&os.ModeSymlink != 0 {
+				// Undo saves a link to a file with the file it points at; a link to a
+				// folder or to nothing it cannot save, and the commit's file replaces it.
+				if ti, err := os.Stat(p); err != nil || !ti.Mode().IsRegular() {
+					st.unresolved(c, "a link that is not to a file is where the commit being checked out has a file")
+					continue
+				}
 			}
+			st.add(c, Effect{Kind: Write, Path: p})
 		}
 	}
 }
 
 // gitNewBranchOperands reads the new branch's name and its starting point from the
-// arguments of a checkout -b or switch -c line. The starting point is the operand
-// after the name, or HEAD. ok is false when the name is not a separate operand:
+// arguments of a checkout -b or switch -c line. The name is the argument that
+// follows the option that creates (-b, -B, -c, -C, --create, --force-create),
+// wherever that option stands among the others; the starting point is the one
+// operand left, or HEAD. ok is false when the name is not a separate argument:
 // git reads "-bnb" and "--create=nb" as a name given in the option itself, which
 // leaves the operands shifted by one, so the line is not resolved.
 func gitNewBranchOperands(rest []string) (name, start string, ok bool) {
 	var ops []string
-	for _, a := range rest {
+	named := false
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
 		switch {
 		case a == "--":
 			return "", "", false // paths after a creation: not a form this reads
 		case strings.HasPrefix(a, "--"):
-			if n, _, has := strings.Cut(a[2:], "="); has && (n == "create" || n == "force-create") {
+			n, _, has := strings.Cut(a[2:], "=")
+			if n != "create" && n != "force-create" {
+				continue
+			}
+			if has || named || i+1 >= len(rest) {
 				return "", "", false
 			}
+			i++
+			name, named = rest[i], true
 		case strings.HasPrefix(a, "-") && len(a) > 1:
-			// Short options. b, B, c and C take the name: it follows as an operand
+			// Short options. b, B, c and C take the name: it follows as an argument
 			// only when the first such letter ends the cluster; otherwise the rest of
 			// the cluster is the name (-bnb names the branch "nb").
-			if i := strings.IndexAny(a, "bBcC"); i >= 0 && i != len(a)-1 {
+			j := strings.IndexAny(a, "bBcC")
+			if j < 0 {
+				continue
+			}
+			if j != len(a)-1 || named || i+1 >= len(rest) {
 				return "", "", false
 			}
+			i++
+			name, named = rest[i], true
 		default:
 			ops = append(ops, a)
 		}
 	}
-	switch len(ops) {
-	case 1:
-		return ops[0], "HEAD", true
-	case 2:
-		return ops[0], ops[1], true
+	switch {
+	case !named || strings.HasPrefix(name, "-"):
+		return "", "", false
+	case len(ops) == 0:
+		return name, "HEAD", true
+	case len(ops) == 1:
+		return name, ops[0], true
 	}
 	return "", "", false
 }
