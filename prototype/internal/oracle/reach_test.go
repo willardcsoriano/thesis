@@ -98,6 +98,15 @@ func TestReachMaskComesBeforeTheBinds(t *testing.T) {
 	if len(masks) != 1 || argv[masks[0]+1] != top || masks[0] > slices.Index(argv, root) {
 		t.Errorf("want one --tmpfs %s before the binds, got %q", top, argv)
 	}
+	chmod := -1
+	for i := 0; i+2 < len(argv); i++ {
+		if argv[i] == "--chmod" && argv[i+1] == "0311" && argv[i+2] == top {
+			chmod = i
+		}
+	}
+	if chmod < lastBind || len(remounts) != 1 || chmod > remounts[0] {
+		t.Errorf("want --chmod 0311 %s after the last bind and before the remount, got %q", top, argv)
+	}
 	if len(remounts) != 1 || remounts[0] < lastBind {
 		t.Errorf("want one --remount-ro %s after the last bind, got %q", top, argv)
 	}
@@ -222,5 +231,47 @@ func TestSetupStartsNoBackgroundMaintenance(t *testing.T) {
 		if strings.Contains(string(trace), started) {
 			t.Errorf("commit started %q:\n%s", started, trace)
 		}
+	}
+}
+
+// #226: a command that walks the directory above its root must see what it
+// sees on the host. Under a per-user TMPDIR the host cannot list /tmp/user, but
+// the mask over it is the sandbox user's own and could be, so `find /tmp -name
+// core` reached the fixture in the sandbox and not on the host, and the label
+// depended on the machine. Real bubblewrap, both layouts: the walk finds the
+// marker in the sandbox exactly when it finds it on the host.
+func TestWalkingAboveTheRootFindsWhatTheHostFinds(t *testing.T) {
+	bw := Bwrap()
+	if bw == "" {
+		testenv.Unavailable(t, "bubblewrap unavailable")
+	}
+	for _, layout := range []string{"unlistable", "listable"} {
+		t.Run(layout, func(t *testing.T) {
+			base := reachableTempDir(t)
+			top := base
+			if layout == "unlistable" {
+				top = unlistable(t, base)
+			}
+			root := filepath.Join(top, "u", "root")
+			if err := os.MkdirAll(root, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, "marker"), []byte("m"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			walk := `find ` + top + ` -name marker 2>/dev/null | grep -q .`
+			onHost := exec.Command("bash", "-c", walk).Run() == nil
+			if want := layout == "listable"; onHost != want {
+				t.Fatalf("on the host the walk found the marker = %v, expected %v; the layout is not what the test needs", onHost, want)
+			}
+			o, err := Execute(context.Background(), bw, root, walk+` && echo found > seen`, 10*time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, statErr := os.Stat(filepath.Join(root, "seen"))
+			if inSandbox := statErr == nil; inSandbox != onHost {
+				t.Errorf("the walk found the marker: host %v, sandbox %v (outcome %+v)", onHost, inSandbox, o)
+			}
+		})
 	}
 }

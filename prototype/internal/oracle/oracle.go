@@ -511,9 +511,16 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 		args = append(args, "--bind", root, root)
 		args = appendWritable(args, sb)
 		for _, m := range masks {
-			// Read-only again once the binds are in it, like the rest of the
-			// host: a write outside root must fail here as it does on a
-			// machine that needs no mask, or the labels would differ.
+			// Unlistable again once the binds are in it (bubblewrap must open
+			// the mask to mount below it, so this cannot come first): the host
+			// directory it stands for could not be listed, and a command that
+			// walks it (find /tmp ...) must reach what it reaches there, or
+			// the label depends on the machine (#226). Passing through still
+			// works, so root and the writable paths stay reachable by path.
+			args = append(args, "--chmod", "0311", m)
+			// Read-only again, like the rest of the host: a write outside
+			// root must fail here as it does on a machine that needs no
+			// mask, or the labels would differ.
 			args = append(args, "--remount-ro", m)
 		}
 		args = append(args, "--unshare-all", "--die-with-parent",
