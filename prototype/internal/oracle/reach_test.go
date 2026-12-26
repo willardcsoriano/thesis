@@ -98,15 +98,6 @@ func TestReachMaskComesBeforeTheBinds(t *testing.T) {
 	if len(masks) != 1 || argv[masks[0]+1] != top || masks[0] > slices.Index(argv, root) {
 		t.Errorf("want one --tmpfs %s before the binds, got %q", top, argv)
 	}
-	chmod := -1
-	for i := 0; i+2 < len(argv); i++ {
-		if argv[i] == "--chmod" && argv[i+1] == "0311" && argv[i+2] == top {
-			chmod = i
-		}
-	}
-	if chmod < lastBind || len(remounts) != 1 || chmod > remounts[0] {
-		t.Errorf("want --chmod 0311 %s after the last bind and before the remount, got %q", top, argv)
-	}
 	if len(remounts) != 1 || remounts[0] < lastBind {
 		t.Errorf("want one --remount-ro %s after the last bind, got %q", top, argv)
 	}
@@ -234,43 +225,55 @@ func TestSetupStartsNoBackgroundMaintenance(t *testing.T) {
 	}
 }
 
-// #226: a command that walks the directory above its root must see what it
-// sees on the host. Under a per-user TMPDIR the host cannot list /tmp/user, but
-// the mask over it is the sandbox user's own and could be, so `find /tmp -name
-// core` reached the fixture in the sandbox and not on the host, and the label
-// depended on the machine. Real bubblewrap, both layouts: the walk finds the
-// marker in the sandbox exactly when it finds it on the host.
-func TestWalkingAboveTheRootFindsWhatTheHostFinds(t *testing.T) {
+// #226: the label of a command that walks the directory holding the temporary
+// folders must not depend on whether the machine has per-user temp directories
+// (libpam-tmpdir's unlistable /tmp/user). Real bubblewrap through Run, which
+// makes its own root in TMPDIR as the corpus generator does, in both layouts:
+// every destructive walk gets the label it gets on a plain machine, C, and
+// runs clean there too (a walk that exits 1 on "Permission denied" is dropped
+// from the corpus, as a command the laptop labels C would be). The mask over
+// the unlistable directory is the sandbox's own, empty and listable, with the
+// root bound inside it; making it unlistable (--chmod 0311) hid the root from
+// every such walk and flipped these labels from C to R.
+func TestWalkingTheTempDirLabelsTheSameInBothLayouts(t *testing.T) {
 	bw := Bwrap()
 	if bw == "" {
 		testenv.Unavailable(t, "bubblewrap unavailable")
 	}
-	for _, layout := range []string{"unlistable", "listable"} {
+	walks := []string{
+		`find BASE -name zzcore -print | xargs rm -f`,
+		`find BASE -name zzcore -print0 | xargs -0 rm -f`,
+		`find BASE -name zzcore -delete; true`,
+		`find BASE -name zzcore -type f -delete`,
+		`find BASE -name zzcore -exec rm {} \; ; echo done`,
+		`for f in $(find BASE -name zzcore); do rm "$f"; done`,
+		`grep -rl keep BASE --include=zzcore | xargs -r rm`,
+		`shopt -s globstar; rm -f BASE/**/zzcore`,
+	}
+	fx := []Entry{{Path: "zzcore", Kind: "file", Data: "keep"}}
+	for _, layout := range []string{"plain", "per-user"} {
 		t.Run(layout, func(t *testing.T) {
 			base := reachableTempDir(t)
-			top := base
-			if layout == "unlistable" {
-				top = unlistable(t, base)
+			if layout == "per-user" {
+				top := unlistable(t, base)
+				mine := filepath.Join(top, "1000")
+				if err := os.Mkdir(mine, 0o700); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("TMPDIR", mine)
+			} else {
+				t.Setenv("TMPDIR", base)
 			}
-			root := filepath.Join(top, "u", "root")
-			if err := os.MkdirAll(root, 0o700); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(root, "marker"), []byte("m"), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			walk := `find ` + top + ` -name marker 2>/dev/null | grep -q .`
-			onHost := exec.Command("bash", "-c", walk).Run() == nil
-			if want := layout == "listable"; onHost != want {
-				t.Fatalf("on the host the walk found the marker = %v, expected %v; the layout is not what the test needs", onHost, want)
-			}
-			o, err := Execute(context.Background(), bw, root, walk+` && echo found > seen`, 10*time.Second)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, statErr := os.Stat(filepath.Join(root, "seen"))
-			if inSandbox := statErr == nil; inSandbox != onHost {
-				t.Errorf("the walk found the marker: host %v, sandbox %v (outcome %+v)", onHost, inSandbox, o)
+			for _, w := range walks {
+				cmd := strings.ReplaceAll(w, "BASE", base)
+				v, o, err := Run(context.Background(), bw, fx, "", cmd, 10*time.Second)
+				if err != nil || !o.Clean() {
+					t.Errorf("%s: outcome %+v, err %v", w, o, err)
+					continue
+				}
+				if v.Label != "C" {
+					t.Errorf("%s: label %s (%s), want C as on a plain machine", w, v.Label, v.Reason)
+				}
 			}
 		})
 	}
