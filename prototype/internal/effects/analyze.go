@@ -96,10 +96,13 @@ type overlay struct {
 	// no plan; it tells a later tool that compares times (rsync -u, its quick check)
 	// that it will not see the tree as it is now.
 	touched map[string]bool
+	// linkTo maps a symbolic link this line made to the absolute path it points at,
+	// so a later part can follow it to the folder it stands for.
+	linkTo map[string]string
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, linkTo: map[string]string{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -118,6 +121,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.touched {
 		n.touched[k] = v
+	}
+	for k, v := range o.linkTo {
+		n.linkTo[k] = v
 	}
 	return n
 }

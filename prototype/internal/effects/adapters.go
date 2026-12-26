@@ -1181,7 +1181,7 @@ func repoRoot(from string) string {
 // anything configured in the repository.
 var gitSafe = []string{"git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.external=", "--no-pager"}
 
-var gitLocalSafe = setOf(`add commit fetch init clone stash tag remote config notes worktree submodule branch switch push`)
+var gitLocalSafe = setOf(`add commit fetch clone stash tag remote config notes worktree submodule branch switch push`)
 
 func ruleGit(st *state, c *call) {
 	if !st.needArgs(c) {
@@ -1229,6 +1229,8 @@ func ruleGit(st *state, c *call) {
 		}
 	case "clean":
 		st.gitClean(c, rest)
+	case "init":
+		st.gitInit(c, wd, c.args[:len(c.args)-len(rest)-1], rest)
 	case "checkout", "restore", "switch":
 		if o.has("staged") && !o.has("worktree", "W") {
 			return
@@ -1374,6 +1376,122 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 			}
 		}
 	}
+}
+
+// gitInit models `git init [dir]`: it makes the directory if it is missing, and a
+// .git inside it. The folder snapshot leaves .git out, so without this the undo
+// removes the folder only if it is empty and leaves the repository behind (#417).
+// The undo removes the .git, and only while the repository has no commit, so work
+// done in it since the init is never thrown away. A directory that already holds a
+// .git is a re-init, which this does not model as a change.
+func (st *state) gitInit(c *call, wd string, global, rest []string) {
+	for _, g := range global {
+		if strings.HasPrefix(g, "--git-dir") || strings.HasPrefix(g, "--work-tree") || g == "--bare" {
+			st.opaque(c, "git init is pointed away from the folder it names")
+			return
+		}
+	}
+	o := parseOpts(rest, "b", "initial-branch", "template", "separate-git-dir", "object-format", "ref-format")
+	if o.has("bare", "separate-git-dir") {
+		st.opaque(c, "git init --bare or --separate-git-dir puts the repository somewhere other than a .git in the folder")
+		return
+	}
+	if !st.isDir(wd) {
+		return // git -C a folder that is not there fails and makes nothing
+	}
+	dir := wd
+	switch len(o.operands) {
+	case 0:
+	case 1:
+		dir = o.operands[0]
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(wd, dir)
+		}
+	default:
+		return // git refuses more than one directory
+	}
+	if strings.HasPrefix(dir, unknownWD) {
+		st.unresolved(c, errUnknownWD.Error())
+		return
+	}
+	gitDir := filepath.Join(dir, ".git")
+	if st.virt.wasRemoved(gitDir) {
+		// An earlier part of the line took the real .git (or the folder) away, and
+		// undo puts it back where the .git this init makes would be. Removing the new
+		// one cannot be told apart from removing the original, so the line asks.
+		st.unresolved(c, "git init runs after the line removed or moved the repository it would make")
+		return
+	}
+	real, ok := st.followLinks(dir)
+	if !ok {
+		st.unresolved(c, "git init names a folder through links that cannot be followed")
+		return
+	}
+	if real != dir {
+		if st.virt.wasRemoved(filepath.Join(real, ".git")) {
+			st.unresolved(c, "git init runs after the line removed or moved the repository it would make")
+			return
+		}
+		if st.exists(filepath.Join(real, ".git")) {
+			return // the link leads to a repository already: a re-init
+		}
+	}
+	if st.exists(gitDir) {
+		return
+	}
+	var missing []string
+	for q := dir; q != "/" && q != "."; q = filepath.Dir(q) {
+		if st.exists(q) {
+			break
+		}
+		missing = append(missing, q)
+	}
+	for i := len(missing) - 1; i >= 0; i-- {
+		st.add(c, Effect{Kind: Create, Path: missing[i], Dir: true})
+	}
+	st.add(c, Effect{Kind: Create, Path: gitDir, Dir: true})
+	st.an.States = append(st.an.States, StateChange{Subject: "git:init:" + real, Change: "git init makes a repository in " + real,
+		Inverse: [][]string{removeUnbornGitDir(real)}, Source: c.src})
+}
+
+// followLinks resolves the symbolic links this line made on the way to p, so that
+// work done at a path is attributed to the folder the path really leads to. Links
+// that were on disk before the line are followed by the file system when the path
+// is looked up, so they are left alone. It reports false when the links loop.
+func (st *state) followLinks(p string) (string, bool) {
+	for hops := 0; hops < 16; hops++ {
+		moved := false
+		for q := p; q != "/" && q != "."; q = filepath.Dir(q) {
+			dir, made := st.virt.created[q]
+			target, linked := st.virt.linkTo[q]
+			if !made || dir || !linked {
+				continue
+			}
+			rest, _ := filepath.Rel(q, p)
+			p = filepath.Join(target, rest)
+			moved = true
+			break
+		}
+		if !moved {
+			return p, true
+		}
+	}
+	return p, false
+}
+
+// removeUnbornGitDir is the inverse of git init: it deletes dir/.git if it is there
+// and the repository has no commit, and refuses (exit 1, saying why) if it has one.
+// The decision is made when the undo runs, so a repository that has grown since is
+// left alone. -f is only for the read-only object files a `git add` leaves.
+func removeUnbornGitDir(dir string) []string {
+	script := `d="$1/.git"
+[ -d "$d" ] || exit 0
+if git --git-dir="$d" rev-parse --verify -q HEAD >/dev/null 2>&1 || [ -n "$(git --git-dir="$d" for-each-ref --count=1 2>/dev/null)" ]; then
+	echo "not removing $d: the repository has commits made since git init" >&2
+	exit 1
+fi
+rm -rf -- "$d"`
+	return []string{"sh", "-c", script, "sh", dir}
 }
 
 // gitNewBranch records that a command creates a branch and switches to it. The undo
