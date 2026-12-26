@@ -122,11 +122,16 @@ func TestGitWorkingTreeCommands(t *testing.T) {
 		{"git switch main", true, Recoverable, nil, nil},
 		{"git checkout main", true, Recoverable, nil, nil},
 		{"git reset --soft HEAD", true, Recoverable, nil, nil},
-		{"git add .", true, Recoverable, nil, nil},
-		{"git rm --cached a.txt", true, Recoverable, nil, nil},
+		// adding to the index, or taking a file out of it, changes the index: copied
+		{"git add .", true, RecoverableWithCapture, []string{"write .git/index"}, nil},
+		{"git stage a.txt", true, RecoverableWithCapture, []string{"write .git/index"}, nil},
+		{"git rm --cached a.txt", true, RecoverableWithCapture, []string{"write .git/index"}, nil},
+		// a dry run changes nothing
+		{"git add -n .", true, Recoverable, nil, nil},
+		{"git rm --cached --dry-run a.txt", true, Recoverable, nil, nil},
 		// file operations through git
 		{"git rm b.txt", true, RecoverableWithCapture, []string{"remove b.txt"}, nil},
-		{"git mv a.txt c.txt", true, Recoverable, []string{"create c.txt"}, nil},
+		{"git mv a.txt c.txt", true, RecoverableWithCapture, []string{"create c.txt", "write .git/index"}, nil},
 		{"git clean --force -d -- logs", true, Recoverable, nil, nil}, // nothing untracked there
 		// discarding saved work or history asks
 		{"git stash drop", true, Unrecoverable, nil, nil},

@@ -1288,8 +1288,20 @@ func ruleGit(st *state, c *call) {
 		default:
 			st.unrec(c, "git stash "+f+" rewrites the working tree from the stash")
 		}
+	case "add", "stage":
+		// Only the index changes (the objects it adds are new files in the object
+		// store); it is put back from a copy, like a mixed reset.
+		if root == "" || o.has("n", "dry-run") {
+			return
+		}
+		st.requireTrustedLine(c, "git add changes the index")
+		st.gitIndexWrite(c, wd)
 	case "rm":
 		if o.has("cached") {
+			if root != "" && !o.has("n", "dry-run") {
+				st.requireTrustedLine(c, "git rm --cached changes the index")
+				st.gitIndexWrite(c, wd)
+			}
 			return
 		}
 		for _, op := range o.operands {
@@ -1301,6 +1313,11 @@ func ruleGit(st *state, c *call) {
 		sub := *c
 		sub.args = rest
 		ruleMv(st, &sub)
+		// Git also renames the entry in the index, which the move alone does not put back.
+		if root != "" && !o.has("n", "dry-run") {
+			st.requireTrustedLine(c, "git mv changes the index")
+			st.gitIndexWrite(c, wd)
+		}
 	case "push":
 		if o.has("f", "force", "force-with-lease", "delete", "d", "mirror", "prune") {
 			st.unrec(c, "git push rewrites or deletes remote history")
