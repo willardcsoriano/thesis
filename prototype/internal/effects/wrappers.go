@@ -598,14 +598,11 @@ scan:
 	if len(cmd) == 0 {
 		return
 	}
-	// git config reads with a lone key and writes with a value after it, and
-	// without -I xargs adds operands when it runs, so the words here are not all
-	// git will get (#346). One stand-in operand says whether more could write.
+	// Without -I xargs adds operands when it runs, so the words here are not all
+	// the command will get.
 	words := cmd[1:]
-	if repl == "" && cmd[0] == "git" {
-		if _, sub, _ := gitSplit(words); sub == "config" {
-			words = append(slices.Clone(words), "operand")
-		}
+	if repl == "" {
+		words = gitLateOperand(cmd[0], words)
 	}
 	if readOnlyForm(cmd[0], words, true) {
 		return
@@ -686,6 +683,26 @@ scan:
 		end := min(k+chunk, len(items))
 		st.dispatch(c.sub(append(append([]string{}, cmd...), items[k:end]...)))
 	}
+}
+
+// gitLateOperand adds one stand-in operand to the words of a git command that
+// xargs will add operands to, when what it adds could change what git does. git
+// config reads with a lone key and writes with a value after it (#346). With no
+// subcommand yet, the operand xargs adds may be one: reset, stash and checkout
+// all lose files (#389). Without the stand-in the words alone read as read-only.
+func gitLateOperand(name string, words []string) []string {
+	if name != "git" {
+		return words
+	}
+	if _, sub, _ := gitSplit(words); sub == "" || sub == "config" {
+		words = append(slices.Clone(words), "operand")
+		// A trailing -C or -c takes that operand as its value, which leaves the
+		// subcommand still missing: add the one xargs may supply after it.
+		if _, sub, _ := gitSplit(words); sub == "" {
+			words = append(words, "operand")
+		}
+	}
+	return words
 }
 
 // resolveProducer runs the stages before c in its pipeline and returns their output and
