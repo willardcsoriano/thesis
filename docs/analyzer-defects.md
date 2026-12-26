@@ -287,6 +287,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
 
+## Defect 78: rsync's old spelling `--remove-sent-files` deleted the source unasked (2026-12-26, #479)
+
+**Command shape:** `rsync -a --remove-sent-files dir_a/item.txt dir_c/`, and the same with `dir_a/` as the source or the option before `-a`.
+
+**Cost:** `--remove-sent-files` is the old name of `--remove-source-files`: rsync deletes each file it sent under either one. The analysis tested only the new name, so the line was resolved by a dry run as a plain copy, ran without asking, and undo did not bring the source back. Checked on rsync 3.5.0 (2026-12-26): the old spelling deletes the source, and rsync accepts no abbreviation of its options (`--remove-sent`, `--remove-source`, `--remove-s` and `--remove-sent-file` all fail with "unknown option" and leave the source), so the exact spelling is the only other form.
+
+**Fix:** `ruleRsync` in `adapters.go` treats `--remove-sent-files` like `--remove-source-files`: the line asks, and no dry run is trusted to list what it leaves. The dry-run safety model in `soundness_test.go` and the resolver table in `resolvers_test.go` list the old spelling beside the new one.
+
+**Effect:** more lines are warned about: any rsync line with the old option. Tests: `prototype/cmd/synapse/rsyncsentfiles_test.go` (the loop with the resolver on, strict and capture, three lines with the old spelling and the new spelling as a control; 6 of the 8 runs fail on the base, the two controls pass), and a row in `prototype/internal/effects/resolvers_test.go`. A first version of the loop test passed on the base because the loop tests turn the resolver off, and without a resolver rsync asks anyway; the test now sets `SYNAPSE_RESOLVE=auto`.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
