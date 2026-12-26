@@ -1070,6 +1070,10 @@ verify-commit verify-tag fsck annotate range-diff cherry --version`)
 
 func gitReadOnly(args []string) bool {
 	_, sub, rest := gitSplit(args)
+	rest, unknown := gitLongOptions(sub, rest)
+	if unknown != "" {
+		return false
+	}
 	if gitWrites(sub, rest) != "" {
 		return false
 	}

@@ -649,9 +649,12 @@ func TrashTargets(cmd, wd string) []string {
 const (
 	gitWord   = `(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s|;&"'\\])`
 	gitOption = `\s+(?:(?:-C|-c|--git-dir|--work-tree|--namespace|--config-env|--attr-source)\s+` + gitWord + `+|-` + gitWord + `*)`
-	resetHard = `\s+reset\b[^|;&]*--hard\b`
+	resetHard = `\s+reset\b[^|;&]*--h(?:a(?:rd?)?)?\b`
 )
 
+// resetHard matches --hard and its abbreviations --h, --ha and --har, which git
+// accepts because no other option of reset starts with "h" (#407).
+//
 // gitResetHardPattern and gitCleanForcePattern are the same patterns the
 // "git reset --hard"/"git clean -f" rules above match, factored out so
 // IsGitResetHard/IsGitCleanForce can reuse them
