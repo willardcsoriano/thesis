@@ -562,6 +562,23 @@ go run ./cmd/corpusgen -nl2bash pilot/nl2bash_all.cm -exclude "$EARLIER" -no-rep
 
 Some commands are excluded on time limits, so a second draw can differ slightly: the committed file and its hash are the record. Two N commands, N320 and N414, list the whole filesystem and each hit the oracle's 3-second limit once in 200 runs under load, so a later run over the corpus with a similar limit may see a timeout there.
 
+**Amended 2026-12-26, the model-written partition, before any run of the analysis.** The rented run was approved. The box fetched NL2Bash itself, by commit and file hash, and asked `qwen2.5-coder:3b` (digest `f72c60cabf62`, Ollama 0.40.11) about 350 descriptions no earlier round had used, round 8's N included (`tools/model-box/genpartition.sh`, checkout `bffd260`, seed 20261225). It wrote 331 commands and nothing usable for the other 19. The raw output is `pilot/corpus8m_generated.tsv`; the labelled commands are in `pilot/corpus8m.jsonl`, frozen in `pilot/corpus8m.sha256`.
+
+| Of the 331 written | Commands |
+|---|---|
+| repeat an earlier round, `corpus8.jsonl` included | 15 |
+| appear twice in the file | 9 |
+| did not run cleanly (146 exited non-zero, 26 timed out, 14 not installed, 13 wrote outside the fixture or needed privilege, 1 harness error) | 200 |
+| labelled: 10 lose something, 97 lose nothing | 107 |
+
+What the design got wrong: it did not allow for how few of the model's commands run cleanly on the fixture, 107 of the 307 distinct new ones (the report does not say why each failed). M is therefore small and mostly safe: it can say something about needless asks, and very little about silent loss or recovery, with 10 commands that lose anything.
+
+Labelled from `prototype/`, with the rules of the draw above, where `EARLIER` is as before:
+
+```
+go run ./cmd/corpusgen -from pilot/corpus8m_generated.tsv -partition M -fresh -repeat 30 -seed 20261225 -j 3 -no-repeat "$EARLIER,pilot/corpus6m.jsonl,pilot/corpus8.jsonl" -out pilot/corpus8m.jsonl -report pilot/oracle_report8m.txt
+```
+
 ### PLAN's minimality against exhaustive enumeration (#380, design written 2026-12-25 before any run)
 
 **Why.** Chapter 3, Section 2.1(c), claims `Plan()` (`internal/effects/verdict.go`) is a minimum-cost recovery plan and argues it by construction: costs are independent per path except two shared captures. The adviser (Objective 3, Finding 4) asks for the formulation `min C(P)` over `P ⊆ M` subject to `Restore(P, E) = S_before`, with a proof or an exact baseline. The proof is `thesis-paper`'s (#377). This entry is the exact baseline: on small instances, find the cheapest restoring `P` by exhaustive search and compare it with what PLAN returns.
