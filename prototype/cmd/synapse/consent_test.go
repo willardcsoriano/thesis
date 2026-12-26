@@ -3,9 +3,12 @@ package main
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"synapseos/internal/effects"
 )
 
 func TestDetectRiskExtras(t *testing.T) {
@@ -181,5 +184,43 @@ func TestCopiedFirstIsSaidOnlyWhenFilesChange(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s: says copied first = %v, want %v\n%s", c.cmd, got, c.want, buildConsent(false, "", gd, extras, false, true, dir).text())
 		}
+	}
+}
+
+// #437: the ask for a state change says what that change does. A fixed sentence
+// about software was shown for git init and git branch too.
+func TestConsentForAStateChangeSaysWhatItDoes(t *testing.T) {
+	dir := t.TempDir()
+	repo := filepath.Join(dir, "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "i"}} {
+		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	for _, c := range []struct{ line, dir, want string }{
+		{"git init d", dir, "It changes git: git init makes a repository in"},
+		{"git checkout -b x", repo, "It changes git: git creates branch x."},
+	} {
+		m := newFakeModel(t, runStep(c.line))
+		r := execSynapse(t, synapseRun{args: []string{"run", "make it"}, env: m.env(), dir: c.dir})
+		if !strings.Contains(r.stderr, c.want) {
+			t.Errorf("%s: ask lacks %q:\n%s", c.line, c.want, r.stderr)
+		}
+		if strings.Contains(r.stderr, "software") {
+			t.Errorf("%s: ask talks about software:\n%s", c.line, r.stderr)
+		}
+	}
+	// A package change still says software, and names the package.
+	got := describeStates([]effects.StateChange{{Subject: "pkg:x", Change: "install x"}})
+	if len(got) != 1 || got[0] != "It installs, removes or changes software: install x." {
+		t.Errorf("package ask = %q", got)
+	}
+	got = describeStates([]effects.StateChange{{Subject: "unit:cron.service", Change: "start cron.service"}, {Subject: "git:stash", Change: "git stash"}, {Subject: "other"}})
+	want := []string{"It changes a system service: start cron.service.", "It changes git: git stash.", "It changes the system: other."}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("mixed ask = %q, want %q", got, want)
 	}
 }
