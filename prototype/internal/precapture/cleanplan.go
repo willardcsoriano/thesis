@@ -27,6 +27,7 @@ type cleanPlan struct {
 	found    bool                      // the line holds a git clean call
 	complete bool                      // everything the line removes is in removes or a preview
 	linked   bool                      // the starting folder is named through a symlink
+	cr       bool                      // the line holds a carriage return
 	removes  []string
 	previews []preview
 	writes   []string // files a redirect writes, copied before the line runs
@@ -38,7 +39,7 @@ type cleanPlan struct {
 }
 
 func planClean(cmd, wd string) cleanPlan {
-	p := &cleanPlan{complete: true}
+	p := &cleanPlan{complete: true, cr: strings.ContainsRune(cmd, '\r')}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
 		p.complete, p.other = false, true
@@ -421,7 +422,10 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 	if dry {
 		return // removes nothing
 	}
-	if dir == "" || pattern {
+	// The parser drops a carriage return before a newline and splits a word at
+	// any other, where bash keeps it in the word, so the dry run would read a
+	// different pattern than the line does.
+	if dir == "" || pattern || p.cr {
 		p.complete = false
 		return
 	}
@@ -502,11 +506,14 @@ func shellWord(w *syntax.Word) string {
 			}
 		}
 	}
+	if b.Len() == 0 {
+		return "''" // an empty word is still a word, or the next one is read as its operand
+	}
 	return b.String()
 }
 
 func isSafeRune(r rune) bool {
-	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_./,:+=@%-", r)
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_./,:+=@%-!^~", r)
 }
 
 func singleQuote(s string) string {
