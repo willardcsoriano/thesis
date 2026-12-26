@@ -23,6 +23,12 @@ func TestRmdirOfADirectoryTheLineChangedRestoresExactly(t *testing.T) {
 		"rm dir_a/item.txt && rmdir dir_a",
 		"mv dir_a/item.txt x && rmdir dir_a",
 		"rmdir dir_x/sub dir_x",
+		// A directory the line moved: an empty one is removed under its new name (#425).
+		"mv emptyd em2 && rmdir em2",
+		"mv emptyd em2 && rm -d em2",
+		// rm -d judges emptiness as rmdir does (#425).
+		"rm -d emptyd",
+		"rm dir_a/item.txt && rm -d dir_a",
 		// A directory the line filled: rmdir fails and changes nothing.
 		"touch emptyd/x && rmdir emptyd",
 		"mkdir z && touch z/x && rmdir z",
@@ -54,7 +60,9 @@ func TestRmdirItCannotDecideIsNotExecuted(t *testing.T) {
 		"rm dir_a/item.txt ; rmdir dir_a",
 		"rm dir_a/item.txt || rmdir dir_a",
 		"cp -r dir_a dir_n && rm dir_n/item.txt && rmdir dir_n",
-		"mv emptyd em2 && rmdir em2",
+		"mv dir_a em2 && rmdir em2",
+		"rm -d dir_a",
+		"touch emptyd/x && rm -d emptyd",
 		"rmdir -p dir_x/sub",
 		"rmdir --parent dir_x/sub",
 		"false && touch emptyd/x ; rmdir emptyd",
