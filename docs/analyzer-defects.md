@@ -20,6 +20,8 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 44: a stash message named like a subcommand read as that subcommand (2026-12-26, #419)](#defect-44-a-stash-message-named-like-a-subcommand-read-as-that-subcommand-2026-12-26-419)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -274,6 +276,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Reproduced on the real tool (2026-12-25):** tar and zip (truncated archive listed the members before the cut, then exited non-zero), git (corrupt `.git/index` printed nothing on standard output and exited non-zero), util-linux `rename.ul -n` (nothing printed, exit 0; with `-nv` it prints each rename; exit 4 means no file matched). The Perl `rename` is not affected: its `-n` prints each rename. The apt row is covered by a fake runner only, since a simulation that fails without `E:` was not produced on this machine.
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
+
+## Defect 44: a stash message named like a subcommand read as that subcommand (2026-12-26, #419)
+
+**Command shape:** `git stash -m list --include-untracked`, and the same with `show`, `-u`, `--all`, `--message list`, `--message=list` and `-um list`.
+
+**Cost:** the stash rule took the first word that does not begin with a dash as the subcommand, so the value of `-m` was read as `list` or `show`. The line was judged read-only: no question and no capture, although git runs it as a push that removes every untracked file. With the analysis strict, confirm and then undo left the folder without `work/important` and the other untracked files. `git stash push -m list --include-untracked` was judged correctly.
+
+**Reproduced on real git (2026-12-26):** `git stash -m list` and `git stash -m show` push with that message. `git stash -q list`, `-u list` and `-k list` stop with "subcommand wasn't specified; 'push' can't be assumed due to unexpected token", and `git stash -- list` pushes with `list` as a path. So git takes the subcommand from the first argument only, and a leading option makes the call a push.
+
+**Fix:** one helper, `stashSub` in `adapters.go`, returns the first argument when it does not begin with a dash and nothing otherwise. The read-only test, the stash rule and the drop and clear check use it. A bare word after options, which git refuses, is judged as a push and asks.
+
+**Effect:** `git stash -q list` and similar lines that git refuses now ask instead of reading as a listing; none of them changes a file. Tests: `prototype/internal/effects/stashsub_test.go`, and `prototype/cmd/synapse/stashmessage_test.go`, which runs each line through the loop with the analysis strict and checks the folder after a refusal or an undo. Both fail on the code before the fix.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
