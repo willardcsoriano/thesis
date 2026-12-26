@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -72,7 +73,7 @@ func TestGitTagSwitchStashShapesAreUndoneOrWarned(t *testing.T) {
 					b.WriteString(strings.Join(args, " ") + ":\n" + string(out))
 				}
 				for _, f := range []string{"kept", "other", "fresh.txt"} {
-					out, _ := exec.Command("cat", filepath.Join(dir, f)).CombinedOutput()
+					out, _ := os.ReadFile(filepath.Join(dir, f))
 					b.WriteString(f + "=" + string(out))
 				}
 				return b.String()
