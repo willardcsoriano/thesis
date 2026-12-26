@@ -930,12 +930,33 @@ func TestGitTargetOverUntrackedFiles(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a file under a path that is a file is captured through the file", func(t *testing.T) {
+	t.Run("a file where the commit has a folder asks, since undo cannot put it back", func(t *testing.T) {
 		wd := setup(t)
 		os.WriteFile(filepath.Join(wd, "deep"), []byte("mine\n"), 0o644)
-		got := strings.Join(captured(wd, analyze(t, wd, "git checkout -f other", true)), ",")
-		if !strings.Contains(got, "deep") {
-			t.Errorf("the file in the way of the folder deep is not captured: %s", got)
+		for _, cmd := range []string{"git checkout -f other", "git switch -f other", "git checkout other -- .", "git checkout other -- deep",
+			"git restore --source=other .", "git restore -s other deep"} {
+			a := analyze(t, wd, cmd, true)
+			if v := a.Verdict(); v.Class != Unrecoverable {
+				t.Errorf("%s: a file in the way of a folder: %v %+v", cmd, v.Class, a.Issues)
+			}
+		}
+	})
+	t.Run("a branch named like a file or folder is still the commit", func(t *testing.T) {
+		for _, kind := range []string{"folder", "file"} {
+			wd := setup(t)
+			os.WriteFile(filepath.Join(wd, "gone.txt"), []byte("mine\n"), 0o644)
+			if kind == "folder" {
+				os.MkdirAll(filepath.Join(wd, "other"), 0o755)
+				os.WriteFile(filepath.Join(wd, "other", "f"), []byte("n\n"), 0o644)
+			} else {
+				os.WriteFile(filepath.Join(wd, "other"), []byte("n\n"), 0o644)
+			}
+			for _, cmd := range []string{"git checkout -f other", "git checkout -f other --", "git checkout other -- .", "git checkout other -- gone.txt", "git switch -f other"} {
+				got := strings.Join(captured(wd, analyze(t, wd, cmd, true)), ",")
+				if !strings.Contains(got, "gone.txt") {
+					t.Errorf("%s with a %s named other: gone.txt not captured: %s", cmd, kind, got)
+				}
+			}
 		}
 	})
 	t.Run("a path scopes the capture", func(t *testing.T) {

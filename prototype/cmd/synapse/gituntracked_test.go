@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -61,42 +62,102 @@ var untrackedLines = []string{
 	"git checkout -q -f -bnb other",
 }
 
-func TestUntrackedFileInTheWayIsSavedOrAskedAbout(t *testing.T) {
+// untrackedRow runs the loop on line over the repository setup builds, in each
+// analysis mode, undoes the last journal entry, and requires the folder to be as it
+// was unless the person was told undo will not bring it back.
+func untrackedRow(t *testing.T, line string, setup func(t *testing.T) (dir, parent string)) {
+	t.Helper()
 	for _, mode := range []string{"strict", "capture"} {
-		for _, line := range untrackedLines {
-			t.Run(mode+"/"+line, func(t *testing.T) {
+		t.Run(mode+"/"+line, func(t *testing.T) {
+			_, parent := setup(t)
+			t.Setenv("SYNAPSE_ANALYSIS", mode)
+			before := takeTree(t, parent)
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			asked := false
+			runLoop(context.Background(), ollama.New(server.URL), "m", "tidy up", func(string) bool { asked = true; return true }, &out, &errOut, journal)
+			if strings.Contains(errOut.String(), "undo will NOT") {
+				return
+			}
+			entry, ok, err := undo.PeekLastJournal(journal)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok {
+				if errs := undo.Apply(entry); len(errs) != 0 {
+					t.Errorf("undo errors: %v", errs)
+				}
+			}
+			var lost []string
+			for _, p := range treesnap.Diff(before, takeTree(t, parent)) {
+				if !strings.Contains(p, "work/.git/") && !strings.HasSuffix(p, "work/.git") {
+					lost = append(lost, p)
+				}
+			}
+			if len(lost) != 0 {
+				t.Errorf("asked=%v, not warned, and after undo the folder differs: %q\n%s", asked, lost, errOut.String())
+			}
+		})
+	}
+}
+
+func TestUntrackedFileInTheWayIsSavedOrAskedAbout(t *testing.T) {
+	for _, line := range untrackedLines {
+		untrackedRow(t, line, untrackedInTheWay)
+	}
+}
+
+// A branch named like a file or a folder is still the branch. The check took any
+// first operand that exists as a path, so a branch "docs" beside docs/ ran with no
+// copy of what it overwrote.
+func TestBranchNamedLikeAFileOrFolderIsStillTheCommit(t *testing.T) {
+	lines := []string{
+		"git checkout -q -f other",
+		"git checkout -q -f other --",
+		"git checkout -q other -- .",
+		"git checkout -q other -- gone.txt",
+		"git checkout -q other -- deep",
+		"git switch -q -f other",
+		"git switch -q -f other --",
+	}
+	for _, mk := range []func(dir string){
+		func(dir string) { put(t, filepath.Join(dir, "other", "f"), "n") }, // a folder named other
+		func(dir string) { put(t, filepath.Join(dir, "other"), "n") },      // a file named other
+	} {
+		for _, line := range lines {
+			untrackedRow(t, line, func(t *testing.T) (string, string) {
 				dir, parent := untrackedInTheWay(t)
-				_ = dir
-				t.Setenv("SYNAPSE_ANALYSIS", mode)
-				before := takeTree(t, parent)
-				journal := filepath.Join(t.TempDir(), "undo.log")
-				server := scriptedOllamaServer(t, []string{line, "DONE"})
-				defer server.Close()
-				var out, errOut bytes.Buffer
-				asked := false
-				runLoop(context.Background(), ollama.New(server.URL), "m", "tidy up", func(string) bool { asked = true; return true }, &out, &errOut, journal)
-				if strings.Contains(errOut.String(), "undo will NOT") {
-					return
-				}
-				entry, ok, err := undo.PeekLastJournal(journal)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if ok {
-					if errs := undo.Apply(entry); len(errs) != 0 {
-						t.Errorf("undo errors: %v", errs)
-					}
-				}
-				var lost []string
-				for _, p := range treesnap.Diff(before, takeTree(t, parent)) {
-					if !strings.Contains(p, "work/.git/") && !strings.HasSuffix(p, "work/.git") {
-						lost = append(lost, p)
-					}
-				}
-				if len(lost) != 0 {
-					t.Errorf("asked=%v, not warned, and after undo the folder differs: %q\n%s", asked, lost, errOut.String())
-				}
+				mk(dir)
+				return dir, parent
 			})
 		}
+	}
+}
+
+// An untracked file where the commit has a folder: git replaces it with the folder.
+// Undo cannot write a file where that folder now is, so the line is not resolved
+// and the person is told undo will not bring the file back.
+func TestFileWhereTheCommitHasAFolderIsNotPromisedBack(t *testing.T) {
+	for _, line := range []string{
+		"git checkout -q -f other",
+		"git switch -q -f other",
+		"git checkout -q other -- .",
+		"git checkout -q other -- deep",
+		"git restore -q -s other .",
+		"git restore -q -s other deep",
+		"git checkout -q -f --detach other",
+		"git restore -q -SW -s other .",
+	} {
+		untrackedRow(t, line, func(t *testing.T) (string, string) {
+			dir, parent := untrackedInTheWay(t)
+			// the fixture's folder deep/ is gone, and a file stands in its place
+			if err := os.RemoveAll(filepath.Join(dir, "deep")); err != nil {
+				t.Fatal(err)
+			}
+			put(t, filepath.Join(dir, "deep"), "precious")
+			return dir, parent
+		})
 	}
 }
