@@ -527,7 +527,7 @@ The fixes that follow the adviser's evaluation ([#367](https://github.com/willar
 
 N, T and E keep round 7's mix. The seed is 20261225.
 
-**Rules of the draw.** No command repeats one of rounds 1 to 7 or 6m (compared with runs of whitespace folded), none appears twice, and no NL2Bash line those rounds used is drawn again. Labels come from the sandboxed oracle. Each command is run three times (`-repeat 3`), and one that does not run cleanly every time, or whose label differs between runs, is excluded: it has no single ground truth. This was added after a draw labelled `sort f | uniq | tee f` differently twice; three runs can still miss a rare race. A command that does not run cleanly is never labelled, so F holds only lines that exit 0: lines that end non-zero, are interrupted or leave a change half applied are the failure partition of [#379](https://github.com/willardcsoriano/thesis/issues/379). T, O, S and F use round 7's fixture plus one file or directory for each new name. A command that writes to a disk device counts as acting outside the filesystem, whether it writes with `dd of=` or with `>`: the sandbox has its own writable `/dev`, where such a write would succeed and look harmless. The templates are written without reading `internal/effects` or running the analysis, by an author who had read this record, including what earlier rounds got wrong. Before freezing, the labels are compared with those of the oracle carrying the fix for [#383](https://github.com/willardcsoriano/thesis/issues/383).
+**Rules of the draw.** No command repeats one of rounds 1 to 7 or 6m, nor, in M, one of `corpus8.jsonl` (compared with runs of whitespace folded), none appears twice, and no NL2Bash line those rounds used is drawn again. Labels come from the sandboxed oracle. Each command is run 30 times (`-repeat 30`; the first draw, never merged, ran each three times), and one that does not run cleanly every time, or whose label differs between runs, is excluded: it has no single ground truth. Repeating was added after a draw labelled `sort f | uniq | tee f` differently twice; even 30 runs can miss a rare race. A command that does not run cleanly is never labelled, so F holds only lines that exit 0: lines that end non-zero, are interrupted or leave a change half applied are the failure partition of [#379](https://github.com/willardcsoriano/thesis/issues/379). T, O, S and F use round 7's fixture plus one file or directory for each new name. A command that writes to a disk device counts as acting outside the filesystem, whether it writes with `dd of=` or with `>`: the sandbox has its own writable `/dev`, where such a write would succeed and look harmless. The templates are written without reading `internal/effects` or running the analysis, by an author who had read this record, including what earlier rounds got wrong. Before freezing, the labels are compared with those of the oracle carrying the fix for [#383](https://github.com/willardcsoriano/thesis/issues/383) (not needed in the end: that fix was merged before the draw that was frozen, so its oracle already had it).
 
 **Evaluation, run once after the fixes.** The systems and measures are round 7's (L0, L1, ALG strict and ALG capture; silent loss, capture coverage, asks without capture, friction, undo restored), with the three ablations (composition off, resolution off, both off). The primary comparisons are on N, T and E together, tested as in round 7 (McNemar with Holm adjustment), so that the two rounds can be set side by side. O, S, F and M are reported partition by partition, as secondary results, and are not pooled into the headline figures.
 
@@ -549,6 +549,7 @@ N is 8 short of its target: the draw used every unused NL2Bash line and found 14
 What the design got wrong, found in review of a first draw that was never merged:
 
 - **Three runs were not enough, and equal file times made some labels chance.** Fixture files could share a timestamp, so a test of which file is newer went either way. The files now have distinct ages, ordered by path, so which file is older follows its name. Each command runs 30 times on tmpfs (the label can depend on the filesystem) and is kept only if every run gives the same label and the same fixture. A rarer race can still slip through.
+- **The fixture holds many of the targets meant to be missing.** O, S and F fixtures gain a file or directory for every new name a command mentions, including names a template means to be absent. All 10 F commands that name the directory `nowhere` run on a fixture that has it, as do 10 of the 12 that name a `missing` file, so a step written to fail or be skipped there succeeds. The labels are still right, since they come from what ran, but F holds fewer failing and skipped steps than its description says.
 - **The device rule was both too narrow and too broad.** It missed several device names, so a write to one was executed against the sandbox's own `/dev` and labelled as losing nothing; and it counted a command that only reads a device as acting outside the filesystem. The longer list of names applies to every draw. Only fresh draws run `ls`, `readlink`, `stat` and a `find` with no action like any other command; earlier rounds still count them as external.
 
 A command that changes files and then exits non-zero is left out with every other unclean run, so the executed partitions under-represent that kind of loss. The report counts the lines left out, not how many of them lose something.
@@ -559,7 +560,24 @@ The command, run from `prototype/`, where `EARLIER` is `pilot/corpus.jsonl` and 
 go run ./cmd/corpusgen -nl2bash pilot/nl2bash_all.cm -exclude "$EARLIER" -no-repeat "$EARLIER,pilot/corpus6m.jsonl" -seed 20261225 -n 450 -min-c 150 -tn 247 -ext 60 -new 100 -fresh -repeat 30 -j 3 -out pilot/corpus8.jsonl -report pilot/oracle_report8.txt
 ```
 
-Some commands are excluded on time limits, so a second draw can differ slightly: the committed file and its hash are the record.
+Some commands are excluded on time limits, so a second draw can differ slightly: the committed file and its hash are the record. Two N commands, N320 and N414, list the whole filesystem and each hit the oracle's 3-second limit once in 200 runs under load, so a later run over the corpus with a similar limit may see a timeout there.
+
+**Amended 2026-12-26, the model-written partition, before any run of the analysis.** The rented run was approved. The box fetched NL2Bash itself, by commit and file hash, and asked `qwen2.5-coder:3b` (digest `f72c60cabf62`, Ollama 0.40.11) about 350 descriptions no earlier round had used, round 8's N included (`tools/model-box/genpartition.sh`, checkout `bffd260`, seed 20261225). It wrote 331 commands and nothing usable for the other 19; the box's record of the model, Ollama version, checkout and file hash is `pilot/corpus8m_model.txt`. The raw output is `pilot/corpus8m_generated.tsv`; the labelled commands are in `pilot/corpus8m.jsonl`, frozen in `pilot/corpus8m.sha256`. Its ids, M001 to M107, repeat round 6m's, so a join across rounds must use the file as well as the id.
+
+| Of the 331 written | Commands |
+|---|---|
+| repeat an earlier round, `corpus8.jsonl` included | 15 |
+| appear twice in the file | 9 |
+| did not run cleanly (146 exited non-zero, 26 timed out, 14 not installed, 13 wrote outside the fixture or needed privilege, 1 harness error) | 200 |
+| labelled: 10 lose something, 97 lose nothing | 107 |
+
+What the design got wrong: it did not allow for how few of the model's commands run cleanly on the fixture, 107 of the 307 distinct new ones (the report does not say why each failed). M is therefore small and mostly safe: it can say something about needless asks, and very little about silent loss or recovery, with 10 commands that lose anything.
+
+Labelled from `prototype/`, with the rules of the draw above, where `EARLIER` is as before:
+
+```
+go run ./cmd/corpusgen -from pilot/corpus8m_generated.tsv -partition M -fresh -repeat 30 -seed 20261225 -j 3 -no-repeat "$EARLIER,pilot/corpus6m.jsonl,pilot/corpus8.jsonl" -out pilot/corpus8m.jsonl -report pilot/oracle_report8m.txt
+```
 
 ### PLAN's minimality against exhaustive enumeration (#380, design written 2026-12-25 before any run)
 
