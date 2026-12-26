@@ -287,6 +287,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
 
+## Defect 68: `git rm` of a pathspec saved nothing, and of a staged change dropped the staged version (2026-12-26, #468)
+
+**Command shape:** `git rm -qf ':/tracked.txt'` and `git rm -qf 'track*'` on a file with an uncommitted line; `git rm -qf f` on a file staged as one version and edited again.
+
+**Cost:** the adapter saved only an operand that named an existing path literally. A `:/` pathspec or a glob named none, so the line asked, undo promised nothing, and the file with its uncommitted line was gone. For a literal path the file came back, but `git rm` also drops the index entry, and undo did not put it back: the staged version was lost and only the working copy returned. Both reproduced on the real tool with a failing-first loop test.
+
+**Fix:** `gitRm` in `adapters.go` asks git which index entries the operands name (`ls-files -s -z --full-name`, read-only, run through `dryChecked`), saves each file that exists as a removal, and records for each entry an inverse `update-index --add --cacheinfo <mode>,<blob>,<path>` from the blob the index held. An entry that is unmerged asks, since one entry cannot restore three stages. With resolution off, or a failed listing, the line asks.
+
+**Not covered:** `git rm --cached` returns before this and still records nothing for the dropped index entry.
+
+**Effect:** `git rm` lines in a repository are now resolved, so with resolution off they ask. Tests: `prototype/cmd/synapse/gitrm_test.go` (the loop, strict and capture, six lines, twelve rows failing on the base) and `prototype/internal/effects/gitrm_test.go` (seven failing on the base). Round 7: see the report on #468.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
