@@ -38,6 +38,12 @@ func (s terminalState) restore() {
 		return
 	}
 	defer s.tty.Close()
+	// Only the terminal's foreground group may change its settings. From a
+	// background group the kernel sends SIGTTOU, which stops this process, and
+	// the settings then belong to whoever is in the foreground, not to us.
+	if fg, err := unix.IoctlGetInt(int(s.tty.Fd()), unix.TIOCGPGRP); err != nil || fg != unix.Getpgrp() {
+		return
+	}
 	if now, err := unix.IoctlGetTermios(int(s.tty.Fd()), unix.TCGETS); err == nil && *now != *s.saved {
 		unix.IoctlSetTermios(int(s.tty.Fd()), unix.TCSETS, s.saved)
 	}

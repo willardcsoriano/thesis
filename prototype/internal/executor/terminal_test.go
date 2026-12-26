@@ -51,24 +51,7 @@ func TestTerminalChild(t *testing.T) {
 // off, since bash is killed before it can put it back. Running it, synapse
 // puts it back (#362). Through a real controlling terminal, not a mock.
 func TestKilledReadDashSDoesNotLeaveEchoOff(t *testing.T) {
-	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY, 0)
-	if err != nil {
-		t.Skipf("no pseudo-terminals here: %v", err)
-	}
-	defer master.Close()
-	var unlock int32
-	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, master.Fd(), syscall.TIOCSPTLCK, uintptr(unsafe.Pointer(&unlock))); e != 0 {
-		t.Fatalf("unlocking the pseudo-terminal: %v", e)
-	}
-	var n uint32
-	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, master.Fd(), syscall.TIOCGPTN, uintptr(unsafe.Pointer(&n))); e != 0 {
-		t.Fatalf("naming the pseudo-terminal: %v", e)
-	}
-	slave, err := os.OpenFile(fmt.Sprintf("/dev/pts/%d", n), os.O_RDWR|syscall.O_NOCTTY, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer slave.Close()
+	slave := newPty(t)
 
 	cmd := exec.Command(os.Args[0], "-test.run=^TestTerminalChild$", "-test.v")
 	cmd.Env = append(os.Environ(), childEnv+"=1")
@@ -96,5 +79,132 @@ func TestKilledReadDashSDoesNotLeaveEchoOff(t *testing.T) {
 	}
 	if !strings.Contains(got, "after ECHO=true") {
 		t.Errorf("echo is still off after the killed command:\n%s", got)
+	}
+}
+
+// newPty opens a pseudo-terminal and returns its slave side; both sides are
+// closed when the test ends. It skips where there are none.
+func newPty(t *testing.T) *os.File {
+	t.Helper()
+	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY, 0)
+	if err != nil {
+		t.Skipf("no pseudo-terminals here: %v", err)
+	}
+	t.Cleanup(func() { master.Close() })
+	var unlock int32
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, master.Fd(), syscall.TIOCSPTLCK, uintptr(unsafe.Pointer(&unlock))); e != 0 {
+		t.Fatalf("unlocking the pseudo-terminal: %v", e)
+	}
+	var n uint32
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, master.Fd(), syscall.TIOCGPTN, uintptr(unsafe.Pointer(&n))); e != 0 {
+		t.Fatalf("naming the pseudo-terminal: %v", e)
+	}
+	slave, err := os.OpenFile(fmt.Sprintf("/dev/pts/%d", n), os.O_RDWR|syscall.O_NOCTTY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { slave.Close() })
+	return slave
+}
+
+// bgEnv marks the re-executed test binaries of the background-job test: the
+// session leader that owns the terminal, and the job it starts in a process
+// group of its own.
+const bgEnv = "SYNAPSE_EXECUTOR_TERMINAL_BG"
+
+// The session leader owns the terminal and is its foreground group. It starts
+// the job (a background group), changes the terminal's settings while the job
+// runs a command that is then cut off by its time limit, and reports whether
+// the job ended or was stopped.
+func TestTerminalLeaderChild(t *testing.T) {
+	if os.Getenv(bgEnv) != "leader" {
+		t.Skip("run by TestBackgroundRunIsNotStoppedByTheTerminalRestore")
+	}
+	job := exec.Command(os.Args[0], "-test.run=^TestTerminalJobChild$", "-test.v")
+	job.Env = append(os.Environ(), bgEnv+"=job")
+	job.Stdin = os.Stdin
+	job.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	out, err := job.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := job.Start(); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 64)
+	out.Read(buf) // "start": the job is about to run its command
+	time.Sleep(500 * time.Millisecond)
+	tm, err := unix.IoctlGetTermios(0, unix.TCGETS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tm.Lflag &^= unix.ECHO // as an editor or `stty -echo` in the foreground would
+	if err := unix.IoctlSetTermios(0, unix.TCSETS, tm); err != nil {
+		t.Fatal(err)
+	}
+	type waited struct {
+		ws  syscall.WaitStatus
+		err error
+	}
+	done := make(chan waited, 1)
+	go func() {
+		var ws syscall.WaitStatus
+		_, err := syscall.Wait4(job.Process.Pid, &ws, syscall.WUNTRACED, nil)
+		done <- waited{ws, err}
+	}()
+	select {
+	case w := <-done:
+		switch {
+		case w.err != nil:
+			fmt.Println("RESULT wait error", w.err)
+		case w.ws.Stopped():
+			fmt.Println("RESULT STOPPED by", w.ws.StopSignal())
+			job.Process.Kill()
+		default:
+			fmt.Println("RESULT EXITED")
+		}
+	case <-time.After(15 * time.Second):
+		fmt.Println("RESULT HUNG")
+		job.Process.Kill()
+	}
+}
+
+// The job runs a command that its time limit cuts off.
+func TestTerminalJobChild(t *testing.T) {
+	if os.Getenv(bgEnv) != "job" {
+		t.Skip("run by TestTerminalLeaderChild")
+	}
+	fmt.Println("start")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	Run(ctx, "sleep 30")
+}
+
+// A command cut off in a job that runs in the background, while the terminal's
+// settings differ from the ones saved, must still end: writing the settings
+// from a background group stops the writer with SIGTTOU, so the run never
+// returned, and the settings were not synapse's to change anyway (#362,
+// review of its first fix).
+func TestBackgroundRunIsNotStoppedByTheTerminalRestore(t *testing.T) {
+	slave := newPty(t)
+	cmd := exec.Command(os.Args[0], "-test.run=^TestTerminalLeaderChild$", "-test.v")
+	cmd.Env = append(os.Environ(), bgEnv+"=leader")
+	cmd.Stdin = slave
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 0}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case <-done:
+	case <-time.After(60 * time.Second):
+		cmd.Process.Kill()
+		t.Fatalf("leader did not finish:\n%s", out.String())
+	}
+	if got := out.String(); !strings.Contains(got, "RESULT EXITED") {
+		t.Errorf("the background job did not end:\n%s", got)
 	}
 }
