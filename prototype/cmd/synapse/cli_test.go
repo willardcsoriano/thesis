@@ -146,9 +146,10 @@ type synapseRun struct {
 	// newSession starts synapse in a Unix session of its own, as another
 	// terminal would.
 	newSession bool
-	// nohup starts synapse through nohup, so that it begins with SIGHUP
-	// ignored, as `nohup synapse repl` does.
-	nohup bool
+	// hangupIgnored starts synapse with SIGHUP already ignored, as
+	// `nohup synapse repl` leaves it (a shell's trap '' HUP gives the same
+	// inherited setting without needing the nohup program).
+	hangupIgnored bool
 }
 
 type synapseResult struct {
@@ -160,8 +161,8 @@ type synapseResult struct {
 func execSynapse(t *testing.T, r synapseRun) synapseResult {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], r.args...)
-	if r.nohup {
-		cmd = exec.Command("nohup", append([]string{os.Args[0]}, r.args...)...)
+	if r.hangupIgnored {
+		cmd = exec.Command("sh", append([]string{"-c", `trap '' HUP; exec "$0" "$@"`, os.Args[0]}, r.args...)...)
 	}
 	// Start from this process's environment minus every SYNAPSE_* variable,
 	// so a developer's own settings cannot change what the test observes.

@@ -37,7 +37,7 @@ func TestEndSignalDuringALastLineWithNoNewlineStillSetsTheExitCode(t *testing.T)
 func TestHangupStaysIgnoredUnderNohup(t *testing.T) {
 	m := newFakeModel(t)
 	r := execSynapse(t, synapseRun{
-		args: []string{"repl"}, env: m.env(), nohup: true,
+		args: []string{"repl"}, env: m.env(), hangupIgnored: true,
 		stdin: "", holdStdin: true,
 		started: func(p *os.Process) {
 			go func() {
