@@ -286,6 +286,18 @@ Still open: two cases that ask but would restore exactly, a glob whose new names
 
 **Not fixed, raised apart:** `git -C OTHER reset --hard`, with the repository not the session's folder, keeps the wrong HEAD for the undo (#401, same family as #329); `git checkout --pathspec-from-file=FILE` takes its paths from a file and is read the same way as a branch switch and loses the changes without asking (#413).
 
+## Defect 59: git's folder read lexically through several `-C` options, `cd -P` and links the line made (2026-12-26, #457)
+
+**Command shape:** `git -C work -C sub reset --hard`, `git -C . -C LINK/.. checkout -f`; `cd -P LINK && cd .. && git reset --hard` and `cd -P LINK/.. && git reset --hard`; `ln -s work L2 && git -C L2 reset --hard` (also `checkout -f`, `stash`) and `ln -s work L2 && cd L2 && git reset --hard`; outside git, `cd -P LINK/.. && rm z.txt` and `cd -P LINK/.. && echo n > z.txt`, where `LINK` is a symlink that leads into a subfolder or a different folder.
+
+**Cost:** git's folder was joined as written before any link was resolved, so `..` after a link was folded away and the repository, or the file to remove, was looked for in the wrong folder. Only the last `-C` was kept, so an earlier one that moved the folder was ignored. `cd -P` did not resolve the link at all. The line listed nothing, or the wrong file, and ran as recoverable: tracked edits and a removed `z.txt` were not captured, and undo could not put them back.
+
+**Fix:** `gitSplit` returns every `-C` value in order. One resolver, `gitFolder`, applies them one after another, each through `gitChdir`, which resolves the links on disk before it reads a `..`; `ruleGit` and `cleanDir` both use it, and `cd -P` in `st.cd` resolves the link the same way. A path through a link that an earlier part of the line made (defect 29) is not on disk and cannot be resolved, so the line asks once, as defect 29 does.
+
+**Not covered, raised apart:** `git -C <plain folder> init -q` records no effect, so undo leaves the new `.git` (#486; not a link problem).
+
+**Effect:** the lines above restore exactly or ask. Tests: `prototype/cmd/synapse/gitfolder_test.go` runs 30 lines through the loop in strict mode, applies undo and compares the tree (14 failed on the base); `prototype/internal/effects/gitfolder_test.go` holds `TestGitSplitKeepsEveryDashC`, `TestGitFolderIsResolvedThroughLinksAndEveryDashC` (12 lines, all failed on the base), `TestGitFolderThroughALinkTheLineMadeAsks` and `TestCdPhysicalLeavesTheShellInTheRealFolder` (4 cases failed on the base).
+
 ## Defect 29: a write through a symlink the line itself creates (2026-12-25, #257)
 
 **Command shape:** `ln -s dir_c C && touch C/item.txt`, `ln -s dir_c C && touch -d 2000-01-01 C/item.txt && rsync -a dir_a/ dir_c/`, and the same through a relative link, a chain of two links, a hard link, `cd` into the link, `cp -s`, a copy or move of the link, `rsync` or `tar` that creates one, and a link already on disk inside a directory the line moves (`mv dir_e dir_f && echo x >> dir_f/link/item.txt`).
