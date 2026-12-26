@@ -20,6 +20,8 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 40: git paths read from a file were not asked about (2026-12-26, #413)](#defect-40-git-paths-read-from-a-file-were-not-asked-about-2026-12-26-413)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -274,6 +276,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Reproduced on the real tool (2026-12-25):** tar and zip (truncated archive listed the members before the cut, then exited non-zero), git (corrupt `.git/index` printed nothing on standard output and exited non-zero), util-linux `rename.ul -n` (nothing printed, exit 0; with `-nv` it prints each rename; exit 4 means no file matched). The Perl `rename` is not affected: its `-n` prints each rename. The apt row is covered by a fake runner only, since a simulation that fails without `E:` was not produced on this machine.
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
+
+## Defect 40: git paths read from a file were not asked about (2026-12-26, #413)
+
+**Command shape:** `git checkout --pathspec-from-file=F`, `git restore --pathspec-from-file=F`, `git checkout HEAD --pathspec-from-file=F`, with `--pathspec-file-nul`, with the file as a separate word, with an abbreviated option (`--pathspec-from-f=F`), and the same options on `git stash push` and `git rm`.
+
+**Cost:** with the paths in a file, the rule saw a `checkout` or `restore` with no path operand and no force option, and returned as if nothing was overwritten. The line ran without asking, and undo did not restore the changed file git overwrote: after undo the folder differed by `changed work/kept`. `effexplain` called each line recoverable. Found by the review of #402; it is older than that change.
+
+**Fix:** `gitWrites` (`readonlyforms.go`) now reports a `checkout`, `restore`, `stash` or `rm` that carries `--pathspec-from-file` or `--pathspec-file-nul`, in any unambiguous abbreviation git accepts, so the line asks. Reading the file and judging its paths was not done: the file may not exist yet when the analysis runs, may come from an earlier part of the line, or may be `-` (standard input), and asking is the fail-closed answer. The paths of a file that exists and is not changed by the line could be judged later as an improvement.
+
+**Effect:** more lines ask, only those that name the option. Tests: `prototype/internal/effects/gitpathspecfile_test.go` (11 of 12 rows fail on the base) and `prototype/cmd/synapse/gitpathspecfile_test.go`, which runs each line through the loop in strict and capture mode, declines the ask, and checks the changed file is untouched.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
