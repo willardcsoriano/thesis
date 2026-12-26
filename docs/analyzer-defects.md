@@ -287,6 +287,20 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
 
+## Defect 83: `git init` left the `.git` folder it made behind after undo (2026-12-26, #486)
+
+**Command shape:** `git init`, `git init -q fresh`, `git -C ../plain init`, `git init deep/er/fresh`, `mkdir made && git init made`.
+
+**Cost:** the git adapter recorded nothing for `git init` (it sat in the set of subcommands treated as local-safe), so the line was called recoverable with no created path. Undo then had nothing to remove, and the repository stayed in the folder. Nothing was lost, but "undone" was untrue: a later command in that folder (`git clean`, `git reset --hard`) acted on a repository the person had asked to take back.
+
+**Fix:** `gitInit` (`internal/effects/gitinit.go`) records the `.git` folder as a create when it is not there yet, and each missing folder on the way to the target (`git init fresh`, `git init a/b/c`), shallowest first. A folder that already holds a repository is left alone (re-running `git init` there only adds missing template files). The line asks when it cannot say what git will make: `--bare`, `--separate-git-dir`, `--template`, an option it does not know, more than one folder, or a repository named by `--git-dir`, `--work-tree`, `GIT_DIR` or `GIT_WORK_TREE`.
+
+**What undo does with it:** the analysis lists the `.git` folder only, not the files git puts in it. `undo.Apply` removes a created folder only when empty, so it would leave `.git` behind; `ApplySafely`, the undo the person runs, first sets aside everything inside a created folder that the entry does not list, then removes the folder. The loop test therefore undoes with `ApplySafely`. The sandboxed recovery check (`cmd/recoverycheck`) uses `Apply`, so it would still report a `git init` row as left behind. Whether it should use `ApplySafely` is an open decision, not changed here.
+
+**Not covered:** a repository made by `git clone` or by copying a `.git` in is a different adapter. A reinit in a folder that already holds a repository does not list the template files it may add.
+
+**Tests:** `prototype/internal/effects/gitinit_test.go` and `prototype/cmd/synapse/gitinit_test.go` (the loop, strict and capture, 12 lines each; 18 of the 24 subtests fail without the fix, the other 6 pass either way).
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
