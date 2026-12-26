@@ -956,8 +956,8 @@ func TestRunLoopCapturesGitHeadBeforeConfirmedReset(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("PeekLastJournal: ok=%v err=%v", ok, err)
 	}
-	if entry.GitReset == "" {
-		t.Fatal("entry.GitReset is empty, want the pre-reset commit SHA captured")
+	if len(entry.GitResets()) == 0 {
+		t.Fatal("entry has no git reset recorded, want the pre-reset commit SHA captured")
 	}
 
 	if errs := undo.Apply(entry); len(errs) != 0 {

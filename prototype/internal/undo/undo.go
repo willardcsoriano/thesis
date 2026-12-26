@@ -231,9 +231,12 @@ type MetadataBackup struct {
 // MetadataBackups' paths are absolute (they come from classifier functions
 // that already resolve against the working directory) since a
 // confirmed-Irreversible command's target isn't necessarily inside Dir the
-// way a Reversible command's snapshot diff always is. GitReset is the
-// commit HEAD pointed at in the repository at Dir immediately before a
-// confirmed git reset --hard ran there — empty when not applicable.
+// way a Reversible command's snapshot diff always is. GitRepos holds, for each
+// repository a confirmed git reset --hard was about to reset, the commit its
+// HEAD pointed at immediately before; the repository need not be Dir (git -C
+// names another one), so each pair carries its own. GitReset is the same for
+// the repository at Dir alone, as older entries and the pre-capture path
+// record it. Both are empty when not applicable; GitResets reads both.
 type Entry struct {
 	Timestamp time.Time `json:"timestamp"`
 	Command   string    `json:"command"`
@@ -247,6 +250,7 @@ type Entry struct {
 	ContentBackups  []ContentBackup  `json:"content_backups,omitempty"`
 	Trashed         []TrashedItem    `json:"trashed,omitempty"`
 	GitReset        string           `json:"git_reset,omitempty"`
+	GitRepos        []GitRepo        `json:"git_repos,omitempty"`
 	MetadataBackups []MetadataBackup `json:"metadata_backups,omitempty"`
 	// Inverses put package or service state back by running a command.
 	Inverses []Inverse `json:"inverses,omitempty"`
@@ -295,7 +299,7 @@ func (e Entry) Settled() Entry {
 		moves = append(moves, m)
 	}
 	e.Moves = moves
-	e.GitReset = ""
+	e.GitReset, e.GitRepos = "", nil
 	return e.KeepObserved()
 }
 
@@ -376,7 +380,7 @@ func (e Entry) KeepObserved() Entry {
 // not be captured, and restores nothing.
 func (e Entry) Restorable() bool {
 	return len(e.Moves) > 0 || len(e.Created) > 0 || len(e.ContentBackups) > 0 || len(e.Trashed) > 0 ||
-		e.GitReset != "" || len(e.MetadataBackups) > 0 || len(e.Inverses) > 0
+		len(e.GitResets()) > 0 || len(e.MetadataBackups) > 0 || len(e.Inverses) > 0
 }
 
 // IsNoop reports whether e has nothing to undo — no filesystem effect was
@@ -385,7 +389,36 @@ func (e Entry) Restorable() bool {
 func (e Entry) IsNoop() bool {
 	return len(e.Moves) == 0 && len(e.Created) == 0 && len(e.Unhandled) == 0 &&
 		len(e.ContentBackups) == 0 && len(e.Trashed) == 0 &&
-		e.GitReset == "" && len(e.MetadataBackups) == 0 && len(e.Inverses) == 0
+		len(e.GitResets()) == 0 && len(e.MetadataBackups) == 0 && len(e.Inverses) == 0
+}
+
+// GitRepo is one repository a git reset --hard was about to move, and the
+// commit its HEAD was at before.
+type GitRepo struct {
+	Dir string `json:"dir"`
+	SHA string `json:"sha"`
+}
+
+// GitResets lists every repository whose HEAD undo puts back: those in
+// GitRepos, and the one at Dir that GitReset records. A repository named
+// twice is listed once, at the first commit recorded for it.
+func (e Entry) GitResets() []GitRepo {
+	var out []GitRepo
+	seen := map[string]bool{}
+	add := func(r GitRepo) {
+		if r.SHA == "" || seen[r.Dir] {
+			return
+		}
+		seen[r.Dir] = true
+		out = append(out, r)
+	}
+	if e.GitReset != "" {
+		add(GitRepo{Dir: e.Dir, SHA: e.GitReset})
+	}
+	for _, r := range e.GitRepos {
+		add(r)
+	}
+	return out
 }
 
 // Snapshot lists dir's contents up to one level of nesting (dir's direct
@@ -740,14 +773,14 @@ func Apply(e Entry) []error {
 		}
 	}
 
-	if e.GitReset != "" {
+	for _, g := range e.GitResets() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		result := executor.RunIn(ctx, e.Dir, "git reset --hard "+e.GitReset)
+		result := executor.RunIn(ctx, g.Dir, "git reset --hard "+g.SHA)
 		cancel()
 		if result.Err != nil {
-			errs = append(errs, fmt.Errorf("restoring git HEAD to %s: %w", e.GitReset, result.Err))
+			errs = append(errs, fmt.Errorf("restoring git HEAD to %s in %s: %w", g.SHA, g.Dir, result.Err))
 		} else if result.ExitCode != 0 {
-			errs = append(errs, fmt.Errorf("restoring git HEAD to %s: exit %d: %s", e.GitReset, result.ExitCode, strings.TrimSpace(result.Stderr)))
+			errs = append(errs, fmt.Errorf("restoring git HEAD to %s in %s: exit %d: %s", g.SHA, g.Dir, result.ExitCode, strings.TrimSpace(result.Stderr)))
 		}
 	}
 
@@ -1331,7 +1364,7 @@ func BackupMetadataPaths(paths []string) ([]MetadataBackup, []error) {
 }
 
 // CaptureGitHead returns the commit HEAD currently points at in the git
-// repository at dir, for a caller to record on Entry.GitReset immediately
+// repository at dir, for a caller to record on Entry.GitRepos immediately
 // before a confirmed git reset --hard runs there. Apply restores it via
 // `git reset --hard <sha>` — git already has its own object store, so a
 // single commit hash is a complete, correct snapshot with no file-level
