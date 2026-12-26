@@ -1159,7 +1159,7 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
-	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove) && st.destroyMoved(c, &e) {
+	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta) && st.destroyMoved(c, &e) {
 		return
 	}
 	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta) {
@@ -1227,6 +1227,13 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 			continue
 		}
 		if q == e.Path {
+			if e.Kind == Meta {
+				// The moved directory's own mode, which is the original's: the move
+				// carried the inode, and the mode is restored once it is moved back.
+				orig := *e
+				orig.Path = src
+				return st.addOriginal(c, orig)
+			}
 			st.demoteMove(src, q, e.Kind == Write)
 			if e.Kind == Remove && e.MovedTo != "" {
 				// Moved on: the data is now at the new name, still the inode src's
@@ -1241,10 +1248,23 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 		if _, err := os.Lstat(orig.Path); err != nil {
 			return true // nothing was there to lose
 		}
-		st.add(c, orig)
-		return true
+		return st.addOriginal(c, orig)
 	}
 	return false
+}
+
+// addOriginal records an effect on the data a move carried away, at the path it had
+// before the move. When the line made something new at that name since (a folder
+// remade after the move), the effect is recorded without touching what the overlay
+// holds of the new thing, which is not what the effect acts on. It reports true, the
+// effect being fully handled.
+func (st *state) addOriginal(c *call, orig Effect) bool {
+	if _, made := st.virt.created[orig.Path]; made {
+		st.an.Effects = append(st.an.Effects, orig)
+		return true
+	}
+	st.add(c, orig)
+	return true
 }
 
 // keepBytes records a write of the regular file src, which the plan captures as
@@ -1481,6 +1501,17 @@ func (o *overlay) movedOrigin(p string) (string, bool) {
 		return orig, true
 	}
 	return "", false
+}
+
+// diskTree maps a path that is, or is inside, a directory an earlier part of the line
+// moved to the path its data has on disk now, which a listing of it must walk: the
+// moved name does not exist on disk until the line runs. ok is false for a path that
+// is not part of a moved directory.
+func (st *state) diskTree(p string) (string, bool) {
+	if src, ok := st.virt.movedFrom[p]; ok {
+		return src, true
+	}
+	return st.virt.movedOrigin(p)
 }
 
 // isDir follows symlinks for real paths and consults the overlay for virtual ones.
@@ -1738,7 +1769,10 @@ func (st *state) cd(c *call) {
 		}
 		p = real
 	}
-	if fi, err := os.Stat(p); err == nil && fi.IsDir() {
+	if st.isDir(p) {
+		// isDir, not the disk alone: a folder the line made or moved into place is
+		// not on disk yet, and staying put would resolve what follows in the wrong
+		// folder (#478).
 		old := sc.wd
 		sc.wd, sc.cded = p, true
 		sc.set("OLDPWD", old)

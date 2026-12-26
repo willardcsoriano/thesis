@@ -865,7 +865,13 @@ func metaRule(st *state, c *call, owner bool) {
 			continue
 		}
 		count := 0
-		_ = filepath.WalkDir(p, func(q string, d fs.DirEntry, err error) error {
+		root := p
+		if disk, moved := st.diskTree(p); moved {
+			// A folder the line moved is listed where its data is on disk, and what
+			// changes is recorded at the moved name, which add maps back (#478).
+			root = disk
+		}
+		_ = filepath.WalkDir(root, func(q string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
 			}
@@ -873,8 +879,16 @@ func metaRule(st *state, c *call, owner bool) {
 				st.unresolved(c, errTooManyItems.Error())
 				return filepath.SkipAll
 			}
+			vq := q
+			if root != p {
+				rel, _ := filepath.Rel(root, q)
+				vq = filepath.Join(p, rel)
+				if !st.exists(vq) {
+					return nil // the line removed it since the move
+				}
+			}
 			if !unchanged(q) {
-				st.add(c, Effect{Kind: Meta, Path: q})
+				st.add(c, Effect{Kind: Meta, Path: vq})
 			}
 			return nil
 		})
