@@ -287,6 +287,20 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
 
+## Defect 62: `git clean`'s dry run was built from source text, so a backquoted substitution could turn a quoted pathspec into a command (2026-12-26, #460)
+
+**Command shape:** ``if false; then echo "`git clean -fd -e \"p\" -- \"q;rm -f important;\"`"; fi``, found in the review of #452.
+
+**Cost:** the dry run that previews `git clean` was assembled from slices of the line's source text. Inside a backquoted substitution in double quotes the shell strips the `\"` escapes before it parses, but the slice kept them, so the quoting turned inside out: what the line showed as a quoted pathspec ran as a command when the dry run ran. `important` was deleted although the line itself runs nothing, and what the person approved read as a `git clean` with a quoted pathspec. The `$( )` spelling was safe, because the parser keeps its escapes and the word is then not a plain one.
+
+**Reproduced (2026-12-26):** a dry run run for real in a fresh repository with a file `important` removed it, and a `touch` written the same way made a file, for each of `-- "q;…"`, `-e "x;…"`, `--exclude="x;…"` and a pathspec with an apostrophe.
+
+**Fix:** `wordText` in `cleanplan.go` writes each word from its parsed parts: unquoted parts as they are (a pattern still expands in the dry run as it will in the line), quoted parts in single quotes with `'\''` for an apostrophe. Nothing is cut from the source any more, so what the dry run is given is what the shell read, whatever the line's own quoting.
+
+**Not covered:** a `git clean` that is not a plain word list (a variable, a substitution, a backslash) still makes no dry run, as before, and is asked about.
+
+**Tests:** `prototype/internal/precapture/quotedpreview_test.go`: seven lines run through a real dry run in a real repository (the file survives and no marker file appears), the dry run's text for five word shapes, and the two spellings that make no dry run. They fail with the source slice put back.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
