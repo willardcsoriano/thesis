@@ -275,6 +275,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
 
+## Defect 52: `cp -rL` through a link recorded one file, so undo left the copy (2026-12-26, #418)
+
+**Command shape:** `cp -rL C D`, `cp -rH C D`, `cp -r --dereference C D` and `cp -RL T D`, where `C` is a link to a folder, or `T` holds a link to one.
+
+**Cost:** `copyInto` looked at the source with `lstat`, so a link to a folder counted as a file and the analysis recorded one new path, `D`. With `-L`, `-H` or `--dereference` the real `cp` follows the link and makes `D` a folder with the whole tree in it. Undo then removed `D` with a call that fails on a folder that is not empty ("directory not empty"), and the copy stayed. The line ran without asking. No work is lost; what remains is a copy the person did not ask to keep. A link made earlier in the same line (`ln -s dir_c L && cp -rL L D`) had the same effect, since the analysis records a made link as a new path and does not know what it points to. Measured with a loop test that approves the line and compares the folder after undo: on the base, every row that follows a link fails, each leaving `D` and its files.
+
+**Fix:** `copyInto` in `prototype/internal/effects/rules.go` resolves a source link to a folder when the copy is recursive and follows (`-L`, `-H`, `--dereference`), and walks the folder it points at. Under `-L` and `--dereference` it also walks links to folders inside the tree, recording each as a folder; a link that leads back to a folder being copied asks, since `cp` would loop. Three cases ask as unresolved because the analysis cannot list them: a source or a link the line made, which may point to a folder; a copy that both follows and keeps links (`-L` with `-P` or `-a`), since which comes last is not read; and a link loop. `cp -r C D` and `-P` still copy the link as one file.
+
+**Effect:** the copies above are recorded in full, so undo removes all of them. `ln -s … && cp -rL …` now asks, which it did not before; it is the one case that asks more often. Tests: `prototype/internal/effects/cpfollow_test.go` (what each shape records and what asks) and `prototype/cmd/synapse/cpfollow_test.go` (eight lines through the loop, the folder compared before and after undo; the two lines that copy through a made link must ask).
+
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
 **Command shape:** `cp -a ../src/.git .git && git reset --hard`, and the same with `checkout -f`, `restore .`, `switch -f --detach`, `stash`; `git --git-dir=../src/.git --work-tree=. reset --hard` (and `--git-dir ../src/.git` with a space, `-c core.worktree=.`, `GIT_DIR=… GIT_WORK_TREE=… git reset --hard`, `export GIT_DIR=…`, `env GIT_DIR=…`, and a `GIT_DIR` already in the environment).
