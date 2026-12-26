@@ -117,6 +117,9 @@ func (st *state) gitClean(c *call, rest []string) {
 	// rest of the line can change about it, it is trusted only for a line that
 	// can change nothing (#314). The listing still names what would be removed
 	// now, so it is read either way.
+	if st.gitRepoElsewhere(c, "git clean removes") {
+		return
+	}
 	st.requireTrustedLine(c, "git clean removes")
 	root := repoRoot(wd)
 	if root == "" {
