@@ -499,9 +499,18 @@ func ruleRm(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "")
-	rec := o.has("r", "R", "recursive")
+	// GNU rm takes any unique prefix of --recursive.
+	rec := o.has("r", "R", "recursive") || hasLong(c.args, "recursive")
 	for _, op := range o.operands {
 		p := c.abs(op)
+		if rec && strings.HasSuffix(op, "/") && (st.isLink(p) || isDiskLink(p)) {
+			// "rm -r L/" with L a link to a folder removes what the link leads to,
+			// not the link, so what is lost is the target's contents, which are
+			// recorded under the link's name here (#397). This runs before the
+			// existence check, which reports gone a link the line repoints with
+			// "ln -f".
+			st.askLink()
+		}
 		fi, ok := st.lstat(p)
 		if !ok || (fi.IsDir() && !rec) {
 			continue
@@ -512,6 +521,12 @@ func ruleRm(st *state, c *call) {
 		}
 		st.add(c, Effect{Kind: Remove, Path: p})
 	}
+}
+
+// isDiskLink reports whether p, as it stands on disk, is a symbolic link.
+func isDiskLink(p string) bool {
+	fi, err := os.Lstat(p)
+	return err == nil && fi.Mode()&fs.ModeSymlink != 0
 }
 
 // longOptionAbbreviates reports whether the line gives a long option that getopt
@@ -903,8 +918,8 @@ func metaRule(st *state, c *call, owner bool) {
 		case a == "--":
 			rest = append(rest, c.args[i+1:]...)
 			i = len(c.args)
-		case a == "--recursive":
-			rec = true
+		case len(a) > 2 && strings.HasPrefix("--recursive", strings.SplitN(a, "=", 2)[0]):
+			rec = true // any unique prefix of --recursive
 		case strings.HasPrefix(a, "--") && !strings.HasPrefix(a, "--reference"):
 		case chmodFlag.MatchString(a):
 			if strings.ContainsAny(a, "R") {
@@ -934,6 +949,14 @@ func metaRule(st *state, c *call, owner bool) {
 	}
 	for _, op := range rest[1:] { // rest[0] is the mode or owner
 		p := c.abs(op)
+		if rec && (st.isLink(p) || st.throughLink(p) || (follow && st.linkUnder(p)) ||
+			(strings.HasSuffix(op, "/") && isDiskLink(p))) {
+			// The walk below reads the disk, where a link the line made does not exist
+			// yet, so it would see nothing and record nothing. This runs before the
+			// existence check, which reports gone a link the line repoints.
+			st.askLink()
+			continue
+		}
 		if _, ok := st.lstat(p); !ok {
 			continue
 		}
@@ -941,12 +964,6 @@ func metaRule(st *state, c *call, owner bool) {
 			if !unchanged(p) {
 				st.add(c, Effect{Kind: Meta, Path: p})
 			}
-			continue
-		}
-		// The walk below reads the disk, where a link the line made does not exist
-		// yet, so it would see nothing and record nothing.
-		if st.isLink(p) || st.throughLink(p) || (follow && st.linkUnder(p)) {
-			st.askLink()
 			continue
 		}
 		count := 0
