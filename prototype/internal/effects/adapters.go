@@ -1200,15 +1200,18 @@ func ruleGit(st *state, c *call) {
 	}
 	switch sub {
 	case "reset":
-		if root == "" && !o.has("hard") {
+		// git takes the last mode named, so the mode is read in order, not by
+		// asking whether a flag is somewhere on the line (#464).
+		mode := resetMode(rest)
+		if root == "" && mode != "hard" {
 			return
 		}
-		if o.has("keep", "merge") {
+		if mode == "keep" || mode == "merge" {
 			st.unrec(c, "git reset --keep and --merge rewrite the working tree and are not modelled")
 			return
 		}
-		if !o.has("hard") {
-			st.gitResetRefs(c, wd, root, rest, o)
+		if mode != "hard" {
+			st.gitResetRefs(c, wd, root, rest, o, mode)
 			return
 		}
 		if st.gitRepoElsewhere(c, "git reset --hard overwrites") {
@@ -1221,24 +1224,30 @@ func ruleGit(st *state, c *call) {
 			return
 		}
 		st.add(c, Effect{Kind: Meta, Path: root, Hint: "git-head"})
+		// A hard reset also drops what is staged, which the working files alone
+		// do not bring back.
+		st.gitIndexWrite(c, wd)
 		sc := c.sc.clone()
 		sc.wd = wd
 		cc := *c
 		cc.sc = sc
-		if out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "HEAD"), false); ok {
+		if out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD"), false); ok {
 			for _, f := range bytes.Split(out, []byte{0}) {
 				if len(f) == 0 {
 					continue
 				}
-				if p := filepath.Join(root, string(f)); st.exists(p) {
-					st.add(c, Effect{Kind: Write, Path: p})
-				}
+				st.gitWriteOver(c, root, filepath.Join(root, string(f)), true)
 			}
 		}
+		st.gitBranchState(c, wd)
 	case "clean":
 		st.gitClean(c, rest)
 	case "checkout", "restore", "switch":
-		if o.has("staged") && !o.has("worktree", "W") {
+		staged, worktree := o.has("staged"), o.has("worktree", "W")
+		if sub == "restore" {
+			staged = o.has("staged", "S")
+		}
+		if staged && !worktree {
 			// Only the index changes, and it is put back from a copy.
 			st.requireTrustedLine(c, "git restore --staged changes the index")
 			if root != "" {
@@ -1284,6 +1293,9 @@ func ruleGit(st *state, c *call) {
 			return
 		}
 		st.gitDirtyWrites(c, wd, paths)
+		if staged && worktree {
+			st.gitIndexWrite(c, wd) // restore -S -W puts the index back as well
+		}
 	case "stash":
 		switch f := firstOperand(rest); {
 		case f == "list" || f == "show":
@@ -1387,74 +1399,175 @@ func (st *state) gitRevWrites(c *call, wd, rev string, paths []string, fromRev b
 	if root == "" {
 		return
 	}
-	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", rev, "--")
+	// --no-renames: with rename detection a file moved away from a path is listed
+	// under its new name only, and what was put back at the old path is not kept.
+	out, ok := git(paths, "diff", "--name-only", "-z", "--no-renames", "--no-relative", "--no-ext-diff", "--no-textconv", rev, "--")
 	if !ok {
 		return
 	}
 	for _, f := range bytes.Split(out, []byte{0}) {
 		if len(f) > 0 {
-			if p := filepath.Join(root, string(f)); st.exists(p) {
-				st.add(c, Effect{Kind: Write, Path: p})
-			} else if fromRev {
-				st.add(c, Effect{Kind: Create, Path: p})
-			}
+			st.gitWriteOver(c, root, filepath.Join(root, string(f)), fromRev)
 		}
 	}
 }
 
-// gitIndexWrite records that a command rewrites the index, which undo restores
-// from a copy of the file.
-func (st *state) gitIndexWrite(c *call, wd string) {
+// gitWriteOver records what git writing the tracked file p replaces. A file there
+// is overwritten, and a copy is kept. A folder there is replaced by the file, and the
+// folder, untracked contents and all, is kept. A file standing where a parent folder
+// of p must be is replaced by that folder, and is kept. With create, a path the tree
+// lacks is made, which undo removes again.
+func (st *state) gitWriteOver(c *call, root, p string, create bool) {
+	for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root+string(filepath.Separator)); d = filepath.Dir(d) {
+		if fi, ok := st.lstat(d); ok && !fi.IsDir() {
+			st.add(c, Effect{Kind: Remove, Path: d})
+		}
+	}
+	switch fi, ok := st.lstat(p); {
+	case ok && fi.IsDir():
+		st.add(c, Effect{Kind: Remove, Path: p})
+	case ok:
+		st.add(c, Effect{Kind: Write, Path: p})
+	case create:
+		st.add(c, Effect{Kind: Create, Path: p})
+	}
+}
+
+// gitDir is the absolute git directory of the repository wd is in, "" when it cannot be read.
+func (st *state) gitDir(c *call, wd string) string {
 	sc := c.sc.clone()
 	sc.wd = wd
 	cc := *c
 	cc.sc = sc
 	out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--absolute-git-dir"), false)
 	if !ok {
+		return ""
+	}
+	return strings.TrimSuffix(string(out), "\n")
+}
+
+// gitIndexWrite records that a command rewrites the index, which undo restores
+// from a copy of the file.
+func (st *state) gitIndexWrite(c *call, wd string) {
+	if d := st.gitDir(c, wd); d != "" {
+		if p := filepath.Join(d, "index"); st.exists(p) {
+			st.add(c, Effect{Kind: Write, Path: p})
+		}
+	}
+}
+
+// gitBranchStateFiles are the files git keeps while a merge, a squash, a cherry-pick
+// or a revert is half done. A reset with no paths removes them.
+var gitBranchStateFiles = []string{"MERGE_HEAD", "MERGE_MSG", "MERGE_MODE", "MERGE_RR", "AUTO_MERGE", "SQUASH_MSG", "CHERRY_PICK_HEAD", "REVERT_HEAD"}
+
+// gitBranchState records that a reset with no paths removes the state of an unfinished
+// merge (git's remove_branch_state), and keeps a copy of each file for undo (#464). A
+// cherry-pick or revert of several commits keeps its place in a folder, and a reset may
+// end it: that is not kept, so the line asks.
+func (st *state) gitBranchState(c *call, wd string) {
+	d := st.gitDir(c, wd)
+	if d == "" {
 		return
 	}
-	if p := filepath.Join(strings.TrimSuffix(string(out), "\n"), "index"); st.exists(p) {
-		st.add(c, Effect{Kind: Write, Path: p})
+	for _, f := range gitBranchStateFiles {
+		if p := filepath.Join(d, f); st.exists(p) {
+			st.add(c, Effect{Kind: Write, Path: p})
+		}
 	}
+	if st.exists(filepath.Join(d, "sequencer")) {
+		st.unrec(c, "git reset may end a cherry-pick or revert that is in progress, and its place is not kept")
+	}
+}
+
+// resetMode is the mode git reset runs in: the last of --soft, --mixed, --hard, --merge
+// and --keep on the line (git takes the last one), "mixed" when none is named. An
+// abbreviation counts when it names only one of them.
+func resetMode(args []string) string {
+	mode := "mixed"
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		name, ok := strings.CutPrefix(a, "--")
+		if !ok || name == "" {
+			continue
+		}
+		var hit []string
+		for _, m := range []string{"soft", "mixed", "hard", "merge", "keep"} {
+			if strings.HasPrefix(m, name) {
+				hit = append(hit, m)
+			}
+		}
+		if len(hit) == 1 {
+			mode = hit[0]
+		}
+	}
+	return mode
 }
 
 // gitRevOK reports whether git resolves name to an object of the given type
 // (commit or tree). A name that does not resolve is a path, or a command that fails.
 func (st *state) gitRevOK(c *call, wd, name, typ string) (ok, answered bool) {
+	sha, answered := st.gitResolve(c, wd, name, typ)
+	return sha != "", answered
+}
+
+// gitResolve names the object name stands for as a full hash, "" when it is not one of
+// the given type. The name is resolved first and the type read from the object: a name
+// such as :/message or HEAD~1:folder is a search or a path inside a revision, and
+// appending ^{type} to it changes what it asks for. A lone - is the branch before this one.
+func (st *state) gitResolve(c *call, wd, name, typ string) (sha string, answered bool) {
+	if name == "-" {
+		name = "@{-1}"
+	}
 	if name == "" || strings.HasPrefix(name, "-") {
-		return false, true
+		return "", true
 	}
 	sc := c.sc.clone()
 	sc.wd = wd
 	cc := *c
 	cc.sc = sc
-	out, got := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", name+"^{"+typ+"}"), false, "1")
-	return got && strings.TrimSpace(string(out)) != "", got
+	rp := func(arg string) (string, bool) {
+		out, got := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", arg), false, "1")
+		return strings.TrimSpace(string(out)), got
+	}
+	obj, got := rp(name)
+	if !got || obj == "" {
+		return "", got
+	}
+	peeled, got := rp(obj + "^{" + typ + "}")
+	return peeled, got
 }
 
 // gitResetRefs handles git reset without --hard. It moves the branch when it names
 // one commit and no paths, and a mixed or path reset rewrites the index. The branch
 // is put back by a soft reset to the commit it was on, the index from a copy.
-func (st *state) gitResetRefs(c *call, wd, root string, rest []string, o optSet) {
+func (st *state) gitResetRefs(c *call, wd, root string, rest []string, o optSet, mode string) {
 	st.requireTrustedLine(c, "git reset changes the index")
 	before, after := rest, []string(nil)
 	if i := slices.Index(rest, "--"); i >= 0 {
 		before, after = rest[:i], rest[i+1:]
 	}
 	ops := parseOpts(before, "").operands
-	moves := false
+	target, noPaths := "", len(after) == 0 && !o.has("patch", "p", "pathspec-from-file")
 	switch {
-	case len(after) > 0 || o.has("patch", "p", "pathspec-from-file"):
+	case !noPaths:
 	case len(ops) == 1:
 		var answered bool
-		if moves, answered = st.gitRevOK(c, wd, ops[0], "commit"); !answered {
+		if target, answered = st.gitResolve(c, wd, ops[0], "commit"); !answered {
 			return
 		}
+		noPaths = target != "" // otherwise the operand is a path
+	case len(ops) > 1:
+		noPaths = false
 	}
-	if !o.has("soft") {
+	if mode != "soft" {
 		st.gitIndexWrite(c, wd)
 	}
-	if !moves {
+	if noPaths {
+		st.gitBranchState(c, wd)
+	}
+	if target == "" {
 		return
 	}
 	sc := c.sc.clone()
@@ -1467,7 +1580,7 @@ func (st *state) gitResetRefs(c *call, wd, root string, rest []string, o optSet)
 	}
 	sha := strings.TrimSpace(string(head))
 	// A reset to the commit already checked out moves nothing, so there is nothing to put back.
-	if tgt, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", ops[0]+"^{commit}"), false); ok && strings.TrimSpace(string(tgt)) == sha {
+	if target == sha {
 		return
 	}
 	st.an.States = append(st.an.States, StateChange{Subject: "git:head", Change: "git reset moves the current branch",
@@ -1513,11 +1626,12 @@ func (st *state) gitSourceWrites(c *call, wd, sub string, rest []string) bool {
 	if len(paths) == 0 {
 		return false
 	}
-	if ok, answered := st.gitRevOK(c, wd, rev, "tree"); !answered || !ok {
+	tree, answered := st.gitResolve(c, wd, rev, "tree")
+	if !answered || tree == "" {
 		return !answered
 	}
 	st.requireTrustedLine(c, "git puts back")
-	st.gitRevWrites(c, wd, rev, paths, true)
+	st.gitRevWrites(c, wd, tree, paths, true)
 	st.gitIndexWrite(c, wd)
 	return true
 }
