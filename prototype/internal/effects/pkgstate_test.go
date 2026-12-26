@@ -13,8 +13,14 @@ import (
 // by the joined argv, so the tests do not depend on what the host has installed.
 func fakeSys(answers map[string]string) Runner {
 	return func(_ context.Context, _ string, argv []string) ([]byte, error) {
+		// A listing run through dryChecked arrives inside the status wrapper; the fake
+		// answers for the command inside and reports that it succeeded.
+		status := ""
+		if inner, ok := unwrapDry(argv); ok {
+			argv, status = inner, dryStatus+"0\n"
+		}
 		if out, ok := answers[strings.Join(argv, " ")]; ok {
-			return []byte(out), nil
+			return []byte(out + status), nil
 		}
 		return nil, exec.ErrNotFound
 	}
@@ -295,4 +301,14 @@ func TestSystemctlStateEdges(t *testing.T) {
 	if v := analyzeWith("systemctl enable cron", unitAnswers("cron", "inactive", "masked")).Verdict(); v.Class != Unrecoverable {
 		t.Errorf("enable from masked: %v", v.Class)
 	}
+}
+
+// unwrapDry returns the command inside the shell wrapper that dryChecked and the
+// rsync adapter put around a listing to read its exit status.
+func unwrapDry(argv []string) ([]string, bool) {
+	if len(argv) >= 5 && argv[0] == "bash" && argv[1] == "-c" && argv[3] == "_" &&
+		(argv[2] == `"$@"; echo "`+dryStatus+`$?"` || argv[2] == `"$@" 2>&1; echo "`+dryStatus+`$?"`) {
+		return argv[4:], true
+	}
+	return argv, false
 }

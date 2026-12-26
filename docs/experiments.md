@@ -55,6 +55,7 @@ These never call a model. They run on the verification box in one pass of `tools
 | doover baseline | doover v0.2.3's undo, executed and compared, on the same 777: silent loss 34/325 (10.5%) with its default `snapshot-cwd` policy, 209/325 (64.3%) with `passthrough`, no asks (`pilot/results_round7_doover_files.txt`) | run | `go run ./cmd/dooverscore -doover DOOVER_BINARY pilot/corpus7.jsonl`, the full block in `external-baselines.md` | `external-baselines.md` |
 | Snapshot cost benchmark | What snapshotting before every command would cost, against capture | run | `bash pilot/bench_snapshot.sh` | `algorithms.md` |
 | Mutation testing | Whether the tests catch injected faults | run once | no script in the repo; how it was run is not recorded | `recoverability-analysis.md` §9 |
+| PLAN against exhaustive enumeration | On 240 generated small instances, whether PLAN's plan restores and costs what the cheapest restoring set costs (#380): 189 of 236 checked match | run | `go run ./cmd/planopt -shard I/3 -out OUT_I.jsonl` for I in 0 1 2, then `go run ./cmd/planopt -summarize OUT_*.jsonl` | `algorithms.md`, "PLAN's minimality"; below |
 
 ### Experiments that call a language model
 
@@ -83,6 +84,28 @@ The Layer tests are behind the `live` build tag: `go test -tags live ./cmd/synap
 | Intent-parsing accuracy with a two-rater rubric | promised | Human raters | `scope.md`, Chapter 3 §2.3 |
 | OSWorld shell subset | promised | Not built | `scope.md` |
 | LoRA fine-tuning of the 3B model | promised as possible ("may be") | Not built; training would need a GPU, unlike everything else here | `scope.md` |
+
+### PLAN against exhaustive enumeration (#380, run 2026-12-25)
+
+Designed in `algorithms.md` before the run; this section records what it found. Seed 20261227, 40 instances in each of six families, 240 in all, run in about a minute on three workers by `cmd/planopt` (checker and generator in `internal/planopt`). For each instance the checker rebuilds the fixture, runs the command in the sandbox, undoes it from a candidate set of captures, and compares the tree; it takes the cheapest restoring set and compares PLAN's.
+
+| Family | match | cost gap | PLAN does not restore | no set restores | asked |
+|---|---|---|---|---|---|
+| created on the line | 40 | 0 | 0 | 0 | 0 |
+| directory removal | 40 | 0 | 0 | 0 | 0 |
+| mode change | 40 | 0 | 0 | 0 | 0 |
+| overwrite and remove | 36 | 4 | 0 | 0 | 0 |
+| move | 27 | 5 | 8 | 0 | 0 |
+| git reset and checkout | 6 | 16 | 0 | 14 | 4 |
+| all | 189 | 25 | 8 | 14 | 4 |
+
+The 236 checked are the 240 less the 4 the analysis asks about. The causes:
+
+- **25 cost gaps, in two kinds.** In 19 PLAN copies the content where a hardlink restores at no bytes: `sed -i`, a move onto an existing file, `git reset --hard`, `git checkout .` and `git restore` replace the file's inode instead of writing into it, and PLAN cannot tell a replace from a write in place, so it takes the copy. This is the conservative choice Chapter 3 already notes for a move. In 13 PLAN records a `GitHead` commit id although `HEAD` does not move (`git reset --hard` or `git reset --hard HEAD`); 7 gaps are both. So the claim is cost-efficient, not minimum.
+- **8 recovery failures (#403).** All are `mv SRC DST && echo x > DST`: SRC is trashed by hardlink and the write through DST truncates the inode that hardlink shares, so SRC comes back empty. A silent loss that no cost model excuses.
+- **14 with no restoring set (#404).** `git reset --soft HEAD~1` (6), `git reset HEAD~1` (3) and `git checkout HEAD~1 -- FILE` (5) get an empty plan although the branch ref, the index or a file moves, and the mechanisms PLAN chooses among (`GitHead` is only emitted for `git reset --hard`) cannot restore them. These are outside the minimality question: nothing in `M` restores them.
+
+On the 213 instances small enough to enumerate (at most 10 pairs in `M`), the full `2^|M|` enumeration and the pruned search found the same optimum every time; the other 23 relied on the pruned search's monotonicity assumption. Limits: generated instances only, the 40 per family drawn once, and the instances were also run during development of the checker, so they are not held out from it (PLAN was not changed in between).
 
 ## The model-size comparison
 
