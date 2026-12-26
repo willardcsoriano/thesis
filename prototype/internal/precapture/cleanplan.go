@@ -23,7 +23,6 @@ import (
 type preview struct{ dir, line string }
 
 type cleanPlan struct {
-	src      string
 	found    bool // the line holds a git clean call
 	complete bool // everything the line removes is in removes or a preview
 	linked   bool // the starting folder is named through a symlink
@@ -38,7 +37,7 @@ type cleanPlan struct {
 }
 
 func planClean(cmd, wd string) cleanPlan {
-	p := &cleanPlan{src: cmd, complete: true}
+	p := &cleanPlan{complete: true}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
 		p.complete, p.other = false, true
@@ -318,7 +317,7 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 		if glob && (len(p.removes) > 0 || !operandsOnly && strings.ContainsAny(v[:1], "*?[")) {
 			p.complete = false
 		}
-		src := p.src[w.Pos().Offset():w.End().Offset()]
+		src := wordText(w)
 		switch {
 		case pattern:
 			flags, pattern = append(flags, src), false
@@ -403,6 +402,43 @@ func plainWord(w *syntax.Word) (value string, glob, ok bool) {
 		return "", false, false
 	}
 	return b.String(), glob, true
+}
+
+// wordText writes a word plainWord accepted so a shell reads it as the same
+// value, built from the parsed parts and never from the line's source text. A
+// slice of the source is not what the shell reads when the word sits in a
+// backquoted substitution inside double quotes: the shell strips the \" escapes
+// first, the slice keeps them, and the quoting turns inside out, so a quoted
+// pathspec runs as a command when the dry run does (#460). Unquoted parts go as
+// they are, so a pattern still expands in the dry run as it will in the line;
+// quoted parts go in single quotes.
+func wordText(w *syntax.Word) string {
+	var b strings.Builder
+	for _, part := range w.Parts {
+		switch x := part.(type) {
+		case *syntax.Lit:
+			b.WriteString(x.Value)
+		case *syntax.SglQuoted:
+			b.WriteString(shellQuote(x.Value))
+		case *syntax.DblQuoted:
+			var in strings.Builder
+			for _, q := range x.Parts {
+				if l, ok := q.(*syntax.Lit); ok {
+					in.WriteString(l.Value)
+				}
+			}
+			b.WriteString(shellQuote(in.String()))
+		}
+	}
+	if b.Len() == 0 {
+		return "''"
+	}
+	return b.String()
+}
+
+// shellQuote quotes s as one word that stays literal in any shell.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // unquotePath undoes git's quoting of an unusual file name.
