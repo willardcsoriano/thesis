@@ -50,6 +50,15 @@ var untrackedLines = []string{
 	"git checkout -q -f other~0",
 	"git reset -q --hard refs/heads/other",
 	"git checkout -q -f $(git rev-parse other)",
+	// A forced branch creation writes the start point's files like a forced switch.
+	"git checkout -q -f -b nb other",
+	"git switch -q -f -c nb other",
+	"git checkout -q -fb nb other",
+	"git checkout -q -f -B nb other",
+	"git switch -q -f -C nb other",
+	"git switch -q --force --create nb other",
+	"git switch -q -f --create=nb other",
+	"git checkout -q -f -bnb other",
 }
 
 func TestUntrackedFileInTheWayIsSavedOrAskedAbout(t *testing.T) {

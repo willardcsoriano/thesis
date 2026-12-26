@@ -1207,7 +1207,19 @@ func ruleGit(st *state, c *call) {
 			return
 		}
 		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && o.has("c", "C", "create", "force-create")) {
-			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
+			name, start, ok := gitNewBranchOperands(rest)
+			if !ok {
+				st.unresolved(c, "the branch name or its starting point could not be determined")
+				return
+			}
+			// A forced creation writes the starting point over the working tree
+			// exactly as a forced switch to it does, over files git does not track
+			// and over changes it does.
+			if o.has("f", "force", "discard-changes") {
+				st.gitTargetWrites(c, wd, root, start, nil)
+				st.gitDirtyWrites(c, wd, nil)
+			}
+			st.gitNewBranch(c, root, name, o.has("B", "C", "force-create"))
 			return
 		}
 		// What the target commit writes over a file git does not track is not in
@@ -1475,6 +1487,41 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 			}
 		}
 	}
+}
+
+// gitNewBranchOperands reads the new branch's name and its starting point from the
+// arguments of a checkout -b or switch -c line. The starting point is the operand
+// after the name, or HEAD. ok is false when the name is not a separate operand:
+// git reads "-bnb" and "--create=nb" as a name given in the option itself, which
+// leaves the operands shifted by one, so the line is not resolved.
+func gitNewBranchOperands(rest []string) (name, start string, ok bool) {
+	var ops []string
+	for _, a := range rest {
+		switch {
+		case a == "--":
+			return "", "", false // paths after a creation: not a form this reads
+		case strings.HasPrefix(a, "--"):
+			if n, _, has := strings.Cut(a[2:], "="); has && (n == "create" || n == "force-create") {
+				return "", "", false
+			}
+		case strings.HasPrefix(a, "-") && len(a) > 1:
+			// Short options. b, B, c and C take the name: it follows as an operand
+			// only when the first such letter ends the cluster; otherwise the rest of
+			// the cluster is the name (-bnb names the branch "nb").
+			if i := strings.IndexAny(a, "bBcC"); i >= 0 && i != len(a)-1 {
+				return "", "", false
+			}
+		default:
+			ops = append(ops, a)
+		}
+	}
+	switch len(ops) {
+	case 1:
+		return ops[0], "HEAD", true
+	case 2:
+		return ops[0], ops[1], true
+	}
+	return "", "", false
 }
 
 // gitNewBranch records that a command creates a branch and switches to it. The undo
