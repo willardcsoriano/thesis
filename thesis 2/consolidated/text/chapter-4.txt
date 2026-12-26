@@ -29,7 +29,7 @@ claim is. Established by the principal evaluation are the results on the round 7
 (777 commands), run once on the analyzer and undo as frozen before it: the figures of
 Sections 4.1 and 4.2. Found by later development testing are the defects discovered after
 that run, twenty-five of them since fixed and others still open, among them eleven in
-which a file can be lost with no question asked; these are not measurements on a corpus,
+which a file can be lost with no question asked, six of which have since been fixed; these
 
 
 
@@ -40,14 +40,15 @@ which a file can be lost with no question asked; these are not measurements on a
                                                                                            78
 
 
-and they limit what the first kind may be taken to show.            Still unverified are the
-minimality of the recovery plan beyond its argument by construction, the behavior of the
-analysis and undo on commands that fail part-way, time out or are interrupted, and the
-independence of the held-out set from development. The zero silent loss reported below
-is therefore a result on the frozen analyzer and on this corpus, not a guarantee that no
-input exists on which a file is lost without a question. Section 4.4 sets the three kinds out
+are not measurements on a corpus, and they limit what the first kind may be taken to
+show. Still unverified are the minimality of the recovery plan beyond its argument by
+construction, the behavior of the analysis and undo on commands that fail part-way, time
+out or are interrupted, and the independence of the held-out set from development. The
+zero silent loss reported below is therefore a result on the frozen analyzer and on this
+corpus, not a guarantee that no input exists on which a file is lost without a question.
 
-together, with the work in progress and planned for each.
+Section 4.4 sets the three kinds out together, with the work in progress and planned for
+each.
 
 
 
@@ -63,20 +64,20 @@ evaluation rounds, and each was drawn after fixing what the one before it expose
 Round 4 (778 commands, seed 20260922) came first. Round 5 (772 commands, seed
 20260923) drove the recovery check, which found two undo defects and nine further
 failures in the analysis, all fixed before round 6. The results files of rounds 4 to 6 record
-silent loss of 2 of 411, 1 of 396, and 1 of 409 losing commands. The recovery check on
 
+silent loss of 2 of 411, 1 of 396, and 1 of 409 losing commands. The recovery check on
 round 6 (776 commands, seed 20260924) found five commands that undo did not
 restore, fixed in the analysis’s capture plan: a hard link left in place after it should have
 been removed, the backup files sed and mv make with a suffix option, cp --parents, and a
 resolver for Perl’s rename that this was the first corpus to exercise. These three are
 development corpora.      The figures below are from round 7 (777 commands, seed
 20260925: 450 from NL2Bash, 247 from templates, 80 external; 325 executable losses),
-drawn after the analysis and the undo were both frozen, with the analyzer’s hash and the
 
 ──────── p. 79 ────────
                                                                                             79
 
 
+drawn after the analysis and the undo were both frozen, with the analyzer’s hash and the
 corpus’s hash recorded, and run once. Being drawn from the same pools, it is not
 disjoint from the development rounds: 416 of its 777 commands have the same text as a
 command in rounds 4 to 6 (158 of the 450 NL2Bash commands, 216 of the 247
@@ -93,8 +94,8 @@ the tree exactly, checked by executing the command in the sandbox, applying the 
 the runtime would apply, and comparing the tree. By that measure the analysis covered
 291 of the 325 executable losses (89.5%, interval 85.7–92.4%), the pattern list 135
 (41.5%, 36.3–47.0%), and the fail-closed list none. The pattern list’s captures were not
-executed, so its 135 counts every loss it planned a capture for as restored; this is an upper
 
+executed, so its 135 counts every loss it planned a capture for as restored; this is an upper
 bound, which makes the comparison in Table 4.1 conservative toward the list. The
 analysis asked about all 34 losses it did not cover: 9 run code in an interpreter or through
 awk’s system(), 8 run a program it does not model, 5 depend on a variable with no value,
@@ -106,20 +107,20 @@ in its second call a directory that the first call’s own output had just neste
 level deeper than the analysis re-resolves. The figures above are the frozen analyzer’s,
 and the failure is not removed from them. After the evaluation the analysis was changed
 so that it asks, and does not let run, a line whose copy reads a tree the same line changed:
-on round 7 only this command’s decision changes, to a question, and the sandboxed
 
 ──────── p. 80 ────────
                                                                                             80
 
 
+on round 7 only this command’s decision changes, to a question, and the sandboxed
 recovery check then restores every command it executes, N024 no longer being one of
 them. That is a safeguard, not a restoration: such lines are still not made recoverable,
 which is the work of the real fix, which re-resolves what the line added before the copy
 reads it, and is still open.
           The systems also differ in how often they ask. The fail-closed list asked on
 every one of the 325 executable losses, capturing nothing for any of them, and on 101 of
-the 372 commands that lose nothing (27%). The analysis asked on 32 of those 372
 
+the 372 commands that lose nothing (27%). The analysis asked on 32 of those 372
 under the capture policy (9%) and 45 under the strict policy (12%), and the pattern list on
 30 (8%). By McNemar’s exact test, the analysis asks far less than the fail-closed list
 
@@ -140,17 +141,16 @@ fail-closed list’s 101, and it still lets no destructive command run silently.
           The result also holds on the commands whose text the analysis was not
 developed against. On the 361 commands that appear in none of rounds 4 to 6, the
 analysis again let none of the 110 that lose something or act outside the filesystem
-through silently (0.0%, interval 0.0–3.4%), where the pattern list let 58 through (52.7%,
 
+through silently (0.0%, interval 0.0–3.4%), where the pattern list let 58 through (52.7%,
 43.5–61.8%); and it covered 61 of the 72 executable losses (84.7%, 74.7–91.2%),
 against 27 for the pattern list (37.5%) and none for the fail-closed list, both coverage
-
-differences significant after Holm correction (adjusted p = 1.2×10−6 and 3.5×10−18).
 
 ──────── p. 81 ────────
                                                                                              81
 
 
+differences significant after Holm correction (adjusted p = 1.2×10−6 and 3.5×10−18).
 Coverage on these commands is lower than on the commands that also appear in a
 development round (61 of 72, 84.7%, against 230 of 253, 90.9%). Two of the 361
 repeat, by text, commands of the hand-labeled round 3; without them coverage is 60 of
@@ -167,9 +167,9 @@ human-written NL2Bash commands, the analysis let none through silently and cover
 rule table, it let none through and covered 158 (90.3%). Under the capture policy it
 asked needlessly on 8% of the harmless NL2Bash commands and 10% of the harmless
 templates. The pattern list, by contrast, let 40% of the NL2Bash losses, 23% of the
+
 template losses, and 84% of the 80 external commands run silently. The picture is the
 same by command shape. Of the 405 commands that lose something or act outside the
-
 filesystem, the pattern list let through silently 4 of the 34 chained lines, 5 of the 29 hidden
 effects, 53 of the 164 commands with run-time targets, 37 of the 85 single commands, 1
 of the 13 redirections, and 67 of the 80 external commands. The analysis let none
@@ -345,7 +345,7 @@ mode differed did not record the mode change, and the directory rsync created wa
 behind. Undo now restores them: 71 of 71 distinct single copies were restored exactly,
 
 ──────── p. 86 ────────
-                                                                                            86
+                                                                                         86
 
 
 against 6 of 71 before, a figure on the generator’s first development seed, where the
@@ -359,43 +359,46 @@ extensions made after the run, and 3 through defect 15’s fix, which makes N024
 under three systems; the reported figures are the frozen analyzer’s.
          Not every defect found since is fixed. The project’s defect log, as of 16
 
-December 2026, holds open defects in which the analysis is confident and wrong, so that
+December 2026, held open defects in which the analysis is confident and wrong, so that
 a file can be lost with no question asked: eleven of them (Issues 314, 318, 330, 316, 293,
 
-257, 258, 267, 335, 346, and 353). They include git clean previewed before the rest of
-its line runs, git reset --hard after git add on the same line, programs treated as read-only
+257, 258, 267, 335, 346, and 353). By 26 December 2026 six of these were fixed, each
+with a regression test (Issues 314, 318, 316, 267, 346 and 353), and five remained open
 
-that can write through an option, copies through a symlink, and a git config write that
-keeps no copy of the old value; one of them (316) was found by reading the code and no
+(Issues 330, 293, 257, 258 and 335). The eleven included git clean previewed before the
+rest of its line runs, git reset --hard after git add on the same line, programs treated as
 
-loss has been shown for it. Round 7’s sandboxed check found no file lost unwarned
-among the commands it executed, so these lie outside what it exercised: the candidate
+read-only that can write through an option, copies through a symlink, and a git config
+write that keeps no copy of the old value; one of them (316) was found by reading the
 
-fixes for Issues 314 and 318 changed none of the 5,439 decisions on round 7. Other
-open defects make undo restore wrongly or leave something behind, or make the analysis
+code and no loss has been shown for it. Round 7’s sandboxed check found no file lost
+unwarned among the commands it executed, so these lie outside what it exercised: the
 
-ask when it need not; Chapter 5, Section 5.4, lists them with their state. Fixes for the
-open defects that can lose a file, and a re-measurement on a fresh corpus disjoint from
+candidate fixes for Issues 314 and 318 changed none of the 5,439 decisions on round 7.
+Other open defects make undo restore wrongly or leave something behind, or make the
 
-development, are in progress (Issues 367 and 376). Until then the zero silent loss above
-is a finding about the corpus and the frozen analyzer, and not a property shown to hold
+analysis ask when it need not; Chapter 5, Section 5.4, lists them with their state. Fixes
+for the open defects that can lose a file, and a re-measurement on a fresh corpus disjoint
 
-for the analysis in general.
+from development, are in progress (Issues 367 and 376). Until then the zero silent loss
+
+above is a finding about the corpus and the frozen analyzer, and not a property shown to
+hold for the analysis in general.
 
          Four limits apply to these results. First, the 34 losses the analysis asked about
 without capturing are mostly ones it cannot see into or will not restore (an interpreter or
 
 an unknown program, a variable with no value in the fixture, input it cannot see, and
-shred), and it asks on these by construction.        Second, a large share of NL2Bash
+shred), and it asks on these by construction.       Second, a large share of NL2Bash
 
 candidates are excluded because they name paths or programs the fixture cannot supply,
-which biases that partition toward commands that run on a small tree. Third, the external
-
-partition is assigned by a table of state-changing tools, not observed, so its labels are only
 
 ──────── p. 87 ────────
-                                                                                          87
+                                                                                            87
 
+
+which biases that partition toward commands that run on a small tree. Third, the external
+partition is assigned by a table of state-changing tools, not observed, so its labels are only
 
 as good as the table, as the model-generated partition’s one error shows. Fourth, the
 model-generated partition was generated in round 6, before the analyzer was frozen; re-
@@ -1005,7 +1008,7 @@ and be stopped by its time limit, so the application is started detached from th
 every open, whether asked for as an open or written as a plain launcher command, first
 
 ──────── p. 100 ────────
-                                                                                          100
+                                                                                         100
 
 
 shows the exact command that will start it and waits for the person’s yes, and with no
@@ -1040,25 +1043,25 @@ and says nothing about commands that are unlike them.
          Found by later development testing. Testing after the run found defects the
 corpus did not exercise. Twenty-five are fixed, and fixing them changed one decision on
 
-round 7, the pair of rsync calls, which now asks. Others are open, and eleven of them
-are inputs on which a file can be lost with no question asked (Issues 314, 318, 330, 316,
+round 7, the pair of rsync calls, which now asks. Others were open, and eleven of them
+were inputs on which a file can be lost with no question asked (Section 4.1); by 26
 
-293, 257, 258, 267, 335, 346, and 353; Section 4.1). This testing was not a corpus
-drawn and frozen, so it yields no rate; what it shows is that the zero silent loss of the
+December 2026 six of these were fixed and five remained open (Issues 330, 293, 257,
+258 and 335). This testing was not a corpus drawn and frozen, so it yields no rate; what
 
-principal evaluation does not extend to the analysis in general, and that the fail-closed
+it shows is that the zero silent loss of the principal evaluation does not extend to the
 
-design principle is enforced by the rule table and the code that applies it, whose defects it
-inherits. The fixes for the open defects, and a re-measurement of the primary results and
+analysis in general, and that the fail-closed design principle is enforced by the rule table
+and the code that applies it, whose defects it inherits. The fixes for the open defects, and
 
 ──────── p. 101 ────────
                                                                                              101
 
 
-the ablations on a fresh corpus disjoint from development, are in progress (Issues 367 and
+a re-measurement of the primary results and the ablations on a fresh corpus disjoint from
 
-376). Until that re-measurement is made, the result should not be read as showing that
-the analysis has achieved its safety property.
+development, are in progress (Issues 367 and 376). Until that re-measurement is made,
+the result should not be read as showing that the analysis has achieved its safety property.
 
          Still unverified. Three properties have no direct evidence. First, minimality.
 Chapter 3, Section 2.1(c) proves that the plan solves its optimization problem exactly, but
