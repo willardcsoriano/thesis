@@ -504,10 +504,19 @@ func ruleRm(st *state, c *call) {
 		p := c.abs(op)
 		fi, ok := st.lstat(p)
 		if ok && fi.IsDir() && !rec && o.has("d", "dir") {
-			// rm -d removes a directory that is empty by the time it runs, which
-			// the disk alone does not show (rm -d d/x && rmdir d), so it is not
-			// guessed at (#416).
-			st.unresolved(c, "removes a directory with -d, whose emptiness depends on what the line has done to it")
+			// rm -d removes a directory only if it is empty by the time it runs, as
+			// rmdir does, and that is judged against what the line has done to it
+			// (rm -d d/x && rm -d d). One that is not empty fails and changes
+			// nothing, but it is a likely mistake, so it asks (#425).
+			empty, sure := st.emptyByNow(p)
+			switch {
+			case !sure:
+				st.unresolved(c, "removes a directory with -d whose contents an earlier part of the line changes or the disk does not show, so whether it is empty is not known beforehand")
+			case !empty:
+				st.unresolved(c, "removes a directory with -d that is not empty, which fails")
+			default:
+				st.add(c, Effect{Kind: Remove, Path: p})
+			}
 			continue
 		}
 		if !ok || (fi.IsDir() && !rec) {
@@ -604,7 +613,17 @@ func ruleMv(st *state, c *call) {
 				st.createOrOverwrite(c, bp)
 			}
 		} else {
+			// A folder that is empty when it moves is empty where it lands, so a
+			// later rmdir or rm -d of it can be judged (#425).
+			movedEmpty := false
+			if sfi.IsDir() {
+				e, sure := st.emptyByNow(sp)
+				movedEmpty = e && sure
+			}
 			st.add(c, Effect{Kind: Create, Path: target, Dir: sfi.IsDir()})
+			if _, made := st.virt.created[target]; made && movedEmpty {
+				st.virt.madeEmpty[target] = true
+			}
 		}
 		st.add(c, Effect{Kind: Remove, Path: sp, MovedTo: target})
 		st.moveLinks(sp, target, sfi.Mode()&fs.ModeSymlink != 0)

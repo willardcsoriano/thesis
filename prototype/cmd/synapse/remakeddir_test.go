@@ -80,7 +80,15 @@ func TestRemadeDirectoryUndoRestoresTheFolder(t *testing.T) {
 		{"a directory moved, a directory made inside", mk([]string{"emptyd"}, nil), "mv emptyd emptyd2 && mkdir emptyd2/x", true},
 		{"a directory moved, a file made inside", mk([]string{"emptyd"}, nil), "mv emptyd emptyd2 && touch emptyd2/x", true},
 		{"a directory moved, a file written inside", mk([]string{"emptyd"}, nil), "mv emptyd emptyd2 && echo hi > emptyd2/x", true},
-		{"an empty directory removed with rm -d, then its parent", mk([]string{"dir_x/sub"}, nil), "rm -d dir_x/sub && rmdir dir_x", false},
+		{"an empty directory removed with rm -d, then its parent", mk([]string{"dir_x/sub"}, nil), "rm -d dir_x/sub && rmdir dir_x", true},
+		{"rm -d on an empty directory", mk([]string{"emptyd"}, nil), "rm -d emptyd", true},
+		{"rm -d on a directory the line emptied", mk([]string{"emptyd"}, map[string]string{"emptyd/x": "keep"}), "rm emptyd/x && rm -d emptyd", true},
+		{"rm -d on a directory the line moved", mk([]string{"emptyd"}, nil), "mv emptyd emptyd2 && rm -d emptyd2", true},
+		{"rmdir on a directory the line moved", mk([]string{"emptyd"}, nil), "mv emptyd emptyd2 && rmdir emptyd2", true},
+		{"rm -d on a full directory the line moved", mk([]string{"emptyd"}, map[string]string{"emptyd/x": "keep"}), "mv emptyd emptyd2 && rm -d emptyd2", false},
+		{"rm -d on a directory that is not empty", mk([]string{"emptyd"}, map[string]string{"emptyd/x": "keep"}), "rm -d emptyd", false},
+		{"rm -d on a directory the line fills first", mk([]string{"emptyd"}, nil), "touch emptyd/x && rm -d emptyd", false},
+		{"rm -d on a directory the line puts a directory in", mk([]string{"emptyd"}, nil), "mkdir emptyd/y && rm -d emptyd", false},
 	}
 	for _, mode := range []string{"strict", "capture"} {
 		for _, tc := range cases {
@@ -96,6 +104,14 @@ func TestRemadeDirectoryUndoRestoresTheFolder(t *testing.T) {
 				var out, errOut bytes.Buffer
 				runLoop(context.Background(), ollama.New(server.URL), "m", "task", func(string) bool { asked++; return true }, &out, &errOut, journal)
 
+				if !tc.restores && asked > 0 {
+					// The line cannot be taken back and it asked, as it must; whether
+					// a journal entry was kept for what did run is not the point.
+					if strings.Contains(errOut.String(), "can put things back") {
+						t.Fatalf("%q was not recorded, but the prompt promised undo:\n%s", tc.line, errOut.String())
+					}
+					return
+				}
 				entry, ok, err := undo.PeekLastJournal(journal)
 				if err != nil {
 					t.Fatal(err)

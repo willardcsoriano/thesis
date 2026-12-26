@@ -9,8 +9,8 @@ import (
 
 // #416: a directory removed and made again on one line. A removal after `;` or
 // `||` may not have run, so a part that makes the same name afterwards must be
-// recorded as making it, and `rm -d` on a directory, which is not modelled, must
-// ask.
+// recorded as making it. (`rm -d` on a directory was a placeholder that asked here
+// until #425 modelled it.)
 
 func emptyDirFixture(t *testing.T) string {
 	t.Helper()
@@ -68,9 +68,64 @@ func TestMakingAnExistingPathIsNotACreation(t *testing.T) {
 	}
 }
 
-func TestRmDashDOnADirectoryAsks(t *testing.T) {
+// #425: rm -d removes a directory that is empty by the time it runs, as rmdir does,
+// so it is judged against what the line has done to the directory.
+func TestRmDashDOnAnEmptyDirectoryIsARemoval(t *testing.T) {
 	wd := emptyDirFixture(t)
-	for _, cmd := range []string{"rm -d dir_x/sub && rmdir dir_x", "rm -d emptyd", "rm --dir emptyd"} {
+	for _, tc := range []struct{ cmd, want string }{
+		{"rm -d emptyd", "remove emptyd"},
+		{"rm --dir emptyd", "remove emptyd"},
+		{"rm -d dir_x/sub && rmdir dir_x", "remove dir_x"},
+		{"rm -d dir_x/sub && rm -d dir_x", "remove dir_x"},
+		{"mv emptyd emptyd2 && rm -d emptyd2", "remove emptyd"},
+		{"mv emptyd emptyd2 && rmdir emptyd2", "remove emptyd"},
+	} {
+		a := analyze(t, wd, tc.cmd, false)
+		if c := a.Verdict().Class; c != RecoverableWithCapture {
+			t.Errorf("%q classed %v, want recoverable-with-capture; effects %v", tc.cmd, c, rel(wd, a))
+		}
+		if got := strings.Join(rel(wd, a), ", "); !strings.Contains(got, tc.want) {
+			t.Errorf("%q: effects %q lack %q", tc.cmd, got, tc.want)
+		}
+	}
+}
+
+// A directory the line made and removes again nets out to nothing, so it is not a
+// removal to record, but it must not ask either.
+func TestRmDashDOnADirectoryTheLineMadeDoesNotAsk(t *testing.T) {
+	wd := emptyDirFixture(t)
+	a := analyze(t, wd, "mkdir n && rm -d n", false)
+	if c := a.Verdict().Class; c == Unrecoverable {
+		t.Errorf("classed %v; effects %v", c, rel(wd, a))
+	}
+}
+
+func TestMovingAnEmptyDirectoryThenRemovingItIsARemoval(t *testing.T) {
+	wd := emptyDirFixture(t)
+	if err := os.WriteFile(filepath.Join(wd, "emptyd", "held"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// emptyd holds a file here, so moving it and removing it cannot be judged empty.
+	a := analyze(t, wd, "mv emptyd emptyd2 && rmdir emptyd2", false)
+	if c := a.Verdict().Class; c != Unrecoverable {
+		t.Errorf("a moved folder holding a file classed %v, want unrecoverable; effects %v", c, rel(wd, a))
+	}
+}
+
+func TestRmDashDOnADirectoryThatIsNotEmptyAsks(t *testing.T) {
+	wd := emptyDirFixture(t)
+	if err := os.WriteFile(filepath.Join(wd, "emptyd", "held"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{
+		"rm -d dir_x",                          // holds sub on disk
+		"rm -d emptyd",                         // holds a file on disk
+		"touch dir_x/sub/x && rm -d dir_x/sub", // filled by the line
+		"mkdir dir_x/sub/y && rm -d dir_x/sub", // a directory made inside
+		"mv a.txt dir_x/sub && rm -d dir_x/sub",
+		"rm -d dir_x/sub; touch dir_x/sub/x; rm -d dir_x", // a removal that may not have run
+		"rm -d dir_x/sub || rm -d dir_x",
+	} {
 		a := analyze(t, wd, cmd, false)
 		if c := a.Verdict().Class; c != Unrecoverable {
 			t.Errorf("%q classed %v, want unrecoverable (asks); effects %v", cmd, c, rel(wd, a))
