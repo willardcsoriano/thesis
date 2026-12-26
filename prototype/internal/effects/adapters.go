@@ -1238,6 +1238,12 @@ func ruleGit(st *state, c *call) {
 				return
 			}
 			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
+			// A create moves the tree as well when it is forced (the changes are
+			// thrown away), merged, or starts from a commit other than the one
+			// checked out. Preview it as the forced switch it also is.
+			if o.has("f", "force", "discard-changes", "m", "merge") || operandAt(rest, 1) != "" {
+				st.gitDirtyWrites(c, wd, nil)
+			}
 			return
 		}
 		var paths []string
