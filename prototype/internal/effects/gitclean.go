@@ -89,12 +89,8 @@ func cleanDir(c *call, globals []string) (dir, unknown string) {
 		switch a := globals[i]; {
 		case a == "-C" && i+1 < len(globals):
 			i++
-			switch to := globals[i]; {
-			case to == "":
-			case filepath.IsAbs(to) || dir == c.sc.wd:
-				dir = c.abs(to)
-			default:
-				dir = filepath.Join(dir, to)
+			if to := globals[i]; to != "" {
+				dir = gitChdir(c, dir, to)
 			}
 		case a == "--no-pager", a == "-P", a == "-p", a == "--paginate":
 		default:

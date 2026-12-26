@@ -1186,6 +1186,31 @@ func repoRoot(from string) string {
 	}
 }
 
+// gitChdir is the folder git moves to for "-C to" when it starts in dir. The system
+// follows a link before the `..` after it, and Clean does not: `-C L/..` with L a
+// link into a repository names the repository's root (#335). Resolve the path as
+// written; when it does not exist yet, keep the lexical one. ruleGit and cleanDir
+// share it, so no git subcommand reads the folder differently.
+func gitChdir(c *call, dir, to string) string {
+	var lexical string
+	switch {
+	case filepath.IsAbs(to) || dir == c.sc.wd:
+		lexical = c.abs(to)
+	default:
+		lexical = filepath.Join(dir, to)
+	}
+	if c.sc.wd != unknownWD {
+		raw := to
+		if !filepath.IsAbs(raw) {
+			raw = dir + "/" + raw
+		}
+		if real, err := filepath.EvalSymlinks(raw); err == nil {
+			return real
+		}
+	}
+	return lexical
+}
+
 // gitSafe names the -c options that keep a read-only git query from running
 // anything configured in the repository.
 var gitSafe = []string{"git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.external=", "--no-pager"}
@@ -1199,20 +1224,7 @@ func ruleGit(st *state, c *call) {
 	dirOpt, sub, rest := gitSplit(c.args)
 	wd := c.sc.wd
 	if dirOpt != "" {
-		wd = c.abs(dirOpt)
-		// The system follows a link before the `..` after it, and Clean does not:
-		// `-C L/..` with L a link into a repository names the repository's root
-		// (#335). Resolve the path as written; when it does not exist yet, keep
-		// the lexical one.
-		if c.sc.wd != unknownWD {
-			raw := dirOpt
-			if !filepath.IsAbs(raw) {
-				raw = c.sc.wd + "/" + raw
-			}
-			if real, err := filepath.EvalSymlinks(raw); err == nil {
-				wd = real
-			}
-		}
+		wd = gitChdir(c, wd, dirOpt)
 	}
 	root := repoRoot(wd)
 	o := parseOpts(rest, "")

@@ -203,6 +203,8 @@ func TestGitThroughALinkAndAPathspec(t *testing.T) {
 	for _, f := range []string{filepath.Join(wd, "a.txt"), filepath.Join(wd, "src/main.go"), filepath.Join(other, "o.txt")} {
 		put(f, "edited\n")
 	}
+	put(filepath.Join(wd, "untracked.txt"), "u\n")
+	put(filepath.Join(wd, "src/new.txt"), "n\n")
 	// L leads from outside the repository into a folder in it, and repo/o leads
 	// from inside it to the other repository.
 	for link, to := range map[string]string{filepath.Join(base, "L"): filepath.Join(wd, "src"), filepath.Join(wd, "o"): other} {
@@ -223,6 +225,10 @@ func TestGitThroughALinkAndAPathspec(t *testing.T) {
 		{"git -C " + L + "/.. checkout -f", true, RecoverableWithCapture, inRepo, nil},
 		{"git -C " + L + "/.. reset --hard", true, RecoverableWithCapture, inRepo, nil},
 		{"git -C " + L + "/../.. stash", true, Recoverable, nil, nil},
+		// git clean joins -C the same way: through L/.. it is the repository's root.
+		{"git -C " + L + "/.. clean -f", true, RecoverableWithCapture, []string{"remove untracked.txt", "remove src/new.txt"}, nil},
+		{"git -C " + L + "/.. clean -fd", true, RecoverableWithCapture, []string{"remove untracked.txt"}, nil},
+		{"git -C " + L + " clean -f", true, RecoverableWithCapture, []string{"remove src/new.txt"}, nil},
 		{"git -C " + L + "/../src/.. stash", true, RecoverableWithCapture, inRepo, nil},
 		{"git -C " + O + " checkout -f", true, RecoverableWithCapture, nil, nil},
 		{"git -C " + O + " stash", true, RecoverableWithCapture, nil, nil},

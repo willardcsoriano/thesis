@@ -40,6 +40,12 @@ var gitLinkLines = []string{
 	"git -C P/L/.. reset -q --hard",
 	"git -C P/L/.. stash -q",
 	"git -C P/L/../sub checkout -q -f",
+	// git clean reads the same folder, and what it removes is untracked, so only a
+	// capture brings it back (#402's second review).
+	"git -C P/L/.. clean -q -f",
+	"git -C P/L/.. clean -q -fd",
+	"git -C P/L/.. clean -q -ffdx",
+	"git -C P/L clean -q -f",
 	// The pathspec is read from the folder the link leads to, and names the top.
 	"cd P/L && git checkout -q :/",
 	"cd P/L && git checkout -q -- :/",
@@ -68,6 +74,9 @@ func TestGitThroughALinkOrAPathspecIsUndone(t *testing.T) {
 			dir, parent := cleanRepo(t)
 			put(t, filepath.Join(dir, "kept"), "changed kept")
 			put(t, filepath.Join(dir, "sub", "a"), "changed a")
+			// Untracked files, which only git clean touches.
+			put(t, filepath.Join(dir, "u"), "untracked")
+			put(t, filepath.Join(dir, "sub", "b"), "untracked in sub")
 			// The second repository, with a tracked change of its own.
 			other := filepath.Join(parent, "other")
 			put(t, filepath.Join(other, "o1"), "o1")
