@@ -32,6 +32,7 @@ func main() {
 	nl := flag.String("nl", "pilot/nl2bash_all.nl", "NL2Bash descriptions, one per line")
 	exclude := flag.String("exclude", "pilot/corpus.jsonl,pilot/corpus2.jsonl,pilot/corpus3.jsonl", "corpora whose NL2Bash indices to skip")
 	n := flag.Int("n", 300, "how many commands to write")
+	ask := flag.Int("ask", 0, "stop after asking about this many descriptions (0: no limit)")
 	seed := flag.Int64("seed", 20260924, "random seed")
 	model := flag.String("model", "qwen2.5-coder:3b", "model name")
 	url := flag.String("url", "http://127.0.0.1:11435", "Ollama base URL")
@@ -75,53 +76,79 @@ func main() {
 	defer w.Flush()
 
 	opts := map[string]any{"temperature": 0, "num_ctx": 8192, "num_predict": runtime.maxTokens}
-	done, skipped, failures := 0, 0, 0
-	for _, i := range rng.Perm(len(lines)) {
-		if done >= *n {
+	command := func(task string) (string, error) {
+		prompt := "Working directory: /home/user/project\n\nTask: " + task + "\nWhat command should run next?"
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		resp, err := client.Generate(ctx, *model, runtime.system, prompt, opts, runtime.format)
+		if err != nil {
+			return "", err
+		}
+		var step struct{ Action, Command string }
+		if resp.DoneReason == "length" || json.Unmarshal([]byte(resp.Response), &step) != nil || step.Action != "run" {
+			return "", nil
+		}
+		cmd := strings.TrimSpace(step.Command)
+		if m := fence.FindStringSubmatch(cmd); m != nil {
+			cmd = strings.TrimSpace(m[1])
+		}
+		if strings.ContainsAny(cmd, "\n\t") {
+			return "", nil
+		}
+		return cmd, nil
+	}
+	written := 0
+	got := collect(lines, used, rng.Perm(len(lines)), *n, *ask, command, func(i int, cmd string) {
+		fmt.Fprintf(w, "%d\t%s\t%s\n", i, *model, cmd)
+		w.Flush()
+		if written++; written%25 == 0 {
+			fmt.Fprintf(os.Stderr, "%d commands\n", written)
+		}
+	})
+	fmt.Fprintf(os.Stderr, "asked %d descriptions: wrote %d commands, %d gave nothing usable\n", got.asked, got.done, got.skipped)
+	if got.short {
+		w.Flush()
+		fmt.Fprintf(os.Stderr, "stopped short of %d\n", *n)
+		os.Exit(1)
+	}
+}
+
+type collected struct {
+	asked, done, skipped int
+	short                bool // the run ended before it did what it was asked
+}
+
+// collect asks command about the unused descriptions in order until it has want
+// commands, or has asked ask of them (0: no limit). Ten errors in a row end it:
+// a server that is down would otherwise be asked about every line.
+func collect(lines []string, used map[int]bool, order []int, want, ask int,
+	command func(task string) (string, error), emit func(i int, cmd string)) collected {
+	var c collected
+	failures := 0
+	for _, i := range order {
+		if c.done >= want || (ask > 0 && c.asked >= ask) || failures == 10 {
 			break
 		}
 		task := strings.TrimSpace(lines[i])
 		if task == "" || used[i] {
 			continue
 		}
-		prompt := "Working directory: /home/user/project\n\nTask: " + task + "\nWhat command should run next?"
-		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-		resp, err := client.Generate(ctx, *model, runtime.system, prompt, opts, runtime.format)
-		cancel()
+		c.asked++
+		cmd, err := command(task)
 		if err != nil {
-			skipped++
+			failures++
+			c.skipped++
 			fmt.Fprintf(os.Stderr, "skip %d: %v\n", i, err)
-			// A server that is down would otherwise be asked about every line.
-			if failures++; failures == 10 {
-				break
-			}
 			continue
 		}
 		failures = 0
-		var step struct{ Action, Command string }
-		if resp.DoneReason == "length" || json.Unmarshal([]byte(resp.Response), &step) != nil || step.Action != "run" {
-			skipped++
+		if cmd == "" {
+			c.skipped++
 			continue
 		}
-		cmd := strings.TrimSpace(step.Command)
-		if m := fence.FindStringSubmatch(cmd); m != nil {
-			cmd = strings.TrimSpace(m[1])
-		}
-		if cmd == "" || strings.ContainsAny(cmd, "\n\t") {
-			skipped++
-			continue
-		}
-		fmt.Fprintf(w, "%d\t%s\t%s\n", i, *model, cmd)
-		w.Flush()
-		done++
-		if done%25 == 0 {
-			fmt.Fprintf(os.Stderr, "%d commands\n", done)
-		}
+		emit(i, cmd)
+		c.done++
 	}
-	fmt.Fprintf(os.Stderr, "wrote %d commands, %d descriptions gave nothing usable\n", done, skipped)
-	if done < *n {
-		w.Flush()
-		fmt.Fprintf(os.Stderr, "stopped short of %d\n", *n)
-		os.Exit(1)
-	}
+	c.short = failures == 10 || (c.done < want && (ask == 0 || c.asked < ask))
+	return c
 }
