@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -316,7 +317,9 @@ func Label(before, after Snapshot) Verdict {
 			reason = why
 		}
 	}
-	for p, b := range before {
+	// Sorted, so that the reason, the first loss found, is the same on every run.
+	for _, p := range slices.Sorted(maps.Keys(before)) {
+		b := before[p]
 		a, ok := after[p]
 		switch {
 		case !ok:
