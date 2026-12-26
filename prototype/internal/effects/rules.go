@@ -659,6 +659,7 @@ func (st *state) copyReadsChangedTree(c *call, byContent, follows bool, roots ..
 	case byContent && changed:
 		st.unresolved(c, "an earlier part of the line changes the tree it copies, so what it transfers cannot be listed beforehand")
 	default:
+		st.copyReads = append(st.copyReads, copyRead{c: c, roots: roots, byContent: byContent})
 		return false
 	}
 	return true

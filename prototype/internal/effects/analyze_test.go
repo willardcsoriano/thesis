@@ -491,6 +491,66 @@ func TestPipelineStageMayDestroyALaterMove(t *testing.T) {
 	}
 }
 
+// TestCopyRacingAStageOrAJobAsks: a copy in a pipeline stage, or in a job sent to the
+// background, runs at the same time as the other stages and what follows the job, so a
+// path they add under its source may or may not be copied (#253). The analysis reads
+// the parts in text order and cannot list what the copy creates: it asks. A race that
+// adds nothing under the source, or that only writes or removes under a source cp
+// reads, leaves nothing a listing would miss.
+func TestCopyRacingAStageOrAJobAsks(t *testing.T) {
+	wd := fixture(t)
+	for _, d := range []string{"dir_a", "dir_b", "dir_c"} {
+		os.MkdirAll(filepath.Join(wd, d), 0o755)
+		os.WriteFile(filepath.Join(wd, d, "item.txt"), []byte(d+"\n"), 0o644)
+	}
+	race := func(cmd string) bool {
+		a := analyze(t, wd, cmd, true)
+		for _, is := range a.Issues {
+			if strings.Contains(is.Reason, "runs at the same time as") {
+				return a.Verdict().Class == Unrecoverable
+			}
+		}
+		return false
+	}
+	for _, cmd := range []string{
+		"{ sleep 0.3; cp -r dir_a dir_c; } | touch dir_a/new.txt",
+		"cp -r dir_a dir_c | touch dir_a/new.txt",
+		"cp -r dir_a dir_c | cat | mkdir dir_a/sub",
+		"cp -r dir_a dir_c |& touch dir_a/new.txt",
+		"{ cp -r dir_a dir_c; echo x; } | { cat; touch dir_a/new.txt; }", // nested
+		"cp -r dir_a dir_c & touch dir_a/new.txt",
+		"cp -r dir_a dir_c & mkdir dir_a/sub; wait",
+		"{ cp -r dir_a dir_c; } & touch dir_a/new.txt",
+		"( cp -r dir_a dir_c & ) ; touch dir_a/new.txt",
+		"cp -r dir_a dir_c & mv a.txt dir_a/",
+		"cp -r dir_a dir_b dir_c & touch dir_b/new.txt",
+		"rsync -a dir_a/ dir_c/ | echo more >> dir_a/item.txt", // rsync chooses by content
+		"rsync -a dir_a/ dir_c/ & rm dir_a/item.txt",
+	} {
+		if !race(cmd) {
+			t.Errorf("%s: want it to ask because the copy races a change to its source", cmd)
+		}
+	}
+	// The copy in the later stage is the text-order guard's case, and asks already.
+	if v := analyze(t, wd, "touch dir_a/new.txt | cp -r dir_a dir_c", true).Verdict(); v.Class != Unrecoverable {
+		t.Errorf("a copy after the stage that adds to its source: %v", v.Class)
+	}
+	for _, cmd := range []string{
+		"cp -r dir_a dir_c | touch dir_b/new.txt",
+		"cp -r dir_a dir_c & touch dir_b/new.txt",
+		"cp -r dir_a dir_c | echo more >> dir_a/item.txt", // cp lists no path for a write
+		"cp -r dir_a dir_c & rm dir_a/item.txt",
+		"touch dir_a/new.txt & cp -r dir_b dir_c",
+		"cp -r dir_a dir_c; touch dir_a/new.txt", // after the copy, in order
+		"cp -r dir_a dir_c && touch dir_a/new.txt",
+		"cp -r dir_a dir_c & cp -r dir_b dir_c/",
+	} {
+		if race(cmd) {
+			t.Errorf("%s: asks about a race, but nothing races the copy's source", cmd)
+		}
+	}
+}
+
 // Defect 13: a value-taking xargs flag at the end of the line (`xargs -a`)
 // stepped past the end of the arguments and panicked, found by
 // FuzzAnalysisDecision in cmd/synapse. xargs refuses such a line and runs

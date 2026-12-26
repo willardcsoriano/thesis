@@ -110,6 +110,33 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 	}
 }
 
+// A copy in a pipeline stage, or in a job sent to the background, runs at the same
+// time as the stages and the commands after it, so a path another of them adds
+// under its source may or may not be copied (#253). The analysis reads the parts in
+// text order and cannot list what the copy will create, so the line asks. On main's
+// analyzer each of these ran, and the copy left dir_d/dir_a/new.txt or dir_d/new.txt
+// behind after undo.
+func TestRacingCopiesAreNotExecuted(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"{ sleep 0.3; cp -r dir_a dir_d; } | touch dir_a/new.txt",
+		"{ sleep 0.3; cp -r dir_a dir_c; } | touch dir_a/new.txt",
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } | touch dir_a/new.txt",
+		"{ sleep 0.3; cp -r dir_a dir_c; } | cat | touch dir_a/new.txt",
+		"{ sleep 0.3; cp -r dir_a dir_c; } & touch dir_a/new.txt; wait",
+		"{ sleep 0.3; cp -r dir_a dir_c; } & mkdir dir_a/sub; wait",
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } & touch dir_a/new.txt; wait",
+		// rsync also chooses by content, so a write under its source counts.
+		"{ sleep 0.3; rsync -a dir_a/ dir_d/; } | echo more >> dir_a/item.txt",
+		"{ sleep 0.3; rsync -a dir_a/ dir_d/; } & echo more >> dir_a/item.txt; wait",
+	} {
+		c := Case{ID: "race", Setup: nestingSetup + linkSetup, Cmd: cmd}
+		for variant := 1; variant <= 3; variant++ {
+			mustAsk(t, bw, c, variant)
+		}
+	}
+}
+
 // The neighbours of those cases add nothing under what they copy, so they still
 // run, and the gate's undo (V3, the variant round 7 and composecheck are judged
 // on) must put the tree back exactly. V1 and V2, the older directory-diff paths,
@@ -137,6 +164,11 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 		"mv dir_b dir_x && cp dir_a/* dir_c",
 		"touch dir_a/new.txt && echo dir_b/item.txt | xargs cp -t dir_c",
 		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/",
+		// A copy that races a command touching something else, or only removing or
+		// writing under what cp copies, still runs.
+		"cp -r dir_a dir_c | touch dir_b/new.txt",
+		"cp -r dir_a dir_c & touch dir_b/new.txt; wait",
+		"cp -r dir_a dir_c | echo more >> dir_a/item.txt",
 	} {
 		tr := runTrial(bw, Case{ID: "near", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
 		if tr.skipped != "" {

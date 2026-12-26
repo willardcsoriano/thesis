@@ -175,6 +175,7 @@ func (a *Analyzer) analyzeText(ctx context.Context, text string, sc *scope, dept
 	}
 	st := &state{a: a, ctx: ctx, src: text, an: an, depth: depth, substs: map[*syntax.CmdSubst]*Analysis{}, virt: virt}
 	st.stmts(f.Stmts, sc)
+	st.racingJobs()
 	return an
 }
 
@@ -393,6 +394,28 @@ type state struct {
 	virt           *overlay
 	// fed is set while interpreting a command whose standard input the line supplies.
 	fed bool
+	// copyReads records each copy that listed its source from the disk, in the
+	// order the analysis met it, for the checks of parts that run at the same time
+	// (racingCopies).
+	copyReads []copyRead
+	// jobs holds the commands sent to the background (cmd &): each runs while
+	// everything after it in the line does.
+	jobs []bgJob
+}
+
+// copyRead is a copy that listed what it creates from the tree at root as the
+// analysis knew it, and so cannot know what a part running at the same time adds.
+type copyRead struct {
+	c         *call
+	roots     []string
+	byContent bool
+}
+
+// bgJob is a command sent to the background: the copies it made, and the index of
+// the first effect after it, where what runs at the same time as it begins.
+type bgJob struct {
+	reads []copyRead
+	end   int
 }
 
 func (st *state) child(depth int) *state {
@@ -467,6 +490,12 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 	fed := st.fed
 	st.fed = fed || readsStdinElsewhere(s) || pc != nil && pc.idx > 0
 	defer func() { st.fed = fed }()
+	if s.Background {
+		first := len(st.copyReads)
+		defer func() {
+			st.jobs = append(st.jobs, bgJob{reads: st.copyReads[first:len(st.copyReads):len(st.copyReads)], end: len(st.an.Effects)})
+		}()
+	}
 	st.preAssign(s, sc)
 	for _, r := range s.Redirs {
 		st.redirect(r, sc)
@@ -482,15 +511,17 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			// of them may fail.
 			stages := flattenPipe(x)
 			starts := make([]int, len(stages)+1)
+			reads := make([]int, len(stages)+1)
 			for i, stage := range stages {
 				if i > 0 {
 					st.virt.doubt()
 				}
-				starts[i] = len(st.an.Effects)
+				starts[i], reads[i] = len(st.an.Effects), len(st.copyReads)
 				st.stmt(stage, sc.clone(), &pipeCtx{stages: stages, idx: i})
 			}
-			starts[len(stages)] = len(st.an.Effects)
+			starts[len(stages)], reads[len(stages)] = len(st.an.Effects), len(st.copyReads)
 			st.racingMoves(starts)
+			st.racingCopies(starts, reads)
 			st.virt.doubt()
 		case syntax.OrStmt:
 			sc.fresh(func() {
@@ -603,6 +634,58 @@ func (st *state) racingMoves(starts []int) {
 					st.demoteMove(mv.Path, mv.MovedTo)
 					break
 				}
+			}
+		}
+	}
+}
+
+// racingCopies handles the stages of a pipeline running at the same time: a copy in
+// one stage lists what it creates from the disk before the line, so a path another
+// stage adds under its source, which may or may not be copied, is created unlisted
+// and left behind by undo (#253). The walk in text order sees only what an earlier
+// part changed, which copyReadsChangedTree already refuses. starts[i] is the index of
+// stage i's first effect and reads[i] of its first copy, each with the end at the
+// last index.
+func (st *state) racingCopies(starts, reads []int) {
+	for j := 0; j+1 < len(starts); j++ {
+		for _, r := range st.copyReads[reads[j]:reads[j+1]] {
+			for k := 0; k+1 < len(starts); k++ {
+				if k != j && st.racesWith(r, st.an.Effects[starts[k]:starts[k+1]]) {
+					st.unresolved(r.c, "a copy runs at the same time as another stage of the pipeline that changes the tree it copies, so what it copies cannot be listed beforehand")
+					break
+				}
+			}
+		}
+	}
+}
+
+// racesWith reports whether any of effects, which run at the same time as the copy
+// r, adds under the tree r copies, or for a copy that chooses by content (rsync)
+// changes it in any way (see copyReadsChangedTree).
+func (st *state) racesWith(r copyRead, effects []Effect) bool {
+	under := underAny(r.roots)
+	for _, e := range effects {
+		switch e.Kind {
+		case Create:
+			if under(e.Path) {
+				return true
+			}
+		case Write, Remove, Meta:
+			if r.byContent && under(e.Path) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// racingJobs does the same for each command sent to the background (cmd &): it runs
+// while everything after it in the line does, so an effect after it races its copies.
+func (st *state) racingJobs() {
+	for _, j := range st.jobs {
+		for _, r := range j.reads {
+			if st.racesWith(r, st.an.Effects[j.end:]) {
+				st.unresolved(r.c, "a copy in a job sent to the background runs at the same time as what follows, which changes the tree it copies, so what it copies cannot be listed beforehand")
 			}
 		}
 	}
@@ -1237,19 +1320,14 @@ func (st *state) lineChangesUnder(roots []string) bool {
 	return changed
 }
 
-// changesUnder reports what earlier parts of the line did at or under roots. added
-// is a path that may exist by then and not now: a creation, a move in, or a removal
-// that may not have happened (the removal erased the record of what it removed, which
-// may have been a creation). changed is added, or any removal, write or metadata
-// change: what a tool that compares contents or times (rsync) would see differently.
-// Paths are compared with symlinks above them resolved, so a tree reached through a
-// link is the same tree; a root of "/" covers everything.
-func (st *state) changesUnder(roots []string) (added, changed bool) {
+// underAny returns a test for a path at or under one of roots, compared as the disk
+// resolves them (a link to a root counts as the root).
+func underAny(roots []string) func(string) bool {
 	real := make([]string, len(roots))
 	for i, r := range roots {
 		real[i] = resolvedPath(r)
 	}
-	under := func(p string) bool {
+	return func(p string) bool {
 		p = resolvedPath(p)
 		for _, r := range real {
 			if p == r || r == "/" || strings.HasPrefix(p, r+"/") {
@@ -1258,6 +1336,17 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 		}
 		return false
 	}
+}
+
+// changesUnder reports what earlier parts of the line did at or under roots. added
+// is a path that may exist by then and not now: a creation, a move in, or a removal
+// that may not have happened (the removal erased the record of what it removed, which
+// may have been a creation). changed is added, or any removal, write or metadata
+// change: what a tool that compares contents or times (rsync) would see differently.
+// Paths are compared with symlinks above them resolved, so a tree reached through a
+// link is the same tree; a root of "/" covers everything.
+func (st *state) changesUnder(roots []string) (added, changed bool) {
+	under := underAny(roots)
 	// A move that adds a path also records it as created, so created covers moves.
 	for p := range st.virt.created {
 		if under(p) {
