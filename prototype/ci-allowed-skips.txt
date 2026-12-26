@@ -23,3 +23,7 @@ synapseos/internal/probe/geminicli TestRealCLIOAuthWithoutLoginFailsFast needs t
 
 # Runs only as the child process TestAppSurvivesWritingToStderrAfterTheOpeningProcessExited starts; it opens and exits.
 synapseos/internal/launch TestHelperOpenAndExit helper process only; its parent test runs it
+
+# Runs only as the child process TestKilledReadDashSDoesNotLeaveEchoOff starts, with a terminal of its own.
+synapseos/internal/executor TestTerminalChild helper process only; its parent test runs it
+synapseos/internal/executor TestTerminalBackgroundChild helper process only; its parent test runs it

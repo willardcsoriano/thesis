@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -45,5 +46,47 @@ func TestCancelStopsTheWholeProcessTree(t *testing.T) {
 				t.Fatal("a child of the cancelled command went on running")
 			}
 		})
+	}
+}
+
+// A process that cannot be stopped keeps forking while the tree is read, so
+// each read finds a new child. killTree must still return, and kill what it
+// found (#362). Not parallel: it replaces the package's process hooks.
+func TestKillTreeReturnsWhileAChildKeepsForking(t *testing.T) {
+	oldParents, oldSend, oldLimit := procParents, sendSignal, treeScanLimit
+	defer func() { procParents, sendSignal, treeScanLimit = oldParents, oldSend, oldLimit }()
+
+	treeScanLimit = 200 * time.Millisecond
+	next := 1000
+	forked := map[int]int{}
+	procParents = func() map[int]int {
+		next++
+		forked[next] = 999 // a new child of the root on every read
+		m := map[int]int{}
+		for c, p := range forked {
+			m[c] = p
+		}
+		return m
+	}
+	killed := map[int]bool{}
+	sendSignal = func(pid int, sig syscall.Signal) error {
+		if sig == syscall.SIGKILL {
+			killed[pid] = true
+		}
+		return nil
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- killTree(999) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("killTree: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("killTree did not return while a child kept forking")
+	}
+	if !killed[999] || len(killed) < 2 {
+		t.Errorf("killed %v, want the root and the children found before the limit", killed)
 	}
 }

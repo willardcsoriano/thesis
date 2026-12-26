@@ -5,6 +5,20 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
+)
+
+// treeScanLimit bounds how long killTree keeps looking for more of the tree.
+// A process that cannot be stopped (one that runs as root, from sudo) goes on
+// forking while the scan is under way, so an unbounded scan never ends (#362).
+// It is a variable so that a test can shorten it.
+var treeScanLimit = time.Second
+
+// The two things killTree does to the system, replaceable by a test that
+// cannot make a real process that refuses to be stopped.
+var (
+	procParents = parents
+	sendSignal  = syscall.Kill
 )
 
 // killTree kills the process pid and everything descended from it. Killing
@@ -19,24 +33,28 @@ import (
 // A process that has already detached from the tree (a daemon, or a
 // background job whose parent exited) is not found.
 func killTree(pid int) error {
-	err := syscall.Kill(pid, syscall.SIGSTOP)
-	if err != nil {
+	if err := sendSignal(pid, syscall.SIGSTOP); err != nil {
 		return os.ErrProcessDone
 	}
 	tree := []int{pid}
 	seen := map[int]bool{pid: true}
-	for found := true; found; {
+	// Past the limit what has been found is killed anyway. A process that
+	// went on forking until then is not stopped, and what it started since
+	// the last scan is missed; that is a process synapse could not signal in
+	// the first place, so this is the most that can be done for it.
+	end := time.Now().Add(treeScanLimit)
+	for found := true; found && time.Now().Before(end); {
 		found = false
-		for child, parent := range parents() {
+		for child, parent := range procParents() {
 			if seen[parent] && !seen[child] {
-				syscall.Kill(child, syscall.SIGSTOP)
+				sendSignal(child, syscall.SIGSTOP)
 				seen[child], found = true, true
 				tree = append(tree, child)
 			}
 		}
 	}
 	for _, p := range tree {
-		syscall.Kill(p, syscall.SIGKILL)
+		sendSignal(p, syscall.SIGKILL)
 	}
 	return nil
 }
