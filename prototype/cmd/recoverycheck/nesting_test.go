@@ -110,7 +110,7 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 	}
 }
 
-// rsync's backups (-b, --backup-dir, --suffix) and the parents --mkpath makes are
+// rsync's backups (-b, --backup-dir; --suffix only with -b) and the parents --mkpath makes are
 // paths its itemized dry run does not list as creations, so undo left them behind
 // (item.txt~, bk/, new/ and new/deep/; #268). The options ask instead of
 // modelling the names, which depend on --suffix, on where --backup-dir is and on

@@ -143,7 +143,7 @@ func TestRuleTable(t *testing.T) {
 		{"rsync -a -b src/ dest/", true, Unrecoverable, nil, nil},
 		{"rsync -ab src/ dest/", true, Unrecoverable, nil, nil},
 		{"rsync -a --backup-dir=bk src/ dest/", true, Unrecoverable, nil, nil},
-		{"rsync -a --suffix=.old src/ dest/", true, Unrecoverable, nil, nil},
+		{"rsync -a -b --suffix=.old src/ dest/", true, Unrecoverable, nil, nil},
 		{"rsync -a --mkpath src/ new/deep/", true, Unrecoverable, nil, nil},
 		{"rsync -n -b src/ dest/", true, Recoverable, nil, nil},
 		// git: read-only subcommands and local-safe ones pass; history rewrites ask.

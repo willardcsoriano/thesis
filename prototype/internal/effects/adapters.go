@@ -519,8 +519,9 @@ func ruleRsync(st *state, c *call) {
 	// the dry run reports only as a count (rsync 3.5.0), so undo would leave them.
 	// A backup's name depends on --suffix and on where --backup-dir is, --delete
 	// backs up too and an existing backup is overwritten, so they ask instead of
-	// being modelled (#268).
-	if o.has("b", "backup", "backup-dir", "suffix", "mkpath") {
+	// being modelled. --suffix alone makes no backup (rsync 3.5.0), so it is not a
+	// trigger; with -b it asks through -b (#268).
+	if o.has("b", "backup", "backup-dir", "mkpath") {
 		st.unresolved(c, "rsync option that makes backups or parent directories its dry run does not list")
 		return
 	}
