@@ -315,7 +315,6 @@ Found after the twenty-eight above, by reviews of their fixes, by reviewing the 
 
 **The measurement:**
 
-- [#226](https://github.com/willardcsoriano/thesis/issues/226): the sandbox's per-user `TMPDIR` mask lets it see what the host cannot.
 - [#292](https://github.com/willardcsoriano/thesis/issues/292): small test gaps left by the copy-contents fix.
 
 ### Fixed, not yet numbered
@@ -330,3 +329,4 @@ Each landed on 2026-12-16 with a regression test, after review; what each change
 - [#210](https://github.com/willardcsoriano/thesis/issues/210): with the analysis off, a `2>` redirect was read as a truncating write (#339).
 - [#272](https://github.com/willardcsoriano/thesis/issues/272): a FIFO or a huge file at `~/.popt` hung or bloated rsync's analysis (#349).
 - [#334](https://github.com/willardcsoriano/thesis/issues/334): the same for an rsync filter file or an `xargs -a` file (#363).
+- [#226](https://github.com/willardcsoriano/thesis/issues/226): the oracle's per-user `TMPDIR` mask was listable inside the sandbox where the host's `/tmp/user` is not, so a command that walks `/tmp` could get a different label on the dev VM than elsewhere (2026-12-26). `ExecuteIn` now sets the mask to mode 0311 after the binds. `TestWalkingAboveTheRootFindsWhatTheHostFinds` runs real bubblewrap on a listable and an unlistable layout and requires the sandbox to find the marker exactly when the host does; it fails on the unfixed code. Of round 7's commands only the two `find /tmp … | xargs rm` lines (N295, N423) walk `/tmp`; whether a committed label came from a masked run is not measured here, and the committed round-7 results are not regenerated.
