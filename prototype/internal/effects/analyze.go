@@ -1445,11 +1445,43 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	if st.virt.removedUnder(p) {
 		return nil, false
 	}
+	if orig, ok := st.virt.movedOrigin(p); ok {
+		fi, err := os.Lstat(orig)
+		return fi, err == nil
+	}
 	fi, err := os.Lstat(p)
 	return fi, err == nil
 }
 
 func (st *state) exists(p string) bool { _, ok := st.lstat(p); return ok }
+
+// movedOrigin maps a path inside a directory an earlier part of the line moved to
+// where its data is now on disk: the path it had before the move. The disk does not
+// show it until the line runs, so without this a later write or removal of the path
+// reads as a creation of nothing, and what it destroys is never captured (#430).
+// ok is false when p is not inside a moved directory, or its original was removed.
+func (o *overlay) movedOrigin(p string) (string, bool) {
+	for q := filepath.Dir(p); q != "/" && q != "."; q = filepath.Dir(q) {
+		src, moved := o.movedFrom[q]
+		if !moved {
+			continue
+		}
+		rel, err := filepath.Rel(q, p)
+		if err != nil {
+			return "", false
+		}
+		orig := filepath.Join(src, rel)
+		// src itself is removed by the move; anything below it that the line removed
+		// since is gone.
+		for r := orig; r != src; r = filepath.Dir(r) {
+			if o.removed[r] {
+				return "", false
+			}
+		}
+		return orig, true
+	}
+	return "", false
+}
 
 // isDir follows symlinks for real paths and consults the overlay for virtual ones.
 func (st *state) isDir(p string) bool {
@@ -1458,6 +1490,10 @@ func (st *state) isDir(p string) bool {
 	}
 	if st.virt.removedUnder(p) {
 		return false
+	}
+	if orig, ok := st.virt.movedOrigin(p); ok {
+		fi, err := os.Stat(orig)
+		return err == nil && fi.IsDir()
 	}
 	fi, err := os.Stat(p)
 	return err == nil && fi.IsDir()

@@ -797,11 +797,35 @@ func Apply(e Entry) []error {
 		if targets.isOriginal(abs) || targets.contentRestored(abs) {
 			continue // what is there now is the restored original
 		}
-		if err := os.Remove(abs); err != nil && !os.IsNotExist(err) {
+		err := os.Remove(abs)
+		if os.IsNotExist(err) {
+			// Made inside a directory the line then moved: the move went back, so
+			// the path is now under the directory's old name (#430).
+			// Unless what is there is a file the line moved or a capture restored.
+			if old, ok := e.movedBackName(c); ok {
+				oabs := filepath.Join(e.Dir, old)
+				if targets.isOriginal(oabs) || targets.contentRestored(oabs) || movedFile(e, old) {
+					continue
+				}
+				err = os.Remove(oabs)
+			}
+		}
+		if err != nil && !os.IsNotExist(err) {
 			errs = append(errs, fmt.Errorf("removing %s: %w", c, err))
 		}
 	}
 	return errs
+}
+
+// movedBackName maps a path inside a directory the line moved to the path it has
+// once the move is undone, or reports that it is not inside one.
+func (e Entry) movedBackName(c string) (string, bool) {
+	for _, m := range e.Moves {
+		if rel, err := filepath.Rel(m.NewPath, c); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
+			return filepath.Join(m.OldPath, rel), true
+		}
+	}
+	return "", false
 }
 
 // restoreSet is what Apply puts back: the paths captures restore, and the identity of
@@ -1766,4 +1790,15 @@ func readJournal(path string) ([]journalLine, error) {
 			return nil, fmt.Errorf("reading undo journal %s: %w", path, rerr)
 		}
 	}
+}
+
+// movedFile reports whether the line itself moved something from path p: a file
+// the move carried, which undo has just put back, not one the line made.
+func movedFile(e Entry, p string) bool {
+	for _, m := range e.Moves {
+		if m.OldPath == p {
+			return true
+		}
+	}
+	return false
 }

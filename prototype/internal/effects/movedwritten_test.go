@@ -61,3 +61,52 @@ func TestMovedWithoutWriteStaysAMove(t *testing.T) {
 		}
 	}
 }
+
+// #430: a file written inside a directory the line moved. The disk shows nothing at
+// the new name until the line runs, so the write has to be read as one to the file
+// at the directory's old name, whose bytes the capture must then hold.
+func TestWriteInsideAMovedFolderKeepsTheOriginalBytes(t *testing.T) {
+	for _, line := range []string{
+		"mv src moved && echo x > moved/main.go",
+		"mv src moved && echo x >> moved/main.go",
+		"mv src moved && : > moved/main.go",
+		"mv src moved && mv moved/main.go g && echo x > g",
+		"mv src moved && mv moved/main.go moved/h && echo x > moved/h",
+		"mv src moved; echo x > moved/main.go",
+	} {
+		t.Run(line, func(t *testing.T) {
+			wd := fixture(t)
+			a := analyze(t, wd, line, true)
+			orig := filepath.Join(wd, "src", "main.go")
+			content := false
+			for _, c := range a.Plan().Captures {
+				if c.Path == orig && c.Mechanism == Content {
+					content = true
+				}
+			}
+			if !content {
+				t.Errorf("src/main.go is not captured as content: verdict %v, plan %+v", a.Verdict().Class, a.Plan().Captures)
+			}
+		})
+	}
+}
+
+// A file the line makes inside a moved folder is a creation, and what is read from
+// inside it is not a loss.
+func TestNewFileInsideAMovedFolderNeedsNoCapture(t *testing.T) {
+	for _, line := range []string{
+		"mv src moved && echo x > moved/new.go",
+		"mv src moved && cat moved/main.go",
+	} {
+		t.Run(line, func(t *testing.T) {
+			wd := fixture(t)
+			a := analyze(t, wd, line, true)
+			orig := filepath.Join(wd, "src", "main.go")
+			for _, c := range a.Plan().Captures {
+				if c.Path == orig {
+					t.Errorf("src/main.go is captured: %+v", c)
+				}
+			}
+		})
+	}
+}
