@@ -287,6 +287,19 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
 
+## Defect 63: a folder change the pre-run save does not follow loses the file removed after it (2026-12-26, #461)
+
+**Command shape:** with files `a` and `sub/a`, these lines removed `sub/a` and undo could not restore it, with no warning first: `command -p cd sub; rm a`, `command -- cd sub; rm a`, `builtin -- cd sub; rm a`, `eval cd sub; rm a`, `d=cd; $d sub; rm a`, `for i in 1 2; do rm a; cd sub; done`, `case x in x) cd sub;; y) cd ..;; esac; rm a`, `if true; then cd sub; else cd ..; fi; rm a`. `cd -- sub; rm a` and `cd -P sub; rm a` were warned about but not restored.
+
+**Cost:** the plan for the pre-run save followed a `cd` only when the command was a plain `cd` with one plain argument. Any other way of changing folder fell through as "folder unchanged" and never set `unsure`, so `rm a` was recorded in the starting folder and the line was called covered. A `cd` inside an `if`, `for`, `while` or `case` was walked with a copy of the folder, so it never reached what ran after it, or the next turn of the loop.
+
+**Fix:** `planClean` (`cleanplan.go`) now follows what it can prove and gives up the folder, so a later removal is marked astray and the person is told before being asked, for the rest.
+
+- **Followed:** `cd` with `-L`, `-P` or `--`; `command` and `builtin` with `-p` or `--` before a plain word (so `command -p cd sub` and `command rm sub/a`); a `cd` run in the background, in its own shell.
+- **Gives up the folder:** `eval`, `source`, `.`, `pushd`, `popd`, `command -v` and other forms with options, a command name read at run time (`$d sub`), a function defined on the same line, `CDPATH=x cd`, and any statement that may change folder inside an `if`, `for`, `while` or `case`. A `cd` that follows `||`, or `&&` after something that may fail, and a `cd` whose redirect may fail, also give it up, since the shell may not have moved.
+
+**Effect:** more lines ask: any of the above followed by a removal. A compound statement with no folder change in it is unaffected. Tests: `prototype/internal/precapture/followedfolder_test.go` (`TestFolderChangesAreFollowedOrReported`; the followed lines run a real round trip of save, run and undo and must leave nothing unrestored; the others must ask first). 24 subtests fail on the base. The round-7 rerun was skipped: the change is in `precapture`, and the analysis in `effects` is untouched.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
