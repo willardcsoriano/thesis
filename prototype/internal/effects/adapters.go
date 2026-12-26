@@ -289,7 +289,7 @@ func ruleTar(st *state, c *call) {
 		for _, o := range t.operands {
 			members = append(members, o.name)
 		}
-		out, ok := st.dry(c, append([]string{"tar", "-tf", c.abs(t.file)}, members...))
+		out, ok := st.dryChecked(c, append([]string{"tar", "-tf", c.abs(t.file)}, members...), false)
 		if !ok {
 			return
 		}
@@ -407,7 +407,7 @@ func ruleUnzip(st *state, c *call) {
 	if !st.archiveReadable(c, c.abs(o.operands[0])) {
 		return
 	}
-	out, ok := st.dry(c, []string{"unzip", "-Z1", c.abs(o.operands[0])})
+	out, ok := st.dryChecked(c, []string{"unzip", "-Z1", c.abs(o.operands[0])}, false)
 	if !ok {
 		return
 	}
@@ -686,6 +686,30 @@ func splitStatus(raw []byte) ([]byte, string) {
 		return raw, "unknown"
 	}
 	return []byte(s[:i]), strings.TrimSpace(s[i+len(dryStatus):])
+}
+
+// dryChecked runs a read-only listing and counts a failure as unresolved. The
+// resolver reports output, not exit status, so a listing that failed or stopped part
+// way (a truncated archive, a repository git cannot read) would read as the members
+// it got to, or as nothing, and the command would look like it changes less than it
+// does. okStatus lists the statuses that mean the listing is complete besides 0. With
+// stderr set the command's error stream is read with its output.
+func (st *state) dryChecked(c *call, argv []string, stderr bool, okStatus ...string) ([]byte, bool) {
+	script := `"$@"`
+	if stderr {
+		script = `"$@" 2>&1`
+	}
+	wrapped := append([]string{"bash", "-c", script + `; echo "` + dryStatus + `$?"`, "_"}, argv...)
+	raw, ok := st.dry(c, wrapped)
+	if !ok {
+		return nil, false
+	}
+	out, status := splitStatus(raw)
+	if status != "0" && !slices.Contains(okStatus, status) {
+		st.unresolved(c, argv[0]+" failed while listing what the command would touch (exit status "+status+"), so the list may be partial")
+		return nil, false
+	}
+	return out, true
 }
 
 // rsyncInputs is what rsync reads besides its sources: files holds every list or
@@ -989,7 +1013,10 @@ func ruleRename(st *state, c *call) {
 	}
 	// Perl's rename reports what it would do on standard error, so both streams are read.
 	// -n goes first: after the operands, Perl's rename takes it for a file name and does nothing.
-	out, ok := st.dry(c, append([]string{"bash", "-c", `"$@" 2>&1`, "_", c.name, "-n"}, c.args...))
+	// -v goes with it: util-linux's rename -n prints nothing without it, which would read
+	// as "renames nothing". Perl's prints each rename once either way. util-linux exits 4
+	// when nothing matched, which is a complete answer.
+	out, ok := st.dryChecked(c, append([]string{c.name, "-n", "-v"}, c.args...), true, "4")
 	if !ok {
 		return
 	}
@@ -1027,7 +1054,7 @@ func gitSplit(args []string) (dir, sub string, rest []string) {
 		case a == "-C" && i+1 < len(args):
 			i++
 			dir = args[i]
-		case a == "-c" && i+1 < len(args):
+		case (a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace") && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:
@@ -1176,16 +1203,21 @@ func ruleGit(st *state, c *call) {
 		if !o.has("hard") {
 			return
 		}
+		if st.gitRepoElsewhere(c, "git reset --hard overwrites") {
+			return
+		}
+		// With no repository yet the line may still make one, so the line is
+		// checked before this returns (#393).
+		st.requireTrustedLine(c, "git reset --hard overwrites and removes")
 		if root == "" {
 			return
 		}
-		st.requireTrustedLine(c, "git reset --hard overwrites and removes")
 		st.add(c, Effect{Kind: Meta, Path: root, Hint: "git-head"})
 		sc := c.sc.clone()
 		sc.wd = wd
 		cc := *c
 		cc.sc = sc
-		if out, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "HEAD")); ok {
+		if out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "HEAD"), false); ok {
 			for _, f := range bytes.Split(out, []byte{0}) {
 				if len(f) == 0 {
 					continue
@@ -1198,10 +1230,13 @@ func ruleGit(st *state, c *call) {
 	case "clean":
 		st.gitClean(c, rest)
 	case "checkout", "restore", "switch":
-		if root == "" || o.has("staged") && !o.has("worktree", "W") {
+		if o.has("staged") && !o.has("worktree", "W") {
 			return
 		}
 		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && o.has("c", "C", "create", "force-create")) {
+			if root == "" {
+				return
+			}
 			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
 			return
 		}
@@ -1229,6 +1264,9 @@ func ruleGit(st *state, c *call) {
 		}
 		// No paths is a forced switch or checkout: it overwrites the whole tree,
 		// wherever in it the command runs.
+		if st.gitRepoElsewhere(c, "git "+sub+" overwrites") {
+			return
+		}
 		st.gitDirtyWrites(c, wd, paths)
 	case "stash":
 		switch f := firstOperand(rest); {
@@ -1238,11 +1276,13 @@ func ruleGit(st *state, c *call) {
 		case f == "" || f == "push" || f == "save":
 			if o.has("u", "a", "include-untracked", "all") {
 				st.unrec(c, "git stash with untracked files removes files git does not track")
-			} else if root != "" {
+			} else if !st.gitRepoElsewhere(c, "git stash takes") {
 				st.gitDirtyWrites(c, wd, nil) // a stash takes the whole tree
-				// The stash entry is a ref the working-tree capture does not cover.
-				st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
-					Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
+				if root != "" {
+					// The stash entry is a ref the working-tree capture does not cover.
+					st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
+						Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
+				}
 			}
 		default:
 			st.unrec(c, "git stash "+f+" rewrites the working tree from the stash")
@@ -1307,14 +1347,22 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 	cc := *c
 	cc.sc = sc
 	git := func(paths []string, args ...string) ([]byte, bool) {
-		return st.dry(&cc, append(append(append([]string{}, gitSafe...), args...), paths...))
+		return st.dryChecked(&cc, append(append(append([]string{}, gitSafe...), args...), paths...), false)
 	}
 	st.requireTrustedLine(c, "git puts back")
+	if repoRoot(wd) == "" {
+		// No repository yet: there are no tracked files to overwrite. A failing
+		// rev-parse here is the answer, not a listing that stopped part way.
+		return
+	}
 	top, ok := git(nil, "rev-parse", "--show-toplevel")
 	if !ok {
 		return
 	}
 	root := strings.TrimSuffix(string(top), "\n")
+	if root == "" {
+		return
+	}
 	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", "HEAD", "--")
 	if !ok {
 		return
