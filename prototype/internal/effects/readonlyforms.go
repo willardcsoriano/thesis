@@ -222,23 +222,110 @@ func gitBranchConfigures(rest []string) bool {
 	return hasShort(rest, "u") || hasLong(rest, "set-upstream-to", "unset-upstream", "edit-description")
 }
 
-// gitOptions drops the sort key or format of a branch or tag listing, which may
-// begin with a dash and is not a cluster of options.
+// gitOptions drops the value of an option that takes one, which may begin with a
+// dash and is not a cluster of options: the sort key or format of a branch or tag
+// listing, and for a tag also the mode of --cleanup, the message, the file of the
+// message, the key and the object --points-at names (git tag --cleanup --list -d v1
+// deletes v1: --list is the mode).
 func gitOptions(sub string, rest []string) []string {
 	if sub != "branch" && sub != "tag" {
 		return rest
 	}
+	tagValue := []string{"cleanup", "message", "file", "local-user", "points-at", "sort", "format"}
 	var kept []string
 	for i := 0; i < len(rest); i++ {
 		kept = append(kept, rest[i])
-		if rest[i] == "--" {
+		a := rest[i]
+		if a == "--" {
 			return append(kept, rest[i+1:]...)
 		}
-		if rest[i] == "--sort" || rest[i] == "--format" {
+		if a == "--sort" || a == "--format" {
 			i++
+			continue
+		}
+		if sub != "tag" {
+			continue
+		}
+		if long, ok := strings.CutPrefix(a, "--"); ok {
+			if !strings.Contains(long, "=") && long != "" && slices.ContainsFunc(tagValue, func(n string) bool { return strings.HasPrefix(n, long) }) {
+				i++
+			}
+		} else if len(a) > 1 && a[0] == '-' {
+			// The first option letter that takes a value ends the cluster: what
+			// follows it is the value, and with nothing after it the value is the
+			// next word.
+			if j := strings.IndexAny(a[1:], "mFu"); j >= 0 && j == len(a)-2 {
+				i++
+			}
 		}
 	}
 	return kept
+}
+
+// stashArgs is what follows git stash.
+type stashArgs struct {
+	// sub is the subcommand, push when none is given.
+	sub string
+	// untracked is -u or -a, and fromFile is --pathspec-from-file, whose
+	// pathspec is not known before the file is read.
+	untracked, fromFile bool
+	// paths is the pathspec of a push.
+	paths []string
+}
+
+// parseStash reads the arguments of git stash. The message of -m is a value even
+// when it begins with a dash, so git stash -m -- -u saves a stash called "--" and
+// takes -u as an option, and git stash -m list is not git stash list.
+func parseStash(rest []string) stashArgs {
+	var a stashArgs
+	sub := ""
+	for i := 0; i < len(rest); i++ {
+		w := rest[i]
+		switch {
+		case w == "--":
+			a.paths = append(a.paths, rest[i+1:]...)
+			if sub == "" {
+				sub = "push"
+			}
+			i = len(rest)
+		case strings.HasPrefix(w, "--"):
+			name, _, has := strings.Cut(w[2:], "=")
+			switch {
+			case name != "" && strings.HasPrefix("message", name):
+				if !has {
+					i++
+				}
+			case len(name) >= len("pathspec-fr") && strings.HasPrefix("pathspec-from-file", name):
+				a.fromFile = true
+				if !has {
+					i++
+				}
+			case name != "" && (strings.HasPrefix("include-untracked", name) || strings.HasPrefix("all", name)):
+				a.untracked = true
+			}
+		case len(w) > 1 && w[0] == '-':
+			for j := 1; j < len(w); j++ {
+				if w[j] == 'm' {
+					if j == len(w)-1 {
+						i++
+					}
+					break
+				}
+				if w[j] == 'u' || w[j] == 'a' {
+					a.untracked = true
+				}
+			}
+		case sub == "":
+			sub = w
+		case sub == "push":
+			a.paths = append(a.paths, w)
+		}
+	}
+	if sub == "" {
+		sub = "push"
+	}
+	a.sub = sub
+	return a
 }
 
 // gitWrites says why a git command whose subcommand is otherwise taken as safe
@@ -283,4 +370,22 @@ func gitWrites(sub string, rest []string) string {
 		return "git fetch can overwrite or delete refs"
 	}
 	return ""
+}
+
+// orphanOption reports whether a git switch line carries --orphan, which git also
+// accepts as any unambiguous prefix. The prefix is read from "--o" on, so a short
+// spelling asks rather than slips by.
+func orphanOption(args []string) bool {
+	for _, a := range args {
+		if a == "--" {
+			return false
+		}
+		if strings.HasPrefix(a, "--o") && !strings.Contains(a, "=") && strings.HasPrefix("--orphan", a) {
+			return true
+		}
+		if strings.HasPrefix(a, "--orphan=") {
+			return true
+		}
+	}
+	return false
 }

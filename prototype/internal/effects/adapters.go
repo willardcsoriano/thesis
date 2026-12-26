@@ -1076,8 +1076,9 @@ func gitReadOnly(args []string) bool {
 	if sub == "" || gitReadSubs[sub] {
 		return true
 	}
-	o := parseOpts(rest, "")
+	// The values of options are dropped first: --cleanup's value is not --list.
 	rest = gitOptions(sub, rest)
+	o := parseOpts(rest, "")
 	switch sub {
 	case "branch":
 		if gitBranchChanges(rest) || gitBranchConfigures(rest) {
@@ -1092,7 +1093,7 @@ func gitReadOnly(args []string) bool {
 	case "config":
 		return !gitConfigWrites(rest)
 	case "stash":
-		f := firstOperand(rest)
+		f := parseStash(rest).sub
 		return f == "list" || f == "show"
 	case "reflog":
 		f := firstOperand(rest)
@@ -1230,6 +1231,10 @@ func ruleGit(st *state, c *call) {
 	case "clean":
 		st.gitClean(c, rest)
 	case "checkout", "restore", "switch":
+		if sub == "switch" && orphanOption(rest) {
+			st.unrec(c, "git switch --orphan removes the tracked files from the tree and the index")
+			return
+		}
 		if o.has("staged") && !o.has("worktree", "W") {
 			return
 		}
@@ -1269,16 +1274,24 @@ func ruleGit(st *state, c *call) {
 		}
 		st.gitDirtyWrites(c, wd, paths)
 	case "stash":
-		switch f := firstOperand(rest); {
+		a := parseStash(rest)
+		switch f := a.sub; {
 		case f == "list" || f == "show":
 		case f == "drop" || f == "clear":
 			st.unrec(c, "git stash "+f+" discards saved work")
-		case f == "" || f == "push" || f == "save":
-			if o.has("u", "a", "include-untracked", "all") {
+		case f == "push" || f == "save":
+			if a.untracked {
 				st.unrec(c, "git stash with untracked files removes files git does not track")
+			} else if a.fromFile {
+				st.unrec(c, "git stash reads its pathspec from a file")
 			} else if !st.gitRepoElsewhere(c, "git stash takes") {
-				st.gitDirtyWrites(c, wd, nil) // a stash takes the whole tree
-				if root != "" {
+				paths := a.paths
+				if f == "save" {
+					paths = nil // the rest of git stash save is the message
+				}
+				// Only a stash that is made can be dropped: with nothing tracked to
+				// save git makes none, and a drop would take an older one.
+				if n, ok := st.gitDirtyWrites(c, wd, paths); ok && n > 0 && root != "" {
 					// The stash entry is a ref the working-tree capture does not cover.
 					st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
 						Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
@@ -1338,10 +1351,11 @@ func ruleGit(st *state, c *call) {
 
 // gitDirtyWrites adds a write for every tracked file under paths that differs from
 // HEAD: those are the files a checkout, restore, or stash would overwrite. Paths
-// are read from wd, as git reads them; none means the whole working tree. The names
+// are read from wd, as git reads them; none means the whole working tree. It returns
+// how many files differ (a deleted one counts) and false when the list failed. The names
 // come back relative to the top of the tree, not to wd, so that a pathspec which
 // reaches outside wd (":/") loses nothing.
-func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
+func (st *state) gitDirtyWrites(c *call, wd string, paths []string) (int, bool) {
 	sc := c.sc.clone()
 	sc.wd = wd
 	cc := *c
@@ -1353,27 +1367,30 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 	if repoRoot(wd) == "" {
 		// No repository yet: there are no tracked files to overwrite. A failing
 		// rev-parse here is the answer, not a listing that stopped part way.
-		return
+		return 0, true
 	}
 	top, ok := git(nil, "rev-parse", "--show-toplevel")
 	if !ok {
-		return
+		return 0, false
 	}
 	root := strings.TrimSuffix(string(top), "\n")
 	if root == "" {
-		return
+		return 0, false
 	}
 	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", "HEAD", "--")
 	if !ok {
-		return
+		return 0, false
 	}
+	n := 0
 	for _, f := range bytes.Split(out, []byte{0}) {
 		if len(f) > 0 {
+			n++
 			if p := filepath.Join(root, string(f)); st.exists(p) {
 				st.add(c, Effect{Kind: Write, Path: p})
 			}
 		}
 	}
+	return n, true
 }
 
 // gitNewBranch records that a command creates a branch and switches to it. The undo
