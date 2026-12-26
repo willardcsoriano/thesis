@@ -1054,7 +1054,7 @@ func gitSplit(args []string) (dir, sub string, rest []string) {
 		case a == "-C" && i+1 < len(args):
 			i++
 			dir = args[i]
-		case (a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace") && i+1 < len(args):
+		case (a == "-c" || a == "--config-env" || a == "--git-dir" || a == "--work-tree" || a == "--namespace") && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:
@@ -1064,11 +1064,47 @@ func gitSplit(args []string) (dir, sub string, rest []string) {
 	return dir, "", nil
 }
 
+// gitHarmlessSettings are the settings a -c may give a git command without making
+// it run a program or write a file: they change only how output is shown.
+var gitHarmlessSettings = setOf(`color.ui core.quotepath core.abbrev diff.renames log.date`)
+
+// gitGlobalRuns says why an option in front of the subcommand makes a git command
+// run a program or write a file whatever the subcommand does ("" when none does).
+// A -c or --config-env can name a program git runs for a read (core.fsmonitor,
+// core.pager, core.sshCommand, diff.external), so a setting not known to be
+// harmless is not let through (#471). Setting names are not case sensitive.
+func gitGlobalRuns(args []string) string {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "-c" && i+1 < len(args):
+			i++
+			name, _, _ := strings.Cut(args[i], "=")
+			if !gitHarmlessSettings[strings.ToLower(name)] {
+				return "git -c " + name + " can name a program git runs"
+			}
+		case a == "--config-env" || strings.HasPrefix(a, "--config-env="):
+			return "git --config-env can name a program git runs"
+		case strings.HasPrefix(a, "--exec-path="):
+			return "git --exec-path changes which programs git runs"
+		case (a == "--git-dir" || a == "--work-tree" || a == "--namespace" || a == "-C") && i+1 < len(args):
+			i++
+		case strings.HasPrefix(a, "-"):
+		default:
+			return ""
+		}
+	}
+	return ""
+}
+
 var gitReadSubs = setOf(`status log diff show ls-files ls-tree blame rev-parse rev-list describe grep shortlog whatchanged
 cat-file for-each-ref name-rev merge-base show-ref ls-remote count-objects diff-tree diff-files diff-index version help
 verify-commit verify-tag fsck annotate range-diff cherry --version`)
 
 func gitReadOnly(args []string) bool {
+	if gitGlobalRuns(args) != "" {
+		return false
+	}
 	_, sub, rest := gitSplit(args)
 	if gitWrites(sub, rest) != "" {
 		return false
@@ -1195,6 +1231,10 @@ func ruleGit(st *state, c *call) {
 	root := repoRoot(wd)
 	o := parseOpts(rest, "")
 	if why := gitWrites(sub, rest); why != "" {
+		st.opaque(c, why)
+		return
+	}
+	if why := gitGlobalRuns(c.args); why != "" {
 		st.opaque(c, why)
 		return
 	}

@@ -607,7 +607,16 @@ scan:
 			words = append(slices.Clone(words), "operand")
 		}
 	}
-	if readOnlyForm(cmd[0], words, true) {
+	// For git the operands xargs adds can be options that write (--output=FILE), so
+	// its input is read and each call analysed even where the words here read (#471).
+	// git config is judged above with a stand-in operand instead.
+	gitReads := cmd[0] == "git"
+	if gitReads {
+		if _, sub, _ := gitSplit(words); sub == "config" {
+			gitReads = false
+		}
+	}
+	if !gitReads && readOnlyForm(cmd[0], words, true) {
 		return
 	}
 	var data []byte
