@@ -94,7 +94,7 @@ func (st *state) aptSimulate(c *call, name, verb string, opts []string) {
 	// A dry run needs no privilege, so it runs as the current user even under sudo.
 	pc := *c
 	pc.priv = false
-	out, ok := st.dry(&pc, argv)
+	out, ok := st.dryChecked(&pc, argv, true)
 	if !ok {
 		return
 	}
