@@ -287,6 +287,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
 
+## Defect 82: `git clean` words that bash reads differently from the parser: a carriage return, a tilde after `=` (2026-12-26, #485)
+
+**Command shape:** `git clean -fd -e keep<CR>zz` (a carriage return not before a newline, in a repository with untracked `keep` and `u`) and `git clean -fd -e a=~` (untracked `a=~` and `u`).
+
+**Cost:** bash keeps a carriage return as an ordinary character, so `-e keep<CR>zz` is one exclude pattern that matches nothing and both files are removed. The parser ended the word at the carriage return, read `zz` as a path and listed nothing to save, so both files were lost with the analysis off and in strict mode. Bash also expands a tilde after `=` in a word that starts like an assignment, so `-e a=~` is a pattern naming the home folder; the analysis kept it as typed, listed `a=~` as excluded and did not save it. Undo reported nothing it could not restore.
+
+**Fix:** two readers of the line were wrong, so both are fixed. `precapture.planClean` (the copy made with the analysis off) gives no preview for a line that holds a carriage return, and `plainWord` rejects a tilde after `=` or `:`, so `Covered` is false and the person is told undo will not put the files back. `effects.gitClean` (strict and capture) marks a clean whose source holds a carriage return, `=~` or `:~` unresolved, so it asks and says it cannot list what is removed beforehand.
+
+**Not covered:** every other spelling that bash reads differently from the parser is still the open list of #367, with the backquote and backslash-newline forms in #460. The check looks at the source text, so a quoted `'a=~'`, which bash leaves alone, asks too.
+
+**Effect:** a few more lines ask. Tests: `prototype/cmd/synapse/gitclean_options_test.go` (four new rows, three failing on the base in strict and off), `prototype/internal/effects/analyze_test.go`, `prototype/internal/precapture/precapture_test.go`.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
