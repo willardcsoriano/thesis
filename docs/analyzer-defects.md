@@ -265,6 +265,16 @@ Still open: two cases that ask but would restore exactly, a glob whose new names
 
 **Effect:** more lines are warned about, including harmless ones such as `git add -A; git stash`, `rm x; git reset --hard` and `git reset --hard | cat`, which is accepted. Test: `prototype/cmd/synapse/gitreset_after_test.go`, which runs each line through the loop with the analysis strict and checks the folder after undo. Round 7: see the report on #318. Found while testing it and raised apart (#328): a whole-tree `git checkout -f` or `git stash` run from a subfolder lists only that subfolder's changes.
 
+## Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)
+
+**Command shape:** `tar -xf cut.tar` and `unzip cut.zip` on a truncated archive, `git reset --hard`, `git checkout -- .`, `git restore .`, `git stash` in a repository whose index cannot be read, `rename .txt .md *.txt` with util-linux `rename`, and `apt-get install` when the simulation fails without printing an `E:` line.
+
+**Cost:** each adapter read the output of a dry run and ignored how it ended. A listing cut short by an error stood for everything the command would touch, so the analysis could call a command that overwrites or removes files confident, with nothing captured. util-linux `rename -n` prints nothing without `-v`, so the dry run was silent by design and read as "renames nothing". No loss was demonstrated on a real run; each row below was reproduced on the real tool with a failing-first test.
+
+**Reproduced on the real tool (2026-12-25):** tar and zip (truncated archive listed the members before the cut, then exited non-zero), git (corrupt `.git/index` printed nothing on standard output and exited non-zero), util-linux `rename.ul -n` (nothing printed, exit 0; with `-nv` it prints each rename; exit 4 means no file matched). The Perl `rename` is not affected: its `-n` prints each rename. The apt row is covered by a fake runner only, since a simulation that fails without `E:` was not produced on this machine.
+
+**Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
+
 ## Defect 29: a write through a symlink the line itself creates (2026-12-25, #257)
 
 **Command shape:** `ln -s dir_c C && touch C/item.txt`, `ln -s dir_c C && touch -d 2000-01-01 C/item.txt && rsync -a dir_a/ dir_c/`, and the same through a relative link, a chain of two links, a hard link, `cd` into the link, `cp -s`, a copy or move of the link, `rsync` or `tar` that creates one, and a link already on disk inside a directory the line moves (`mv dir_e dir_f && echo x >> dir_f/link/item.txt`).
@@ -282,7 +292,6 @@ Found after the twenty-nine above, by reviews of their fixes, by reviewing the p
 **A file can be lost with no question asked** (the analysis is confident and wrong):
 
 - [#330](https://github.com/willardcsoriano/thesis/issues/330): programs in the read-only set that can write through an option (`vim -es`, `sdiff -o`, `git diff --output=`, `tree -o`, and others).
-- [#316](https://github.com/willardcsoriano/thesis/issues/316): dry-run readers that take a silent or failed listing as nothing to lose (from reading the code; no loss demonstrated).
 - [#293](https://github.com/willardcsoriano/thesis/issues/293): copies through a symlink.
 - [#258](https://github.com/willardcsoriano/thesis/issues/258): `rmdir` reads emptiness from the disk, not from what the line changed.
 - [#335](https://github.com/willardcsoriano/thesis/issues/335): `git checkout -f` and `git reset --hard` run from a symlink into a repository, or with a pathspec that names no file.
