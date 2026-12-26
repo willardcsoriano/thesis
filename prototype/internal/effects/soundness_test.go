@@ -42,15 +42,14 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 	t.Helper()
 	switch argv[0] {
 	case "bash":
-		if len(argv) >= 3 && argv[1] == "-c" && argv[2] == `"$@" 2>&1` {
-			// rename's adapter: the command runs with -n placed before its operands.
-			ok := len(argv) >= 6 && (argv[4] == "rename" || argv[4] == "prename") && argv[5] == "-n"
-			return ok, "rename adapter without a leading -n"
-		}
-		if len(argv) >= 5 && argv[1] == "-c" && argv[2] == `"$@"; echo "`+dryStatus+`$?"` && argv[3] == "_" && argv[4] == "rsync" {
-			// rsync's adapter: the wrapper only reports the exit status, so the
-			// command inside must pass rsync's own checks.
-			return readOnlyResolver(t, wd, argv[4:])
+		if inner, ok := unwrapDry(argv); ok {
+			// The wrapper only reports the exit status (and merges the error stream),
+			// so the command inside must pass its own checks. rename's adapter also
+			// runs with -n placed before its operands.
+			if inner[0] == "rename" || inner[0] == "prename" {
+				return len(inner) >= 2 && inner[1] == "-n", "rename adapter without a leading -n"
+			}
+			return readOnlyResolver(t, wd, inner)
 		}
 		if len(argv) >= 5 && argv[1] == "-c" && argv[2] == `LC_ALL=C "$@"; echo "`+dryStatus+`$?"` && argv[3] == "_" && argv[4] == "git" {
 			// git clean's adapter: the wrapper fixes the language and reports the

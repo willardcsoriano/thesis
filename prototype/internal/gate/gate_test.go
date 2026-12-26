@@ -46,8 +46,18 @@ func read(t *testing.T, path string) string {
 
 func fakeSys(answers map[string]string) effects.Runner {
 	return func(_ context.Context, _ string, argv []string) ([]byte, error) {
+		// A dry run is wrapped as: bash -c '"$@"; echo "<marker>$?"' _ cmd... so that
+		// its exit status is read. Answer for the command inside and report success,
+		// taking the marker from the script so it is not copied here.
+		status := ""
+		if len(argv) >= 5 && argv[0] == "bash" && argv[1] == "-c" && argv[3] == "_" {
+			if i := strings.Index(argv[2], `echo "`); i >= 0 && strings.HasSuffix(argv[2], `$?"`) {
+				status = argv[2][i+len(`echo "`):len(argv[2])-len(`$?"`)] + "0\n"
+				argv = argv[4:]
+			}
+		}
 		if out, ok := answers[strings.Join(argv, " ")]; ok {
-			return []byte(out), nil
+			return []byte(out + status), nil
 		}
 		return nil, exec.ErrNotFound
 	}

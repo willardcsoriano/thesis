@@ -718,7 +718,7 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | tar -x | tar -tf ARCHIVE [members] |
 | unzip | unzip -Z1 ARCHIVE |
 | rsync | rsync ARGS --dry-run --itemize-changes |
-| rename | rename -n ARGS, reading both output streams |
+| rename | rename -n -v ARGS, reading both output streams and the exit status |
 | git clean | git clean -n, with repository hooks, fsmonitor, and external diff disabled |
 | git reset --hard, checkout, restore, switch, stash | git diff --name-only HEAD, with the same settings disabled |
 | git checkout -b | git symbolic-ref / rev-parse HEAD, to know where to switch back |

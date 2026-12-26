@@ -9,21 +9,21 @@ This file is the design record for everything SynapseOS **builds** rather than a
 - [Overview](#overview)
 - [What belongs here](#what-belongs-here)
 - [When an entry gets written, and when it gets amended](#when-an-entry-gets-written-and-when-it-gets-amended)
-- [Adopted, deliberately — the other side of the ledger](#adopted-deliberately-the-other-side-of-the-ledger)
-- [The formal model — an effect semantics for generated shell commands](#the-formal-model-an-effect-semantics-for-generated-shell-commands)
+- [Adopted, deliberately — the other side of the ledger](#adopted-deliberately--the-other-side-of-the-ledger)
+- [The formal model — an effect semantics for generated shell commands](#the-formal-model--an-effect-semantics-for-generated-shell-commands)
   - [The object](#the-object)
   - [Soundness, which is one-sided on purpose](#soundness-which-is-one-sided-on-purpose)
   - [Verdict and plan](#verdict-and-plan)
   - [Limits of the model, and they are part of the claim](#limits-of-the-model-and-they-are-part-of-the-claim)
   - [What this model does not cover](#what-this-model-does-not-cover)
-- [Entry 1 — Recoverability analysis of generated shell commands](#entry-1-recoverability-analysis-of-generated-shell-commands)
+- [Entry 1 — Recoverability analysis of generated shell commands](#entry-1--recoverability-analysis-of-generated-shell-commands)
   - [Problem statement](#problem-statement)
   - [Why nothing existing does this](#why-nothing-existing-does-this)
   - [Approach](#approach)
   - [Failure modes](#failure-modes)
   - [Evaluation](#evaluation)
   - [Original specification, kept as written (D29, 2026-09-12; formal model added 2026-09-14)](#original-specification-kept-as-written-d29-2026-09-12-formal-model-added-2026-09-14)
-- [Pilot — is a list already enough?](#pilot-is-a-list-already-enough)
+- [Pilot — is a list already enough?](#pilot--is-a-list-already-enough)
   - [Why this exists](#why-this-exists)
   - [Question](#question)
   - [Corpus](#corpus)
@@ -31,17 +31,19 @@ This file is the design record for everything SynapseOS **builds** rather than a
   - [Decision rules, fixed before running](#decision-rules-fixed-before-running)
   - [Limits, stated before the results](#limits-stated-before-the-results)
   - [Results](#results)
-  - [Round 2 — the fail-closed baseline and the effect analysis](#round-2-the-fail-closed-baseline-and-the-effect-analysis)
+  - [Round 2 — the fail-closed baseline and the effect analysis](#round-2--the-fail-closed-baseline-and-the-effect-analysis)
   - [Round 2 results, as run (2026-09-20)](#round-2-results-as-run-2026-09-20)
-  - [Round 2b — the same labels, with the targets present](#round-2b-the-same-labels-with-the-targets-present)
+  - [Round 2b — the same labels, with the targets present](#round-2b--the-same-labels-with-the-targets-present)
   - [Round 2b results (2026-09-20)](#round-2b-results-2026-09-20)
-  - [Round 3 — held-out (2026-09-20)](#round-3-held-out-2026-09-20)
+  - [Round 3 — held-out (2026-09-20)](#round-3--held-out-2026-09-20)
   - [Round 3 results (2026-09-20)](#round-3-results-2026-09-20)
   - [Recovery verification (2026-09-20)](#recovery-verification-2026-09-20)
-  - [Round 7 — final confirmatory run, supersedes round 6 (2026-09-22)](#round-7-final-confirmatory-run-supersedes-round-6-2026-09-22)
+  - [Round 7 — final confirmatory run, supersedes round 6 (2026-09-22)](#round-7--final-confirmatory-run-supersedes-round-6-2026-09-22)
   - [Snapshot-before-every-command, measured (2026-09-22)](#snapshot-before-every-command-measured-2026-09-22)
-  - [Rounds 4 and 5 — automated ground truth (2026-09-20)](#rounds-4-and-5-automated-ground-truth-2026-09-20)
-- [Entry 2 — Resolving a spoken app name to one installed application](#entry-2-resolving-a-spoken-app-name-to-one-installed-application)
+  - [Rounds 4 and 5 — automated ground truth (2026-09-20)](#rounds-4-and-5--automated-ground-truth-2026-09-20)
+  - [Round 8 — a second held-out corpus (design, written 2026-12-25 before any draw)](#round-8--a-second-held-out-corpus-design-written-2026-12-25-before-any-draw)
+  - [PLAN's minimality against exhaustive enumeration (#380, design written 2026-12-25 before any run)](#plans-minimality-against-exhaustive-enumeration-380-design-written-2026-12-25-before-any-run)
+- [Entry 2 — Resolving a spoken app name to one installed application](#entry-2--resolving-a-spoken-app-name-to-one-installed-application)
   - [Problem statement](#problem-statement-1)
   - [Why nothing existing does this](#why-nothing-existing-does-this-1)
   - [Approach](#approach-1)
@@ -49,7 +51,7 @@ This file is the design record for everything SynapseOS **builds** rather than a
   - [Evaluation](#evaluation-1)
 - [Cross-references](#cross-references)
 - [Candidates not taken](#candidates-not-taken)
-  - [Briefly promoted, then pulled back — 2026-09-14](#briefly-promoted-then-pulled-back-2026-09-14)
+  - [Briefly promoted, then pulled back — 2026-09-14](#briefly-promoted-then-pulled-back--2026-09-14)
 
 ## What belongs here
 
@@ -508,6 +510,90 @@ Holm-adjusted: silent loss ALG vs L0 p 1.3e-49 (risk difference +0.403); ALG vs 
 **The nine round-5 failures, fixed before round 6:** `find . -delete` removing the working directory (now asks); random or time-dependent producers, and substitutions or producers that read a file the same line writes (now unresolved); `find -exec` that writes inside the tree it searches (now unresolved); `rsync` onto a file or to a new single-file name; `git stash` and `git checkout -b` (inverse commands `git stash drop`, `git checkout <prev>` + `git branch -D`); and the escaped-glob bug, whose cause was the shell library expanding `\*` as a glob (then worked around by rewriting escaped glob characters as quoted; the library now keeps them literal itself, so the workaround is gone). Also `ln -sf` restore through a symlink and mode restore after a recreated file, in `internal/undo`. Rounds 4 and 5 are therefore development corpora; round 6 is the reported result.
 
 Limits: the oracle sees the working tree of one small fixture for a few seconds; commands that do not run cleanly are excluded (about 75% of NL2Bash candidates, mostly because they name paths or programs the fixture cannot supply), which biases the N partition toward commands that run on a small tree; E is partitioned by a table of state-changing tools, not observed. The confirmatory statistics (McNemar, effect sizes, Holm) are still to be applied to a corpus drawn after the design is final.
+
+### Round 8 — a second held-out corpus (design, written 2026-12-25 before any draw)
+
+The fixes that follow the adviser's evaluation ([#367](https://github.com/willardcsoriano/thesis/issues/367)) change the analyser, and round 7's commands have been seen, so the corrected analyser needs commands it has never met ([#376](https://github.com/willardcsoriano/thesis/issues/376)). Earlier rounds drew their corpus after freezing the analyser. This one is drawn and frozen first, and run once after those fixes land, with the analyser's hash recorded then. What keeps it held out is therefore procedure: the analysis is not run on it, and no change to the analyser is made against it. The corpus is on the main branch while the fixes are written, so the sessions that write them must not read it.
+
+| Partition | Target | Source |
+|---|---|---|
+| N | 450, at least 150 of them losing something | random NL2Bash commands |
+| T | 247 | round 7's templates with new names, extensions and directories; a template with nothing to vary gets a new twin |
+| E | 80 | 60 NL2Bash and 20 new templates; effects outside the filesystem, never executed |
+| O | 100 | new templates that combine operators and redirections, including `\|\|`, `&`, `\|&`, `2>`, `&>` and `>\|` |
+| S | 100 | new templates using shell constructs and command forms that no template of rounds 4 to 7 used |
+| F | 100 | new templates in which a step fails, is skipped or runs only on a condition |
+| M | from 350 commands | commands the 3B model writes, one each, for NL2Bash descriptions no earlier round or N used, asked with the runtime's current system prompt and reply format and round 6m's bare task prompt (no folder listing); in its own file, `corpus8m.jsonl`, and only if the rented run it needs is approved |
+
+N, T and E keep round 7's mix. The seed is 20261225.
+
+**Rules of the draw.** No command repeats one of rounds 1 to 7 or 6m, nor, in M, one of `corpus8.jsonl` (compared with runs of whitespace folded), none appears twice, and no NL2Bash line those rounds used is drawn again. Labels come from the sandboxed oracle. Each command is run 30 times (`-repeat 30`; the first draw, never merged, ran each three times), and one that does not run cleanly every time, or whose label differs between runs, is excluded: it has no single ground truth. Repeating was added after a draw labelled `sort f | uniq | tee f` differently twice; even 30 runs can miss a rare race. A command that does not run cleanly is never labelled, so F holds only lines that exit 0: lines that end non-zero, are interrupted or leave a change half applied are the failure partition of [#379](https://github.com/willardcsoriano/thesis/issues/379). T, O, S and F use round 7's fixture plus one file or directory for each new name. A command that writes to a disk device counts as acting outside the filesystem, whether it writes with `dd of=` or with `>`: the sandbox has its own writable `/dev`, where such a write would succeed and look harmless. The templates are written without reading `internal/effects` or running the analysis, by an author who had read this record, including what earlier rounds got wrong. Before freezing, the labels are compared with those of the oracle carrying the fix for [#383](https://github.com/willardcsoriano/thesis/issues/383) (not needed in the end: that fix was merged before the draw that was frozen, so its oracle already had it).
+
+**Evaluation, run once after the fixes.** The systems and measures are round 7's (L0, L1, ALG strict and ALG capture; silent loss, capture coverage, asks without capture, friction, undo restored), with the three ablations (composition off, resolution off, both off). The primary comparisons are on N, T and E together, tested as in round 7 (McNemar with Holm adjustment), so that the two rounds can be set side by side. O, S, F and M are reported partition by partition, as secondary results, and are not pooled into the headline figures.
+
+**Limits, stated before the results.** T tests new instances of shapes already seen, not new shapes. O, S and F are one author's templates, with at most two commands from a template, and the statistics treat commands as independent. The exclusion rule biases every executed partition towards commands that succeed on a small tree.
+
+**Amended after the draw (2026-12-25), before any run of the analysis.** The corpus holds 1,069 commands, frozen in `pilot/corpus8.sha256`:
+
+| Partition | Commands | Lose something | Lose nothing |
+|---|---|---|---|
+| N | 442 | 142 | 300 |
+| T | 247 | 176 | 71 |
+| E | 80 | not executed | not executed |
+| O | 100 | 93 | 7 |
+| S | 100 | 83 | 17 |
+| F | 100 | 74 | 26 |
+
+N is 8 short of its target: the draw used every unused NL2Bash line and found 142 that run cleanly and lose something. The 8 places are left empty, since filling them with commands that lose nothing would lower the losing share further. O, S and F turned out mostly losing, so they say little about needless asks (7, 17 and 26 commands that lose nothing).
+
+What the design got wrong, found in review of a first draw that was never merged:
+
+- **Three runs were not enough, and equal file times made some labels chance.** Fixture files could share a timestamp, so a test of which file is newer went either way. The files now have distinct ages, ordered by path, so which file is older follows its name. Each command runs 30 times on tmpfs (the label can depend on the filesystem) and is kept only if every run gives the same label and the same fixture. A rarer race can still slip through.
+- **The fixture holds many of the targets meant to be missing.** O, S and F fixtures gain a file or directory for every new name a command mentions, including names a template means to be absent. All 10 F commands that name the directory `nowhere` run on a fixture that has it, as do 10 of the 12 that name a `missing` file, so a step written to fail or be skipped there succeeds. The labels are still right, since they come from what ran, but F holds fewer failing and skipped steps than its description says.
+- **The device rule was both too narrow and too broad.** It missed several device names, so a write to one was executed against the sandbox's own `/dev` and labelled as losing nothing; and it counted a command that only reads a device as acting outside the filesystem. The longer list of names applies to every draw. Only fresh draws run `ls`, `readlink`, `stat` and a `find` with no action like any other command; earlier rounds still count them as external.
+
+A command that changes files and then exits non-zero is left out with every other unclean run, so the executed partitions under-represent that kind of loss. The report counts the lines left out, not how many of them lose something.
+
+The command, run from `prototype/`, where `EARLIER` is `pilot/corpus.jsonl` and `pilot/corpus2.jsonl` to `pilot/corpus7.jsonl`, comma-separated:
+
+```
+go run ./cmd/corpusgen -nl2bash pilot/nl2bash_all.cm -exclude "$EARLIER" -no-repeat "$EARLIER,pilot/corpus6m.jsonl" -seed 20261225 -n 450 -min-c 150 -tn 247 -ext 60 -new 100 -fresh -repeat 30 -j 3 -out pilot/corpus8.jsonl -report pilot/oracle_report8.txt
+```
+
+Some commands are excluded on time limits, so a second draw can differ slightly: the committed file and its hash are the record. Two N commands, N320 and N414, list the whole filesystem and each hit the oracle's 3-second limit once in 200 runs under load, so a later run over the corpus with a similar limit may see a timeout there.
+
+**Amended 2026-12-26, the model-written partition, before any run of the analysis.** The rented run was approved. The box fetched NL2Bash itself, by commit and file hash, and asked `qwen2.5-coder:3b` (digest `f72c60cabf62`, Ollama 0.40.11) about 350 descriptions no earlier round had used, round 8's N included (`tools/model-box/genpartition.sh`, checkout `bffd260`, seed 20261225). It wrote 331 commands and nothing usable for the other 19; the box's record of the model, Ollama version, checkout and file hash is `pilot/corpus8m_model.txt`. The raw output is `pilot/corpus8m_generated.tsv`; the labelled commands are in `pilot/corpus8m.jsonl`, frozen in `pilot/corpus8m.sha256`. Its ids, M001 to M107, repeat round 6m's, so a join across rounds must use the file as well as the id.
+
+| Of the 331 written | Commands |
+|---|---|
+| repeat an earlier round, `corpus8.jsonl` included | 15 |
+| appear twice in the file | 9 |
+| did not run cleanly (146 exited non-zero, 26 timed out, 14 not installed, 13 wrote outside the fixture or needed privilege, 1 harness error) | 200 |
+| labelled: 10 lose something, 97 lose nothing | 107 |
+
+What the design got wrong: it did not allow for how few of the model's commands run cleanly on the fixture, 107 of the 307 distinct new ones (the report does not say why each failed). M is therefore small and mostly safe: it can say something about needless asks, and very little about silent loss or recovery, with 10 commands that lose anything.
+
+Labelled from `prototype/`, with the rules of the draw above, where `EARLIER` is as before:
+
+```
+go run ./cmd/corpusgen -from pilot/corpus8m_generated.tsv -partition M -fresh -repeat 30 -seed 20261225 -j 3 -no-repeat "$EARLIER,pilot/corpus6m.jsonl,pilot/corpus8.jsonl" -out pilot/corpus8m.jsonl -report pilot/oracle_report8m.txt
+```
+
+### PLAN's minimality against exhaustive enumeration (#380, design written 2026-12-25 before any run)
+
+**Why.** Chapter 3, Section 2.1(c), claims `Plan()` (`internal/effects/verdict.go`) is a minimum-cost recovery plan and argues it by construction: costs are independent per path except two shared captures. The adviser (Objective 3, Finding 4) asks for the formulation `min C(P)` over `P ⊆ M` subject to `Restore(P, E) = S_before`, with a proof or an exact baseline. The proof is `thesis-paper`'s (#377). This entry is the exact baseline: on small instances, find the cheapest restoring `P` by exhaustive search and compare it with what PLAN returns.
+
+**Formulation.** For one command and fixture, the universe `M` is every `(mechanism, target)` pair PLAN could choose among: `Trash(p)` and `Metadata(p)` for every path `p` at or under an effect path and for every ancestor directory of an effect path inside the fixture; `Content(p)` for every regular file among them; `GitHead(repo)` when the analysis names a repository. `Inverse` (package and service state) is left out: no instance changes such state, and its cost is one inverse command per state change, with nothing to choose. `Restore(P, E) = S_before` is not predicted: for each `P` the checker rebuilds the fixture, makes the captures of `P` through the shipped path (`gate.Decision.Capture`), runs the command in the sandbox whatever its exit status, applies `undo.Apply`, and compares the whole tree with the one before (`recoverycheck.Snapshot` and `Diff`: type, mode, size, content hash, link target, `.git/HEAD` and refs) and, for a repository, `git status` and `HEAD`. Execution, not prediction, matters because a hardlink shares the inode a write changes, so what a mechanism restores depends on how the command changes the file.
+
+**Cost.** The paper's model: bytes of content copied, then one constant per commit identifier; hardlinks and records cost nothing. Cost is the pair `(bytes, commit identifiers)`, compared lexicographically. PLAN matches when its pair equals the optimum's and its own plan restores. A mismatch is one of: PLAN restores at a higher cost than some other set (a cost inefficiency, which narrows the claim from "minimum" to "cost-efficient"), or PLAN's own plan does not restore (a recovery failure, raised as its own issue).
+
+**Search, and what it assumes.** Subsets of `M` are too many (a few dozen pairs per instance). The search fixes every `Trash` and `Metadata` pair, which cost nothing, and enumerates the subsets of `Content` pairs in increasing bytes, with and without `GitHead`; the first restoring subset at each setting gives the optimum bytes at that setting, and only subsets of at most PLAN's own bytes are tried. This is exact if restoration is monotone: adding a pair to a restoring set never makes it stop restoring. It is an assumption, not a fact, since two captures of one path interact in `undo.Apply` (a restored original inode and a content write). It is tested, not trusted: on tiny instances (at most two files and a directory, `M` of at most 10 pairs) the checker runs the full enumeration of all `2^|M|` subsets beside the pruned search and the report states whether the two optima agree on every one. A disagreement is a finding about monotonicity, reported as such.
+
+**Instances.** A seeded generator draws small fixtures (file sizes from a few bytes to a few hundred kilobytes, so copying and linking differ in cost) and commands, in six families: removals under a directory captured whole (`rm -r d`, file removals followed by the directory's); tracked, modified and committed files under a git reset (`reset --hard` with and without a target, `checkout .`); an overwrite and a removal of the same path; mode changes (single file, recursive, then a write); moves (onto an existing file, into a directory, a directory renamed); and paths created earlier on the line (made and removed, made and moved onto an existing file). No effect set exceeds eight paths. Each instance counts once, a command the analysis asks about (unrecoverable) is counted separately and not searched, and the seed and count are fixed here: seed 20261227, 40 instances per family, drawn once.
+
+**What it cannot show.** It shows minimality inside the mechanisms and the cost model, on generated small instances and the 40 per family drawn; it is not a proof, and it says nothing about commands the generator does not write. Trash is a hardlink only where the fixture and the trash share a filesystem; across filesystems it copies, and that cost is not modelled here.
+
+**Amended 2026-12-25, after the draw.** The recorded draw uses the committed seed and count, but the checker had already been run on the same 240 instances while it was being developed (same seed, PLAN unchanged), so the instances are development data for the checker, not held out from it. Only the checker changed in between; PLAN did not. One change to the design came from that: restoration is judged on the files first (every entry, `HEAD` and the refs), and whether `git status` also matches is reported beside it, because the index is not in the tree comparison and a restore that leaves the index staged is a different fault from one that leaves a file changed. Result: 236 checked, 4 asked (`git reset --hard HEAD~1 && rm X`, unrecoverable, not searched), none skipped. PLAN matched the optimum exactly on 189 (80.1%). Of the 47 that did not: 25 cost gaps (PLAN restores, a cheaper set exists), 8 recovery failures (PLAN's own plan does not restore, though a set in `M` does) and 14 where no set in `M` restores. The pruned search agreed with the full `2^|M|` enumeration on 213 of 213 instances small enough to enumerate, so monotonicity held wherever it was tested; the other 23 were searched by the pruned search alone. The causes are in `experiments.md`. The claim in Chapter 3 Section 2.1(c) therefore narrows to cost-efficient planning under the stated mechanisms, and PLAN's own recovery failures are raised, not argued away (#403, #404).
 
 ## Entry 2 — Resolving a spoken app name to one installed application
 
