@@ -1239,7 +1239,7 @@ func ruleGit(st *state, c *call) {
 		}
 		// What the target commit writes over a file git does not track is not in
 		// the list of what differs from HEAD, so it is read from the target.
-		if target, scope, ok := st.gitCheckoutTarget(sub, rest, wd, o); ok {
+		if target, scope, ok := st.gitCheckoutTarget(c, root, sub, rest, wd, o); ok {
 			st.gitTargetWrites(c, wd, root, target, scope)
 		}
 		var paths []string
@@ -1387,7 +1387,12 @@ func gitFirstTreeish(rest []string) string {
 // any form that names paths, writes over what is in its way with no refusal. An
 // unforced switch is left alone: git refuses when an untracked file is in the way.
 // ok is false when the line takes nothing from another commit.
-func (st *state) gitCheckoutTarget(sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
+//
+// A first operand is a commit, even when a file or folder has its name, when
+// "--" follows it and for switch, which takes no paths. Only a checkout with no
+// "--" can mean either, and git is asked which: a name that is both a branch and
+// a folder (a branch "docs" beside docs/) is the branch.
+func (st *state) gitCheckoutTarget(c *call, root, sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
 	forced := o.has("f", "force", "discard-changes")
 	var before, after []string
 	dashed := false
@@ -1419,21 +1424,47 @@ func (st *state) gitCheckoutTarget(sub string, rest []string, wd string, o optSe
 		return "", nil, false
 	}
 	first := before[0]
-	if first != "@{-1}" && (first == "." || st.exists(filepath.Join(wd, first))) {
-		return "", nil, false // a path of the index, not another commit
-	}
 	scope := append(before[1:], after...)
 	if len(scope) == 0 && !forced {
 		return "", nil, false
 	}
+	if first != "@{-1}" && !dashed && sub == "checkout" {
+		if first == "." {
+			return "", nil, false
+		}
+		if st.exists(filepath.Join(wd, first)) {
+			isCommit, known := st.gitIsCommit(c, root, first)
+			if known && !isCommit {
+				return "", nil, false // a path of the index, not another commit
+			}
+			// Not told apart: read as the commit too, so what it writes is listed.
+		}
+	}
 	return first, scope, true
+}
+
+// gitIsCommit asks git whether name is a commit or a tree. known is false when git
+// could not be asked, which the line is then told about (it asks).
+func (st *state) gitIsCommit(c *call, root, name string) (isCommit, known bool) {
+	sc := c.sc.clone()
+	sc.wd = root
+	cc := *c
+	cc.sc = sc
+	st.requireTrustedLine(c, "git puts back")
+	// A resolver that exits non-zero is not an error (runner.go), so a name that is
+	// no commit answers with nothing. It is told apart by its own answer.
+	id, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", name+"^{tree}"))
+	if !ok {
+		return false, false
+	}
+	return len(bytes.TrimSpace(id)) != 0, true
 }
 
 // gitTargetWrites adds a write for each file the target commit holds, within
 // paths (none means all of it), that git does not track now and that exists:
-// the working tree has it as an untracked or an ignored file, or has a file where
-// the commit needs a folder. A directory where the commit has a file cannot be
-// saved, so the line is not resolved. A target that cannot be listed is not
+// the working tree has it as an untracked or an ignored file. A directory where
+// the commit has a file, or a file where it has a folder, cannot be put back by
+// undo, so the line is not resolved. A target that cannot be listed is not
 // resolved either, so the line asks.
 func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []string) {
 	sc := c.sc.clone()
@@ -1441,11 +1472,9 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 	cc := *c
 	cc.sc = sc
 	st.requireTrustedLine(c, "git puts back")
-	// A resolver that exits non-zero is not an error (runner.go), so a name that is
-	// no commit would list as an empty tree. It is told apart by its own answer.
-	if id, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", target+"^{tree}")); !ok {
+	if isCommit, known := st.gitIsCommit(c, root, target); !known {
 		return
-	} else if len(bytes.TrimSpace(id)) == 0 {
+	} else if !isCommit {
 		st.unresolved(c, "the commit being put back, "+target+", cannot be read")
 		return
 	}
@@ -1495,9 +1524,13 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 			st.add(c, Effect{Kind: Write, Path: p})
 			continue
 		}
+		// A file where the commit has a folder is replaced by the folder. Its
+		// content could be saved, but undo cannot write a file where a folder now
+		// is, and it drops the journal entry on that error, so the line is not
+		// resolved: the person is told undo will not bring it back.
 		for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
 			if fi, there := st.lstat(d); there && !fi.IsDir() {
-				st.add(c, Effect{Kind: Write, Path: d})
+				st.unresolved(c, "a file is where the commit being checked out has a folder")
 				break
 			}
 		}
