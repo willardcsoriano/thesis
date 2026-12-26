@@ -95,9 +95,9 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 		}
 		return true, ""
 	case "tar":
-		return len(argv) >= 3 && argv[1] == "-tf", "tar not in list mode"
+		return len(argv) >= 3 && (argv[1] == "-tf" || argv[1] == "-tvf"), "tar not in list mode"
 	case "unzip":
-		return len(argv) == 3 && argv[1] == "-Z1", "unzip not in list mode"
+		return len(argv) == 3 && (argv[1] == "-Z1" || argv[1] == "-Z"), "unzip not in list mode"
 	case "git":
 		_, sub, rest := gitSplit(argv[1:])
 		switch sub {

@@ -180,3 +180,52 @@ func TestARsyncOfAFileLinkIsNotExecuted(t *testing.T) {
 		t.Errorf("a copy that is not written through did not restore exactly: skipped %q, %v %v", tr.skipped, tr.diffs, tr.undoErrs)
 	}
 }
+
+// archiveSetup builds, with the real tar and zip, plain.tar and plain.zip (regular
+// files and a directory) and link.tar and link.zip (the same with a symbolic link
+// to a file outside the archive's folder), then removes what they were made from.
+const archiveSetup = nestingSetup +
+	" && mkdir -p pk/inner && echo x > pk/inner/m.txt && (cd pk && tar cf ../plain.tar inner && zip -qr ../plain.zip inner)" +
+	" && ln -s ../../dir_c/item.txt pk/inner/s && (cd pk && tar cf ../link.tar inner && zip -qry ../link.zip inner)" +
+	" && rm -r pk"
+
+// The members of an archive are listed with their types (#396), so a change after
+// an archive of regular files is not mistaken for a write through a link: it runs,
+// and undo restores the tree exactly. An archive with a link in it still asks, and
+// the link then leads out of the tree, so the sandbox would have executed it.
+func TestAnArchiveOfPlainFilesDoesNotMakeALaterChangeAsk(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"tar xf plain.tar && chmod +x inner/m.txt",
+		"tar xf plain.tar && echo y >> inner/m.txt",
+		"unzip -q plain.zip && chmod 600 inner/m.txt",
+		"unzip -q plain.zip && echo y >> inner/m.txt",
+		// a link in the archive, and a change to a member that is not the link
+		"tar xf link.tar && chmod +x inner/m.txt",
+		"unzip -q link.zip && chmod 600 inner/m.txt",
+	} {
+		tr := runTrial(bw, Case{ID: "plainarchive", Setup: archiveSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if tr.skipped != "" {
+			t.Errorf("%s: not executed: %s", cmd, tr.skipped)
+			continue
+		}
+		if !tr.ok {
+			t.Errorf("%s: V3 did not restore exactly: %v %v", cmd, tr.diffs, tr.undoErrs)
+		}
+	}
+}
+
+func TestAnArchiveWithALinkStillMakesAWriteThroughItAsk(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"tar xf link.tar && chmod +x inner/s",
+		"tar xf link.tar && echo y >> inner/s",
+		"unzip -q link.zip && chmod 600 inner/s",
+		"unzip -q link.zip && echo y >> inner/s",
+	} {
+		c := Case{ID: "linkarchive", Setup: archiveSetup, Cmd: cmd}
+		for v := 1; v <= 3; v++ {
+			mustAsk(t, bw, c, v)
+		}
+	}
+}
