@@ -882,7 +882,22 @@ func isDigits(s string) bool {
 	return true
 }
 
+// absIn is the path a command's operand or redirect names, as the kernel resolves
+// it: a ".." goes to the folder above where the part before it leads, which after
+// a symlink is not the folder holding the link (#399). Only cd, which works on the
+// shell's logical path, cleans the text (absLogical).
 func absIn(sc *scope, p string) string {
+	if filepath.IsAbs(p) {
+		return physicalClean(p)
+	}
+	if sc.wd == unknownWD {
+		return unknownWD + "/" + p
+	}
+	return physicalClean(sc.wd + "/" + p)
+}
+
+// absLogical is p cleaned as the text reads, which is how cd (without -P) moves.
+func absLogical(sc *scope, p string) string {
 	if filepath.IsAbs(p) {
 		return filepath.Clean(p)
 	}
@@ -890,6 +905,27 @@ func absIn(sc *scope, p string) string {
 		return unknownWD + "/" + p
 	}
 	return filepath.Clean(filepath.Join(sc.wd, p))
+}
+
+// physicalClean cleans an absolute path the way the kernel walks it: each ".." is
+// applied to the part before it with its symlinks resolved. A part that does not
+// exist cannot be resolved, and there the text is cleaned as written, which is
+// also where the command fails. A path with no ".." is only cleaned.
+func physicalClean(p string) string {
+	if !strings.Contains(p, "..") {
+		return filepath.Clean(p)
+	}
+	cur := "/"
+	for _, part := range strings.Split(p, "/") {
+		switch part {
+		case "", ".":
+		case "..":
+			cur = filepath.Dir(resolvedPath(cur))
+		default:
+			cur = filepath.Join(cur, part)
+		}
+	}
+	return cur
 }
 
 // ---- expansion ----
@@ -1641,7 +1677,7 @@ func (st *state) cd(c *call) {
 			return
 		}
 	}
-	p := c.abs(target)
+	p := absLogical(sc, target)
 	if physical && strings.Contains(target, "..") {
 		// -P resolves links before .., where the textual path does not.
 		real, err := filepath.EvalSymlinks(filepath.Join(sc.wd, target))
