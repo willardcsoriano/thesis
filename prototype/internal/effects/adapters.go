@@ -1166,7 +1166,16 @@ func gitRemoteReplaces(rest []string) bool {
 	return false
 }
 
+// repoRoot finds the top of the repository a command run in from belongs to. Git
+// takes its working folder from the system, which has followed every link, so
+// the walk goes up from there: a link outside a repository to a folder inside
+// it belongs to that repository, and a link inside one to another repository
+// belongs to the other (#335). When the folder cannot be resolved (it does not
+// exist yet), the walk goes up the folder as written.
 func repoRoot(from string) string {
+	if real, err := filepath.EvalSymlinks(from); err == nil {
+		from = real
+	}
 	for d := from; ; d = filepath.Dir(d) {
 		if _, err := os.Stat(filepath.Join(d, ".git")); err == nil {
 			return d
@@ -1175,6 +1184,31 @@ func repoRoot(from string) string {
 			return ""
 		}
 	}
+}
+
+// gitChdir is the folder git moves to for "-C to" when it starts in dir. The system
+// follows a link before the `..` after it, and Clean does not: `-C L/..` with L a
+// link into a repository names the repository's root (#335). Resolve the path as
+// written; when it does not exist yet, keep the lexical one. ruleGit and cleanDir
+// share it, so no git subcommand reads the folder differently.
+func gitChdir(c *call, dir, to string) string {
+	var lexical string
+	switch {
+	case filepath.IsAbs(to) || dir == c.sc.wd:
+		lexical = c.abs(to)
+	default:
+		lexical = filepath.Join(dir, to)
+	}
+	if c.sc.wd != unknownWD {
+		raw := to
+		if !filepath.IsAbs(raw) {
+			raw = dir + "/" + raw
+		}
+		if real, err := filepath.EvalSymlinks(raw); err == nil {
+			return real
+		}
+	}
+	return lexical
 }
 
 // gitSafe names the -c options that keep a read-only git query from running
@@ -1190,7 +1224,7 @@ func ruleGit(st *state, c *call) {
 	dirOpt, sub, rest := gitSplit(c.args)
 	wd := c.sc.wd
 	if dirOpt != "" {
-		wd = c.abs(dirOpt)
+		wd = gitChdir(c, wd, dirOpt)
 	}
 	root := repoRoot(wd)
 	o := parseOpts(rest, "")
@@ -1250,7 +1284,7 @@ func ruleGit(st *state, c *call) {
 			if strings.HasPrefix(a, "-") && !afterDash {
 				continue
 			}
-			if afterDash || sub == "restore" || a == "." || st.exists(filepath.Join(wd, a)) {
+			if afterDash || sub == "restore" || a == "." || gitPathspecMagic(a) || st.exists(filepath.Join(wd, a)) {
 				paths = append(paths, a)
 			}
 		}
@@ -1334,6 +1368,15 @@ func ruleGit(st *state, c *call) {
 		}
 		st.opaque(c, "git "+sub+" is not modelled")
 	}
+}
+
+// gitPathspecMagic says whether a name given to git checkout without "--" can
+// only be a pathspec: a glob or a magic prefix such as ":/" or ":(top)". A name
+// that exists is kept without this. One that does not and has none of these
+// characters may be a branch (a branch name cannot hold any of them), which
+// overwrites nothing without -f, so it is left out (#335).
+func gitPathspecMagic(a string) bool {
+	return strings.ContainsAny(a, `*?[\:`)
 }
 
 // gitDirtyWrites adds a write for every tracked file under paths that differs from

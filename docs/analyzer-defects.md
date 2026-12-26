@@ -20,6 +20,7 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 33: git commands that overwrite tracked files, run through a symlink or with a pathspec that names no file (2026-12-25, #335)](#defect-33-git-commands-that-overwrite-tracked-files-run-through-a-symlink-or-with-a-pathspec-that-names-no-file-2026-12-25-335)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -275,6 +276,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
 
+## Defect 33: git commands that overwrite tracked files, run through a symlink or with a pathspec that names no file (2026-12-25, #335)
+
+**Command shape:** `cd LINK && git checkout -f`, `git -C LINK reset --hard`, `git -C LINK stash`, where `LINK` is a symlink outside the repository that leads into one of its subfolders; and `git checkout ':/'`, `git checkout '*.go'`, `git checkout ':(top)a.txt'`, `git checkout HEAD 'k*'`, `git restore ':/'`, where the pathspec has no `--` and names no file that exists.
+
+**Cost:** the analysis listed nothing, so the line ran as recoverable with no capture and the changed files were overwritten unsaved. Through a link, the walk up for the repository's top folder followed the name as written, found no `.git`, and listed no files. A pathspec of this kind was dropped because it names nothing on disk, so the line was read as a branch switch, which overwrites nothing.
+
+**Fix:** `repoRoot` resolves the folder's links first, as git does, then walks up. A `-C` folder is resolved the same way before any `..` in it is read, so `git -C LINK/.. checkout -f` names the repository's top folder, as git reads it (a review found `Clean` had already folded the `..` away, #402). `git clean` joined `-C` lexically in its own helper, so `git -C LINK/.. clean -f` still lost the repository's untracked files unasked; `ruleGit` and `cleanDir` now share one resolver, `gitChdir` (the second review of #402). An operand that holds a pathspec character (`*`, `?`, `[`, `\` or `:`) is kept as a path even when no such file exists; one without any of them may be a branch and is still dropped. Tests: `TestGitThroughALinkAndAPathspec` in `prototype/internal/effects/resolvers_test.go` (it failed on the unfixed code for each row above except the branch names and the `-C` form into a second repository) and `TestGitThroughALinkOrAPathspecIsUndone` in `prototype/cmd/synapse/gitlink_test.go`, which runs each line through the loop with the analysis strict and compares the tree after undo. The loop test's `cd LINK` rows passed before the fix; the analysis did miss them (checked with `effexplain`), and the loop recovered them by another route that was not traced.
+
+**Not fixed, raised apart:** `git -C OTHER reset --hard`, with the repository not the session's folder, keeps the wrong HEAD for the undo (#401, same family as #329); `git checkout --pathspec-from-file=FILE` takes its paths from a file and is read the same way as a branch switch and loses the changes without asking (#413).
+
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
 **Command shape:** `cp -a ../src/.git .git && git reset --hard`, and the same with `checkout -f`, `restore .`, `switch -f --detach`, `stash`; `git --git-dir=../src/.git --work-tree=. reset --hard` (and `--git-dir ../src/.git` with a space, `-c core.worktree=.`, `GIT_DIR=… GIT_WORK_TREE=… git reset --hard`, `export GIT_DIR=…`, `env GIT_DIR=…`, and a `GIT_DIR` already in the environment).
@@ -297,13 +308,12 @@ Found after the twenty-eight above, by reviews of their fixes, by reviewing the 
 - [#293](https://github.com/willardcsoriano/thesis/issues/293): copies through a symlink.
 - [#257](https://github.com/willardcsoriano/thesis/issues/257): a symlink the line creates is not resolved, so undo can delete the file it reaches.
 - [#258](https://github.com/willardcsoriano/thesis/issues/258): `rmdir` reads emptiness from the disk, not from what the line changed.
-- [#335](https://github.com/willardcsoriano/thesis/issues/335): `git checkout -f` and `git reset --hard` run from a symlink into a repository, or with a pathspec that names no file.
 - [#346](https://github.com/willardcsoriano/thesis/issues/346): `git config <key> <value>`, `git config --unset` and `git remote set-url` replace a value in the repository's configuration, and nothing keeps the old one.
 - [#353](https://github.com/willardcsoriano/thesis/issues/353): with the analysis off, only some of the files a line's redirects overwrite are saved (`date > x; date > y` saves one), and a redirect inside a `trap`, or in a `bash -c` script with an expansion, is lost while the prompt promises a copy.
 
 **Undo restores wrongly or leaves something behind:**
 
-- [#329](https://github.com/willardcsoriano/thesis/issues/329): `git reset --hard` in another directory is not undone.
+- [#329](https://github.com/willardcsoriano/thesis/issues/329) and [#401](https://github.com/willardcsoriano/thesis/issues/401): `git reset --hard` in another directory is not undone (the journal keeps one SHA, and the capture takes the HEAD from the session's folder).
 - [#309](https://github.com/willardcsoriano/thesis/issues/309): where the analysis is off or not confident, a file overwritten and then deleted comes back with the new content.
 - [#361](https://github.com/willardcsoriano/thesis/issues/361): where the analysis is off or not confident, a write inside a command substitution or through `>&`, or a conditional `cd`, `pushd` or `command cd`, before a removal is not followed, so undo can bring back the wrong content or another folder's file.
 - [#308](https://github.com/willardcsoriano/thesis/issues/308): files trashed on another filesystem than the home folder cannot be restored.

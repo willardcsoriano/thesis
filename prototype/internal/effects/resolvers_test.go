@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -169,6 +170,108 @@ func TestGitDirtyFilesFromASubfolder(t *testing.T) {
 		{"git -C src restore .", true, RecoverableWithCapture, []string{"write src/main.go"}, nil},
 		{"cd src && git checkout -f -- ../a.txt", true, RecoverableWithCapture, []string{"write a.txt"}, nil},
 	})
+}
+
+// #335: the repository is found where git finds it, through every link, and a
+// pathspec that names no file that exists (a glob, ":/") is still a pathspec.
+func TestGitThroughALinkAndAPathspec(t *testing.T) {
+	base := t.TempDir()
+	if r, err := filepath.EvalSymlinks(base); err == nil {
+		base = r
+	}
+	wd := filepath.Join(base, "repo")
+	other := filepath.Join(base, "other")
+	put := func(p, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for dir, files := range map[string][]string{wd: {"a.txt", "src/main.go"}, other: {"o.txt"}} {
+		for _, f := range files {
+			put(filepath.Join(dir, f), "x\n")
+		}
+		for _, c := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"}} {
+			if out, err := execIn(dir, "git", c...); err != nil {
+				t.Fatalf("git %v: %v %s", c, err, out)
+			}
+		}
+	}
+	for _, f := range []string{filepath.Join(wd, "a.txt"), filepath.Join(wd, "src/main.go"), filepath.Join(other, "o.txt")} {
+		put(f, "edited\n")
+	}
+	put(filepath.Join(wd, "untracked.txt"), "u\n")
+	put(filepath.Join(wd, "src/new.txt"), "n\n")
+	// L leads from outside the repository into a folder in it, and repo/o leads
+	// from inside it to the other repository.
+	for link, to := range map[string]string{filepath.Join(base, "L"): filepath.Join(wd, "src"), filepath.Join(wd, "o"): other} {
+		if err := os.Symlink(to, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+	L, O := filepath.Join(base, "L"), filepath.Join(wd, "o")
+	inRepo := []string{"write a.txt", "write src/main.go"}
+	runRuleCasesIn(t, wd, []ruleCase{
+		{"git -C " + L + " checkout -f", true, RecoverableWithCapture, nil, nil},
+		{"git -C " + L + " reset --hard", true, RecoverableWithCapture, nil, nil},
+		{"git -C " + L + " stash", true, RecoverableWithCapture, nil, nil},
+		{"cd " + L + " && git checkout -f", true, RecoverableWithCapture, nil, nil},
+		{"cd " + L + " && git reset --hard", true, RecoverableWithCapture, nil, nil},
+		// A ".." after a link is read from where the link leads, as git does, not
+		// from the folder that holds the link (#402).
+		{"git -C " + L + "/.. checkout -f", true, RecoverableWithCapture, inRepo, nil},
+		{"git -C " + L + "/.. reset --hard", true, RecoverableWithCapture, inRepo, nil},
+		{"git -C " + L + "/../.. stash", true, Recoverable, nil, nil},
+		// git clean joins -C the same way: through L/.. it is the repository's root.
+		{"git -C " + L + "/.. clean -f", true, RecoverableWithCapture, []string{"remove untracked.txt", "remove src/new.txt"}, nil},
+		{"git -C " + L + "/.. clean -fd", true, RecoverableWithCapture, []string{"remove untracked.txt"}, nil},
+		{"git -C " + L + " clean -f", true, RecoverableWithCapture, []string{"remove src/new.txt"}, nil},
+		{"git -C " + L + "/../src/.. stash", true, RecoverableWithCapture, inRepo, nil},
+		{"git -C " + O + " checkout -f", true, RecoverableWithCapture, nil, nil},
+		{"git -C " + O + " stash", true, RecoverableWithCapture, nil, nil},
+		{"git checkout ':/'", true, RecoverableWithCapture, inRepo, nil},
+		{"git checkout '*.go'", true, RecoverableWithCapture, []string{"write src/main.go"}, nil},
+		{"git checkout 'a.*'", true, RecoverableWithCapture, []string{"write a.txt"}, nil},
+		{"git checkout 'src/*'", true, RecoverableWithCapture, []string{"write src/main.go"}, nil},
+		{"git checkout ':(top)a.txt'", true, RecoverableWithCapture, []string{"write a.txt"}, nil},
+		{"git checkout main '*.go'", true, RecoverableWithCapture, []string{"write src/main.go"}, nil},
+		// A name that may be a branch overwrites nothing without -f.
+		{"git checkout main", true, Recoverable, nil, nil},
+		{"git checkout feature/x", true, Recoverable, nil, nil},
+	})
+	// The folder where the links lead is what the paths are, whatever name reached it.
+	for _, tc := range []struct {
+		cmd  string
+		want []string
+	}{
+		{"git -C " + L + " checkout -f", inRepo},
+		{"git -C " + L + " reset --hard", inRepo},
+		{"git -C " + L + " stash", inRepo},
+		{"git -C " + L + "/.. checkout -f", inRepo},
+		{"git -C " + L + "/.. reset --hard", inRepo},
+		{"git -C " + O + " checkout -f", []string{filepath.Join(other, "o.txt")}},
+		{"git -C " + O + " stash", []string{filepath.Join(other, "o.txt")}},
+	} {
+		t.Run("paths "+tc.cmd, func(t *testing.T) {
+			got := map[string]bool{}
+			for _, e := range analyze(t, wd, tc.cmd, true).Effects {
+				if e.Kind == Write {
+					got[e.Path] = true
+				}
+			}
+			for _, w := range tc.want {
+				if !filepath.IsAbs(w) {
+					w = filepath.Join(wd, strings.TrimPrefix(w, "write "))
+				}
+				if !got[w] {
+					t.Errorf("no write of %s; effects: %v", w, got)
+				}
+			}
+		})
+	}
 }
 
 func TestAptUnmodelledForms(t *testing.T) {
