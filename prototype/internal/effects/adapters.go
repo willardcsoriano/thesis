@@ -289,7 +289,7 @@ func ruleTar(st *state, c *call) {
 		for _, o := range t.operands {
 			members = append(members, o.name)
 		}
-		out, ok := st.dry(c, append([]string{"tar", "-tf", c.abs(t.file)}, members...))
+		out, ok := st.dryChecked(c, append([]string{"tar", "-tf", c.abs(t.file)}, members...), false)
 		if !ok {
 			return
 		}
@@ -407,7 +407,7 @@ func ruleUnzip(st *state, c *call) {
 	if !st.archiveReadable(c, c.abs(o.operands[0])) {
 		return
 	}
-	out, ok := st.dry(c, []string{"unzip", "-Z1", c.abs(o.operands[0])})
+	out, ok := st.dryChecked(c, []string{"unzip", "-Z1", c.abs(o.operands[0])}, false)
 	if !ok {
 		return
 	}
@@ -686,6 +686,30 @@ func splitStatus(raw []byte) ([]byte, string) {
 		return raw, "unknown"
 	}
 	return []byte(s[:i]), strings.TrimSpace(s[i+len(dryStatus):])
+}
+
+// dryChecked runs a read-only listing and counts a failure as unresolved. The
+// resolver reports output, not exit status, so a listing that failed or stopped part
+// way (a truncated archive, a repository git cannot read) would read as the members
+// it got to, or as nothing, and the command would look like it changes less than it
+// does. okStatus lists the statuses that mean the listing is complete besides 0. With
+// stderr set the command's error stream is read with its output.
+func (st *state) dryChecked(c *call, argv []string, stderr bool, okStatus ...string) ([]byte, bool) {
+	script := `"$@"`
+	if stderr {
+		script = `"$@" 2>&1`
+	}
+	wrapped := append([]string{"bash", "-c", script + `; echo "` + dryStatus + `$?"`, "_"}, argv...)
+	raw, ok := st.dry(c, wrapped)
+	if !ok {
+		return nil, false
+	}
+	out, status := splitStatus(raw)
+	if status != "0" && !slices.Contains(okStatus, status) {
+		st.unresolved(c, argv[0]+" failed while listing what the command would touch (exit status "+status+"), so the list may be partial")
+		return nil, false
+	}
+	return out, true
 }
 
 // rsyncInputs is what rsync reads besides its sources: files holds every list or
@@ -989,7 +1013,10 @@ func ruleRename(st *state, c *call) {
 	}
 	// Perl's rename reports what it would do on standard error, so both streams are read.
 	// -n goes first: after the operands, Perl's rename takes it for a file name and does nothing.
-	out, ok := st.dry(c, append([]string{"bash", "-c", `"$@" 2>&1`, "_", c.name, "-n"}, c.args...))
+	// -v goes with it: util-linux's rename -n prints nothing without it, which would read
+	// as "renames nothing". Perl's prints each rename once either way. util-linux exits 4
+	// when nothing matched, which is a complete answer.
+	out, ok := st.dryChecked(c, append([]string{c.name, "-n", "-v"}, c.args...), true, "4")
 	if !ok {
 		return
 	}
@@ -1185,7 +1212,7 @@ func ruleGit(st *state, c *call) {
 		sc.wd = wd
 		cc := *c
 		cc.sc = sc
-		if out, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "HEAD")); ok {
+		if out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "HEAD"), false); ok {
 			for _, f := range bytes.Split(out, []byte{0}) {
 				if len(f) == 0 {
 					continue
@@ -1329,7 +1356,7 @@ func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
 	cc := *c
 	cc.sc = sc
 	git := func(paths []string, args ...string) ([]byte, bool) {
-		return st.dry(&cc, append(append(append([]string{}, gitSafe...), args...), paths...))
+		return st.dryChecked(&cc, append(append(append([]string{}, gitSafe...), args...), paths...), false)
 	}
 	st.requireTrustedLine(c, "git puts back")
 	top, ok := git(nil, "rev-parse", "--show-toplevel")
