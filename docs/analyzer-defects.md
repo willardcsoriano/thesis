@@ -284,7 +284,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Not changed:** the fix asks; it does not resolve the copy against everything the other stages can add. `wait` is not modelled, so a job counts against everything after it, even after a `wait`. A change before the job on the line is covered by the text-order guard.
 
-**Effect:** the round-7 rerun is reported on the pull request.
+**Effect:** the round-7 corpus (5439 lines) gives the same verdict on every line after the fix (2026-12-26, `listpilot` rerun compared with the committed result), so the committed numbers stand. The racing shapes are not in that corpus; the sandbox test is what measures them.
 
 ## Open defects
 
