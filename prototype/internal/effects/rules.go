@@ -510,8 +510,20 @@ func ruleRm(st *state, c *call) {
 			st.unrec(c, "removes a top-level system directory "+p)
 			continue
 		}
+		if rec && strings.HasSuffix(op, "/") && (st.isLink(p) || isDiskLink(p)) {
+			// "rm -r L/" with L a link to a folder removes what the link leads to,
+			// not the link, so what is lost is the target's contents, which are
+			// recorded under the link's name here (#397).
+			st.askLink()
+		}
 		st.add(c, Effect{Kind: Remove, Path: p})
 	}
+}
+
+// isDiskLink reports whether p, as it stands on disk, is a symbolic link.
+func isDiskLink(p string) bool {
+	fi, err := os.Lstat(p)
+	return err == nil && fi.Mode()&fs.ModeSymlink != 0
 }
 
 func ruleRmdir(st *state, c *call) {

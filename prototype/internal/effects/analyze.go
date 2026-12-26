@@ -1741,6 +1741,13 @@ func (st *state) cd(c *call) {
 	default:
 		target = ops[0]
 	}
+	// A tilde the shell left unexpanded (~-, ~+, ~N, ~user) names a folder the
+	// analysis cannot work out, and cd then goes there, or fails, with no way to
+	// tell which from here.
+	if strings.HasPrefix(target, "~") {
+		lost()
+		return
+	}
 	// A relative name not starting with . or .. is looked up in CDPATH first.
 	if !filepath.IsAbs(target) && target != "." && target != ".." && !strings.HasPrefix(target, "./") && !strings.HasPrefix(target, "../") {
 		if cdpath, _, ok := sc.lookup("CDPATH", st.a.Env); !ok || cdpath != "" {
