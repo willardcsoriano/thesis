@@ -408,6 +408,9 @@ func (st *state) find(c *call) {
 		}
 		matches[n] = append(matches[n], path)
 	}
+	if !st.findCascade(c, argv, expr, acts, matches, absRoots) {
+		return
+	}
 	before := len(st.an.Effects)
 	for n, act := range acts {
 		ms := matches[n]

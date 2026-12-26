@@ -514,6 +514,30 @@ func ruleRm(st *state, c *call) {
 	}
 }
 
+// emptyByThen reports whether directory p may be empty once the earlier parts of the
+// line have run: nothing on disk survives them and they put nothing in it. A removal
+// that may not have happened counts as done, so rmdir is taken to succeed and the
+// directory is captured; capturing one that stays costs nothing, while missing one
+// that goes leaves it to come back with the wrong mode (#458).
+func (st *state) emptyByThen(p string) bool {
+	ents, err := os.ReadDir(p)
+	if err != nil {
+		return false
+	}
+	for _, e := range ents {
+		q := filepath.Join(p, e.Name())
+		if _, made := st.virt.created[q]; made || !st.virt.wasRemoved(q) {
+			return false
+		}
+	}
+	for q := range st.virt.created {
+		if filepath.Dir(q) == p {
+			return false
+		}
+	}
+	return true
+}
+
 func ruleRmdir(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
@@ -521,7 +545,7 @@ func ruleRmdir(st *state, c *call) {
 	for _, op := range parseOpts(c.args, "").operands {
 		p := c.abs(op)
 		if fi, ok := st.lstat(p); ok && fi.IsDir() {
-			if ents, err := os.ReadDir(p); err == nil && len(ents) == 0 {
+			if st.emptyByThen(p) {
 				st.add(c, Effect{Kind: Remove, Path: p})
 			}
 		}
