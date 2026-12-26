@@ -20,6 +20,8 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 52: `..` after a symlink cleaned as text (2026-12-26, #399)](#defect-52--after-a-symlink-cleaned-as-text-2026-12-26-399)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -274,6 +276,20 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Reproduced on the real tool (2026-12-25):** tar and zip (truncated archive listed the members before the cut, then exited non-zero), git (corrupt `.git/index` printed nothing on standard output and exited non-zero), util-linux `rename.ul -n` (nothing printed, exit 0; with `-nv` it prints each rename; exit 4 means no file matched). The Perl `rename` is not affected: its `-n` prints each rename. The apt row is covered by a fake runner only, since a simulation that fails without `E:` was not produced on this machine.
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
+
+## Defect 52: `..` after a symlink cleaned as text (2026-12-26, #399)
+
+**Command shape:** with `lk2` a symlink to `sub/deep`, `cp -r dir_a lk2/../out`, `echo x > lk2/../r.txt`, `rm lk2/../z.txt`, `mv`, `mkdir`, `touch`, `chmod` and `ln -s` with a `lk2/..` path, and the same after `cd lk2` with `../z.txt`.
+
+**Cost:** the analysis cleaned a path as text (`absIn` used `filepath.Clean`), so `lk2/../out` became the folder holding the link. The shell hands `..` to the kernel, which goes to the folder above where the link leads, `sub`. Every effect was listed in the wrong folder: the copy, the redirect or the mkdir created `sub/out` and undo reported it as extra and left it; a `rm` or `mv` removed `sub/z.txt` with nothing saved, and a write or `chmod` changed it with nothing captured. Found by the independent review of #293's fix; it predates that change.
+
+**Reproduced in the sandbox (2026-12-26):** 19 of 28 lines in `TestDotDotAfterASymlinkAsksOrRestores` left the tree different after undo (`extra sub/out`, `missing sub/z.txt`, `content sub/z.txt`, `mode sub/z.txt`). The other nine already restored: `..` after a real folder, `cd -P`, and lines such as `cd lk2 && cp ../z.txt out_z` where only the file read is misplaced and what is written lands where it was listed.
+
+**Fix:** `absIn`, which resolves every operand and redirect, now walks a path containing `..` the way the kernel does (`physicalClean` in `analyze.go`): each `..` applies to the part before it with its symlinks resolved (`resolvedPath`). A part that does not exist cannot be resolved, so there the text is cleaned as written, which is also where the command fails. A path without `..` is cleaned as before. `cd` keeps the shell's logical path (`absLogical`), because bash cleans `cd a/../b` as text; `cd -P` was already physical.
+
+**Tests:** `internal/effects/dotdot_test.go` (the path table and `cd lk2 && touch ../t.txt`) and `cmd/recoverycheck/dotdot_test.go` (the 28 lines, each asking or restored exactly by V3). Both fail without the fix.
+
+**Not covered:** a symlink the same line creates, then `..` after it (`ln -s sub lk && cp a lk/../b`). The link does not exist when the line is analysed, so the part before `..` cannot be resolved and the text is cleaned. #257 (created symlinks) is the place for it.
 
 ## Open defects
 
