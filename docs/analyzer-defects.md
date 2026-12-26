@@ -306,6 +306,8 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** a glob expansion records the directories it listed (`globDirs`); a command, or a `for` loop, whose words came from a glob and which changed the tree is recorded as a copy read of those directories, so `racingCopies` and the check against a job sent to the background ask when another part creates a name there. rsync records its destination and every list or filter file as roots it compares by content, so any racing create, write, removal, metadata change or touch there asks, even when its own dry run listed nothing. A move demoted by `racingMoves` now also records a write of its source, so the plan keeps its bytes. Tests: `TestGlobAndListRacesAsk` and `TestRacingMoveOverwrittenInPlaceKeepsItsBytes` (unit, every check fails on #253's head) and `TestRacingStagesAskOrAreUndoneExactly` (sandbox, eight racing lines in strict and capture, with two controls that must not ask).
 
+**Effect:** `make ci` passes (skipgate 3285 tests, 0 failed, 4 skipped, analysis coverage 86.2%, 2026-12-26). The round-7 rerun is unchanged: 0 of 5439 rows differ from the committed results.
+
 **Not changed:** the fix asks; it does not resolve the glob or the transfer against everything the other stages can add. `wait` is not modelled. A glob in a directory another stage creates is refused by the existing check.
 
 ## Open defects
