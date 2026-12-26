@@ -29,11 +29,14 @@ func TestGitSubcommandFromXargsAsksWhenUnresolved(t *testing.T) {
 func TestGitSubcommandFromXargsIsJudgedWhenResolved(t *testing.T) {
 	wd := fixture(t)
 	for cmd, want := range map[string]Class{
-		"echo status | xargs git":          Recoverable,
-		"echo log --oneline | xargs git":   Recoverable,
-		"echo reset -q --hard | xargs git": Recoverable,
-		"echo -q --hard | xargs git reset": Recoverable,
-		"echo stash | xargs git":           Recoverable,
+		"echo status | xargs git":        Recoverable,
+		"echo log --oneline | xargs git": Recoverable,
+		// A reset --hard or stash that arrives through a pipe is on a line the
+		// preview of what it overwrites cannot be trusted for (#393, #420), so it
+		// asks, resolved or not.
+		"echo reset -q --hard | xargs git": Unrecoverable,
+		"echo -q --hard | xargs git reset": Unrecoverable,
+		"echo stash | xargs git":           Unrecoverable,
 		"echo clean -fdq | xargs git":      Unrecoverable,
 	} {
 		v := analyze(t, wd, cmd, true).Verdict()
