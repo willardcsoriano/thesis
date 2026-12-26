@@ -223,7 +223,7 @@ Tests: `TestRsyncListFiles`, `TestRsyncCVSIgnoreFilesAsk`, `TestRsyncPoptAliases
 
 Tests: `TestRsyncPoptAliasesUnderAnotherHomeAsk`, `TestRsyncCVSIgnoreFilesAsk`, `TestRsyncUnderPosixMeHarderAsks` and `TestRsyncWithPoptAliasesAsks` in the sandbox; `TestRsyncUnderPoptPosixOrderAsks`, `TestLongPrefix` and `TestPoptMayApplyTo` in `internal/effects`.
 
-Still open: a symlink the line itself creates is not resolved, so undo can delete the file it reached (#257, a different class); and two cases that ask but would restore exactly, a glob whose new names do not match it and `--delete-after`, which wait for step 2's overlay-aware globs. `--del` is matched as a prefix, so `--delay-updates` is treated as a delete option; that only asks more often than needed. and backups (`-b`, `--backup-dir`) and `--mkpath` parents are left behind by undo (#268).
+Still open: a symlink the line itself creates is not resolved, so undo can delete the file it reached (#257, a different class); and two cases that ask but would restore exactly, a glob whose new names do not match it and `--delete-after`, which wait for step 2's overlay-aware globs. `--del` is matched as a prefix, so `--delay-updates` is treated as a delete option; that only asks more often than needed..
 
 ## Defect 19: single copies listed wrongly (2026-12-14, #255)
 
@@ -275,6 +275,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
 
+## Defect 57: rsync backups and `--mkpath` parents left behind by undo (2026-12-26, #268)
+
+**Command shape:** `rsync -aI -b dir_a/ dir_c/`, `rsync -aI -b --suffix=.old dir_a/ dir_c/`, `rsync -aI -b --backup-dir=bk dir_a/ dir_c/` and `rsync -a --mkpath dir_a/ new/deep/`.
+
+**Cost:** rsync's itemized dry run lists no creation for a backup (`-b` and `--backup-dir` itemize only the transfer), and with `--mkpath` it reports the missing parents only as a count. Undo therefore removed what was listed and left the backup or the parents: `dir_c/item.txt~`, `dir_c/item.txt.old`, `dir_c/bk/` and, at V1 and V2, `new/` and `new/deep/`. No content was lost; undo did not restore the tree exactly. Reproduced in the sandbox on main with the real rsync 3.5.0, seven shapes at all three variants. The shapes appear in no corpus.
+
+**Fix:** `ruleRsync` asks for `-b`, `--backup`, `--backup-dir`, `--suffix` and `--mkpath` (clusters such as `-aIb` included), after the dry-run early return, so `rsync -n -b` still runs. Modelling the backups instead was rejected: a backup's name depends on `--suffix` and on where `--backup-dir` is relative to, `--delete` makes backups too, and an existing backup is overwritten. Tests: `TestRsyncBackupsAndMkpathAsk` (sandbox, V1 to V3, fails on main) and rows in `TestRuleTable`; the neighbour `rsync -aI dir_a/ dir_b/` still restores exactly.
+
+**Not changed:** a configuration that turns backups on without these options (a popt alias) already asks through the alias checks. rsync abbreviates no long option (`--mkp` and `--backu` are refused by rsync 3.5.0), so only the exact names are matched.
+
+**Effect:** none on round 7: no round-7 line uses these options (the rerun is compared on the pull request).
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
@@ -296,7 +308,7 @@ Found after the twenty-eight above, by reviews of their fixes, by reviewing the 
 - [#361](https://github.com/willardcsoriano/thesis/issues/361): where the analysis is off or not confident, a write inside a command substitution or through `>&`, or a conditional `cd`, `pushd` or `command cd`, before a removal is not followed, so undo can bring back the wrong content or another folder's file.
 - [#308](https://github.com/willardcsoriano/thesis/issues/308): files trashed on another filesystem than the home folder cannot be restored.
 - [#312](https://github.com/willardcsoriano/thesis/issues/312) and [#319](https://github.com/willardcsoriano/thesis/issues/319): a dropped connection or a terminate signal leaves the command running with no undo entry, or with no one watching it.
-- [#208](https://github.com/willardcsoriano/thesis/issues/208), [#253](https://github.com/willardcsoriano/thesis/issues/253), [#254](https://github.com/willardcsoriano/thesis/issues/254) and [#268](https://github.com/willardcsoriano/thesis/issues/268): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15), a copy racing a pipeline stage, two copy shapes (link-following copies and a copy in a loop), and rsync's backups and `--mkpath` parents.
+- [#208](https://github.com/willardcsoriano/thesis/issues/208), [#253](https://github.com/willardcsoriano/thesis/issues/253), and [#254](https://github.com/willardcsoriano/thesis/issues/254): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15), a copy racing a pipeline stage, and two copy shapes (link-following copies and a copy in a loop).
 
 **The analysis asks when it need not, or stalls:**
 
