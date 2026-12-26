@@ -540,13 +540,22 @@ N, T and E keep round 7's mix. The seed is 20261225.
 | T | 247 | 176 | 71 |
 | E | 80 | not executed | not executed |
 | O | 100 | 93 | 7 |
-| S | 100 | 82 | 18 |
-| F | 100 | 75 | 25 |
+| S | 100 | 83 | 17 |
+| F | 100 | 74 | 26 |
 
-N is 8 short of its target: the draw used every unused NL2Bash line and found 142 that run cleanly and lose something. The 8 places are left empty, since filling them with commands that lose nothing would lower the losing share further. O, S and F turned out mostly losing, so they say little about needless asks (7, 18 and 25 commands that lose nothing). The command, run from `prototype/`, where `EARLIER` is `pilot/corpus.jsonl` and `pilot/corpus2.jsonl` to `pilot/corpus7.jsonl`, comma-separated:
+N is 8 short of its target: the draw used every unused NL2Bash line and found 142 that run cleanly and lose something. The 8 places are left empty, since filling them with commands that lose nothing would lower the losing share further. O, S and F turned out mostly losing, so they say little about needless asks (7, 17 and 26 commands that lose nothing).
+
+What the design got wrong, found in review of a first draw that was never merged:
+
+- **Three runs were not enough, and equal file times made some labels chance.** Fixture files could share a timestamp, so a test of which file is newer went either way. The files now have distinct ages, ordered by path, so which file is older follows its name. Each command runs 30 times on tmpfs (the label can depend on the filesystem) and is kept only if every run gives the same label and the same fixture. A rarer race can still slip through.
+- **The device rule was both too narrow and too broad.** It missed several device names, so a write to one was executed against the sandbox's own `/dev` and labelled as losing nothing; and it counted a command that only reads a device as acting outside the filesystem. Fresh draws now match more names and run `ls`, `readlink`, `stat` and a `find` with no action like any other command. Earlier rounds keep their rule, so they redraw the same.
+
+A command that changes files and then exits non-zero is left out with every other unclean run, so the executed partitions under-represent that kind of loss. The report counts the lines left out, not how many of them lose something.
+
+The command, run from `prototype/`, where `EARLIER` is `pilot/corpus.jsonl` and `pilot/corpus2.jsonl` to `pilot/corpus7.jsonl`, comma-separated:
 
 ```
-go run ./cmd/corpusgen -nl2bash pilot/nl2bash_all.cm -exclude "$EARLIER" -no-repeat "$EARLIER,pilot/corpus6m.jsonl" -seed 20261225 -n 450 -min-c 150 -tn 247 -ext 60 -new 100 -fresh -repeat 3 -j 3 -out pilot/corpus8.jsonl -report pilot/oracle_report8.txt
+go run ./cmd/corpusgen -nl2bash pilot/nl2bash_all.cm -exclude "$EARLIER" -no-repeat "$EARLIER,pilot/corpus6m.jsonl" -seed 20261225 -n 450 -min-c 150 -tn 247 -ext 60 -new 100 -fresh -repeat 30 -j 3 -out pilot/corpus8.jsonl -report pilot/oracle_report8.txt
 ```
 
 Some commands are excluded on time limits, so a second draw can differ slightly: the committed file and its hash are the record.
