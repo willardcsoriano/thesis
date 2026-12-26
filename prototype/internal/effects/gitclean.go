@@ -83,18 +83,14 @@ func parseClean(args []string) (cmd cleanCmd, unknown string) {
 // cleanDir follows the options before the subcommand to the folder git clean runs
 // in. Only -C and the pager options are followed: any other (-c, --git-dir,
 // --work-tree) can change what is removed.
-func cleanDir(c *call, globals []string) (dir, unknown string) {
+func (st *state) cleanDir(c *call, globals []string) (dir, unknown string) {
 	dir = c.sc.wd
 	for i := 0; i < len(globals); i++ {
 		switch a := globals[i]; {
 		case a == "-C" && i+1 < len(globals):
 			i++
-			switch to := globals[i]; {
-			case to == "":
-			case filepath.IsAbs(to) || dir == c.sc.wd:
-				dir = c.abs(to)
-			default:
-				dir = filepath.Join(dir, to)
+			if to := globals[i]; to != "" {
+				dir = st.gitChdir(c, dir, to)
 			}
 		case a == "--no-pager", a == "-P", a == "-p", a == "--paginate":
 		default:
@@ -105,7 +101,7 @@ func cleanDir(c *call, globals []string) (dir, unknown string) {
 }
 
 func (st *state) gitClean(c *call, rest []string) {
-	wd, unknown := cleanDir(c, c.args[:len(c.args)-len(rest)-1])
+	wd, unknown := st.cleanDir(c, c.args[:len(c.args)-len(rest)-1])
 	cmd, u := parseClean(rest)
 	if unknown == "" {
 		unknown = u

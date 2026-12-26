@@ -368,6 +368,9 @@ func (st *state) extractInto(c *call, base string, names []string, o extractOpts
 			continue
 		}
 		st.writeTo(c, p)
+		// The listing does not say which members are links, and a link a later part
+		// writes through leads out of the tree.
+		st.markLink(p)
 	}
 }
 
@@ -596,8 +599,11 @@ func ruleRsync(st *state, c *call) {
 	// exist yet) is the file itself, not a directory to copy into.
 	if fi, err := os.Lstat(dest); err == nil && !fi.IsDir() {
 		for _, l := range lines(out) {
-			if itemizeLine.MatchString(l) {
+			if m := itemizeLine.FindStringSubmatch(l); m != nil {
 				st.add(c, Effect{Kind: Write, Path: dest})
+				if m[1][1] == 'L' || m[1][0] == 'h' {
+					st.markLink(dest) // it replaced the file with a link
+				}
 				return
 			}
 		}
@@ -605,6 +611,9 @@ func ruleRsync(st *state, c *call) {
 	} else if err != nil && len(ops) == 2 && !strings.HasSuffix(ops[1], "/") {
 		if sfi, serr := os.Lstat(c.abs(ops[0])); serr == nil && !sfi.IsDir() {
 			st.add(c, Effect{Kind: Create, Path: dest})
+			if sfi.Mode()&fs.ModeSymlink != 0 {
+				st.markLink(dest) // a link copied as a link
+			}
 			return
 		}
 	}
@@ -652,6 +661,9 @@ func ruleRsync(st *state, c *call) {
 			// An existing entry whose content stays: rsync changes its permissions,
 			// owner, group, ACL or extended attributes.
 			st.add(c, Effect{Kind: Meta, Path: p})
+		}
+		if m[1][1] == 'L' || m[1][0] == 'h' {
+			st.markLink(p) // a symlink, or a hard link to another file of the transfer
 		}
 	}
 }
@@ -1047,21 +1059,24 @@ func ruleRename(st *state, c *call) {
 
 // ---- git ----
 
-func gitSplit(args []string) (dir, sub string, rest []string) {
+// gitSplit splits a git command line into the folders its -C options name, in
+// order (git applies each one from the folder the one before it led to), the
+// subcommand and the words after it.
+func gitSplit(args []string) (dirs []string, sub string, rest []string) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
 		case a == "-C" && i+1 < len(args):
 			i++
-			dir = args[i]
+			dirs = append(dirs, args[i])
 		case (a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace") && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:
-			return dir, a, args[i+1:]
+			return dirs, a, args[i+1:]
 		}
 	}
-	return dir, "", nil
+	return dirs, "", nil
 }
 
 var gitReadSubs = setOf(`status log diff show ls-files ls-tree blame rev-parse rev-list describe grep shortlog whatchanged
@@ -1166,13 +1181,86 @@ func gitRemoteReplaces(rest []string) bool {
 	return false
 }
 
+// repoRoot finds the top of the repository a command run in from belongs to. Git
+// takes its working folder from the system, which has followed every link, so
+// the walk goes up from there: a link outside a repository to a folder inside
+// it belongs to that repository, and a link inside one to another repository
+// belongs to the other (#335). When the folder cannot be resolved (it does not
+// exist yet), the walk goes up the folder as written.
 func repoRoot(from string) string {
+	if real, err := filepath.EvalSymlinks(from); err == nil {
+		from = real
+	}
 	for d := from; ; d = filepath.Dir(d) {
 		if _, err := os.Stat(filepath.Join(d, ".git")); err == nil {
 			return d
 		}
 		if d == "/" || d == "." {
 			return ""
+		}
+	}
+}
+
+// gitChdir is the folder git moves to for "-C to" when it starts in dir. The system
+// follows a link before the `..` after it, and Clean does not: `-C L/..` with L a
+// link into a repository names the repository's root (#335). Resolve the path as
+// written; when it does not exist yet, keep the lexical one. A name that passes
+// through a link the line itself made leads somewhere not known beforehand, so the
+// line asks (#457). ruleGit and cleanDir share it, so no git subcommand reads the
+// folder differently.
+func (st *state) gitChdir(c *call, dir, to string) string {
+	var lexical string
+	switch {
+	case filepath.IsAbs(to) || dir == c.sc.wd:
+		lexical = c.abs(to)
+	default:
+		lexical = filepath.Join(dir, to)
+	}
+	if c.sc.wd != unknownWD {
+		raw := to
+		if !filepath.IsAbs(raw) {
+			raw = dir + "/" + raw
+		}
+		st.askIfThroughLink(raw)
+		if real, err := filepath.EvalSymlinks(raw); err == nil {
+			return real
+		}
+	}
+	return lexical
+}
+
+// gitFolder is the folder git runs in once it has applied every -C option in
+// order, starting from the folder the line is in.
+func (st *state) gitFolder(c *call, dirs []string) string {
+	wd := c.sc.wd
+	for _, to := range dirs {
+		if to != "" {
+			wd = st.gitChdir(c, wd, to)
+		}
+	}
+	return wd
+}
+
+// askIfThroughLink makes the line ask when the path as written passes through, or
+// ends at, a link an earlier part of the line made: such a link is not on disk, so
+// nothing resolves it.
+func (st *state) askIfThroughLink(p string) {
+	if len(st.virt.links) == 0 {
+		return
+	}
+	cur := ""
+	for _, part := range strings.Split(p, "/") {
+		switch part {
+		case "", ".":
+			continue
+		case "..":
+			cur = filepath.Dir(cur)
+		default:
+			cur = filepath.Join(cur, part)
+		}
+		if cur != "" && (st.isLink("/"+strings.TrimPrefix(cur, "/")) || st.throughLink("/"+strings.TrimPrefix(cur, "/"))) {
+			st.askLink()
+			return
 		}
 	}
 }
@@ -1187,11 +1275,8 @@ func ruleGit(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	dirOpt, sub, rest := gitSplit(c.args)
-	wd := c.sc.wd
-	if dirOpt != "" {
-		wd = c.abs(dirOpt)
-	}
+	dirs, sub, rest := gitSplit(c.args)
+	wd := st.gitFolder(c, dirs)
 	root := repoRoot(wd)
 	o := parseOpts(rest, "")
 	if why := gitWrites(sub, rest); why != "" {
@@ -1250,7 +1335,7 @@ func ruleGit(st *state, c *call) {
 			if strings.HasPrefix(a, "-") && !afterDash {
 				continue
 			}
-			if afterDash || sub == "restore" || a == "." || st.exists(filepath.Join(wd, a)) {
+			if afterDash || sub == "restore" || a == "." || gitPathspecMagic(a) || st.exists(filepath.Join(wd, a)) {
 				paths = append(paths, a)
 			}
 		}
@@ -1334,6 +1419,15 @@ func ruleGit(st *state, c *call) {
 		}
 		st.opaque(c, "git "+sub+" is not modelled")
 	}
+}
+
+// gitPathspecMagic says whether a name given to git checkout without "--" can
+// only be a pathspec: a glob or a magic prefix such as ":/" or ":(top)". A name
+// that exists is kept without this. One that does not and has none of these
+// characters may be a branch (a branch name cannot hold any of them), which
+// overwrites nothing without -f, so it is left out (#335).
+func gitPathspecMagic(a string) bool {
+	return strings.ContainsAny(a, `*?[\:`)
 }
 
 // gitDirtyWrites adds a write for every tracked file under paths that differs from
