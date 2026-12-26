@@ -287,6 +287,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** the loop test `prototype/cmd/synapse/moved_then_written_test.go` runs eleven lines through the loop with the analysis strict, undoes each and compares every file's content; ten of the eleven failed before the fix. Unit tests in `prototype/internal/effects/movedwritten_test.go` check the plan. Round 7: see the report on #403.
 
+## Defect 54: a file written inside a moved folder was not restored on undo (2026-12-26, #430)
+
+**Command shape:** `mv sub moved && echo x > moved/f`, the same with `>>`, `: >`, `sed -i` or `cp`, `mv sub moved && mv moved/f g && echo x > g`, `mv sub moved && mv moved/f moved/h && echo x > moved/h`, and a new file made inside the moved folder (`mv sub moved && echo x > moved/new`).
+
+**Cost:** after undo, `sub/f` held `x`, or was missing, or `sub/new` and `sub/h` were left behind. Two causes. The analysis asked the disk whether `moved/f` exists, and it does not until the line runs, so the write read as a creation of nothing: the effect never reached the redirect to the original path that `destroyMoved` applies to anything inside a moved folder, and nothing captured the file's bytes. A move out of `moved/f` read a missing source. The second cause is in undo: a file made inside the moved folder was removed at `moved/new`, but undo had already moved the folder back, so the path was gone and `sub/new` stayed. Both fail the same way on `main`, with a 37,800-byte `sub/f`.
+
+**Fix:** `overlay.movedOrigin` maps a path inside a folder the line moved to where its data is on disk now, and `lstat` and `isDir` answer from there unless the line removed it, so a write or move of `moved/f` is the write or move of `sub/f`, captured as content. `undo.Apply` removes a path made inside a moved folder under the folder's old name when it is gone at its own, unless that path is a file the line moved or a capture restored.
+
+**Not changed:** a folder moved, with something inside it moved again, is still handled by `destroyMoved`'s demotion of the earlier move.
+
+**Effect:** the loop test `prototype/cmd/synapse/moved_then_written_test.go` runs the folder lines through the loop with the analysis strict, undoes each and compares every file's content; all eleven folder lines failed before the fix. Unit tests in `prototype/internal/effects/movedwritten_test.go` check the plan. Round 7: see the report on #430.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
