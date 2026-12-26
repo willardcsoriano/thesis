@@ -1054,7 +1054,7 @@ func gitSplit(args []string) (dir, sub string, rest []string) {
 		case a == "-C" && i+1 < len(args):
 			i++
 			dir = args[i]
-		case a == "-c" && i+1 < len(args):
+		case (a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace") && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:
@@ -1200,18 +1200,25 @@ func ruleGit(st *state, c *call) {
 	}
 	switch sub {
 	case "reset":
-		if root == "" {
-			return
-		}
-		if o.has("keep", "merge") {
+		if root != "" && o.has("keep", "merge") {
 			st.unrec(c, "git reset --keep and --merge rewrite the working tree and are not modelled")
 			return
 		}
 		if !o.has("hard") {
-			st.gitResetRefs(c, wd, root, rest, o)
+			if root != "" {
+				st.gitResetRefs(c, wd, root, rest, o)
+			}
 			return
 		}
+		if st.gitRepoElsewhere(c, "git reset --hard overwrites") {
+			return
+		}
+		// With no repository yet the line may still make one, so the line is
+		// checked before this returns (#393).
 		st.requireTrustedLine(c, "git reset --hard overwrites and removes")
+		if root == "" {
+			return
+		}
 		st.add(c, Effect{Kind: Meta, Path: root, Hint: "git-head"})
 		sc := c.sc.clone()
 		sc.wd = wd
@@ -1230,20 +1237,22 @@ func ruleGit(st *state, c *call) {
 	case "clean":
 		st.gitClean(c, rest)
 	case "checkout", "restore", "switch":
-		if root == "" {
-			return
-		}
 		if o.has("staged") && !o.has("worktree", "W") {
 			// Only the index changes, and it is put back from a copy.
-			st.requireTrustedLine(c, "git restore --staged changes the index")
-			st.gitIndexWrite(c, wd)
+			if root != "" {
+				st.requireTrustedLine(c, "git restore --staged changes the index")
+				st.gitIndexWrite(c, wd)
+			}
 			return
 		}
 		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && o.has("c", "C", "create", "force-create")) {
+			if root == "" {
+				return
+			}
 			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
 			return
 		}
-		if st.gitSourceWrites(c, wd, sub, rest) {
+		if root != "" && st.gitSourceWrites(c, wd, sub, rest) {
 			return
 		}
 		var paths []string
@@ -1270,6 +1279,9 @@ func ruleGit(st *state, c *call) {
 		}
 		// No paths is a forced switch or checkout: it overwrites the whole tree,
 		// wherever in it the command runs.
+		if st.gitRepoElsewhere(c, "git "+sub+" overwrites") {
+			return
+		}
 		st.gitDirtyWrites(c, wd, paths)
 	case "stash":
 		switch f := firstOperand(rest); {
@@ -1279,11 +1291,13 @@ func ruleGit(st *state, c *call) {
 		case f == "" || f == "push" || f == "save":
 			if o.has("u", "a", "include-untracked", "all") {
 				st.unrec(c, "git stash with untracked files removes files git does not track")
-			} else if root != "" {
+			} else if !st.gitRepoElsewhere(c, "git stash takes") {
 				st.gitDirtyWrites(c, wd, nil) // a stash takes the whole tree
-				// The stash entry is a ref the working-tree capture does not cover.
-				st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
-					Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
+				if root != "" {
+					// The stash entry is a ref the working-tree capture does not cover.
+					st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
+						Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
+				}
 			}
 		default:
 			st.unrec(c, "git stash "+f+" rewrites the working tree from the stash")
@@ -1376,11 +1390,19 @@ func (st *state) gitRevWrites(c *call, wd, rev string, paths []string, fromRev b
 		return st.dryChecked(&cc, append(append(append([]string{}, gitSafe...), args...), paths...), false)
 	}
 	st.requireTrustedLine(c, "git puts back")
+	if repoRoot(wd) == "" {
+		// No repository yet: there are no tracked files to overwrite. A failing
+		// rev-parse here is the answer, not a listing that stopped part way.
+		return
+	}
 	top, ok := git(nil, "rev-parse", "--show-toplevel")
 	if !ok {
 		return
 	}
 	root := strings.TrimSuffix(string(top), "\n")
+	if root == "" {
+		return
+	}
 	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", rev, "--")
 	if !ok {
 		return
@@ -1399,6 +1421,10 @@ func (st *state) gitRevWrites(c *call, wd, rev string, paths []string, fromRev b
 // gitIndexWrite records that a command rewrites the index, which undo restores
 // from a copy of the file.
 func (st *state) gitIndexWrite(c *call, wd string) {
+	// An index in another repository than the one found here is not copied (#393).
+	if st.gitRepoElsewhere(c, "git changes the index of") {
+		return
+	}
 	sc := c.sc.clone()
 	sc.wd = wd
 	cc := *c
