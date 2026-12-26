@@ -23,7 +23,6 @@ import (
 type preview struct{ dir, line string }
 
 type cleanPlan struct {
-	src      string
 	backtick map[*syntax.CallExpr]bool // calls inside a backquoted substitution
 	found    bool                      // the line holds a git clean call
 	complete bool                      // everything the line removes is in removes or a preview
@@ -39,7 +38,7 @@ type cleanPlan struct {
 }
 
 func planClean(cmd, wd string) cleanPlan {
-	p := &cleanPlan{src: cmd, complete: true}
+	p := &cleanPlan{complete: true}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
 		p.complete, p.other = false, true
@@ -389,7 +388,7 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 		if glob && (len(p.removes) > 0 || !operandsOnly && strings.ContainsAny(v[:1], "*?[")) {
 			p.complete = false
 		}
-		src := p.src[w.Pos().Offset():w.End().Offset()]
+		src := shellWord(w)
 		switch {
 		case pattern:
 			flags, pattern = append(flags, src), false
@@ -474,6 +473,44 @@ func plainWord(w *syntax.Word) (value string, glob, ok bool) {
 		return "", false, false
 	}
 	return b.String(), glob, true
+}
+
+// shellWord writes a word plainWord accepted back as shell text, from what the
+// parser took it to mean and never from the source text: the two differ where
+// the shell reads the source again (a backslash-newline the parser dropped, a
+// backquote that strips a level of escapes), and a dry run built from the
+// source can then run a command the approved line never did. Every part is
+// quoted, but a pattern character in an unquoted part, which stays live.
+func shellWord(w *syntax.Word) string {
+	var b strings.Builder
+	for _, part := range w.Parts {
+		switch x := part.(type) {
+		case *syntax.Lit:
+			for _, r := range x.Value {
+				if !strings.ContainsRune("*?[]", r) && !isSafeRune(r) {
+					b.WriteByte('\\')
+				}
+				b.WriteRune(r)
+			}
+		case *syntax.SglQuoted:
+			b.WriteString(singleQuote(x.Value))
+		case *syntax.DblQuoted:
+			for _, in := range x.Parts {
+				if l, ok := in.(*syntax.Lit); ok {
+					b.WriteString(singleQuote(l.Value))
+				}
+			}
+		}
+	}
+	return b.String()
+}
+
+func isSafeRune(r rune) bool {
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_./,:+=@%-", r)
+}
+
+func singleQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // unquotePath undoes git's quoting of an unusual file name.

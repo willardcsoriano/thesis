@@ -330,3 +330,39 @@ func TestGitCleanInBackquotesIsNotPreviewedFromSource(t *testing.T) {
 		}
 	}
 }
+
+// A line continuation inside a git clean word is dropped by the parser but
+// joined by the shell, so a preview cut from the source ran "$(rm important)"
+// as a command in the dry run, after the person approved (#361, review). The
+// preview is built from what the parser read, quoted, so the file stays.
+func TestGitCleanWithLineContinuationIsPreviewedFromParsedWords(t *testing.T) {
+	nl := "\\\n"
+	for _, line := range []string{
+		`false && x=$(git clean -fd -- "$` + nl + `(rm important)")`,
+		`false && echo "$(git clean -fd -- "$` + nl + `(rm important)")"`,
+		`false && rm u "$(git clean -fd -- "$` + nl + `(rm important)")"`,
+		`false && cat <(git clean -fd -- "$` + nl + `(rm important)")`,
+		`false && x=$(git clean -fd -e "$` + nl + `(rm important)")`,
+		`false && x=$(git clean -fd --exclude="$` + nl + `(rm important)")`,
+		"false && x=$(git clean -fd -- $" + nl + "'a\\' '&&rm important #'\n)",
+	} {
+		for _, mode := range []string{"off", "strict"} {
+			t.Run(mode+"/"+line, func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				dir := filepath.Join(t.TempDir(), "work")
+				put(t, filepath.Join(dir, "important"), "keep me\n")
+				put(t, filepath.Join(dir, "u"), "u\n")
+				t.Chdir(dir)
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+				if _, err := os.Stat(filepath.Join(dir, "important")); err != nil {
+					t.Errorf("important was removed by the dry run: %v\n%s", err, errOut.String())
+				}
+			})
+		}
+	}
+}
