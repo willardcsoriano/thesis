@@ -574,6 +574,13 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		st.collectNode(x, sc)
 	case *syntax.FuncDecl:
 		// A definition runs nothing. A later call to it is opaque (dispatch).
+		if b := x.Body; b != nil && (b.Negated || b.Background || isList(b.Cmd)) {
+			// Bash takes only the compound command as the body. The parser takes a
+			// list after it as part of the body, as in `f() { rm a; } && f`, so the
+			// call that follows would never be seen.
+			st.issue(IssueOpaque, st.text(s), "a function definition is followed by a list, which bash reads differently from the parser")
+			return
+		}
 		if x.Name != nil {
 			sc.funcs[x.Name.Value] = true
 		}
@@ -618,6 +625,12 @@ func readsStdinElsewhere(s *syntax.Stmt) bool {
 		}
 	}
 	return false
+}
+
+// isList reports whether a command joins others with &&, || or a pipe.
+func isList(c syntax.Command) bool {
+	_, ok := c.(*syntax.BinaryCmd)
+	return ok
 }
 
 // andChain flattens a && b && c, which parses as (a && b) && c, into its parts.
