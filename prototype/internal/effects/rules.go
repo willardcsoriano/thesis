@@ -503,6 +503,13 @@ func ruleRm(st *state, c *call) {
 	for _, op := range o.operands {
 		p := c.abs(op)
 		fi, ok := st.lstat(p)
+		if ok && fi.IsDir() && !rec && o.has("d", "dir") {
+			// rm -d removes a directory that is empty by the time it runs, which
+			// the disk alone does not show (rm -d d/x && rmdir d), so it is not
+			// guessed at (#416).
+			st.unresolved(c, "removes a directory with -d, whose emptiness depends on what the line has done to it")
+			continue
+		}
 		if !ok || (fi.IsDir() && !rec) {
 			continue
 		}
@@ -780,7 +787,7 @@ func ruleMkdir(st *state, c *call) {
 		p := c.abs(op)
 		var missing []string
 		for q := p; ; q = filepath.Dir(q) {
-			if _, ok := st.lstat(q); ok || q == "/" || q == "." {
+			if _, ok := st.lstat(q); (ok && !st.possiblyRemoved(q)) || q == "/" || q == "." {
 				break
 			}
 			missing = append(missing, q)
@@ -801,7 +808,7 @@ func ruleTouch(st *state, c *call) {
 	o := parseOpts(c.args, "dtrD", "date", "reference")
 	for _, op := range o.operands {
 		p := c.abs(op)
-		if st.exists(p) {
+		if st.exists(p) && !st.possiblyRemoved(p) {
 			st.virt.touched[p] = true
 		} else if !o.has("c", "no-create") {
 			st.add(c, Effect{Kind: Create, Path: p})
