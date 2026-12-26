@@ -600,11 +600,18 @@ scan:
 	}
 	// Without -I xargs adds operands when it runs, so the words here are not all
 	// the command will get.
-	words := cmd[1:]
+	full := cmd
 	if repl == "" {
-		words = gitLateOperand(cmd[0], words)
+		full = gitLateOperand(cmd)
 	}
-	if readOnlyForm(cmd[0], words, true) {
+	// env is read-only whatever it runs, so judging it by its own name would pass
+	// env git reset: judge what it runs, and let anything else reach dispatch
+	// below (#412).
+	ro := full
+	for len(ro) > 0 && ro[0] == "env" {
+		ro = stripWrapper(ro[1:], wrappers["env"])
+	}
+	if len(ro) > 0 && readOnlyForm(ro[0], ro[1:], true) {
 		return
 	}
 	var data []byte
@@ -685,24 +692,37 @@ scan:
 	}
 }
 
-// gitLateOperand adds one stand-in operand to the words of a git command that
-// xargs will add operands to, when what it adds could change what git does. git
-// config reads with a lone key and writes with a value after it (#346). With no
-// subcommand yet, the operand xargs adds may be one: reset, stash and checkout
-// all lose files (#389). Without the stand-in the words alone read as read-only.
-func gitLateOperand(name string, words []string) []string {
-	if name != "git" {
-		return words
+// gitLateOperand adds one stand-in operand to a command that xargs will add
+// operands to, when the command is git, possibly behind wrappers such as env or
+// nice, and what xargs adds could change what git does. git config reads with a
+// lone key and writes with a value after it (#346). With no subcommand yet, the
+// operand xargs adds may be one: reset, stash and checkout all lose files
+// (#389). Without the stand-in the words alone read as read-only. A wrapper
+// hands its command the same operands, so env git reads as git (#412). cmd is
+// the command with its name first; the result is cmd, extended when it needed to
+// be.
+func gitLateOperand(cmd []string) []string {
+	inner := cmd
+	for len(inner) > 0 {
+		w, ok := wrappers[inner[0]]
+		if !ok {
+			break
+		}
+		inner = stripWrapper(inner[1:], w)
 	}
-	if _, sub, _ := gitSplit(words); sub == "" || sub == "config" {
-		words = append(slices.Clone(words), "operand")
+	if len(inner) == 0 || inner[0] != "git" {
+		return cmd
+	}
+	if _, sub, _ := gitSplit(inner[1:]); sub == "" || sub == "config" {
+		cmd = append(slices.Clone(cmd), "operand")
+		inner = append(slices.Clone(inner), "operand")
 		// A trailing -C or -c takes that operand as its value, which leaves the
 		// subcommand still missing: add the one xargs may supply after it.
-		if _, sub, _ := gitSplit(words); sub == "" {
-			words = append(words, "operand")
+		if _, sub, _ := gitSplit(inner[1:]); sub == "" {
+			cmd = append(cmd, "operand")
 		}
 	}
-	return words
+	return cmd
 }
 
 // resolveProducer runs the stages before c in its pipeline and returns their output and
