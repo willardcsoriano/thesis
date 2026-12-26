@@ -452,7 +452,7 @@ func TestGitStashAndNewBranchHaveInverses(t *testing.T) {
 	}
 	br := analyze(t, wd, "git checkout -b feature", true)
 	got := inverses(br)
-	if len(got) != 2 || !strings.HasSuffix(got[1], "branch -D feature") || !strings.Contains(got[0], "checkout -q ") {
+	if len(got) != 2 || !strings.Contains(got[1], "branch -D -- \"$2\"") || !strings.HasSuffix(got[1], " feature") || !strings.Contains(got[0], "checkout -q ") {
 		t.Fatalf("branch inverse = %v issues %+v", got, br.Issues)
 	}
 	if v := analyze(t, wd, "git checkout -B main", true).Verdict(); v.Class != Unrecoverable {
