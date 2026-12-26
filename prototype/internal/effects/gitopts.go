@@ -28,6 +28,9 @@ var gitLongOpts = map[string]map[string]bool{
 		unified inter-hunk-context`),
 }
 
+// gitStashOther lists the stash subcommands that take options other than push's.
+var gitStashOther = setOf(`list show drop pop apply branch clear create store`)
+
 // gitLongOption resolves one option name (without its dashes and its =value)
 // against names, the way git's option parser does: an exact name wins, else a
 // prefix that fits exactly one name. ok is false for an unknown or ambiguous name.
@@ -65,7 +68,11 @@ func gitLongOptions(sub string, rest []string) (norm []string, unknown string) {
 		return rest, ""
 	}
 	norm = make([]string, 0, len(rest))
+	skip := false    // the next word is the value of -m or --message
+	operand := false // a word that is not an option has been seen
 	for i, a := range rest {
+		wasSkip := skip
+		skip = false
 		switch {
 		case a == "--":
 			return append(norm, rest[i:]...), ""
@@ -77,12 +84,22 @@ func gitLongOptions(sub string, rest []string) (norm []string, unknown string) {
 			}
 			if has {
 				full += "=" + val
+			} else if sub == "stash" && full == "message" {
+				skip = true
 			}
 			norm = append(norm, "--"+full)
-		case sub == "stash" && !strings.HasPrefix(a, "-") && a != "push" && a != "save":
+		case sub == "stash" && wasSkip:
+			norm = append(norm, a) // the message
+		case sub == "stash" && !strings.HasPrefix(a, "-") && !operand && gitStashOther[a]:
 			// A stash subcommand other than push and save takes other options.
+			// Any other word is a message or a pathspec and is read past.
 			return append(norm, rest[i:]...), ""
 		default:
+			if sub == "stash" && !strings.HasPrefix(a, "-") {
+				operand = true
+			} else if sub == "stash" && a == "-m" {
+				skip = true
+			}
 			norm = append(norm, a)
 		}
 	}

@@ -76,7 +76,8 @@ func TestAnAbbreviationThatGitAcceptsIsExpandedNotJustAsked(t *testing.T) {
 			t.Errorf("%q: %v %v %q, want the edit captured", cmd, v.Class, rel(wd, a), v.Reasons)
 		}
 	}
-	for _, cmd := range []string{"git stash --incl", "git stash --inc", "git stash push --incl", "git stash --al"} {
+	for _, cmd := range []string{"git stash --incl", "git stash --inc", "git stash push --incl", "git stash --al",
+		"git stash push -m msg --incl", "git stash save msg --incl", "git stash push --message=m --incl"} {
 		if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
 			t.Errorf("%q: %v %q, want it asked about", cmd, v.Class, v.Reasons)
 		}
@@ -128,6 +129,11 @@ func TestGitLongOptions(t *testing.T) {
 		{"switch", []string{"--for"}, []string{"--for"}, "--for"},
 		{"stash", []string{"--incl"}, []string{"--include-untracked"}, ""},
 		{"stash", []string{"push", "--incl"}, []string{"push", "--include-untracked"}, ""},
+		{"stash", []string{"push", "-m", "msg", "--incl"}, []string{"push", "-m", "msg", "--include-untracked"}, ""},
+		{"stash", []string{"save", "msg", "--incl"}, []string{"save", "msg", "--include-untracked"}, ""},
+		{"stash", []string{"-m", "list", "--incl"}, []string{"-m", "list", "--include-untracked"}, ""},
+		{"stash", []string{"push", "--message", "list", "--incl"}, []string{"push", "--message", "list", "--include-untracked"}, ""},
+		{"stash", []string{"save", "list", "--incl"}, []string{"save", "list", "--include-untracked"}, ""},
 		{"stash", []string{"show", "--incl"}, []string{"show", "--incl"}, ""}, // other options than push's
 		{"stash", []string{"pop", "--zzz"}, []string{"pop", "--zzz"}, ""},
 		{"clean", []string{"--forc"}, []string{"--forc"}, ""}, // its own parser decides

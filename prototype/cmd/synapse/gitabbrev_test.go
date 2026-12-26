@@ -34,6 +34,8 @@ var abbreviatedGitOptionLines = []string{
 	"git restore --sourc=HEAD --staged --worktree .",
 	"git stash push --include-un",
 	"git stash save --al",
+	"git stash push -m msg --incl",
+	"git stash save msg --incl",
 	"git stash -q --incl -- important",
 	// After a change to the index, and through other lines that wrap them.
 	"git add important; git reset -q --har",
