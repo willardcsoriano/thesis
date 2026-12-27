@@ -118,7 +118,15 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 			here := *dir
 			syntax.Walk(st.Cmd, func(n syntax.Node) bool {
 				if call, ok := n.(*syntax.CallExpr); ok {
+					from := here
 					p.call(call, &here)
+					// A cd inside may sit in a subshell, a pipe, a substitution,
+					// a background job or a branch not taken, so the call is
+					// also planned from the folder the compound started in.
+					if from != *dir {
+						at := *dir
+						p.call(call, &at)
+					}
 				}
 				return true
 			})

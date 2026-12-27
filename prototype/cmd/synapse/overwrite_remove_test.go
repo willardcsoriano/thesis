@@ -57,6 +57,13 @@ var overwriteLines = []struct {
 	{"x=$(rm a); echo $x", true},
 	{"x=$(cd sub; rm a); echo $x", true},
 	{"if true; then cd sub; rm a; fi", true},
+	// A cd inside a compound that does not apply to a later rm (#361 review).
+	{"cd sub; if false; then cd ..; else rm a; fi", true},
+	{"cd sub; for i in 1; do (cd ..); rm a; done", true},
+	{"cd sub; if true; then (cd ..); rm a; fi", true},
+	{"cd sub; for i in 1; do v=$(cd ..; pwd); rm a; done", true},
+	{"cd sub; if true; then true | cd ..; rm a; fi", true},
+	{"cd sub; if true; then cd .. & rm a; fi", true},
 	// #361: a cd that may not run, or a folder change that is not cd.
 	{"true || cd sub; rm a", true},
 	{"false && cd sub; rm a", true},
