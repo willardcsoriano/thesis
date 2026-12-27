@@ -99,10 +99,14 @@ type overlay struct {
 	// linkTo maps a symbolic link this line made to the absolute path it points at,
 	// so a later part can follow it to the folder it stands for.
 	linkTo map[string]string
+	// filled holds the folders an earlier part of the line made by moving or copying
+	// (or put something into that way): what they hold is not recorded entry by entry,
+	// so the line cannot tell whether one is empty.
+	filled map[string]bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, linkTo: map[string]string{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, linkTo: map[string]string{}, filled: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -124,6 +128,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.linkTo {
 		n.linkTo[k] = v
+	}
+	for k, v := range o.filled {
+		n.filled[k] = v
 	}
 	return n
 }
@@ -1335,6 +1342,14 @@ func (st *state) add(c *call, e Effect) {
 			st.virt.recreated[e.Path] = true
 		}
 		st.virt.created[e.Path] = e.Dir
+		if !fillsNothingUnrecorded[c.name] {
+			// mv and cp bring a whole folder's contents, and anything else may put
+			// things in that no entry records.
+			st.virt.filled[filepath.Dir(e.Path)] = true
+			if e.Dir {
+				st.virt.filled[e.Path] = true
+			}
+		}
 	case Remove:
 		st.unmake(e.Path)
 		st.virt.removed[e.Path] = true
@@ -1491,6 +1506,10 @@ func readDirLikeBash(dir string) ([]fs.DirEntry, error) {
 	}
 	return ents, err
 }
+
+// fillsNothingUnrecorded names the commands that make only what they record: a
+// folder one of them made holds just the entries recorded in it.
+var fillsNothingUnrecorded = map[string]bool{"mkdir": true, "touch": true, "git": true}
 
 // madeByTheLine reports whether dir is one an earlier part of the line created or
 // moved into place: the disk has nothing there yet. Its ancestors need no check,

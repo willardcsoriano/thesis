@@ -528,6 +528,12 @@ func ruleRmdir(st *state, c *call) {
 	for _, op := range parseOpts(c.args, "").operands {
 		p := c.abs(op)
 		if fi, ok := st.lstat(p); ok && fi.IsDir() {
+			if st.madeByTheLine(p) && st.virt.filled[p] {
+				// The line moved or copied things in, and what came with them is not
+				// listed, so it cannot be told whether the folder is empty (the review of #442).
+				st.unresolved(c, "cannot tell whether "+op+" is empty: the line moved or copied things into it")
+				continue
+			}
 			if st.madeByTheLine(p) {
 				// The folder is not on disk yet, so it holds exactly what the earlier
 				// parts of the line put in it: rmdir fails when one is still there
