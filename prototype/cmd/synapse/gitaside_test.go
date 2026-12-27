@@ -42,12 +42,12 @@ func gitAsideFolder(t *testing.T) (dir, head, refs string) {
 	runGit(t, dir, "add", ".")
 	runGit(t, dir, "commit", "-q", "-m", "init")
 	t.Chdir(dir)
-	head, refs = gitState(t, dir)
+	head, refs = gitAsideState(t, dir)
 	return dir, head, refs
 }
 
-// gitState reads HEAD and every branch, tag and remote ref by git itself.
-func gitState(t *testing.T, dir string) (head, refs string) {
+// gitAsideState reads HEAD and every branch, tag and remote ref by git itself.
+func gitAsideState(t *testing.T, dir string) (head, refs string) {
 	t.Helper()
 	read := func(args ...string) string {
 		cmd := exec.Command("git", args...)
@@ -89,7 +89,7 @@ func TestMovingGitAsideThenInitIsUndoneOrSaidNotToBe(t *testing.T) {
 						t.Errorf("not warned, and after undo %s is still there\n%s", stray, errOut.String())
 					}
 				}
-				gotHead, gotRefs := gitState(t, dir)
+				gotHead, gotRefs := gitAsideState(t, dir)
 				if gotHead != head || gotRefs != refs {
 					t.Errorf("not warned, and after undo the repository differs:\nHEAD %q, want %q\nrefs %q, want %q\n%s", gotHead, head, gotRefs, refs, errOut.String())
 				}
@@ -127,7 +127,7 @@ func TestMovingGitAsideAloneIsUndone(t *testing.T) {
 			if _, err := os.Lstat(filepath.Join(dir, "old.git")); err == nil {
 				t.Errorf("old.git is still there after undo")
 			}
-			if gotHead, gotRefs := gitState(t, dir); gotHead != head || gotRefs != refs {
+			if gotHead, gotRefs := gitAsideState(t, dir); gotHead != head || gotRefs != refs {
 				t.Errorf("after undo HEAD %q refs %q, want %q %q", gotHead, gotRefs, head, refs)
 			}
 		})
