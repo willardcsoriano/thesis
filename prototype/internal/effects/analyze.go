@@ -1558,10 +1558,36 @@ func (st *state) moveOntoALinePath(from, to string) bool {
 }
 
 // recordMove records a move of from to to. Data an earlier move of the line put at
-// from keeps the origin it had.
+// from keeps the origin it had. What earlier moves put below from goes with it, so it
+// is recorded under to as well; the old names stay, in case the move did not run
+// (#559).
 func (o *overlay) recordMove(from, to string) {
+	var below []string
+	for k := range o.movedFrom {
+		if strings.HasPrefix(k, from+"/") {
+			below = append(below, k)
+		}
+	}
+	for _, k := range below {
+		n := to + strings.TrimPrefix(k, from)
+		o.movedFrom[n], o.origin[n] = o.movedFrom[k], o.chainRoot(k)
+		if o.vacated[k] {
+			o.vacated[n] = true
+		}
+	}
 	o.origin[to] = o.chainRoot(from)
 	o.movedFrom[to] = from
+}
+
+// movedHere reports the origin of the data a move of the line put at p itself and
+// that has not been moved away or removed since. The destination of a move into a
+// renamed folder is recorded as made at the folder's origin, so without this p reads
+// as holding nothing, and what a later part destroys there is not captured (#559).
+func (o *overlay) movedHere(p string) (root string, ok bool) {
+	if _, moved := o.movedFrom[p]; !moved || o.underVacated(p) {
+		return "", false
+	}
+	return o.chainRoot(p), true
 }
 
 // vacate records that the line moved p away or removed it. A name a move filled is
@@ -2059,6 +2085,10 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	if dir, ok := st.virt.created[p]; ok {
 		return fakeInfo{name: filepath.Base(p), dir: dir}, true
 	}
+	if root, ok := st.virt.movedHere(p); ok {
+		fi, err := os.Lstat(root)
+		return fi, err == nil
+	}
 	if orig, root, ok := st.virt.movedOrigin(p); ok {
 		if st.virt.madeInMoved(root, orig) {
 			return fakeInfo{name: filepath.Base(p), dir: st.virt.created[orig]}, true
@@ -2137,6 +2167,10 @@ func (st *state) isDir(p string) bool {
 	}
 	if dir, ok := st.virt.created[p]; ok {
 		return dir
+	}
+	if root, ok := st.virt.movedHere(p); ok {
+		fi, err := os.Stat(root)
+		return err == nil && fi.IsDir()
 	}
 	if orig, root, ok := st.virt.movedOrigin(p); ok {
 		if st.virt.madeInMoved(root, orig) {
