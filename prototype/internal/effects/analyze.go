@@ -1256,6 +1256,58 @@ func (st *state) moveReusesAName(e *Effect) bool {
 	return false
 }
 
+// moveOntoALinePath reports that a move from -> to moves onto a path an earlier move of the line
+// already used in a way the chain of names cannot follow:
+//   - the destination already holds data an earlier move put there, and the mover is
+//     itself a path the line filled (mv a x && mv b a && mv a x: x is two different
+//     files);
+//   - the destination lies under a folder the line vacated and made again
+//     (mv a x && mkdir a && mv x a/);
+//   - the destination is a name the line vacated, and the moved path holds data the
+//     line put there (mv a sub && mv b a && mv sub b, sub being a folder).
+//
+// A plain move onto a name the line vacated (mv f f.bak && mv new f) is not one, and
+// neither is a move back along its own chain (mv a b && mv b a): moveReusesAName and
+// destroyMoved deal with that, and the names of those chains do say which file is which.
+// The caller checks it before it adds the move's effects: the Create or Write of the
+// destination would already be read as destroying what an earlier move put there.
+func (st *state) moveOntoALinePath(from, to string) bool {
+	e := Effect{Path: from, MovedTo: to}
+	if st.inChain(e.Path, e.MovedTo) {
+		return false
+	}
+	if _, put := st.virt.movedFrom[e.MovedTo]; put {
+		// Overwriting moved data with a file the line did not touch is a plain
+		// overwrite, which destroyMoved captures at the origin. It is the mover that
+		// the line filled (or made) earlier that the names cannot follow.
+		if _, carried := st.virt.movedFrom[e.Path]; carried {
+			return true
+		}
+		if _, made := st.virt.created[e.Path]; made {
+			return true
+		}
+	}
+	for q := filepath.Dir(e.MovedTo); q != "/" && q != "." && q != ""; q = filepath.Dir(q) {
+		if st.virt.recreated[q] {
+			return true
+		}
+	}
+	if st.virt.removed[e.MovedTo] {
+		under := e.Path + "/"
+		for k := range st.virt.movedFrom {
+			if strings.HasPrefix(k, under) {
+				return true
+			}
+		}
+		for k := range st.virt.created {
+			if strings.HasPrefix(k, under) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // chainRoot follows movedFrom back from p to the path the data first came from,
 // where it is at capture time. The walk is bounded, so a cycle cannot loop.
 func (st *state) chainRoot(p string) string {

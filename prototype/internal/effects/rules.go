@@ -566,6 +566,10 @@ func ruleMv(st *state, c *call) {
 		if target == sp {
 			continue
 		}
+		if st.moveOntoALinePath(sp, target) {
+			st.unresolved(c, "moves onto a path that an earlier move of the line wrote or vacated, so what undo must put back cannot be told apart by name")
+			return
+		}
 		if _, exists := st.lstat(target); exists {
 			if o.has("n", "no-clobber") {
 				continue

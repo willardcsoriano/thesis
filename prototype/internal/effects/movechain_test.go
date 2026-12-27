@@ -171,6 +171,14 @@ func TestASwapOrRotationThroughATemporaryNameAsks(t *testing.T) {
 		"mv a.txt x && mv b.txt a.txt && mv x b.txt",
 		"mv a.txt c.txt && mv b.txt a.txt && mv c.txt b.txt",
 		"mv a.txt x && mv b.txt a.txt && mv x b.txt && rm b.txt",
+		// A move onto a path an earlier move of the line wrote or vacated (#507 review 2).
+		"mv a.txt x && mv b.txt a.txt && mv a.txt x",
+		"mv a.txt b.txt && mv sub a.txt && mv a.txt b.txt",
+		"mv a.txt x && mkdir a.txt && mv x a.txt/",
+		"mv a.txt x && mkdir a.txt && mv x a.txt/ && mv a.txt/x a.txt/y",
+		"mv a.txt sub && mv b.txt a.txt && mv sub b.txt",
+		"mv a.txt sub && mv b.txt a.txt && mv sub b.txt && rm a.txt",
+		"mv a.txt sub && mv b.txt a.txt && mv sub b.txt && rm b.txt",
 	} {
 		a := analyze(t, wd, cmd, false)
 		if v := a.Verdict(); v.Class != Unrecoverable {

@@ -42,6 +42,14 @@ func TestFolderMovedTwiceInOneLineIsUndoneOrAsked(t *testing.T) {
 		"mv a.txt c.txt && mv b.txt a.txt && mv c.txt b.txt",
 		"mv a.txt x && mv b.txt a.txt && mv x b.txt && rm b.txt",
 		"mv a.txt x ; mv b.txt a.txt ; mv x b.txt",
+		// A move onto a path an earlier move of the line wrote or vacated asks (#507 review 2).
+		"mv a.txt x && mv b.txt a.txt && mv a.txt x",
+		"mv a.txt b.txt && mv notes.txt a.txt && mv a.txt b.txt",
+		"mv a.txt x && mkdir a.txt && mv x a.txt/",
+		"mv a.txt x && mkdir a.txt && mv x a.txt/ && mv a.txt/x a.txt/y",
+		"mv a.txt tmp && mv b.txt a.txt && mv tmp b.txt",
+		"mv a.txt tmp && mv b.txt a.txt && mv tmp b.txt && rm a.txt",
+		"mv a.txt tmp && mv b.txt a.txt && mv tmp b.txt && rm b.txt",
 		"mv a.txt b.txt && mv b.txt a.txt",
 		"mv a.txt x && mv x a.txt",
 		"mv a.txt b.txt ; mv b.txt c.txt ; mv c.txt a.txt",
@@ -58,6 +66,7 @@ func TestFolderMovedTwiceInOneLineIsUndoneOrAsked(t *testing.T) {
 				put(t, filepath.Join(dir, "b.txt"), "bee\n")
 				put(t, filepath.Join(dir, "notes.txt"), "N\n")
 				put(t, filepath.Join(dir, "d", "keep"), "k\n")
+				put(t, filepath.Join(dir, "tmp", "keep"), "t\n")
 				t.Chdir(dir)
 				before := takeTree(t, dir)
 
