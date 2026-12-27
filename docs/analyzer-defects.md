@@ -266,6 +266,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about, including harmless ones such as `git add -A; git stash`, `rm x; git reset --hard` and `git reset --hard | cat`, which is accepted. Test: `prototype/cmd/synapse/gitreset_after_test.go`, which runs each line through the loop with the analysis strict and checks the folder after undo. Round 7: see the report on #318. Found while testing it and raised apart (#328): a whole-tree `git checkout -f` or `git stash` run from a subfolder lists only that subfolder's changes.
 
+## Defect 39: `xargs env git` with the subcommand on stdin read as read-only (2026-12-26, #412)
+
+**Command shape:** `echo reset -q --hard | xargs env git`, `echo -q --hard | xargs env git reset`, and the same with `env VAR=x`, `env -i`, `env -u HOME` or `nice env` in front of git.
+
+**Cost:** the fix of defect 34 added its stand-in operand only when the command xargs runs is named `git`. With `env` in front, the line was read as `env`, which is read-only in every form, so it gave no question and no undo, and each one lost local changes. The fail-closed check let the same lines through.
+
+**Fix:** the stand-in is added to a git call behind any wrapper (`env`, `nice`, `timeout` and the rest of the wrapper table), since a wrapper hands its command the same late operands. The read-only shortcut for `env` under xargs now judges what `env` runs, with its stand-in, and no longer `env` alone. The rest reaches the wrapper's own resolution, which judges the subcommand that arrives. `xargs env git status` and `log` stay read-only.
+
+**Effect:** `xargs env git` with no subcommand asks when it cannot be resolved. Tests: `prototype/internal/effects/gitxargs_test.go`, and `prototype/cmd/synapse/gitxargs_test.go`, which runs each line through the loop with the analysis strict and checks the folder after undo; with the fix reverted, three loop rows and most of the new unit rows fail. Round 7: see the report on #412.
+
 ## Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)
 
 **Command shape:** `tar -xf cut.tar` and `unzip cut.zip` on a truncated archive, `git reset --hard`, `git checkout -- .`, `git restore .`, `git stash` in a repository whose index cannot be read, `rename .txt .md *.txt` with util-linux `rename`, and `apt-get install` when the simulation fails without printing an `E:` line.

@@ -28,6 +28,11 @@ var gitSubcommandOnStdin = []string{
 	"echo user.name=x stash | xargs git -c",
 	"echo reset -q --hard | xargs -I{} git {}",
 	"echo -q --hard | xargs git reset",
+	// Through env, which runs git with the same late operands (#412).
+	"echo reset -q --hard | xargs env git",
+	"echo -q --hard | xargs env git reset",
+	"echo reset -q --hard | xargs env VAR=x git",
+	"echo reset -q --hard | xargs nice env git",
 }
 
 func TestGitSubcommandFromStdinIsAskedAboutOrUndone(t *testing.T) {
