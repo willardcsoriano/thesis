@@ -45,7 +45,9 @@ func TestPreviewNeverRunsWhatTheLineOnlyQuotes(t *testing.T) {
 				lines = append(lines, line)
 				return run(ctx, dir, line)
 			})
-			if len(lines) == 0 {
+			// A call inside a backquote gets no dry run at all (the line is asked
+			// about unpreviewed); the other forms are run, so the check has teeth.
+			if len(lines) == 0 && !strings.Contains(cmd, "`") {
 				t.Fatal("no dry run was made: the test checks nothing")
 			}
 			if _, err := os.Stat(filepath.Join(wd, "important")); err != nil {
@@ -61,11 +63,10 @@ func TestPreviewNeverRunsWhatTheLineOnlyQuotes(t *testing.T) {
 // What the dry run is given, word for word: the value the shell reads, quoted.
 func TestPreviewQuotesEachWordByItsValue(t *testing.T) {
 	for cmd, want := range map[string]string{
-		"if false; then echo \"`git clean -fd -- \\\"q;x\\\"`\"; fi": "-- 'q;x'",
-		"git clean -fd -- \"it's\"":                                  "-- 'it'\\''s'",
-		"git clean -fd -- a*b 'c d'":                                 "-- a*b 'c d'",
-		"git clean -fd -e '*.log' -e \"x y\"":                        "-e '*.log' -e 'x y'",
-		"git clean -fd -- \"\"":                                      "-- ''",
+		"git clean -fd -- \"it's\"":           "-- 'it'\\''s'",
+		"git clean -fd -- a*b 'c d'":          "-- a*b 'c d'",
+		"git clean -fd -e '*.log' -e \"x y\"": "-e '*.log' -e 'x y'",
+		"git clean -fd -- \"\"":               "-- ''",
 	} {
 		var got string
 		Backup(context.Background(), cmd, t.TempDir(), io.Discard, func(_ context.Context, _, line string) executor.Result {
@@ -79,10 +80,12 @@ func TestPreviewQuotesEachWordByItsValue(t *testing.T) {
 }
 
 // A line the plan cannot read as git clean makes no dry run at all, and what it
-// holds is never run by the check: the same line without the if, and the $( )
-// spelling, whose escapes the parser keeps.
+// holds is never run by the check: the same line without the if, a call inside a
+// backquote under an if (#460), and the $( ) spelling, whose escapes the parser
+// keeps.
 func TestPreviewIsSkippedWhereTheQuotesCannotBeRead(t *testing.T) {
 	for _, cmd := range []string{
+		"if false; then echo \"`git clean -fd -- \\\"q;x\\\"`\"; fi",
 		"echo \"`git clean -fd -e \\\"p\\\" -- \\\"q;rm -f important;\\\"`\"",
 		"if false; then echo \"$(git clean -fd -e \\\"p\\\" -- \\\"q;rm -f important;\\\")\"; fi",
 	} {

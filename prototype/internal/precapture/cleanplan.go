@@ -23,9 +23,11 @@ import (
 type preview struct{ dir, line string }
 
 type cleanPlan struct {
-	found    bool // the line holds a git clean call
-	complete bool // everything the line removes is in removes or a preview
-	linked   bool // the starting folder is named through a symlink
+	backtick map[*syntax.CallExpr]bool // calls inside a backquoted substitution
+	found    bool                      // the line holds a git clean call
+	complete bool                      // everything the line removes is in removes or a preview
+	linked   bool                      // the starting folder is named through a symlink
+	cr       bool                      // the line holds a carriage return
 	removes  []string
 	previews []preview
 	writes   []string // files a redirect writes, copied before the line runs
@@ -37,7 +39,7 @@ type cleanPlan struct {
 }
 
 func planClean(cmd, wd string) cleanPlan {
-	p := &cleanPlan{complete: true}
+	p := &cleanPlan{complete: true, cr: strings.ContainsRune(cmd, '\r')}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
 		p.complete, p.other = false, true
@@ -49,6 +51,21 @@ func planClean(cmd, wd string) cleanPlan {
 		dir, p.complete = "", false
 	}
 	p.linked = err == nil && dir != filepath.Clean(wd)
+	// Inside backquotes the shell takes \" and \\ off before it parses, so the
+	// source text of a word there is not what runs: a preview built from it
+	// can turn a quoted pathspec into a command.
+	p.backtick = map[*syntax.CallExpr]bool{}
+	syntax.Walk(f, func(n syntax.Node) bool {
+		if cs, ok := n.(*syntax.CmdSubst); ok && cs.Backquotes {
+			syntax.Walk(cs, func(in syntax.Node) bool {
+				if c, ok := in.(*syntax.CallExpr); ok {
+					p.backtick[c] = true
+				}
+				return true
+			})
+		}
+		return true
+	})
 	for _, st := range f.Stmts {
 		p.stmt(st, &dir)
 	}
@@ -94,13 +111,29 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 	default:
 		p.complete = false
 		if st.Cmd != nil {
+			// Branches and loops may or may not run a cd in them, so after one
+			// that changes the folder it cannot be told, and what is removed
+			// next is asked about (#361). Inside, the folder is followed in
+			// the order written, so that a removal after the cd is read there.
+			here := *dir
 			syntax.Walk(st.Cmd, func(n syntax.Node) bool {
 				if call, ok := n.(*syntax.CallExpr); ok {
-					here := *dir
+					from := here
 					p.call(call, &here)
+					// A cd inside may sit in a subshell, a pipe, a substitution,
+					// a background job or a branch not taken, so the call is
+					// also planned from the folder the compound started in.
+					if from != *dir {
+						at := *dir
+						p.call(call, &at)
+					}
 				}
 				return true
 			})
+			if here != *dir {
+				*dir = ""
+				p.complete, p.unsure = false, true
+			}
 		}
 	}
 }
@@ -109,12 +142,30 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 	if len(c.Assigns) > 0 || len(c.Args) == 0 {
 		p.complete = false
 	}
+	for _, a := range c.Assigns {
+		p.substitutions(a, *dir)
+	}
+	for _, w := range c.Args {
+		p.substitutions(w, *dir)
+	}
 	if len(c.Args) == 0 {
 		return
 	}
 	name, _, ok := plainWord(c.Args[0])
 	args := c.Args[1:]
+	// "command cd" and "builtin cd" change folder like cd does.
+	if ok && (name == "command" || name == "builtin") && len(args) > 0 {
+		if inner, _, ok2 := plainWord(args[0]); ok2 && (inner == "cd" || inner == "pushd" || inner == "popd") {
+			name, args = inner, args[1:]
+		}
+	}
 	switch {
+	case ok && name == "pushd" && len(args) == 1:
+		*dir = p.cd(args, *dir)
+	case ok && (name == "pushd" || name == "popd"):
+		// The stack decides where it goes.
+		p.complete, p.unsure = false, true
+		*dir = ""
 	case ok && filepath.Base(name) == "mv":
 		p.complete, p.other, p.moves = false, true, true
 	case ok && name == "cd":
@@ -123,6 +174,12 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 		p.rm(args, *dir)
 	case ok && name == "git" && len(args) > 0:
 		if sub, _, ok := plainWord(args[0]); ok && sub == "clean" {
+			if p.backtick[c] {
+				// No preview is built from source text the shell reads
+				// differently: say it cannot be previewed, and ask.
+				p.found, p.complete, p.other = true, false, true
+				return
+			}
 			p.gitClean(args[1:], *dir)
 			return
 		}
@@ -134,6 +191,29 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 	default:
 		p.complete, p.other = false, true
 	}
+}
+
+// substitutions plans what a command or process substitution inside n runs.
+// Its words are read before the command that holds them, in a shell of their
+// own, so a write in one reaches a file the line then removes (#361).
+func (p *cleanPlan) substitutions(n syntax.Node, dir string) {
+	syntax.Walk(n, func(n syntax.Node) bool {
+		var stmts []*syntax.Stmt
+		switch x := n.(type) {
+		case *syntax.CmdSubst:
+			stmts = x.Stmts
+		case *syntax.ProcSubst:
+			stmts = x.Stmts
+		default:
+			return true
+		}
+		p.complete, p.other = false, true
+		sub := dir
+		for _, s := range stmts {
+			p.stmt(s, &sub)
+		}
+		return false
+	})
 }
 
 // redirects notes the files written by name. A redirect writes into the file
@@ -317,7 +397,7 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 		if glob && (len(p.removes) > 0 || !operandsOnly && strings.ContainsAny(v[:1], "*?[")) {
 			p.complete = false
 		}
-		src := wordText(w)
+		src := shellWord(w)
 		switch {
 		case pattern:
 			flags, pattern = append(flags, src), false
@@ -350,7 +430,10 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 	if dry {
 		return // removes nothing
 	}
-	if dir == "" || pattern {
+	// The parser drops a carriage return before a newline and splits a word at
+	// any other, where bash keeps it in the word, so the dry run would read a
+	// different pattern than the line does.
+	if dir == "" || pattern || p.cr {
 		p.complete = false
 		return
 	}
@@ -404,40 +487,50 @@ func plainWord(w *syntax.Word) (value string, glob, ok bool) {
 	return b.String(), glob, true
 }
 
-// wordText writes a word plainWord accepted so a shell reads it as the same
-// value, built from the parsed parts and never from the line's source text. A
-// slice of the source is not what the shell reads when the word sits in a
-// backquoted substitution inside double quotes: the shell strips the \" escapes
-// first, the slice keeps them, and the quoting turns inside out, so a quoted
-// pathspec runs as a command when the dry run does (#460). Unquoted parts go as
-// they are, so a pattern still expands in the dry run as it will in the line;
-// quoted parts go in single quotes.
-func wordText(w *syntax.Word) string {
+// shellWord writes a word plainWord accepted back as shell text, from what the
+// parser took it to mean and never from the source text: the two differ where
+// the shell reads the source again (a backslash-newline the parser dropped, a
+// backquote that strips a level of escapes), and a dry run built from the
+// source can then run a command the approved line never did. Every part is
+// quoted, but a pattern character in an unquoted part, which stays live.
+func shellWord(w *syntax.Word) string {
 	var b strings.Builder
 	for _, part := range w.Parts {
 		switch x := part.(type) {
 		case *syntax.Lit:
-			b.WriteString(x.Value)
+			for _, r := range x.Value {
+				if !strings.ContainsRune("*?[]", r) && !isSafeRune(r) {
+					b.WriteByte('\\')
+				}
+				b.WriteRune(r)
+			}
 		case *syntax.SglQuoted:
-			b.WriteString(shellQuote(x.Value))
+			b.WriteString(singleQuote(x.Value))
 		case *syntax.DblQuoted:
-			var in strings.Builder
-			for _, q := range x.Parts {
-				if l, ok := q.(*syntax.Lit); ok {
-					in.WriteString(l.Value)
+			n := b.Len()
+			for _, in := range x.Parts {
+				if l, ok := in.(*syntax.Lit); ok {
+					b.WriteString(singleQuote(l.Value))
 				}
 			}
-			b.WriteString(shellQuote(in.String()))
+			if b.Len() == n {
+				// An empty "" still ends the piece before it: left out, the next
+				// piece (a ~) is read as the start of a tilde word.
+				b.WriteString("''")
+			}
 		}
 	}
 	if b.Len() == 0 {
-		return "''"
+		return "''" // an empty word is still a word, or the next one is read as its operand
 	}
 	return b.String()
 }
 
-// shellQuote quotes s as one word that stays literal in any shell.
-func shellQuote(s string) string {
+func isSafeRune(r rune) bool {
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_./,:+=@%-!^~", r)
+}
+
+func singleQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
