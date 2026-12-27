@@ -33,7 +33,8 @@ func TestFolderChangesAreFollowedOrReported(t *testing.T) {
 		{"cd sub; cd ..; rm a", true},
 		{"command rm sub/a", true},
 		{"! cd sub; rm a", true},
-		{"cd sub & rm a", true}, // the cd is in a shell of its own
+		{"cd sub & rm a", true},   // the cd is in a shell of its own
+		{"pushd sub; rm a", true}, // one folder named: followed as cd is
 
 		// Not followed, so reported before running.
 		{"eval cd sub; rm a", false},
@@ -42,7 +43,6 @@ func TestFolderChangesAreFollowedOrReported(t *testing.T) {
 		{"case x in x) cd sub;; y) cd ..;; esac; rm a", false},
 		{"if true; then cd sub; else cd ..; fi; rm a", false},
 		{"while rm a; do cd sub; done", false},
-		{"pushd sub; rm a", false},
 		{"popd; rm a", false},
 		{"source ./x.sh; rm a", false},
 		{". ./x.sh; rm a", false},
