@@ -110,6 +110,29 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 	}
 }
 
+// rsync's backups (-b, --backup-dir; --suffix only with -b) and the parents --mkpath makes are
+// paths its itemized dry run does not list as creations, so undo left them behind
+// (item.txt~, bk/, new/ and new/deep/; #268). The options ask instead of
+// modelling the names, which depend on --suffix, on where --backup-dir is and on
+// --delete's own backups.
+func TestRsyncBackupsAndMkpathAsk(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"rsync -aI -b dir_a/ dir_c/",
+		"rsync -aIb dir_a/ dir_c/",
+		"rsync -aI --backup dir_a/ dir_c/",
+		"rsync -aI -b --backup-dir=bk dir_a/ dir_c/",
+		"rsync -aI --backup-dir bk dir_a/ dir_c/",
+		"rsync -aI -b --suffix=.old dir_a/ dir_c/",
+		"rsync -a --mkpath dir_a/ new/deep/",
+	} {
+		c := Case{ID: "backup", Setup: nestingSetup, Cmd: cmd}
+		for variant := 1; variant <= 3; variant++ {
+			mustAsk(t, bw, c, variant)
+		}
+	}
+}
+
 // The neighbours of those cases add nothing under what they copy, so they still
 // run, and the gate's undo (V3, the variant round 7 and composecheck are judged
 // on) must put the tree back exactly. V1 and V2, the older directory-diff paths,
