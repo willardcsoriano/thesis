@@ -265,3 +265,29 @@ func TestContentRestoreRestoresTheModeOfARecreatedFile(t *testing.T) {
 		t.Fatalf("mode = %v, want 0644", fi.Mode().Perm())
 	}
 }
+
+// A content backup whose folder is gone: an earlier undo step (git reset --hard
+// back to the old commit) removes the folder of a file the other commit added,
+// and the file saved from that folder could not be written back (defect 37).
+func TestContentRestoreMakesItsFolderAgain(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	f := filepath.Join(dir, "deep", "deeper", "x")
+	write(t, f, "mine\n", 0o640)
+	cbs, errs := BackupContent([]string{f})
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, "deep")); err != nil {
+		t.Fatal(err)
+	}
+	if errs := Apply(Entry{Dir: dir, Command: "x", ContentBackups: cbs}); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	if got := read(t, f); got != "mine\n" {
+		t.Fatalf("content after undo = %q", got)
+	}
+	if fi, err := os.Stat(f); err != nil || fi.Mode().Perm() != 0o640 {
+		t.Fatalf("mode after undo = %v, %v", fi, err)
+	}
+}
