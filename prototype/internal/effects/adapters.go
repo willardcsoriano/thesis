@@ -1474,7 +1474,7 @@ func ruleGit(st *state, c *call) {
 		// Reset to another commit also writes what that commit holds over a file
 		// git does not track.
 		if t := gitFirstTreeish(rest); t != "" {
-			st.gitTargetWrites(c, wd, root, t, nil)
+			st.gitTargetWrites(c, wd, root, t, nil, false)
 		}
 	case "clean":
 		st.gitClean(c, rest)
@@ -1524,9 +1524,10 @@ func ruleGit(st *state, c *call) {
 			if start == "" {
 				start = "HEAD"
 			}
-			// ... over files git does not track and over changes it does.
-			if forced {
-				st.gitTargetWrites(c, wd, root, start, nil)
+			// ... over files git does not track and over changes it does. An unforced
+			// one refuses over an untracked file, but not over an ignored one.
+			if forced || nb.start != "" {
+				st.gitTargetWrites(c, wd, root, start, nil, !forced)
 			}
 			st.gitNewBranch(c, root, nb.name, nb.start, nb.track, o.has("B", "C", "force-create"))
 			// A create moves the tree as well when it is merged, or starts from a
@@ -1544,8 +1545,11 @@ func ruleGit(st *state, c *call) {
 		// saved to that name (#392).
 		commit := ""
 		if target, scope, ok := st.gitCheckoutTarget(c, sub, rest, wd, o); ok {
-			st.gitTargetWrites(c, wd, root, target, scope)
-			if sub == "checkout" {
+			ignoredOnly := len(scope) == 0 && !o.has("f", "force", "discard-changes")
+			st.gitTargetWrites(c, wd, root, target, scope, ignoredOnly)
+			// A lone operand of an unforced line may as well name paths (":/", "*"),
+			// so it stays in the list below.
+			if sub == "checkout" && !ignoredOnly {
 				commit = target
 			}
 		}
@@ -1764,10 +1768,10 @@ func gitFirstTreeish(rest []string) string {
 // gitCheckoutTarget reads which commit a checkout, switch or restore line puts in
 // the working tree, and which paths of it. A switch or checkout that forces, and
 // any form that names paths, writes over what is in its way with no refusal. An
-// unforced switch is left alone: git refuses when an untracked file is in the way.
-// ok is false when the line takes nothing from another commit.
+// unforced switch refuses when an untracked file is in the way, unless git ignores
+// that file: it is overwritten (--overwrite-ignore is the default), so the caller
+// reads the ignored files for it. ok is false when the line takes nothing from another commit.
 func (st *state) gitCheckoutTarget(c *call, sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
-	forced := o.has("f", "force", "discard-changes")
 	var before, after []string
 	dashed := false
 	for i := 0; i < len(rest); i++ {
@@ -1799,9 +1803,6 @@ func (st *state) gitCheckoutTarget(c *call, sub string, rest []string, wd string
 	}
 	first := before[0]
 	scope := append(before[1:], after...)
-	if len(scope) == 0 && !forced {
-		return "", nil, false
-	}
 	if first == "." {
 		return "", nil, false // a path of the index, not another commit
 	}
@@ -1823,7 +1824,13 @@ func (st *state) gitCheckoutTarget(c *call, sub string, rest []string, wd string
 // the commit needs a folder. A directory where the commit has a file cannot be
 // saved, so the line is not resolved. A target that cannot be listed is not
 // resolved either, so the line asks.
-func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []string) {
+//
+// ignoredOnly is for a switch or checkout that does not force: git refuses over
+// an untracked file that is not ignored and changes nothing, so only the files
+// git ignores are in the way. A target that is no commit is a path, which writes
+// nothing from another commit, or a name git makes a branch of from the remote
+// branch of that name, which is then the commit read.
+func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []string, ignoredOnly bool) {
 	sc := c.sc.clone()
 	sc.wd = root
 	cc := *c
@@ -1838,7 +1845,24 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 		return
 	}
 	if id == "" {
-		st.unresolved(c, "the commit being put back, "+target+", cannot be read")
+		if !ignoredOnly {
+			st.unresolved(c, "the commit being put back, "+target+", cannot be read")
+			return
+		}
+		// No branch name holds these, and for-each-ref would read them as a
+		// pattern over every branch.
+		if strings.ContainsAny(target, `*?[\`) {
+			return
+		}
+		// Which remote git takes depends on its configuration, so every branch of
+		// the name is read: more is saved, never less.
+		refs, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "for-each-ref", "--format=%(refname)", "refs/remotes/*/"+target))
+		if !ok {
+			return
+		}
+		for _, ref := range strings.Fields(string(refs)) {
+			st.gitTargetWrites(c, wd, root, ref, paths, ignoredOnly)
+		}
 		return
 	}
 	tree, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-tree", "-r", "-z", "--name-only", "--full-tree", id))
@@ -1852,6 +1876,44 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 	tracked := map[string]bool{}
 	for _, f := range bytes.Split(idx, []byte{0}) {
 		tracked[string(f)] = true
+	}
+	// The files git ignores. A folder that is all ignored is listed once, with a
+	// slash, instead of file by file.
+	var ignored map[string]bool
+	var ignoredDirs []string
+	if ignoredOnly {
+		out, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"))
+		if !ok {
+			return
+		}
+		ignored = map[string]bool{}
+		for _, name := range bytes.Split(out, []byte{0}) {
+			f := string(name)
+			if f == "" {
+				continue
+			}
+			if strings.HasSuffix(f, "/") {
+				ignoredDirs = append(ignoredDirs, f)
+				f = strings.TrimSuffix(f, "/")
+			}
+			// The folders that hold it are in the way too: git removes one of
+			// them whole to put a file of its name there.
+			ignored[f] = true
+			for d := filepath.Dir(f); d != "." && d != "/"; d = filepath.Dir(d) {
+				ignored[d] = true
+			}
+		}
+	}
+	isIgnored := func(f string) bool {
+		if ignored[f] {
+			return true
+		}
+		for _, d := range ignoredDirs {
+			if strings.HasPrefix(f, d) || f+"/" == d {
+				return true
+			}
+		}
+		return false
 	}
 	var scope []string // names relative to the top of the tree
 	for _, p := range paths {
@@ -1891,6 +1953,9 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 			continue
 		}
 		if fi, there := st.lstat(p); there {
+			if ignoredOnly && !isIgnored(f) {
+				continue
+			}
 			if fi.IsDir() {
 				st.unresolved(c, "a folder is where the commit being checked out has a file")
 				continue
@@ -1908,7 +1973,7 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 				st.add(c, Effect{Kind: Create, Path: p})
 				break
 			}
-			if fi, there := st.lstat(d); there && !fi.IsDir() {
+			if fi, there := st.lstat(d); there && !fi.IsDir() && (!ignoredOnly || isIgnored(strings.TrimPrefix(d, root+"/"))) {
 				st.gitWriteOver(c, root, p, true)
 				cleared[d] = true
 				break

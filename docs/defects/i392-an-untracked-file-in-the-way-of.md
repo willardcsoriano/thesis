@@ -16,7 +16,7 @@ Defect #392 in the recoverability analysis (`prototype/internal/effects`, or und
 
 The second review also reported a staged rename hiding the untracked name from `git diff --name-only`, and a start point written `A...B` passing the commit check. Main had closed both by the time the branch merged it, and the branch's tests for them pass on main's code.
 
-**Not covered:** a switch or checkout without a force flag and without paths is left alone, because git refuses when a non-ignored untracked file is in the way. It still overwrites an ignored file silently, which is raised apart. A branch name that only exists on a remote (`git checkout feature`) is not forced, so it is not read.
+**Not covered:** a switch or checkout without a force flag and without paths is left alone, because git refuses when a non-ignored untracked file is in the way. That left an ignored file overwritten silently, and a branch name that only a remote has unread; defect #467 covers both.
 
 **Effect:** a forced switch, a hard reset to another commit and a checkout or restore of paths from another commit save the files in their way, and ask when the commit cannot be read. Tests: `prototype/cmd/synapse/gituntracked_test.go` runs twelve lines through the loop in the strict and capture modes and checks the folder after undo (twenty rows failed before the fix); `TestGitTargetOverUntrackedFiles` in `internal/effects` and `TestContentRestoreMakesItsFolderAgain` in `internal/undo`. Round 7: see the report on #392.
 
