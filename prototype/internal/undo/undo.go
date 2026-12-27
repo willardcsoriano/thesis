@@ -929,7 +929,7 @@ func moveBack(from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
 	}
-	err := os.Rename(from, to)
+	err := renameGranting(os.Rename, from, to)
 	if err == nil {
 		return nil
 	}
@@ -947,7 +947,7 @@ func moveBack(from, to string) error {
 	if rerr := os.Remove(to); rerr != nil {
 		return err
 	}
-	return os.Rename(from, to)
+	return renameGranting(os.Rename, from, to)
 }
 
 // restoreTrashed moves a trashed item back. When a directory of the same name exists
