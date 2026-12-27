@@ -1148,7 +1148,10 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
-	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove) && st.destroyMoved(c, &e) {
+	if e.Hint == "" && e.Kind == Remove && e.MovedTo != "" && st.carryMove(&e) {
+		return
+	}
+	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta || e.Kind == Create) && st.destroyMoved(c, &e) {
 		return
 	}
 	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta) {
@@ -1180,6 +1183,61 @@ func (st *state) add(c *call, e Effect) {
 	st.an.Effects = append(st.an.Effects, e)
 }
 
+// carryMove records a move of data that an earlier part of the line moved into place
+// (mv a b && mv b c): the same data goes on to a new path, so nothing is destroyed,
+// and undo moves it back along the chain. The first move stays a move, and so does
+// this one; demoteMove turns the whole chain into one captured removal of the origin
+// if a later part destroys the data. It reports whether the move was recorded. A move
+// onto a path of the chain (a cycle), or out of a path the earlier move overwrote
+// (the old file there is captured, not the moved one), is left to destroyMoved.
+func (st *state) carryMove(e *Effect) bool {
+	if _, moved := st.virt.movedFrom[e.Path]; !moved {
+		return false
+	}
+	for _, x := range st.an.Effects {
+		if x.Kind == Write && x.Path == e.Path {
+			return false
+		}
+	}
+	if st.inChain(e.Path, e.MovedTo) {
+		return false
+	}
+	// The data is no longer at e.Path, but a later removal of that path is still a
+	// removal of this chain's data when the move did not run, so it stays in movedFrom.
+	st.virt.removed[e.Path] = true
+	st.virt.movedFrom[e.MovedTo] = e.Path
+	st.an.Effects = append(st.an.Effects, *e)
+	return true
+}
+
+// chainRoot follows movedFrom back from p to the path the data first came from,
+// where it is at capture time. The walk is bounded, so a cycle cannot loop.
+func (st *state) chainRoot(p string) string {
+	for i := 0; i <= len(st.virt.movedFrom); i++ {
+		src, ok := st.virt.movedFrom[p]
+		if !ok {
+			return p
+		}
+		p = src
+	}
+	return p
+}
+
+// inChain reports whether q is on the chain that p belongs to.
+func (st *state) inChain(p, q string) bool {
+	for i := 0; i <= len(st.virt.movedFrom); i++ {
+		if p == q {
+			return true
+		}
+		src, ok := st.virt.movedFrom[p]
+		if !ok {
+			return false
+		}
+		p = src
+	}
+	return true
+}
+
 // destroyMoved handles an effect that overwrites or removes data an earlier part of
 // this line moved into place. Moving it back would no longer return the right data,
 // so the earlier move is demoted to a plain removal, which is captured before the
@@ -1203,14 +1261,31 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 			continue
 		}
 		if q == e.Path {
+			if e.Kind == Create {
+				continue
+			}
 			st.demoteMove(src, q)
 			return false // still apply the effect: the destination is one the line made
 		}
 		rel, _ := filepath.Rel(q, e.Path)
 		orig := *e
-		orig.Path = filepath.Join(src, rel)
-		if _, err := os.Lstat(orig.Path); err != nil {
-			return true // nothing was there to lose
+		orig.Path = filepath.Join(st.chainRoot(src), rel)
+		_, made := st.virt.created[orig.Path]
+		_, err := os.Lstat(orig.Path)
+		there := made || err == nil
+		switch e.Kind {
+		case Create, Write:
+			// A file made or rewritten inside a moved folder is, at capture time, a
+			// new file or an existing one in the folder's origin, which moving the
+			// folder back puts it in.
+			orig.Kind = Create
+			if there {
+				orig.Kind = Write
+			}
+		default:
+			if !there {
+				return true // nothing was there to lose
+			}
 		}
 		st.add(c, orig)
 		return true
@@ -1218,15 +1293,36 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 	return false
 }
 
-// demoteMove turns the earlier move of src to dst into a plain removal of src, which
-// the plan captures, because moving back would no longer return the data.
+// demoteMove turns the earlier move of src to dst into a plain removal of the origin
+// of the data, which the plan captures, because moving back would no longer return
+// the data. When the move is one link of a chain (mv a b && mv b c), the whole chain
+// becomes one removal of its origin, as a single move does.
 func (st *state) demoteMove(src, dst string) {
-	for i := range st.an.Effects {
-		if x := &st.an.Effects[i]; x.Kind == Remove && x.Path == src && x.MovedTo == dst {
-			x.MovedTo = ""
+	root := st.chainRoot(src)
+	nodes := map[string]bool{root: true}
+	for grew := true; grew; {
+		grew = false
+		for _, x := range st.an.Effects {
+			if x.Kind == Remove && x.MovedTo != "" && nodes[x.Path] && !nodes[x.MovedTo] {
+				nodes[x.MovedTo] = true
+				grew = true
+			}
 		}
 	}
-	delete(st.virt.movedFrom, dst)
+	kept := st.an.Effects[:0]
+	for _, x := range st.an.Effects {
+		if x.Kind == Remove && x.MovedTo != "" && nodes[x.Path] && nodes[x.MovedTo] {
+			if x.Path != root {
+				continue // an intermediate link: the origin's removal covers it
+			}
+			x.MovedTo = ""
+		}
+		kept = append(kept, x)
+	}
+	st.an.Effects = kept
+	for q := range nodes {
+		delete(st.virt.movedFrom, q)
+	}
 }
 
 // lineChangesUnder reports whether an earlier part of the line created, moved into,
@@ -1391,11 +1487,39 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	if dir, ok := st.virt.created[p]; ok {
 		return fakeInfo{name: filepath.Base(p), dir: dir}, true
 	}
+	if o, ok := st.viaMoved(p); ok {
+		if dir, made := st.virt.created[o]; made {
+			return fakeInfo{name: filepath.Base(p), dir: dir}, true
+		}
+		fi, err := os.Lstat(o)
+		return fi, err == nil
+	}
 	if st.virt.removedUnder(p) {
 		return nil, false
 	}
 	fi, err := os.Lstat(p)
 	return fi, err == nil
+}
+
+// viaMoved maps a path inside a directory that an earlier part of the line moved into
+// place to the path the data has at capture time, which is where it can be looked
+// at now (mv sub moved && chmod 600 moved/f: moved/f is sub/f). It reports false for
+// a path that is not inside a moved directory, or that the line removed since.
+func (st *state) viaMoved(p string) (string, bool) {
+	for q := filepath.Dir(p); q != "/" && q != "."; q = filepath.Dir(q) {
+		if _, ok := st.virt.movedFrom[q]; !ok {
+			continue
+		}
+		root := st.chainRoot(q)
+		o := filepath.Join(root, strings.TrimPrefix(p, q))
+		for x := o; x != root && x != "/" && x != "."; x = filepath.Dir(x) {
+			if st.virt.removed[x] {
+				return "", false
+			}
+		}
+		return o, true
+	}
+	return "", false
 }
 
 func (st *state) exists(p string) bool { _, ok := st.lstat(p); return ok }
@@ -1404,6 +1528,13 @@ func (st *state) exists(p string) bool { _, ok := st.lstat(p); return ok }
 func (st *state) isDir(p string) bool {
 	if dir, ok := st.virt.created[p]; ok {
 		return dir
+	}
+	if o, ok := st.viaMoved(p); ok {
+		if dir, made := st.virt.created[o]; made {
+			return dir
+		}
+		fi, err := os.Stat(o)
+		return err == nil && fi.IsDir()
 	}
 	if st.virt.removedUnder(p) {
 		return false
