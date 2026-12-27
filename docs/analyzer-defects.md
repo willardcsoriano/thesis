@@ -20,13 +20,21 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 39: `xargs env git` with the subcommand on stdin read as read-only (2026-12-26, #412)](#defect-39-xargs-env-git-with-the-subcommand-on-stdin-read-as-read-only-2026-12-26-412)
+- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 56: A copy that races a change to its source (2026-12-26, #253)](#defect-56-a-copy-that-races-a-change-to-its-source-2026-12-26-253)
 - [Defect 34: `xargs git` with the subcommand on stdin read as read-only (2026-12-25, #389)](#defect-34-xargs-git-with-the-subcommand-on-stdin-read-as-read-only-2026-12-25-389)
 - [Defect 35: an abbreviated long option bypassed the `git reset`, `checkout`, `restore`, `switch` and `stash` rules (2026-12-25, #390)](#defect-35-an-abbreviated-long-option-bypassed-the-git-reset-checkout-restore-switch-and-stash-rules-2026-12-25-390)
 - [Defect 36: a forced branch create, or one from another commit, was never previewed (2026-12-25, #391)](#defect-36-a-forced-branch-create-or-one-from-another-commit-was-never-previewed-2026-12-25-391)
-- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
 - [Defect 40: git paths read from a file were not asked about (2026-12-26, #413)](#defect-40-git-paths-read-from-a-file-were-not-asked-about-2026-12-26-413)
-- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 42: a function defined in a list was never called as far as the analysis could see (2026-12-26, #415)](#defect-42-a-function-defined-in-a-list-was-never-called-as-far-as-the-analysis-could-see-2026-12-26-415)
 - [Defect 44: a stash message named like a subcommand read as that subcommand (2026-12-26, #419)](#defect-44-a-stash-message-named-like-a-subcommand-read-as-that-subcommand-2026-12-26-419)
+- [Defect 45: undo reset a repository in the wrong folder, and kept one commit for a line that reset two (2026-12-26, #329)](#defect-45-undo-reset-a-repository-in-the-wrong-folder-and-kept-one-commit-for-a-line-that-reset-two-2026-12-26-329)
+- [Defect 46: `git --git-dir=… --work-tree=… reset --hard` was analysed against the folder the line ran in (2026-12-26, #401)](#defect-46-git---git-dir---work-tree-reset---hard-was-analysed-against-the-folder-the-line-ran-in-2026-12-26-401)
+- [Defect 57: rsync backups and `--mkpath` parents left behind by undo (2026-12-26, #268)](#defect-57-rsync-backups-and---mkpath-parents-left-behind-by-undo-2026-12-26-268)
+- [Defect 48: `git reset` without `--hard`, `checkout REV -- FILE` and `restore` from a revision or `--staged` were called recoverable with an empty plan (2026-12-26, #404)](#defect-48-git-reset-without---hard-checkout-rev----file-and-restore-from-a-revision-or---staged-were-called-recoverable-with-an-empty-plan-2026-12-26-404)
+- [Defect 55: `git add`, `git stage`, `git rm --cached` and `git mv` change the index and were called recoverable with an empty plan (2026-12-26, #432)](#defect-55-git-add-git-stage-git-rm---cached-and-git-mv-change-the-index-and-were-called-recoverable-with-an-empty-plan-2026-12-26-432)
+- [Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)](#defect-38-git-reset---hard-checkout-restore-switch-and-stash-with-no-repository-yet-or-one-named-by-an-option-2026-12-25-393)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -419,11 +427,13 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Cost:** `git add` fell through to the list of subcommands that are safe because they leave the working tree alone, and `git rm --cached` returned at once, so the plan held nothing. After either, `git status` and `git diff --cached` differed from before and `synapse undo` did not put them back. `git mv` records the file move, but the rename it makes in the index was not.
 
-**Fix:** each of these captures a copy of `<gitdir>/index`, the way `reset` and `restore --staged` do, and takes the line rule of defect 27 (one such command plus `cd` and read-only commands). A dry run (`-n`, `--dry-run`) changes nothing and captures nothing. `git rm` without `--cached` is unchanged: it removes files, which are captured as before.
+**Fix:** each of these captures a copy of `<gitdir>/index`, the way `reset` and `restore --staged` do, and takes the line rule of defect 27 (one such command plus `cd` and read-only commands). A dry run (`-n`, `--dry-run`, or any unique prefix of it) changes nothing and captures nothing, unless a later `--no-dry-run` cancels it (`git add -n --no-dry-run f` is a real add); reading stops at `--`. `git rm` without `--cached` removes files, which are captured as before, and counts as a changing command on the line, so `git rm f && git clean -fd` is untrusted and asks.
 
 **Not changed:** the objects `git add` writes into the object store stay (they are new files nothing refers to, and `git gc` removes them), and `git add -A && git commit -m x` asks (checked with the loop on 2026-12-26), so the commit is warned about rather than undone.
 
 **After merging #393 (defect 38):** a repository named by `--git-dir`, `--work-tree` or `GIT_DIR` is not the one whose index is copied, so the index copy asks in those cases (`gitIndexWrite` calls `gitRepoElsewhere`); `TestGitIndexCommandsNamingARepositoryAsk` has seven lines, five of which read as safe without it.
+
+**Outside any repository, or through a link (review of #441):** git resolves a link in the working folder before it looks for the repository, while `repoRoot` walks the path as written. `gitIndexRepo` asks when `GIT_DIR` or `GIT_WORK_TREE` is set on the line (`export` or a prefix assignment), when the folder or an ancestor is a link made earlier on the same line, and when the repository found through the resolved path differs from the one found through the written path. A `cd` into such a link makes the folder unknown, so the git rules ask. With no repository at all git fails by itself, so nothing asks. `TestGitIndexOutsideTheRepositoryAround`, `TestGitDryRun` and `TestPlainGitRmBesideAClean` cover these, and ten rows in `git_rewind_test.go` run them through the loop (all ten failed on the earlier rules).
 
 **Effect:** these lines are undone exactly. Tests: `prototype/cmd/synapse/git_rewind_test.go` runs 17 rows through the loop with the analysis strict and compares the branch, the index, the diffs and the tree after undo (15 of the 17 failed on the unfixed code; the two that passed are dry runs), and a second test requires the single-command rows to be undone, never asked about; `prototype/internal/effects/resolvers_test.go` checks the plan. A line with two of these commands, `git add -A && git mv a b`, asks.
 
