@@ -115,3 +115,89 @@ func TestRemovalElsewhereBeforeRsyncStaysResolved(t *testing.T) {
 		}
 	}
 }
+
+// ln -n treats a last operand that is a link to a directory as a file to replace,
+// but not when it is written "lnk/" or "lnk/.", which name the directory the link
+// leads to: the new link goes inside it and replaces the file there (#446).
+func TestLnNoDereferenceOnADirectorySpelling(t *testing.T) {
+	wd := linkCopyFixture(t)
+	if err := os.WriteFile(filepath.Join(wd, "dir_b", "a.txt"), []byte("precious\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runRuleCasesIn(t, wd, []ruleCase{
+		{"ln -sfn a.txt lnk/", false, RecoverableWithCapture, []string{"remove lnk/a.txt"}, []string{"remove lnk"}},
+		{"ln -sfn ../a.txt lnk/.", false, RecoverableWithCapture, []string{"remove lnk/a.txt"}, []string{"remove lnk"}},
+		{"ln -snf a.txt lnk/", false, RecoverableWithCapture, []string{"remove lnk/a.txt"}, []string{"remove lnk"}},
+		{"ln -sf --no-dereference a.txt ./lnk/", false, RecoverableWithCapture, []string{"remove lnk/a.txt"}, []string{"remove lnk"}},
+		// Written without a slash, -n replaces the link itself.
+		{"ln -sfn a.txt lnk", false, RecoverableWithCapture, []string{"remove lnk"}, []string{"remove lnk/a.txt"}},
+	})
+}
+
+// GNU cp and ln read an unambiguous prefix of a long option as that option, so
+// --no-deref is --no-dereference and --arch is --archive; one that names no single
+// option, with a link among the operands, asks (#446).
+func TestAbbreviatedLongOptionsOfCpAndLn(t *testing.T) {
+	wd := linkCopyFixture(t)
+	for _, cmd := range []string{
+		"cp -rL --no-deref lnk out",
+		"cp -rL --no-dere lnk out",
+		"cp -rH --no-d lnk out",
+		"cp -r --dereference --no-deref lnk out",
+		"cp -rL --arch lnk out",
+		"cp -rH --archiv lnk out",
+	} {
+		a := analyze(t, wd, cmd, false)
+		if v := a.Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: %v, want it to ask (-L/-H against -P/-a): %v", cmd, v.Class, rel(wd, a))
+		}
+	}
+	for _, cmd := range []string{"cp -r --no- lnk out", "cp -r --no-bogus lnk out", "ln -s --no- a.txt lnk"} {
+		a := analyze(t, wd, cmd, false)
+		if v := a.Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: %v, want it to ask: %v", cmd, v.Class, rel(wd, a))
+		}
+	}
+	// An abbreviation that leaves the meaning alone still resolves.
+	runRuleCasesIn(t, wd, []ruleCase{
+		{"cp -r --recurs dir_a out", false, Recoverable, []string{"create out"}, nil},
+		{"cp -rH --no-clob lnk out", false, Recoverable, []string{"create out", "create out/item.txt"}, nil},
+	})
+}
+
+// A copy or rsync into a link to a directory is recorded under the directory the
+// link leads to, so a later part naming the copied files by the link's name, or
+// working inside it, asks instead of looking for them where they are not (#446).
+func TestLaterPartsThroughALinkCopiedInto(t *testing.T) {
+	wd := linkCopyFixture(t)
+	if err := os.WriteFile(filepath.Join(wd, "dir_a", "only.txt"), []byte("onlya\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{
+		"cp -r dir_a/. lnk && cp lnk/only.txt a.txt",
+		"cp -r dir_a/. lnk && mv lnk/only.txt a.txt",
+		"cp -r dir_a/. lnk/ && mv lnk/only.txt a.txt",
+		"cp -r dir_a/. lnk/ ; mv lnk/only.txt a.txt",
+		"cp -r dir_a/. lnk && cd lnk && mv only.txt ../a.txt",
+		"rsync -a dir_a/ lnk/ && mv lnk/only.txt a.txt",
+		"rsync -a dir_a/ lnk && mv lnk/only.txt b.txt",
+		"rsync -a a.txt lnk && mv lnk/a.txt b.txt",
+		"rsync -a a.txt lnk/ && mv lnk/a.txt b.txt",
+		"cp -r dir_a/. lnk && mv --target-directory=lnk b.txt",
+	} {
+		a := analyze(t, wd, cmd, true)
+		if v := a.Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: %v, want it to ask: %v", cmd, v.Class, rel(wd, a))
+		}
+	}
+	// Names that do not go through the link stay resolved.
+	for _, cmd := range []string{
+		"cp -r dir_a/. lnk && mv a.txt b.txt",
+		"cp -r dir_a/. lnk && mv dir_b/item.txt b.txt",
+		"cp -r dir_a/. lnk && cat lnk/item.txt",
+	} {
+		if v := analyze(t, wd, cmd, true).Verdict(); v.Class == Unrecoverable {
+			t.Errorf("%s: asks: %v", cmd, v.Reasons)
+		}
+	}
+}

@@ -622,6 +622,7 @@ func ruleRsync(st *state, c *call) {
 			st.unresolved(c, "rsync's destination is a symlink that does not lead to a directory it can be listed in")
 			return
 		}
+		st.virt.through[filepath.Clean(dest)] = true
 		dest = real
 	}
 	// A destination that is a file (or, for a single file source, a name that does not

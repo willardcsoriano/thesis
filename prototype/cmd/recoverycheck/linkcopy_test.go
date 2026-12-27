@@ -116,3 +116,47 @@ func TestLinkOptionOrderAndLinksMadeByTheLine(t *testing.T) {
 		"cp -a lnk lnk2 && cp -r dir_a/. lnk2",
 	})
 }
+
+// Found by the review of #446. ln -n replaces a link to a directory only when it is
+// written without a trailing "/" or "/."; written with one it names the directory,
+// and the new link goes inside it over the file there.
+func TestLnNoDereferenceOnADirectorySpellingRestoresOrAsks(t *testing.T) {
+	askOrRestore(t, lnkSetup+" && echo top > a.txt && echo precious > dir_b/a.txt", []string{
+		"ln -sfn a.txt lnk/",
+		"ln -sfn ../a.txt lnk/.",
+		"ln -snf a.txt lnk/",
+		"ln -sf --no-dereference a.txt lnk/",
+		"ln -sfn a.txt ./lnk/",
+		"ln -sfn a.txt lnk",
+	})
+}
+
+// Found by the review of #446: cp and GNU tools read an unambiguous prefix of a long
+// option as that option, so --no-deref is --no-dereference.
+func TestAbbreviatedLongOptionsRestoreOrAsk(t *testing.T) {
+	askOrRestore(t, lnkSetup+" && echo dir_b > dir_b/item.txt", []string{
+		"cp -rL --no-deref lnk out",
+		"cp -rL --no-dere lnk out",
+		"cp -rH --no-d lnk out",
+		"cp -r --dereference --no-deref lnk out",
+		"cp -rL --arch lnk out",
+		"cp -rH --archiv lnk out",
+		"cp -r --no- lnk out",
+	})
+}
+
+// Found by the review of #446: a copy into a link to a directory is recorded under
+// the directory, so a later part naming the copied files by the link's name looked
+// for them where they are not, and its changes were neither captured nor asked about.
+func TestLaterPartsThroughALinkCopiedIntoRestoreOrAsk(t *testing.T) {
+	askOrRestore(t, lnkSetup+" && echo top > a.txt && echo bee > b.txt && echo onlya > dir_a/only.txt", []string{
+		"cp -r dir_a/. lnk && cp lnk/only.txt a.txt",
+		"cp -r dir_a/. lnk && mv lnk/only.txt a.txt",
+		"cp -r dir_a/. lnk/ && mv lnk/only.txt a.txt",
+		"cp -r dir_a/. lnk/ ; mv lnk/only.txt a.txt",
+		"cp -r dir_a/. lnk && cd lnk && mv only.txt ../a.txt",
+		"rsync -a dir_a/ lnk/ && mv lnk/only.txt a.txt",
+		"rsync -a a.txt lnk && mv lnk/a.txt b.txt",
+		"rsync -a a.txt lnk/ && mv lnk/a.txt b.txt",
+	})
+}

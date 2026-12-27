@@ -78,6 +78,58 @@ func (o optSet) val(keys ...string) (string, bool) {
 	return "", false
 }
 
+// cpLongOptions and lnLongOptions are every long option GNU cp and ln accept, so an
+// abbreviation (--no-deref for --no-dereference) can be read the way they read it.
+var (
+	cpLongOptions = strings.Fields(`archive attributes-only backup context copy-contents debug dereference force help
+interactive keep-directory-symlink link no-clobber no-dereference no-preserve no-target-directory
+one-file-system parents preserve recursive reflink remove-destination sparse strip-trailing-slashes
+suffix symbolic-link target-directory update verbose version`)
+	lnLongOptions = strings.Fields(`backup directory force help interactive logical no-dereference no-target-directory
+physical relative suffix symbolic target-directory verbose version`)
+)
+
+// expandLongArgs spells out each abbreviated long option in args the way GNU
+// getopt_long reads it: an exact name wins, and a prefix that names one option is
+// that option. bad is set, and args is returned unchanged, when an option names
+// none or several, since what the tool then does is not known here.
+func expandLongArgs(args []string, longs []string) (out []string, bad string) {
+	out = make([]string, 0, len(args))
+	for i, a := range args {
+		if a == "--" {
+			return append(out, args[i:]...), ""
+		}
+		if !strings.HasPrefix(a, "--") {
+			out = append(out, a)
+			continue
+		}
+		name, val, has := strings.Cut(a[2:], "=")
+		var hits []string
+		exact := false
+		for _, l := range longs {
+			if l == name {
+				exact = true
+			}
+			if strings.HasPrefix(l, name) {
+				hits = append(hits, l)
+			}
+		}
+		switch {
+		case exact:
+			out = append(out, a)
+		case len(hits) == 1:
+			if has {
+				out = append(out, "--"+hits[0]+"="+val)
+			} else {
+				out = append(out, "--"+hits[0])
+			}
+		default:
+			return args, a
+		}
+	}
+	return out, ""
+}
+
 func setOf(words string) map[string]bool {
 	m := map[string]bool{}
 	for _, w := range strings.Fields(words) {
@@ -641,6 +693,7 @@ func (st *state) copyInto(c *call, sp, target string, o optSet, follow bool) {
 			st.unresolved(c, "the destination is a "+why)
 			return
 		}
+		st.virt.through[filepath.Clean(target)] = true
 		target = real
 	}
 	if target == walk || strings.HasPrefix(target, walk+"/") || st.sameOrInside(target, walk) {
@@ -740,11 +793,27 @@ func (st *state) copyReadsChangedTree(c *call, byContent, follows bool, roots ..
 	return true
 }
 
+// anyLinkOperand reports whether any operand is a symlink on disk or one the line made.
+func (st *state) anyLinkOperand(c *call, ops []string) bool {
+	for _, op := range ops {
+		p := c.abs(op)
+		if isSymlink(p) || st.madeLinkAt(p) {
+			return true
+		}
+	}
+	return false
+}
+
 func ruleCp(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	args, bad := expandLongArgs(c.args, cpLongOptions)
+	o := parseOpts(args, "tS", "target-directory", "suffix")
+	if bad != "" && st.anyLinkOperand(c, o.operands) {
+		st.unresolved(c, "cp is given the option "+bad+", which names no single long option, and one of its operands is a symlink")
+		return
+	}
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -758,7 +827,7 @@ func ruleCp(st *state, c *call) {
 		if (destIsDir || len(srcs) > 1) && !contents {
 			target = filepath.Join(dest, filepath.Base(sp))
 		}
-		if hasAny(c.args, "--parents") {
+		if hasAny(args, "--parents") {
 			// The whole source path is recreated under the destination directory.
 			target = filepath.Join(dest, strings.TrimLeft(filepath.Clean(s), "/"))
 			var missing []string
@@ -771,7 +840,7 @@ func ruleCp(st *state, c *call) {
 				st.add(c, Effect{Kind: Create, Path: d, Dir: true})
 			}
 		}
-		if bp, ok := backupPath(c.args, target); ok {
+		if bp, ok := backupPath(args, target); ok {
 			if _, exists := st.lstat(target); exists {
 				st.createOrOverwrite(c, bp)
 			}
@@ -826,9 +895,14 @@ func ruleLn(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	args, bad := expandLongArgs(c.args, lnLongOptions)
+	o := parseOpts(args, "tS", "target-directory", "suffix")
 	ops := o.operands
 	if len(ops) == 0 {
+		return
+	}
+	if bad != "" && st.anyLinkOperand(c, ops) {
+		st.unresolved(c, "ln is given the option "+bad+", which names no single long option, and one of its operands is a symlink")
 		return
 	}
 	var links []string
@@ -842,7 +916,11 @@ func ruleLn(st *state, c *call) {
 		last := c.abs(ops[len(ops)-1])
 		// -n treats a link to a directory as a file to replace, and -T never treats
 		// the last operand as a directory to link into.
-		if st.isDir(last) && !o.has("T", "no-target-directory") && !(o.has("n", "no-dereference") && isSymlink(last)) {
+		// A last operand written with a trailing "/" or as "dir/." names the directory
+		// the link leads to, so -n has nothing to treat as a file there.
+		rawLast := ops[len(ops)-1]
+		namesLinkItself := !strings.HasSuffix(rawLast, "/") && filepath.Base(rawLast) != "."
+		if st.isDir(last) && !o.has("T", "no-target-directory") && !(o.has("n", "no-dereference") && namesLinkItself && isSymlink(last)) {
 			for _, op := range ops[:len(ops)-1] {
 				links = append(links, filepath.Join(last, filepath.Base(op)))
 			}

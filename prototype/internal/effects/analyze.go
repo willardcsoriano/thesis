@@ -99,10 +99,15 @@ type overlay struct {
 	// linked holds the names an earlier part of the line made or replaced with ln. The
 	// disk shows what was there before, so a later copy through one must not read it.
 	linked map[string]bool
+	// through holds the symlinks an earlier part of the line wrote through (a copy or
+	// an rsync into a link to a directory). Its effects are recorded under the
+	// directory the link leads to, so a later part naming the same files by the link's
+	// name would look for them where they are not.
+	through map[string]bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, linked: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, linked: map[string]bool{}, through: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -124,6 +129,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.linked {
 		n.linked[k] = v
+	}
+	for k, v := range o.through {
+		n.through[k] = v
 	}
 	return n
 }
@@ -1463,6 +1471,20 @@ func (st *state) madeLinkAt(p string) bool {
 	return false
 }
 
+// namesThroughLink reports whether p is at or under a link an earlier part of the
+// line wrote through.
+func (st *state) namesThroughLink(p string) bool {
+	if len(st.virt.through) == 0 {
+		return false
+	}
+	for a := filepath.Clean(p); a != "/" && a != "." && a != ""; a = filepath.Dir(a) {
+		if st.virt.through[a] {
+			return true
+		}
+	}
+	return false
+}
+
 // hasCreatedAt reports whether an earlier part of the line created p.
 func (o *overlay) hasCreatedAt(p string) bool {
 	_, ok := o.created[filepath.Clean(p)]
@@ -1703,6 +1725,21 @@ func (st *state) dispatch(c *call) {
 		// even for an absolute path the rule could have placed: that costs a question.
 		st.unresolved(c, errUnknownWD.Error())
 		return
+	}
+	if len(st.virt.through) > 0 {
+		through := st.namesThroughLink(c.sc.wd)
+		for _, a := range c.args {
+			if _, v, has := strings.Cut(a, "="); has && st.namesThroughLink(c.abs(v)) {
+				through = true
+			}
+			if st.namesThroughLink(c.abs(a)) {
+				through = true
+			}
+		}
+		if through {
+			st.unresolved(c, "names a path under a symlink that an earlier part of the line copied through, where the copied files are recorded under what the link leads to")
+			return
+		}
 	}
 	if r, ok := rules[name]; ok {
 		r(st, c)
