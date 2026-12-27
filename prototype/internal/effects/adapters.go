@@ -1048,20 +1048,44 @@ func ruleRename(st *state, c *call) {
 // ---- git ----
 
 func gitSplit(args []string) (dir, sub string, rest []string) {
+	dir, sub, rest, _ = gitGlobal(args)
+	return dir, sub, rest
+}
+
+// gitRepoOptions are git's own options that name the repository, or how to
+// read it, in place of the folder the command runs in. Each one that takes a
+// value takes it as the next word or after an =, except --bare and --namespace's
+// siblings that take none.
+var gitRepoOptions = []string{"--git-dir", "--work-tree", "--namespace", "--bare"}
+
+// gitGlobal is gitSplit that also reports retargets: git's own options before
+// the subcommand named another repository than -C does (--git-dir, --work-tree,
+// --bare, --namespace). The analysis models -C and nothing else, so it reads a
+// command that retargets as acting on the wrong repository (#401).
+func gitGlobal(args []string) (dir, sub string, rest []string, retargets bool) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
 		case a == "-C" && i+1 < len(args):
 			i++
 			dir = args[i]
-		case (a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace") && i+1 < len(args):
+		case a == "-c" && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
+			name, _, hasValue := strings.Cut(a, "=")
+			if slices.Contains(gitRepoOptions, name) {
+				retargets = true
+			}
+			// A value in the next word (--git-dir ../r2/.git) is not the
+			// subcommand.
+			if !hasValue && name != "--bare" && slices.Contains(gitRepoOptions, name) && i+1 < len(args) {
+				i++
+			}
 		default:
-			return dir, a, args[i+1:]
+			return dir, a, args[i+1:], retargets
 		}
 	}
-	return dir, "", nil
+	return dir, "", nil, retargets
 }
 
 var gitReadSubs = setOf(`status log diff show ls-files ls-tree blame rev-parse rev-list describe grep shortlog whatchanged
@@ -1187,7 +1211,13 @@ func ruleGit(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	dirOpt, sub, rest := gitSplit(c.args)
+	dirOpt, sub, rest, retargets := gitGlobal(c.args)
+	if retargets && sub != "" && !gitReadSubs[sub] {
+		// --git-dir, --work-tree and the like name a repository the analysis does
+		// not follow, so what the command resets or removes is not known (#401).
+		st.opaque(c, "git names its repository with an option the analysis does not follow")
+		return
+	}
 	wd := c.sc.wd
 	if dirOpt != "" {
 		wd = c.abs(dirOpt)
