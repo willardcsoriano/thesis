@@ -500,9 +500,16 @@ func ruleRm(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "")
 	rec := o.has("r", "R", "recursive")
+	// -d / --dir removes an empty folder; "--d" and "--di" are abbreviations of
+	// it, and no other rm option starts with "d" (#505).
+	dirs := o.has("d", "di", "dir")
 	for _, op := range o.operands {
 		p := c.abs(op)
 		fi, ok := st.lstat(p)
+		if ok && fi.IsDir() && !rec && dirs {
+			st.removeEmptyDir(c, op, p)
+			continue
+		}
 		if !ok || (fi.IsDir() && !rec) {
 			continue
 		}
@@ -521,11 +528,36 @@ func ruleRmdir(st *state, c *call) {
 	for _, op := range parseOpts(c.args, "").operands {
 		p := c.abs(op)
 		if fi, ok := st.lstat(p); ok && fi.IsDir() {
-			if ents, err := os.ReadDir(p); err == nil && len(ents) == 0 {
+			ents, err := os.ReadDir(p)
+			if err != nil {
+				// A folder that cannot be read (mode 000) may be empty, and then
+				// rmdir removes it; saying nothing would call the line harmless
+				// with the folder gone, and saving it unread cannot be exact (#489).
+				st.unresolved(c, "cannot tell whether "+op+" is empty: it cannot be read")
+				continue
+			}
+			if len(ents) == 0 {
 				st.add(c, Effect{Kind: Remove, Path: p})
 			}
 		}
 	}
+}
+
+// removeEmptyDir is rm -d on a folder: it removes the folder when it is empty and
+// fails when it is not. A folder that cannot be read may be empty, and a folder
+// that holds something now may have been emptied earlier in the line, which this
+// check cannot see, so both ask (#505).
+func (st *state) removeEmptyDir(c *call, op, p string) {
+	ents, err := os.ReadDir(p)
+	if err != nil {
+		st.unresolved(c, "cannot tell whether "+op+" is empty: it cannot be read")
+		return
+	}
+	if len(ents) > 0 {
+		st.unresolved(c, "rm -d "+op+": the folder is not empty now, and the line may empty it first")
+		return
+	}
+	st.add(c, Effect{Kind: Remove, Path: p})
 }
 
 // destFor works out, for mv, cp, and ln, where each source lands.
@@ -659,6 +691,7 @@ func (st *state) copyReadsChangedTree(c *call, byContent, follows bool, roots ..
 	case byContent && changed:
 		st.unresolved(c, "an earlier part of the line changes the tree it copies, so what it transfers cannot be listed beforehand")
 	default:
+		st.an.reads = append(st.an.reads, copyRead{c: c, roots: roots, byContent: byContent})
 		return false
 	}
 	return true
@@ -802,7 +835,7 @@ func ruleTouch(st *state, c *call) {
 	for _, op := range o.operands {
 		p := c.abs(op)
 		if st.exists(p) {
-			st.virt.touched[p] = true
+			st.touch(p)
 		} else if !o.has("c", "no-create") {
 			st.add(c, Effect{Kind: Create, Path: p})
 		}
