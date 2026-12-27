@@ -120,3 +120,60 @@ func TestGitCreateBranchAtAnOlderCommitIsUndoneOrWarned(t *testing.T) {
 		})
 	}
 }
+
+// A branch name given inside the option, with a start point that tracks a file
+// which is ignored and untracked here, writes over that file, and undo does not
+// bring it back. The line has to ask before it runs (review of #523). After "--"
+// git switch still reads a start point.
+func TestGitAttachedBranchNameOverAnIgnoredFileAsksFirst(t *testing.T) {
+	for _, line := range []string{
+		"git checkout -bnb other",
+		"git switch -cnb other",
+		"git switch --create=nb other",
+		"git checkout -qbnb other",
+		"git checkout other -bnb",
+		"git checkout -bnb other --",
+		"git checkout -m -bnb other",
+		"git checkout -bnb --end-of-options other",
+		"git switch -cnb -- other",
+		"git switch --create=nb -- other",
+	} {
+		t.Run(strings.ReplaceAll(line, " ", "_"), func(t *testing.T) {
+			dir := t.TempDir()
+			runGit(t, dir, "init", "-q", "-b", "main")
+			runGit(t, dir, "config", "user.email", "t@t")
+			runGit(t, dir, "config", "user.name", "t")
+			put(t, filepath.Join(dir, ".gitignore"), "cfg.local\n")
+			runGit(t, dir, "add", "-A")
+			runGit(t, dir, "commit", "-qm", "first")
+			runGit(t, dir, "switch", "-qc", "other")
+			put(t, filepath.Join(dir, "cfg.local"), "theirs\n")
+			runGit(t, dir, "add", "-f", "cfg.local")
+			runGit(t, dir, "commit", "-qm", "second")
+			runGit(t, dir, "switch", "-q", "main")
+			put(t, filepath.Join(dir, "cfg.local"), "precious\n")
+			t.Chdir(dir)
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "capture")
+
+			read := func() string {
+				b, _ := os.ReadFile(filepath.Join(dir, "cfg.local"))
+				return string(b)
+			}
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			var atAsk []string
+			runLoop(context.Background(), ollama.New(server.URL), "m", "branch off", func(string) bool {
+				atAsk = append(atAsk, read())
+				return true
+			}, &out, &errOut, filepath.Join(t.TempDir(), "undo.log"))
+			if read() != "theirs\n" {
+				t.Fatalf("the line did not write over the file, so the test proves nothing:\n%s", errOut.String())
+			}
+			if len(atAsk) == 0 || atAsk[0] != "precious\n" {
+				t.Errorf("the file was written over without asking first (asked %q)\n%s", atAsk, errOut.String())
+			}
+		})
+	}
+}

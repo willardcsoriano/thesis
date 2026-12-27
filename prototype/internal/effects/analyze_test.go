@@ -522,16 +522,23 @@ func TestTrackingAtANonBranchStartPointAsks(t *testing.T) {
 		"git checkout --track -b nb", "git checkout --track --no-track -b nb HEAD~1", "git checkout -b nb --no-track HEAD~1",
 		// Start points git takes as branches, however they are spelled.
 		"git checkout -t -b nb heads/older", "git checkout -t -b nb refs/heads/older", "git checkout -t -b nb HEAD",
-		"git checkout -t -b nb @", "git checkout -t -b nb origin/rside", "git checkout -t -bnb side",
-		"git switch --create=nb --track side",
+		"git checkout -t -b nb @", "git checkout -t -b nb origin/rside",
 	} {
 		a := analyze(t, wd, cmd, true)
 		if got := inverses(a); len(got) != 2 || !strings.HasSuffix(got[1], "branch -D nb") {
 			t.Errorf("%s: inverse %v issues %+v", cmd, got, a.Issues)
 		}
 	}
-	// A name given in the option itself stays unresolved on a forced creation.
-	for _, cmd := range []string{"git checkout -f -bnb side", "git switch -f --create=nb side"} {
+	// A name given in the option itself stays unresolved, whatever the start point
+	// and however it is spelled: git writes it over an ignored file (review of #523).
+	for _, cmd := range []string{
+		"git checkout -bnb side", "git switch -cnb side", "git switch --create=nb side",
+		"git checkout -qbnb side", "git checkout side -bnb", "git checkout -bnb side --",
+		"git checkout -m -bnb side", "git checkout -bnb side && echo done", "git -C . checkout -bnb side",
+		"git switch -cnb -- side", "git switch --create=nb -- side", "git switch -cnb --end-of-options side",
+		"git checkout -t -bnb side", "git switch --create=nb --track side",
+		"git checkout -f -bnb side", "git switch -f --create=nb side", "git checkout -bnb",
+	} {
 		if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
 			t.Errorf("%s: class %v, want Unrecoverable", cmd, v.Class)
 		}

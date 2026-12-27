@@ -1452,13 +1452,11 @@ func ruleGit(st *state, c *call) {
 			}
 			// The name and starting point are read by option, not by position, so
 			// that "checkout HEAD~1 -b nb" starts at HEAD~1. A line that reading by
-			// position cannot follow stays unresolved, except for a name given in
-			// the option itself (-bnb, --create=nb) on a line that is not forced.
+			// position cannot follow stays unresolved: a name given in the option
+			// itself (-bnb, --create=nb), a "--" (after which git switch still takes
+			// a starting point) or a third word.
 			nb := parseNewBranch(sub, rest)
-			attached := nb.name != "" && slices.ContainsFunc(rest, func(a string) bool {
-				return strings.HasPrefix(a, "-") && a != nb.name && strings.HasSuffix(a, nb.name)
-			})
-			if _, _, separate := gitNewBranchOperands(rest); !separate && (forced || !attached) {
+			if _, _, separate := gitNewBranchOperands(rest); !separate {
 				st.unresolved(c, "the branch name or its starting point could not be determined")
 				return
 			}
