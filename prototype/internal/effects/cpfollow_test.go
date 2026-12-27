@@ -75,7 +75,7 @@ func TestCpFollowingWhatCannotBeListedAsks(t *testing.T) {
 		"cp -rL T D",                                  // -L copies the folder a link in the tree points at
 		"cp -rL C dir_c/new",                          // into the folder the link points at
 		"cp -rH C dir_c",
-		"cp -rLP C D",                                 // follows and keeps: which is last is not read
+		"cp -rLP C D", // follows and keeps: which is last is not read
 		"cp -aL C D",
 	} {
 		a := analyze(t, wd, cmd, false)
@@ -107,8 +107,9 @@ func TestCpFollowingWithAnotherSpellingOfKeepingLinksAsks(t *testing.T) {
 			t.Errorf("%q: no issue raised (effects %v)", cmd, rel(wd, a))
 		}
 	}
-	// Following alone, and keeping alone, are still read.
-	for _, cmd := range []string{"cp -rL C D", "cp -rd C D", "cp -rL --dereference C D"} {
+	// Following alone, and keeping alone, are still read; so is a link the line made
+	// when nothing follows it.
+	for _, cmd := range []string{"cp -rL C D", "cp -rd C D", "cp -rL --dereference C D", "ln -s dir_c L && cp -r L D"} {
 		a := analyze(t, wd, cmd, false)
 		if len(a.Issues) != 0 {
 			t.Errorf("%q: asks (%v)", cmd, a.Issues)
