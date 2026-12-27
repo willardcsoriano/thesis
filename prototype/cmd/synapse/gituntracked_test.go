@@ -163,6 +163,127 @@ func TestFileWhereTheCommitHasAFolderIsPutBack(t *testing.T) {
 	}
 }
 
+// The same with folders two and three deep in the commit: git makes each folder
+// on the way, and undo must take all of them away before the file or link can go
+// back (#533). "git reset --hard" restored it before #392 and must still.
+func TestFileWhereTheCommitHasNestedFoldersIsPutBack(t *testing.T) {
+	tracked := map[string][]string{
+		"one branch":   {"deep/a/b"},
+		"two deep":     {"deep/a/b/c"},
+		"mixed depths": {"deep/a/b", "deep/a/c", "deep/x", "deep/y/z"},
+	}
+	inTheWay := map[string]func(t *testing.T, dir string){
+		"file": func(t *testing.T, dir string) { put(t, filepath.Join(dir, "deep"), "precious") },
+		"link": func(t *testing.T, dir string) {
+			put(t, filepath.Join(dir, "keep.txt"), "kept")
+			if err := os.Symlink("keep.txt", filepath.Join(dir, "deep")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"tracked file, changed": func(t *testing.T, dir string) {
+			put(t, filepath.Join(dir, "deep"), "committed")
+			runGit(t, dir, "add", "deep")
+			runGit(t, dir, "commit", "-q", "-m", "deep")
+			put(t, filepath.Join(dir, "deep"), "precious")
+		},
+		"link to a folder": func(t *testing.T, dir string) {
+			put(t, filepath.Join(dir, "t", "own"), "kept")
+			if err := os.Symlink("t", filepath.Join(dir, "deep")); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for shape, files := range tracked {
+		for kind, mk := range inTheWay {
+			t.Run(shape+"/"+kind, func(t *testing.T) {
+				for _, line := range []string{
+					"git reset -q --hard other",
+					"git checkout -q -f other",
+					"git switch -q -f other",
+					"git checkout -q other -- .",
+					"git checkout -q other -- deep",
+					"git restore -q -s other deep",
+					"git restore -q -SW -s other .",
+				} {
+					untrackedRow(t, line, func(t *testing.T) (string, string) {
+						dir, parent := cleanRepo(t)
+						runGit(t, dir, "checkout", "-q", "-b", "other")
+						for _, f := range files {
+							put(t, filepath.Join(dir, f), "from other "+f)
+							runGit(t, dir, "add", f)
+						}
+						runGit(t, dir, "commit", "-q", "-m", "other")
+						runGit(t, dir, "checkout", "-q", "-")
+						if err := os.RemoveAll(filepath.Join(dir, "deep")); err != nil {
+							t.Fatal(err)
+						}
+						mk(t, dir)
+						return dir, parent
+					})
+				}
+			})
+		}
+	}
+}
+
+// An untracked link to a folder that already holds what the commit has under the
+// link's name: every path reads as there, through the link, and git replaces the
+// link with a folder. The link was not saved, and undo said nothing. It asks (#533).
+func TestLinkWhereTheCommitHasAFolderIsPutBackOrSaidNotToBe(t *testing.T) {
+	both := []string{"a/b", "x"}
+	shapes := map[string]struct{ committed, inTarget []string }{
+		"all there":    {both, []string{"a/b"}},
+		"one missing":  {both, both},
+		"one deep":     {both, []string{"x"}},
+		"folders only": {[]string{"a/b"}, []string{"a/b"}}, // no file directly under the link
+	}
+	for shape, sh := range shapes {
+		t.Run(shape, func(t *testing.T) {
+			for _, line := range []string{
+				"git reset -q --hard other",
+				"git checkout -q -f other",
+				"git switch -q -f other",
+				"git checkout -q other -- .",
+				"git checkout -q other -- deep",
+				"git restore -q -s other deep",
+				"git restore -q -SW -s other .",
+			} {
+				untrackedRow(t, line, func(t *testing.T) (string, string) {
+					dir, parent := cleanRepo(t)
+					top := "deep"
+					if shape == "one deep" {
+						top = "deep/in" // the link is a level below the top
+					}
+					runGit(t, dir, "checkout", "-q", "-b", "other")
+					for _, f := range sh.committed {
+						put(t, filepath.Join(dir, top, f), "from other "+f)
+						runGit(t, dir, "add", filepath.Join(top, f))
+					}
+					runGit(t, dir, "commit", "-q", "-m", "other")
+					runGit(t, dir, "checkout", "-q", "-")
+					if err := os.RemoveAll(filepath.Join(dir, "deep")); err != nil {
+						t.Fatal(err)
+					}
+					for _, f := range sh.inTarget {
+						put(t, filepath.Join(dir, "t", f), "mine "+f)
+					}
+					if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, top)), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					target, err := filepath.Rel(filepath.Dir(filepath.Join(dir, top)), filepath.Join(dir, "t"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Symlink(target, filepath.Join(dir, top)); err != nil {
+						t.Fatal(err)
+					}
+					return dir, parent
+				})
+			}
+		})
+	}
+}
+
 // #467: git checkout and git switch without a force still overwrite an ignored
 // file that the other branch tracks. Git refuses only for an untracked file that
 // is not ignored. The fixture is #392's with the files git would refuse over

@@ -566,7 +566,7 @@ func ruleRmdir(st *state, c *call) {
 				st.unresolved(c, "removes a directory whose contents an earlier part of the line changes or the disk does not show, so whether it is empty is not known beforehand")
 				return
 			case empty:
-				if _, made := st.virt.created[p]; made {
+				if _, made := st.virt.madeAt(p); made {
 					st.virt.madeThenRemoved = true
 				}
 				st.add(c, Effect{Kind: Remove, Path: p})
@@ -635,12 +635,16 @@ func ruleMv(st *state, c *call) {
 		if target == sp {
 			continue
 		}
+		if st.moveOntoALinePath(sp, target) {
+			st.unresolved(c, "moves onto a path that an earlier move of the line wrote or vacated, so what undo must put back cannot be told apart by name")
+			return
+		}
 		if _, exists := st.lstat(target); exists {
 			if o.has("n", "no-clobber") {
 				continue
 			}
 			if tfi, _ := st.lstat(target); tfi.IsDir() {
-				if _, made := st.virt.created[target]; made || st.virt.movedFrom[target] != "" {
+				if _, made := st.virt.madeAt(target); made || st.virt.movedFrom[canonSpelling(target)] != "" {
 					// An earlier part of the line put something there, so whether the
 					// folder is empty enough to be replaced cannot be told now.
 					st.unresolved(c, "moves onto a directory an earlier part of the line filled")
@@ -742,14 +746,21 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 			fi, root = tfi, r
 		}
 	}
+	recursive := o.has("r", "R", "a", "recursive", "archive")
 	if !fi.IsDir() {
+		if _, made := st.virt.madeAt(sp); made && recursive && (followAll || o.has("H")) {
+			// A path the line made may be a link, which the overlay does not tell
+			// apart, and these options copy the folder behind it (#418).
+			st.unresolved(c, "copies through a path the line made, which may be a link to a directory")
+			return
+		}
 		put(target, srcLinks && o.has("r", "R", "a", "P", "d", "recursive", "archive", "no-dereference"))
 		return
 	}
-	if !o.has("r", "R", "a", "recursive", "archive") {
+	if !recursive {
 		return
 	}
-	if target == sp || strings.HasPrefix(target, sp+"/") {
+	if target == sp || strings.HasPrefix(target, sp+"/") || target == root || strings.HasPrefix(target, root+"/") {
 		// cp refuses a copy into the directory it copies, but only after copying
 		// the entries it reached first, which cannot be listed beforehand.
 		st.unrec(c, "copies a directory into itself")
@@ -966,8 +977,8 @@ func ruleMkdir(st *state, c *call) {
 		}
 		for i := len(missing) - 1; i >= 0; i-- {
 			st.add(c, Effect{Kind: Create, Path: missing[i], Dir: true})
-			if _, made := st.virt.created[missing[i]]; made {
-				st.virt.madeEmpty[missing[i]] = true
+			if _, made := st.virt.madeAt(missing[i]); made {
+				st.virt.madeEmpty[canonSpelling(missing[i])] = true
 			}
 		}
 	}

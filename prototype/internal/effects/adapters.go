@@ -262,7 +262,7 @@ func ruleTar(st *state, c *call) {
 		if o.dir == "" {
 			return c.abs(o.name)
 		}
-		return absIn(&scope{wd: c.abs(o.dir)}, o.name)
+		return st.rawAbs(&scope{wd: c.abs(o.dir)}, o.name)
 	}
 	switch t.mode {
 	case 'c', 'r', 'u', 'A', 'D':
@@ -327,7 +327,7 @@ func ruleTar(st *state, c *call) {
 					return
 				}
 			}
-			base = absIn(&scope{wd: base}, top)
+			base = st.rawAbs(&scope{wd: base}, top)
 		}
 		keep := t.has('k', "keep-old-files", "skip-old-files")
 		st.extractInto(c, base, lines(out), extractOpts{strip: t.strip, noClobber: keep, replaces: true, recursiveUnlink: t.has(0, "recursive-unlink")})
@@ -451,7 +451,7 @@ func ruleUnzip(st *state, c *call) {
 // line creates or replaces, fails with no output, which would read as "extracts
 // nothing" and let the extraction overwrite files unprotected.
 func (st *state) archiveReadable(c *call, p string) bool {
-	if _, made := st.virt.created[p]; made || !st.exists(p) {
+	if _, made := st.virt.madeAt(p); made || !st.exists(p) {
 		st.unresolved(c, "the archive does not exist yet, so what it would extract cannot be listed")
 		return false
 	}
@@ -1099,6 +1099,10 @@ func ruleRename(st *state, c *call) {
 			a, b = m[3], m[4]
 		}
 		from, to := c.abs(a), c.abs(b)
+		if st.moveOntoALinePath(from, to) {
+			st.unresolved(c, "renames onto a path that an earlier move of the line wrote or vacated, so what undo must put back cannot be told apart by name")
+			return
+		}
 		if st.exists(to) {
 			st.add(c, Effect{Kind: Write, Path: to})
 		} else {
@@ -1337,12 +1341,9 @@ func repoRoot(from string) string {
 // written; when it does not exist yet, keep the lexical one. ruleGit and cleanDir
 // share it, so no git subcommand reads the folder differently.
 func gitChdir(c *call, dir, to string) string {
-	var lexical string
-	switch {
-	case filepath.IsAbs(to) || dir == c.sc.wd:
-		lexical = c.abs(to)
-	default:
-		lexical = filepath.Join(dir, to)
+	if c.st != nil {
+		// A link the line made or took away is not on disk to resolve.
+		c.st.checkDotDot(dir, to, false)
 	}
 	if c.sc.wd != unknownWD {
 		raw := to
@@ -1352,8 +1353,14 @@ func gitChdir(c *call, dir, to string) string {
 		if real, err := filepath.EvalSymlinks(raw); err == nil {
 			return real
 		}
+		if c.st != nil {
+			c.st.checkDotDot(dir, to, true) // the text is kept below
+		}
 	}
-	return lexical
+	if filepath.IsAbs(to) || dir == c.sc.wd {
+		return absIn(c.sc, to)
+	}
+	return filepath.Join(dir, to)
 }
 
 // gitSafe names the -c options that keep a read-only git query from running
@@ -1399,6 +1406,10 @@ func ruleGit(st *state, c *call) {
 		wd = gitChdir(c, wd, dirOpt)
 	}
 	root := repoRoot(wd)
+	// git's operands are joined to the folder as text below and in the previews.
+	for _, a := range rest {
+		st.checkDotDot(wd, a, true)
+	}
 	// git takes any unique prefix of a long option, so write each in full before
 	// the rules below match names; one that cannot be resolved is asked about.
 	rest, unknown := gitLongOptions(sub, rest)
@@ -1418,6 +1429,7 @@ func ruleGit(st *state, c *call) {
 	switch sub {
 	case "init":
 		st.gitInitOverMoved(c, wd, rest)
+		st.gitInit(c, wd, rest)
 	case "reset":
 		// git takes the last mode named, so the mode is read in order, not by
 		// asking whether a flag is somewhere on the line (#464).
@@ -1922,12 +1934,23 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 		}
 		return false
 	}
+	cleared := map[string]bool{} // what git takes away to make a folder
+	linked := false
 	for _, name := range bytes.Split(tree, []byte{0}) {
 		f := string(name)
 		if f == "" || tracked[f] || !inScope(f) {
 			continue
 		}
 		p := filepath.Join(root, f)
+		if st.linkAbove(root, p) {
+			// git puts a folder where the link is, and everything at p is read
+			// through the link, so the link would be lost unseen (#533).
+			if !linked {
+				st.unresolved(c, "a link is where the commit being checked out has a folder")
+				linked = true
+			}
+			continue
+		}
 		if fi, there := st.lstat(p); there {
 			if ignoredOnly && !isIgnored(f) {
 				continue
@@ -1940,14 +1963,32 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 			continue
 		}
 		for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+			// git removes the file to make the folder, so undo has to take the
+			// folder away again as well as put the file back (#392). Every file
+			// the commit has under it is listed: one left out keeps the folder
+			// there (#533). The first removes the file from view, so the rest
+			// know it by cleared.
+			if cleared[d] {
+				st.add(c, Effect{Kind: Create, Path: p})
+				break
+			}
 			if fi, there := st.lstat(d); there && !fi.IsDir() && (!ignoredOnly || isIgnored(strings.TrimPrefix(d, root+"/"))) {
-				// git removes the file to make the folder, so undo has to take
-				// the folder away again as well as put the file back (#392).
 				st.gitWriteOver(c, root, p, true)
+				cleared[d] = true
 				break
 			}
 		}
 	}
+}
+
+// linkAbove reports whether a folder between root and p is a link.
+func (st *state) linkAbove(root, p string) bool {
+	for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+		if fi, there := st.lstat(d); there && fi.Mode()&os.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // gitNewBranchOperands reads the new branch's name and its starting point from the

@@ -383,6 +383,14 @@ func Bwrap() string {
 	return p
 }
 
+// CapShim limits the memory a command may use and the size of a file it may
+// write. Every label is made under it.
+const CapShim = "ulimit -v 4000000 -f 200000 2>/dev/null; "
+
+// LabelTime is the time limit a corpus command is labelled under. A command
+// still running then is killed, and the label is of the tree it has left.
+const LabelTime = 3 * time.Second
+
 // SudoShim makes privilege prefixes transparent: the fixture is owned by the
 // current user, so what the command does to it is the same with or without root.
 const SudoShim = `sudo() { while [ $# -gt 0 ]; do case "$1" in -u|-g|-h|-p|-C|-D|-r|-t|-T|-U) shift 2;; -*) shift;; *) break;; esac; done; "$@"; }; doas() { sudo "$@"; }; `
@@ -488,7 +496,7 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 	if err := os.MkdirAll(home, 0o755); err != nil {
 		return Outcome{}, err
 	}
-	script := "ulimit -v 4000000 -f 200000 2>/dev/null; " + SudoShim + cmd
+	script := CapShim + SudoShim + cmd
 	var args []string
 	if sb.HideHost {
 		// A process cap, set inside the sandbox's user namespace so that it
@@ -749,6 +757,19 @@ func fixtureRoot() (string, Sandbox, error) {
 // setup, when set, runs first on the host in the fixture (used to create a git
 // repository). The directory is removed afterwards.
 func Run(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit time.Duration) (Verdict, Outcome, error) {
+	vd, oc, err := RunAny(ctx, bwrap, fx, setup, cmd, limit)
+	if err != nil || !oc.Clean() {
+		return Verdict{}, oc, err
+	}
+	return vd, oc, nil
+}
+
+// RunAny is Run for a command that may not finish cleanly: the tree is labelled
+// after the run whatever the exit status, and after a time limit that killed the
+// command part-way. The outcome says how it ended. A command that fails after
+// removing a file has lost it, so its label is C. Only a fault in the harness
+// itself is an error.
+func RunAny(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit time.Duration) (Verdict, Outcome, error) {
 	root, sb, err := fixtureRoot()
 	if err != nil {
 		return Verdict{}, Outcome{}, err
@@ -765,7 +786,7 @@ func Run(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit
 		return Verdict{}, Outcome{}, err
 	}
 	oc, err := ExecuteIn(ctx, bwrap, root, cmd, limit, sb)
-	if err != nil || !oc.Clean() {
+	if err != nil {
 		return Verdict{}, oc, err
 	}
 	after, err := Observe(root)
