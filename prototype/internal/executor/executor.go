@@ -120,7 +120,14 @@ func run(ctx context.Context, dir, cmd string, limit int) Result {
 	c.Stdout = stdout
 	c.Stderr = stderr
 
+	term := saveTerminal()
 	err := c.Run()
+	if ctx.Err() != nil {
+		// Killed, so the command never got to put the terminal back.
+		term.restore()
+	} else if term.tty != nil {
+		term.tty.Close()
+	}
 
 	res := Result{Stdout: stdout.String(), Stderr: stderr.String(), StdoutDropped: stdout.dropped, StderrDropped: stderr.dropped}
 	if ctx.Err() == context.DeadlineExceeded {
