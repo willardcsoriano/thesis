@@ -1313,6 +1313,7 @@ func ruleGit(st *state, c *call) {
 	switch sub {
 	case "init":
 		st.gitInitOverMoved(c, wd, rest)
+		st.gitInit(c, wd, rest)
 	case "reset":
 		if root == "" && !o.has("hard") {
 			return
@@ -1447,8 +1448,6 @@ func ruleGit(st *state, c *call) {
 		sub := *c
 		sub.args = rest
 		ruleMv(st, &sub)
-	case "init":
-		st.gitInit(c, wd, rest)
 	case "push":
 		if o.has("f", "force", "force-with-lease", "delete", "d", "mirror", "prune") {
 			st.unrec(c, "git push rewrites or deletes remote history")
