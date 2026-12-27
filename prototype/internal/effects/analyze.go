@@ -74,6 +74,11 @@ func (a *Analyzer) Analyze(ctx context.Context, cmd string) *Analysis {
 
 // overlay tracks what earlier parts of the same command line have created or
 // removed, so later parts see the filesystem as it will be by then.
+type pendingDemotion struct {
+	src, dst string
+	written  bool
+}
+
 type overlay struct {
 	created map[string]bool // path -> is a directory
 	// removed maps a path an earlier part of the line removes or moves away to whether
@@ -95,6 +100,14 @@ type overlay struct {
 	// removed to that file. The removal is captured by hardlink, so a write to the path
 	// goes through the inode the capture holds and the file needs its bytes kept (#403).
 	shares map[string]string
+	// lost maps a path that a removal ended the move at, to the file the move came
+	// from. If the removal may not have run (see doubt), the path still holds the
+	// inode the source's capture holds, which becomes a share.
+	lost map[string]string
+	// pending holds demotions of moves that are not in this analysis's effect list: a
+	// shell the line starts analyses its text on its own, so a write there cannot reach
+	// the move before the lists are merged. settle applies them then.
+	pending []pendingDemotion
 	// touched holds existing paths whose times an earlier part of the line changed
 	// and nothing else (touch, an rsync that transfers no content). Times are not captured or restored, so this changes
 	// no plan; it tells a later tool that compares times (rsync -u, its quick check)
@@ -103,7 +116,7 @@ type overlay struct {
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, shares: map[string]string{}, touched: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -123,6 +136,10 @@ func (o *overlay) clone() *overlay {
 	for k, v := range o.shares {
 		n.shares[k] = v
 	}
+	for k, v := range o.lost {
+		n.lost[k] = v
+	}
+	n.pending = append(n.pending, o.pending...)
 	for k, v := range o.touched {
 		n.touched[k] = v
 	}
@@ -132,6 +149,12 @@ func (o *overlay) clone() *overlay {
 // doubt makes every removal so far, and every creation over a removed path, a
 // possibility rather than a fact.
 func (o *overlay) doubt() {
+	for dst, src := range o.lost {
+		// The removal that ended the move may not have run: the new name may still
+		// hold the inode the source's capture holds.
+		o.shares[dst] = src
+		delete(o.lost, dst)
+	}
 	for p := range o.removed {
 		o.removed[p] = false
 	}
@@ -805,11 +828,13 @@ func (st *state) collectNode(n syntax.Node, sc *scope) {
 			c.stmts(s.Stmts, sc.clone())
 			st.substs[s] = c.an
 			st.an.merge(c.an)
+			st.settle()
 			return false
 		case *syntax.ProcSubst:
 			c := st.child(st.depth + 1)
 			c.stmts(s.Stmts, sc.clone())
 			st.an.merge(c.an)
+			st.settle()
 			return false
 		}
 		return true
@@ -1159,6 +1184,13 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
+	if e.Kind == Create && e.Hint == "" {
+		// A new file at a name that still shares the inode a capture holds (a removal
+		// that may not have run) writes through that inode.
+		if org, ok := st.virt.shares[e.Path]; ok {
+			st.keepBytes(org, e.Source)
+		}
+	}
 	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove) && st.destroyMoved(c, &e) {
 		return
 	}
@@ -1206,6 +1238,8 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 			st.keepBytes(org, e.Source)
 		case Remove:
 			delete(st.virt.shares, e.Path)
+			// If the removal or move does not run, the name keeps the share.
+			st.virt.lost[e.Path] = org
 			if e.MovedTo != "" {
 				st.virt.shares[e.MovedTo] = org
 			}
@@ -1218,6 +1252,22 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 		for q, src := range st.virt.movedFrom {
 			if strings.HasPrefix(q, e.Path+"/") {
 				st.demoteMove(src, q, false)
+				if e.MovedTo != "" {
+					// The folder moved on with the file in it, still the inode src's
+					// capture holds, under the folder's new name.
+					rel, _ := filepath.Rel(e.Path, q)
+					st.virt.shares[filepath.Join(e.MovedTo, rel)] = src
+				}
+			}
+		}
+		// A folder moved or removed takes the shared names under it along.
+		for q, org := range st.virt.shares {
+			if strings.HasPrefix(q, e.Path+"/") {
+				delete(st.virt.shares, q)
+				if e.MovedTo != "" {
+					rel, _ := filepath.Rel(e.Path, q)
+					st.virt.shares[filepath.Join(e.MovedTo, rel)] = org
+				}
 			}
 		}
 	}
@@ -1268,16 +1318,48 @@ func (st *state) keepBytes(src, source string) {
 // the write goes into, so src would come back empty (#403). That is recorded as a
 // write of src, which the plan captures as content.
 func (st *state) demoteMove(src, dst string, written bool) {
+	found := false
 	for i := range st.an.Effects {
 		if x := &st.an.Effects[i]; x.Kind == Remove && x.Path == src && x.MovedTo == dst {
 			x.MovedTo = ""
 			if written {
 				st.keepBytes(src, x.Source)
 			}
+			found = true
 			break
 		}
 	}
+	if !found {
+		// The move is in the list of an analysis this one will be merged into.
+		st.virt.pending = append(st.virt.pending, pendingDemotion{src: src, dst: dst, written: written})
+	}
+	if _, kept := st.virt.lost[dst]; !written && !kept {
+		st.virt.lost[dst] = src
+	}
 	delete(st.virt.movedFrom, dst)
+}
+
+// settle applies the demotions that found no move in the list when they were made,
+// now that an analysis the line started has been merged into it.
+func (st *state) settle() {
+	var left []pendingDemotion
+	for _, d := range st.virt.pending {
+		done := false
+		for i := range st.an.Effects {
+			if x := &st.an.Effects[i]; x.Kind == Remove && x.Path == d.src && x.MovedTo == d.dst {
+				x.MovedTo = ""
+				if d.written {
+					st.keepBytes(d.src, x.Source)
+				}
+				done = true
+				break
+			}
+		}
+		if !done {
+			left = append(left, d)
+		}
+	}
+	st.virt.pending = left
 }
 
 // lineChangesUnder reports whether an earlier part of the line created, moved into,
@@ -1554,6 +1636,7 @@ func (st *state) dispatch(c *call) {
 		// It runs in the current shell, so its assignments and cd outlive it.
 		an := st.a.analyzeText(st.ctx, strings.Join(c.args, " "), c.sc, st.depth+1, st.virt)
 		st.an.merge(an)
+		st.settle()
 		return
 	}
 	if st.fed && readsKeystrokes(name, c.args) {

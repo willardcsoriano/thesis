@@ -20,6 +20,9 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 47: a moved file written at its new name came back empty on undo (2026-12-26, #403)](#defect-47-a-moved-file-written-at-its-new-name-came-back-empty-on-undo-2026-12-26-403)
+- [Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)](#defect-38-git-reset---hard-checkout-restore-switch-and-stash-with-no-repository-yet-or-one-named-by-an-option-2026-12-25-393)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -286,6 +289,8 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Not changed:** a move whose destination is never written is still undone by moving back (nothing is copied); a chain of moves with no write is already captured by hardlink, which is safe because nothing changes the inode.
 
 **Effect:** the loop test `prototype/cmd/synapse/moved_then_written_test.go` runs eleven lines through the loop with the analysis strict, undoes each and compares every file's content; ten of the eleven failed before the fix. Unit tests in `prototype/internal/effects/movedwritten_test.go` check the plan. Round 7: see the report on #403.
+
+**Review fix (2026-12-27, #431):** the first fix missed three shapes, each of which still lost the source's bytes. (1) The write ran in a nested shell (`bash -c`, `sh -c`, `env sh -c`, `eval`): that analysis has its own effect list, so the demotion could not reach the outer move; it is now kept as a pending demotion in the overlay and settled when the nested effects are merged. (2) The file was moved into a folder that was then moved and written under the new folder name: the share is re-keyed under the new folder name. (3) A removal of the moved name that may not run (`&& false && rm`, `|| rm`, inside an `if` or loop, `rm -i`) ended the share at once; it now ends it only if the line is certain to reach the removal, and a create onto a still-shared name writes through the same inode and so captures the bytes. Tests: `prototype/internal/effects/movedwritten_test.go` (eight lines fail on the base) and the loop test, whose new rows fail on the base (15 failures). The undo of a move into a folder that is then moved leaves a stray copy at the old folder's path, with or without a write; that fails the same way on the base and is #534, so the three folder rows check only that the bytes come back.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
