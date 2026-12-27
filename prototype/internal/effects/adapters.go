@@ -1134,7 +1134,7 @@ func gitGlobal(args []string) (dir, sub string, rest []string, retargets bool) {
 		switch {
 		case a == "-C" && i+1 < len(args):
 			i++
-			dir = args[i]
+			dir = gitJoinC(dir, args[i])
 		case (a == "-c" || a == "--config-env") && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
@@ -1152,6 +1152,20 @@ func gitGlobal(args []string) (dir, sub string, rest []string, retargets bool) {
 		}
 	}
 	return dir, "", nil, retargets
+}
+
+// gitJoinC applies one more -C to the folder the earlier ones reached: git
+// takes each relative -C from the one before it, an absolute one replaces it,
+// and an empty one changes nothing. The names are joined as written, not
+// cleaned, so that a link in the earlier one is followed by gitChdir.
+func gitJoinC(dir, value string) string {
+	switch {
+	case value == "":
+		return dir
+	case dir == "" || filepath.IsAbs(value):
+		return value
+	}
+	return dir + "/" + value
 }
 
 // gitHarmlessSettings are the settings a -c may give a git command without making
@@ -1297,7 +1311,16 @@ func gitRemoteReplaces(rest []string) bool {
 	return false
 }
 
+// repoRoot finds the top of the repository a command run in from belongs to. Git
+// takes its working folder from the system, which has followed every link, so
+// the walk goes up from there: a link outside a repository to a folder inside
+// it belongs to that repository, and a link inside one to another repository
+// belongs to the other (#335). When the folder cannot be resolved (it does not
+// exist yet), the walk goes up the folder as written.
 func repoRoot(from string) string {
+	if real, err := filepath.EvalSymlinks(from); err == nil {
+		from = real
+	}
 	for d := from; ; d = filepath.Dir(d) {
 		if _, err := os.Stat(filepath.Join(d, ".git")); err == nil {
 			return d
@@ -1306,6 +1329,31 @@ func repoRoot(from string) string {
 			return ""
 		}
 	}
+}
+
+// gitChdir is the folder git moves to for "-C to" when it starts in dir. The system
+// follows a link before the `..` after it, and Clean does not: `-C L/..` with L a
+// link into a repository names the repository's root (#335). Resolve the path as
+// written; when it does not exist yet, keep the lexical one. ruleGit and cleanDir
+// share it, so no git subcommand reads the folder differently.
+func gitChdir(c *call, dir, to string) string {
+	var lexical string
+	switch {
+	case filepath.IsAbs(to) || dir == c.sc.wd:
+		lexical = c.abs(to)
+	default:
+		lexical = filepath.Join(dir, to)
+	}
+	if c.sc.wd != unknownWD {
+		raw := to
+		if !filepath.IsAbs(raw) {
+			raw = dir + "/" + raw
+		}
+		if real, err := filepath.EvalSymlinks(raw); err == nil {
+			return real
+		}
+	}
+	return lexical
 }
 
 // gitSafe names the -c options that keep a read-only git query from running
@@ -1348,7 +1396,7 @@ func ruleGit(st *state, c *call) {
 	}
 	wd := c.sc.wd
 	if dirOpt != "" {
-		wd = c.abs(dirOpt)
+		wd = gitChdir(c, wd, dirOpt)
 	}
 	root := repoRoot(wd)
 	// git takes any unique prefix of a long option, so write each in full before
@@ -1490,6 +1538,10 @@ func ruleGit(st *state, c *call) {
 		forced := o.has("f", "force", "discard-changes", "m", "merge")
 		var paths []string
 		afterDash := false
+		// magicOnly is a name kept only because it looks like a pathspec: it is
+		// not on disk, so what it matches is not known here, and it may name a
+		// revision (":/c1", "HEAD^{/c}") that a forced checkout moves to (#402).
+		magicOnly := false
 		for _, a := range rest {
 			if a == "--" {
 				afterDash = true
@@ -1498,9 +1550,18 @@ func ruleGit(st *state, c *call) {
 			if strings.HasPrefix(a, "-") && !afterDash {
 				continue
 			}
-			if afterDash || sub == "restore" || a == "." || st.exists(filepath.Join(wd, a)) {
+			onDisk := st.exists(filepath.Join(wd, a))
+			if afterDash || sub == "restore" || a == "." || onDisk {
 				paths = append(paths, a)
+			} else if gitPathspecMagic(a) {
+				paths = append(paths, a)
+				magicOnly = true
 			}
+		}
+		if magicOnly && forced && sub == "checkout" {
+			// It may be a revision rather than a pathspec, and then the forced
+			// checkout rewrites the whole tree: preview all of it.
+			paths = nil
 		}
 		if sub == "switch" || (sub == "checkout" && len(paths) == 0 && !forced) {
 			if !forced {
@@ -1597,6 +1658,15 @@ func ruleGit(st *state, c *call) {
 		}
 		st.opaque(c, "git "+sub+" is not modelled")
 	}
+}
+
+// gitPathspecMagic says whether a name given to git checkout without "--" can
+// only be a pathspec: a glob or a magic prefix such as ":/" or ":(top)". A name
+// that exists is kept without this. One that does not and has none of these
+// characters may be a branch (a branch name cannot hold any of them), which
+// overwrites nothing without -f, so it is left out (#335).
+func gitPathspecMagic(a string) bool {
+	return strings.ContainsAny(a, `*?[\:`)
 }
 
 // gitDirtyWrites adds a write for every tracked file under paths that differs from
@@ -1729,13 +1799,17 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 	st.requireTrustedLine(c, "git puts back")
 	// A resolver that exits non-zero is not an error (runner.go), so a name that is
 	// no commit would list as an empty tree. It is told apart by its own answer.
-	if id, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", target+"^{tree}")); !ok {
+	// The name is resolved before its tree is read: ^{tree} written after
+	// :/message becomes part of the message searched for (#402).
+	id, answered := st.gitResolve(c, wd, target, "tree")
+	if !answered {
 		return
-	} else if len(bytes.TrimSpace(id)) == 0 {
+	}
+	if id == "" {
 		st.unresolved(c, "the commit being put back, "+target+", cannot be read")
 		return
 	}
-	tree, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-tree", "-r", "-z", "--name-only", "--full-tree", target))
+	tree, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-tree", "-r", "-z", "--name-only", "--full-tree", id))
 	if !ok {
 		return
 	}
