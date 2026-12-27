@@ -1,77 +1,115 @@
 package effects
 
 import (
+	"archive/tar"
+	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
 // The shell hands ".." to the kernel, which goes to the folder above where the
 // part before it leads. After a symlink that is not the folder holding the link,
-// so cleaning the text lists the effect in the wrong place (#399).
-func TestDotDotAfterASymlinkIsResolvedPhysically(t *testing.T) {
+// so cleaning the text lists the effect in the wrong place: such a line asks
+// (#399). A ".." that leads where the text says does not.
+func TestDotDotPastASymlinkAsks(t *testing.T) {
 	wd, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(wd, "sub", "deep"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("sub/deep", filepath.Join(wd, "lk2")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("../..", filepath.Join(wd, "sub", "deep", "up")); err != nil {
-		t.Fatal(err)
-	}
-	sc := &scope{wd: wd}
-	for _, c := range []struct{ in, want string }{
-		{"lk2/../out", "sub/out"},
-		{"lk2/..", "sub"},
-		{"lk2/../../out", "out"},
-		{"./lk2/./../out", "sub/out"},
-		{"lk2//../out", "sub/out"},
-		{"sub/deep/../out", "sub/out"},
-		{"lk2/deep/../out", "sub/deep/out"}, // the part that exists is resolved, the rest kept
-		{"nothere/../out", "out"},           // a part that does not exist cannot be resolved
-		{"sub/deep/up/../out", "../out"},    // up leads to wd, so .. is the folder above wd
-		{"plain/out", "plain/out"},
-		{"../" + filepath.Base(wd) + "/out", "out"},
-	} {
-		want := filepath.Join(wd, c.want)
-		if got := absIn(sc, c.in); got != want {
-			t.Errorf("absIn(%q) = %q, want %q", c.in, got, want)
+	for _, d := range []string{"sub/deep", "dir_a"} {
+		if err := os.MkdirAll(filepath.Join(wd, d), 0o755); err != nil {
+			t.Fatal(err)
 		}
 	}
-	// A line without .. is cleaned exactly as before, and cd keeps the shell's
-	// logical path, which is the text cleaned.
-	if got := absIn(sc, "lk2/out"); got != filepath.Join(wd, "lk2", "out") {
-		t.Errorf("a path with no .. changed: %q", got)
+	for name, target := range map[string]string{"lk2": "sub/deep", "near": "dir_a", "dangling": "nothere/x"} {
+		if err := os.Symlink(target, filepath.Join(wd, name)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if got := absLogical(sc, "lk2/../out"); got != filepath.Join(wd, "out") {
-		t.Errorf("absLogical(lk2/../out) = %q, want the text cleaned", got)
+	writeTar(t, filepath.Join(wd, "o.tar"), "f")
+	for line, want := range map[string]bool{
+		"tar --one-top-level=lk2/../dir -xf o.tar":     true,
+		"tar --one-top-level=dir -xf o.tar":            false,
+		"mkdir sub/new && git -C lk2/../new clean -fd": true, // -C is not on disk yet
+		"rm lk2/../z.txt":                              true,
+		"rm ./lk2/./..//z.txt":                         true,
+		"rm sub/deep/../../lk2/../z.txt":               true,
+		"rm " + wd + "/lk2/../z.txt":                   true,
+		"echo x > lk2/../r.txt":                        true,
+		"cd lk2 && touch ../t.txt":                     true,
+		"cd -P lk2/.. && touch t.txt":                  true,
+		"env -C lk2/.. touch t.txt":                    true,
+		"touch dangling/../t.txt":                      true,
+		"cd lk2 && git rm ../z.txt":                    true,
+		"tar -cf o.tar --remove-files -C lk2 ../z.txt": true,
+
+		"rm lk2/z.txt":                   false, // no ".."
+		"touch near/../t.txt":            false, // the target is beside the link
+		"touch sub/deep/../t.txt":        false, // real folders
+		"touch nothere/../t.txt":         false, // cannot be resolved: the command fails there
+		"cd lk2/.. && touch t.txt":       false, // cd moves on the logical path
+		"cd lk2 && cd .. && touch t.txt": false,
+		"git log HEAD~1..HEAD > log":     false,
+		"git -C lk2/.. clean -fd":        false, // -C is resolved as the kernel does
+	} {
+		asked := false
+		for _, is := range analyze(t, wd, line, true).Issues {
+			asked = asked || strings.Contains(is.Reason, "goes back with `..` past a symlink")
+		}
+		if asked != want {
+			t.Errorf("%q: asked for the `..` = %v, want %v", line, asked, want)
+		}
 	}
 }
 
-// A command run after cd into a symlink starts in the folder the link leads to,
-// so its ".." is that folder's parent, not the folder cd came from.
-func TestDotDotAfterCdIntoASymlink(t *testing.T) {
+// The disk does not show a link the line itself took away or made, which is what
+// a ".." after one would be resolved against: it asks, under git's -C too.
+func TestDotDotPastALinkTheLineChangesAsks(t *testing.T) {
 	wd, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(wd, "sub", "deep"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("sub/deep", filepath.Join(wd, "lk2")); err != nil {
-		t.Fatal(err)
-	}
-	a := analyze(t, wd, "cd lk2 && touch ../t.txt", true)
-	got := rel(wd, a)
-	want := "create sub/t.txt"
-	for _, g := range got {
-		if g == want {
-			return
+	for _, d := range []string{"sub/deep", "dir_a"} {
+		if err := os.MkdirAll(filepath.Join(wd, d), 0o755); err != nil {
+			t.Fatal(err)
 		}
 	}
-	t.Errorf("effects %v, want one %q", got, want)
+	for name, target := range map[string]string{"lk2": "sub/deep", "near": "dir_a"} {
+		if err := os.Symlink(target, filepath.Join(wd, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, line := range []string{
+		// The target is beside the link, so only the line's own removal shows.
+		"rm near && touch near/../t.txt",
+		"rm lk2 && mkdir lk2 && git -C lk2/.. clean -fd",
+		"mv lk2 kept && git -C lk2/.. clean -fd",
+		"ln -s sub/deep made && git -C made/.. clean -fd",
+	} {
+		asked := false
+		for _, is := range analyze(t, wd, line, true).Issues {
+			asked = asked || strings.Contains(is.Reason, "a link an earlier part of the line")
+		}
+		if !asked {
+			t.Errorf("%q: did not ask about the link the line changes", line)
+		}
+	}
+}
+
+// writeTar writes an archive holding one empty file called name.
+func writeTar(t *testing.T, path, name string) {
+	t.Helper()
+	var buf bytes.Buffer
+	w := tar.NewWriter(&buf)
+	if err := w.WriteHeader(&tar.Header{Name: name, Mode: 0o644}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }

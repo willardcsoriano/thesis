@@ -1128,22 +1128,8 @@ func isDigits(s string) bool {
 	return true
 }
 
-// absIn is the path a command's operand or redirect names, as the kernel resolves
-// it: a ".." goes to the folder above where the part before it leads, which after
-// a symlink is not the folder holding the link (#399). Only cd, which works on the
-// shell's logical path, cleans the text (absLogical).
+// absIn is p as a path from the scope's folder, cleaned as text.
 func absIn(sc *scope, p string) string {
-	if filepath.IsAbs(p) {
-		return physicalClean(p)
-	}
-	if sc.wd == unknownWD {
-		return unknownWD + "/" + p
-	}
-	return physicalClean(sc.wd + "/" + p)
-}
-
-// absLogical is p cleaned as the text reads, which is how cd (without -P) moves.
-func absLogical(sc *scope, p string) string {
 	if filepath.IsAbs(p) {
 		return filepath.Clean(p)
 	}
@@ -1151,27 +1137,6 @@ func absLogical(sc *scope, p string) string {
 		return unknownWD + "/" + p
 	}
 	return filepath.Clean(filepath.Join(sc.wd, p))
-}
-
-// physicalClean cleans an absolute path the way the kernel walks it: each ".." is
-// applied to the part before it with its symlinks resolved. A part that does not
-// exist cannot be resolved, and there the text is cleaned as written, which is
-// also where the command fails. A path with no ".." is only cleaned.
-func physicalClean(p string) string {
-	if !strings.Contains(p, "..") {
-		return filepath.Clean(p)
-	}
-	cur := "/"
-	for _, part := range strings.Split(p, "/") {
-		switch part {
-		case "", ".":
-		case "..":
-			cur = filepath.Dir(resolvedPath(cur))
-		default:
-			cur = filepath.Join(cur, part)
-		}
-	}
-	return cur
 }
 
 // ---- expansion ----
@@ -2128,37 +2093,59 @@ func (st *state) linkUnder(p string) bool {
 	return false
 }
 
-// rawAbs is absIn for a path as written. absIn cleans the path as text, which
-// moves a ".." back past a link the line made as if the link were a folder: the
-// real path goes from the link's target, not from the folder holding the link. So
-// a ".." that follows a recorded link, or anything below one, asks. So does one
-// that follows a link the line took away (see underGoneLink).
+// rawAbs is absIn for a path as written that the kernel walks, such as an
+// operand or a redirect. absIn cleans the path as text, so it asks where a ".."
+// does not lead where the text says (see checkDotDot).
 func (st *state) rawAbs(sc *scope, p string) string {
-	if (len(st.virt.links) > 0 || len(st.virt.removed) > 0) && strings.Contains(p, "..") {
-		cur := ""
-		if !filepath.IsAbs(p) {
-			cur = sc.wd
-		}
-		for _, part := range strings.Split(p, "/") {
-			switch part {
-			case "", ".":
-			case "..":
-				if cur != "" && (st.isLink(cur) || st.throughLink(cur)) {
-					st.askLink()
-				}
-				if cur != "" && (st.goneLink(cur) || st.underGoneLink(cur)) {
-					st.askGoneLink()
-				}
-				cur = filepath.Dir(cur)
-			default:
-				cur = filepath.Join(cur, part)
-				if filepath.IsAbs(p) && !strings.HasPrefix(cur, "/") {
-					cur = "/" + cur
-				}
+	st.checkDotDot(sc.wd, p, true)
+	return absIn(sc, p)
+}
+
+// checkDotDot makes the line ask about each ".." in p, written in the folder wd,
+// that may not lead to the folder holding the part before it. The kernel goes to
+// the folder above where that part leads, which after a symlink is not the folder
+// holding the link, so cleaning the text would list the effect on the wrong file
+// (#399). A link the line made or took away is not on disk as the line will find
+// it, so a ".." after one of those asks too. onDisk is false where the text is
+// what counts: a cd without -P moves on the logical path.
+func (st *state) checkDotDot(wd, p string, onDisk bool) {
+	if !strings.Contains(p, "..") {
+		return
+	}
+	cur := wd
+	if filepath.IsAbs(p) {
+		cur = "/"
+	}
+	for _, part := range strings.Split(p, "/") {
+		switch part {
+		case "", ".":
+		case "..":
+			if st.isLink(cur) || st.throughLink(cur) {
+				st.askLink()
 			}
+			if st.goneLink(cur) || st.underGoneLink(cur) {
+				st.askGoneLink()
+			}
+			if onDisk && climbsElsewhere(cur) {
+				st.askOnce("goes back with `..` past a symlink, which leads above the link's target and not to the folder holding the link")
+			}
+			cur = filepath.Dir(cur)
+		default:
+			cur = filepath.Join(cur, part)
 		}
 	}
-	return absIn(sc, p)
+}
+
+// climbsElsewhere reports whether ".." after p leads somewhere other than the
+// folder holding p: p is a symlink whose target lies in another folder, or
+// cannot be resolved.
+func climbsElsewhere(p string) bool {
+	fi, err := os.Lstat(p)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		return false
+	}
+	real, err := filepath.EvalSymlinks(p)
+	return err != nil || filepath.Dir(real) != resolvedPath(filepath.Dir(p))
 }
 
 // askLink makes the line ask, once, because it touches p through a link the line
@@ -2623,10 +2610,10 @@ func (st *state) cd(c *call) {
 			return
 		}
 	}
-	// abs asks about a `..` that goes back past a link the line made; cd itself
-	// moves on the logical path.
-	c.abs(target)
-	p := absLogical(sc, target)
+	// cd moves on the logical path, so a `..` past a link on disk is only read
+	// physically under -P.
+	st.checkDotDot(sc.wd, target, physical)
+	p := absIn(sc, target)
 	if st.isLink(p) || st.throughLink(p) {
 		// The link is not on disk, so the directory it leads to is not known.
 		lost()
