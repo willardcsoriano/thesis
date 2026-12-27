@@ -1894,9 +1894,10 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 			}
 			if strings.HasSuffix(f, "/") {
 				ignoredDirs = append(ignoredDirs, f)
-				ignored[strings.TrimSuffix(f, "/")] = true
-				continue
+				f = strings.TrimSuffix(f, "/")
 			}
+			// The folders that hold it are in the way too: git removes one of
+			// them whole to put a file of its name there.
 			ignored[f] = true
 			for d := filepath.Dir(f); d != "." && d != "/"; d = filepath.Dir(d) {
 				ignored[d] = true

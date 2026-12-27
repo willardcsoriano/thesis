@@ -1299,6 +1299,28 @@ func TestGitUnforcedSwitchOverIgnoredFiles(t *testing.T) {
 			}
 		}
 	})
+	// filed has a file d where this branch tracks d/a, and d also holds an ignored
+	// folder. Git removes all of d to put the file there.
+	t.Run("a folder holding an ignored folder, where the target has a file, asks", func(t *testing.T) {
+		for _, inside := range []string{"d/cache/data", "d/s/cache/data"} {
+			wd := setup(t)
+			put(t, wd, "d/a", "tracked\n")
+			git(t, wd, "add", "d/a")
+			git(t, wd, "commit", "-qm", "folder")
+			git(t, wd, "checkout", "-q", "-b", "filed")
+			git(t, wd, "rm", "-q", "-r", "d")
+			put(t, wd, "d", "theirs\n")
+			git(t, wd, "add", "d")
+			git(t, wd, "commit", "-qm", "file")
+			git(t, wd, "checkout", "-q", "-")
+			put(t, wd, inside, "mine\n")
+			for _, cmd := range []string{"git checkout filed", "git switch filed", "git switch -c nb filed", "git checkout -b nb filed"} {
+				if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+					t.Errorf("%s: %s in the way: %v", cmd, inside, v.Class)
+				}
+			}
+		}
+	})
 	// other has cache/x, so a file named cache is in the way of its folder. The
 	// "cache/" pattern matches folders only, so the file is not ignored by it.
 	t.Run("a file in the way of a folder is captured only when ignored", func(t *testing.T) {

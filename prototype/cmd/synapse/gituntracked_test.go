@@ -386,6 +386,55 @@ func TestIgnoredFileInTheWayOfABranchMadeFromARemoteIsSavedOrAskedAbout(t *testi
 	}
 }
 
+// A folder that git ignores only in part is in the way too: git removes the whole
+// folder to put a file of its name there, and the ignored folder inside goes with
+// it. dev tracks a file d where this branch tracks d/a.
+func TestIgnoredFolderInsideAFolderWhereTheCommitHasAFile(t *testing.T) {
+	for _, inside := range []string{"d/build/data", "d/s/build/data"} {
+		for _, mode := range []string{"strict", "capture"} {
+			for _, line := range []string{"git checkout -q dev", "git switch -q dev", "git switch -q -c nb dev"} {
+				t.Run(mode+"/"+inside+"/"+line, func(t *testing.T) {
+					dir, _ := cleanRepo(t)
+					put(t, filepath.Join(dir, ".git", "info", "exclude"), "build/\n")
+					put(t, filepath.Join(dir, "d", "a"), "tracked")
+					runGit(t, dir, "add", "d/a")
+					runGit(t, dir, "commit", "-q", "-m", "a folder")
+					runGit(t, dir, "checkout", "-q", "-b", "dev")
+					runGit(t, dir, "rm", "-q", "-r", "d")
+					put(t, filepath.Join(dir, "d"), "a file")
+					runGit(t, dir, "add", "d")
+					runGit(t, dir, "commit", "-q", "-m", "a file")
+					runGit(t, dir, "checkout", "-q", "-")
+					data := filepath.Join(dir, filepath.FromSlash(inside))
+					put(t, data, "mine")
+					t.Setenv("SYNAPSE_ANALYSIS", mode)
+					journal := filepath.Join(t.TempDir(), "undo.log")
+					server := scriptedOllamaServer(t, []string{line, "DONE"})
+					defer server.Close()
+					var out, errOut bytes.Buffer
+					asked := false
+					runLoop(context.Background(), ollama.New(server.URL), "m", "tidy up", func(string) bool { asked = true; return true }, &out, &errOut, journal)
+					if asked && strings.Contains(errOut.String(), "undo will NOT") {
+						return
+					}
+					entry, ok, err := undo.PeekLastJournal(journal)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if ok {
+						if errs := undo.Apply(entry); len(errs) != 0 {
+							t.Errorf("undo errors: %v", errs)
+						}
+					}
+					if got, err := os.ReadFile(data); err != nil || string(got) != "mine" {
+						t.Errorf("asked=%v, not warned, and after undo %s is %q (%v)\n%s", asked, inside, got, err, errOut.String())
+					}
+				})
+			}
+		}
+	}
+}
+
 // A rename pair hides one of its two names: git diff --name-only prints only the
 // new name. When a staged file has the content the other commit holds under the
 // path of an untracked file, git pairs the two, the untracked name is never
