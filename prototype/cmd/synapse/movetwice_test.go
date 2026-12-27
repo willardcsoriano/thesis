@@ -53,6 +53,10 @@ func TestFolderMovedTwiceInOneLineIsUndoneOrAsked(t *testing.T) {
 		"mv a.txt b.txt && mv b.txt a.txt",
 		"mv a.txt x && mv x a.txt",
 		"mv a.txt b.txt ; mv b.txt c.txt ; mv c.txt a.txt",
+		// The name a carried move leaves is not one the line made (#258).
+		"mkdir n && mv d n/ && mv n/d k && rmdir n",
+		"mv a.txt b.txt && mkdir a.txt && touch a.txt/f && rm a.txt/f && rm b.txt",
+		"mv sub moved && mkdir sub && touch sub/f && rm sub/f && rm moved/f",
 	}
 	for _, mode := range []string{"strict", "capture"} {
 		for _, line := range rows {
