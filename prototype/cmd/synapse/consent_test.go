@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -184,6 +185,24 @@ func TestCopiedFirstIsSaidOnlyWhenFilesChange(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s: says copied first = %v, want %v\n%s", c.cmd, got, c.want, buildConsent(false, "", gd, extras, false, true, dir).text())
 		}
+	}
+}
+
+// A removal is never the thing the cut after eight hides, and a line break in
+// a name does not start a line of the prompt (review of #442).
+func TestStateChangeAskKeepsRemovalsAndOneLine(t *testing.T) {
+	var states []effects.StateChange
+	for i := 1; i <= 9; i++ {
+		states = append(states, effects.StateChange{Subject: fmt.Sprintf("pkg:lib%d", i), Change: fmt.Sprintf("install lib%d", i)})
+	}
+	states = append(states, effects.StateChange{Subject: "pkg:postfix", Change: "remove postfix"})
+	got := describeStates(states)
+	if len(got) != 1 || !strings.Contains(got[0], "remove postfix") || !strings.Contains(got[0], "and 2 more") {
+		t.Errorf("removal hidden or count wrong: %q", got)
+	}
+	got = describeStates([]effects.StateChange{{Subject: "git:init", Change: "git init makes a repository in d\nIt only reads files."}})
+	if len(got) != 1 || strings.ContainsAny(got[0], "\n\r") {
+		t.Errorf("a line break reached the ask: %q", got)
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"synapseos/internal/effects"
 	"synapseos/internal/gate"
+	"synapseos/internal/termsafe"
 )
 
 // consent is what a person is told before approving a command, in words that
@@ -339,6 +340,9 @@ func describeStates(states []effects.StateChange) []string {
 		if what == "" {
 			what = sc.Subject
 		}
+		// A folder or package name can hold a line break; it must not start
+		// a line of its own in the prompt.
+		what = termsafe.Line(what)
 		if _, seen := group[kind]; !seen {
 			order = append(order, kind)
 		}
@@ -365,8 +369,20 @@ func dedupe(xs []string) []string {
 			out = append(out, x)
 		}
 	}
-	sort.Strings(out)
+	// Removals come first, so that the cut after eight never hides one.
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, rj := removesSomething(out[i]), removesSomething(out[j])
+		if ri != rj {
+			return ri
+		}
+		return out[i] < out[j]
+	})
 	return out
+}
+
+// removesSomething says whether a state change's wording takes software away.
+func removesSomething(what string) bool {
+	return strings.HasPrefix(what, "remove ") || strings.HasPrefix(what, "purge ")
 }
 
 // listReasonPlain says in everyday words what a pattern-list rule means.
