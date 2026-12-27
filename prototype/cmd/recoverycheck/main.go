@@ -288,9 +288,6 @@ func capture(plan effects.Plan, wd string) (undo.Entry, int, []error) {
 				errs = append(errs, err)
 			} else {
 				e.GitReset = sha
-				if c.Path != e.Dir {
-					e.GitResetDir = c.Path
-				}
 			}
 		}
 	}
