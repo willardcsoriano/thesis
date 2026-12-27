@@ -222,6 +222,7 @@ func (st *state) shell(c *call) {
 			if i+1 < len(args) {
 				an := st.a.analyzeText(st.ctx, args[i+1], c.sc.clone(), st.depth+1, st.virt)
 				st.an.merge(an)
+				st.settle()
 				return
 			}
 			return
