@@ -177,6 +177,53 @@ func TestGitRmAndMvInARepositoryNamedByTheEnvironmentAsk(t *testing.T) {
 	}
 }
 
+// A forced creation of a branch overwrites the working tree as a forced switch does, so
+// it asks where git is told to use another repository, and where the line may still make
+// one, instead of being let through for want of a repository to read (#483).
+func TestForcedBranchCreateInARepositoryElsewhereAsks(t *testing.T) {
+	work := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "t@t"}, {"config", "user.name", "t"}} {
+		if out, err := execIn(work, "git", args...); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	os.WriteFile(filepath.Join(work, "keep.txt"), []byte("a"), 0o644)
+	for _, args := range [][]string{{"add", "keep.txt"}, {"commit", "-qm", "x"}} {
+		if out, err := execIn(work, "git", args...); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	bare := t.TempDir() // no repository around it
+
+	asks := []string{
+		"git --git-dir src/.git --work-tree . switch -f -c nb other",
+		"git --git-dir=src/.git --work-tree=. checkout -f -b nb other",
+		"git --git-dir=src/.git --work-tree=. checkout -f -B nb other",
+		"git --git-dir=.git --work-tree=. checkout -f -b nb other",
+		"GIT_DIR=src/.git GIT_WORK_TREE=. git checkout -f -b nb other",
+		"export GIT_DIR=src/.git GIT_WORK_TREE=.; git switch -f -c nb other",
+		"env GIT_DIR=src/.git GIT_WORK_TREE=. git checkout -f -b nb other",
+	}
+	for _, dir := range []string{work, bare} {
+		for _, cmd := range asks {
+			a := analyze(t, dir, cmd, true)
+			if len(a.Issues) == 0 {
+				t.Errorf("%s in %s: let through unasked", cmd, filepath.Base(dir))
+			}
+		}
+	}
+
+	// Where nothing can be overwritten, or git refuses, there is no question.
+	for _, cmd := range []string{"git checkout -b nb other", "git switch -c nb other"} {
+		if a := analyze(t, bare, cmd, true); len(a.Issues) != 0 {
+			t.Errorf("%s: asked though it is not forced: %+v", cmd, a.Issues)
+		}
+	}
+	if a := analyze(t, bare, "git checkout -f -b nb other", true); len(a.Issues) != 0 {
+		t.Errorf("forced create with no repository anywhere: asked: %+v", a.Issues)
+	}
+}
+
 func hasEnvReason(a *Analysis) bool {
 	for _, is := range a.Issues {
 		if strings.Contains(is.Reason, "GIT_DIR or GIT_WORK_TREE may be set") {
