@@ -89,12 +89,8 @@ func cleanDir(c *call, globals []string) (dir, unknown string) {
 		switch a := globals[i]; {
 		case a == "-C" && i+1 < len(globals):
 			i++
-			switch to := globals[i]; {
-			case to == "":
-			case filepath.IsAbs(to) || dir == c.sc.wd:
-				dir = c.abs(to)
-			default:
-				dir = filepath.Join(dir, to)
+			if to := globals[i]; to != "" {
+				dir = gitChdir(c, dir, to)
 			}
 		case a == "--no-pager", a == "-P", a == "-p", a == "--paginate":
 		default:
@@ -117,13 +113,25 @@ func (st *state) gitClean(c *call, rest []string) {
 	if cmd.dry {
 		return
 	}
+	// The words above were read by the analysis, not by bash, and two spellings are
+	// read differently (#485). Bash keeps a carriage return as an ordinary
+	// character in a word, so -e keep<CR>zz is one pattern, where the parser ends
+	// the word there. And bash expands a tilde after = or : in a word that starts
+	// like an assignment (-e a=~), where the analysis keeps it as typed. Neither
+	// reading can be told apart from the source cheaply, so a clean whose source
+	// holds one is not listed beforehand.
+	if strings.Contains(c.src, "\r") || strings.Contains(c.src, "=~") || strings.Contains(c.src, ":~") {
+		st.unresolved(c, "git clean with a carriage return or a tilde after = or : in its words, which the shell may read differently from the analysis")
+		return
+	}
 	// The dry run below is made before the line runs. Rather than model what the
 	// rest of the line can change about it, it is trusted only for a line that
 	// can change nothing (#314). The listing still names what would be removed
 	// now, so it is read either way.
-	if !st.lineTrustsClean() {
-		st.unresolved(c, "the line holds more than this git clean, cd and read-only commands, so what it removes cannot be listed beforehand")
+	if st.gitRepoElsewhere(c, "git clean removes") {
+		return
 	}
+	st.requireTrustedLine(c, "git clean removes")
 	root := repoRoot(wd)
 	if root == "" {
 		return
@@ -171,13 +179,24 @@ func (st *state) gitClean(c *call, rest []string) {
 	}
 }
 
+// requireTrustedLine makes the command ask unless the line is one that its
+// listing of what it changes, made before the line runs, can be trusted for (#314).
+// The same holds for git reset --hard, checkout, restore, switch and stash, which
+// list what they put back the same way (#318).
+func (st *state) requireTrustedLine(c *call, what string) {
+	if !st.lineTrustsClean() {
+		st.unresolved(c, "the line holds more than this one git command that lists what it changes beforehand, cd and read-only commands, so what "+what+" cannot be listed beforehand")
+	}
+}
+
 // shellState are the builtins of the read-only set that can change what a later
 // command on the line does, or run one, and the editors, which can write.
 var shellState = setOf(`trap set shopt unset read mapfile readarray getopts alias unalias hash let shift
 return exit break continue history fc vi vim nano emacs code subl mate gedit kate`)
 
 // lineTrustsClean reports whether the line as typed holds nothing but cd,
-// read-only commands and one git clean that removes, joined by ; or &&. A loop,
+// read-only commands and one git clean, reset, checkout, restore, switch or stash
+// that changes files, joined by ; or &&. A loop,
 // a substitution, a pipe, a background job, a redirect to a file, an assignment,
 // a wrapper and a nested script are all outside that.
 func (st *state) lineTrustsClean() bool {
@@ -212,8 +231,14 @@ func (st *state) lineTrustsClean() bool {
 			}
 			name, args := words[0], words[1:]
 			if name == "git" {
-				if _, sub, rest := gitSplit(args); sub == "clean" {
+				switch _, sub, rest := gitSplit(args); sub {
+				case "clean":
 					if cmd, unknown := parseClean(rest); unknown != "" || !cmd.dry {
+						cleans++
+					}
+					return true
+				case "reset", "checkout", "restore", "switch", "stash":
+					if !readOnlyForm(name, args, literal) {
 						cleans++
 					}
 					return true

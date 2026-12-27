@@ -67,6 +67,11 @@ type tarCmd struct {
 	short    map[byte]string   // short options seen, with their values
 	long     map[string]string // long options seen, with their values
 	strip    int               // --strip-components; -1 when it could not be read
+	// ambiguous is the first long option that is a prefix of several (tar rejects it).
+	ambiguous string
+	// oneTopDerived is set by --one-top-level given without a value (the folder is named
+	// after the archive); with an empty value (--one-top-level=) tar adds no folder.
+	oneTopDerived bool
 }
 
 // tarValueLetters are GNU tar's short options that take a value.
@@ -122,11 +127,19 @@ blocking-factor format label owner group mode mtime newer after-date newer-mtime
 			i = len(args)
 		case strings.HasPrefix(a, "--"):
 			name, val, has := strings.Cut(a[2:], "=")
+			full, amb := tarLongName(name)
+			if amb && t.ambiguous == "" {
+				t.ambiguous = a
+			}
+			name = full
 			if !has && longValue[name] && i+1 < len(args) {
 				i++
 				val = args[i]
 			}
 			t.long[name] = val
+			if name == "one-top-level" {
+				t.oneTopDerived = !has
+			}
 			switch name {
 			case "file":
 				t.file = val
@@ -212,6 +225,10 @@ func ruleTar(st *state, c *call) {
 	if t.mode == 0 || t.mode == 't' || t.mode == 'd' {
 		return
 	}
+	if t.ambiguous != "" {
+		st.unresolved(c, "tar "+t.ambiguous+" is a prefix of several options, so what it does is not known")
+		return
+	}
 	// Options that make tar run another program, whose effects are not visible here.
 	for _, l := range []string{"to-command", "info-script", "new-volume-script", "rsh-command", "rmt-command"} {
 		if _, ok := t.long[l]; ok {
@@ -289,7 +306,7 @@ func ruleTar(st *state, c *call) {
 		for _, o := range t.operands {
 			members = append(members, o.name)
 		}
-		out, ok := st.dry(c, append([]string{"tar", "-tf", c.abs(t.file)}, members...))
+		out, ok := st.dryChecked(c, append([]string{"tar", "-tf", c.abs(t.file)}, members...), false)
 		if !ok {
 			return
 		}
@@ -299,6 +316,18 @@ func ruleTar(st *state, c *call) {
 		}
 		if t.has('O', "to-stdout") {
 			return // members go to standard output
+		}
+		if top := t.long["one-top-level"]; top != "" || t.oneTopDerived {
+			// Everything goes into one folder, made if it is not there: the name given,
+			// or one derived from the archive's name.
+			if t.oneTopDerived {
+				var ok bool
+				if top, ok = tarArchiveDir(t.file); !ok {
+					st.unresolved(c, "tar --one-top-level derives the folder from the archive's name, which is not read for this name")
+					return
+				}
+			}
+			base = absIn(&scope{wd: base}, top)
 		}
 		keep := t.has('k', "keep-old-files", "skip-old-files")
 		st.extractInto(c, base, lines(out), extractOpts{strip: t.strip, noClobber: keep, replaces: true, recursiveUnlink: t.has(0, "recursive-unlink")})
@@ -368,6 +397,9 @@ func (st *state) extractInto(c *call, base string, names []string, o extractOpts
 			continue
 		}
 		st.writeTo(c, p)
+		// The listing does not say which members are links, and a link a later part
+		// writes through leads out of the tree.
+		st.markLink(p)
 	}
 }
 
@@ -407,7 +439,7 @@ func ruleUnzip(st *state, c *call) {
 	if !st.archiveReadable(c, c.abs(o.operands[0])) {
 		return
 	}
-	out, ok := st.dry(c, []string{"unzip", "-Z1", c.abs(o.operands[0])})
+	out, ok := st.dryChecked(c, []string{"unzip", "-Z1", c.abs(o.operands[0])}, false)
 	if !ok {
 		return
 	}
@@ -477,7 +509,7 @@ func ruleRsync(st *state, c *call) {
 		}
 	}
 	o := parseOpts(c.args, rsyncValueShort, rsyncValueLong...)
-	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
+	if hasAny(c.args, "--remove-source-files", "--remove-sent-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
 		st.unresolved(c, "rsync option that changes the source or runs a remote command")
 		return
 	}
@@ -514,6 +546,20 @@ func ruleRsync(st *state, c *call) {
 		st.unrec(c, "rsync with a reference tree (--compare-dest, --copy-dest, --link-dest) removes destination files its dry run does not list")
 		return
 	}
+	// A backup (-b, or --backup-dir, which implies it) is a file the dry run itemizes
+	// no creation for, and --mkpath makes the destination's missing parents, which
+	// the dry run reports only as a count (rsync 3.5.0), so undo would leave them.
+	// A backup's name depends on --suffix and on where --backup-dir is, --delete
+	// backs up too and an existing backup is overwritten, so they ask instead of
+	// being modelled. --suffix alone makes no backup (rsync 3.5.0), so it is not a
+	// trigger; with -b it asks through -b (#268). --no-implied-dirs (and its alias
+	// --no-i-d, the only abbreviation rsync 3.5.0 takes of it) makes the parents of
+	// a -R path the same way: the dry run lists the file and not the directories
+	// above it, so undo left them (#480).
+	if o.has("b", "backup", "backup-dir", "mkpath", "no-implied-dirs", "no-i-d") {
+		st.unresolved(c, "rsync option that makes backups or parent directories its dry run does not list")
+		return
+	}
 	// The dry run's itemized output is what is read: these silence it, turn it
 	// off, replace its format or send it to standard error, and an empty listing
 	// reads as "transfers nothing". On main's analyzer -q and --out-format did so.
@@ -533,6 +579,17 @@ func ruleRsync(st *state, c *call) {
 		return
 	}
 	in := rsyncListFiles(c.args)
+	// What rsync copies, overwrites or prunes is decided by its dry run against the
+	// destination and the list files as they are before the line. A part running at
+	// the same time that changes either leaves that decision stale (#481).
+	racing := []string{c.abs(ops[len(ops)-1])}
+	for _, f := range in.files {
+		if f != "-" {
+			racing = append(racing, c.abs(f))
+		}
+	}
+	// Even a dry run that lists nothing is stale then: the list may now name files.
+	st.an.reads = append(st.an.reads, copyRead{c: c, roots: racing, byContent: true})
 	for _, f := range in.files {
 		if f != "-" && st.lineChangesUnder([]string{c.abs(f)}) {
 			// rsync reads the list when it runs, and the dry run read it from the
@@ -596,8 +653,11 @@ func ruleRsync(st *state, c *call) {
 	// exist yet) is the file itself, not a directory to copy into.
 	if fi, err := os.Lstat(dest); err == nil && !fi.IsDir() {
 		for _, l := range lines(out) {
-			if itemizeLine.MatchString(l) {
+			if m := itemizeLine.FindStringSubmatch(l); m != nil {
 				st.add(c, Effect{Kind: Write, Path: dest})
+				if m[1][1] == 'L' || m[1][0] == 'h' {
+					st.markLink(dest) // it replaced the file with a link
+				}
 				return
 			}
 		}
@@ -605,6 +665,9 @@ func ruleRsync(st *state, c *call) {
 	} else if err != nil && len(ops) == 2 && !strings.HasSuffix(ops[1], "/") {
 		if sfi, serr := os.Lstat(c.abs(ops[0])); serr == nil && !sfi.IsDir() {
 			st.add(c, Effect{Kind: Create, Path: dest})
+			if sfi.Mode()&fs.ModeSymlink != 0 {
+				st.markLink(dest) // a link copied as a link
+			}
 			return
 		}
 	}
@@ -639,7 +702,7 @@ func ruleRsync(st *state, c *call) {
 		if m[1][0] == '.' && m[1][1] == 'f' && strings.ContainsAny(m[1][4:5], "tT") {
 			// Only the file's times change ("--size-only -t"): no content is
 			// written, but a later tool comparing times sees the file differently.
-			st.virt.touched[p] = true
+			st.touch(p)
 		}
 		if strings.HasPrefix(m[1][2:], "++") {
 			if p == dest {
@@ -652,6 +715,9 @@ func ruleRsync(st *state, c *call) {
 			// An existing entry whose content stays: rsync changes its permissions,
 			// owner, group, ACL or extended attributes.
 			st.add(c, Effect{Kind: Meta, Path: p})
+		}
+		if m[1][1] == 'L' || m[1][0] == 'h' {
+			st.markLink(p) // a symlink, or a hard link to another file of the transfer
 		}
 	}
 }
@@ -686,6 +752,30 @@ func splitStatus(raw []byte) ([]byte, string) {
 		return raw, "unknown"
 	}
 	return []byte(s[:i]), strings.TrimSpace(s[i+len(dryStatus):])
+}
+
+// dryChecked runs a read-only listing and counts a failure as unresolved. The
+// resolver reports output, not exit status, so a listing that failed or stopped part
+// way (a truncated archive, a repository git cannot read) would read as the members
+// it got to, or as nothing, and the command would look like it changes less than it
+// does. okStatus lists the statuses that mean the listing is complete besides 0. With
+// stderr set the command's error stream is read with its output.
+func (st *state) dryChecked(c *call, argv []string, stderr bool, okStatus ...string) ([]byte, bool) {
+	script := `"$@"`
+	if stderr {
+		script = `"$@" 2>&1`
+	}
+	wrapped := append([]string{"bash", "-c", script + `; echo "` + dryStatus + `$?"`, "_"}, argv...)
+	raw, ok := st.dry(c, wrapped)
+	if !ok {
+		return nil, false
+	}
+	out, status := splitStatus(raw)
+	if status != "0" && !slices.Contains(okStatus, status) {
+		st.unresolved(c, argv[0]+" failed while listing what the command would touch (exit status "+status+"), so the list may be partial")
+		return nil, false
+	}
+	return out, true
 }
 
 // rsyncInputs is what rsync reads besides its sources: files holds every list or
@@ -989,7 +1079,10 @@ func ruleRename(st *state, c *call) {
 	}
 	// Perl's rename reports what it would do on standard error, so both streams are read.
 	// -n goes first: after the operands, Perl's rename takes it for a file name and does nothing.
-	out, ok := st.dry(c, append([]string{"bash", "-c", `"$@" 2>&1`, "_", c.name, "-n"}, c.args...))
+	// -v goes with it: util-linux's rename -n prints nothing without it, which would read
+	// as "renames nothing". Perl's prints each rename once either way. util-linux exits 4
+	// when nothing matched, which is a complete answer.
+	out, ok := st.dryChecked(c, append([]string{c.name, "-n", "-v"}, c.args...), true, "4")
 	if !ok {
 		return
 	}
@@ -1021,20 +1114,91 @@ func ruleRename(st *state, c *call) {
 // ---- git ----
 
 func gitSplit(args []string) (dir, sub string, rest []string) {
+	dir, sub, rest, _ = gitGlobal(args)
+	return dir, sub, rest
+}
+
+// gitRepoOptions are git's own options that name the repository, or how to
+// read it, in place of the folder the command runs in. Each one that takes a
+// value takes it as the next word or after an =, except --bare and --namespace's
+// siblings that take none.
+var gitRepoOptions = []string{"--git-dir", "--work-tree", "--namespace", "--bare"}
+
+// gitGlobal is gitSplit that also reports retargets: git's own options before
+// the subcommand named another repository than -C does (--git-dir, --work-tree,
+// --bare, --namespace). The analysis models -C and nothing else, so it reads a
+// command that retargets as acting on the wrong repository (#401).
+func gitGlobal(args []string) (dir, sub string, rest []string, retargets bool) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
 		case a == "-C" && i+1 < len(args):
 			i++
-			dir = args[i]
+			dir = gitJoinC(dir, args[i])
+		case (a == "-c" || a == "--config-env") && i+1 < len(args):
+			i++
+		case strings.HasPrefix(a, "-"):
+			name, _, hasValue := strings.Cut(a, "=")
+			if slices.Contains(gitRepoOptions, name) {
+				retargets = true
+			}
+			// A value in the next word (--git-dir ../r2/.git) is not the
+			// subcommand.
+			if !hasValue && name != "--bare" && slices.Contains(gitRepoOptions, name) && i+1 < len(args) {
+				i++
+			}
+		default:
+			return dir, a, args[i+1:], retargets
+		}
+	}
+	return dir, "", nil, retargets
+}
+
+// gitJoinC applies one more -C to the folder the earlier ones reached: git
+// takes each relative -C from the one before it, an absolute one replaces it,
+// and an empty one changes nothing. The names are joined as written, not
+// cleaned, so that a link in the earlier one is followed by gitChdir.
+func gitJoinC(dir, value string) string {
+	switch {
+	case value == "":
+		return dir
+	case dir == "" || filepath.IsAbs(value):
+		return value
+	}
+	return dir + "/" + value
+}
+
+// gitHarmlessSettings are the settings a -c may give a git command without making
+// it run a program or write a file: they change only how output is shown.
+var gitHarmlessSettings = setOf(`color.ui core.quotepath core.abbrev diff.renames log.date`)
+
+// gitGlobalRuns says why an option in front of the subcommand makes a git command
+// run a program or write a file whatever the subcommand does ("" when none does).
+// A -c or --config-env can name a program git runs for a read (core.fsmonitor,
+// core.pager, core.sshCommand, diff.external), so a setting not known to be
+// harmless is not let through (#471). Setting names are not case sensitive.
+func gitGlobalRuns(args []string) string {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
 		case a == "-c" && i+1 < len(args):
+			i++
+			name, _, _ := strings.Cut(args[i], "=")
+			if !gitHarmlessSettings[strings.ToLower(name)] {
+				return "git -c " + name + " can name a program git runs"
+			}
+		case a == "--config-env" || strings.HasPrefix(a, "--config-env="):
+			return "git --config-env can name a program git runs"
+		case strings.HasPrefix(a, "--exec-path="):
+			return "git --exec-path changes which programs git runs"
+		case (a == "--git-dir" || a == "--work-tree" || a == "--namespace" || a == "-C") && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
 		default:
-			return dir, a, args[i+1:]
+			return ""
 		}
 	}
-	return dir, "", nil
+	return ""
 }
 
 var gitReadSubs = setOf(`status log diff show ls-files ls-tree blame rev-parse rev-list describe grep shortlog whatchanged
@@ -1042,15 +1206,23 @@ cat-file for-each-ref name-rev merge-base show-ref ls-remote count-objects diff-
 verify-commit verify-tag fsck annotate range-diff cherry --version`)
 
 func gitReadOnly(args []string) bool {
+	if gitGlobalRuns(args) != "" {
+		return false
+	}
 	_, sub, rest := gitSplit(args)
+	rest, unknown := gitLongOptions(sub, rest)
+	if unknown != "" {
+		return false
+	}
 	if gitWrites(sub, rest) != "" {
 		return false
 	}
 	if sub == "" || gitReadSubs[sub] {
 		return true
 	}
-	o := parseOpts(rest, "")
+	// The values of options are dropped first: --cleanup's value is not --list.
 	rest = gitOptions(sub, rest)
+	o := parseOpts(rest, "")
 	switch sub {
 	case "branch":
 		if gitBranchChanges(rest) || gitBranchConfigures(rest) {
@@ -1065,7 +1237,7 @@ func gitReadOnly(args []string) bool {
 	case "config":
 		return !gitConfigWrites(rest)
 	case "stash":
-		f := firstOperand(rest)
+		f := parseStash(rest).sub
 		return f == "list" || f == "show"
 	case "reflog":
 		f := firstOperand(rest)
@@ -1139,7 +1311,16 @@ func gitRemoteReplaces(rest []string) bool {
 	return false
 }
 
+// repoRoot finds the top of the repository a command run in from belongs to. Git
+// takes its working folder from the system, which has followed every link, so
+// the walk goes up from there: a link outside a repository to a folder inside
+// it belongs to that repository, and a link inside one to another repository
+// belongs to the other (#335). When the folder cannot be resolved (it does not
+// exist yet), the walk goes up the folder as written.
 func repoRoot(from string) string {
+	if real, err := filepath.EvalSymlinks(from); err == nil {
+		from = real
+	}
 	for d := from; ; d = filepath.Dir(d) {
 		if _, err := os.Stat(filepath.Join(d, ".git")); err == nil {
 			return d
@@ -1150,9 +1331,55 @@ func repoRoot(from string) string {
 	}
 }
 
+// gitChdir is the folder git moves to for "-C to" when it starts in dir. The system
+// follows a link before the `..` after it, and Clean does not: `-C L/..` with L a
+// link into a repository names the repository's root (#335). Resolve the path as
+// written; when it does not exist yet, keep the lexical one. ruleGit and cleanDir
+// share it, so no git subcommand reads the folder differently.
+func gitChdir(c *call, dir, to string) string {
+	var lexical string
+	switch {
+	case filepath.IsAbs(to) || dir == c.sc.wd:
+		lexical = c.abs(to)
+	default:
+		lexical = filepath.Join(dir, to)
+	}
+	if c.sc.wd != unknownWD {
+		raw := to
+		if !filepath.IsAbs(raw) {
+			raw = dir + "/" + raw
+		}
+		if real, err := filepath.EvalSymlinks(raw); err == nil {
+			return real
+		}
+	}
+	return lexical
+}
+
 // gitSafe names the -c options that keep a read-only git query from running
 // anything configured in the repository.
 var gitSafe = []string{"git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.external=", "--no-pager"}
+
+// gitInitOverMoved asks for a git init that makes its repository where an earlier
+// part of the line moved or removed one (mv .git old.git && git init). The new
+// repository holds many files that nothing records as made, so undo cannot take it
+// away to put the old one back: it fails on the directory that is not empty and
+// leaves HEAD on the new repository's default branch (#469). Every operand is
+// tried, since an option may take a value before the directory.
+func (st *state) gitInitOverMoved(c *call, wd string, rest []string) {
+	dirs := []string{wd}
+	for _, a := range rest {
+		if !strings.HasPrefix(a, "-") {
+			dirs = append(dirs, c.abs(a))
+		}
+	}
+	for _, d := range dirs {
+		if st.virt.wasRemoved(filepath.Join(d, ".git")) {
+			st.unrec(c, "git init makes a new repository where an earlier part of the line moved or removed one, and undo cannot take the new one away to put the old one back")
+			return
+		}
+	}
+}
 
 var gitLocalSafe = setOf(`add commit fetch init clone stash tag remote config notes worktree submodule branch switch push`)
 
@@ -1160,52 +1387,162 @@ func ruleGit(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	dirOpt, sub, rest := gitSplit(c.args)
+	dirOpt, sub, rest, retargets := gitGlobal(c.args)
+	if retargets && sub != "" && !gitReadSubs[sub] {
+		// --git-dir, --work-tree and the like name a repository the analysis does
+		// not follow, so what the command resets or removes is not known (#401).
+		st.opaque(c, "git names its repository with an option the analysis does not follow")
+		return
+	}
 	wd := c.sc.wd
 	if dirOpt != "" {
-		wd = c.abs(dirOpt)
+		wd = gitChdir(c, wd, dirOpt)
 	}
 	root := repoRoot(wd)
+	// git takes any unique prefix of a long option, so write each in full before
+	// the rules below match names; one that cannot be resolved is asked about.
+	rest, unknown := gitLongOptions(sub, rest)
+	if unknown != "" {
+		st.unresolved(c, "git "+sub+" with "+unknown+", which is not modelled")
+		return
+	}
 	o := parseOpts(rest, "")
 	if why := gitWrites(sub, rest); why != "" {
 		st.opaque(c, why)
 		return
 	}
+	if why := gitGlobalRuns(c.args); why != "" {
+		st.opaque(c, why)
+		return
+	}
 	switch sub {
+	case "init":
+		st.gitInitOverMoved(c, wd, rest)
+		st.gitInit(c, wd, rest)
 	case "reset":
-		if !o.has("hard") {
+		// git takes the last mode named, so the mode is read in order, not by
+		// asking whether a flag is somewhere on the line (#464).
+		mode := resetMode(rest)
+		if root == "" && mode != "hard" {
 			return
 		}
+		if mode == "keep" || mode == "merge" {
+			st.unrec(c, "git reset --keep and --merge rewrite the working tree and are not modelled")
+			return
+		}
+		if mode != "hard" {
+			st.gitResetRefs(c, wd, root, rest, o, mode)
+			return
+		}
+		if st.gitRepoElsewhere(c, "git reset --hard overwrites") {
+			return
+		}
+		// With no repository yet the line may still make one, so the line is
+		// checked before this returns (#393).
+		st.requireTrustedLine(c, "git reset --hard overwrites and removes")
 		if root == "" {
 			return
 		}
 		st.add(c, Effect{Kind: Meta, Path: root, Hint: "git-head"})
+		// A hard reset also drops what is staged, which the working files alone
+		// do not bring back.
+		st.gitIndexWrite(c, wd)
 		sc := c.sc.clone()
 		sc.wd = wd
 		cc := *c
 		cc.sc = sc
-		if out, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "HEAD")); ok {
+		if out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", "HEAD"), false); ok {
 			for _, f := range bytes.Split(out, []byte{0}) {
 				if len(f) == 0 {
 					continue
 				}
-				if p := filepath.Join(root, string(f)); st.exists(p) {
-					st.add(c, Effect{Kind: Write, Path: p})
-				}
+				st.gitWriteOver(c, root, filepath.Join(root, string(f)), true)
 			}
+		}
+		st.gitBranchState(c, wd)
+		// Reset to another commit also writes what that commit holds over a file
+		// git does not track.
+		if t := gitFirstTreeish(rest); t != "" {
+			st.gitTargetWrites(c, wd, root, t, nil)
 		}
 	case "clean":
 		st.gitClean(c, rest)
 	case "checkout", "restore", "switch":
-		if root == "" || o.has("staged") && !o.has("worktree", "W") {
+		if sub == "switch" && orphanOption(rest) {
+			st.unrec(c, "git switch --orphan removes the tracked files from the tree and the index")
+			return
+		}
+		staged, worktree := o.has("staged"), o.has("worktree", "W")
+		if sub == "restore" {
+			staged = o.has("staged", "S")
+		}
+		if staged && !worktree {
+			// Only the index changes, and it is put back from a copy.
+			st.requireTrustedLine(c, "git restore --staged changes the index")
+			if root != "" {
+				st.gitIndexWrite(c, wd)
+			}
 			return
 		}
 		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && o.has("c", "C", "create", "force-create")) {
-			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
+			forced := o.has("f", "force", "discard-changes")
+			// A forced creation writes the starting point over the working tree
+			// exactly as a forced switch to it does, so it asks wherever a forced
+			// switch does: where git is pointed at another repository, and where the
+			// line may still make one (#483).
+			if forced {
+				if st.gitRepoElsewhere(c, "git "+sub+" overwrites") {
+					return
+				}
+				st.gitDirtyWrites(c, wd, nil)
+			}
+			if root == "" {
+				return
+			}
+			// The name and starting point are read by option, not by position, so
+			// that "checkout HEAD~1 -b nb" starts at HEAD~1. A line that reading by
+			// position cannot follow stays unresolved: a name given in the option
+			// itself (-bnb, --create=nb), a "--" (after which git switch still takes
+			// a starting point) or a third word.
+			nb := parseNewBranch(sub, rest)
+			if _, _, separate := gitNewBranchOperands(rest); !separate {
+				st.unresolved(c, "the branch name or its starting point could not be determined")
+				return
+			}
+			start := nb.start
+			if start == "" {
+				start = "HEAD"
+			}
+			// ... over files git does not track and over changes it does.
+			if forced {
+				st.gitTargetWrites(c, wd, root, start, nil)
+			}
+			st.gitNewBranch(c, root, nb.name, nb.start, nb.track, o.has("B", "C", "force-create"))
+			// A create moves the tree as well when it is merged, or starts from a
+			// commit other than the one checked out. Preview it as the switch it
+			// also is. A forced one was previewed above.
+			if !forced && (o.has("m", "merge") || nb.start != "") {
+				st.gitDirtyWrites(c, wd, nil)
+			}
 			return
 		}
+		// What the target commit writes over a file git does not track is not in
+		// the list of what differs from HEAD, so it is read from the target.
+		if target, scope, ok := st.gitCheckoutTarget(sub, rest, wd, o); ok {
+			st.gitTargetWrites(c, wd, root, target, scope)
+		}
+		if st.gitSourceWrites(c, wd, sub, rest) {
+			return
+		}
+		// -m / --merge carries local edits into the target with a three-way merge,
+		// so it rewrites a dirty file the switch changes just as -f does.
+		forced := o.has("f", "force", "discard-changes", "m", "merge")
 		var paths []string
 		afterDash := false
+		// magicOnly is a name kept only because it looks like a pathspec: it is
+		// not on disk, so what it matches is not known here, and it may name a
+		// revision (":/c1", "HEAD^{/c}") that a forced checkout moves to (#402).
+		magicOnly := false
 		for _, a := range rest {
 			if a == "--" {
 				afterDash = true
@@ -1214,34 +1551,59 @@ func ruleGit(st *state, c *call) {
 			if strings.HasPrefix(a, "-") && !afterDash {
 				continue
 			}
-			if afterDash || sub == "restore" || a == "." || st.exists(filepath.Join(wd, a)) {
+			onDisk := st.exists(filepath.Join(wd, a))
+			if afterDash || sub == "restore" || a == "." || onDisk {
 				paths = append(paths, a)
+			} else if gitPathspecMagic(a) {
+				paths = append(paths, a)
+				magicOnly = true
 			}
 		}
-		if sub == "switch" || (sub == "checkout" && len(paths) == 0 && !o.has("f", "force")) {
-			if !o.has("f", "force", "discard-changes") {
+		if magicOnly && forced && sub == "checkout" {
+			// It may be a revision rather than a pathspec, and then the forced
+			// checkout rewrites the whole tree: preview all of it.
+			paths = nil
+		}
+		if sub == "switch" || (sub == "checkout" && len(paths) == 0 && !forced) {
+			if !forced {
 				return
 			}
 			paths = nil
-		} else if len(paths) == 0 && !o.has("f", "force", "discard-changes") {
+		} else if len(paths) == 0 && !forced {
 			return
 		}
 		// No paths is a forced switch or checkout: it overwrites the whole tree,
 		// wherever in it the command runs.
+		if st.gitRepoElsewhere(c, "git "+sub+" overwrites") {
+			return
+		}
 		st.gitDirtyWrites(c, wd, paths)
+		if staged && worktree {
+			st.gitIndexWrite(c, wd) // restore -S -W puts the index back as well
+		}
 	case "stash":
-		switch f := firstOperand(rest); {
+		a := parseStash(rest)
+		switch f := a.sub; {
 		case f == "list" || f == "show":
 		case f == "drop" || f == "clear":
 			st.unrec(c, "git stash "+f+" discards saved work")
-		case f == "" || f == "push" || f == "save":
-			if o.has("u", "a", "include-untracked", "all") {
+		case f == "push" || f == "save":
+			if a.untracked {
 				st.unrec(c, "git stash with untracked files removes files git does not track")
-			} else if root != "" {
-				st.gitDirtyWrites(c, wd, nil) // a stash takes the whole tree
-				// The stash entry is a ref the working-tree capture does not cover.
-				st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
-					Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
+			} else if a.fromFile {
+				st.unrec(c, "git stash reads its pathspec from a file")
+			} else if !st.gitRepoElsewhere(c, "git stash takes") {
+				paths := a.paths
+				if f == "save" {
+					paths = nil // the rest of git stash save is the message
+				}
+				// Only a stash that is made can be dropped: with nothing tracked to
+				// save git makes none, and a drop would take an older one.
+				if n, ok := st.gitDirtyWrites(c, wd, paths); ok && n > 0 && root != "" {
+					// The stash entry is a ref the working-tree capture does not cover.
+					st.an.States = append(st.an.States, StateChange{Subject: "git:stash", Change: "git stash",
+						Inverse: [][]string{{"git", "-C", root, "stash", "drop"}}, Source: c.src})
+				}
 			}
 		default:
 			st.unrec(c, "git stash "+f+" rewrites the working tree from the stash")
@@ -1250,12 +1612,16 @@ func ruleGit(st *state, c *call) {
 		if o.has("cached") {
 			return
 		}
-		for _, op := range o.operands {
-			if p := filepath.Join(wd, op); st.exists(p) {
-				st.add(c, Effect{Kind: Remove, Path: p})
-			}
+		// A repository named by the environment is not the one around the folder,
+		// so the files it removes are not the ones that exist here (#482).
+		if st.gitRepoElsewhere(c, "git rm removes") {
+			return
 		}
+		st.gitRm(c, wd, root, o.operands)
 	case "mv":
+		if st.gitRepoElsewhere(c, "git mv overwrites") {
+			return
+		}
 		sub := *c
 		sub.args = rest
 		ruleMv(st, &sub)
@@ -1277,7 +1643,7 @@ func ruleGit(st *state, c *call) {
 			if sub == "tag" && (hasShort(rest, "d") || hasLong(rest, "delete")) {
 				st.unrec(c, "git tag removes a tag")
 			}
-			if sub == "stash" && (firstOperand(rest) == "drop" || firstOperand(rest) == "clear") {
+			if sub == "stash" && (stashSub(rest) == "drop" || stashSub(rest) == "clear") {
 				st.unrec(c, "git stash drop discards saved work")
 			}
 			if sub == "config" && gitConfigWrites(rest) {
@@ -1295,47 +1661,562 @@ func ruleGit(st *state, c *call) {
 	}
 }
 
+// gitPathspecMagic says whether a name given to git checkout without "--" can
+// only be a pathspec: a glob or a magic prefix such as ":/" or ":(top)". A name
+// that exists is kept without this. One that does not and has none of these
+// characters may be a branch (a branch name cannot hold any of them), which
+// overwrites nothing without -f, so it is left out (#335).
+func gitPathspecMagic(a string) bool {
+	return strings.ContainsAny(a, `*?[\:`)
+}
+
 // gitDirtyWrites adds a write for every tracked file under paths that differs from
 // HEAD: those are the files a checkout, restore, or stash would overwrite. Paths
-// are read from wd, as git reads them; none means the whole working tree. The names
+// are read from wd, as git reads them; none means the whole working tree. It returns
+// how many files differ (a deleted one counts) and false when the list failed. The names
 // come back relative to the top of the tree, not to wd, so that a pathspec which
 // reaches outside wd (":/") loses nothing.
-func (st *state) gitDirtyWrites(c *call, wd string, paths []string) {
+func (st *state) gitDirtyWrites(c *call, wd string, paths []string) (int, bool) {
+	return st.gitRevWrites(c, wd, "HEAD", paths, false)
+}
+
+// gitRevWrites records what a command that puts the files of rev (HEAD, or the
+// commit a checkout or restore names) into the working tree rewrites: every file
+// under paths whose bytes differ from rev's. With fromRev, a file the tree lacks is
+// created, which undo removes again.
+func (st *state) gitRevWrites(c *call, wd, rev string, paths []string, fromRev bool) (int, bool) {
 	sc := c.sc.clone()
 	sc.wd = wd
 	cc := *c
 	cc.sc = sc
 	git := func(paths []string, args ...string) ([]byte, bool) {
-		return st.dry(&cc, append(append(append([]string{}, gitSafe...), args...), paths...))
+		return st.dryChecked(&cc, append(append(append([]string{}, gitSafe...), args...), paths...), false)
+	}
+	st.requireTrustedLine(c, "git puts back")
+	if repoRoot(wd) == "" {
+		// No repository yet: there are no tracked files to overwrite. A failing
+		// rev-parse here is the answer, not a listing that stopped part way.
+		return 0, true
 	}
 	top, ok := git(nil, "rev-parse", "--show-toplevel")
 	if !ok {
-		return
+		return 0, false
 	}
 	root := strings.TrimSuffix(string(top), "\n")
-	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", "HEAD", "--")
+	if root == "" {
+		return 0, false
+	}
+	// --no-renames: with rename detection a file moved away from a path is listed
+	// under its new name only, and what was put back at the old path is not kept.
+	out, ok := git(paths, "diff", "--name-only", "-z", "--no-renames", "--no-relative", "--no-ext-diff", "--no-textconv", rev, "--")
+	if !ok {
+		return 0, false
+	}
+	n := 0
+	for _, f := range bytes.Split(out, []byte{0}) {
+		if len(f) > 0 {
+			n++
+			st.gitWriteOver(c, root, filepath.Join(root, string(f)), fromRev)
+		}
+	}
+	return n, true
+}
+
+// gitFirstTreeish is the first operand of a reset line that names a commit, as
+// the "-" of a switch or checkout names the branch before. Options are skipped.
+func gitFirstTreeish(rest []string) string {
+	for _, a := range rest {
+		switch {
+		case a == "--":
+			return ""
+		case a == "-":
+			return "@{-1}"
+		case strings.HasPrefix(a, "-"):
+		default:
+			return a
+		}
+	}
+	return ""
+}
+
+// gitCheckoutTarget reads which commit a checkout, switch or restore line puts in
+// the working tree, and which paths of it. A switch or checkout that forces, and
+// any form that names paths, writes over what is in its way with no refusal. An
+// unforced switch is left alone: git refuses when an untracked file is in the way.
+// ok is false when the line takes nothing from another commit.
+func (st *state) gitCheckoutTarget(sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
+	forced := o.has("f", "force", "discard-changes")
+	var before, after []string
+	dashed := false
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		switch {
+		case a == "--" && !dashed:
+			dashed = true
+		case dashed:
+			after = append(after, a)
+		case sub == "restore" && (a == "-s" || a == "--source") && i+1 < len(rest):
+			i++
+			target = rest[i]
+		case sub == "restore" && strings.HasPrefix(a, "--source="):
+			target = strings.TrimPrefix(a, "--source=")
+		case sub == "restore" && strings.HasPrefix(a, "-s") && !strings.HasPrefix(a, "--") && len(a) > 2:
+			target = a[2:]
+		case a == "-":
+			before = append(before, "@{-1}")
+		case strings.HasPrefix(a, "-"):
+		default:
+			before = append(before, a)
+		}
+	}
+	if sub == "restore" {
+		return target, append(before, after...), target != ""
+	}
+	if len(before) == 0 {
+		return "", nil, false
+	}
+	first := before[0]
+	if first != "@{-1}" && (first == "." || st.exists(filepath.Join(wd, first))) {
+		return "", nil, false // a path of the index, not another commit
+	}
+	scope := append(before[1:], after...)
+	if len(scope) == 0 && !forced {
+		return "", nil, false
+	}
+	return first, scope, true
+}
+
+// gitTargetWrites adds a write for each file the target commit holds, within
+// paths (none means all of it), that git does not track now and that exists:
+// the working tree has it as an untracked or an ignored file, or has a file where
+// the commit needs a folder. A directory where the commit has a file cannot be
+// saved, so the line is not resolved. A target that cannot be listed is not
+// resolved either, so the line asks.
+func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []string) {
+	sc := c.sc.clone()
+	sc.wd = root
+	cc := *c
+	cc.sc = sc
+	st.requireTrustedLine(c, "git puts back")
+	// A resolver that exits non-zero is not an error (runner.go), so a name that is
+	// no commit would list as an empty tree. It is told apart by its own answer.
+	// The name is resolved before its tree is read: ^{tree} written after
+	// :/message becomes part of the message searched for (#402).
+	id, answered := st.gitResolve(c, wd, target, "tree")
+	if !answered {
+		return
+	}
+	if id == "" {
+		st.unresolved(c, "the commit being put back, "+target+", cannot be read")
+		return
+	}
+	tree, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-tree", "-r", "-z", "--name-only", "--full-tree", id))
 	if !ok {
 		return
 	}
-	for _, f := range bytes.Split(out, []byte{0}) {
-		if len(f) > 0 {
-			if p := filepath.Join(root, string(f)); st.exists(p) {
-				st.add(c, Effect{Kind: Write, Path: p})
+	idx, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-files", "-z"))
+	if !ok {
+		return
+	}
+	tracked := map[string]bool{}
+	for _, f := range bytes.Split(idx, []byte{0}) {
+		tracked[string(f)] = true
+	}
+	var scope []string // names relative to the top of the tree
+	for _, p := range paths {
+		rel, err := filepath.Rel(root, filepath.Join(wd, p))
+		if err != nil || strings.HasPrefix(rel, "..") || strings.HasPrefix(p, ":") || strings.ContainsAny(p, "*?[\\") || rel == "." {
+			scope = nil // a pathspec read as wide as it can be: the whole tree
+			break
+		}
+		scope = append(scope, rel)
+	}
+	inScope := func(f string) bool {
+		if len(scope) == 0 {
+			return true
+		}
+		for _, s := range scope {
+			if f == s || strings.HasPrefix(f, s+"/") {
+				return true
+			}
+		}
+		return false
+	}
+	for _, name := range bytes.Split(tree, []byte{0}) {
+		f := string(name)
+		if f == "" || tracked[f] || !inScope(f) {
+			continue
+		}
+		p := filepath.Join(root, f)
+		if fi, there := st.lstat(p); there {
+			if fi.IsDir() {
+				st.unresolved(c, "a folder is where the commit being checked out has a file")
+				continue
+			}
+			st.add(c, Effect{Kind: Write, Path: p})
+			continue
+		}
+		for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+			if fi, there := st.lstat(d); there && !fi.IsDir() {
+				st.add(c, Effect{Kind: Write, Path: d})
+				break
 			}
 		}
 	}
 }
 
+// gitNewBranchOperands reads the new branch's name and its starting point from the
+// arguments of a checkout -b or switch -c line. The starting point is the operand
+// after the name, or HEAD. ok is false when the name is not a separate operand:
+// git reads "-bnb" and "--create=nb" as a name given in the option itself, which
+// leaves the operands shifted by one, so the line is not resolved.
+func gitNewBranchOperands(rest []string) (name, start string, ok bool) {
+	var ops []string
+	for _, a := range rest {
+		switch {
+		case a == "--":
+			return "", "", false // paths after a creation: not a form this reads
+		case strings.HasPrefix(a, "--"):
+			if n, _, has := strings.Cut(a[2:], "="); has && (n == "create" || n == "force-create") {
+				return "", "", false
+			}
+		case strings.HasPrefix(a, "-") && len(a) > 1:
+			// Short options. b, B, c and C take the name: it follows as an operand
+			// only when the first such letter ends the cluster; otherwise the rest of
+			// the cluster is the name (-bnb names the branch "nb").
+			if i := strings.IndexAny(a, "bBcC"); i >= 0 && i != len(a)-1 {
+				return "", "", false
+			}
+		default:
+			ops = append(ops, a)
+		}
+	}
+	switch len(ops) {
+	case 1:
+		return ops[0], "HEAD", true
+	case 2:
+		return ops[0], ops[1], true
+	}
+	return "", "", false
+}
+
+// gitWriteOver records what git writing the tracked file p replaces. A file there
+// is overwritten, and a copy is kept. A folder there is replaced by the file, and the
+// folder, untracked contents and all, is kept. A file standing where a parent folder
+// of p must be is replaced by that folder, and is kept. With create, a path the tree
+// lacks is made, which undo removes again.
+func (st *state) gitWriteOver(c *call, root, p string, create bool) {
+	for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root+string(filepath.Separator)); d = filepath.Dir(d) {
+		if fi, ok := st.lstat(d); ok && !fi.IsDir() {
+			st.add(c, Effect{Kind: Remove, Path: d})
+		}
+	}
+	switch fi, ok := st.lstat(p); {
+	case ok && fi.IsDir():
+		st.add(c, Effect{Kind: Remove, Path: p})
+	case ok:
+		st.add(c, Effect{Kind: Write, Path: p})
+	case create:
+		st.add(c, Effect{Kind: Create, Path: p})
+	}
+}
+
+// gitDir is the absolute git directory of the repository wd is in, "" when it cannot be read.
+func (st *state) gitDir(c *call, wd string) string {
+	sc := c.sc.clone()
+	sc.wd = wd
+	cc := *c
+	cc.sc = sc
+	out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--absolute-git-dir"), false)
+	if !ok {
+		return ""
+	}
+	return strings.TrimSuffix(string(out), "\n")
+}
+
+// gitIndexWrite records that a command rewrites the index, which undo restores
+// from a copy of the file.
+func (st *state) gitIndexWrite(c *call, wd string) {
+	if d := st.gitDir(c, wd); d != "" {
+		if p := filepath.Join(d, "index"); st.exists(p) {
+			st.add(c, Effect{Kind: Write, Path: p})
+		}
+	}
+}
+
+// gitBranchStateFiles are the files git keeps while a merge, a squash, a cherry-pick
+// or a revert is half done. A reset with no paths removes them.
+var gitBranchStateFiles = []string{"MERGE_HEAD", "MERGE_MSG", "MERGE_MODE", "MERGE_RR", "AUTO_MERGE", "SQUASH_MSG", "CHERRY_PICK_HEAD", "REVERT_HEAD"}
+
+// gitBranchState records that a reset with no paths removes the state of an unfinished
+// merge (git's remove_branch_state), and keeps a copy of each file for undo (#464). A
+// cherry-pick or revert of several commits keeps its place in a folder, and a reset may
+// end it: that is not kept, so the line asks.
+func (st *state) gitBranchState(c *call, wd string) {
+	d := st.gitDir(c, wd)
+	if d == "" {
+		return
+	}
+	for _, f := range gitBranchStateFiles {
+		if p := filepath.Join(d, f); st.exists(p) {
+			st.add(c, Effect{Kind: Write, Path: p})
+		}
+	}
+	if st.exists(filepath.Join(d, "sequencer")) {
+		st.unrec(c, "git reset may end a cherry-pick or revert that is in progress, and its place is not kept")
+	}
+}
+
+// resetMode is the mode git reset runs in: the last of --soft, --mixed, --hard, --merge
+// and --keep on the line (git takes the last one), "mixed" when none is named. An
+// abbreviation counts when it names only one of them.
+func resetMode(args []string) string {
+	mode := "mixed"
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		name, ok := strings.CutPrefix(a, "--")
+		if !ok || name == "" {
+			continue
+		}
+		var hit []string
+		for _, m := range []string{"soft", "mixed", "hard", "merge", "keep"} {
+			if strings.HasPrefix(m, name) {
+				hit = append(hit, m)
+			}
+		}
+		if len(hit) == 1 {
+			mode = hit[0]
+		}
+	}
+	return mode
+}
+
+// gitRevOK reports whether git resolves name to an object of the given type
+// (commit or tree). A name that does not resolve is a path, or a command that fails.
+func (st *state) gitRevOK(c *call, wd, name, typ string) (ok, answered bool) {
+	sha, answered := st.gitResolve(c, wd, name, typ)
+	return sha != "", answered
+}
+
+// gitResolve names the object name stands for as a full hash, "" when it is not one of
+// the given type. The name is resolved first and the type read from the object: a name
+// such as :/message or HEAD~1:folder is a search or a path inside a revision, and
+// appending ^{type} to it changes what it asks for. A lone - is the branch before this one.
+func (st *state) gitResolve(c *call, wd, name, typ string) (sha string, answered bool) {
+	if name == "-" {
+		name = "@{-1}"
+	}
+	if name == "" || strings.HasPrefix(name, "-") {
+		return "", true
+	}
+	sc := c.sc.clone()
+	sc.wd = wd
+	cc := *c
+	cc.sc = sc
+	rp := func(arg string) (string, bool) {
+		out, got := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", arg), false, "1")
+		return strings.TrimSpace(string(out)), got
+	}
+	obj, got := rp(name)
+	if !got || obj == "" {
+		return "", got
+	}
+	peeled, got := rp(obj + "^{" + typ + "}")
+	return peeled, got
+}
+
+// gitResetRefs handles git reset without --hard. It moves the branch when it names
+// one commit and no paths, and a mixed or path reset rewrites the index. The branch
+// is put back by a soft reset to the commit it was on, the index from a copy.
+func (st *state) gitResetRefs(c *call, wd, root string, rest []string, o optSet, mode string) {
+	st.requireTrustedLine(c, "git reset changes the index")
+	before, after := rest, []string(nil)
+	if i := slices.Index(rest, "--"); i >= 0 {
+		before, after = rest[:i], rest[i+1:]
+	}
+	ops := parseOpts(before, "").operands
+	target, noPaths := "", len(after) == 0 && !o.has("patch", "p", "pathspec-from-file")
+	switch {
+	case !noPaths:
+	case len(ops) == 1:
+		var answered bool
+		if target, answered = st.gitResolve(c, wd, ops[0], "commit"); !answered {
+			return
+		}
+		noPaths = target != "" // otherwise the operand is a path
+	case len(ops) > 1:
+		noPaths = false
+	}
+	if mode != "soft" {
+		st.gitIndexWrite(c, wd)
+	}
+	if noPaths {
+		st.gitBranchState(c, wd)
+	}
+	if target == "" {
+		return
+	}
+	sc := c.sc.clone()
+	sc.wd = wd
+	cc := *c
+	cc.sc = sc
+	head, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "HEAD"), false)
+	if !ok {
+		return
+	}
+	sha := strings.TrimSpace(string(head))
+	// A reset to the commit already checked out moves nothing, so there is nothing to put back.
+	if target == sha {
+		return
+	}
+	st.an.States = append(st.an.States, StateChange{Subject: "git:head", Change: "git reset moves the current branch",
+		Inverse: [][]string{{"git", "-C", root, "reset", "--soft", sha}}, Source: c.src})
+}
+
+// gitSourceWrites handles git checkout REV -- PATHS, git checkout REV PATHS and git
+// restore --source=REV PATHS, which rewrite the files under PATHS from REV whether or
+// not they differ from HEAD, and the index with them. It reports whether the line was one.
+func (st *state) gitSourceWrites(c *call, wd, sub string, rest []string) bool {
+	var rev string
+	var paths []string
+	switch sub {
+	case "restore":
+		po := parseOpts(rest, "s", "source")
+		for _, k := range []string{"source", "s"} {
+			if v, ok := po.flags[k]; ok {
+				rev = v
+			}
+		}
+		if rev == "" || po.has("patch", "p") {
+			return false
+		}
+		paths = po.operands
+	case "checkout":
+		before, after, dash := rest, []string(nil), false
+		if i := slices.Index(rest, "--"); i >= 0 {
+			before, after, dash = rest[:i], rest[i+1:], true
+		}
+		ops := parseOpts(before, "").operands
+		if parseOpts(before, "").has("patch", "p") || len(ops) == 0 {
+			return false
+		}
+		rev = ops[0]
+		if dash {
+			paths = append(append([]string{}, ops[1:]...), after...)
+		} else {
+			paths = ops[1:]
+		}
+	default:
+		return false
+	}
+	if len(paths) == 0 {
+		return false
+	}
+	tree, answered := st.gitResolve(c, wd, rev, "tree")
+	if !answered || tree == "" {
+		return !answered
+	}
+	st.requireTrustedLine(c, "git puts back")
+	st.gitRevWrites(c, wd, tree, paths, true)
+	st.gitIndexWrite(c, wd)
+	return true
+}
+
+// gitRm records what git rm takes: each file the operands name, whether as a path or as
+// a pathspec (a glob, the :/ form), and the index entry of each, which git rm drops too.
+// The file goes to the trash. The entry is put back by update-index from the blob the
+// index holds, so a staged change that differs from the working file comes back as
+// well. An entry git cannot name one blob for (an unmerged path) asks.
+func (st *state) gitRm(c *call, wd, root string, operands []string) {
+	removed := map[string]bool{}
+	for _, op := range operands {
+		if p := filepath.Join(wd, op); st.exists(p) {
+			st.add(c, Effect{Kind: Remove, Path: p})
+			removed[p] = true
+		}
+	}
+	if root == "" || len(operands) == 0 {
+		return
+	}
+	sc := c.sc.clone()
+	sc.wd = wd
+	cc := *c
+	cc.sc = sc
+	argv := append(append([]string{}, gitSafe...), "ls-files", "-s", "-z", "--full-name", "--")
+	out, ok := st.dryChecked(&cc, append(argv, operands...), false)
+	if !ok {
+		return
+	}
+	for _, rec := range bytes.Split(out, []byte{0}) {
+		if len(rec) == 0 {
+			continue
+		}
+		meta, name, found := strings.Cut(string(rec), "\t")
+		f := strings.Fields(meta)
+		if !found || len(f) != 3 {
+			st.unresolved(c, "could not read an index entry that git rm removes")
+			return
+		}
+		if f[2] != "0" {
+			st.unrec(c, "git rm removes the unmerged path "+name+", and its conflict stages are not kept")
+			return
+		}
+		p := filepath.Join(root, name)
+		if !removed[p] && !insideAny(p, removed) && st.exists(p) {
+			st.add(c, Effect{Kind: Remove, Path: p})
+			removed[p] = true
+		}
+		st.an.States = append(st.an.States, StateChange{Subject: "git:index:" + name, Change: "git rm drops the index entry of " + name,
+			Inverse: [][]string{{"git", "-C", root, "update-index", "--add", "--cacheinfo", f[0] + "," + f[1] + "," + name}}, Source: c.src})
+	}
+}
+
+// insideAny reports whether p lies inside one of the paths in set.
+func insideAny(p string, set map[string]bool) bool {
+	for d := range set {
+		if strings.HasPrefix(p, d+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // gitNewBranch records that a command creates a branch and switches to it. The undo
 // switches back and deletes the branch, which is safe because it holds no commits of
 // its own yet. Forcing onto an existing branch moves it, which this does not undo.
-func (st *state) gitNewBranch(c *call, root, name string, force bool) {
+// A create of a name that is already a branch is one git refuses, so its undo must
+// not delete that branch (#409).
+func (st *state) gitNewBranch(c *call, root, name, start string, track, force bool) {
 	if name == "" {
 		st.unresolved(c, "the branch name could not be determined")
 		return
 	}
+	// A ref name cannot contain "@{", so a name that does is not a name: git expands
+	// it (@{-1} is the branch before this one), at the create and again at the undo,
+	// when the recorded deletion would take whatever branch that is then (#414).
+	if strings.Contains(name, "@{") {
+		st.unrec(c, "the branch name is a revision expression that git expands, not a literal name")
+		return
+	}
+	if track && start != "" && !st.isBranchName(c, root, start) {
+		// git moves the index and the work tree to the start point and only then
+		// finds that it cannot set up tracking, so the line fails with the tree
+		// already rewritten and nothing for undo to put back.
+		st.unrec(c, "git checkout --track at a start point that is not a branch rewrites the files and then fails")
+		return
+	}
 	if force {
 		st.unrec(c, "git resets an existing branch to a new starting point")
+		return
+	}
+	// The branch is looked for in the repository as it is before the line runs, and
+	// the line may run in another one, or remove the branch first and then create
+	// one over an edited tree. So an existing name is not a create that can be
+	// undone, and not one that does nothing either: it asks and records no inverse.
+	if out, err := st.readOnly(c, []string{"git", "-C", root, "rev-parse", "--verify", "-q", "refs/heads/" + name}); err == nil && strings.TrimSpace(string(out)) != "" {
+		st.unrec(c, "git creates a branch of a name that already exists, or one in another repository")
 		return
 	}
 	prev, err := st.readOnly(c, []string{"git", "-C", root, "symbolic-ref", "--short", "-q", "HEAD"})
@@ -1349,5 +2230,109 @@ func (st *state) gitNewBranch(c *call, root, name string, force bool) {
 		from = strings.TrimSpace(string(out))
 	}
 	st.an.States = append(st.an.States, StateChange{Subject: "git:branch:" + name, Change: "git creates branch " + name,
-		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, {"git", "-C", root, "branch", "-D", name}}, Source: c.src})
+		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, deleteBranchIfThere(root, name)}, Source: c.src})
+}
+
+// deleteBranchIfThere is the undo of a branch create. The create can still be
+// refused when the line runs, for a reason the analysis does not tell beforehand,
+// and then there is no branch: the inverse does nothing instead of failing the undo.
+func deleteBranchIfThere(root, name string) []string {
+	return []string{"sh", "-c", `if git -C "$1" rev-parse --verify -q "refs/heads/$2" >/dev/null; then git -C "$1" branch -D -- "$2"; fi`, "sh", root, name}
+}
+
+// newBranch is what a branch-creating git checkout or switch names: the new branch,
+// the start point after it, and whether the line asks git to set up tracking.
+type newBranch struct {
+	name, start string
+	track       bool
+}
+
+// parseNewBranch reads the branch name, the start point and the tracking request the
+// way git's option parser does. The name is the value of -b or -B (checkout) or -c or
+// -C (switch), given as the next word or attached (-bnb, -tbnb), or of --create or
+// --force-create, given after an equals sign or as the next word. The start point is
+// the first word that is not an option or a value. For --track (or an abbreviation) and
+// --no-track the last one wins, and a short cluster holding t, ahead of the letter that
+// takes the name, is --track. A word is never mistaken for a branch name because it
+// comes first: git checkout HEAD~1 -b nb names nb and starts at HEAD~1.
+func parseNewBranch(sub string, rest []string) newBranch {
+	valued := "bB"
+	if sub == "switch" {
+		valued = "cC"
+	}
+	var nb newBranch
+	named := false
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		switch {
+		case a == "--":
+			return nb
+		case strings.HasPrefix(a, "--"):
+			name, val, has := strings.Cut(a[2:], "=")
+			switch {
+			case sub == "switch" && ((len(name) >= 2 && strings.HasPrefix("create", name)) || (len(name) >= 7 && strings.HasPrefix("force-create", name))):
+				if !has && i+1 < len(rest) {
+					i++
+					val = rest[i]
+				}
+				nb.name, named = val, true
+			case name == "no-track" || (len(name) > 3 && strings.HasPrefix("no-track", name)):
+				nb.track = false
+			case len(name) >= 2 && strings.HasPrefix("track", name):
+				nb.track = true
+			}
+		case len(a) > 1 && a[0] == '-':
+			for j := 1; j < len(a); j++ {
+				if a[j] == 't' {
+					nb.track = true
+				}
+				if strings.IndexByte(valued, a[j]) >= 0 {
+					val := a[j+1:]
+					if val == "" && i+1 < len(rest) {
+						i++
+						val = rest[i]
+					}
+					nb.name, named = val, true
+					break
+				}
+			}
+		default:
+			if nb.start == "" {
+				nb.start = a
+			}
+		}
+	}
+	if !named {
+		nb.name = ""
+	}
+	return nb
+}
+
+// isBranchName reports whether start names a local or remote-tracking branch the way
+// git's tracking setup reads it: the full name it expands to has to be under
+// refs/heads/ or refs/remotes/. A revision expression (side~1, side^{commit},
+// origin/side@{0}) names a commit and expands to nothing, so git refuses tracking
+// there after it has rewritten the tree. rev-parse --symbolic-full-name prints the
+// expansion only for a name that is a ref. A command that exits non-zero is not an
+// error to the runner, so the answer is whether it printed a full name.
+func (st *state) isBranchName(c *call, root, start string) bool {
+	out, err := st.readOnly(c, []string{"git", "-C", root, "rev-parse", "--verify", "-q", "--symbolic-full-name", start})
+	if err != nil {
+		return false
+	}
+	full := strings.TrimSpace(string(out))
+	return strings.HasPrefix(full, "refs/heads/") || strings.HasPrefix(full, "refs/remotes/")
+}
+
+// stashSub is the subcommand of git stash: the first argument when it does not
+// begin with a dash, and "" otherwise. A leading option makes git push, and an
+// option such as -m takes the next word as its value, so that word is a message or
+// a path, never a subcommand: git stash -m list pushes with the message "list".
+// Git refuses a bare word after other options, and that is read as a push too,
+// which asks and runs nothing.
+func stashSub(rest []string) string {
+	if len(rest) == 0 || strings.HasPrefix(rest[0], "-") {
+		return ""
+	}
+	return rest[0]
 }

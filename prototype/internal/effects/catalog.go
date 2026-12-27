@@ -109,13 +109,13 @@ var dryRunAdapters = []struct{ forCmd, runs string }{
 	{"tar -x", "tar -tf ARCHIVE [members]"},
 	{"unzip", "unzip -Z1 ARCHIVE"},
 	{"rsync", "rsync ARGS --dry-run --itemize-changes"},
-	{"rename", "rename -n ARGS, reading both output streams"},
+	{"rename", "rename -n -v ARGS, reading both output streams and the exit status"},
 	{"git clean", "git clean -n, with repository hooks, fsmonitor, and external diff disabled"},
 	{"git reset --hard, checkout, restore, switch, stash", "git diff --name-only HEAD, with the same settings disabled"},
 	{"git checkout -b", "git symbolic-ref / rev-parse HEAD, to know where to switch back"},
 	{"apt, apt-get", "apt-get -s VERB ...; then apt-cache policy and dpkg-query for the versions to restore"},
 	{"dpkg", "dpkg-query -W, dpkg-deb -f"},
-	{"systemctl, service", "systemctl is-active and is-enabled"},
+	{"systemctl, service", "systemctl is-active and is-enabled; the real runner refuses them, so the line asks (#325)"},
 }
 
 // CatalogMarkdown renders the analysis's tables as Markdown: the rule map in
@@ -124,7 +124,11 @@ func CatalogMarkdown() string {
 	var b strings.Builder
 	w := func(format string, a ...any) { fmt.Fprintf(&b, format, a...) }
 
-	modelled := map[string]bool{"apt": true, "apt-get": true, "dpkg": true, "systemctl": true, "service": true}
+	modelled := map[string]bool{"apt": true, "apt-get": true, "dpkg": true}
+	// systemctl and service have rules that derive inverses (pkgstate.go, tested against a
+	// scripted runner), but the unit-state query is refused under the real runner, so the
+	// line asks (#325).
+	unitTools := map[string]bool{"systemctl": true, "service": true}
 	w("Generated from `prototype/internal/effects` by `make rulemap`; a test fails when this section and the code disagree. ")
 	w("In total: %d commands with a mutating rule, %d transparent wrappers, %d package, service, and system-state tools (%d of them modelled with inverses), %d commands that are always unrecoverable, %d interpreters, and %d commands that are read-only in every form.\n\n",
 		len(rules), len(wrappers), len(stateTools), len(modelled), len(unrecoverableNames), len(interpreters), len(roAlways))
@@ -152,6 +156,9 @@ func CatalogMarkdown() string {
 		why := stateTools[k].why
 		if modelled[k] {
 			why = "modelled, with an inverse"
+		}
+		if unitTools[k] {
+			why = "asks: the unit-state query is refused, so no inverse is derived (#325)"
 		}
 		w("| `%s` | %s |\n", k, why)
 	}

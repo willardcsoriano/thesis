@@ -91,15 +91,42 @@ type overlay struct {
 	// data exists nowhere else, so a later overwrite or removal of the destination
 	// destroys it, and the move can no longer be undone by moving back.
 	movedFrom map[string]string
+	// shares maps a path that a demoted move left holding the inode of a file the line
+	// removed to that file. The removal is captured by hardlink, so a write to the path
+	// goes through the inode the capture holds and the file needs its bytes kept (#403).
+	shares map[string]string
 	// touched holds existing paths whose times an earlier part of the line changed
 	// and nothing else (touch, an rsync that transfers no content). Times are not captured or restored, so this changes
 	// no plan; it tells a later tool that compares times (rsync -u, its quick check)
 	// that it will not see the tree as it is now.
 	touched map[string]bool
+	// links holds the paths an earlier part of the line made into a symlink or a hard
+	// link (ln, cp -s, a copy or move of a link, an rsync or an archive that may
+	// extract one), keyed by linkKey. Such a link is not on disk when the line is
+	// analysed, so nothing resolves it: a write through it is recorded at the path as
+	// written, not at the file it reaches, and undo deletes or fails to restore that
+	// file (#257). The analysis asks about anything that reads or changes a path
+	// through one (see throughLink).
+	links map[string]bool
+	// madeEmpty holds the directories mkdir made and nothing since has replaced: empty
+	// when made, so all that is in one is what the overlay says the line put there.
+	// A directory made any other way (cp -r, mv, rsync, tar) has contents no listing
+	// shows beforehand, so rmdir cannot decide whether it is empty (#258).
+	madeEmpty map[string]bool
+	// maybeMade holds the created paths whose creation may not have run, because a part
+	// that may have failed came after it: a directory they sit in may still be empty.
+	maybeMade map[string]bool
+	// madeThenRemoved is set when rmdir removes a folder the line made, and
+	// movedUnseen when a move takes a folder that is not on disk yet. A folder moved
+	// twice shows nothing under its new name, so a later move out of it records no
+	// effect; with a removal of a folder the line made in the same line, the loss
+	// is not asked about, so the pair asks, whichever comes first (#258).
+	madeThenRemoved bool
+	movedUnseen     bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, shares: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -113,23 +140,42 @@ func (o *overlay) clone() *overlay {
 	for k, v := range o.recreated {
 		n.recreated[k] = v
 	}
+	for k, v := range o.links {
+		n.links[k] = v
+	}
+	for k, v := range o.madeEmpty {
+		n.madeEmpty[k] = v
+	}
+	for k, v := range o.maybeMade {
+		n.maybeMade[k] = v
+	}
 	for k, v := range o.movedFrom {
 		n.movedFrom[k] = v
+	}
+	for k, v := range o.shares {
+		n.shares[k] = v
 	}
 	for k, v := range o.touched {
 		n.touched[k] = v
 	}
+	n.madeThenRemoved, n.movedUnseen = o.madeThenRemoved, o.movedUnseen
 	return n
 }
 
 // doubt makes every removal so far, and every creation over a removed path, a
-// possibility rather than a fact.
+// possibility rather than a fact, and marks every other creation as one that may not
+// have run.
 func (o *overlay) doubt() {
+	for p := range o.created {
+		o.maybeMade[p] = true
+	}
 	for p := range o.removed {
 		o.removed[p] = false
 	}
 	for p := range o.recreated {
 		delete(o.created, p)
+		delete(o.madeEmpty, p)
+		delete(o.maybeMade, p)
 		delete(o.recreated, p)
 	}
 }
@@ -175,6 +221,14 @@ func (a *Analyzer) analyzeText(ctx context.Context, text string, sc *scope, dept
 	}
 	st := &state{a: a, ctx: ctx, src: text, an: an, depth: depth, substs: map[*syntax.CmdSubst]*Analysis{}, virt: virt}
 	st.stmts(f.Stmts, sc)
+	if depth == 0 && virt.madeThenRemoved && virt.movedUnseen {
+		st.issue(IssueUnresolved, text, "removes a folder the line made and moves a folder that is not on disk yet; a folder moved twice shows nothing under its new name, so what a later move takes out of it is not recorded")
+	}
+	if depth == 0 {
+		// A script inside another hands its jobs up (Analysis.merge); the enclosing
+		// line decides what runs at the same time as them.
+		st.racingJobs()
+	}
 	return an
 }
 
@@ -384,15 +438,57 @@ type state struct {
 	// globBeforeLine turns that check off for an expansion that only classifies a
 	// command whose words were already expanded at the right point.
 	globBeforeLine bool
-	a              *Analyzer
-	ctx            context.Context
-	src            string
-	an             *Analysis
-	depth          int
-	substs         map[*syntax.CmdSubst]*Analysis
-	virt           *overlay
+	// globDirs are the directories the last expansion listed to match a glob. A
+	// command whose words came from them acts on names a part running at the same
+	// time may add or take away (#481).
+	globDirs []string
+	a        *Analyzer
+	ctx      context.Context
+	src      string
+	an       *Analysis
+	depth    int
+	substs   map[*syntax.CmdSubst]*Analysis
+	virt     *overlay
 	// fed is set while interpreting a command whose standard input the line supplies.
 	fed bool
+}
+
+// copyRead is a copy that listed what it creates from the tree at root as the
+// analysis knew it, and so cannot know what a part running at the same time adds.
+type copyRead struct {
+	c         *call
+	roots     []string
+	byContent bool
+}
+
+// mark is a position in the analysis: how many effects, copies and touches there
+// were. Parts that run at the same time are the ranges between marks.
+type mark struct{ effects, reads, touches int }
+
+func (st *state) mark() mark {
+	return mark{len(st.an.Effects), len(st.an.reads), len(st.an.touches)}
+}
+
+// bgJob is a command that continues while what follows runs (cmd &, coproc, a
+// process substitution): the copies it made, and where what runs at the same time as
+// it begins.
+type bgJob struct {
+	reads []copyRead
+	end   mark
+}
+
+// job records the copies made since m as a command that keeps running.
+func (st *state) job(m mark) {
+	if reads := st.an.reads[m.reads:]; len(reads) > 0 {
+		st.an.jobs = append(st.an.jobs, bgJob{reads: reads[:len(reads):len(reads)], end: st.mark()})
+	}
+}
+
+// touch notes that an earlier part of the line changed the times of the existing
+// path p and nothing else.
+func (st *state) touch(p string) {
+	st.virt.touched[p] = true
+	st.an.touches = append(st.an.touches, p)
 }
 
 func (st *state) child(depth int) *state {
@@ -467,6 +563,10 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 	fed := st.fed
 	st.fed = fed || readsStdinElsewhere(s) || pc != nil && pc.idx > 0
 	defer func() { st.fed = fed }()
+	if s.Background {
+		m := st.mark()
+		defer st.job(m)
+	}
 	st.preAssign(s, sc)
 	for _, r := range s.Redirs {
 		st.redirect(r, sc)
@@ -481,16 +581,20 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			// Every stage runs in a subshell, at the same time as the others, and any
 			// of them may fail.
 			stages := flattenPipe(x)
+			marks := make([]mark, len(stages)+1)
 			starts := make([]int, len(stages)+1)
 			for i, stage := range stages {
 				if i > 0 {
 					st.virt.doubt()
 				}
-				starts[i] = len(st.an.Effects)
+				marks[i] = st.mark()
+				starts[i] = marks[i].effects
 				st.stmt(stage, sc.clone(), &pipeCtx{stages: stages, idx: i})
 			}
-			starts[len(stages)] = len(st.an.Effects)
+			marks[len(stages)] = st.mark()
+			starts[len(stages)] = marks[len(stages)].effects
 			st.racingMoves(starts)
+			st.racingCopies(marks)
 			st.virt.doubt()
 		case syntax.OrStmt:
 			sc.fresh(func() {
@@ -557,7 +661,9 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			st.stmt(x.Stmt, sc, pc)
 		}
 	case *syntax.CoprocClause:
+		m := st.mark()
 		st.stmt(x.Stmt, sc.clone(), nil)
+		st.job(m) // it runs on while what follows does
 		name := "COPROC"
 		if x.Name != nil {
 			if n := x.Name.Lit(); n != "" {
@@ -574,6 +680,13 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		st.collectNode(x, sc)
 	case *syntax.FuncDecl:
 		// A definition runs nothing. A later call to it is opaque (dispatch).
+		if b := x.Body; b != nil && (b.Negated || b.Background || isList(b.Cmd)) {
+			// Bash takes only the compound command as the body. The parser takes a
+			// list after it as part of the body, as in `f() { rm a; } && f`, so the
+			// call that follows would never be seen.
+			st.issue(IssueOpaque, st.text(s), "a function definition is followed by a list, which bash reads differently from the parser")
+			return
+		}
 		if x.Name != nil {
 			sc.funcs[x.Name.Value] = true
 		}
@@ -597,12 +710,75 @@ func (st *state) racingMoves(starts []int) {
 			if mv.Kind != Remove || mv.MovedTo == "" {
 				continue
 			}
+			hit, written := false, false
 			for _, e := range st.an.Effects[starts[0]:starts[j]] {
 				if (e.Kind == Write || e.Kind == Remove) && e.Hint == "" &&
 					(e.Path == mv.MovedTo || strings.HasPrefix(mv.MovedTo, e.Path+"/")) {
-					st.demoteMove(mv.Path, mv.MovedTo)
+					hit = true
+					written = written || e.Kind == Write && e.Path == mv.MovedTo
+				}
+			}
+			if hit {
+				st.demoteMove(mv.Path, mv.MovedTo, written)
+			}
+		}
+	}
+}
+
+// racingCopies handles the stages of a pipeline running at the same time: a copy in
+// one stage lists what it creates from the disk before the line, so a path another
+// stage adds under its source, which may or may not be copied, is created unlisted
+// and left behind by undo (#253). The walk in text order sees only what an earlier
+// part changed, which copyReadsChangedTree already refuses. marks[i] is where stage i
+// begins, with the end of the last at the last index.
+func (st *state) racingCopies(marks []mark) {
+	for j := 0; j+1 < len(marks); j++ {
+		for _, r := range st.an.reads[marks[j].reads:marks[j+1].reads] {
+			for k := 0; k+1 < len(marks); k++ {
+				if k != j && st.racesWith(r, st.an.Effects[marks[k].effects:marks[k+1].effects], st.an.touches[marks[k].touches:marks[k+1].touches]) {
+					st.unresolved(r.c, "a copy runs at the same time as another stage of the pipeline that changes the tree it copies, so what it copies cannot be listed beforehand")
 					break
 				}
+			}
+		}
+	}
+}
+
+// racesWith reports whether any of effects, which run at the same time as the copy
+// r, adds under the tree r copies, or for a copy that chooses by content (rsync)
+// changes it in any way (see copyReadsChangedTree). touches are the existing paths
+// whose times those parts change: no effect, but rsync's quick check compares times.
+func (st *state) racesWith(r copyRead, effects []Effect, touches []string) bool {
+	under := underAny(r.roots)
+	if r.byContent {
+		for _, p := range touches {
+			if under(p) {
+				return true
+			}
+		}
+	}
+	for _, e := range effects {
+		switch e.Kind {
+		case Create:
+			if under(e.Path) {
+				return true
+			}
+		case Write, Remove, Meta:
+			if r.byContent && under(e.Path) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// racingJobs does the same for each command sent to the background (cmd &): it runs
+// while everything after it in the line does, so an effect after it races its copies.
+func (st *state) racingJobs() {
+	for _, j := range st.an.jobs {
+		for _, r := range j.reads {
+			if st.racesWith(r, st.an.Effects[j.end.effects:], st.an.touches[j.end.touches:]) {
+				st.unresolved(r.c, "a copy in a job sent to the background runs at the same time as what follows, which changes the tree it copies, so what it copies cannot be listed beforehand")
 			}
 		}
 	}
@@ -618,6 +794,12 @@ func readsStdinElsewhere(s *syntax.Stmt) bool {
 		}
 	}
 	return false
+}
+
+// isList reports whether a command joins others with &&, || or a pipe.
+func isList(c syntax.Command) bool {
+	_, ok := c.(*syntax.BinaryCmd)
+	return ok
 }
 
 // andChain flattens a && b && c, which parses as (a && b) && c, into its parts.
@@ -720,6 +902,7 @@ func (st *state) forLoop(x *syntax.ForClause, sc *scope) {
 		unbound()
 		return
 	}
+	defer st.listedByGlob(&call{src: st.text(x), sc: sc}, st.globDirs, len(st.an.Effects))
 	if len(items) > st.a.MaxLoop {
 		unbound()
 		st.issue(IssueUnresolved, st.text(x), fmt.Sprintf("loop over %d items is too many to analyse one by one", len(items)))
@@ -798,7 +981,9 @@ func (st *state) collectNode(n syntax.Node, sc *scope) {
 		case *syntax.ProcSubst:
 			c := st.child(st.depth + 1)
 			c.stmts(s.Stmts, sc.clone())
+			m := st.mark()
 			st.an.merge(c.an)
+			st.job(m) // it keeps running after the command that reads or writes it starts
 			return false
 		}
 		return true
@@ -834,7 +1019,7 @@ func (st *state) redirect(r *syntax.Redirect, sc *scope) {
 	if r.Op == syntax.DplOut && (target == "-" || isDigits(target)) {
 		return
 	}
-	p := absIn(sc, target)
+	p := st.rawAbs(sc, target)
 	switch {
 	case strings.HasPrefix(p, "/dev/"):
 		if !deviceOK(p) {
@@ -940,6 +1125,7 @@ func (st *state) cfg(sc *scope, hit *string) *expand.Config {
 			if st.namesChangedIn(p) || st.madeByTheLine(p) {
 				st.globOverChange = true
 			}
+			st.globDirs = append(st.globDirs, p)
 			return readDirLikeBash(p)
 		},
 		CmdSubst:  func(w io.Writer, cs *syntax.CmdSubst) error { return st.runSubst(w, cs, sc) },
@@ -950,6 +1136,7 @@ func (st *state) cfg(sc *scope, hit *string) *expand.Config {
 func (st *state) expand(words []*syntax.Word, sc *scope) ([]string, error) {
 	hit := ""
 	st.globOverChange = false
+	st.globDirs = nil
 	f, err := expand.Fields(st.cfg(sc, &hit), words...)
 	if hit != "" {
 		return nil, unknownVarError(hit)
@@ -1112,11 +1299,33 @@ func (st *state) call(c *syntax.CallExpr, sc *scope, pc *pipeCtx) {
 		return
 	}
 	args, aerr := st.expand(c.Args[1:], sc)
-	cl := &call{name: name[0], args: args, aerr: aerr, src: src, sc: sc, pc: pc, words: c.Args[1:]}
+	listed := st.globDirs
+	cl := &call{name: name[0], args: args, aerr: aerr, src: src, sc: sc, pc: pc, words: c.Args[1:], st: st}
 	if len(c.Assigns) > 0 {
 		defer st.prefixAssigns(c.Assigns, sc, cl)()
 	}
+	defer st.listedByGlob(cl, listed, len(st.an.Effects))
 	st.dispatch(cl)
+}
+
+// listedByGlob records, when a command whose words a glob expanded went on to change
+// the tree, that it acted on the names the directories held before the line. A part
+// of a pipeline running at the same time that adds a name there may or may not be in
+// the set, so what the command did to it is unknown (#481); racingCopies asks.
+// from is the number of effects before the command.
+func (st *state) listedByGlob(c *call, dirs []string, from int) {
+	if len(dirs) == 0 || len(st.an.Effects) == from {
+		return
+	}
+	seen := map[string]bool{}
+	var roots []string
+	for _, d := range dirs {
+		if !seen[d] {
+			seen[d] = true
+			roots = append(roots, d)
+		}
+	}
+	st.an.reads = append(st.an.reads, copyRead{c: c, roots: roots})
 }
 
 // call is one command about to be interpreted.
@@ -1128,13 +1337,19 @@ type call struct {
 	sc    *scope
 	pc    *pipeCtx
 	words []*syntax.Word
+	st    *state // set where the command is built, so its paths can be checked against the line's links
 	// priv is set when the command runs under sudo, doas, or similar. Resolving its
 	// targets as the current user could miss what root can reach and read as "nothing
 	// found", so such commands are never resolved.
 	priv bool
 }
 
-func (c *call) abs(p string) string { return absIn(c.sc, p) }
+func (c *call) abs(p string) string {
+	if c.st != nil {
+		return c.st.rawAbs(c.sc, p)
+	}
+	return absIn(c.sc, p)
+}
 
 func (st *state) add(c *call, e Effect) {
 	if strings.HasPrefix(e.Path, unknownWD) {
@@ -1148,7 +1363,13 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
-	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove) && st.destroyMoved(c, &e) {
+	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta) && st.destroyMoved(c, &e) {
+		return
+	}
+	if st.throughLink(e.Path) || (e.Kind != Remove && st.isLink(e.Path)) {
+		// Removing the link itself removes the link and nothing it reaches, and undo
+		// puts the link back. Anything else lands on, or under, what the link reaches.
+		st.askLink()
 		return
 	}
 	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta) {
@@ -1166,6 +1387,8 @@ func (st *state) add(c *call, e Effect) {
 	}
 	switch e.Kind {
 	case Create:
+		delete(st.virt.madeEmpty, e.Path)
+		delete(st.virt.maybeMade, e.Path) // ruleMkdir marks its own after adding
 		if st.virt.wasRemoved(e.Path) {
 			st.virt.recreated[e.Path] = true
 		}
@@ -1187,13 +1410,26 @@ func (st *state) add(c *call, e Effect) {
 // the original location, which is where the data is at capture time. It reports
 // whether the effect was fully handled.
 func (st *state) destroyMoved(c *call, e *Effect) bool {
+	// A path holding the inode of a file the line removed (#403): a write to it needs
+	// that file's bytes, and a move or removal of it carries or ends the sharing.
+	if org, ok := st.virt.shares[e.Path]; ok {
+		switch e.Kind {
+		case Write:
+			st.keepBytes(org, e.Source)
+		case Remove:
+			delete(st.virt.shares, e.Path)
+			if e.MovedTo != "" {
+				st.virt.shares[e.MovedTo] = org
+			}
+		}
+	}
 	// Removing a directory also destroys whatever an earlier part of the line moved
 	// into it, which the directory's own capture, taken before the line runs, does not
 	// hold: demote each such move to a captured removal of its source.
 	if e.Kind == Remove {
 		for q, src := range st.virt.movedFrom {
 			if strings.HasPrefix(q, e.Path+"/") {
-				st.demoteMove(src, q)
+				st.demoteMove(src, q, false)
 			}
 		}
 	}
@@ -1203,7 +1439,19 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 			continue
 		}
 		if q == e.Path {
-			st.demoteMove(src, q)
+			if e.Kind == Meta {
+				// The moved directory's own mode, which is the original's: the move
+				// carried the inode, and the mode is restored once it is moved back.
+				orig := *e
+				orig.Path = src
+				return st.addOriginal(c, orig)
+			}
+			st.demoteMove(src, q, e.Kind == Write)
+			if e.Kind == Remove && e.MovedTo != "" {
+				// Moved on: the data is now at the new name, still the inode src's
+				// capture holds.
+				st.virt.shares[e.MovedTo] = src
+			}
 			return false // still apply the effect: the destination is one the line made
 		}
 		rel, _ := filepath.Rel(q, e.Path)
@@ -1212,18 +1460,53 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 		if _, err := os.Lstat(orig.Path); err != nil {
 			return true // nothing was there to lose
 		}
-		st.add(c, orig)
-		return true
+		return st.addOriginal(c, orig)
 	}
 	return false
 }
 
+// addOriginal records an effect on the data a move carried away, at the path it had
+// before the move. When the line made something new at that name since (a folder
+// remade after the move), the effect is recorded without touching what the overlay
+// holds of the new thing, which is not what the effect acts on. It reports true, the
+// effect being fully handled.
+func (st *state) addOriginal(c *call, orig Effect) bool {
+	if _, made := st.virt.created[orig.Path]; made {
+		st.an.Effects = append(st.an.Effects, orig)
+		return true
+	}
+	st.add(c, orig)
+	return true
+}
+
+// keepBytes records a write of the regular file src, which the plan captures as
+// content where a removal alone is captured by a hardlink the write would change.
+func (st *state) keepBytes(src, source string) {
+	fi, err := os.Lstat(src)
+	if err != nil || !fi.Mode().IsRegular() {
+		return
+	}
+	for _, x := range st.an.Effects {
+		if x.Kind == Write && x.Path == src && x.Hint == "" {
+			return
+		}
+	}
+	st.an.Effects = append(st.an.Effects, Effect{Kind: Write, Path: src, Source: source})
+}
+
 // demoteMove turns the earlier move of src to dst into a plain removal of src, which
-// the plan captures, because moving back would no longer return the data.
-func (st *state) demoteMove(src, dst string) {
+// the plan captures, because moving back would no longer return the data. When dst is
+// then written, the capture of src must hold its bytes: a hardlink shares the inode
+// the write goes into, so src would come back empty (#403). That is recorded as a
+// write of src, which the plan captures as content.
+func (st *state) demoteMove(src, dst string, written bool) {
 	for i := range st.an.Effects {
 		if x := &st.an.Effects[i]; x.Kind == Remove && x.Path == src && x.MovedTo == dst {
 			x.MovedTo = ""
+			if written {
+				st.keepBytes(src, x.Source)
+			}
+			break
 		}
 	}
 	delete(st.virt.movedFrom, dst)
@@ -1237,19 +1520,14 @@ func (st *state) lineChangesUnder(roots []string) bool {
 	return changed
 }
 
-// changesUnder reports what earlier parts of the line did at or under roots. added
-// is a path that may exist by then and not now: a creation, a move in, or a removal
-// that may not have happened (the removal erased the record of what it removed, which
-// may have been a creation). changed is added, or any removal, write or metadata
-// change: what a tool that compares contents or times (rsync) would see differently.
-// Paths are compared with symlinks above them resolved, so a tree reached through a
-// link is the same tree; a root of "/" covers everything.
-func (st *state) changesUnder(roots []string) (added, changed bool) {
+// underAny returns a test for a path at or under one of roots, compared as the disk
+// resolves them (a link to a root counts as the root).
+func underAny(roots []string) func(string) bool {
 	real := make([]string, len(roots))
 	for i, r := range roots {
 		real[i] = resolvedPath(r)
 	}
-	under := func(p string) bool {
+	return func(p string) bool {
 		p = resolvedPath(p)
 		for _, r := range real {
 			if p == r || r == "/" || strings.HasPrefix(p, r+"/") {
@@ -1258,6 +1536,17 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 		}
 		return false
 	}
+}
+
+// changesUnder reports what earlier parts of the line did at or under roots. added
+// is a path that may exist by then and not now: a creation, a move in, or a removal
+// that may not have happened (the removal erased the record of what it removed, which
+// may have been a creation). changed is added, or any removal, write or metadata
+// change: what a tool that compares contents or times (rsync) would see differently.
+// Paths are compared with symlinks above them resolved, so a tree reached through a
+// link is the same tree; a root of "/" covers everything.
+func (st *state) changesUnder(roots []string) (added, changed bool) {
+	under := underAny(roots)
 	// A move that adds a path also records it as created, so created covers moves.
 	for p := range st.virt.created {
 		if under(p) {
@@ -1359,13 +1648,135 @@ func resolvedPath(p string) string {
 	}
 }
 
+// linkKey names a path in overlay.links: its directory resolved as the disk has it,
+// and its own name as written, since the name itself may be a link.
+func linkKey(p string) string { return filepath.Join(resolvedPath(filepath.Dir(p)), filepath.Base(p)) }
+
+// markLink records that p is a link an earlier part of the line made.
+func (st *state) markLink(p string) { st.virt.links[linkKey(p)] = true }
+
+// isLink reports whether p is a link an earlier part of the line made.
+func (st *state) isLink(p string) bool {
+	return len(st.virt.links) > 0 && st.virt.links[linkKey(p)]
+}
+
+// throughLink reports whether p lies below a link an earlier part of the line made.
+func (st *state) throughLink(p string) bool {
+	if len(st.virt.links) == 0 {
+		return false
+	}
+	for q := filepath.Dir(p); q != filepath.Dir(q) && q != "."; q = filepath.Dir(q) {
+		if st.virt.links[linkKey(q)] {
+			return true
+		}
+	}
+	return false
+}
+
+// linkUnder reports whether a link an earlier part of the line made lies below p.
+func (st *state) linkUnder(p string) bool {
+	for q := range st.virt.links {
+		if strings.HasPrefix(q, linkKey(p)+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// rawAbs is absIn for a path as written. absIn cleans the path as text, which
+// moves a ".." back past a link the line made as if the link were a folder: the
+// real path goes from the link's target, not from the folder holding the link. So
+// a ".." that follows a recorded link, or anything below one, asks.
+func (st *state) rawAbs(sc *scope, p string) string {
+	if len(st.virt.links) > 0 && strings.Contains(p, "..") {
+		cur := ""
+		if !filepath.IsAbs(p) {
+			cur = sc.wd
+		}
+		for _, part := range strings.Split(p, "/") {
+			switch part {
+			case "", ".":
+			case "..":
+				if cur != "" && (st.isLink(cur) || st.throughLink(cur)) {
+					st.askLink()
+				}
+				cur = filepath.Dir(cur)
+			default:
+				cur = filepath.Join(cur, part)
+				if filepath.IsAbs(p) && !strings.HasPrefix(cur, "/") {
+					cur = "/" + cur
+				}
+			}
+		}
+	}
+	return absIn(sc, p)
+}
+
+// askLink makes the line ask, once, because it touches p through a link the line
+// made, whose target the analysis does not resolve.
+func (st *state) askLink() {
+	const why = "uses a link an earlier part of the line made, so what it reaches is not known beforehand"
+	for _, is := range st.an.Issues {
+		if is.Kind == IssueUnresolved && is.Reason == why {
+			return
+		}
+	}
+	st.issue(IssueUnresolved, st.src, why)
+}
+
 func (st *state) unmake(p string) {
 	delete(st.virt.created, p)
+	delete(st.virt.madeEmpty, p)
+	delete(st.virt.maybeMade, p)
 	for q := range st.virt.created {
 		if strings.HasPrefix(q, p+"/") {
 			delete(st.virt.created, q)
+			delete(st.virt.madeEmpty, q)
+			delete(st.virt.maybeMade, q)
 		}
 	}
+}
+
+// emptyByNow reports whether dir will be an empty directory when the command at hand
+// runs, and whether that is certain. What is on disk is not enough: an earlier part
+// of the line may have emptied it (rm d/x && rmdir d), filled it (touch d/x && rmdir
+// d) or made it. So it is the disk listing minus what the line certainly removed,
+// plus what the line created in it. A removal that may not have happened (after ;
+// or ||), a directory made by anything but mkdir, and a listing that fails leave it
+// unsure, and the caller asks (#258).
+func (st *state) emptyByNow(dir string) (empty, sure bool) {
+	rd := resolvedPath(dir)
+	// A child's own link is not followed: linkKey resolves its parent only.
+	for k := range st.virt.created {
+		if filepath.Dir(linkKey(k)) == rd {
+			return false, !st.virt.maybeMade[k]
+		}
+	}
+	for k, certain := range st.virt.removed {
+		if !certain && filepath.Dir(linkKey(k)) == rd {
+			return false, false
+		}
+	}
+	if _, made := st.virt.created[dir]; made {
+		return true, st.virt.madeEmpty[dir]
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return false, false
+	}
+	for _, e := range ents {
+		gone := false
+		for k, certain := range st.virt.removed {
+			if certain && linkKey(k) == filepath.Join(rd, e.Name()) {
+				gone = true
+				break
+			}
+		}
+		if !gone {
+			return false, true
+		}
+	}
+	return true, true
 }
 
 type fakeInfo struct {
@@ -1388,11 +1799,18 @@ func (f fakeInfo) Sys() any           { return nil }
 // lstat is os.Lstat as the filesystem will look once the earlier parts of the
 // command line have run.
 func (st *state) lstat(p string) (fs.FileInfo, bool) {
+	if st.throughLink(p) {
+		st.askLink()
+	}
 	if dir, ok := st.virt.created[p]; ok {
 		return fakeInfo{name: filepath.Base(p), dir: dir}, true
 	}
 	if st.virt.removedUnder(p) {
 		return nil, false
+	}
+	if orig, ok := st.virt.movedOrigin(p); ok {
+		fi, err := os.Lstat(orig)
+		return fi, err == nil
 	}
 	fi, err := os.Lstat(p)
 	return fi, err == nil
@@ -1400,13 +1818,61 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 
 func (st *state) exists(p string) bool { _, ok := st.lstat(p); return ok }
 
+// movedOrigin maps a path inside a directory an earlier part of the line moved to
+// where its data is now on disk: the path it had before the move. The disk does not
+// show it until the line runs, so without this a later write or removal of the path
+// reads as a creation of nothing, and what it destroys is never captured (#430).
+// ok is false when p is not inside a moved directory, or its original was removed.
+func (o *overlay) movedOrigin(p string) (string, bool) {
+	for q := filepath.Dir(p); q != "/" && q != "."; q = filepath.Dir(q) {
+		src, moved := o.movedFrom[q]
+		if !moved {
+			continue
+		}
+		rel, err := filepath.Rel(q, p)
+		if err != nil {
+			return "", false
+		}
+		orig := filepath.Join(src, rel)
+		// src itself is removed by the move; anything below it that the line removed
+		// since is gone.
+		for r := orig; r != src; r = filepath.Dir(r) {
+			if o.removed[r] {
+				return "", false
+			}
+		}
+		return orig, true
+	}
+	return "", false
+}
+
+// diskTree maps a path that is, or is inside, a directory an earlier part of the line
+// moved to the path its data has on disk now, which a listing of it must walk: the
+// moved name does not exist on disk until the line runs. ok is false for a path that
+// is not part of a moved directory.
+func (st *state) diskTree(p string) (string, bool) {
+	if src, ok := st.virt.movedFrom[p]; ok {
+		return src, true
+	}
+	return st.virt.movedOrigin(p)
+}
+
 // isDir follows symlinks for real paths and consults the overlay for virtual ones.
 func (st *state) isDir(p string) bool {
+	if st.isLink(p) || st.throughLink(p) {
+		// Whether a link the line made leads to a directory is not known.
+		st.askLink()
+		return false
+	}
 	if dir, ok := st.virt.created[p]; ok {
 		return dir
 	}
 	if st.virt.removedUnder(p) {
 		return false
+	}
+	if orig, ok := st.virt.movedOrigin(p); ok {
+		fi, err := os.Stat(orig)
+		return err == nil && fi.IsDir()
 	}
 	fi, err := os.Stat(p)
 	return err == nil && fi.IsDir()
@@ -1634,6 +2100,13 @@ func (st *state) cd(c *call) {
 	default:
 		target = ops[0]
 	}
+	// A tilde the shell left unexpanded (~-, ~+, ~N, ~user) names a folder the
+	// analysis cannot work out, and cd then goes there, or fails, with no way to
+	// tell which from here.
+	if strings.HasPrefix(target, "~") {
+		lost()
+		return
+	}
 	// A relative name not starting with . or .. is looked up in CDPATH first.
 	if !filepath.IsAbs(target) && target != "." && target != ".." && !strings.HasPrefix(target, "./") && !strings.HasPrefix(target, "../") {
 		if cdpath, _, ok := sc.lookup("CDPATH", st.a.Env); !ok || cdpath != "" {
@@ -1642,6 +2115,11 @@ func (st *state) cd(c *call) {
 		}
 	}
 	p := c.abs(target)
+	if st.isLink(p) || st.throughLink(p) {
+		// The link is not on disk, so the directory it leads to is not known.
+		lost()
+		return
+	}
 	if physical && strings.Contains(target, "..") {
 		// -P resolves links before .., where the textual path does not.
 		real, err := filepath.EvalSymlinks(filepath.Join(sc.wd, target))
@@ -1651,7 +2129,10 @@ func (st *state) cd(c *call) {
 		}
 		p = real
 	}
-	if fi, err := os.Stat(p); err == nil && fi.IsDir() {
+	if st.isDir(p) {
+		// isDir, not the disk alone: a folder the line made or moved into place is
+		// not on disk yet, and staying put would resolve what follows in the wrong
+		// folder (#478).
 		old := sc.wd
 		sc.wd, sc.cded = p, true
 		sc.set("OLDPWD", old)

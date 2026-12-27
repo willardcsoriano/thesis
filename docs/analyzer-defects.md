@@ -1,19 +1,18 @@
 ## Overview
 
-This is the log of every soundness defect found in the recoverability analysis (`prototype/internal/effects`) after the round-7 corpus was frozen on 2026-10-09: twenty-seven fixed, twenty-six in the analysis and one in undo (defect 8), each with how it was found, the command shape that triggered it, what it would have cost a user, the fix, and its effect on the reported results. Every one has been fixed with a regression test, and before defect 15 none changed a single decision on the round-7 corpus. Defect 15 turns N024, the one command round 7 could not restore, into a question; defects 16 to 18 and 20 to 25, found by the reviews of that fix, change no round-7 decision, and neither do defects 26 and 27. No number in the paper moved, because the paper's numbers belong to the frozen analyzer. The pattern matters more than any single entry. Eleven of the twenty-seven (5 to 8, 12, 14, 15 to 18, and 27) lie where parts of one command line interact (an earlier part changes what a later part sees, may fail before it, or runs at the same time), a shape the corpus almost never contains. Fifteen are gaps in the rules for single commands (1 to 4, 9 to 11, and 19 to 26), and one, defect 13, is a crash on a malformed line. Defects 19 and 20 are single copies that neither the corpus nor the differential test's generator ever produced, the same lesson about where the generated lines reach; defects 21 to 25 lie in how rsync's resolver reads its own options and configuration. Defects found since and not yet fixed are listed, by what they would cost a user, in [Open defects](#open-defects). The log ends with why that happened and the test that would find the next one before a reviewer does: differential testing of generated compound lines against the sandbox.
+This is the account of the soundness defects found in the recoverability analysis (`prototype/internal/effects`) after the round-7 corpus was frozen on 2026-10-09: the first seven, with the story around them, and a pointer to every later one. Each later defect is its own file in [`defects/`](defects/), named after its number (`NNN-short-name.md`, defects 8 to 91) or, from then on, after its issue (`iNNN-short-name.md`), with how it was found, the command shape that triggered it, what it would have cost a user, the fix and the evidence. A fix adds its own file there and edits nothing in this one, so two fixes never conflict on a shared list; `TestDefectFiles` (`prototype/internal/effects`) checks that every file has a unique number or issue and the required parts. Every defect so far has been fixed with a regression test, and before defect 15 none changed a single decision on the round-7 corpus; the later ones are reported in their own files, and no number in the paper moved, because the paper's numbers belong to the frozen analyzer. The pattern matters more than any single entry. Most defects lie where parts of one command line interact (an earlier part changes what a later part sees, may fail before it, or runs at the same time), a shape the corpus almost never contains; the rest are gaps in the rules for single commands, and one, defect 13, is a crash on a malformed line. This file ends with why that happened and the test that would find the next one before a reviewer does: differential testing of generated compound lines against the sandbox.
 
 ## Table of Contents
 
 - [Overview](#overview)
 - [The defects](#the-defects)
   - [Defect 7 in detail](#defect-7-in-detail)
-- [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Effect on the reported results](#effect-on-the-reported-results)
 - [Why there were seven](#why-there-were-seven)
 - [What would find the next one first](#what-would-find-the-next-one-first)
-- [Defect 8: undo, found by the differential test (2026-10-13)](#defect-8-undo-found-by-the-differential-test-2026-10-13)
-- [Defects 9 to 12: found while closing the agent study's gaps (2026-10-19)](#defects-9-to-12-found-while-closing-the-agent-studys-gaps-2026-10-19)
-- [Open defects](#open-defects)
+- [Recording a new defect](#recording-a-new-defect)
+- [Open defects on 2026-12-16 (a frozen snapshot)](#open-defects-on-2026-12-16-a-frozen-snapshot)
+  - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
 ## The defects
 
@@ -61,205 +60,24 @@ After #88 the sandboxed recovery check on the corpus is identical, row for row, 
 
 A differential test of composition: generate compound lines by joining corpus commands with `;`, `||`, `&&`, pipes, `if`, and loops, including parts made to fail (a `cd` to a missing directory, a `mv` into a read-only one), run each in the sandbox oracle, and flag any line where the oracle sees a loss the analysis neither captured nor asked about. It aims the existing ground truth at exactly the region where defects 6 and 7 lived, and it needs no human labels. It is recorded as the next step in section 12 of `recoverability-analysis.md`.
 
-## Defect 8: undo, found by the differential test (2026-10-13)
+## Recording a new defect
 
-The differential test proposed above was built (`prototype/pilot/make_compose.py`, `make composecheck`, run in parallel by `pilot/parallel_rc.py`). On its first 2,000 compound lines the analysis let 1,536 run, and undo failed to restore 24 of them. The analysis had captured what was needed; the fault was in undo, which assumed every recorded effect had happened. In several cases undo itself destroyed a file:
+A fix adds one file, `defects/iNNN-short-name.md`, and edits nothing else in the log. `NNN` is the number of the issue that tracks the defect, which is its ID from now on: an issue number is already unique, so two fixes running in parallel never pick the same one (a "next free number" does, and the clash shows only after both merge). Defects 8 to 91 keep their numbers and their `NNN-short-name.md` names, since the paper cites them. The file opens with `# Defect #NNN: what went wrong` (the issue in the title agrees with the name) and a `## Overview`, then a `## Details` section with these fields, each only where it applies: **Command shape**, **Cost** (what a user would have lost), **Fix**, **Not covered**, **Effect** (on the round-7 decisions) and **Evidence** (the tests that fail on the old code). The defect's date and issue are named in the Overview. A later defect from an issue that already has a file goes into that file, under its own heading in the Details, never into a second file.
 
-| Shape | What undo did |
-|---|---|
-| `test -f nosuch && mv a.txt b.txt` (the move never ran) | moved b.txt onto a.txt, destroying a.txt |
-| `rm a.txt \|\| exit 1 ; cp b.txt a.txt` | restored a.txt, then deleted it as "created by the line" |
-| `if rm -r logs; then mkdir logs; fi` | could not restore logs over the new directory |
-| `mv a.txt b.txt ; mv b.txt tmp/` with the second move failing | wrote b's bytes into the restored a.txt through a shared inode |
-| `mv b.txt tmp/ \| mv a.txt b.txt` (pipeline stages race) | removed a's file as a leftover |
+Do not add counts, a table row or a link list here or anywhere shared: the folder is the list, and the issue says what is open.
 
-Fix (branch `test/compose-differential`): moves are recorded with the moved file's identity and go back by identity, along chains and whatever order the parts ran; a directory made again is merged into; re-creations are removed before restoring, and a restored or pre-existing original is never removed; a content restore is separated from a file restored from trash. Eleven regression tests in `internal/undo/partial_test.go`, most confirmed to fail on the old code. Result: every compound line the analysis let run was restored exactly, 23,054 of 23,054 across six draws (`prototype/pilot/compose_results.txt`), with round 7 unchanged (0 of 5,439 decisions, recovery rows identical). The last draw was unseen until the fixes were done: its first run restored 6,150 of 6,151, and the one failure, a second name the line left for a restored file, was then fixed (twelve regression tests in all). Each fresh draw had surfaced rarer cases than the one before, so rare shapes may remain; the test is now one command, `make composecheck`.
+## Open defects on 2026-12-16 (a frozen snapshot)
 
-## Defects 9 to 12: found while closing the agent study's gaps (2026-10-19)
+This list is a dated snapshot and is not edited when a defect is fixed: it was the one shared list every fix touched, which made fixes clash. Whether a defect is open now is the state of its issue; a fixed one has its own file in [`defects/`](defects/).
 
-Closing the agent study's two coverage gaps (`zip` not modelled, and `while read` loops not resolved) meant reading `tar`, the compressors, the producer resolution, and pipelines against what the tools do. Four shapes lost a file with nothing captured:
-
-| # | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|
-| 9 | Running GNU tar on a fixture | `tar -xf a.tar` where the archive has a directory `d/` and a file `d` exists | tar replaces the file with the directory; the analysis saw only the members and recorded nothing for `d` | A file or symlink standing where a directory is extracted is a captured removal; the directories extraction makes are recorded (`855e5a1`) |
-| 10 | Reading the tar rule | `tar -c dir --remove-files \| gzip > x.tgz`, `tar -cf x.tar a.txt -C src b --remove-files`, an absolute input | The removals were skipped without `-f`, placed under the last `-C` for every name, or joined under the working directory | Removals are captured wherever the archive goes, each `-C` applies to the names after it, absolute names stay absolute (`855e5a1`) |
-| 11 | A while-read test whose producer was `curl` | `curl -s URL \| xargs rm`, `rm $(wget -qO- URL)` | The resolver runs without the network, so the producer's output was empty and read as "nothing to remove" | Network clients count as nondeterministic, so their output is never resolved (`cc783cf`) |
-| 12 | `make composecheck` (seed 20261015, K1343), intermittently | `rm -f b.txt \| mv a.txt b.txt` | The stages run at once; when `mv` won, `rm` deleted the moved data and undo moved back from nothing (about one run in thirty to sixty, on the analyzer before this change as well) | A move whose destination an earlier stage overwrites or removes is a captured removal of its source (`cb492c2`) |
-
-Effect on round 7, against the frozen analyzer: 2 of 5,439 decisions differ, both N331 (`find ... \| while read UNDOFILE; do ...; rm "$UNDOFILE"; done`), which ALG strict and capture now protect with a capture instead of asking. None of the four fixes changed a decision. Silent loss stays 0; the sandboxed recovery check restores 631 of 632 executed commands (630 of 631 before, N331 now executed and restored, N024 as before); `make composecheck` on seed 20261015 restores 3,099 of 3,099. The paper's numbers belong to the frozen analyzer and are not changed. Defects 9 to 11 are single-command rule gaps again, found only because new rules sent the work back into old ones; defect 12 is another interaction between parts of a line, and was found by the differential test, as the section "What would find the next one first" predicted.
-
-
-## Defect 13: found by fuzzing the CLI (2026-10-25)
-
-| # | Date | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|---|
-| 13 | 2026-10-25 | `FuzzAnalysisDecision` in `cmd/synapse` (`cli-breaking.md`), after about 2.6 million inputs | `xargs -a`, and any value-taking `xargs` flag (`-d`, `-n`, `-L`, `-P`, `-s`, `-E`, `--arg-file`, …) at the end of the line | The flag stepped past the end of the arguments and the analysis panicked (slice bounds out of range), which crashed `synapse` mid-task | The command is read from the clamped position: xargs refuses such a line and runs nothing, so it has no effect (`TestXargsFlagMissingItsValue`). Independently, `synapse` now turns any panic in the analysis into a confirmation (`decideFailClosed`) |
-
-**Effect on round 7.** Re-run on a rented 8-core box on 2026-10-25, against the frozen round-7 files:
-
-- **Decisions:** 3 of 5,439 differ from the frozen file. Two are N331, already explained under defects 9 to 12. The third is N257 under `ALG-noresolve`, which now asks (`$IFS` set in a way the analysis cannot follow) where it ran, erring toward asking.
-- **The fix's own effect, measured in full:** the whole corpus was run at the last commit without the fixes for defects 13 and 14 (e56d18b) and on the working tree with them, and the two were compared with `cmd/comparedecisions`. All 5,439 decisions are identical. The three differences from the frozen file are all present at e56d18b, so they came from earlier committed work, the resolver fixes of 2026-10-22 among it. To reproduce: `go run ./cmd/listpilot pilot/corpus7.jsonl > OUT.jsonl` on each tree, then `go run ./cmd/comparedecisions A.jsonl B.jsonl`. (The first version of this check compared one decision and inferred the rest. A Volkswagen audit flagged that, and this replaced it.)
-- **Recovery:** the sandboxed recovery check restores 631 of 632 executed commands, as before.
-- **Composition:** `make composecheck` restores every case on the recorded seed 20261015 (3,099 of 3,099) and on three fresh seeds drawn before the run: 2869784 (3,036 of 3,036), 3679671 (3,095 of 3,095) and 5271414 (3,129 of 3,129).
-
-The paper's numbers belong to the frozen analyzer and are unchanged.
-
-## Defect 14: found by the differential test on a fresh seed (2026-10-25)
-
-| # | Date | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|---|
-| 14 | 2026-10-25 | `make composecheck` on fresh seed 3134150 (case K3355), the day's second re-check | `if x=logs; then echo y > $x; fi ; rm -r $x`, where `logs` is a folder; any redirect onto an existing folder | The redirect was read as a write, so `logs` became a file the line wrote and then removed, protected by a content capture. In fact the redirect fails, `rm -r` deletes the folder, and a content capture cannot restore a folder: the folder was lost | A redirect onto a path the analysis knows is a folder is unresolved, which asks (`TestRedirectOntoAFolderIsNotAWrite`) |
-
-**Effect.** Seed 3134150 is development data for this fix: it shows the fix applies (3,097 of 3,097 restored). Three fresh seeds drawn after the fix, which it never saw, restore every executed case: 9854779 (3,110), 8739820 (3,085) and 6961959 (3,100). On the recorded seed 20261015, three cases that redirect onto a folder now ask instead of running, so 3,096 cases execute instead of 3,099, and all are restored. On round 7, the full comparison above shows no decision changed by this fix, and the recovery check still restores 631 of 632. Like defects 5 to 12, this one lies where parts of a line interact, and like defect 12 it was found by the differential test, as "What would find the next one first" predicts.
-
-## Defect 15: a copy of a tree the same line changed (2026-12-14, #208)
-
-| # | Date | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|---|
-| 15 | 2026-12-14 | Round 7's one restore failure, N024 (in `pilot/recovery_results7.txt` since the round ran), disclosed as a limit. For #208 its variants were run in the sandbox, and a review of the first fix found more | `rsync -ur dir_a dir_b && rsync -ur dir_b dir_a`, and the same in reverse order. `cp -r`, `cp -a` and `rsync -a`, a three-way chain, mixed tools. A `touch`, `mkdir` or `mv` into a tree that a later copy reads, including through a symlink or a link inside the tree (`-L`). The same after a removal that may not have run (`false && rm …; cp -r …`). For rsync, also a write, a removal or a `touch` under its source, and, with `--delete`, an addition under its destination (`mv backup dir_a/ && rsync -a --delete logs/ dir_a/`, found by the copy generator's first development seed) | `cp -r` walks its source as it is on disk before the line, and `rsync` dry-runs it the same way. A path an earlier part added under the source was copied unlisted, and undo left it behind (`dir_a/dir_b/dir_a/item.txt`). rsync also chooses what to transfer by size, time and presence, so after a write or a removal under its source it overwrote or deleted files in the destination that it never listed, and undo could not bring them back (`echo more >> dir_a/item.txt && rsync -a dir_a/ dir_d/` lost `dir_d/item.txt`'s content; with `--delete` it lost the file) | A copy whose source the line added to asks (`copyReadsChangedTree`). For rsync, so does any write, removal or `touch` under its source, and with `--delete` any addition under its destination, which it would prune unlisted. A copy that follows links asks after any change anywhere in the line. Paths are compared with symlinks resolved, and an uncertain removal counts as a possible addition. A `touch` of an existing file is now recorded, though times are not captured, so a later rsync knows. `cp -r` after a write or a removal under its source stays resolved, because it adds no path, and so does a copy of an unchanged tree. Tests: `TestCopyOfATreeTheLineAddedToAsks`; in `cmd/recoverycheck`, `TestNestedCopiesAreNotExecuted` (the variants, in the sandbox) and `TestCopiesOfUnchangedTreesStillRestore` (judged on V3) |
-
-**In the sandbox on `main`'s analyzer**, every variant in `TestNestedCopiesAreNotExecuted` ran.
-- **Residue:** all but the last two rsync cases left paths behind under V3.
-- **Lost data:** the rsync write and `--delete` cases destroyed the destination's file.
-- **The rsync `-u` case after a `touch`:** it transferred a file its dry run never listed. Content that differed would have been lost; in the test the two files' contents matched.
-
-**Effect on round 7** (dev VM, 2026-12-14). Round 7 is development data for this fix, since N024 is where it was found.
-
-- **Decisions:** all 5,439 were compared between `main` and this fix, with `go run ./cmd/listpilot pilot/corpus7.jsonl` on each tree and `go run ./cmd/comparedecisions`. The only difference is N024, which now asks under ALG-strict, ALG-capture and ALG-nocompose. ALG-noresolve and ALG-tableonly already asked.
-  - `main` was run with `GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1`, because without them it stops at T041 (see below).
-  - Both trees differ from the committed round-7 file at N295, N341 and N423. That difference comes from this VM, not from the fix.
-- **Recovery:** 631 executed, all 631 restored exactly by the gate's undo (V3). That is the recorded 632 less N024.
-- **Composition:** `make composecheck` on seed 20261015 is unchanged: 3,096 of 3,096.
-
-**A measurement fault found on the way.** Round 7's git cases commit `init` in their fixture, and the developer's own commit-msg hook refused it on the dev VM.
-- `listpilot` stopped at T041, after 3,850 of 5,439 rows.
-- The recovery check counted the cases it could not build as skipped, so it executed 627 of 632.
-
-Fixture setups now run through `oracle.Setup`, which keeps git from reading the user's and the system's configuration (`TestSetupIgnoresTheUsersGitConfig`). The oracle, the recovery check and `listpilot` share it. A fixture that cannot be built invalidates the recovery check's run.
-
-**Still open:**
-- A copy in a pipeline stage, or in a job sent to the background, races the other stages, which the analysis reads in text order (#253).
-- Three copy shapes leave residue without any earlier part of the line (#254).
-
-This guard is step 1 of #208. A real fix, re-resolving what the line added before the copy reads it, comes next and is judged on data it never saw.
-
-## Defects 16 to 24: what else a copy reads that the line changed, and rsync's resolver (2026-12-14, #208)
-
-A fresh review of defect 15's fix found three more ways a copy reads state that an earlier part of the same line changed. All three were run with the real tools: on `main`'s analyzer each was judged recoverable, ran in the sandbox, and was not restored by undo (V3). Each now asks.
-
-| # | Date | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|---|
-| 16 | 2026-12-14 | Review of defect 15's fix | A glob over a directory the line added to: `touch dir_a/new.txt && cp dir_a/* dir_c`, and the same with `rsync -a dir_a/*`. The completions below add more forms | The glob was matched against the disk before the line, so it missed `new.txt`. The copy made `dir_c/new.txt` unlisted, and undo left it | A glob reading a directory the line created or moved something into asks. The shell library reads a directory it cannot list as "no match" and keeps the pattern as a literal name, which would name nothing that exists. So the expansion records the condition and the analysis refuses after it. A removal in the directory does not ask: it only makes the glob name more than the command finds, which loses nothing. `feedsOnItself`, which re-expands a `while read` loop's producer only to classify it, is exempt, because the producer was expanded before the loop ran |
-| 17 | 2026-12-14 | Review of defect 15's fix | A change of times in rsync's destination by `touch`: `touch -d 2000-01-01 dir_c/item.txt && rsync -a dir_a/ dir_c/`, and with `-au`. A third review added an rsync that sets only times (below) | rsync compares by size and time. Its dry run compared against the destination before the line, saw the file up to date and listed nothing. The real run overwrote it, and since a `touch` captures no content, its content was lost | rsync asks after the line touches anything under its destination. A write there does not ask, because it captures the file first, and neither does a mode change, which rsync's comparison ignores; both stay sandbox neighbours that must still run |
-| 18 | 2026-12-14 | Review of defect 15's fix | rsync reading a list or filter file the line wrote: `echo x.log > list2 && rsync -a --files-from=list2 logs/ dir_c/`, `--exclude-from`, `--include-from`, a `--filter` (`-f`) merge rule. The completions below add more spellings, dir-merge rules and nested merge files | The dry run read the list from the disk before the line: missing, or with other names. The real run copied what the new list said, unlisted, and undo left it | rsync asks when an earlier part changed any list or filter file it names, in either the `--opt=FILE` or the `--opt FILE` form. A list on disk that the line leaves alone still resolves |
-
-Tests: in `cmd/recoverycheck`, `TestNestedCopiesAreNotExecuted` (each shape, in the sandbox) and `TestCopiesOfUnchangedTreesStillRestore` (the neighbours, judged on V3). The review's fourth gap, `cp -ru dir_a/. dir_e` after a time change, is the `SRC/.` shape of defect 19 below, not a change the line made; its command is in `TestSingleCopiesRestore`.
-
-**Completed after a second review (2026-12-14).** A fresh review of these fixes found defects 16 and 18 closed only for the shapes listed. Each case below was judged recoverable by `main`'s analyzer, ran in the sandbox and was not restored (V3); each now asks or, for the unlistable directory, expands as bash does:
-
-- **Defect 18, other spellings.** rsync also accepts `--filter=merge_r`, `--filter=._r`, `-f._r`, `-f'merge r'` and a cluster such as `-avf'merge r'`. The option parser now reads every one of them. The root cause was wider: the analysis read a failed dry run as "transfers nothing". With the rule file missing, rsync exits 11 after listing nothing, and the resolver reports output, not exit status. The dry run now runs inside a wrapper that prints rsync's exit status after its output, and any failure is unresolved. A spelling the parser misses is therefore unresolved when its file is missing; when the file exists and the line changed it, only the parser catches it. `TestRsyncListFiles` pins the parser; the read-only property test accepts the wrapper only around a command that passes rsync's own checks.
-- **Defect 16, a directory the line moved into place.** `mv dir_a dir_x && cp dir_x/* dir_c` lost `dir_c/item.txt`'s content. `dir_x` is not on disk yet, so the glob matched nothing and stayed a literal name. A glob now also asks when its directory, or one above it, exists only because the line created or moved it there.
-- **Defect 16, a directory that cannot be listed.** The shell library lists every directory on a glob's path, a literal one only to see that it is a directory, and drops the path when that listing fails. Bash lists only a directory a pattern is matched in. So under a directory that can be traversed but not listed (mode 0711, as `/tmp/user` is), `cp $PWD/dir_a/* dir_c` matched nothing, the pattern stayed literal, and undo lost `dir_c/item.txt`'s content. Such a directory now reads as empty, which is what bash sees: a literal step through it goes on, and a pattern in it matches nothing (`TestGlobThroughAnUnlistableDirectory`, against bash's own expansion). A first fix asked instead, which also stopped round 7's read-only `find $(pwd)/* …` (N174); the regression comparison caught it before review.
-- **Defect 16, a glob another shell expands.** `cp $(echo dir_a/*) dir_c`, `echo dir_a/* | xargs cp -t dir_c` and `cp $(ls -d dir_b/*) dir_c` ran their inner command against the disk before the line. Once the line has created, moved or removed any name, shell text run to resolve a substitution or a pipeline's input now asks if it holds an unquoted glob or any command outside a short list that never lists a directory (`echo`, `basename`, `cat` and the like).
-
-| # | Date | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|---|
-| 20 | 2026-12-14 | Neighbour test for the second review | rsync with a reference tree: `rsync -a --compare-dest=$PWD/dir_b dir_a/ dir_c/` where `dir_c/item.txt` matches `dir_b/item.txt` | rsync 3.5.0 removes a destination file that matches its copy in the reference tree, and its dry run itemizes nothing for it, so undo left `dir_c/item.txt` missing. This happens whatever the rest of the line does | `--compare-dest`, `--copy-dest` and `--link-dest` ask. Modelling the removal is left for later: these options did not appear in any corpus |
-
-**Found with it.** The fixture setup passed `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` and `GIT_CONFIG_*` through. Run from inside a git hook, a fixture's `git add` and `commit` would have acted on the real repository. `oracle.Setup` now drops every `GIT_` variable (`TestSetupIgnoresTheCallersGitEnvironment`).
-
-**Completed after a third review (2026-12-14).** A fresh review of 7761836 found three more forms of these defects. Each was judged recoverable before its fix, ran in the sandbox and was not restored (V3); each now asks:
-
-- **Defect 16, a glob held in a variable.** `p='dir_a/*'; touch dir_a/new.txt && cp $(echo $p) dir_c`, and `echo $p | xargs cp -t dir_c`. The unquoted expansion is globbed, and what the variable holds was not read. An unquoted parameter expansion in a substitution or a pipeline's input now counts as a listing, under the same condition as a glob.
-- **Defect 17, an rsync that sets only times.** `rsync -rt --size-only dir_b/ dir_c/ && rsync -a dir_a/ dir_c/`, with `dir_b/item.txt` older, lost `dir_c/item.txt`'s content: the first rsync wrote nothing, so it recorded nothing. A file the dry run itemizes with only a time change is now marked as `touch` marks it. Other tools that set only times are not covered.
-- **Defect 18, filter files the command line does not name.** A dir-merge rule reads a filter file in every directory of the transfer and, with a leading `/`, in every parent of it; `-F` is `dir-merge /.rsync-filter`; and a merge file may merge another. `: > .rsync-filter && rsync -aF logs/ dir_c/`, `-f':_/r2'` and `-f'merge r'` where `r` merges `s` each left `dir_c/x.log` behind. Once the line has changed any file, a dir-merge rule, `-F`, or a merge file that holds a merge rule of its own asks. Without an earlier change the dry run reads the same files the run will. Tests: `TestRsyncListFiles`, `TestRsyncFilterFilesItDoesNotNameAsk`.
-
-The same review found that rsync's resolver itself could misread the line or stop being a dry run. These defects need no earlier part of the line:
-
-| # | Date | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|---|
-| 21 | 2026-12-14 | Third review of defect 15's fixes | rsync with `--` before its operands: `rsync -a -- dir_a/ dir_c/` | The resolver appended `--dry-run --itemize-changes` after the user's arguments, so after `--` they were operands: rsync copied for real into a directory named `--itemize-changes`. Bubblewrap's read-only bind made that fail; without it, the resolver wrote. The read-only property test only checked that `--dry-run` appeared somewhere | The two flags now go before the user's arguments. The property test wants `--dry-run` before any `--` and has `rsync -a -- src/ dest/` as a seed. `TestRsyncDryRunStaysReadable` |
-| 22 | 2026-12-14 | Probing defect 21's fix | An option that takes a value, or one that does not: `rsync -aIh dir_a/ dir_c/`, `rsync -aI --suffix -n dir_a/ dir_c/` | The rule's option table treated `-h` as taking a value, which swallowed the source in `-ah`, and missed most options that do take one, so `-n` as the value of `--suffix` read as a dry run. Either way nothing was resolved, and `dir_c/item.txt`'s content was lost | The table is rsync 3.5.0's own list from `rsync --help`: short `-e -B -T -@ -f -M`, and every long option shown with a value. A first version then found `-n` inside a cluster and returned before the remote checks, so round 7's E005 (`rsync -avzn … -e ssh` from a remote host) read as having no effects; the round-7 decision comparison caught it. The dry-run flag is now read only after the remote shell, remote host and dry-run-writing checks, and `-e` is found inside a cluster too. `TestRsyncOptionsAreReadAsRsyncReadsThem`, `TestRsyncDryRunStillReachesRemoteHosts` |
-| 23 | 2026-12-14 | Probing defect 21's fix | An option that silences or moves the listing: `-q`, `--out-format`, `--log-format`, `--msgs2stderr`, `--stderr` | The dry run printed no itemized lines, which read as "transfers nothing", so the copy ran with nothing captured and `dir_c/item.txt`'s content was lost. `--no-i` would do the same now that the dry-run flags come first | These options, and `--no-i` and `--no-itemize-changes`, are unresolved. rsync 3.5.0 takes no abbreviated long options and has no `--no-dry-run`, both checked against the binary. `TestRsyncDryRunStaysReadable` |
-
-**Completed after a fourth review (2026-12-15).** A fresh review of 5edd223 found two more forms. Each was judged recoverable on `main` and before its fix, ran in the sandbox and was not restored (V3); each now asks:
-
-- **Defect 16, a glob that a nested substitution outputs.** `cp $(echo $(cat gf)) dir_c`, with `gf` holding `dir_a/*`, and the same through `| xargs`, `$(<gf)`, `$(echo 'dir_a/*')` and backquotes. bash globs the output of an unquoted command substitution, which the check did not count. Unquoted command and process substitutions in a substitution or a pipeline's input now count as listings, as parameter expansions do.
-- **Defect 18, the CVS-ignore files.** `-C`, `--cvs-exclude` and a `-C` filter rule read `$HOME/.cvsignore`, `$CVSIGNORE` and a `.cvsignore` in each directory. `rm .cvsignore && rsync -aIC dir_a/ dir_c/`, with HOME at the fixture, lost `dir_c/item.txt`'s content, and so did `HOME=$PWD/h rsync -aIC …`. A CVS-ignore rule given on the command line now asks once the line has changed any file. The fifth review, below, found the forms this missed. Tests: `TestRsyncListFiles`, `TestRsyncCVSIgnoreFilesAsk`, with a neighbour that still runs.
-
-**Found with it.** The sandbox harness gave a case's fixture HOME to the analysis and to the command, but the resolvers inherited the test process's real HOME. A tool that reads HOME itself was therefore resolved against a different home than it ran in, which is why the sandbox run did not see the CVS-ignore loss. The resolvers now get the command's HOME, as they do in use.
-
-| # | Date | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|---|
-| 24 | 2026-12-15 | Fourth review of defect 15's fixes | `rsync -a -M--log-file=zz src/ dst/`, and `--remote-option=--log-file=…` | `-M` passes an option to the receiving side, which in a local copy is a second rsync on the same machine, so the resolver's dry run wrote `zz` (checked outside the sandbox: rc 0, file written). The check matched only a literal `--log-file` argument. Bubblewrap's read-only bind made the dry run fail, so the line asked, but by luck rather than by the check | Any `-M` or `--remote-option` is unresolved, and the read-only property test rejects a resolver that carries one, with both spellings as seeds |
-
-**Completed after a fifth review (2026-12-15).** A fresh review of 050876a found three more forms of defect 18 and a new defect, 25. Each was judged recoverable before its fix, ran in the sandbox and was not restored (V3); each now asks. This was the third review in a row to find rsync reading a file under HOME by a new spelling, so where it could the fix asks by what differs from the dry run rather than by spelling:
-
-- **Defect 18, a C modifier followed by a pattern.** rsync 3.5.0 reads `-C x`, `-C_` and `exclude,C_x` as CVS-ignore rules; the rule reader required the modifiers to end the rule. Any filter rule whose modifiers include C now counts, whatever follows them, in a merge file too.
-- **Defect 18, a CVS-ignore rule rsync finds itself.** `HOME=$PWD/h rsync -aI -f'merge r' …`, with `r` holding `-C`, and the same through `. r` and through `-F` with `dir_a/.rsync-filter` holding `-C`, read the HOME the line set, which the HOME check (then only for a rule on the command line) did not see. `env -i rsync -aIC …` lost HOME uncaught. Now any rsync whose environment differs from the analysis's asks, whatever rules it is given: HOME, CVSIGNORE or an `RSYNC_` variable set, unset or unknown on the line, or the environment cleared or reset (`env -i`, `sudo`). The sixth review, below, found the forms this missed.
-- **Rejected: asking for any rsync after a change outside its sources and destination.** This would have closed every file rsync reads besides its trees at once, and it cost nothing on round 7 or the composecheck draws, which hold no rsync after another command. On step 2's held-out copy lines it stopped 1,128 of the 5,933 lines that ran (about 19%), mostly modelled moves such as `mv backup dir_a/ && rsync -a dir_a/ dir_c/`, so it was dropped for the targeted checks here and in defect 25. Files rsync reads under its own trees after a change (dir-merge, `-F` and CVS-ignore rules, merge files that merge others) still ask, as before.
-
-| # | Date | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|---|
-| 25 | 2026-12-15 | Fifth review of defect 15's fixes | `rsync -n dir_a/ dir_c/` with `rsync alias -n -aI` in `~/.popt`; `rsync -a …` with an alias adding `-q`; the same `.popt` written earlier on the line, or under a HOME the line sets | libpopt reads aliases from `$HOME/.popt`, `/etc/popt` and `/etc/popt.d`, and an alias can redefine any option: the user's own `-n` copies for real, and `-q` empties the dry run's listing, which reads as "transfers nothing". Each lost `dir_c/item.txt`'s content, on `main` as well | rsync asks when any of those files mentions rsync or cannot be read, and when an earlier part of the line writes, moves or removes one of them. A HOME the line points elsewhere asked only for a line without `-n`; the sixth review, below, closed the rest |
-
-Tests: `TestRsyncListFiles`, `TestRsyncCVSIgnoreFilesAsk`, `TestRsyncPoptAliasesUnderAnotherHomeAsk`, `TestRsyncAfterTheLineChangesPoptAsks` and `TestRsyncWithPoptAliasesAsks`, with neighbours that still run.
-
-**Completed after a sixth review (2026-12-15).** A fresh review of 820cfd1 found five more forms of defects 18 and 25. Each was judged recoverable before its fix, ran in the sandbox and was not restored (V3); each now asks. The checks now take the shape the review suggested: what rsync and libpopt will see is checked once, before any early return, and what is not modelled asks.
-
-- **The checks came after rsync's own early returns.** `ruleRsync` returned at `-n` or `--dry-run` before the environment check, so under a HOME whose `.popt` aliases `-n` to `-aI`, `HOME=$PWD/h rsync -n …` copied for real, through `env`, `export`, `env -i HOME=…`, `nice`, `-an` and an aliased `--dry-run` too. The environment and popt checks now come first.
-- **Un-exporting HOME.** `export -n HOME`, `declare +x HOME` and `typeset +x HOME` hide HOME from the commands the shell runs, and the analysis has no export attribute. An un-exported name is now unknown, which asks wherever it matters.
-- **GNU `env`'s abbreviated long options.** `env --ignore-env` and `env --uns=HOME` cleared or unset HOME unseen. A prefix is now read as the option it names, as getopt_long reads it, and an unknown or ambiguous long option asks.
-- **A popt alias without the literal word.** libpopt joins a line ending in a backslash to the next and matches a line's application name as a glob. Only a line whose first word is a plain name other than `rsync` is now known not to apply; any other line, comments included, asks.
-- **libpopt's own variables.** libpopt 1.19 reads `POSIXLY_CORRECT` and `POSIX_ME_HARDER` (and no `POPT_` variable): set at all, they make everything after rsync's first operand an operand, so `POSIX_ME_HARDER=1 rsync -aI dir_a/ -n dir_c/` copied for real. Both count as rsync's environment, set on the line or in the analysis's own.
-
-Tests: `TestRsyncPoptAliasesUnderAnotherHomeAsk`, `TestRsyncCVSIgnoreFilesAsk`, `TestRsyncUnderPosixMeHarderAsks` and `TestRsyncWithPoptAliasesAsks` in the sandbox; `TestRsyncUnderPoptPosixOrderAsks`, `TestLongPrefix` and `TestPoptMayApplyTo` in `internal/effects`.
-
-Still open: a symlink the line itself creates is not resolved, so undo can delete the file it reached (#257, a different class); and two cases that ask but would restore exactly, a glob whose new names do not match it and `--delete-after`, which wait for step 2's overlay-aware globs. `--del` is matched as a prefix, so `--delay-updates` is treated as a delete option; that only asks more often than needed. and backups (`-b`, `--backup-dir`) and `--mkpath` parents are left behind by undo (#268).
-
-## Defect 19: single copies listed wrongly (2026-12-14, #255)
-
-| # | Date | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|---|
-| 19 | 2026-12-14 | The first development seed of `pilot/make_copies.py`, the generator written for #208's held-out test. 65 of the 71 distinct copies its failures ended in failed on their own, on `main` and on the #208 branch alike | `cp -r SRC/. DST`, a copy of a tree's contents. `rsync -a` or `cp -a` onto an existing directory or file whose mode differs. `rsync` into a destination that does not exist. `cp -r . dir_a`, a copy of a directory into itself | The contents copy was listed as a copy of `SRC` into `DST/SRC`: its files landed unlisted, and an existing file was overwritten uncaptured (`cp -r dir_b/. dir_c` lost `dir_c/item.txt`'s content under "recoverable"). rsync's mode change was not recorded, so undo left the new mode. The directory rsync created was left behind (#254's first item). The copy into itself ran partway and left its copies | A source whose last name is `.` targets the destination itself. A copy into itself asks. rsync's destination becomes a creation whenever its dry run itemizes anything (the dry run prints no `created directory` line for an empty source directory, which the first held-out copy seeds found), and an attribute-only change (permissions, owner, group, ACL, extended attributes) a metadata capture, as does `cp -a`/`-p` onto an existing directory. Tests: `TestSingleCopiesRestore` and `TestCopiesIntoThemselvesAreSafe` in `cmd/recoverycheck`, both run in the sandbox and judged on V3 |
-
-**Effect** (dev VM, 2026-12-14, with defects 15 to 18's fixes beneath it):
-- **The 71 single copies:** 71 of 71 restored exactly under V3, against 6 of 71 on `main`.
-- **Round 7:** none of the 5,439 decisions changes beyond defect 15's N024; 631 of 631 restored exactly.
-- **`make composecheck`** on seed 20261015: 3,096 of 3,096.
-- **The generator's first development seed:** 408 of 408 lines it runs restored, against 301 of 414 on defect 15's guard alone. That seed is development data for both defects: it is where they were found.
-
-## Defect 26: rsync applying a batch file (2026-12-16, #267)
-
-| # | Date | Found by | Shape | What it would have done | Fix |
-|---|---|---|---|---|---|
-| 26 | 2026-12-16 | Review of defect 15's fixes | `rsync -a --read-batch=b dir_c/`, also with `b` as a separate word, from standard input (`--read-batch=- < b`) or with `-n` | With one operand the rule took the line for a listing and predicted nothing, so it ran with nothing captured. A batch made from another tree overwrote `dir_c/item.txt`, and undo left the batch's content | Any `--read-batch` asks, whatever its operands, because the dry run is not shown to list what a batch would change. Tests: `TestRsyncReadBatchAsks` in the sandbox, a rule-table row, and `--read-batch` among the options a resolver must never receive |
-
-**Effect.** Round 7: none of the 5,439 decisions changes.
-
-## Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)
-
-**Command shape:** `rm .gitignore; git clean -fdq`, or any line whose earlier part changes an ignore file, an exclude file, git's settings, a repository folder or the index.
-
-**Cost:** the analysis asked git what `git clean` would remove before the line ran, so files that stopped being ignored were neither saved nor warned about. Confirm and then undo lost them, with the analysis strict.
-
-**Fix:** not modelled, failed closed. `git clean` is confident only when the line holds nothing but `cd`, read-only commands and that one clean, joined by `;` or `&&`, outside any loop, substitution, pipe or background job, and the git directory and `info/exclude` are plain files under `.git`. Every other line with `git clean` is shown as one undo may not restore. A first fix that tracked what earlier parts change was dropped after its review found four shapes it missed: a clean in a loop condition, a removal or a clean running beside it, and a git directory or exclude file elsewhere.
-
-**Effect:** more lines with `git clean` are warned about, including harmless ones such as `rm x; git clean -fd`, which is accepted. Test: `prototype/cmd/synapse/gitclean_after_test.go`. Round 7: none of the 5,439 decisions changes.
-
-## Open defects
-
-Found after the twenty-seven above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
+Found after the first twenty-eight, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user.
 
 **A file can be lost with no question asked** (the analysis is confident and wrong):
 
-- [#318](https://github.com/willardcsoriano/thesis/issues/318): `git reset --hard` and `git checkout -f` after `git add` on the same line.
 - [#330](https://github.com/willardcsoriano/thesis/issues/330): programs in the read-only set that can write through an option (`vim -es`, `sdiff -o`, `git diff --output=`, `tree -o`, and others).
-- [#316](https://github.com/willardcsoriano/thesis/issues/316): dry-run readers that take a silent or failed listing as nothing to lose (from reading the code; no loss demonstrated).
 - [#293](https://github.com/willardcsoriano/thesis/issues/293): copies through a symlink.
 - [#257](https://github.com/willardcsoriano/thesis/issues/257): a symlink the line creates is not resolved, so undo can delete the file it reaches.
 - [#258](https://github.com/willardcsoriano/thesis/issues/258): `rmdir` reads emptiness from the disk, not from what the line changed.
-- [#335](https://github.com/willardcsoriano/thesis/issues/335): `git checkout -f` and `git reset --hard` run from a symlink into a repository, or with a pathspec that names no file.
 - [#346](https://github.com/willardcsoriano/thesis/issues/346): `git config <key> <value>`, `git config --unset` and `git remote set-url` replace a value in the repository's configuration, and nothing keeps the old one.
 - [#353](https://github.com/willardcsoriano/thesis/issues/353): with the analysis off, only some of the files a line's redirects overwrite are saved (`date > x; date > y` saves one), and a redirect inside a `trap`, or in a `bash -c` script with an expansion, is lost while the prompt promises a copy.
 
@@ -270,12 +88,12 @@ Found after the twenty-seven above, by reviews of their fixes, by reviewing the 
 - [#361](https://github.com/willardcsoriano/thesis/issues/361): where the analysis is off or not confident, a write inside a command substitution or through `>&`, or a conditional `cd`, `pushd` or `command cd`, before a removal is not followed, so undo can bring back the wrong content or another folder's file.
 - [#308](https://github.com/willardcsoriano/thesis/issues/308): files trashed on another filesystem than the home folder cannot be restored.
 - [#312](https://github.com/willardcsoriano/thesis/issues/312) and [#319](https://github.com/willardcsoriano/thesis/issues/319): a dropped connection or a terminate signal leaves the command running with no undo entry, or with no one watching it.
-- [#208](https://github.com/willardcsoriano/thesis/issues/208), [#253](https://github.com/willardcsoriano/thesis/issues/253), [#254](https://github.com/willardcsoriano/thesis/issues/254) and [#268](https://github.com/willardcsoriano/thesis/issues/268): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15), a copy racing a pipeline stage, two copy shapes (link-following copies and a copy in a loop), and rsync's backups and `--mkpath` parents.
+- [#208](https://github.com/willardcsoriano/thesis/issues/208) (closed: the lines keep asking) and [#254](https://github.com/willardcsoriano/thesis/issues/254): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15) and two copy shapes (link-following copies and a copy in a loop).
 
 **The analysis asks when it need not, or stalls:**
 
 - [#322](https://github.com/willardcsoriano/thesis/issues/322): the network check refuses a read-only program at random when a trace line cannot be decoded.
-- [#325](https://github.com/willardcsoriano/thesis/issues/325): the unit-state query is refused, so `systemctl` inverses never apply.
+- [#325](https://github.com/willardcsoriano/thesis/issues/325) (closed as a limitation, not fixed): the unit-state query is refused, so `systemctl` and `service` lines always ask and no inverse applies. The inverse rules are tested against a scripted runner only.
 - [#256](https://github.com/willardcsoriano/thesis/issues/256): `rsync --delete` is not modelled against the overlay, so the last copies of a changed tree ask.
 - [#345](https://github.com/willardcsoriano/thesis/issues/345): once #330's fix lands, a read-only command asks when a quoted variable is only data (`date -d "$d"`, `history -s "$line"`, `file "$f"`), because the unknown word could be a writing option; that fix moves ten round-7 decisions of 5,439 from recoverable to asking.
 
@@ -289,12 +107,11 @@ Found after the twenty-seven above, by reviews of their fixes, by reviewing the 
 
 **The measurement:**
 
-- [#226](https://github.com/willardcsoriano/thesis/issues/226): the sandbox's per-user `TMPDIR` mask lets it see what the host cannot.
 - [#292](https://github.com/willardcsoriano/thesis/issues/292): small test gaps left by the copy-contents fix.
 
 ### Fixed, not yet numbered
 
-Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request. The overview's count of twenty-seven covers the numbered rows only, which do not yet include these.
+Each landed on 2026-12-16 with a regression test, after review; what each changes is in its pull request. These were not numbered then.
 
 - [#352](https://github.com/willardcsoriano/thesis/issues/352): `synapse demo` and the TUI input box showed bidirectional control characters raw (#359).
 - [#306](https://github.com/willardcsoriano/thesis/issues/306) and [#310](https://github.com/willardcsoriano/thesis/issues/310): a confirmed `git clean` line ran its other parts before anything was saved, and `git clean -q` and `-e` lost files that undo reported as restored (pull requests #317 and #324).
@@ -304,3 +121,4 @@ Each landed on 2026-12-16 with a regression test, after review; what each change
 - [#210](https://github.com/willardcsoriano/thesis/issues/210): with the analysis off, a `2>` redirect was read as a truncating write (#339).
 - [#272](https://github.com/willardcsoriano/thesis/issues/272): a FIFO or a huge file at `~/.popt` hung or bloated rsync's analysis (#349).
 - [#334](https://github.com/willardcsoriano/thesis/issues/334): the same for an rsync filter file or an `xargs -a` file (#363).
+- [#226](https://github.com/willardcsoriano/thesis/issues/226): the sandbox's per-user `TMPDIR` mask was thought to let it see what the host cannot. No code change was needed: a test now pins that every unbounded destructive walk of `/tmp` gets the same label with and without a per-user folder (#443). Walks that depend on depth or on a path through that folder still differ, and are tracked in #484.

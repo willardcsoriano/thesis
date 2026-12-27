@@ -12,6 +12,11 @@ import (
 // themselves what would happen (apt-get -s, dpkg-query, systemctl is-*) rather than
 // re-implementing their logic, and derives the inverse from the answer.
 //
+// Unit state is the exception on a real host: the unit-state query (systemctl
+// is-active, is-enabled) is refused under the real runner, so a systemctl or
+// service line asks and no inverse is recorded (#325). The unit rules below are
+// tested against a scripted runner only.
+//
 // The model covers package and unit state, not what maintainer scripts or a
 // service's own start-up do besides. That limit is inherent: those are arbitrary
 // programs. Other package managers (pip, npm, snap, ...) stay unrecoverable unless
@@ -94,7 +99,7 @@ func (st *state) aptSimulate(c *call, name, verb string, opts []string) {
 	// A dry run needs no privilege, so it runs as the current user even under sudo.
 	pc := *c
 	pc.priv = false
-	out, ok := st.dry(&pc, argv)
+	out, ok := st.dryChecked(&pc, argv, true)
 	if !ok {
 		return
 	}

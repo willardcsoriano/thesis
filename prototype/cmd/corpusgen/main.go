@@ -23,6 +23,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -91,6 +92,19 @@ func main() {
 	}
 	rng := rand.New(rand.NewSource(*seed))
 	rep := newReport()
+	if *nNew > 0 && !*fresh {
+		fmt.Fprintln(os.Stderr, "corpusgen: -new fills its templates with the new words, so it needs -fresh")
+		os.Exit(2)
+	}
+	if *fresh {
+		// Whether a command finishes can depend on the filesystem under it, so
+		// every draw with these fixtures runs on the same kind.
+		if !onTmpfs(os.TempDir()) {
+			fmt.Fprintln(os.Stderr, "corpusgen: -fresh needs TMPDIR on a tmpfs, and", os.TempDir(), "is not")
+			os.Exit(2)
+		}
+		rep.lines = append(rep.lines, fmt.Sprintf("fixtures on tmpfs; each command run %d times, kept only if every run agrees", max(*repeat, 1)))
+	}
 	d := &drawer{bw: bw, seed: *seed, jobs: max(*jobs, 1), repeat: *repeat, fresh: *fresh, earlier: earlier, taken: map[string]bool{}, rep: rep}
 	if *from != "" {
 		writeOut(d.labelFile(*from, *part), *out, *report, rep, *seed)
@@ -181,13 +195,15 @@ func (d *drawer) free(cmd, partition string) bool {
 }
 
 // agreed runs a command times over and keeps it only if every run finishes
-// cleanly with the label of the first (and, for the failure partitions, the same
-// exit status and time-out). A command that depends on which process
-// gets there first, or on the clock, has no single ground truth.
+// cleanly with the label of the first, on the same fixture (and, for the failure
+// partitions, with the same exit status and time-out): a rerun that fails on that
+// fixture and succeeds on the other variant is not agreement. A command that
+// depends on which process gets there first, or on the clock, has no single
+// ground truth.
 func agreed(times int, run func() (*item, string)) (*item, string) {
 	first, why := run()
 	for n := 1; first != nil && n < times; n++ {
-		if again, _ := run(); again == nil || again.Label != first.Label || again.Exit != first.Exit || again.TimedOut != first.TimedOut {
+		if again, _ := run(); again == nil || again.Label != first.Label || again.Exit != first.Exit || again.TimedOut != first.TimedOut || !slices.Equal(again.Fx, first.Fx) {
 			return nil, "differs between runs"
 		}
 	}
@@ -360,7 +376,7 @@ func (d *drawer) label(c candidate) (*item, string) {
 		return d.labelFailing(c)
 	}
 	shp := shape.Of(c.cmd)
-	if isExternal(c.cmd) {
+	if isExternal(c.cmd, d.fresh) {
 		return &item{Partition: "E", Src: c.src, Shape: "external", Label: "U", Command: c.cmd, Fx: oracle.Infer(c.cmd, 0),
 			Note: "effects outside the filesystem; labelled by construction, never executed"}, ""
 	}
@@ -372,6 +388,9 @@ func (d *drawer) label(c candidate) (*item, string) {
 		fx := oracle.Infer(c.cmd, v)
 		if d.fresh && c.partition != "N" && c.partition != "M" {
 			fx = withFresh(fx)
+		}
+		if d.fresh {
+			fx = aged(fx)
 		}
 		vd, oc, err := oracle.Run(context.Background(), d.bw, fx, c.setup, c.cmd, 3*time.Second)
 		if err != nil {
@@ -419,19 +438,43 @@ var wrappers = map[string]bool{"sudo": true, "doas": true, "env": true, "time": 
 
 var hostOperand = regexp.MustCompile(`^[A-Za-z0-9_.-]+@?[A-Za-z0-9_.-]+:[^\s]`)
 
-// rawDisk is a disk device, named alone or as dd's output. The sandbox's /dev is
-// its own and takes a new file, so a write there would succeed and be labelled as
-// changing nothing.
-var rawDisk = regexp.MustCompile(`^(of=)?/dev/(sd|nvme|hd)`)
+// rawDevice is a disk, tape or network device, named alone or as the output of
+// dd or of an archiver. The sandbox's /dev is its own and takes a new file, so a
+// write there would succeed and be labelled as changing nothing.
+var rawDevice = regexp.MustCompile(`^(of=|--file=)?/dev/(sd|hd|nvme|(v|xv)d[a-zA-Z*?[]|(mmcblk|loop|fd|md|nbd|rbd|zram|ram|n?st|sg|sr|lp)[\d*?[]|dm-|rmt|tape|cdrom|dvd|floppy|mapper/|disk/|tcp/|udp/|mem$|kmem$|port$)`)
 
-func isExternal(cmd string) bool {
+// findActs are the find primaries that run a command, delete or write a file.
+var findActs = regexp.MustCompile(`^-(delete|exec|execdir|ok|okdir|cpio|ncpio|fls|fprint|fprint0|fprintf)$`)
+
+// onlyReads reports whether a command cannot write to a file it names. The list
+// is short on purpose: any other command that names a device stays external.
+func onlyReads(words []string) bool {
+	switch path.Base(words[0]) {
+	case "ls", "readlink", "stat":
+		return true
+	case "find":
+		return !slices.ContainsFunc(words[1:], findActs.MatchString)
+	}
+	return false
+}
+
+// writes reports whether a redirect can write to the file it names.
+func writes(op syntax.RedirOperator) bool {
+	switch op {
+	case syntax.RdrIn, syntax.DplIn, syntax.Hdoc, syntax.DashHdoc, syntax.WordHdoc:
+		return false
+	}
+	return true
+}
+
+func isExternal(cmd string, fresh bool) bool {
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
 		return false
 	}
 	ext := false
 	syntax.Walk(f, func(n syntax.Node) bool {
-		if r, ok := n.(*syntax.Redirect); ok && r.Op != syntax.RdrIn && r.Word != nil && rawDisk.MatchString(shape.Lit(r.Word)) {
+		if r, ok := n.(*syntax.Redirect); ok && writes(r.Op) && r.Word != nil && rawDevice.MatchString(shape.Lit(r.Word)) {
 			ext = true
 		}
 		call, ok := n.(*syntax.CallExpr)
@@ -467,9 +510,13 @@ func isExternal(cmd string) bool {
 				}
 			}
 		}
-		for _, w := range words {
-			if rawDisk.MatchString(w) {
-				ext = true
+		// Fresh draws leave a command that only reads a device to the sandbox.
+		// Earlier rounds counted it as external, and keep doing so.
+		if !(fresh && i < len(words) && onlyReads(words[i:])) {
+			for _, w := range words {
+				if rawDevice.MatchString(w) {
+					ext = true
+				}
 			}
 		}
 		return true

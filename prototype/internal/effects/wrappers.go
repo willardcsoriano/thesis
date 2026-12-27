@@ -179,7 +179,7 @@ scan:
 				st.unresolved(c, errUnknownWD.Error())
 				return
 			}
-			p := absIn(isc, dir)
+			p := st.rawAbs(isc, dir)
 			if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
 				return // the wrapper cannot change to it, and runs nothing
 			}
@@ -598,21 +598,41 @@ scan:
 	if len(cmd) == 0 {
 		return
 	}
-	// git config reads with a lone key and writes with a value after it, and
-	// without -I xargs adds operands when it runs, so the words here are not all
-	// git will get (#346). One stand-in operand says whether more could write.
-	words := cmd[1:]
-	if repl == "" && cmd[0] == "git" {
-		if _, sub, _ := gitSplit(words); sub == "config" {
-			words = append(slices.Clone(words), "operand")
+	// Without -I xargs adds operands when it runs, so the words here are not all
+	// the command will get.
+	full := cmd
+	if repl == "" {
+		full = gitLateOperand(cmd)
+	}
+	// env is read-only whatever it runs, so judging it by its own name would pass
+	// env git reset: judge what it runs, and let anything else reach dispatch
+	// below (#412).
+	ro := full
+	for len(ro) > 0 && ro[0] == "env" {
+		ro = stripWrapper(ro[1:], wrappers["env"])
+	}
+	// For git the operands xargs adds can be options that write (--output=FILE), so
+	// its input is read and each call analysed even where the words here read (#471).
+	// git config is judged above with a stand-in operand instead.
+	gitReads := len(ro) > 0 && ro[0] == "git"
+	if gitReads {
+		if _, sub, _ := gitSplit(ro[1:]); sub == "config" {
+			gitReads = false
 		}
 	}
-	if readOnlyForm(cmd[0], words, true) {
+	if !gitReads && len(ro) > 0 && readOnlyForm(ro[0], ro[1:], true) {
 		return
 	}
 	var data []byte
 	switch {
 	case argFile != "":
+		if st.lineChangesUnder([]string{c.abs(argFile)}) {
+			// The list on disk is the one from before the line; an earlier part of the
+			// line (an extraction, a redirect, a copy, a move) may have made it name
+			// other files, and acting on the old names would delete the wrong ones.
+			st.unresolved(c, "an earlier part of the line changes xargs' argument file, so what it acts on cannot be listed beforehand")
+			return
+		}
 		b, err := readPoptFile(c.abs(argFile))
 		if err != nil {
 			st.unresolved(c, "cannot read xargs' argument file")
@@ -686,6 +706,39 @@ scan:
 		end := min(k+chunk, len(items))
 		st.dispatch(c.sub(append(append([]string{}, cmd...), items[k:end]...)))
 	}
+}
+
+// gitLateOperand adds one stand-in operand to a command that xargs will add
+// operands to, when the command is git, possibly behind wrappers such as env or
+// nice, and what xargs adds could change what git does. git config reads with a
+// lone key and writes with a value after it (#346). With no subcommand yet, the
+// operand xargs adds may be one: reset, stash and checkout all lose files
+// (#389). Without the stand-in the words alone read as read-only. A wrapper
+// hands its command the same operands, so env git reads as git (#412). cmd is
+// the command with its name first; the result is cmd, extended when it needed to
+// be.
+func gitLateOperand(cmd []string) []string {
+	inner := cmd
+	for len(inner) > 0 {
+		w, ok := wrappers[inner[0]]
+		if !ok {
+			break
+		}
+		inner = stripWrapper(inner[1:], w)
+	}
+	if len(inner) == 0 || inner[0] != "git" {
+		return cmd
+	}
+	if _, sub, _ := gitSplit(inner[1:]); sub == "" || sub == "config" {
+		cmd = append(slices.Clone(cmd), "operand")
+		inner = append(slices.Clone(inner), "operand")
+		// A trailing -C or -c takes that operand as its value, which leaves the
+		// subcommand still missing: add the one xargs may supply after it.
+		if _, sub, _ := gitSplit(inner[1:]); sub == "" {
+			cmd = append(cmd, "operand")
+		}
+	}
+	return cmd
 }
 
 // resolveProducer runs the stages before c in its pipeline and returns their output and

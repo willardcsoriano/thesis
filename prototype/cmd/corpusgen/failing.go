@@ -30,7 +30,7 @@ func failingPartition(p string) bool { return p == "X" || p == "Y" }
 // writing outside the fixture or needing a program that is not there: those are
 // the cases being measured.
 func (d *drawer) labelFailing(c candidate) (*item, string) {
-	if isExternal(c.cmd) {
+	if isExternal(c.cmd, d.fresh) {
 		return nil, "acts outside the filesystem (never executed)"
 	}
 	h := fnv.New32a()
