@@ -278,15 +278,20 @@ type stashArgs struct {
 // takes -u as an option, and git stash -m list is not git stash list.
 func parseStash(rest []string) stashArgs {
 	var a stashArgs
-	sub := ""
-	for i := 0; i < len(rest); i++ {
+	// Git takes the first argument as the subcommand only when it does not begin
+	// with a dash; a leading option makes the call a push (stashSub, #419), and any
+	// bare word after it is a path.
+	sub := "push"
+	start := 0
+	if len(rest) > 0 && !strings.HasPrefix(rest[0], "-") {
+		sub = rest[0]
+		start = 1
+	}
+	for i := start; i < len(rest); i++ {
 		w := rest[i]
 		switch {
 		case w == "--":
 			a.paths = append(a.paths, rest[i+1:]...)
-			if sub == "" {
-				sub = "push"
-			}
 			i = len(rest)
 		case strings.HasPrefix(w, "--"):
 			name, _, has := strings.Cut(w[2:], "=")
@@ -315,14 +320,9 @@ func parseStash(rest []string) stashArgs {
 					a.untracked = true
 				}
 			}
-		case sub == "":
-			sub = w
 		case sub == "push":
 			a.paths = append(a.paths, w)
 		}
-	}
-	if sub == "" {
-		sub = "push"
 	}
 	a.sub = sub
 	return a
