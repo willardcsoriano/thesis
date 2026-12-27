@@ -74,6 +74,10 @@ func TestFolderMovedTwiceInOneLineIsUndoneOrAsked(t *testing.T) {
 		"mv sub k && mv other sub && rm -r k",
 		"cp a.txt m && mv m k && mv keep.txt m && mv b.txt k",
 		"mv sub m && mv m k && mkdir -p m/d && mv keep.txt m/d/ && mv m n && cp a.txt n/d/keep.txt",
+		// the move away may not have run, so the name may or may not hold its data
+		"mv sub m && mv m k ; mkdir -p m/d && mv keep.txt m/d/ && mv m n && cp a.txt n/d/keep.txt",
+		"mv sub m ; mv m k ; mkdir -p m/d ; mv keep.txt m/d/ ; mv m n ; cp a.txt n/d/keep.txt",
+		"false && mv sub m && mv m k ; mkdir -p m/d && mv keep.txt m/d/",
 	}
 	for _, mode := range []string{"strict", "capture"} {
 		for _, line := range rows {

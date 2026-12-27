@@ -121,6 +121,11 @@ type overlay struct {
 	// maybeMade holds the created paths whose creation may not have run, because a part
 	// that may have failed came after it: a directory they sit in may still be empty.
 	maybeMade map[string]bool
+	// vacated holds the names a move put data at that the line has since moved
+	// away or removed. movedFrom keeps them, for walking the chain and in case the
+	// removal did not run, so what a later change under such a name reaches cannot
+	// be told: it asks (#507).
+	vacated map[string]bool
 	// madeThenRemoved is set when rmdir removes a folder the line made, and
 	// movedUnseen when a move takes a folder that is not on disk yet. A folder moved
 	// twice shows nothing under its new name, so a later move out of it records no
@@ -131,7 +136,7 @@ type overlay struct {
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -147,6 +152,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.links {
 		n.links[k] = v
+	}
+	for k, v := range o.vacated {
+		n.vacated[k] = v
 	}
 	for k, v := range o.madeEmpty {
 		n.madeEmpty[k] = v
@@ -1371,6 +1379,10 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
+	if st.virt.underVacated(e.Path) || (e.MovedTo != "" && st.virt.underVacated(e.MovedTo)) {
+		st.issue(IssueUnresolved, c.src, "changes a name that the line moved something to and then moved away or removed, so what is there cannot be told")
+		// The effect is still recorded, so that a confirmed line is captured.
+	}
 	// A change under a link the line made, or to the link, lands on what the link
 	// reaches: it is not carried or rewritten as a change inside a moved folder.
 	underLink := st.throughLink(e.Path) || (e.Kind != Remove && st.isLink(e.Path))
@@ -1401,7 +1413,7 @@ func (st *state) add(c *call, e Effect) {
 				st.unmake(e.Path)
 				// Recorded, so that if this part may not have run (false && rm new;
 				// ...), the path is known to be possibly still there.
-				st.virt.removed[e.Path] = true
+				st.virt.vacate(e.Path)
 			}
 			return
 		}
@@ -1416,7 +1428,7 @@ func (st *state) add(c *call, e Effect) {
 		st.virt.created[e.Path] = e.Dir
 	case Remove:
 		st.unmake(e.Path)
-		st.virt.removed[e.Path] = true
+		st.virt.vacate(e.Path)
 		if e.MovedTo != "" {
 			st.virt.recordMove(e.Path, e.MovedTo)
 		}
@@ -1448,7 +1460,7 @@ func (st *state) carryMove(e *Effect) bool {
 	// The name is no longer one the line made: left in created, its folder would
 	// still read as filled, and an rmdir of it as failing (#258).
 	st.unmake(e.Path)
-	st.virt.removed[e.Path] = true
+	st.virt.vacate(e.Path)
 	st.virt.recordMove(e.Path, e.MovedTo)
 	st.an.Effects = append(st.an.Effects, *e)
 	return true
@@ -1550,6 +1562,28 @@ func (st *state) moveOntoALinePath(from, to string) bool {
 func (o *overlay) recordMove(from, to string) {
 	o.origin[to] = o.chainRoot(from)
 	o.movedFrom[to] = from
+	delete(o.vacated, to)
+}
+
+// vacate records that the line moved p away or removed it, and with it whatever
+// moves had put there.
+func (o *overlay) vacate(p string) {
+	o.removed[p] = true
+	for q := range o.movedFrom {
+		if q == p || strings.HasPrefix(q, p+"/") {
+			o.vacated[q] = true
+		}
+	}
+}
+
+// underVacated reports whether p, or a directory above it, is a vacated name.
+func (o *overlay) underVacated(p string) bool {
+	for q := p; q != "/" && q != "."; q = filepath.Dir(q) {
+		if o.vacated[q] {
+			return true
+		}
+	}
+	return false
 }
 
 // chainRoot is the path the data at p first came from, where it is at capture time.
