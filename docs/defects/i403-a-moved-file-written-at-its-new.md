@@ -15,3 +15,15 @@ Defect #403 in the recoverability analysis (`prototype/internal/effects`, or und
 **Not changed:** a move whose destination is never written is still undone by moving back (nothing is copied); a chain of moves with no write is already captured by hardlink, which is safe because nothing changes the inode.
 
 **Effect:** the loop test `prototype/cmd/synapse/moved_then_written_test.go` runs eleven lines through the loop with the analysis strict, undoes each and compares every file's content; ten of the eleven failed before the fix. Unit tests in `prototype/internal/effects/movedwritten_test.go` check the plan. Round 7: see the report on #403.
+
+### Review fix (2026-12-27, PR #431)
+
+The first fix missed three shapes, each of which still lost the source's bytes.
+
+1. The write ran in a nested shell (`bash -c`, `sh -c`, `env sh -c`, `eval`). That analysis has its own effect list, so the demotion could not reach the outer move. It is now kept as a pending demotion in the overlay and settled when the nested effects are merged.
+2. The file was moved into a folder that was then moved, and was written under the new folder name. The share is re-keyed under that name.
+3. A removal of the moved name that may not run (`&& false && rm`, `|| rm`, inside an `if` or loop, `rm -i`) ended the share at once. It now ends it only if the line is certain to reach the removal, and a create onto a still-shared name writes through the same inode, so it captures the bytes.
+
+Joined with #496 (2026-12-27), which lets a write demote a whole chain of moves: a write in a nested shell demotes the chain through the same pending list, and a share follows a later move of the file or of a folder above it.
+
+**Evidence:** `prototype/internal/effects/movedwritten_test.go` and the added rows of the loop test fail without this fix. The undo of a move into a folder that is then moved can still leave a stray copy or folder behind, with or without a write (checked 2026-12-27 by running the three folder rows as exact comparisons: two fail). That is no loss and is on the rolling list #553 (first filed as #534), so those rows check only that the bytes come back.
