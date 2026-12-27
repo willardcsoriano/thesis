@@ -37,6 +37,74 @@ var (
 	}
 )
 
+// The tables below were read from each command's `--help` (GNU coreutils 9.x) and
+// checked against the program. An option that takes its value only after "=" (mv
+// --backup[=CONTROL], rm --interactive[=WHEN], tee --output-error[=MODE]) is in names
+// but not in takes, because the next word is then an operand.
+var (
+	mvLongOpts = longOptSpec{
+		names: []string{"backup", "debug", "exchange", "force", "interactive", "no-clobber",
+			"no-copy", "strip-trailing-slashes", "suffix", "target-directory",
+			"no-target-directory", "update", "verbose", "context", "help", "version"},
+		takes: []string{"suffix", "target-directory"},
+		short: "tS",
+	}
+	rmLongOpts = longOptSpec{
+		names: []string{"force", "interactive", "one-file-system", "no-preserve-root",
+			"preserve-root", "recursive", "dir", "verbose", "help", "version"},
+	}
+	rmdirLongOpts = longOptSpec{
+		names: []string{"ignore-fail-on-non-empty", "parents", "verbose", "help", "version"},
+	}
+	mkdirLongOpts = longOptSpec{
+		names: []string{"context", "mode", "parents", "verbose", "help", "version"},
+		takes: []string{"mode"},
+		short: "m",
+	}
+	touchLongOpts = longOptSpec{
+		names: []string{"date", "help", "no-create", "no-dereference", "reference", "time", "version"},
+		takes: []string{"date", "reference", "time"},
+		short: "dtr",
+	}
+	truncateLongOpts = longOptSpec{
+		names: []string{"help", "io-blocks", "no-create", "reference", "size", "version"},
+		takes: []string{"reference", "size"},
+		short: "sr",
+	}
+	teeLongOpts = longOptSpec{
+		names: []string{"append", "help", "ignore-interrupts", "output-error", "version"},
+	}
+	shredLongOpts = longOptSpec{
+		names: []string{"exact", "force", "help", "iterations", "random-source", "remove", "size",
+			"verbose", "version", "zero"},
+		takes: []string{"iterations", "random-source", "size"},
+		short: "ns",
+	}
+	sortLongOpts = longOptSpec{
+		names: []string{"batch-size", "buffer-size", "check", "compress-program", "debug",
+			"dictionary-order", "field-separator", "files0-from", "general-numeric-sort", "help",
+			"human-numeric-sort", "ignore-case", "ignore-leading-blanks", "ignore-nonprinting", "key",
+			"merge", "month-sort", "numeric-sort", "output", "parallel", "random-sort",
+			"random-source", "reverse", "sort", "stable", "temporary-directory", "unique",
+			"version", "version-sort", "zero-terminated"},
+		takes: []string{"batch-size", "buffer-size", "compress-program", "field-separator",
+			"files0-from", "key", "output", "parallel", "random-source", "sort", "temporary-directory"},
+		short: "otkTS",
+	}
+	uniqLongOpts = longOptSpec{
+		names: []string{"all-repeated", "check-chars", "count", "group", "help", "ignore-case",
+			"repeated", "skip-chars", "skip-fields", "unique", "version", "zero-terminated"},
+		takes: []string{"check-chars", "skip-chars", "skip-fields"},
+		short: "fsw",
+	}
+)
+
+// opts reads the arguments with the spec's own list of options that take a value, so a
+// rule and its expansion never disagree on which word is an operand.
+func (s longOptSpec) opts(args []string) optSet {
+	return parseOpts(args, s.short, s.takes...)
+}
+
 // fullLongOpts rewrites c.args so every long option of the command is spelled in full,
 // as getopt_long reads it. The rules look options up by their full names, so an
 // abbreviation (cp --deref) was read as no option at all and the line was analysed as

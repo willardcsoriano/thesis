@@ -498,7 +498,10 @@ func ruleRm(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "")
+	if !st.fullLongOpts(c, rmLongOpts) {
+		return
+	}
+	o := rmLongOpts.opts(c.args)
 	rec := o.has("r", "R", "recursive")
 	for _, op := range o.operands {
 		p := c.abs(op)
@@ -518,7 +521,10 @@ func ruleRmdir(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	for _, op := range parseOpts(c.args, "").operands {
+	if !st.fullLongOpts(c, rmdirLongOpts) {
+		return
+	}
+	for _, op := range rmdirLongOpts.opts(c.args).operands {
 		p := c.abs(op)
 		if fi, ok := st.lstat(p); ok && fi.IsDir() {
 			if ents, err := os.ReadDir(p); err == nil && len(ents) == 0 {
@@ -548,7 +554,10 @@ func ruleMv(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	if !st.fullLongOpts(c, mvLongOpts) {
+		return
+	}
+	o := mvLongOpts.opts(c.args)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -816,7 +825,10 @@ func ruleMkdir(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "m", "mode")
+	if !st.fullLongOpts(c, mkdirLongOpts) {
+		return
+	}
+	o := mkdirLongOpts.opts(c.args)
 	for _, op := range o.operands {
 		p := c.abs(op)
 		var missing []string
@@ -839,7 +851,10 @@ func ruleTouch(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "dtrD", "date", "reference")
+	if !st.fullLongOpts(c, touchLongOpts) {
+		return
+	}
+	o := touchLongOpts.opts(c.args)
 	for _, op := range o.operands {
 		p := c.abs(op)
 		if st.exists(p) {
@@ -999,11 +1014,18 @@ func backupPath(args []string, dest string) (string, bool) {
 			on = true
 		case strings.HasPrefix(a, "--backup="):
 			on, control = true, strings.TrimPrefix(a, "--backup=")
+		// A suffix alone turns the backup on: mv, cp, ln and install all set make_backups
+		// when they read -S or --suffix.
 		case a == "-S" && i+1 < len(args):
 			i++
-			suffix = args[i]
+			on, suffix = true, args[i]
+		case strings.HasPrefix(a, "-S") && len(a) > 2 && a[1] == 'S':
+			on, suffix = true, a[2:]
 		case strings.HasPrefix(a, "--suffix="):
-			suffix = strings.TrimPrefix(a, "--suffix=")
+			on, suffix = true, strings.TrimPrefix(a, "--suffix=")
+		case a == "--suffix" && i+1 < len(args):
+			i++
+			on, suffix = true, args[i]
 		case len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.Trim(a[1:], "abdfilnprsuvxPRTHLUZ") == "" && strings.Contains(a, "b"):
 			on = true
 		}
@@ -1070,7 +1092,10 @@ func ruleTruncate(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "sr", "size", "reference")
+	if !st.fullLongOpts(c, truncateLongOpts) {
+		return
+	}
+	o := truncateLongOpts.opts(c.args)
 	for _, op := range o.operands {
 		p := c.abs(op)
 		if st.exists(p) || !o.has("c", "no-create") {
@@ -1083,7 +1108,10 @@ func ruleTee(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	for _, op := range parseOpts(c.args, "").operands {
+	if !st.fullLongOpts(c, teeLongOpts) {
+		return
+	}
+	for _, op := range teeLongOpts.opts(c.args).operands {
 		if op == "-" || strings.HasPrefix(c.abs(op), "/dev/") {
 			continue
 		}
@@ -1114,7 +1142,10 @@ func ruleShred(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	for _, op := range parseOpts(c.args, "nsS", "iterations", "size", "random-source").operands {
+	if !st.fullLongOpts(c, shredLongOpts) {
+		return
+	}
+	for _, op := range shredLongOpts.opts(c.args).operands {
 		if st.exists(c.abs(op)) {
 			st.unrec(c, "shred destroys content on purpose")
 			return
@@ -1126,7 +1157,10 @@ func ruleSort(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "otkTSKt", "output", "temporary-directory", "key", "field-separator", "buffer-size")
+	if !st.fullLongOpts(c, sortLongOpts) {
+		return
+	}
+	o := sortLongOpts.opts(c.args)
 	v, named := o.val("o", "output")
 	if named {
 		st.writeTo(c, c.abs(v))
@@ -1141,7 +1175,10 @@ func ruleUniq(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "fsw", "skip-fields", "skip-chars", "check-chars")
+	if !st.fullLongOpts(c, uniqLongOpts) {
+		return
+	}
+	o := uniqLongOpts.opts(c.args)
 	if len(o.operands) >= 2 {
 		st.writeTo(c, c.abs(o.operands[1]))
 	}
