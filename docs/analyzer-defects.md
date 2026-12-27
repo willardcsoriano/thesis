@@ -23,6 +23,8 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 34: `xargs git` with the subcommand on stdin read as read-only (2026-12-25, #389)](#defect-34-xargs-git-with-the-subcommand-on-stdin-read-as-read-only-2026-12-25-389)
 - [Defect 35: an abbreviated long option bypassed the `git reset`, `checkout`, `restore`, `switch` and `stash` rules (2026-12-25, #390)](#defect-35-an-abbreviated-long-option-bypassed-the-git-reset-checkout-restore-switch-and-stash-rules-2026-12-25-390)
 - [Defect 36: a forced branch create, or one from another commit, was never previewed (2026-12-25, #391)](#defect-36-a-forced-branch-create-or-one-from-another-commit-was-never-previewed-2026-12-25-391)
+- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 40: git paths read from a file were not asked about (2026-12-26, #413)](#defect-40-git-paths-read-from-a-file-were-not-asked-about-2026-12-26-413)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -317,6 +319,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Fix:** in `ruleGit`, a create that is forced, merged or given a start point is previewed as the forced switch it also is: every tracked file that differs from HEAD gets a write effect, so it is captured and undone. A plain `git checkout -b feature` or `git switch -c feature` is unchanged: it moves nothing and keeps its two state inverses.
 
 **Effect:** more branch creates are captured, and with a changed tracked file the entry holds the files as well as the branch. Tests: `prototype/internal/effects/analyze_test.go` (`TestForcedOrMovedBranchCreateCapturesTheChanges`, six hand mutants of the condition all fail it) and `prototype/cmd/synapse/gitnewbranch_test.go`, which runs each line through the loop in strict and in capture mode and checks the folder after undo; with the change taken out, 8 capture rows fail. Round 7: no decision changed (0 of 5439). Not covered: abbreviated options (`--forc`, `--discard`) reach this rule only once #390 lands, and a create that git refuses still journals its inverse, so undo deletes a branch that was already there (#409).
+
+## Defect 40: git paths read from a file were not asked about (2026-12-26, #413)
+
+**Command shape:** `git checkout --pathspec-from-file=F`, `git restore --pathspec-from-file=F`, `git checkout HEAD --pathspec-from-file=F`, with `--pathspec-file-nul`, with the file as a separate word, with an abbreviated option (`--pathspec-from-f=F`), and the same options on `git stash push` and `git rm`.
+
+**Cost:** with the paths in a file, the rule saw a `checkout` or `restore` with no path operand and no force option, and returned as if nothing was overwritten. The line ran without asking, and undo did not restore the changed file git overwrote: after undo the folder differed by `changed work/kept`. `effexplain` called each line recoverable. Found by the review of #402; it is older than that change.
+
+**Fix:** `gitWrites` (`readonlyforms.go`) now reports a `checkout`, `restore`, `stash` or `rm` that carries `--pathspec-from-file` or `--pathspec-file-nul`, in any unambiguous abbreviation git accepts, so the line asks. Reading the file and judging its paths was not done: the file may not exist yet when the analysis runs, may come from an earlier part of the line, or may be `-` (standard input), and asking is the fail-closed answer. The paths of a file that exists and is not changed by the line could be judged later as an improvement.
+
+**Effect:** more lines ask, only those that name the option. Tests: `prototype/internal/effects/gitpathspecfile_test.go` (11 of 12 rows fail on the base) and `prototype/cmd/synapse/gitpathspecfile_test.go`, which runs each line through the loop in strict and capture mode, declines the ask, and checks the changed file is untouched.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
