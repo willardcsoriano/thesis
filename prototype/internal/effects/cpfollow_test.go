@@ -82,3 +82,34 @@ func TestCpFollowingWhatCannotBeListedAsks(t *testing.T) {
 		}
 	}
 }
+
+// #438: a copy that follows a link and also keeps links says in the line which of the
+// two comes last, and that is not read. -d keeps links as -P does, and GNU cp takes a
+// long option typed in part (--no-dere, --arch), so each spelling asks.
+func TestCpFollowingWithAnotherSpellingOfKeepingLinksAsks(t *testing.T) {
+	wd := cpLinkFixture(t)
+	for _, cmd := range []string{
+		"cp -rLd C D",
+		"cp -rHd C D",
+		"cp -r -L -d C D",
+		"cp -rL -d C D",
+		"cp -rLdf C D",
+		"cp -rL --no-dere C D",
+		"cp -rL --no-deref T D",
+		"cp -rL --arch C D",
+		"cp -rLd T D",
+		"cp -rLd T/. D",
+	} {
+		a := analyze(t, wd, cmd, false)
+		if len(a.Issues) == 0 {
+			t.Errorf("%q: no issue raised (effects %v)", cmd, rel(wd, a))
+		}
+	}
+	// Following alone, and keeping alone, are still read.
+	for _, cmd := range []string{"cp -rL C D", "cp -rd C D", "cp -rL --dereference C D"} {
+		a := analyze(t, wd, cmd, false)
+		if len(a.Issues) != 0 {
+			t.Errorf("%q: asks (%v)", cmd, a.Issues)
+		}
+	}
+}

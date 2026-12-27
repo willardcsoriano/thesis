@@ -581,6 +581,26 @@ func ruleMv(st *state, c *call) {
 	}
 }
 
+// linkLongOptions are the long options of cp that say whether links are followed,
+// kept, or walked into; one typed in part is read as one of them by GNU cp.
+var linkLongOptions = []string{"dereference", "no-dereference", "archive", "recursive"}
+
+// abbreviatedLinkOption reports whether a long option was typed as a proper prefix of
+// one of linkLongOptions, which the option parser does not expand.
+func abbreviatedLinkOption(o optSet) bool {
+	for name := range o.flags {
+		if len(name) < 2 {
+			continue
+		}
+		for _, full := range linkLongOptions {
+			if name != full && strings.HasPrefix(full, name) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (st *state) copyInto(c *call, sp, target string, o optSet) {
 	fi, ok := st.lstat(sp)
 	if !ok {
@@ -602,7 +622,14 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 	// of the two comes last is not kept, so a mix is not guessed at.
 	followAll := o.has("L", "dereference")
 	follow := followAll || o.has("H")
-	if follow && recursive && o.has("P", "a", "archive", "no-dereference") {
+	if abbreviatedLinkOption(o) {
+		// GNU cp accepts any unique prefix of a long option, so --no-dere is
+		// --no-dereference and --deref is --dereference; the parser keeps the word as
+		// typed and cannot tell which one it is (#438).
+		st.unresolved(c, "an abbreviated long option may mean how links are followed or kept, which is not read")
+		return
+	}
+	if follow && recursive && o.has("P", "a", "d", "archive", "no-dereference") {
 		st.unresolved(c, "a recursive copy both follows and keeps links, and which comes last is not read")
 		return
 	}

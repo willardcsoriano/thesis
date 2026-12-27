@@ -87,3 +87,47 @@ func TestCopyFollowingALinkIsUndoneWithItsTree(t *testing.T) {
 		})
 	}
 }
+
+// #438: a copy that follows a link and also keeps links, spelled with -d or a long
+// option typed in part, was read as a plain following copy, and the undo removed the
+// source through the copied link. Each line must ask; and if it is run anyway, the
+// source files must be there after the undo.
+func TestCopyFollowingAndKeepingLinksAsksAndKeepsTheSource(t *testing.T) {
+	for _, line := range []string{
+		"cp -rLd C D", "cp -rHd C D", "cp -r -L -d C D", "cp -rL -d C D", "cp -rLdf C D",
+		"cp -rL --no-dere C D", "cp -rL --arch C D", "cp -rLd T D", "cp -rLd T/. D", "cp -rL --no-deref T D",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "strict")
+			dir := t.TempDir()
+			put(t, filepath.Join(dir, "dir_c", "f"), "f\n")
+			put(t, filepath.Join(dir, "dir_c", "sub", "g"), "g\n")
+			put(t, filepath.Join(dir, "T", "own"), "o\n")
+			for link, target := range map[string]string{"C": "dir_c", "T/inner": "../dir_c"} {
+				if err := os.Symlink(target, filepath.Join(dir, link)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Chdir(dir)
+
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			asked := false
+			runLoop(context.Background(), ollama.New(server.URL), "m", "copy the folder", func(string) bool { asked = true; return true }, &out, &errOut, journal)
+			if !asked {
+				t.Errorf("ran without asking:\n%s", errOut.String())
+			}
+			if entry, ok, err := undo.PeekLastJournal(journal); err == nil && ok {
+				undo.Apply(entry)
+			}
+			for _, f := range []string{"dir_c/f", "dir_c/sub/g"} {
+				if _, err := os.Lstat(filepath.Join(dir, f)); err != nil {
+					t.Errorf("the source file %s is gone after the undo: %v", f, err)
+				}
+			}
+		})
+	}
+}
