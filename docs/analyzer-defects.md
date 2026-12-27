@@ -488,6 +488,20 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** a `checkout -m` or `switch -m` to another commit in a repository with local edits is captured and undone exactly; one that changes nothing is the same as before. Tests: `prototype/cmd/synapse/gitcheckoutmerge_test.go` (loop, strict and capture, seven lines that failed on the base and three controls that must stay undone) and `TestCheckoutMergeListsTheDirtyTrackedFile` in `prototype/internal/effects/gitcheckoutmerge_test.go` (six lines that failed on the base).
 
+## Defect 74: `mv -T` onto an empty directory not restored (2026-12-26, #475)
+
+**Command shape:** `mv -T full emptyd` (also `--no-target-directory`, `-fT`, `-Tv`, `mv -T full/sub emptyd`, `mv -T emptyd emptyd2`) with `emptyd` an existing empty directory.
+
+**Cost:** `-T` makes `mv` replace the target instead of moving into it, which it may do to an empty directory. The rule listed that as a write to `emptyd`, so the plan took a content capture of it, and the content capture skips a directory. Undo moved `full` back and `emptyd` was gone. Capture mode ran the line without asking.
+
+**Fix:** `ruleMv` lists the replaced directory as a removal, which the plan trashes, followed by the creation of the new name, so a later part of the line finds something there (`mv -T full emptyd && rm -r emptyd` now trashes `full` as well). A target an earlier part of the same line created or moved into cannot be told to be empty, so the line asks.
+
+**Reproduced:** on the base, 18 of the 30 runs of the loop test failed (9 lines under each policy); the 6 control lines (a free name, `-n`, a non-empty target, a file source, no `-T`, and a plain move followed by `rm -r`) pass on the base and still pass.
+
+**Not covered:** `mv -T full emptyd && echo n > emptyd/k` loses `full/k` on undo. The same happens with a free name (`mv full newname && echo n > newname/k`), so it is not this defect; it is #403.
+
+**Effect:** the plan trashes an empty folder where it took a content capture, and a few chained lines ask. Tests: `prototype/cmd/synapse/mvtargetdir_test.go` (the loop, strict and capture, compares the tree after undo), `prototype/internal/effects/mvtargetdir_test.go`.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
