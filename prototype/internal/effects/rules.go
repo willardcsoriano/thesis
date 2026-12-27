@@ -519,6 +519,10 @@ func ruleRm(st *state, c *call) {
 			}
 			continue
 		}
+		if ok && fi.IsDir() && !rec && st.virt.reusedDirAt(p) {
+			st.unresolved(c, "names a directory an earlier part of the line removed and may have put a file in place of")
+			continue
+		}
 		if !ok || (fi.IsDir() && !rec) {
 			continue
 		}
@@ -575,6 +579,11 @@ func (st *state) destFor(c *call, ops []string, o optSet) (srcs []string, dest s
 			return nil, "", false, false
 		}
 		dest, srcs = c.abs(ops[len(ops)-1]), ops[:len(ops)-1]
+	}
+	if st.possiblyRemoved(dest) && st.isDir(dest) {
+		// A removal that may not have run: the name is the directory if it failed and
+		// whatever the line puts there if it ran, and undo can restore only one (#439).
+		st.unresolved(c, "puts something at a directory an earlier part of the line may have removed, so whether it lands inside or in its place is not known beforehand")
 	}
 	if st.isDir(dest) && !o.has("T", "no-target-directory") {
 		destIsDir = true
@@ -841,6 +850,9 @@ func ruleLn(st *state, c *call) {
 		links = []string{filepath.Join(c.sc.wd, filepath.Base(ops[0]))}
 	} else {
 		last := c.abs(ops[len(ops)-1])
+		if st.possiblyRemoved(last) && st.isDir(last) {
+			st.unresolved(c, "links at a directory an earlier part of the line may have removed, so whether the link lands inside or in its place is not known beforehand")
+		}
 		// -n and -T treat the last operand as the link itself, never as a
 		// directory to put the links in, even when it is a link to one.
 		if !o.has("n", "no-dereference") && !o.has("T", "no-target-directory") && st.isDir(last) {

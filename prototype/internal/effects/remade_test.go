@@ -142,3 +142,43 @@ func TestRmDashDOnAFileAndRecursiveRemovalAreUnchanged(t *testing.T) {
 		}
 	}
 }
+
+// #439: a line that removes a directory with rm -d and then gives its name to a file
+// cannot be undone once a part that may have failed sits between, because the name is
+// the directory if the removal did not run and the file if it did. It must ask, not
+// promise an undo that fails or destroys the file.
+func TestARemovedDirectoryNameReusedAfterADoubtAsks(t *testing.T) {
+	wd := emptyDirFixture(t)
+	if err := os.MkdirAll(filepath.Join(wd, "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wd, "x", "k"), []byte("k"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{
+		"rm -d emptyd ; mv a.txt emptyd",
+		"rm -d emptyd ; mv a.txt emptyd ; rm -f emptyd",
+		"rm -d emptyd ; mv x/k emptyd ; truncate -s 0 emptyd",
+		"rm -d emptyd ; cp a.txt emptyd",
+		"rm -d emptyd ; ln -s a.txt emptyd",
+		"false || rm -d emptyd && mv a.txt emptyd",
+		"false || rm -d emptyd && mv -T a.txt emptyd",
+		"rm -d emptyd && mv a.txt emptyd ; rm -f emptyd",
+		"rm -d emptyd && mv a.txt emptyd ; rm emptyd",
+		"rm -d emptyd && mv x/k emptyd ; truncate -s 0 emptyd",
+		"rm -d emptyd && mv a.txt emptyd ; cp x/k emptyd",
+		"rm -d emptyd && mv a.txt emptyd ; mv x/k emptyd",
+	} {
+		a := analyze(t, wd, cmd, false)
+		if c := a.Verdict().Class; c != Unrecoverable {
+			t.Errorf("%q classed %v, want unrecoverable (asks); effects %v", cmd, c, rel(wd, a))
+		}
+	}
+	// A removal that certainly ran, with nothing in doubt after it, still restores.
+	for _, cmd := range []string{"rm -d emptyd && mv a.txt emptyd", "rm -d emptyd && echo y > emptyd"} {
+		a := analyze(t, wd, cmd, false)
+		if c := a.Verdict().Class; c != RecoverableWithCapture {
+			t.Errorf("%q classed %v, want recoverable-with-capture; effects %v", cmd, c, rel(wd, a))
+		}
+	}
+}

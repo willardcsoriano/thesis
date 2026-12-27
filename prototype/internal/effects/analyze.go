@@ -112,10 +112,17 @@ type overlay struct {
 	// maybeMade holds the created paths whose creation may not have run, because a part
 	// that may have failed came after it: a directory they sit in may still be empty.
 	maybeMade map[string]bool
+	// reusedDir holds the directories on the disk whose name an earlier part of the line
+	// removed and then gave to something that is not a directory (rm -d d && mv f d).
+	// Once a part that may have failed comes after, the line may have run either way:
+	// d is the directory still, or it is the file. A later part that names d or
+	// anything below it lands in one of two different places, and undo can restore
+	// only one of them (#439).
+	reusedDir map[string]bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}, reusedDir: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -138,6 +145,9 @@ func (o *overlay) clone() *overlay {
 	for k, v := range o.maybeMade {
 		n.maybeMade[k] = v
 	}
+	for k, v := range o.reusedDir {
+		n.reusedDir[k] = v
+	}
 	for k, v := range o.movedFrom {
 		n.movedFrom[k] = v
 	}
@@ -158,10 +168,28 @@ func (o *overlay) doubt() {
 		o.removed[p] = false
 	}
 	for p := range o.recreated {
+		if dir, made := o.created[p]; made && !dir {
+			if fi, err := os.Lstat(p); err == nil && fi.IsDir() {
+				o.reusedDir[p] = true
+			}
+		}
 		delete(o.created, p)
 		delete(o.madeEmpty, p)
 		delete(o.maybeMade, p)
 		delete(o.recreated, p)
+	}
+}
+
+// reusedDirAt reports whether p, or a directory above it, is one whose name the line
+// gave to something that is not a directory and that a later part may have undone.
+func (o *overlay) reusedDirAt(p string) bool {
+	for q := p; ; q = filepath.Dir(q) {
+		if o.reusedDir[q] {
+			return true
+		}
+		if q == "/" || q == "." {
+			return false
+		}
 	}
 }
 
@@ -1186,6 +1214,10 @@ func (st *state) add(c *call, e Effect) {
 		return
 	}
 	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove) && st.destroyMoved(c, &e) {
+		return
+	}
+	if e.Hint == "" && st.virt.reusedDirAt(e.Path) {
+		st.unresolved(c, "names a path whose directory an earlier part of the line removed and put a file in place of, so whether it lands on the file or in the directory is not known beforehand")
 		return
 	}
 	if st.throughLink(e.Path) || (e.Kind != Remove && st.isLink(e.Path)) {
