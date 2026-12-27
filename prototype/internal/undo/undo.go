@@ -182,7 +182,17 @@ func sameContent(a, b string) bool {
 		at, aerr := os.Readlink(a)
 		bt, berr := os.Readlink(b)
 		return aerr == nil && berr == nil && at == bt
-	case !ai.Mode().IsRegular() || ai.Size() != bi.Size():
+	case !ai.Mode().IsRegular():
+		return false
+	}
+	return sameBytes(a, b)
+}
+
+// sameBytes reports that the files at a and b hold the same bytes.
+func sameBytes(a, b string) bool {
+	ai, aerr := os.Stat(a)
+	bi, berr := os.Stat(b)
+	if aerr != nil || berr != nil || ai.Size() != bi.Size() {
 		return false
 	}
 	af, err := os.Open(a)
@@ -231,9 +241,12 @@ type MetadataBackup struct {
 // MetadataBackups' paths are absolute (they come from classifier functions
 // that already resolve against the working directory) since a
 // confirmed-Irreversible command's target isn't necessarily inside Dir the
-// way a Reversible command's snapshot diff always is. GitReset is the
-// commit HEAD pointed at in the repository at Dir immediately before a
-// confirmed git reset --hard ran there — empty when not applicable.
+// way a Reversible command's snapshot diff always is. GitRepos holds, for each
+// repository a confirmed git reset --hard was about to reset, the commit its
+// HEAD pointed at immediately before; the repository need not be Dir (git -C
+// names another one), so each pair carries its own. GitReset is the same for
+// the repository at Dir alone, as older entries and the pre-capture path
+// record it. Both are empty when not applicable; GitResets reads both.
 type Entry struct {
 	Timestamp time.Time `json:"timestamp"`
 	Command   string    `json:"command"`
@@ -247,6 +260,7 @@ type Entry struct {
 	ContentBackups  []ContentBackup  `json:"content_backups,omitempty"`
 	Trashed         []TrashedItem    `json:"trashed,omitempty"`
 	GitReset        string           `json:"git_reset,omitempty"`
+	GitRepos        []GitRepo        `json:"git_repos,omitempty"`
 	MetadataBackups []MetadataBackup `json:"metadata_backups,omitempty"`
 	// Inverses put package or service state back by running a command.
 	Inverses []Inverse `json:"inverses,omitempty"`
@@ -295,7 +309,7 @@ func (e Entry) Settled() Entry {
 		moves = append(moves, m)
 	}
 	e.Moves = moves
-	e.GitReset = ""
+	e.GitReset, e.GitRepos = "", nil
 	return e.KeepObserved()
 }
 
@@ -355,6 +369,22 @@ func (e Entry) KeepObserved() Entry {
 		}
 		return true
 	}
+	// Paths a move touched, taken before pruning: a file a move put somewhere
+	// was not written in place, so its bytes matching the backup's proves
+	// nothing about the file it overwrote (#509 review).
+	movedOver := map[string]bool{}
+	abs := func(p string) string {
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(e.Dir, p)
+		}
+		return filepath.Clean(p)
+	}
+	for _, m := range e.Moves {
+		movedOver[abs(m.OldPath)], movedOver[abs(m.NewPath)] = true, true
+	}
+	for _, c := range e.Created {
+		movedOver[abs(c)] = true
+	}
 	var created []string
 	for _, c := range e.Created {
 		if reaches(c, 0) {
@@ -368,7 +398,45 @@ func (e Entry) KeepObserved() Entry {
 		}
 	}
 	e.Created, e.Moves = created, moves
+	e.ContentBackups = writtenBackups(e.ContentBackups, movedOver)
 	return e
+}
+
+// writtenBackups keeps the content backups of files the command changed. A
+// backup is taken before the command runs, from what the analysis expects it to
+// write, so a command that never got to the write (`false && cp a f`) leaves the
+// file as the backup has it. Restoring such a backup at undo time would put old
+// bytes over whatever the person has written there since (#509). A file that
+// cannot be read, a link, or one whose bytes or permissions differ from the
+// backup keeps its backup. So does a path a move or a creation touched
+// (movedOver): the file there may be the moved one, with the same bytes as the
+// file it overwrote, and the backup is then the only copy of the original.
+func writtenBackups(backups []ContentBackup, movedOver map[string]bool) []ContentBackup {
+	var kept []ContentBackup
+	for _, cb := range backups {
+		if movedOver[filepath.Clean(cb.Path)] || (cb.LinkTarget != "" && movedOver[filepath.Clean(cb.LinkTarget)]) || !leftAsBacked(cb) {
+			kept = append(kept, cb)
+		}
+	}
+	return kept
+}
+
+// leftAsBacked reports that the file cb covers is, now, what the backup holds:
+// the same bytes under the same permissions. A path that was a link must still
+// be that link, and the file it reaches must match.
+func leftAsBacked(cb ContentBackup) bool {
+	target := cb.Path
+	if cb.LinkText != "" {
+		if text, err := os.Readlink(cb.Path); err != nil || text != cb.LinkText {
+			return false
+		}
+		target = cb.LinkTarget
+	}
+	fi, err := os.Lstat(target)
+	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm() != cb.Mode.Perm() {
+		return false
+	}
+	return sameBytes(cb.BackupPath, target)
 }
 
 // Restorable reports whether undoing e would put anything back. An entry
@@ -376,7 +444,7 @@ func (e Entry) KeepObserved() Entry {
 // not be captured, and restores nothing.
 func (e Entry) Restorable() bool {
 	return len(e.Moves) > 0 || len(e.Created) > 0 || len(e.ContentBackups) > 0 || len(e.Trashed) > 0 ||
-		e.GitReset != "" || len(e.MetadataBackups) > 0 || len(e.Inverses) > 0
+		len(e.GitResets()) > 0 || len(e.MetadataBackups) > 0 || len(e.Inverses) > 0
 }
 
 // IsNoop reports whether e has nothing to undo — no filesystem effect was
@@ -385,7 +453,36 @@ func (e Entry) Restorable() bool {
 func (e Entry) IsNoop() bool {
 	return len(e.Moves) == 0 && len(e.Created) == 0 && len(e.Unhandled) == 0 &&
 		len(e.ContentBackups) == 0 && len(e.Trashed) == 0 &&
-		e.GitReset == "" && len(e.MetadataBackups) == 0 && len(e.Inverses) == 0
+		len(e.GitResets()) == 0 && len(e.MetadataBackups) == 0 && len(e.Inverses) == 0
+}
+
+// GitRepo is one repository a git reset --hard was about to move, and the
+// commit its HEAD was at before.
+type GitRepo struct {
+	Dir string `json:"dir"`
+	SHA string `json:"sha"`
+}
+
+// GitResets lists every repository whose HEAD undo puts back: those in
+// GitRepos, and the one at Dir that GitReset records. A repository named
+// twice is listed once, at the first commit recorded for it.
+func (e Entry) GitResets() []GitRepo {
+	var out []GitRepo
+	seen := map[string]bool{}
+	add := func(r GitRepo) {
+		if r.SHA == "" || seen[r.Dir] {
+			return
+		}
+		seen[r.Dir] = true
+		out = append(out, r)
+	}
+	if e.GitReset != "" {
+		add(GitRepo{Dir: e.Dir, SHA: e.GitReset})
+	}
+	for _, r := range e.GitRepos {
+		add(r)
+	}
+	return out
 }
 
 // Snapshot lists dir's contents up to one level of nesting (dir's direct
@@ -740,14 +837,14 @@ func Apply(e Entry) []error {
 		}
 	}
 
-	if e.GitReset != "" {
+	for _, g := range e.GitResets() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		result := executor.RunIn(ctx, e.Dir, "git reset --hard "+e.GitReset)
+		result := executor.RunIn(ctx, g.Dir, "git reset --hard "+g.SHA)
 		cancel()
 		if result.Err != nil {
-			errs = append(errs, fmt.Errorf("restoring git HEAD to %s: %w", e.GitReset, result.Err))
+			errs = append(errs, fmt.Errorf("restoring git HEAD to %s in %s: %w", g.SHA, g.Dir, result.Err))
 		} else if result.ExitCode != 0 {
-			errs = append(errs, fmt.Errorf("restoring git HEAD to %s: exit %d: %s", e.GitReset, result.ExitCode, strings.TrimSpace(result.Stderr)))
+			errs = append(errs, fmt.Errorf("restoring git HEAD to %s in %s: exit %d: %s", g.SHA, g.Dir, result.ExitCode, strings.TrimSpace(result.Stderr)))
 		}
 	}
 
@@ -920,7 +1017,7 @@ func moveBack(from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
 	}
-	err := os.Rename(from, to)
+	err := renameGranting(os.Rename, from, to)
 	if err == nil {
 		return nil
 	}
@@ -938,7 +1035,7 @@ func moveBack(from, to string) error {
 	if rerr := os.Remove(to); rerr != nil {
 		return err
 	}
-	return os.Rename(from, to)
+	return renameGranting(os.Rename, from, to)
 }
 
 // restoreTrashed moves a trashed item back. When a directory of the same name exists
@@ -1355,7 +1452,7 @@ func BackupMetadataPaths(paths []string) ([]MetadataBackup, []error) {
 }
 
 // CaptureGitHead returns the commit HEAD currently points at in the git
-// repository at dir, for a caller to record on Entry.GitReset immediately
+// repository at dir, for a caller to record on Entry.GitRepos immediately
 // before a confirmed git reset --hard runs there. Apply restores it via
 // `git reset --hard <sha>` — git already has its own object store, so a
 // single commit hash is a complete, correct snapshot with no file-level

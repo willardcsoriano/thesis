@@ -122,3 +122,66 @@ func TestGitSplitSkipsTheValueOfGitDirAndWorkTree(t *testing.T) {
 		}
 	}
 }
+
+// git rm and git mv name the files they remove or overwrite in the folder, so with
+// the repository set by GIT_DIR or GIT_WORK_TREE on the line or in the environment
+// they would be listed from the wrong repository (#482).
+func TestGitRmAndMvInARepositoryNamedByTheEnvironmentAsk(t *testing.T) {
+	work := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "t@t"}, {"config", "user.name", "t"}} {
+		if out, err := execIn(work, "git", args...); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	os.WriteFile(filepath.Join(work, "keep.txt"), []byte("a"), 0o644)
+	os.WriteFile(filepath.Join(work, "untracked.txt"), []byte("b"), 0o644)
+	for _, args := range [][]string{{"add", "keep.txt"}, {"commit", "-qm", "x"}} {
+		if out, err := execIn(work, "git", args...); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+
+	asks := []string{
+		"GIT_DIR=r2/.git GIT_WORK_TREE=r2 git rm -f keep.txt",
+		"GIT_DIR=r2/.git git rm -f keep.txt",
+		"GIT_WORK_TREE=r2 git rm -f keep.txt",
+		"export GIT_DIR=r2/.git GIT_WORK_TREE=r2; git rm -f keep.txt",
+		"env GIT_DIR=r2/.git GIT_WORK_TREE=r2 git rm -f keep.txt",
+		"GIT_DIR=r2/.git GIT_WORK_TREE=r2 git mv -f keep.txt untracked.txt",
+		"export GIT_DIR=r2/.git GIT_WORK_TREE=r2; git mv -f keep.txt untracked.txt",
+		"GIT_DIR=r2/.git GIT_WORK_TREE=r2 git reset --hard",
+	}
+	for _, cmd := range asks {
+		a := analyze(t, work, cmd, true)
+		if !hasEnvReason(a) {
+			t.Errorf("%s: no ask for the variable, so it reads as safe: %+v", cmd, a.Issues)
+		}
+	}
+
+	for _, cmd := range []string{"git rm -f keep.txt", "git mv -f keep.txt untracked.txt", "git rm --cached keep.txt", "FOO=1 git rm -f keep.txt"} {
+		if a := analyze(t, work, cmd, true); hasEnvReason(a) {
+			t.Errorf("%s: asked about GIT_DIR though none is set: %+v", cmd, a.Issues)
+		}
+	}
+
+	// The variable in the environment the commands run in.
+	for _, cmd := range []string{"git rm -f keep.txt", "git mv -f keep.txt untracked.txt"} {
+		for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE"} {
+			in := New(work)
+			in.Run = DefaultRunner(10 * time.Second)
+			in.Env = []string{name + "=r2/.git"}
+			if a := in.Analyze(context.Background(), cmd); !hasEnvReason(a) {
+				t.Errorf("%s with %s set: no ask for the variable", cmd, name)
+			}
+		}
+	}
+}
+
+func hasEnvReason(a *Analysis) bool {
+	for _, is := range a.Issues {
+		if strings.Contains(is.Reason, "GIT_DIR or GIT_WORK_TREE may be set") {
+			return true
+		}
+	}
+	return false
+}
