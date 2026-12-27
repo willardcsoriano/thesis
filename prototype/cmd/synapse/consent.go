@@ -12,6 +12,7 @@ import (
 
 	"synapseos/internal/effects"
 	"synapseos/internal/gate"
+	"synapseos/internal/termsafe"
 )
 
 // consent is what a person is told before approving a command, in words that
@@ -319,8 +320,45 @@ func describeEffects(a *effects.Analysis, wd string, appends map[string]bool) []
 		}
 		out = append(out, fmt.Sprintf(phrase[k], list))
 	}
-	if len(a.States) > 0 {
-		out = append(out, "It installs, removes or changes software or a system service.")
+	return append(out, describeStates(a.States)...)
+}
+
+// describeStates says what each kind of state change does, from its own Change
+// text. A fixed sentence about software was wrong for a git repository (#437).
+func describeStates(states []effects.StateChange) []string {
+	lead := map[string]string{
+		"pkg":  "It installs, removes or changes software",
+		"unit": "It changes a system service",
+		"git":  "It changes git",
+		"":     "It changes the system",
+	}
+	var order []string
+	group := map[string][]string{}
+	for _, sc := range states {
+		kind, _, _ := strings.Cut(sc.Subject, ":")
+		if _, ok := lead[kind]; !ok {
+			kind = ""
+		}
+		what := sc.Change
+		if what == "" {
+			what = sc.Subject
+		}
+		// A folder or package name can hold a line break; it must not start
+		// a line of its own in the prompt.
+		what = termsafe.Line(what)
+		if _, seen := group[kind]; !seen {
+			order = append(order, kind)
+		}
+		group[kind] = append(group[kind], what)
+	}
+	var out []string
+	for _, kind := range order {
+		changes := dedupe(group[kind])
+		list := strings.Join(changes, "; ")
+		if len(changes) > 8 {
+			list = strings.Join(changes[:8], "; ") + fmt.Sprintf("; and %d more", len(changes)-8)
+		}
+		out = append(out, fmt.Sprintf("%s: %s.", lead[kind], list))
 	}
 	return out
 }
@@ -334,8 +372,20 @@ func dedupe(xs []string) []string {
 			out = append(out, x)
 		}
 	}
-	sort.Strings(out)
+	// Removals come first, so that the cut after eight never hides one.
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, rj := removesSomething(out[i]), removesSomething(out[j])
+		if ri != rj {
+			return ri
+		}
+		return out[i] < out[j]
+	})
 	return out
+}
+
+// removesSomething says whether a state change's wording takes software away.
+func removesSomething(what string) bool {
+	return strings.HasPrefix(what, "remove ") || strings.HasPrefix(what, "purge ")
 }
 
 // listReasonPlain says in everyday words what a pattern-list rule means.
