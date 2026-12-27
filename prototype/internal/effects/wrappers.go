@@ -179,7 +179,7 @@ scan:
 				st.unresolved(c, errUnknownWD.Error())
 				return
 			}
-			p := absIn(isc, dir)
+			p := st.rawAbs(isc, dir)
 			if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
 				return // the wrapper cannot change to it, and runs nothing
 			}
@@ -611,7 +611,16 @@ scan:
 	for len(ro) > 0 && ro[0] == "env" {
 		ro = stripWrapper(ro[1:], wrappers["env"])
 	}
-	if len(ro) > 0 && readOnlyForm(ro[0], ro[1:], true) {
+	// For git the operands xargs adds can be options that write (--output=FILE), so
+	// its input is read and each call analysed even where the words here read (#471).
+	// git config is judged above with a stand-in operand instead.
+	gitReads := len(ro) > 0 && ro[0] == "git"
+	if gitReads {
+		if _, sub, _ := gitSplit(ro[1:]); sub == "config" {
+			gitReads = false
+		}
+	}
+	if !gitReads && len(ro) > 0 && readOnlyForm(ro[0], ro[1:], true) {
 		return
 	}
 	var data []byte

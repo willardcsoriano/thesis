@@ -159,7 +159,7 @@ func (st *state) whileRead(x *syntax.WhileClause, sc *scope, pc *pipeCtx, src st
 	if !ok {
 		return false
 	}
-	c := &call{src: src, sc: sc, pc: pc}
+	c := &call{src: src, sc: sc, pc: pc, st: st}
 	unbound := func() {
 		st.loopBody(x.Do, sc, func(s *scope) { s.forget(rl.name) })
 	}
@@ -256,7 +256,7 @@ func (st *state) feedsOnItself(producer string, body []Effect, pc *pipeCtx, sc *
 				roots = []string{"."}
 			}
 			for _, r := range roots {
-				root := absIn(sc, r)
+				root := st.rawAbs(sc, r)
 				for _, p := range made {
 					if p == root || strings.HasPrefix(p, root+"/") {
 						return why
