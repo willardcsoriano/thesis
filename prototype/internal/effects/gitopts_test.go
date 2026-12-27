@@ -119,7 +119,15 @@ func TestGitLongOptions(t *testing.T) {
 		in, out []string
 		unknown string
 	}{
+		{"reset", []string{"--har", "-q"}, []string{"--hard", "-q"}, ""},
+		// An abbreviation right after an option may be that option's value (#434).
 		{"reset", []string{"-q", "--har"}, []string{"-q", "--hard"}, ""},
+		{"reset", []string{"--quiet", "--har"}, []string{"--quiet", "--har"}, "--har"},
+		{"tag", []string{"-m", "--forma", "-d", "v1"}, []string{"-m", "--forma", "-d", "v1"}, "--forma"},
+		{"tag", []string{"--cleanup", "--forma", "-d", "v1"}, []string{"--cleanup", "--forma", "-d", "v1"}, "--forma"},
+		{"tag", []string{"-m", "--forma", "-d", "v1"}, []string{"-m", "--forma", "-d", "v1"}, "--forma"},
+		{"tag", []string{"--cleanup=strip", "--forma=x"}, []string{"--cleanup=strip", "--format=x"}, ""},
+		{"tag", []string{"--cleanup", "--format", "x"}, []string{"--cleanup", "--format", "x"}, ""},
 		{"reset", []string{"--hard"}, []string{"--hard"}, ""},
 		{"reset", []string{"--pathspec-from=f.txt"}, []string{"--pathspec-from-file=f.txt"}, ""},
 		{"reset", []string{"--no-ref"}, []string{"--no-refresh"}, ""},
