@@ -240,13 +240,17 @@ type Entry struct {
 	Dir       string    `json:"dir"`
 	// Session is the session the step ran in (CurrentSession); empty in an
 	// entry written before it was recorded, which undo treats as another one.
-	Session         string           `json:"session,omitempty"`
-	Moves           []Move           `json:"moves,omitempty"`
-	Created         []string         `json:"created,omitempty"`
-	Unhandled       []string         `json:"unhandled,omitempty"`
-	ContentBackups  []ContentBackup  `json:"content_backups,omitempty"`
-	Trashed         []TrashedItem    `json:"trashed,omitempty"`
-	GitReset        string           `json:"git_reset,omitempty"`
+	Session        string          `json:"session,omitempty"`
+	Moves          []Move          `json:"moves,omitempty"`
+	Created        []string        `json:"created,omitempty"`
+	Unhandled      []string        `json:"unhandled,omitempty"`
+	ContentBackups []ContentBackup `json:"content_backups,omitempty"`
+	Trashed        []TrashedItem   `json:"trashed,omitempty"`
+	GitReset       string          `json:"git_reset,omitempty"`
+	// GitResetDir is the repository GitReset was taken from, when that is not the
+	// one Dir is in: `git -C other reset --hard` resets another repository, and
+	// its commit is meaningless in this one (#402). Empty means Dir.
+	GitResetDir     string           `json:"git_reset_dir,omitempty"`
 	MetadataBackups []MetadataBackup `json:"metadata_backups,omitempty"`
 	// Inverses put package or service state back by running a command.
 	Inverses []Inverse `json:"inverses,omitempty"`
@@ -295,8 +299,17 @@ func (e Entry) Settled() Entry {
 		moves = append(moves, m)
 	}
 	e.Moves = moves
-	e.GitReset = ""
+	e.GitReset, e.GitResetDir = "", ""
 	return e.KeepObserved()
+}
+
+// GitDir is the folder undo runs git in to put GitReset back: the repository the
+// commit was read from, which is Dir unless the line reset another one.
+func (e Entry) GitDir() string {
+	if e.GitResetDir != "" {
+		return e.GitResetDir
+	}
+	return e.Dir
 }
 
 // Inverse is one command that undoes a change to package or service state.
@@ -742,7 +755,7 @@ func Apply(e Entry) []error {
 
 	if e.GitReset != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		result := executor.RunIn(ctx, e.Dir, "git reset --hard "+e.GitReset)
+		result := executor.RunIn(ctx, e.GitDir(), "git reset --hard "+e.GitReset)
 		cancel()
 		if result.Err != nil {
 			errs = append(errs, fmt.Errorf("restoring git HEAD to %s: %w", e.GitReset, result.Err))

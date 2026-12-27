@@ -85,6 +85,9 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 				continue
 			}
 			e.GitReset = sha
+			if c.Path != e.Dir {
+				e.GitResetDir = c.Path
+			}
 		}
 	}
 	var cerrs []error

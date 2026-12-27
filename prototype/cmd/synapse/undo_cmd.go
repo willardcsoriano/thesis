@@ -112,7 +112,11 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		fmt.Fprintf(out, "  restore permissions: %s\n", d(mb.Path))
 	}
 	if entry.GitReset != "" {
-		fmt.Fprintf(out, "  reset git HEAD back to: %s\n", entry.GitReset)
+		if entry.GitResetDir != "" {
+			fmt.Fprintf(out, "  reset git HEAD in %s back to: %s\n", d(entry.GitResetDir), entry.GitReset)
+		} else {
+			fmt.Fprintf(out, "  reset git HEAD back to: %s\n", entry.GitReset)
+		}
 	}
 	if len(entry.Unhandled) > 0 {
 		fmt.Fprintf(out, "  note: %d change(s) from this command could not be safely reconstructed and are not part of this undo: %s\n", len(entry.Unhandled), d(fmt.Sprint(entry.Unhandled)))

@@ -168,9 +168,9 @@ func ApplySafely(e Entry) SafeResult {
 	// Uncommitted git changes are saved before anything is set aside, so the
 	// stash holds the person's edits, not the moves made below (r2-atk6-01).
 	if e.GitReset != "" {
-		stash, err := stashUncommitted(e.Dir)
+		stash, err := stashUncommitted(e.GitDir())
 		if err != nil {
-			res.Errs = append(res.Errs, fmt.Errorf("nothing was undone: could not save the uncommitted changes in %s first: %w", e.Dir, err))
+			res.Errs = append(res.Errs, fmt.Errorf("nothing was undone: could not save the uncommitted changes in %s first: %w", e.GitDir(), err))
 			res.Aborted = true
 			return res
 		}
