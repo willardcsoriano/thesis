@@ -338,6 +338,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Tests:** `cmd/synapse/movedspelling_test.go` runs 13 lines through the loop under `strict` and `capture` and compares every file after undo (26 runs; all 26 failed on the base), and `internal/effects/movedspelling_test.go` checks the plan, the controls that stay plain moves and `canonSpelling`.
 
 **Not covered:** a link the same line creates (#257), and a created-then-removed path through another spelling is matched only when the link already exists on disk.
+
 ## Defect 56: A copy that races a change to its source (2026-12-26, #253)
 
 **Command shape:** `{ sleep 0.3; cp -r dir_a dir_d; } | touch dir_a/new.txt`, the same with `&` (`{ sleep 0.3; cp -r dir_a dir_d; } & touch dir_a/new.txt; wait`), and `rsync -a dir_a/ dir_c/` against a stage that appends to a file under `dir_a`.
