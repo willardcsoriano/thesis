@@ -66,8 +66,10 @@ func TestMutationGapsShellAndRules(t *testing.T) {
 		// -exec runs in find's starting directory, so a relative path in it is relative to that
 		// xargs -n 2 runs one mv per pair
 		{"printf 'a.txt c.txt b.txt d.txt' | xargs -n 2 mv", true, Recoverable, []string{"create c.txt", "create d.txt"}, nil},
-		// git -c takes a value: the subcommand comes after it
-		{"git -c core.pager=cat log", false, Recoverable, nil, nil},
+		// git -c takes a value: the subcommand comes after it. The setting only changes
+		// how output is shown; one that names a program is asked about (#471).
+		{"git -c color.ui=always log", false, Recoverable, nil, nil},
+		{"git -c core.pager=cat log", false, Unrecoverable, nil, nil},
 		// service with no action is a form the analysis does not model
 		{"service nginx", false, Unrecoverable, nil, nil},
 	})
