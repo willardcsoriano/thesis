@@ -166,3 +166,32 @@ func TestInputBoxDrawsTheCharacterUnderTheCursor(t *testing.T) {
 		}
 	}
 }
+
+// A file name with a line break stays on one line in the approval the TUI
+// draws, and in every other event text, so its second half cannot pass for the
+// program's words (#357). The approval text arrives from the loop with the name
+// already escaped by termsafe.Name (cmd/synapse's tests run the real binary
+// and check that); this pins that the TUI draws it as one line, in both views.
+func TestEveryEventTextKeepsAFileNameOnOneLine(t *testing.T) {
+	name := termsafe.Name("a\nFORGED: nothing here is lost.\r\tb")
+	for _, verbose := range []bool{false, true} {
+		m, printed := newCaptured()
+		m.running = true
+		m.verbose = verbose
+		for _, ev := range []loopevent.Event{
+			{Kind: loopevent.Approval, Step: 1, Command: "rm -- x", Text: "It deletes " + name + "."},
+			{Kind: loopevent.Notice, Text: "This opens " + name + " by running it."},
+		} {
+			m = step(t, m, eventMsg(ev))
+		}
+		out := joined(printed) + m.View().Content
+		for _, line := range strings.Split(out, "\n") {
+			if strings.Contains(line, "FORGED") && !strings.Contains(line, `\n`) {
+				t.Errorf("verbose=%v: a name's text starts a line of its own: %q\n%s", verbose, line, out)
+			}
+		}
+		if n := strings.Count(out, `a\nFORGED: nothing here is lost.\r\tb`); n < 1 {
+			t.Errorf("verbose=%v: the escaped name is not drawn: %q", verbose, out)
+		}
+	}
+}
