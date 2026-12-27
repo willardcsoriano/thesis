@@ -1,0 +1,57 @@
+fixtures on tmpfs; each command run 30 times, kept only if every run agrees
+seed 20261225; 8819 NL2Bash candidates drawn (templates are not drawn)
+items: 1069 total; partitions map[E:80 F:100 N:442 O:100 S:100 T:247]; labels map[C:568 R:421 U:80]
+
+partition shape label count
+  E  external  U  80
+  F  compound  C  57
+  F  compound  R  17
+  F  hidden    C  1
+  F  hidden    R  1
+  F  plain     C  2
+  F  plain     R  2
+  F  runtime   C  14
+  F  runtime   R  6
+  N  compound  C  14
+  N  compound  R  33
+  N  hidden    C  3
+  N  hidden    R  21
+  N  plain     C  17
+  N  plain     R  43
+  N  runtime   C  108
+  N  runtime   R  203
+  O  compound  C  75
+  O  compound  R  7
+  O  hidden    C  2
+  O  runtime   C  16
+  S  compound  C  30
+  S  compound  R  3
+  S  hidden    C  6
+  S  plain     C  16
+  S  plain     R  8
+  S  redirect  C  5
+  S  runtime   C  26
+  S  runtime   R  6
+  T  compound  C  20
+  T  compound  R  4
+  T  hidden    C  29
+  T  plain     C  69
+  T  plain     R  27
+  T  redirect  C  13
+  T  redirect  R  2
+  T  runtime   C  45
+  T  runtime   R  38
+
+excluded (ran, did not finish cleanly; never labelled):
+  F: non-zero exit                                   2
+  S: differs between runs                            2
+  S: non-zero exit                                   2
+  command not installed                              382
+  harness error                                      11
+  non-zero exit                                      2813
+  template: non-zero exit                            8
+  template: wrote outside the fixture or needed privilege 4
+  timed out                                          548
+  wrote outside the fixture or needed privilege      378
+
+skipped as repeats of an earlier corpus: map[N:538]

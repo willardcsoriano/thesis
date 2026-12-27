@@ -26,7 +26,7 @@ var cleanOptionLines = []struct {
 	{"git clean -f --quiet", true},
 	{"git clean --quiet --force -d", true},
 	{"git clean -f -q -d; eval true", false},
-	{"rm important; git clean -fdq", true},
+	{"rm important; git clean -fdq", false},
 	{"git clean -fdx -e '*.log'", true},
 	{"git clean -fdx -e'*.log'", true},
 	{"git clean -e '*.log' -fdx", true},
@@ -49,6 +49,14 @@ var cleanOptionLines = []struct {
 	{"git clean -f -n --no-dry-run", false},
 	{"git -c core.excludesFile=/dev/null clean -f", false},
 	{"git -c core.quotePath=false clean -f", false},
+	// #485: the parser and bash read these words differently, so the dry run
+	// listed something other than what the line removes. A carriage return
+	// not before a newline is an ordinary character to bash; a tilde after =
+	// is expanded by it.
+	{"git clean -fd -e keep\rzz", false},
+	{"git clean -fd -e a=~", false},
+	{"git clean -fd -e keep:~", false},
+	{"git clean -fd --exclude=a=~", false},
 }
 
 func TestGitCleanOptionsAreUndoneOrSaidNotToBe(t *testing.T) {
@@ -57,7 +65,7 @@ func TestGitCleanOptionsAreUndoneOrSaidNotToBe(t *testing.T) {
 			t.Run(mode+"/"+c.line, func(t *testing.T) {
 				dir, _ := cleanRepo(t)
 				// Names git quotes, and a repository that only -ff removes.
-				for _, name := range []string{"café", `a"b`, `back\slash`, "trail ", "new\nline"} {
+				for _, name := range []string{"café", `a"b`, `back\slash`, "trail ", "new\nline", "keep", "a=~", "keep:~"} {
 					put(t, filepath.Join(dir, name), "content of "+name)
 				}
 				put(t, filepath.Join(dir, "nested", "f"), "content of nested/f")

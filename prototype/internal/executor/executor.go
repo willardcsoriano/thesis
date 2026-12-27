@@ -114,12 +114,20 @@ func run(ctx context.Context, dir, cmd string, limit int) Result {
 	c := exec.CommandContext(ctx, "bash", "-o", "pipefail", "-c", cmd)
 	c.Dir = dir
 	c.WaitDelay = waitDelay
+	c.Cancel = func() error { return killTree(c.Process.Pid) }
 
 	stdout, stderr := newCapture(limit), newCapture(limit)
 	c.Stdout = stdout
 	c.Stderr = stderr
 
+	term := saveTerminal()
 	err := c.Run()
+	if ctx.Err() != nil {
+		// Killed, so the command never got to put the terminal back.
+		term.restore()
+	} else if term.tty != nil {
+		term.tty.Close()
+	}
 
 	res := Result{Stdout: stdout.String(), Stderr: stderr.String(), StdoutDropped: stdout.dropped, StderrDropped: stderr.dropped}
 	if ctx.Err() == context.DeadlineExceeded {

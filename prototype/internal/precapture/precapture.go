@@ -22,17 +22,24 @@ import (
 // folder dir. The line holds nothing else from the confirmed command.
 type Runner func(ctx context.Context, dir, line string) executor.Result
 
-// Covered reports whether Backup can save everything cmd removes. It is false
-// for a line with a git clean that holds a part whose effect cannot be told
-// without running it, for a git reset --hard that may be of another
-// repository, and for a redirect to a file that cannot be told from the text;
-// the person is told before being asked.
+// Covered reports whether Backup can save everything cmd overwrites or removes.
+// It is false, and the person is told before being asked, for a line that
+// writes a file its text does not name, that moves something and also removes,
+// or that holds a git clean next to a part whose effect cannot be told without
+// running it, and for a git reset --hard that may be of another repository.
 func Covered(cmd, wd string) bool {
 	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) {
 		return false
 	}
 	plan := planClean(cmd, wd)
-	return plan.complete || (!plan.found && !classifier.IsGitCleanForce(cmd))
+	switch {
+	case plan.found:
+		return plan.complete
+	case plan.astray:
+		return false
+	}
+	removes := len(plan.removes) > 0 || len(classifier.TrashTargets(cmd, wd)) > 0
+	return !(plan.moves && removes) && !classifier.IsGitCleanForce(cmd)
 }
 
 // Backup runs every pre-execution backup that applies to
@@ -66,13 +73,13 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 
 	var trashCandidates []string
 	// A line with git clean that is fully read has its removals in the plan,
-	// each in the folder it runs in.
+	// each in the folder it runs in. Otherwise rm's names are also read against
+	// the starting folder: a cd may be skipped or fail.
 	if !(plan.found && plan.complete) {
 		trashCandidates = classifier.TrashTargets(cmd, wd)
 	}
-	if plan.found {
-		trashCandidates = append(trashCandidates, plan.removes...)
-	}
+	// The plan follows cd, which the classifier does not.
+	trashCandidates = append(trashCandidates, plan.removes...)
 	for _, p := range plan.previews {
 		dryCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		result := run(dryCtx, p.dir, p.line)
@@ -96,7 +103,11 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 	trashCandidates = outermost(trashCandidates)
 	if len(trashCandidates) > 0 {
 		var errs []error
-		trashed, errs = undo.TrashPreserve(trashCandidates)
+		keep := undo.TrashPreserve
+		if plan.other {
+			keep = undo.TrashCopy
+		}
+		trashed, errs = keep(trashCandidates)
 		for _, e := range errs {
 			warn(errOut, "could not preserve a file before deleting it", e)
 		}
