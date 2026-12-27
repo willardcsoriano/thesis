@@ -480,6 +480,59 @@ func TestGitStashAndNewBranchHaveInverses(t *testing.T) {
 	}
 }
 
+// TestForcedOrMovedBranchCreateCapturesTheChanges: a branch create that is forced, merged
+// or starts from another commit moves the tree as well, so it throws changes away or
+// carries them across and must preview like the switch it also is. A plain create stays
+// the two state inverses with nothing captured. Issue #391.
+func TestForcedOrMovedBranchCreateCapturesTheChanges(t *testing.T) {
+	wd := fixture(t)
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := execIn(wd, "git", args...); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	git("add", "-A")
+	git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i")
+	os.WriteFile(filepath.Join(wd, "a.txt"), []byte("second\n"), 0o644)
+	git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "second")
+	os.WriteFile(filepath.Join(wd, "a.txt"), []byte("dirty\n"), 0o644)
+	captured := func(cmd string) bool {
+		a := analyze(t, wd, cmd, true)
+		for _, c := range a.Plan().Captures {
+			if c.Path == filepath.Join(wd, "a.txt") {
+				return true
+			}
+		}
+		return false
+	}
+	for _, cmd := range []string{
+		"git checkout -f -b nb HEAD~1",
+		"git switch -f -c nb HEAD~1",
+		"git switch --discard-changes -c nb HEAD~1",
+		"git checkout -f -b nb",
+		"git switch --force -c nb",
+		"git switch --discard-changes -c nb",
+		"git checkout -b nb HEAD~1",
+		"git switch -c nb HEAD~1",
+		"git checkout -m -b nb",
+		"git switch --merge -c nb",
+	} {
+		if !captured(cmd) {
+			t.Errorf("%q: the changed tracked file is not captured", cmd)
+		}
+	}
+	for _, cmd := range []string{"git checkout -b nb", "git switch -c nb", "git switch --create nb"} {
+		if captured(cmd) {
+			t.Errorf("%q: a plain create captured a file it does not touch", cmd)
+		}
+		if got := inverses(analyze(t, wd, cmd, true)); len(got) != 2 {
+			t.Errorf("%q: inverses = %v, want the two state inverses", cmd, got)
+		}
+	}
+}
+
 // TestPipelineStageMayDestroyALaterMove: pipeline stages run at the same time, so an
 // earlier stage can remove or overwrite what a later stage moved into place after the
 // move. Found by the differential test of composition (K1343 of seed 20261015, lost in
@@ -508,6 +561,126 @@ func TestPipelineStageMayDestroyALaterMove(t *testing.T) {
 	wd := fixture(t)
 	if p := analyze(t, wd, "ls | mv a.txt renamed.txt", false).Plan(); len(p.Captures) != 0 {
 		t.Fatalf("a rename in a pipeline is undone by moving back: %+v", p.Captures)
+	}
+}
+
+// TestCopyRacingAStageOrAJobAsks: a copy in a pipeline stage, or in a job sent to the
+// background, runs at the same time as the other stages and what follows the job, so a
+// path they add under its source may or may not be copied (#253). The analysis reads
+// the parts in text order and cannot list what the copy creates: it asks. A race that
+// adds nothing under the source, or that only writes or removes under a source cp
+// reads, leaves nothing a listing would miss.
+func TestCopyRacingAStageOrAJobAsks(t *testing.T) {
+	wd := fixture(t)
+	for _, d := range []string{"dir_a", "dir_b", "dir_c"} {
+		os.MkdirAll(filepath.Join(wd, d), 0o755)
+		os.WriteFile(filepath.Join(wd, d, "item.txt"), []byte(d+"\n"), 0o644)
+	}
+	race := func(cmd string) bool {
+		a := analyze(t, wd, cmd, true)
+		for _, is := range a.Issues {
+			if strings.Contains(is.Reason, "runs at the same time as") {
+				return a.Verdict().Class == Unrecoverable
+			}
+		}
+		return false
+	}
+	for _, cmd := range []string{
+		"{ sleep 0.3; cp -r dir_a dir_c; } | touch dir_a/new.txt",
+		"cp -r dir_a dir_c | touch dir_a/new.txt",
+		"cp -r dir_a dir_c | cat | mkdir dir_a/sub",
+		"cp -r dir_a dir_c |& touch dir_a/new.txt",
+		"{ cp -r dir_a dir_c; echo x; } | { cat; touch dir_a/new.txt; }", // nested
+		"cp -r dir_a dir_c & touch dir_a/new.txt",
+		"cp -r dir_a dir_c & mkdir dir_a/sub; wait",
+		"{ cp -r dir_a dir_c; } & touch dir_a/new.txt",
+		"( cp -r dir_a dir_c & ) ; touch dir_a/new.txt",
+		"cp -r dir_a dir_c & mv a.txt dir_a/",
+		"cp -r dir_a dir_b dir_c & touch dir_b/new.txt",
+		"rsync -a dir_a/ dir_c/ | echo more >> dir_a/item.txt", // rsync chooses by content
+		"rsync -a dir_a/ dir_c/ & rm dir_a/item.txt",
+	} {
+		if !race(cmd) {
+			t.Errorf("%s: want it to ask because the copy races a change to its source", cmd)
+		}
+	}
+	// The copy in the later stage is the text-order guard's case, and asks already.
+	if v := analyze(t, wd, "touch dir_a/new.txt | cp -r dir_a dir_c", true).Verdict(); v.Class != Unrecoverable {
+		t.Errorf("a copy after the stage that adds to its source: %v", v.Class)
+	}
+	for _, cmd := range []string{
+		"cp -r dir_a dir_c | touch dir_b/new.txt",
+		"cp -r dir_a dir_c & touch dir_b/new.txt",
+		"cp -r dir_a dir_c | echo more >> dir_a/item.txt", // cp lists no path for a write
+		"cp -r dir_a dir_c & rm dir_a/item.txt",
+		"touch dir_a/new.txt & cp -r dir_b dir_c",
+		"cp -r dir_a dir_c; touch dir_a/new.txt", // after the copy, in order
+		"cp -r dir_a dir_c && touch dir_a/new.txt",
+		"cp -r dir_a dir_c & cp -r dir_b dir_c/",
+	} {
+		if race(cmd) {
+			t.Errorf("%s: asks about a race, but nothing races the copy's source", cmd)
+		}
+	}
+}
+
+// The racing check reads every script level (#253, second review). A copy inside
+// sh -c, eval, a command or process substitution, or a coproc runs at the same time
+// as what the enclosing line does exactly as one written directly, and rsync's quick
+// check compares times, which a touch of an existing file changes without any effect.
+func TestCopyRacingAcrossScriptLevelsAsks(t *testing.T) {
+	wd := fixture(t)
+	for _, d := range []string{"dir_a", "dir_b", "dir_c"} {
+		os.MkdirAll(filepath.Join(wd, d), 0o755)
+		os.WriteFile(filepath.Join(wd, d, "item.txt"), []byte(d+"\n"), 0o644)
+	}
+	race := func(cmd string) bool {
+		a := analyze(t, wd, cmd, true)
+		for _, is := range a.Issues {
+			if strings.Contains(is.Reason, "runs at the same time as") {
+				return a.Verdict().Class == Unrecoverable
+			}
+		}
+		return false
+	}
+	for _, cmd := range []string{
+		"{ sleep 0.3; sh -c 'cp -r dir_a dir_c'; } | touch dir_a/new.txt",
+		"sh -c 'sleep 0.3; cp -r dir_a dir_c' | touch dir_a/new.txt",
+		"bash -c 'sleep 0.3; cp -r dir_a dir_c' | touch dir_a/new.txt",
+		"eval 'sleep 0.3; cp -r dir_a dir_c' | touch dir_a/new.txt",
+		"sh -c 'sleep 0.3; cp -r dir_a dir_c' & touch dir_a/new.txt; wait",
+		"sh -c '{ sleep 0.3; cp -r dir_a dir_c; } &'; touch dir_a/new.txt; sleep 1",
+		"echo \"$(sleep 0.3; cp -r dir_a dir_c)\" | touch dir_a/new.txt",
+		"x=$(sleep 0.3; cp -r dir_a dir_c) | touch dir_a/new.txt",
+		"echo \"$(sleep 0.3; cp -r dir_a dir_c)\" & touch dir_a/new.txt; wait",
+		"cat <(sleep 0.3; cp -r dir_a dir_c) | touch dir_a/new.txt",
+		"echo z > >(sleep 0.3; cp -r dir_a dir_c) | touch dir_a/new.txt; sleep 1",
+		"echo z > >(sleep 0.3; cp -r dir_a dir_c); touch dir_a/new.txt; sleep 1",
+		"coproc { sleep 0.3; cp -r dir_a dir_c; }; touch dir_a/new.txt; wait",
+		"{ sleep 0.3; sh -c 'rsync -a dir_a/ dir_c/'; } | echo changed-content > dir_a/item.txt",
+		// A touch of an existing file adds no effect, and rsync compares times.
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } | touch dir_a/item.txt",
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } & touch dir_a/item.txt; wait",
+		"{ sleep 0.3; rsync -au dir_a/ dir_c/; } | touch dir_a/item.txt",
+		"sh -c 'sleep 0.3; rsync -a dir_a/ dir_c/' & touch dir_a/item.txt; wait",
+	} {
+		if !race(cmd) {
+			t.Errorf("%s: want it to ask because the copy races a change to its source", cmd)
+		}
+	}
+	for _, cmd := range []string{
+		"sh -c 'cp -r dir_a dir_c'; touch dir_a/new.txt", // in order
+		"echo \"$(cp -r dir_a dir_c)\"; touch dir_a/new.txt",
+		"sh -c 'cp -r dir_a dir_c' | touch dir_b/new.txt",
+		"cat <(cp -r dir_a dir_c) | touch dir_b/new.txt",
+		"coproc { cp -r dir_a dir_c; }; touch dir_b/new.txt; wait",
+		"{ sleep 0.3; cp -r dir_a dir_c; } | touch dir_a/item.txt", // cp lists no path for a touch
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } | touch dir_b/item.txt",
+		"touch dir_a/item.txt & sh -c 'cp -r dir_b dir_c'",
+	} {
+		if race(cmd) {
+			t.Errorf("%s: asks about a race, but nothing races the copy's source", cmd)
+		}
 	}
 }
 
