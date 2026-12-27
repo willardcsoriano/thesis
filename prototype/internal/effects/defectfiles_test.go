@@ -52,6 +52,11 @@ func TestDefectFiles(t *testing.T) {
 
 // checkDefectFiles returns one problem per fault in the named files, whose
 // contents are given in the same order.
+// lastNumberedDefect is the highest defect number a file may carry. Later
+// defects are named by their issue, which is unique, so two fixes in parallel
+// never pick the same number.
+const lastNumberedDefect = 91
+
 func checkDefectFiles(names, datas []string) []string {
 	var problems []string
 	bad := func(format string, a ...any) { problems = append(problems, fmt.Sprintf(format, a...)) }
@@ -79,6 +84,9 @@ func checkDefectFiles(names, datas []string) []string {
 				continue
 			}
 			for _, n := range numbers {
+				if n < 1 || n > lastNumberedDefect {
+					bad("%s: defect %d is outside 1 to %d; a new defect is named by its issue (iNNN-short-name.md)", name, n, lastNumberedDefect)
+				}
 				ids = append(ids, strconv.Itoa(n))
 			}
 		} else if m := issueFileName.FindStringSubmatch(name); m != nil {
@@ -143,8 +151,8 @@ func TestCheckDefectFiles(t *testing.T) {
 			[]string{ok("# Defect #480: x"), ok("# Defect #481: y")}, 0},
 		{"one issue in two files", []string{"i480-x.md", "i480-y.md"},
 			[]string{ok("# Defect #480: x"), ok("# Defect #480: y")}, 1},
-		{"a number claimed by two files", []string{"092-x.md", "092-y.md"},
-			[]string{ok("# Defect 92: x"), ok("# Defect 92: y")}, 1},
+		{"a number claimed by two files", []string{"091-x.md", "091-y.md"},
+			[]string{ok("# Defect 91: x"), ok("# Defect 91: y")}, 1},
 		{"a range that covers another file's number", []string{"016-a.md", "025-b.md"},
 			[]string{ok("# Defects 16 to 25: a"), ok("# Defect 25: b")}, 1},
 		{"no details section", []string{"i480-x.md"}, []string{"# Defect #480: x\n\n## Overview\n\nx\n"}, 1},
@@ -152,6 +160,9 @@ func TestCheckDefectFiles(t *testing.T) {
 		{"issue in the title differs from the name", []string{"i480-x.md"}, []string{ok("# Defect #481: x")}, 1},
 		{"number in the title differs from the name", []string{"009-x.md"}, []string{ok("# Defect 10: x")}, 1},
 		{"a name of neither form", []string{"next-defect.md"}, []string{ok("# Defect 5: x")}, 1},
+		{"a number past 91 is refused", []string{"092-x.md"}, []string{ok("# Defect 92: x")}, 1},
+		{"a range running past 91 is refused", []string{"090-x.md"}, []string{ok("# Defects 90 to 92: x")}, 1},
+		{"number 91 is the last allowed", []string{"091-x.md"}, []string{ok("# Defect 91: x")}, 0},
 		{"an issue name with a number title", []string{"i480-x.md"}, []string{ok("# Defect 480: x")}, 1},
 	}
 	for _, c := range cases {
