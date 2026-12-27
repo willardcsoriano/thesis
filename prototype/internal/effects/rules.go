@@ -566,7 +566,7 @@ func ruleRmdir(st *state, c *call) {
 				st.unresolved(c, "removes a directory whose contents an earlier part of the line changes or the disk does not show, so whether it is empty is not known beforehand")
 				return
 			case empty:
-				if _, made := st.virt.created[p]; made {
+				if _, made := st.virt.madeAt(p); made {
 					st.virt.madeThenRemoved = true
 				}
 				st.add(c, Effect{Kind: Remove, Path: p})
@@ -644,7 +644,7 @@ func ruleMv(st *state, c *call) {
 				continue
 			}
 			if tfi, _ := st.lstat(target); tfi.IsDir() {
-				if _, made := st.virt.created[target]; made || st.virt.movedFrom[target] != "" {
+				if _, made := st.virt.madeAt(target); made || st.virt.movedFrom[canonSpelling(target)] != "" {
 					// An earlier part of the line put something there, so whether the
 					// folder is empty enough to be replaced cannot be told now.
 					st.unresolved(c, "moves onto a directory an earlier part of the line filled")
@@ -748,7 +748,7 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 	}
 	recursive := o.has("r", "R", "a", "recursive", "archive")
 	if !fi.IsDir() {
-		if _, made := st.virt.created[sp]; made && recursive && (followAll || o.has("H")) {
+		if _, made := st.virt.madeAt(sp); made && recursive && (followAll || o.has("H")) {
 			// A path the line made may be a link, which the overlay does not tell
 			// apart, and these options copy the folder behind it (#418).
 			st.unresolved(c, "copies through a path the line made, which may be a link to a directory")
@@ -977,8 +977,8 @@ func ruleMkdir(st *state, c *call) {
 		}
 		for i := len(missing) - 1; i >= 0; i-- {
 			st.add(c, Effect{Kind: Create, Path: missing[i], Dir: true})
-			if _, made := st.virt.created[missing[i]]; made {
-				st.virt.madeEmpty[missing[i]] = true
+			if _, made := st.virt.madeAt(missing[i]); made {
+				st.virt.madeEmpty[canonSpelling(missing[i])] = true
 			}
 		}
 	}

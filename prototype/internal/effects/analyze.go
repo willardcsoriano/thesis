@@ -219,10 +219,24 @@ func (o *overlay) doubt() {
 	}
 }
 
+// madeAt reports whether an earlier part of the line created p, and whether as a
+// directory. The overlay is keyed by canonSpelling, so a file made through one
+// spelling is found through another (#474).
+func (o *overlay) madeAt(p string) (dir, ok bool) {
+	if len(o.created) == 0 {
+		return false, false
+	}
+	dir, ok = o.created[canonSpelling(p)]
+	return dir, ok
+}
+
 // wasRemoved reports whether an earlier part of the line removed p or a directory
 // above it, certainly or possibly.
 func (o *overlay) wasRemoved(p string) bool {
-	for q := p; ; q = filepath.Dir(q) {
+	if len(o.removed) == 0 {
+		return false
+	}
+	for q := canonSpelling(p); ; q = filepath.Dir(q) {
 		if _, ok := o.removed[q]; ok {
 			return true
 		}
@@ -234,7 +248,10 @@ func (o *overlay) wasRemoved(p string) bool {
 
 // removedUnder reports whether p, or a directory above it, is certainly gone.
 func (o *overlay) removedUnder(p string) bool {
-	for q := p; ; q = filepath.Dir(q) {
+	if len(o.removed) == 0 {
+		return false
+	}
+	for q := canonSpelling(p); ; q = filepath.Dir(q) {
 		if o.removed[q] {
 			return true
 		}
@@ -750,11 +767,14 @@ func (st *state) racingMoves(starts []int) {
 				continue
 			}
 			hit, written := false, false
+			dst := canonSpelling(mv.MovedTo)
 			for _, e := range st.an.Effects[starts[0]:starts[j]] {
-				if (e.Kind == Write || e.Kind == Remove) && e.Hint == "" &&
-					(e.Path == mv.MovedTo || strings.HasPrefix(mv.MovedTo, e.Path+"/")) {
+				if e.Kind != Write && e.Kind != Remove || e.Hint != "" {
+					continue
+				}
+				if ep := canonSpelling(e.Path); ep == dst || strings.HasPrefix(dst, ep+"/") {
 					hit = true
-					written = written || e.Kind == Write && e.Path == mv.MovedTo
+					written = written || e.Kind == Write && ep == dst
 				}
 			}
 			if hit {
@@ -1108,6 +1128,7 @@ func isDigits(s string) bool {
 	return true
 }
 
+// absIn is p as a path from the scope's folder, cleaned as text.
 func absIn(sc *scope, p string) string {
 	if filepath.IsAbs(p) {
 		return filepath.Clean(p)
@@ -1404,6 +1425,15 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
+	if st.underGoneLink(e.Path) {
+		st.askGoneLink()
+		return
+	}
+	if st.staleWalk(e.Path, e.Kind != Remove) {
+		st.askStaleWalk()
+		// The effect is still recorded, so that a confirmed line captures what the
+		// disk shows there now.
+	}
 	if st.virt.underVacated(e.Path) {
 		st.issue(IssueUnresolved, c.src, "changes a name that the line moved something to and then moved away or removed, so what is there cannot be told")
 		// The effect is still recorded, so that a confirmed line is captured.
@@ -1424,7 +1454,7 @@ func (st *state) add(c *call, e Effect) {
 	if e.Kind == Create && e.Hint == "" {
 		// A new file at a name that still shares the inode a capture holds (a removal
 		// that may not have run) writes through that inode.
-		if org, ok := st.virt.shares[e.Path]; ok {
+		if org, ok := st.virt.shares[canonSpelling(e.Path)]; ok {
 			st.keepBytes(org, e.Source)
 		}
 	}
@@ -1438,7 +1468,7 @@ func (st *state) add(c *call, e Effect) {
 		return
 	}
 	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta) {
-		if _, made := st.virt.created[e.Path]; made {
+		if _, made := st.virt.madeAt(e.Path); made {
 			// The same command line created this path, so there is no earlier
 			// content to lose and nothing to capture.
 			if e.Kind == Remove {
@@ -1452,12 +1482,13 @@ func (st *state) add(c *call, e Effect) {
 	}
 	switch e.Kind {
 	case Create:
-		delete(st.virt.madeEmpty, e.Path)
-		delete(st.virt.maybeMade, e.Path) // ruleMkdir marks its own after adding
-		if st.virt.wasRemoved(e.Path) {
-			st.virt.recreated[e.Path] = true
+		ep := canonSpelling(e.Path)
+		delete(st.virt.madeEmpty, ep)
+		delete(st.virt.maybeMade, ep) // ruleMkdir marks its own after adding
+		if st.virt.wasRemoved(ep) {
+			st.virt.recreated[ep] = true
 		}
-		st.virt.created[e.Path] = e.Dir
+		st.virt.created[ep] = e.Dir
 	case Remove:
 		st.unmake(e.Path)
 		st.virt.vacate(e.Path)
@@ -1476,11 +1507,12 @@ func (st *state) add(c *call, e Effect) {
 // onto a path of the chain (a cycle), or out of a path the earlier move overwrote
 // (the old file there is captured, not the moved one), is left to destroyMoved.
 func (st *state) carryMove(e *Effect) bool {
-	if _, moved := st.virt.movedFrom[e.Path]; !moved {
+	ep := canonSpelling(e.Path)
+	if _, moved := st.virt.movedFrom[ep]; !moved {
 		return false
 	}
 	for _, x := range st.an.Effects {
-		if x.Kind == Write && x.Path == e.Path {
+		if x.Kind == Write && canonSpelling(x.Path) == ep {
 			return false
 		}
 	}
@@ -1517,15 +1549,15 @@ func (st *state) moveReusesAName(e *Effect) bool {
 		}
 		for i := len(st.an.Effects) - 1; i >= 0; i-- {
 			x := st.an.Effects[i]
-			if x.Kind == Remove && x.Path == src && x.MovedTo == p {
+			if x.Kind == Remove && x.MovedTo != "" && canonSpelling(x.Path) == src && canonSpelling(x.MovedTo) == p {
 				return i
 			}
 		}
 		return -1
 	}
 	later := len(st.an.Effects)
-	p := e.Path
-	for i := 0; i <= len(st.virt.movedFrom) && p != e.MovedTo; i++ {
+	p, to := canonSpelling(e.Path), canonSpelling(e.MovedTo)
+	for i := 0; i <= len(st.virt.movedFrom) && p != to; i++ {
 		at := linkOf(p)
 		if at < 0 {
 			return false
@@ -1554,7 +1586,7 @@ func (st *state) moveReusesAName(e *Effect) bool {
 // The caller checks it before it adds the move's effects: the Create or Write of the
 // destination would already be read as destroying what an earlier move put there.
 func (st *state) moveOntoALinePath(from, to string) bool {
-	e := Effect{Path: from, MovedTo: to}
+	e := Effect{Path: canonSpelling(from), MovedTo: canonSpelling(to)}
 	if st.inChain(e.Path, e.MovedTo) {
 		return false
 	}
@@ -1595,6 +1627,7 @@ func (st *state) moveOntoALinePath(from, to string) bool {
 // is recorded under to as well; the old names stay, in case the move did not run
 // (#559).
 func (o *overlay) recordMove(from, to string) {
+	from, to = canonSpelling(from), canonSpelling(to)
 	var below []string
 	for k := range o.movedFrom {
 		if strings.HasPrefix(k, from+"/") {
@@ -1617,6 +1650,7 @@ func (o *overlay) recordMove(from, to string) {
 // renamed folder is recorded as made at the folder's origin, so without this p reads
 // as holding nothing, and what a later part destroys there is not captured (#559).
 func (o *overlay) movedHere(p string) (root string, ok bool) {
+	p = canonSpelling(p)
 	if _, moved := o.movedFrom[p]; !moved || o.underVacated(p) {
 		return "", false
 	}
@@ -1626,6 +1660,13 @@ func (o *overlay) movedHere(p string) (root string, ok bool) {
 // moveShares follows a move of from to to, or a removal of from when to is empty:
 // the shared names at and under from go with it.
 func (o *overlay) moveShares(from, to string) {
+	if len(o.shares) == 0 {
+		return
+	}
+	from = canonSpelling(from)
+	if to != "" {
+		to = canonSpelling(to)
+	}
 	if org, ok := o.shares[from]; ok {
 		delete(o.shares, from)
 		// If the removal or move does not run, the name keeps the share.
@@ -1653,6 +1694,7 @@ func (o *overlay) moveShares(from, to string) {
 // then vacated, and underVacated covers whatever moves had put below it: removing a
 // folder has already demoted those (destroyMoved), and moving it on carries them.
 func (o *overlay) vacate(p string) {
+	p = canonSpelling(p)
 	o.removed[p] = true
 	if _, filled := o.movedFrom[p]; filled {
 		o.vacated[p] = true
@@ -1661,7 +1703,10 @@ func (o *overlay) vacate(p string) {
 
 // underVacated reports whether p, or a directory above it, is a vacated name.
 func (o *overlay) underVacated(p string) bool {
-	for q := p; q != "/" && q != "."; q = filepath.Dir(q) {
+	if len(o.vacated) == 0 {
+		return false
+	}
+	for q := canonSpelling(p); q != "/" && q != "."; q = filepath.Dir(q) {
 		if o.vacated[q] {
 			return true
 		}
@@ -1671,6 +1716,7 @@ func (o *overlay) underVacated(p string) bool {
 
 // chainRoot is the path the data at p first came from, where it is at capture time.
 func (o *overlay) chainRoot(p string) string {
+	p = canonSpelling(p)
 	if root, ok := o.origin[p]; ok {
 		return root
 	}
@@ -1679,6 +1725,7 @@ func (o *overlay) chainRoot(p string) string {
 
 // inChain reports whether q is on the chain that p belongs to.
 func (st *state) inChain(p, q string) bool {
+	p, q = canonSpelling(p), canonSpelling(q)
 	for i := 0; i <= len(st.virt.movedFrom); i++ {
 		if p == q {
 			return true
@@ -1699,9 +1746,15 @@ func (st *state) inChain(p, q string) bool {
 // the original location, which is where the data is at capture time. It reports
 // whether the effect was fully handled.
 func (st *state) destroyMoved(c *call, e *Effect) bool {
+	if len(st.virt.shares) == 0 && len(st.virt.movedFrom) == 0 {
+		return false
+	}
+	// Both books are keyed by the path as the kernel names the file, so another
+	// spelling of it (through a link, or after a `..`) is found too (#474).
+	ep := canonSpelling(e.Path)
 	// A path holding the inode of a file the line removed (#403): a write to it needs
 	// that file's bytes, and a move or removal of it carries or ends the sharing.
-	if org, ok := st.virt.shares[e.Path]; ok && e.Kind == Write {
+	if org, ok := st.virt.shares[ep]; ok && e.Kind == Write {
 		st.keepBytes(org, e.Source)
 	}
 	if e.Kind == Remove {
@@ -1714,7 +1767,7 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 		// Listed before demoting, which forgets every name of a chain.
 		under := map[string]string{} // name under e.Path -> where its data was
 		for q := range st.virt.movedFrom {
-			if strings.HasPrefix(q, e.Path+"/") {
+			if strings.HasPrefix(q, ep+"/") {
 				under[q] = st.virt.chainRoot(q)
 			}
 		}
@@ -1725,17 +1778,17 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 			if e.MovedTo != "" {
 				// The folder moved on with the file in it, still the inode the
 				// origin's capture holds, under the folder's new name.
-				rel, _ := filepath.Rel(e.Path, q)
-				st.virt.shares[filepath.Join(e.MovedTo, rel)] = root
+				rel, _ := filepath.Rel(ep, q)
+				st.virt.shares[filepath.Join(canonSpelling(e.MovedTo), rel)] = root
 			}
 		}
 	}
-	for q := e.Path; q != "/" && q != "."; q = filepath.Dir(q) {
+	for q := ep; q != "/" && q != "."; q = filepath.Dir(q) {
 		src, moved := st.virt.movedFrom[q]
 		if !moved {
 			continue
 		}
-		if q == e.Path {
+		if q == ep {
 			root := st.virt.chainRoot(q)
 			switch e.Kind {
 			case Create:
@@ -1751,11 +1804,11 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 			if e.Kind == Remove && e.MovedTo != "" {
 				// Moved on: the data is now at the new name, still the inode the
 				// origin's capture holds.
-				st.virt.shares[e.MovedTo] = root
+				st.virt.shares[canonSpelling(e.MovedTo)] = root
 			}
 			return false // still apply the effect: the destination is one the line made
 		}
-		rel, _ := filepath.Rel(q, e.Path)
+		rel, _ := filepath.Rel(q, ep)
 		orig := *e
 		root := st.virt.chainRoot(q)
 		orig.Path = filepath.Join(root, rel)
@@ -1780,13 +1833,25 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 	return false
 }
 
+// canonSpelling is p with the links above its last element resolved and the `..` and
+// `.` in it applied, so that two spellings of one file give one string: the kernel
+// names a file by where its parent really is. The last element is kept as it is,
+// since a link there is the link itself, not what it points to. A path that is not
+// absolute, or whose folder does not exist yet, is kept as far as it can be resolved.
+func canonSpelling(p string) string {
+	if !filepath.IsAbs(p) {
+		return p
+	}
+	return filepath.Join(resolvedPath(filepath.Dir(p)), filepath.Base(p))
+}
+
 // addOriginal records an effect on the data a move carried away, at the path it had
 // before the move; root is where the moved data was. When the line made something
 // new at that name since (a folder remade after the move), the effect is recorded
 // without touching what the overlay holds of the new thing, which is not what the
 // effect acts on. It reports true, the effect being fully handled.
 func (st *state) addOriginal(c *call, root string, orig Effect) bool {
-	if _, remade := st.virt.created[root]; remade {
+	if _, remade := st.virt.madeAt(root); remade {
 		st.an.Effects = append(st.an.Effects, orig)
 		return true
 	}
@@ -1817,6 +1882,7 @@ func (st *state) keepBytes(src, source string) {
 // inode the write goes into, so the origin would come back empty (#403). That is
 // recorded as a write of the origin, which the plan captures as content.
 func (st *state) demoteMove(src, dst string, written bool) {
+	src, dst = canonSpelling(src), canonSpelling(dst)
 	root := st.virt.chainRoot(src)
 	if st.virt.movedFrom[dst] == src {
 		root = st.virt.chainRoot(dst) // src may since hold another file's data
@@ -1850,17 +1916,18 @@ func (st *state) demoteChain(root string, written bool) bool {
 		if x.Kind != Remove || x.MovedTo == "" {
 			continue
 		}
-		if holds[x.Path] {
-			chain[i], holds[x.MovedTo] = true, true
+		from, to := canonSpelling(x.Path), canonSpelling(x.MovedTo)
+		if holds[from] {
+			chain[i], holds[to] = true, true
 		} else {
-			delete(holds, x.MovedTo)
+			delete(holds, to)
 		}
 	}
 	source, demoted := "", false
 	kept := st.an.Effects[:0]
 	for i, x := range st.an.Effects {
 		if chain[i] {
-			if x.Path != root {
+			if canonSpelling(x.Path) != root {
 				continue // an intermediate link: the origin's removal covers it
 			}
 			x.MovedTo = ""
@@ -1989,7 +2056,7 @@ func readDirLikeBash(dir string) ([]fs.DirEntry, error) {
 // moved into place: the disk has nothing there yet. Its ancestors need no check,
 // because the shell library lists every literal directory on a glob's path.
 func (st *state) madeByTheLine(dir string) bool {
-	_, ok := st.virt.created[filepath.Clean(dir)]
+	_, ok := st.virt.madeAt(filepath.Clean(dir))
 	return ok
 }
 
@@ -2058,39 +2125,158 @@ func (st *state) linkUnder(p string) bool {
 	return false
 }
 
-// rawAbs is absIn for a path as written. absIn cleans the path as text, which
-// moves a ".." back past a link the line made as if the link were a folder: the
-// real path goes from the link's target, not from the folder holding the link. So
-// a ".." that follows a recorded link, or anything below one, asks.
+// rawAbs is absIn for a path as written that the kernel walks, such as an
+// operand or a redirect. absIn cleans the path as text, so it asks where a ".."
+// does not lead where the text says (see checkDotDot).
 func (st *state) rawAbs(sc *scope, p string) string {
-	if len(st.virt.links) > 0 && strings.Contains(p, "..") {
-		cur := ""
-		if !filepath.IsAbs(p) {
-			cur = sc.wd
-		}
-		for _, part := range strings.Split(p, "/") {
-			switch part {
-			case "", ".":
-			case "..":
-				if cur != "" && (st.isLink(cur) || st.throughLink(cur)) {
-					st.askLink()
-				}
-				cur = filepath.Dir(cur)
-			default:
-				cur = filepath.Join(cur, part)
-				if filepath.IsAbs(p) && !strings.HasPrefix(cur, "/") {
-					cur = "/" + cur
-				}
+	st.checkDotDot(sc.wd, p, true)
+	return absIn(sc, p)
+}
+
+// checkDotDot makes the line ask about each ".." in p, written in the folder wd,
+// that may not lead to the folder holding the part before it. The kernel goes to
+// the folder above where that part leads, which after a symlink is not the folder
+// holding the link, so cleaning the text would list the effect on the wrong file
+// (#399). A link the line made or took away is not on disk as the line will find
+// it, so a ".." after one of those asks too. onDisk is false where the text is
+// what counts: a cd without -P moves on the logical path.
+func (st *state) checkDotDot(wd, p string, onDisk bool) {
+	if !strings.Contains(p, "..") {
+		return
+	}
+	cur := wd
+	if filepath.IsAbs(p) {
+		cur = "/"
+	}
+	for _, part := range strings.Split(p, "/") {
+		switch part {
+		case "", ".":
+		case "..":
+			if st.isLink(cur) || st.throughLink(cur) {
+				st.askLink()
 			}
+			if st.goneLink(cur) || st.underGoneLink(cur) {
+				st.askGoneLink()
+			}
+			if onDisk && climbsElsewhere(cur) {
+				st.askOnce("goes back with `..` past a symlink, which leads above the link's target and not to the folder holding the link")
+			}
+			cur = filepath.Dir(cur)
+		default:
+			cur = filepath.Join(cur, part)
 		}
 	}
-	return absIn(sc, p)
+}
+
+// climbsElsewhere reports whether ".." after p leads somewhere other than the
+// folder holding p: p is a symlink whose target lies in another folder, or
+// cannot be resolved.
+func climbsElsewhere(p string) bool {
+	fi, err := os.Lstat(p)
+	if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		return false
+	}
+	real, err := filepath.EvalSymlinks(p)
+	return err != nil || filepath.Dir(real) != resolvedPath(filepath.Dir(p))
 }
 
 // askLink makes the line ask, once, because it touches p through a link the line
 // made, whose target the analysis does not resolve.
 func (st *state) askLink() {
-	const why = "uses a link an earlier part of the line made, so what it reaches is not known beforehand"
+	st.askOnce("uses a link an earlier part of the line made, so what it reaches is not known beforehand")
+}
+
+// goneLink reports whether p is a symlink on disk that an earlier part of the line
+// removes or moves away, itself or with a folder above it.
+func (st *state) goneLink(p string) bool {
+	if !st.virt.wasRemoved(p) {
+		return false
+	}
+	fi, err := os.Lstat(p)
+	return err == nil && fi.Mode()&os.ModeSymlink != 0
+}
+
+// underGoneLink reports whether p lies below a goneLink. The disk, which every
+// lookup resolves against, still leads from that name to the link's target; when the
+// line runs, the name is whatever the line has put there since, so a path below it
+// would be recorded as a file it does not reach (#474).
+func (st *state) underGoneLink(p string) bool {
+	if len(st.virt.removed) == 0 {
+		return false
+	}
+	for q := filepath.Dir(p); q != filepath.Dir(q) && q != "."; q = filepath.Dir(q) {
+		if st.goneLink(q) {
+			return true
+		}
+	}
+	return false
+}
+
+func (st *state) askGoneLink() {
+	st.askOnce("uses a path below a link an earlier part of the line removes or moves, so what it reaches is not known beforehand")
+}
+
+// staleWalk reports whether the kernel, walking p, follows a symlink on disk and
+// then passes a name that an earlier part of the line removed, moved away or made
+// into a link. The disk, which every lookup resolves against, no longer says what
+// that name leads to when the line runs. It reports the same for a link that leads
+// nowhere on disk once the line changes anything: the line may have made its target
+// by then. With followLast a link at the last name is followed too, as a write does.
+func (st *state) staleWalk(p string, followLast bool) bool {
+	if len(st.virt.removed) == 0 && len(st.virt.links) == 0 && len(st.virt.created) == 0 || !filepath.IsAbs(p) {
+		return false
+	}
+	cur, followed := "/", false
+	parts := strings.Split(p, "/")
+	for len(parts) > 0 {
+		part := parts[0]
+		parts = parts[1:]
+		switch part {
+		case "", ".":
+			continue
+		case "..":
+			cur = filepath.Dir(cur)
+			continue
+		}
+		name := filepath.Join(cur, part)
+		last := len(parts) == 0
+		fi, err := os.Lstat(name)
+		link := err == nil && fi.Mode()&os.ModeSymlink != 0
+		if followed {
+			// The file at the end of the walk may itself be gone: what is lost
+			// with it is the moved-file bookkeeping's to tell.
+			if _, gone := st.virt.removed[name]; gone && (!last || link) || st.virt.links[name] {
+				return true
+			}
+		}
+		if !link || last && !followLast {
+			cur = name
+			continue
+		}
+		// Matching names cannot tell what the line has put at the end of a link that
+		// leads nowhere yet. Passing this also bounds the walk: a loop fails it.
+		if _, err := os.Stat(name); err != nil {
+			return true
+		}
+		target, err := os.Readlink(name)
+		if err != nil {
+			return true
+		}
+		if filepath.IsAbs(target) {
+			cur = "/"
+		}
+		parts = append(strings.Split(target, "/"), parts...)
+		followed = true
+	}
+	return false
+}
+
+func (st *state) askStaleWalk() {
+	st.askOnce("goes through a link whose target an earlier part of the line may change, so what it reaches is not known beforehand")
+}
+
+// askOnce makes the line ask for the given reason, unless it already does.
+func (st *state) askOnce(why string) {
 	for _, is := range st.an.Issues {
 		if is.Kind == IssueUnresolved && is.Reason == why {
 			return
@@ -2100,6 +2286,7 @@ func (st *state) askLink() {
 }
 
 func (st *state) unmake(p string) {
+	p = canonSpelling(p)
 	delete(st.virt.created, p)
 	delete(st.virt.madeEmpty, p)
 	delete(st.virt.maybeMade, p)
@@ -2132,8 +2319,8 @@ func (st *state) emptyByNow(dir string) (empty, sure bool) {
 			return false, false
 		}
 	}
-	if _, made := st.virt.created[dir]; made {
-		return true, st.virt.madeEmpty[dir]
+	if _, made := st.virt.madeAt(dir); made {
+		return true, st.virt.madeEmpty[canonSpelling(dir)]
 	}
 	ents, err := os.ReadDir(dir)
 	if err != nil {
@@ -2177,7 +2364,13 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	if st.throughLink(p) {
 		st.askLink()
 	}
-	if dir, ok := st.virt.created[p]; ok {
+	if st.staleWalk(p, false) {
+		// What the disk shows is what gets captured if the line is confirmed.
+		st.askStaleWalk()
+		fi, err := os.Lstat(p)
+		return fi, err == nil
+	}
+	if dir, ok := st.virt.madeAt(p); ok {
 		return fakeInfo{name: filepath.Base(p), dir: dir}, true
 	}
 	if root, ok := st.virt.movedHere(p); ok {
@@ -2186,7 +2379,7 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	}
 	if orig, root, ok := st.virt.movedOrigin(p); ok {
 		if st.virt.madeInMoved(root, orig) {
-			return fakeInfo{name: filepath.Base(p), dir: st.virt.created[orig]}, true
+			return fakeInfo{name: filepath.Base(p), dir: st.virt.created[canonSpelling(orig)]}, true
 		}
 		fi, err := os.Lstat(orig)
 		return fi, err == nil
@@ -2208,6 +2401,10 @@ func (st *state) exists(p string) bool { _, ok := st.lstat(p); return ok }
 // directory's own place on disk. ok is false when p is not inside a moved directory,
 // or its original was removed.
 func (o *overlay) movedOrigin(p string) (orig, root string, ok bool) {
+	if len(o.movedFrom) == 0 {
+		return "", "", false
+	}
+	p = canonSpelling(p)
 	for q := filepath.Dir(p); q != "/" && q != "."; q = filepath.Dir(q) {
 		if _, moved := o.movedFrom[q]; !moved {
 			continue
@@ -2221,7 +2418,7 @@ func (o *overlay) movedOrigin(p string) (orig, root string, ok bool) {
 		// root itself is removed by the move; anything below it that the line removed
 		// since is gone.
 		for r := orig; r != root; r = filepath.Dir(r) {
-			if o.removed[r] {
+			if o.removed[canonSpelling(r)] {
 				return "", "", false
 			}
 		}
@@ -2234,10 +2431,10 @@ func (o *overlay) movedOrigin(p string) (orig, root string, ok bool) {
 // folder whose own origin is root, through the folder's new name. Once something new
 // is made at root, what the overlay holds under it belongs to that instead.
 func (o *overlay) madeInMoved(root, orig string) bool {
-	if _, remade := o.created[root]; remade {
+	if _, remade := o.madeAt(root); remade {
 		return false
 	}
-	_, made := o.created[orig]
+	_, made := o.madeAt(orig)
 	return made
 }
 
@@ -2246,7 +2443,7 @@ func (o *overlay) madeInMoved(root, orig string) bool {
 // moved name does not exist on disk until the line runs. ok is false for a path that
 // is not part of a moved directory.
 func (st *state) diskTree(p string) (string, bool) {
-	if _, ok := st.virt.movedFrom[p]; ok {
+	if _, ok := st.virt.movedFrom[canonSpelling(p)]; ok {
 		return st.virt.chainRoot(p), true
 	}
 	orig, _, ok := st.virt.movedOrigin(p)
@@ -2260,7 +2457,7 @@ func (st *state) isDir(p string) bool {
 		st.askLink()
 		return false
 	}
-	if dir, ok := st.virt.created[p]; ok {
+	if dir, ok := st.virt.madeAt(p); ok {
 		return dir
 	}
 	if root, ok := st.virt.movedHere(p); ok {
@@ -2269,7 +2466,7 @@ func (st *state) isDir(p string) bool {
 	}
 	if orig, root, ok := st.virt.movedOrigin(p); ok {
 		if st.virt.madeInMoved(root, orig) {
-			return st.virt.created[orig]
+			return st.virt.created[canonSpelling(orig)]
 		}
 		fi, err := os.Stat(orig)
 		return err == nil && fi.IsDir()
@@ -2518,7 +2715,10 @@ func (st *state) cd(c *call) {
 			return
 		}
 	}
-	p := c.abs(target)
+	// cd moves on the logical path, so a `..` past a link on disk is only read
+	// physically under -P.
+	st.checkDotDot(sc.wd, target, physical)
+	p := absIn(sc, target)
 	if st.isLink(p) || st.throughLink(p) {
 		// The link is not on disk, so the directory it leads to is not known.
 		lost()
@@ -2540,6 +2740,11 @@ func (st *state) cd(c *call) {
 		old := sc.wd
 		sc.wd, sc.cded = p, true
 		sc.set("OLDPWD", old)
+		return
+	}
+	// A link that leads nowhere yet may lead to a folder by the time cd runs.
+	if st.staleWalk(p, true) {
+		lost()
 		return
 	}
 	// The directory does not exist, so cd fails and the shell stays where it was.

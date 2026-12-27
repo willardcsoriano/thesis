@@ -262,7 +262,7 @@ func ruleTar(st *state, c *call) {
 		if o.dir == "" {
 			return c.abs(o.name)
 		}
-		return absIn(&scope{wd: c.abs(o.dir)}, o.name)
+		return st.rawAbs(&scope{wd: c.abs(o.dir)}, o.name)
 	}
 	switch t.mode {
 	case 'c', 'r', 'u', 'A', 'D':
@@ -327,7 +327,7 @@ func ruleTar(st *state, c *call) {
 					return
 				}
 			}
-			base = absIn(&scope{wd: base}, top)
+			base = st.rawAbs(&scope{wd: base}, top)
 		}
 		keep := t.has('k', "keep-old-files", "skip-old-files")
 		st.extractInto(c, base, lines(out), extractOpts{strip: t.strip, noClobber: keep, replaces: true, recursiveUnlink: t.has(0, "recursive-unlink")})
@@ -451,7 +451,7 @@ func ruleUnzip(st *state, c *call) {
 // line creates or replaces, fails with no output, which would read as "extracts
 // nothing" and let the extraction overwrite files unprotected.
 func (st *state) archiveReadable(c *call, p string) bool {
-	if _, made := st.virt.created[p]; made || !st.exists(p) {
+	if _, made := st.virt.madeAt(p); made || !st.exists(p) {
 		st.unresolved(c, "the archive does not exist yet, so what it would extract cannot be listed")
 		return false
 	}
@@ -1341,12 +1341,9 @@ func repoRoot(from string) string {
 // written; when it does not exist yet, keep the lexical one. ruleGit and cleanDir
 // share it, so no git subcommand reads the folder differently.
 func gitChdir(c *call, dir, to string) string {
-	var lexical string
-	switch {
-	case filepath.IsAbs(to) || dir == c.sc.wd:
-		lexical = c.abs(to)
-	default:
-		lexical = filepath.Join(dir, to)
+	if c.st != nil {
+		// A link the line made or took away is not on disk to resolve.
+		c.st.checkDotDot(dir, to, false)
 	}
 	if c.sc.wd != unknownWD {
 		raw := to
@@ -1356,8 +1353,14 @@ func gitChdir(c *call, dir, to string) string {
 		if real, err := filepath.EvalSymlinks(raw); err == nil {
 			return real
 		}
+		if c.st != nil {
+			c.st.checkDotDot(dir, to, true) // the text is kept below
+		}
 	}
-	return lexical
+	if filepath.IsAbs(to) || dir == c.sc.wd {
+		return absIn(c.sc, to)
+	}
+	return filepath.Join(dir, to)
 }
 
 // gitSafe names the -c options that keep a read-only git query from running
@@ -1403,6 +1406,10 @@ func ruleGit(st *state, c *call) {
 		wd = gitChdir(c, wd, dirOpt)
 	}
 	root := repoRoot(wd)
+	// git's operands are joined to the folder as text below and in the previews.
+	for _, a := range rest {
+		st.checkDotDot(wd, a, true)
+	}
 	// git takes any unique prefix of a long option, so write each in full before
 	// the rules below match names; one that cannot be resolved is asked about.
 	rest, unknown := gitLongOptions(sub, rest)
