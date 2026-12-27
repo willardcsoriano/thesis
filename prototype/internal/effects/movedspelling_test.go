@@ -106,3 +106,74 @@ func TestCanonSpelling(t *testing.T) {
 		}
 	}
 }
+
+// chainFixture adds links to a file, to another link, to a name not there yet, and
+// with absolute and ".." targets.
+func chainFixture(t *testing.T) string {
+	t.Helper()
+	wd := spellingFixture(t)
+	for link, target := range map[string]string{
+		"lf": "backup/old.txt", "la": "a.txt", "l2": "bk", "dang": "new",
+		"abs": filepath.Join(wd, "backup"), "sub/up": "../backup", "lf2": "lf",
+	} {
+		if err := os.Symlink(target, filepath.Join(wd, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return wd
+}
+
+// A path through a link that leads to a name the line has moved away or made into
+// a link reaches something else when the line runs than the disk shows now, so the
+// line asks. Here bk is a link to backup.
+func TestLinkToAChangedNameAsks(t *testing.T) {
+	for _, line := range []string{
+		"mv backup k && ln -s s backup && echo n > bk/old.txt",
+		"mv backup k && ln -s k backup && echo n > bk/old.txt",
+		"mv backup k && ln -s s backup && echo n >> bk/old.txt",
+		"mv backup k && ln -s s backup && tee bk/old.txt < a.txt",
+		"mv backup k && ln -s s backup && ln -sfn a.txt bk/old.txt",
+		"mv backup k && ln -s s backup && cd bk && echo n > old.txt",
+		"mv backup k && ln -s s backup && rm bk/old.txt",
+		"mv backup k && ln -s s backup && rm -r bk/",
+		"mv backup k && ln -s s backup && cp a.txt bk/",
+		"mv backup k && ln -s s backup && mv a.txt bk/",
+		"mv backup k && mkdir backup && echo n > bk/old.txt",
+		"ln -s s new && mv backup k && ln -s new backup && echo n > bk/old.txt",
+		"mv backup k && ln -s s backup && rm bk/*",
+		"mv backup k && ln -s s backup && echo n > lf",
+		"ln -s s new && echo n > dang/a.txt",
+		"rm bk && echo n > l2",
+		"rm lf && echo n > lf2",
+		"mv backup k && ln -s s backup && echo n > abs/old.txt",
+		"mv backup k && ln -s s backup && echo n > sub/up/old.txt",
+	} {
+		t.Run(line, func(t *testing.T) {
+			wd := chainFixture(t)
+			if a := analyze(t, wd, line, true); a.Verdict().Class != Unrecoverable {
+				t.Errorf("%s does not ask: %+v", line, a.Plan().Captures)
+			}
+		})
+	}
+}
+
+// A link that leads to no name the line has changed is followed as before.
+func TestLinkToAnUntouchedNameDoesNotAsk(t *testing.T) {
+	for _, line := range []string{
+		"mv a.txt b2.txt && echo n > bk/old.txt",
+		"mv s s2 && echo n > bk/old.txt",
+		"mv backup/old.txt backup/x && echo n > bk/new",
+		"mv a.txt ld/f && echo n > ld/g",
+		"rm sub/two.tmp && echo n > lk2/new",
+		// the file a link leads to is gone: that is the moved-file bookkeeping's
+		"rm a.txt && echo n > la",
+		"mv a.txt b2.txt && echo n > la",
+	} {
+		t.Run(line, func(t *testing.T) {
+			wd := chainFixture(t)
+			if a := analyze(t, wd, line, true); a.Verdict().Class == Unrecoverable {
+				t.Errorf("%s asks: %+v", line, a.Issues)
+			}
+		})
+	}
+}

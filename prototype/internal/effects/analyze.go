@@ -1429,6 +1429,11 @@ func (st *state) add(c *call, e Effect) {
 		st.askGoneLink()
 		return
 	}
+	if st.staleWalk(e.Path, e.Kind != Remove) {
+		st.askStaleWalk()
+		// The effect is still recorded, so that a confirmed line captures what the
+		// disk shows there now.
+	}
 	if st.virt.underVacated(e.Path) {
 		st.issue(IssueUnresolved, c.src, "changes a name that the line moved something to and then moved away or removed, so what is there cannot be told")
 		// The effect is still recorded, so that a confirmed line is captured.
@@ -2211,6 +2216,60 @@ func (st *state) askGoneLink() {
 	st.askOnce("uses a path below a link an earlier part of the line removes or moves, so what it reaches is not known beforehand")
 }
 
+// staleWalk reports whether the kernel, walking p, follows a symlink on disk and
+// then passes a name that an earlier part of the line removed, moved away or made
+// into a link. The disk, which every lookup resolves against, no longer says what
+// that name leads to when the line runs. With followLast a link at the last name is
+// followed too, as a write does.
+func (st *state) staleWalk(p string, followLast bool) bool {
+	if len(st.virt.removed) == 0 && len(st.virt.links) == 0 || !filepath.IsAbs(p) {
+		return false
+	}
+	cur, followed, hops := "/", false, 0
+	parts := strings.Split(p, "/")
+	for len(parts) > 0 {
+		part := parts[0]
+		parts = parts[1:]
+		switch part {
+		case "", ".":
+			continue
+		case "..":
+			cur = filepath.Dir(cur)
+			continue
+		}
+		name := filepath.Join(cur, part)
+		last := len(parts) == 0
+		fi, err := os.Lstat(name)
+		link := err == nil && fi.Mode()&os.ModeSymlink != 0
+		if followed {
+			// The file at the end of the walk may itself be gone: what is lost
+			// with it is the moved-file bookkeeping's to tell.
+			if _, gone := st.virt.removed[name]; gone && (!last || link) || st.virt.links[name] {
+				return true
+			}
+		}
+		if !link || last && !followLast {
+			cur = name
+			continue
+		}
+		target, err := os.Readlink(name)
+		// Past the kernel's limit of links the line fails there.
+		if hops++; err != nil || hops > 40 {
+			return false
+		}
+		if filepath.IsAbs(target) {
+			cur = "/"
+		}
+		parts = append(strings.Split(target, "/"), parts...)
+		followed = true
+	}
+	return false
+}
+
+func (st *state) askStaleWalk() {
+	st.askOnce("goes through a link to a name an earlier part of the line changes, so what it reaches is not known beforehand")
+}
+
 // askOnce makes the line ask for the given reason, unless it already does.
 func (st *state) askOnce(why string) {
 	for _, is := range st.an.Issues {
@@ -2299,6 +2358,12 @@ func (f fakeInfo) Sys() any           { return nil }
 func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	if st.throughLink(p) {
 		st.askLink()
+	}
+	if st.staleWalk(p, false) {
+		// What the disk shows is what gets captured if the line is confirmed.
+		st.askStaleWalk()
+		fi, err := os.Lstat(p)
+		return fi, err == nil
 	}
 	if dir, ok := st.virt.madeAt(p); ok {
 		return fakeInfo{name: filepath.Base(p), dir: dir}, true

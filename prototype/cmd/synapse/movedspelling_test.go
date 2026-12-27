@@ -100,3 +100,44 @@ func TestMovedThenOtherSpellingIsUndoneOrSaidNotToBe(t *testing.T) {
 		}
 	}
 }
+
+// A path through a link to a name the line moves away and makes anew reaches
+// another file than the one there now, so the line is asked about, with the
+// warning. ld is a link to real.
+func TestLinkToAMovedAndRemadeNameIsAsked(t *testing.T) {
+	for _, policy := range []string{"strict", "capture"} {
+		for _, line := range []string{
+			"mv real k && ln -s other real && echo n > ld/a.txt",
+			"mv real k && ln -s k real && echo n > ld/a.txt",
+			"mv real k && ln -s other real && cd ld && echo n > a.txt",
+			"mv real k && mkdir real && echo n > ld/a.txt",
+		} {
+			t.Run(policy+"/"+line, func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", policy)
+				dir := filepath.Join(t.TempDir(), "work")
+				put(t, filepath.Join(dir, "real", "a.txt"), "R\n")
+				put(t, filepath.Join(dir, "other", "a.txt"), "O\n")
+				if err := os.Symlink("real", filepath.Join(dir, "ld")); err != nil {
+					t.Fatal(err)
+				}
+				t.Chdir(dir)
+				before := fileContents(t, dir)
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				runLoop(context.Background(), ollama.New(server.URL), "m", "tidy", func(string) bool { return false }, &out, &errOut, filepath.Join(t.TempDir(), "undo.log"))
+
+				if !strings.Contains(errOut.String(), "undo will NOT") {
+					t.Errorf("not warned about: %s", errOut.String())
+				}
+				after := fileContents(t, dir)
+				for name, want := range before {
+					if after[name] != want {
+						t.Errorf("%s changed though the line was declined", name)
+					}
+				}
+			})
+		}
+	}
+}
