@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -96,6 +97,66 @@ func TestAbbreviatedGitOptionsAreUndoneOrSaidNotToBe(t *testing.T) {
 			}
 			if len(lost) != 0 {
 				t.Errorf("not warned, and after undo the folder differs: %q\n%s", lost, errOut.String())
+			}
+		})
+	}
+}
+
+// #434: an abbreviated option right after another option may be that option's value
+// (`--cleanup --forma` has the mode `--forma`), and writing it in full made it take
+// the next word, so `-d v1` was read as part of it and the tag was deleted. A deleted
+// tag and a staged version live in .git, which the folder comparison above does not
+// see, so this test compares the repository state: a line is asked about, or it
+// leaves the tags, the index and the files as they were.
+func TestAbbreviatedOptionAfterAnOptionKeepsTagsAndTheIndex(t *testing.T) {
+	for _, line := range []string{
+		"git tag --cleanup --forma -d v1",
+		"git tag --cleanup --lis -d v1",
+		"git tag --cleanup --sor -d v1",
+		"git tag --clean --forma -d v1",
+		"git tag --cleanup --forma --delete v1",
+		"git tag --cleanup --forma --del v1",
+		"true && git tag --cleanup --forma -d v1",
+		"echo hi; git tag --cleanup --forma -d v1",
+		"git restore --stag f",
+		"git restore --sta f",
+		"git restore --st f",
+		"echo --stag | xargs -I{} git restore {} f",
+	} {
+		t.Run(line, func(t *testing.T) {
+			dir, _ := cleanRepo(t)
+			runGit(t, dir, "tag", "v1")
+			put(t, filepath.Join(dir, "f"), "committed")
+			runGit(t, dir, "add", "f")
+			runGit(t, dir, "commit", "-q", "-m", "f")
+			put(t, filepath.Join(dir, "f"), "staged")
+			runGit(t, dir, "add", "f")
+			put(t, filepath.Join(dir, "f"), "edited after staging")
+			t.Chdir(dir)
+			t.Setenv("SYNAPSE_ANALYSIS", "strict")
+			state := func() string {
+				tags, _ := exec.Command("git", "-C", dir, "tag", "-l").CombinedOutput()
+				return gitState(t, dir) + "tags\n" + string(tags)
+			}
+			before := state()
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			asked := false
+			confirm := func(string) bool { asked = true; return false }
+			runLoop(context.Background(), ollama.New(server.URL), "m", "tidy up", confirm, &out, &errOut, journal)
+			if asked || strings.Contains(errOut.String(), "undo will NOT") {
+				if asked && state() != before {
+					t.Errorf("declined, but the repository changed")
+				}
+				return
+			}
+			if entry, ok, err := undo.PeekLastJournal(journal); err == nil && ok {
+				undo.Apply(entry)
+			}
+			if after := state(); after != before {
+				t.Errorf("not asked, and after undo the repository differs:\nbefore:\n%s\nafter:\n%s", before, after)
 			}
 		})
 	}
