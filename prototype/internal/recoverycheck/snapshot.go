@@ -12,6 +12,7 @@ package recoverycheck
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -48,6 +49,18 @@ func Snapshot(root string) (Tree, error) {
 	t := Tree{}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
+			// A folder this process may not read (mode 000) was recorded when the
+			// walk reached it; what is in it cannot be, and is marked so. Its own
+			// mode is still compared, which is what a mode-000 folder is about.
+			if d != nil && d.IsDir() && errors.Is(err, fs.ErrPermission) {
+				if rel, rerr := filepath.Rel(root, p); rerr == nil {
+					if n, ok := t[rel]; ok {
+						n.Sum = "unreadable: " + err.Error()
+						t[rel] = n
+					}
+				}
+				return nil
+			}
 			return err
 		}
 		rel, err := filepath.Rel(root, p)

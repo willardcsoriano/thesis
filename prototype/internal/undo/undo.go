@@ -182,7 +182,17 @@ func sameContent(a, b string) bool {
 		at, aerr := os.Readlink(a)
 		bt, berr := os.Readlink(b)
 		return aerr == nil && berr == nil && at == bt
-	case !ai.Mode().IsRegular() || ai.Size() != bi.Size():
+	case !ai.Mode().IsRegular():
+		return false
+	}
+	return sameBytes(a, b)
+}
+
+// sameBytes reports that the files at a and b hold the same bytes.
+func sameBytes(a, b string) bool {
+	ai, aerr := os.Stat(a)
+	bi, berr := os.Stat(b)
+	if aerr != nil || berr != nil || ai.Size() != bi.Size() {
 		return false
 	}
 	af, err := os.Open(a)
@@ -359,6 +369,22 @@ func (e Entry) KeepObserved() Entry {
 		}
 		return true
 	}
+	// Paths a move touched, taken before pruning: a file a move put somewhere
+	// was not written in place, so its bytes matching the backup's proves
+	// nothing about the file it overwrote (#509 review).
+	movedOver := map[string]bool{}
+	abs := func(p string) string {
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(e.Dir, p)
+		}
+		return filepath.Clean(p)
+	}
+	for _, m := range e.Moves {
+		movedOver[abs(m.OldPath)], movedOver[abs(m.NewPath)] = true, true
+	}
+	for _, c := range e.Created {
+		movedOver[abs(c)] = true
+	}
 	var created []string
 	for _, c := range e.Created {
 		if reaches(c, 0) {
@@ -372,7 +398,45 @@ func (e Entry) KeepObserved() Entry {
 		}
 	}
 	e.Created, e.Moves = created, moves
+	e.ContentBackups = writtenBackups(e.ContentBackups, movedOver)
 	return e
+}
+
+// writtenBackups keeps the content backups of files the command changed. A
+// backup is taken before the command runs, from what the analysis expects it to
+// write, so a command that never got to the write (`false && cp a f`) leaves the
+// file as the backup has it. Restoring such a backup at undo time would put old
+// bytes over whatever the person has written there since (#509). A file that
+// cannot be read, a link, or one whose bytes or permissions differ from the
+// backup keeps its backup. So does a path a move or a creation touched
+// (movedOver): the file there may be the moved one, with the same bytes as the
+// file it overwrote, and the backup is then the only copy of the original.
+func writtenBackups(backups []ContentBackup, movedOver map[string]bool) []ContentBackup {
+	var kept []ContentBackup
+	for _, cb := range backups {
+		if movedOver[filepath.Clean(cb.Path)] || (cb.LinkTarget != "" && movedOver[filepath.Clean(cb.LinkTarget)]) || !leftAsBacked(cb) {
+			kept = append(kept, cb)
+		}
+	}
+	return kept
+}
+
+// leftAsBacked reports that the file cb covers is, now, what the backup holds:
+// the same bytes under the same permissions. A path that was a link must still
+// be that link, and the file it reaches must match.
+func leftAsBacked(cb ContentBackup) bool {
+	target := cb.Path
+	if cb.LinkText != "" {
+		if text, err := os.Readlink(cb.Path); err != nil || text != cb.LinkText {
+			return false
+		}
+		target = cb.LinkTarget
+	}
+	fi, err := os.Lstat(target)
+	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm() != cb.Mode.Perm() {
+		return false
+	}
+	return sameBytes(cb.BackupPath, target)
 }
 
 // Restorable reports whether undoing e would put anything back. An entry
@@ -929,7 +993,7 @@ func moveBack(from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
 	}
-	err := os.Rename(from, to)
+	err := renameGranting(os.Rename, from, to)
 	if err == nil {
 		return nil
 	}
@@ -947,7 +1011,7 @@ func moveBack(from, to string) error {
 	if rerr := os.Remove(to); rerr != nil {
 		return err
 	}
-	return os.Rename(from, to)
+	return renameGranting(os.Rename, from, to)
 }
 
 // restoreTrashed moves a trashed item back. When a directory of the same name exists
