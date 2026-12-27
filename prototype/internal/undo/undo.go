@@ -182,7 +182,17 @@ func sameContent(a, b string) bool {
 		at, aerr := os.Readlink(a)
 		bt, berr := os.Readlink(b)
 		return aerr == nil && berr == nil && at == bt
-	case !ai.Mode().IsRegular() || ai.Size() != bi.Size():
+	case !ai.Mode().IsRegular():
+		return false
+	}
+	return sameBytes(a, b)
+}
+
+// sameBytes reports that the files at a and b hold the same bytes.
+func sameBytes(a, b string) bool {
+	ai, aerr := os.Stat(a)
+	bi, berr := os.Stat(b)
+	if aerr != nil || berr != nil || ai.Size() != bi.Size() {
 		return false
 	}
 	af, err := os.Open(a)
@@ -347,7 +357,7 @@ func (e Entry) KeepObserved() Entry {
 			seen[at] = true
 			next := -1
 			for j := from; j < len(e.Moves); j++ {
-				if e.Moves[j].OldPath == at {
+				if o := e.Moves[j].OldPath; at == o || strings.HasPrefix(at, o+"/") {
 					next = j
 					break
 				}
@@ -355,9 +365,26 @@ func (e Entry) KeepObserved() Entry {
 			if next < 0 {
 				return false
 			}
-			at, from = e.Moves[next].NewPath, next+1
+			// A path inside a directory that moved goes where the directory went.
+			at, from = e.Moves[next].NewPath+strings.TrimPrefix(at, e.Moves[next].OldPath), next+1
 		}
 		return true
+	}
+	// Paths a move touched, taken before pruning: a file a move put somewhere
+	// was not written in place, so its bytes matching the backup's proves
+	// nothing about the file it overwrote (#509 review).
+	movedOver := map[string]bool{}
+	abs := func(p string) string {
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(e.Dir, p)
+		}
+		return filepath.Clean(p)
+	}
+	for _, m := range e.Moves {
+		movedOver[abs(m.OldPath)], movedOver[abs(m.NewPath)] = true, true
+	}
+	for _, c := range e.Created {
+		movedOver[abs(c)] = true
 	}
 	var created []string
 	for _, c := range e.Created {
@@ -372,7 +399,45 @@ func (e Entry) KeepObserved() Entry {
 		}
 	}
 	e.Created, e.Moves = created, moves
+	e.ContentBackups = writtenBackups(e.ContentBackups, movedOver)
 	return e
+}
+
+// writtenBackups keeps the content backups of files the command changed. A
+// backup is taken before the command runs, from what the analysis expects it to
+// write, so a command that never got to the write (`false && cp a f`) leaves the
+// file as the backup has it. Restoring such a backup at undo time would put old
+// bytes over whatever the person has written there since (#509). A file that
+// cannot be read, a link, or one whose bytes or permissions differ from the
+// backup keeps its backup. So does a path a move or a creation touched
+// (movedOver): the file there may be the moved one, with the same bytes as the
+// file it overwrote, and the backup is then the only copy of the original.
+func writtenBackups(backups []ContentBackup, movedOver map[string]bool) []ContentBackup {
+	var kept []ContentBackup
+	for _, cb := range backups {
+		if movedOver[filepath.Clean(cb.Path)] || (cb.LinkTarget != "" && movedOver[filepath.Clean(cb.LinkTarget)]) || !leftAsBacked(cb) {
+			kept = append(kept, cb)
+		}
+	}
+	return kept
+}
+
+// leftAsBacked reports that the file cb covers is, now, what the backup holds:
+// the same bytes under the same permissions. A path that was a link must still
+// be that link, and the file it reaches must match.
+func leftAsBacked(cb ContentBackup) bool {
+	target := cb.Path
+	if cb.LinkText != "" {
+		if text, err := os.Readlink(cb.Path); err != nil || text != cb.LinkText {
+			return false
+		}
+		target = cb.LinkTarget
+	}
+	fi, err := os.Lstat(target)
+	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm() != cb.Mode.Perm() {
+		return false
+	}
+	return sameBytes(cb.BackupPath, target)
 }
 
 // Restorable reports whether undoing e would put anything back. An entry
@@ -768,6 +833,7 @@ func Apply(e Entry) []error {
 			errs = append(errs, fmt.Errorf("restoring %s: %w", item.OriginalPath, err))
 			continue
 		}
+		clearOtherShape(e, item)
 		if err := restoreTrashed(item, restoredCopy); err != nil {
 			errs = append(errs, fmt.Errorf("restoring %s from trash: %w", item.OriginalPath, err))
 		}
@@ -830,11 +896,35 @@ func Apply(e Entry) []error {
 		if targets.isOriginal(abs) || targets.contentRestored(abs) {
 			continue // what is there now is the restored original
 		}
-		if err := os.Remove(abs); err != nil && !os.IsNotExist(err) {
+		err := os.Remove(abs)
+		if os.IsNotExist(err) {
+			// Made inside a directory the line then moved: the move went back, so
+			// the path is now under the directory's old name (#430).
+			// Unless what is there is a file the line moved or a capture restored.
+			if old, ok := e.movedBackName(c); ok {
+				oabs := filepath.Join(e.Dir, old)
+				if targets.isOriginal(oabs) || targets.contentRestored(oabs) || movedFile(e, old) {
+					continue
+				}
+				err = os.Remove(oabs)
+			}
+		}
+		if err != nil && !os.IsNotExist(err) {
 			errs = append(errs, fmt.Errorf("removing %s: %w", c, err))
 		}
 	}
 	return errs
+}
+
+// movedBackName maps a path inside a directory the line moved to the path it has
+// once the move is undone, or reports that it is not inside one.
+func (e Entry) movedBackName(c string) (string, bool) {
+	for _, m := range e.Moves {
+		if rel, err := filepath.Rel(m.NewPath, c); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
+			return filepath.Join(m.OldPath, rel), true
+		}
+	}
+	return "", false
 }
 
 // restoreSet is what Apply puts back: the paths captures restore, and the identity of
@@ -929,7 +1019,7 @@ func moveBack(from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
 	}
-	err := os.Rename(from, to)
+	err := renameGranting(os.Rename, from, to)
 	if err == nil {
 		return nil
 	}
@@ -947,7 +1037,48 @@ func moveBack(from, to string) error {
 	if rerr := os.Remove(to); rerr != nil {
 		return err
 	}
-	return os.Rename(from, to)
+	return renameGranting(os.Rename, from, to)
+}
+
+// clearOtherShape makes room for a trashed item whose path now holds the other shape:
+// the item was a file and the line made a folder there (git checkout of a file whose
+// parent had been a file), or it was a folder and the line made a file. What stands
+// there cannot be the original, which is safe in the trash, so it was made by the line
+// and goes. A folder goes only as far as the paths the line is known to have created,
+// the folders on the way to them, and what is left empty; anything else in it stays,
+// and the restore then reports it.
+func clearOtherShape(e Entry, item TrashedItem) {
+	if item.TrashPath == "" {
+		return
+	}
+	src, serr := os.Lstat(item.TrashPath)
+	dst, derr := os.Lstat(item.OriginalPath)
+	if serr != nil || derr != nil || src.IsDir() == dst.IsDir() {
+		return
+	}
+	if !dst.IsDir() {
+		_ = os.Remove(item.OriginalPath)
+		return
+	}
+	created := append([]string(nil), e.Created...)
+	sort.Sort(sort.Reverse(sort.StringSlice(created)))
+	below := item.OriginalPath + string(filepath.Separator)
+	for _, c := range created {
+		abs := filepath.Join(e.Dir, c)
+		if !strings.HasPrefix(abs, below) {
+			continue
+		}
+		_ = os.Remove(abs)
+		// git makes the folders on the way to a file, and the line names none of
+		// them (#533): each goes once nothing is left in it. Rmdir takes only an
+		// empty folder, never a file or a link.
+		for d := filepath.Dir(abs); strings.HasPrefix(d, below); d = filepath.Dir(d) {
+			if syscall.Rmdir(d) != nil {
+				break
+			}
+		}
+	}
+	_ = os.Remove(item.OriginalPath)
 }
 
 // restoreTrashed moves a trashed item back. When a directory of the same name exists
@@ -1027,6 +1158,12 @@ func restoreContent(cb ContentBackup) error {
 		if err := os.Remove(cb.Path); err != nil {
 			return fmt.Errorf("removing the link that replaced %s: %w", cb.Path, err)
 		}
+	}
+	// An earlier undo step may have removed the folder the file was in (git
+	// reset --hard back to the old commit removes the folder of a file the other
+	// commit added), so the folder is made again.
+	if err := os.MkdirAll(filepath.Dir(cb.Path), 0o755); err != nil {
+		return fmt.Errorf("making the folder of %s again: %w", cb.Path, err)
 	}
 	if err := copyFile(cb.BackupPath, cb.Path, cb.Mode); err != nil {
 		return err
@@ -1799,4 +1936,15 @@ func readJournal(path string) ([]journalLine, error) {
 			return nil, fmt.Errorf("reading undo journal %s: %w", path, rerr)
 		}
 	}
+}
+
+// movedFile reports whether the line itself moved something from path p: a file
+// the move carried, which undo has just put back, not one the line made.
+func movedFile(e Entry, p string) bool {
+	for _, m := range e.Moves {
+		if m.OldPath == p {
+			return true
+		}
+	}
+	return false
 }

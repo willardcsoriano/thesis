@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,6 +29,25 @@ type Runner func(ctx context.Context, dir, line string) executor.Result
 // or that holds a git clean next to a part whose effect cannot be told without
 // running it, and for a git reset --hard that may be of another repository.
 func Covered(cmd, wd string) bool {
+	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) {
+		return false
+	}
+	// A command inside a substitution is checked as a line of its own, so a
+	// removal or a write there is not hidden behind the ")" that closes it.
+	inner, ok := classifier.SubstitutionCommands(cmd)
+	if !ok {
+		return false
+	}
+	for _, c := range inner {
+		if !coveredLine(c, wd) {
+			return false
+		}
+	}
+	return coveredLine(cmd, wd)
+}
+
+// coveredLine is Covered for one line, without reading its substitutions.
+func coveredLine(cmd, wd string) bool {
 	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) {
 		return false
 	}
@@ -52,12 +72,19 @@ func Covered(cmd, wd string) bool {
 // best-effort — errOut gets a warning on failure, but nothing here ever
 // blocks the execution the user already confirmed.
 func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (contentBackups []undo.ContentBackup, trashed []undo.TrashedItem, gitReset string, metadataBackups []undo.MetadataBackup) {
-	targets := classifier.ContentMutationTargets(cmd, wd)
-	if dst, ok := classifier.CpOverwriteTarget(cmd, wd); ok {
-		targets = append(targets, dst)
-	}
-	if dst, ok := classifier.RawWriteOverwriteTarget(cmd, wd); ok {
-		targets = append(targets, dst)
+	targets := contentTargets(cmd, wd)
+	// Each command inside a substitution is read on its own. A line that
+	// changes folder or names a file only at run time is not read this way:
+	// a name resolved here would be the wrong file (RedirectTargetsUnknown).
+	inner, _ := classifier.SubstitutionCommands(cmd)
+	if !classifier.RedirectTargetsUnknown(cmd) {
+		for _, c := range inner {
+			for _, t := range contentTargets(c, wd) {
+				if !slices.Contains(targets, t) {
+					targets = append(targets, t)
+				}
+			}
+		}
 	}
 	plan := planClean(cmd, wd)
 	if plan.found {
@@ -77,6 +104,9 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 	// the starting folder: a cd may be skipped or fail.
 	if !(plan.found && plan.complete) {
 		trashCandidates = classifier.TrashTargets(cmd, wd)
+		for _, c := range inner {
+			trashCandidates = append(trashCandidates, classifier.TrashTargets(c, wd)...)
+		}
 	}
 	// The plan follows cd, which the classifier does not.
 	trashCandidates = append(trashCandidates, plan.removes...)
@@ -122,7 +152,11 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 		}
 	}
 
-	if permTargets := classifier.RecursivePermissionTargets(cmd, wd); len(permTargets) > 0 {
+	permTargets := classifier.RecursivePermissionTargets(cmd, wd)
+	for _, c := range inner {
+		permTargets = append(permTargets, classifier.RecursivePermissionTargets(c, wd)...)
+	}
+	if len(permTargets) > 0 {
 		var errs []error
 		metadataBackups, errs = undo.BackupMetadata(permTargets)
 		for _, e := range errs {
@@ -131,6 +165,19 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 	}
 
 	return contentBackups, trashed, gitReset, metadataBackups
+}
+
+// contentTargets are the files one line overwrites in place, by the shapes the
+// classifier reads.
+func contentTargets(cmd, wd string) []string {
+	targets := classifier.ContentMutationTargets(cmd, wd)
+	if dst, ok := classifier.CpOverwriteTarget(cmd, wd); ok {
+		targets = append(targets, dst)
+	}
+	if dst, ok := classifier.RawWriteOverwriteTarget(cmd, wd); ok {
+		targets = append(targets, dst)
+	}
+	return targets
 }
 
 // parseGitCleanDryRunOutput extracts the paths git clean -n reports it

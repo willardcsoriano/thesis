@@ -66,8 +66,8 @@ func TestCopiesThroughASymlinkAsk(t *testing.T) {
 		{"cp -r lnk/. lnk", "into itself"},
 		{"cp -r lnk/. dir_b", "into itself"},
 		{"cp -r dir_b/. lnk", "into itself"},
-		{"cp -rL dir_b out", "cp -L meets a symlink"},
-		{"cp -rL lnk out", "cp -L meets a symlink"}, // the link inside dir_b
+		{"cp -rL dir_b out", "-L meets a link inside the tree"},
+		{"cp -rL lnk out", "-L meets a link inside the tree"}, // the link inside dir_b
 		{"rm -r dir_c && rsync -a dir_a/ dir_c/", "removes or moves the destination"},
 		{"mv dir_c x && rsync -a dir_a/ dir_c/", "removes or moves the destination"},
 		{"rm dir_c/item.txt && rsync -a dir_a/ dir_c/", "removes or moves the destination"},
@@ -76,9 +76,9 @@ func TestCopiesThroughASymlinkAsk(t *testing.T) {
 		{"rsync -a dir_a/ broken", "does not lead to a directory"},
 		{"rsync -a dir_a/ flink", "dry run failed"},
 		{"cp -a dir_a/. broken", "does not lead to a directory"},
-		{"cp -rHP lnk out", "which one wins"},
-		{"cp -rLP lnk out", "which one wins"},
-		{"cp -Ha lnk out", "which one wins"},
+		{"cp -rHP lnk out", "the last one decides"},
+		{"cp -rLP lnk out", "the last one decides"},
+		{"cp -Ha lnk out", "the last one decides"},
 		{"ln -sfn dir_c lnk && cp -r dir_a/. lnk", "symlink"},
 		{"ln -sfn dir_c lnk && rsync -a dir_a/ lnk/", "removes or moves the destination"},
 		{"ln -s dir_c lnk2 && cp -a dir_a/. lnk2", "made"},

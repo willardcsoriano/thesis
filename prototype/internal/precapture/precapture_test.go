@@ -49,6 +49,10 @@ func TestCovered(t *testing.T) {
 		"git clean -f 'unclosed":                false,
 		"rm .git/index && git clean -f":         false,
 		"git clean -f && echo done > ../leaked": false,
+		"git clean -fd -e keep\rzz":             false, // bash keeps the CR in one pattern (#485)
+		"git clean -fd -e a=~":                  false, // bash expands the tilde after = (#485)
+		"git clean -fd -e keep:~":               false,
+		"git clean -fd -e 'a'":                  true,
 	} {
 		if got := Covered(cmd, wd); got != want {
 			t.Errorf("Covered(%q) = %v, want %v", cmd, got, want)
@@ -170,5 +174,62 @@ func TestBackupWarningsShowControlsInFileNames(t *testing.T) {
 	}
 	if strings.ContainsAny(got, "\u202e\x1b") || strings.Count(got, "\n") != 1 {
 		t.Errorf("warning %q", got)
+	}
+}
+
+// #462: what a substitution runs is read as a line of its own, so the backup
+// finds the file it overwrites or removes and the question is honest.
+func TestSubstitutionCommandsAreBackedUpAndCovered(t *testing.T) {
+	for _, c := range []struct {
+		line    string
+		covered bool
+		saved   []string // files held by content backup or trash
+	}{
+		{"x=$(cp a important); rm u", true, []string{"important", "u"}},
+		{"x=$(echo new | tee important); rm u", true, []string{"important", "u"}},
+		{"x=$(sed -i s/k/l/ important); rm u", true, []string{"important", "u"}},
+		{"v=$(cp a important)", true, []string{"important"}},
+		{"rm u > >(rm a); sleep 1", true, []string{"a", "u"}},
+		{"x=`cp a important`; rm u", true, []string{"important", "u"}},
+		{"cat <(cp a important) > /dev/null; rm u", true, []string{"important", "u"}},
+		{"echo $(date); rm u", true, []string{"u"}},
+		// Not readable, or a name only known at run time: not promised.
+		{"echo `rm \\\"a\\\"`", false, nil},
+		{"x=$(echo new > $f); rm u", false, nil},
+		{"x=$(cd sub; echo new > important)", false, nil},
+	} {
+		t.Run(c.line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			wd := t.TempDir()
+			for _, name := range []string{"important", "a", "u"} {
+				if err := os.WriteFile(filepath.Join(wd, name), []byte(name), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Mkdir(filepath.Join(wd, "sub"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if got := Covered(c.line, wd); got != c.covered {
+				t.Errorf("Covered = %v, want %v", got, c.covered)
+			}
+			if c.saved == nil {
+				return
+			}
+			backups, trashed, _, _ := Backup(context.Background(), c.line, wd, io.Discard, func(context.Context, string, string) executor.Result {
+				t.Error("a dry run was started")
+				return executor.Result{}
+			})
+			var got []string
+			for _, b := range backups {
+				got = append(got, filepath.Base(b.Path))
+			}
+			for _, tr := range trashed {
+				got = append(got, filepath.Base(tr.OriginalPath))
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, c.saved) {
+				t.Errorf("saved %v, want %v", got, c.saved)
+			}
+		})
 	}
 }
