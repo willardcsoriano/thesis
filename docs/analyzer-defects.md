@@ -25,6 +25,8 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 36: a forced branch create, or one from another commit, was never previewed (2026-12-25, #391)](#defect-36-a-forced-branch-create-or-one-from-another-commit-was-never-previewed-2026-12-25-391)
 - [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
 - [Defect 40: git paths read from a file were not asked about (2026-12-26, #413)](#defect-40-git-paths-read-from-a-file-were-not-asked-about-2026-12-26-413)
+- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 44: a stash message named like a subcommand read as that subcommand (2026-12-26, #419)](#defect-44-a-stash-message-named-like-a-subcommand-read-as-that-subcommand-2026-12-26-419)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -337,6 +339,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Cost:** the shell parser reads `f() { … } && f` as a function whose body is the whole list, where bash takes only the compound command as the body and then runs `f` as the next part of the list. The analysis saw a definition, which runs nothing, and never the call, so the removal inside it was classed recoverable and ran with no question. Undo then left the file missing. A plain `rm` was still asked about by the pattern list, so the loop lost a file only for a deleting command the list does not name (`unlink`); the sandboxed recovery check, which uses the analysis alone, lost it for `rm` too.
 
 **Fix:** a function definition whose body is a list, negated or backgrounded is unresolved, so the line asks. Tests: `prototype/internal/effects/fnlist_test.go` (11 of its 15 lines fail without the fix) and `prototype/cmd/synapse/functionlist_test.go` (the `unlink` rows fail without the fix; declining leaves the file).
+
+## Defect 44: a stash message named like a subcommand read as that subcommand (2026-12-26, #419)
+
+**Command shape:** `git stash -m list --include-untracked`, and the same with `show`, `-u`, `--all`, `--message list`, `--message=list` and `-um list`.
+
+**Cost:** the stash rule took the first word that does not begin with a dash as the subcommand, so the value of `-m` was read as `list` or `show`. The line was judged read-only: no question and no capture, although git runs it as a push that removes every untracked file. With the analysis strict, confirm and then undo left the folder without `work/important` and the other untracked files. `git stash push -m list --include-untracked` was judged correctly.
+
+**Reproduced on real git (2026-12-26):** `git stash -m list` and `git stash -m show` push with that message. `git stash -q list`, `-u list` and `-k list` stop with "subcommand wasn't specified; 'push' can't be assumed due to unexpected token", and `git stash -- list` pushes with `list` as a path. So git takes the subcommand from the first argument only, and a leading option makes the call a push.
+
+**Fix:** one helper, `stashSub` in `adapters.go`, returns the first argument when it does not begin with a dash and nothing otherwise. The read-only test, the stash rule and the drop and clear check use it. A bare word after options, which git refuses, is judged as a push and asks.
+
+**Effect:** `git stash -q list` and similar lines that git refuses now ask instead of reading as a listing; none of them changes a file. Tests: `prototype/internal/effects/stashsub_test.go`, and `prototype/cmd/synapse/stashmessage_test.go`, which runs each line through the loop with the analysis strict and checks the folder after a refusal or an undo. Both fail on the code before the fix.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 

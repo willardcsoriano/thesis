@@ -1092,7 +1092,7 @@ func gitReadOnly(args []string) bool {
 	case "config":
 		return !gitConfigWrites(rest)
 	case "stash":
-		f := firstOperand(rest)
+		f := stashSub(rest)
 		return f == "list" || f == "show"
 	case "reflog":
 		f := firstOperand(rest)
@@ -1282,7 +1282,7 @@ func ruleGit(st *state, c *call) {
 		}
 		st.gitDirtyWrites(c, wd, paths)
 	case "stash":
-		switch f := firstOperand(rest); {
+		switch f := stashSub(rest); {
 		case f == "list" || f == "show":
 		case f == "drop" || f == "clear":
 			st.unrec(c, "git stash "+f+" discards saved work")
@@ -1331,7 +1331,7 @@ func ruleGit(st *state, c *call) {
 			if sub == "tag" && (hasShort(rest, "d") || hasLong(rest, "delete")) {
 				st.unrec(c, "git tag removes a tag")
 			}
-			if sub == "stash" && (firstOperand(rest) == "drop" || firstOperand(rest) == "clear") {
+			if sub == "stash" && (stashSub(rest) == "drop" || stashSub(rest) == "clear") {
 				st.unrec(c, "git stash drop discards saved work")
 			}
 			if sub == "config" && gitConfigWrites(rest) {
@@ -1413,4 +1413,17 @@ func (st *state) gitNewBranch(c *call, root, name string, force bool) {
 	}
 	st.an.States = append(st.an.States, StateChange{Subject: "git:branch:" + name, Change: "git creates branch " + name,
 		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, {"git", "-C", root, "branch", "-D", name}}, Source: c.src})
+}
+
+// stashSub is the subcommand of git stash: the first argument when it does not
+// begin with a dash, and "" otherwise. A leading option makes git push, and an
+// option such as -m takes the next word as its value, so that word is a message or
+// a path, never a subcommand: git stash -m list pushes with the message "list".
+// Git refuses a bare word after other options, and that is read as a push too,
+// which asks and runs nothing.
+func stashSub(rest []string) string {
+	if len(rest) == 0 || strings.HasPrefix(rest[0], "-") {
+		return ""
+	}
+	return rest[0]
 }
