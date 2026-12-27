@@ -462,9 +462,21 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Decision on mode 000:** the issue asked that mode 000 be restored too. A folder with no owner read cannot be read by the save, so its save is partial; asking is the safe answer, and a folder that asks is not removed unless the person confirms. `find -empty` cannot match an unreadable folder, and `mv` of it is unaffected. The recovery check's snapshot now records an unreadable folder (marked `unreadable`, its mode still compared) so the harness can set such a case up.
 
-**Not covered:** `rm -d dir` is not modelled by the analysis at all (reproduced as "missing dir" for an ordinary mode-755 folder too); raised apart as #505.
+**Not covered:** `rm -d dir` was not modelled by the analysis at all (reproduced as "missing dir" for an ordinary mode-755 folder too); fixed apart, as defect 88 (#505).
 
 **Evidence:** `prototype/internal/undo/nowrite_dir_test.go` (modes 555, 500, 550, each empty and with a file; a failed second rename leaves the mode as it was), `prototype/internal/effects/rmdir_unreadable_test.go`, `prototype/internal/recoverycheck/snapshot_unreadable_test.go`, and `prototype/cmd/recoverycheck/nowritedir_test.go` (the recovery check's undo-from-capture variant, 555, 500, 550 and 000, four commands). Each new test fails on the base. Round 7 rerun: `5439 5439 changed 0 []`.
+
+## Defect 88: `rm -d` of an empty folder recorded no removal (2026-12-27, #505)
+
+**Command shape:** `rm -d dir`, `rm --dir dir`, `rm --di dir`, `rm --d dir` and the same in a cluster (`rm -fd dir`, `rm -df dir`, `rm -rd dir`), where `dir` is empty.
+
+**Cost:** the rule for `rm` handled files and recursive removal only. With `-d` and no `-r`, a folder operand matched neither, so the line recorded no effect and read as harmless: nothing was saved first, and undo could not bring the folder back. It was found while fixing #489, where it showed up as a "missing dir" for an ordinary mode-755 folder.
+
+**Fix:** with `-d`, `--dir` or an abbreviation of it (`--d` and `--di` are the only ones, since no other `rm` option starts with "d"), an empty folder now records a `Remove`, which is captured to the trash and put back with its mode (defect 84). A folder that is not empty now, cannot be read, or was made earlier in the same line asks (`removeEmptyDir` in `internal/effects/rules.go`). This differs from `rmdir`, which records nothing for a folder that is not empty because it fails there; here the line may empty the folder first, so it asks.
+
+**Not covered:** a folder emptied earlier in the same line (`rm f && rm -d dir`) asks and is not modelled.
+
+**Evidence:** `prototype/internal/effects/rmd_test.go` (every spelling and the full, unreadable and plain-file cases; 5 of its rows fail on the base), `prototype/cmd/synapse/rmdir_flag_test.go` (the loop runs ten lines in folders of mode 755, 555 and 500, under strict and capture, with the question approved, and undo must give back every byte and the mode with no warning; 54 of 60 subtests fail on the base, the remaining 6 are the non-empty line, which asks with a warning on both), and `prototype/cmd/recoverycheck/nowritedir_test.go` (the recovery check's undo-from-capture variant now runs `rm -d`, `--dir`, `-fd` and `-rd` as well, and adds mode 755; 15 failures on the base). `make ci`: 3332 tests ran, 0 failed, 4 skipped, analysis coverage 85.8%. Round 7 rerun: `5439 5439 changed 0 []`.
 
 ## Open defects
 

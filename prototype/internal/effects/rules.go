@@ -500,9 +500,16 @@ func ruleRm(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "")
 	rec := o.has("r", "R", "recursive")
+	// -d / --dir removes an empty folder; "--d" and "--di" are abbreviations of
+	// it, and no other rm option starts with "d" (#505).
+	dirs := o.has("d", "di", "dir")
 	for _, op := range o.operands {
 		p := c.abs(op)
 		fi, ok := st.lstat(p)
+		if ok && fi.IsDir() && !rec && dirs {
+			st.removeEmptyDir(c, op, p)
+			continue
+		}
 		if !ok || (fi.IsDir() && !rec) {
 			continue
 		}
@@ -534,6 +541,23 @@ func ruleRmdir(st *state, c *call) {
 			}
 		}
 	}
+}
+
+// removeEmptyDir is rm -d on a folder: it removes the folder when it is empty and
+// fails when it is not. A folder that cannot be read may be empty, and a folder
+// that holds something now may have been emptied earlier in the line, which this
+// check cannot see, so both ask (#505).
+func (st *state) removeEmptyDir(c *call, op, p string) {
+	ents, err := os.ReadDir(p)
+	if err != nil {
+		st.unresolved(c, "cannot tell whether "+op+" is empty: it cannot be read")
+		return
+	}
+	if len(ents) > 0 {
+		st.unresolved(c, "rm -d "+op+": the folder is not empty now, and the line may empty it first")
+		return
+	}
+	st.add(c, Effect{Kind: Remove, Path: p})
 }
 
 // destFor works out, for mv, cp, and ln, where each source lands.
