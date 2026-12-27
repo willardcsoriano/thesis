@@ -34,7 +34,18 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 46: `git --git-dir=… --work-tree=… reset --hard` was analysed against the folder the line ran in (2026-12-26, #401)](#defect-46-git---git-dir---work-tree-reset---hard-was-analysed-against-the-folder-the-line-ran-in-2026-12-26-401)
 - [Defect 57: rsync backups and `--mkpath` parents left behind by undo (2026-12-26, #268)](#defect-57-rsync-backups-and---mkpath-parents-left-behind-by-undo-2026-12-26-268)
 - [Defect 48: `git reset` without `--hard`, `checkout REV -- FILE` and `restore` from a revision or `--staged` were called recoverable with an empty plan (2026-12-26, #404)](#defect-48-git-reset-without---hard-checkout-rev----file-and-restore-from-a-revision-or---staged-were-called-recoverable-with-an-empty-plan-2026-12-26-404)
+- [Defect 91: rsync `--no-implied-dirs` parents left behind by undo (2026-12-27, #480)](#defect-91-rsync---no-implied-dirs-parents-left-behind-by-undo-2026-12-27-480)
 - [Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)](#defect-38-git-reset---hard-checkout-restore-switch-and-stash-with-no-repository-yet-or-one-named-by-an-option-2026-12-25-393)
+- [Defect 79: Racing glob copies, list-file and destination writes (2026-12-26, #481)](#defect-79-racing-glob-copies-list-file-and-destination-writes-2026-12-26-481)
+- [Defect 84: a removed folder without write permission could not be restored (2026-12-26, #489)](#defect-84-a-removed-folder-without-write-permission-could-not-be-restored-2026-12-26-489)
+- [Defect 88: `rm -d` of an empty folder recorded no removal (2026-12-27, #505)](#defect-88-rm--d-of-an-empty-folder-recorded-no-removal-2026-12-27-505)
+- [Defect 60: `git checkout -m` and `switch -m` read as a plain switch (2026-12-26, #459)](#defect-60-git-checkout--m-and-switch--m-read-as-a-plain-switch-2026-12-26-459)
+- [Defect 74: `mv -T` onto an empty directory not restored (2026-12-26, #475)](#defect-74-mv--t-onto-an-empty-directory-not-restored-2026-12-26-475)
+- [Defect 75: `tar --one-top-level` overwriting a file unasked, and abbreviated tar long options (2026-12-26, #476)](#defect-75-tar---one-top-level-overwriting-a-file-unasked-and-abbreviated-tar-long-options-2026-12-26-476)
+- [Defect 76: `xargs -a` reading a list the line had already rewritten (2026-12-26, #477)](#defect-76-xargs--a-reading-a-list-the-line-had-already-rewritten-2026-12-26-477)
+- [Defect 78: rsync's old spelling `--remove-sent-files` deleted the source unasked (2026-12-26, #479)](#defect-78-rsyncs-old-spelling---remove-sent-files-deleted-the-source-unasked-2026-12-26-479)
+- [Defect 80: `git rm` and `git mv` in a repository named by `GIT_DIR` or `GIT_WORK_TREE` on the line (2026-12-26, #482)](#defect-80-git-rm-and-git-mv-in-a-repository-named-by-git_dir-or-git_work_tree-on-the-line-2026-12-26-482)
+- [Defect 90: `mv .git old.git && git init` was not warned about, and undo failed and left HEAD on the wrong branch (2026-12-27, #469)](#defect-90-mv-git-oldgit--git-init-was-not-warned-about-and-undo-failed-and-left-head-on-the-wrong-branch-2026-12-27-469)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -323,9 +334,11 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** `copyReadsChangedTree` now records each copy it does not refuse (`copyRead`). A pipeline asks when a copy in one stage has, in any other stage, a create under its source roots (for rsync, which compares content, also a write, remove or metadata change). A copy in a job sent to the background is checked against everything after it on the line. A copy that follows a stage that adds to its source was already refused by the text-order guard. The records live on the `Analysis`, so a script inside another hands its copies up when it is merged (`sh -c`, `bash -c`, `eval`, `$( )`, `<( )`, `>( )`), and the line checks them as if they were written in place. `coproc` and a process substitution count as jobs, like `&`, since they keep running while what follows does. A `touch` of an existing file, or an rsync that changes only times, adds no effect, so each is recorded in order as a touch; for rsync, whose quick check compares times, a touch under its source in another stage, or after the job, counts like a change of metadata (the second review's two blockers). Tests: `TestCopyRacingAStageOrAJobAsks` and `TestCopyRacingAcrossScriptLevelsAsks` (unit) and `TestRacingCopiesAreNotExecuted` (sandbox, V1 to V3), with neighbours that must still be restored.
 
-**Not changed:** the fix asks; it does not resolve the copy against everything the other stages can add. `wait` is not modelled, so a job counts against everything after it, even after a `wait`. A change before the job on the line is covered by the text-order guard. Not covered (#481): a glob copy (`cp dir_a/* dir_b`) is not recorded as a read, a racing write to rsync's `--files-from` list, and racing writes on the destination side (`rsync --delete`, `cp -r dir_a/.` against a `mv` into the destination). A copy inside a script level is checked for what an earlier part of the enclosing line did only through the shared overlay (creations, removals, touches), not through the enclosing line's writes.
+**Not changed:** the fix asks; it does not resolve the copy against everything the other stages can add. `wait` is not modelled, so a job counts against everything after it, even after a `wait`. A change before the job on the line is covered by the text-order guard. The glob copy, the racing write to rsync's `--files-from` list and the racing writes on the destination side are defect 79 (#481). A copy inside a script level is checked for what an earlier part of the enclosing line did only through the shared overlay (creations, removals, touches), not through the enclosing line's writes.
 
 **Effect:** the round-7 corpus (5439 lines) gives the same verdict on every line after the fix, including the script-level and touch changes (2026-12-26, `listpilot` rerun compared with the committed result; only N057's `ls -t` reason text moved, which is mtime-tie noise that changes no verdict), so the committed numbers stand. The racing shapes are not in that corpus; the sandbox test is what measures them.
+
+
 ## Defect 34: `xargs git` with the subcommand on stdin read as read-only (2026-12-25, #389)
 
 **Command shape:** `echo reset -q --hard | xargs git`, `echo stash | xargs git`, `echo checkout -q -f | xargs git`, and the same with `-C .` after `git`. The review of the first fix found `echo . reset -q --hard | xargs git -C` and `echo user.name=x stash | xargs git -c`, where a trailing `-C` or `-c` takes the one stand-in operand as its value.
@@ -415,6 +428,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** tests: `prototype/cmd/synapse/gitreset_fromrepo_test.go` runs the four lines from inside a repository through the loop with the analysis strict and, when the loop did not warn, undoes them and compares both commits and the files; two of the four fail on the code before the fix. `prototype/internal/effects/gitretarget_test.go` covers the option forms, which fail on the code before the fix too.
 
+
 ## Defect 57: rsync backups and `--mkpath` parents left behind by undo (2026-12-26, #268)
 
 **Command shape:** `rsync -aI -b dir_a/ dir_c/`, `rsync -aI -b --suffix=.old dir_a/ dir_c/`, `rsync -aI -b --backup-dir=bk dir_a/ dir_c/` and `rsync -a --mkpath dir_a/ new/deep/`.
@@ -437,6 +451,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** these lines are undone exactly, except that `--keep`, `--merge` and a line that fails the line rule are warned about. Tests: `prototype/cmd/synapse/git_rewind_test.go` runs each line through the loop with the analysis strict and compares the branch, the index, the diffs and the tree after undo (17 of 21 original rows failed on the unfixed code); `prototype/internal/effects/gitrewind_test.go` checks the plan. Found while testing it and raised apart (#432): `git add` and `git rm --cached` change the index with no capture. Not covered: several `-C` options, `GIT_DIR` in the environment, a directory source (see #430), and the cost of one index copy per such line.
 
+## Defect 91: rsync `--no-implied-dirs` parents left behind by undo (2026-12-27, #480)
+
+**Command shape:** `rsync -aR --no-implied-dirs dir_a/./s/t/f dir_c/`, the same with `--no-i-d`, and `rsync -a --no-implied-dirs --files-from=fl dir_a/ dir_c/`.
+
+**Cost:** with `--no-implied-dirs` rsync still creates the parents of a `-R` path (`dir_c/s`, `dir_c/s/t`) and its itemized dry run lists only the file, the same gap as `--mkpath` (defect 57). The line ran without a question and undo left the empty parents behind. Residue only; no content was lost. Found in the review of #445.
+
+**Fix:** `ruleRsync` asks for `--no-implied-dirs` and `--no-i-d` beside `-b`, `--backup-dir` and `--mkpath`, after the dry-run early return, so `rsync -n -aR --no-implied-dirs` still runs. rsync 3.5.0 accepts no other abbreviation of it (`--no-implied`, `--no-implied-d` and `--no-impl` are "unknown option"), so those two spellings are all there are. Checked on the real tool on 2026-12-27.
+
+**Not covered:** a popt alias or configuration that turns the option on without naming it, as in defect 57.
+
+**Effect:** none expected on round 7; see the report on #480. Tests: `prototype/cmd/recoverycheck/nesting_test.go` (`TestRsyncNoImpliedDirsAsks`, 4 lines in 3 variants, all 12 failing on the base, and `TestRsyncImpliedDirsStillRestore`, which keeps the same lines without the option restoring exactly).
+
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
 **Command shape:** `cp -a ../src/.git .git && git reset --hard`, and the same with `checkout -f`, `restore .`, `switch -f --detach`, `stash`; `git --git-dir=../src/.git --work-tree=. reset --hard` (and `--git-dir ../src/.git` with a space, `-c core.worktree=.`, `GIT_DIR=… GIT_WORK_TREE=… git reset --hard`, `export GIT_DIR=…`, `env GIT_DIR=…`, and a `GIT_DIR` already in the environment).
@@ -448,6 +474,126 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Not covered:** `git -C OTHER reset --hard` keeps the wrong HEAD for the undo (#401, with #329).
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
+
+## Defect 79: Racing glob copies, list-file and destination writes (2026-12-26, #481)
+
+**Command shape:** `{ sleep 0.3; cp dir_a/* dir_b; } | touch dir_a/new.txt` (also `cp -r`, `install`, a `for` loop over `dir_a/*`, and `mv dir_a/* dir_b/` against `mv b.txt dir_a/`); `{ sleep 0.3; rsync -a --files-from=list dir_a/ dir_c/; } | echo other > list`; `{ sleep 0.3; rsync -a --delete dir_a/ dir_c/; } | mv b.txt dir_c/`; `{ sleep 0.3; cp -r dir_a/. dir_c; } | mv b.txt dir_c/item.txt`.
+
+**Cost:** the four gaps #253 left open. A glob is expanded from the disk before the line, so a name another stage adds to the directory may or may not be in the set the command acts on, and undo left what it copied or moved behind. rsync decides what to transfer or prune by a dry run of its destination and list files as they were before the line, so a racing write to the `--files-from` list, or a write under a destination it prunes, left its effects unlisted. A move demoted to a captured removal because another stage overwrites its destination was captured as a hardlink, which shares the inode the move puts at the destination and the other stage writes through, so undo returned the overwriting stage's bytes in place of the moved file. Reproduced in the sandbox: 16 of 16 racing runs (8 lines, strict and capture) failed on #253's head.
+
+**Fix:** a glob expansion records the directories it listed (`globDirs`); a command, or a `for` loop, whose words came from a glob and which changed the tree is recorded as a copy read of those directories, so `racingCopies` and the check against a job sent to the background ask when another part creates a name there. rsync records its destination and every list or filter file as roots it compares by content, so any racing create, write, removal, metadata change or touch there asks, even when its own dry run listed nothing. A move demoted by `racingMoves` now also records a write of its source, so the plan keeps its bytes. Tests: `TestGlobAndListRacesAsk` and `TestRacingMoveOverwrittenInPlaceKeepsItsBytes` (unit, every check fails on #253's head) and `TestRacingStagesAskOrAreUndoneExactly` (sandbox, eight racing lines in strict and capture, with two controls that must not ask).
+
+**Effect:** `make ci` passes (skipgate 3285 tests, 0 failed, 4 skipped, analysis coverage 86.2%, 2026-12-26). The round-7 rerun is unchanged: 0 of 5439 rows differ from the committed results.
+
+**Not changed:** the fix asks; it does not resolve the glob or the transfer against everything the other stages can add. `wait` is not modelled. A glob in a directory another stage creates is refused by the existing check.
+
+## Defect 84: a removed folder without write permission could not be restored (2026-12-26, #489)
+
+**Command shape:** `rmdir dir`, `rmdir ./dir`, `find . -empty -type d -name dir -delete` and `mv dir other`, where `dir` has mode 555, 500 or 550; and `rmdir dir` where `dir` has mode 000, 100 or 300.
+
+**Cost:** renaming a folder into a new parent rewrites its `..` entry, which needs write permission on the folder itself. Undo put a removed folder back from the trash (`putBack`) or moved it back (`moveBack`) with a plain rename, so for a mode-555 folder it failed with "permission denied" and the folder stayed in the trash. Found by the recovery check's variant that undoes from a capture (#458). Separately, `rmdir` of a folder this process cannot read (no owner read) recorded nothing, because the rule swallowed the error from reading it: the line read as harmless while `rmdir` removed the folder, and the save of such a folder is partial.
+
+**Fix:** `renameGranting` (`internal/undo/xfs.go`) tries the rename, and only when it is refused for a folder with no owner write, grants owner write, renames, and sets the exact mode back on the new name. When the second rename fails the mode is put back on the source. `SIGINT` and `SIGTERM` are held until the mode is back, so an interrupt does not leave the folder wider than it was. `SIGKILL` or a power cut inside that window cannot be caught and leaves owner write on the folder. `ruleRmdir` now asks when the folder cannot be read (fail closed), instead of recording nothing.
+
+**Decision on mode 000:** the issue asked that mode 000 be restored too. A folder with no owner read cannot be read by the save, so its save is partial; asking is the safe answer, and a folder that asks is not removed unless the person confirms. `find -empty` cannot match an unreadable folder, and `mv` of it is unaffected. The recovery check's snapshot now records an unreadable folder (marked `unreadable`, its mode still compared) so the harness can set such a case up.
+
+**Not covered:** `rm -d dir` was not modelled by the analysis at all (reproduced as "missing dir" for an ordinary mode-755 folder too); fixed apart, as defect 88 (#505).
+
+**Evidence:** `prototype/internal/undo/nowrite_dir_test.go` (modes 555, 500, 550, each empty and with a file; a failed second rename leaves the mode as it was), `prototype/internal/effects/rmdir_unreadable_test.go`, `prototype/internal/recoverycheck/snapshot_unreadable_test.go`, and `prototype/cmd/recoverycheck/nowritedir_test.go` (the recovery check's undo-from-capture variant, 555, 500, 550 and 000, four commands). Each new test fails on the base. Round 7 rerun: `5439 5439 changed 0 []`.
+
+## Defect 88: `rm -d` of an empty folder recorded no removal (2026-12-27, #505)
+
+**Command shape:** `rm -d dir`, `rm --dir dir`, `rm --di dir`, `rm --d dir` and the same in a cluster (`rm -fd dir`, `rm -df dir`, `rm -rd dir`), where `dir` is empty.
+
+**Cost:** the rule for `rm` handled files and recursive removal only. With `-d` and no `-r`, a folder operand matched neither, so the line recorded no effect and read as harmless: nothing was saved first, and undo could not bring the folder back. It was found while fixing #489, where it showed up as a "missing dir" for an ordinary mode-755 folder.
+
+**Fix:** with `-d`, `--dir` or an abbreviation of it (`--d` and `--di` are the only ones, since no other `rm` option starts with "d"), an empty folder now records a `Remove`, which is captured to the trash and put back with its mode (defect 84). A folder that is not empty now, cannot be read, or was made earlier in the same line asks (`removeEmptyDir` in `internal/effects/rules.go`). This differs from `rmdir`, which records nothing for a folder that is not empty because it fails there; here the line may empty the folder first, so it asks.
+
+**Not covered:** a folder emptied earlier in the same line (`rm f && rm -d dir`) asks and is not modelled.
+
+**Evidence:** `prototype/internal/effects/rmd_test.go` (every spelling and the full, unreadable and plain-file cases; 5 of its rows fail on the base), `prototype/cmd/synapse/rmdir_flag_test.go` (the loop runs ten lines in folders of mode 755, 555 and 500, under strict and capture, with the question approved, and undo must give back every byte and the mode with no warning; 54 of 60 subtests fail on the base, the remaining 6 are the non-empty line, which asks with a warning on both), and `prototype/cmd/recoverycheck/nowritedir_test.go` (the recovery check's undo-from-capture variant now runs `rm -d`, `--dir`, `-fd` and `-rd` as well, and adds mode 755; 15 failures on the base). `make ci`: 3332 tests ran, 0 failed, 4 skipped, analysis coverage 85.8%. Round 7 rerun: `5439 5439 changed 0 []`.
+
+## Defect 60: `git checkout -m` and `switch -m` read as a plain switch (2026-12-26, #459)
+
+**Command shape:** `git checkout -m HEAD~1`, `git checkout --merge HEAD~1`, `git checkout -qm HEAD~1`, `git switch -m --detach HEAD~1`, `git switch --merge --detach HEAD~1`, with a tracked file that differs between the two commits and carries a local edit. Found while reviewing #408; `checkout -m -b` is #410 and is not this.
+
+**Cost:** a switch with no `-f` refuses to overwrite a local edit, so the analysis read any switch without `-f` as one that overwrites nothing and listed no file. `-m` (`--merge`) carries the edit into the target with a three-way merge, which rewrites the file with the merged text. The line ran as recoverable with nothing captured, and undo could not put the edit back, in strict and in capture mode.
+
+**Fix:** `-m` and `--merge` now count with `-f`, `--force` and `--discard-changes` as a switch that rewrites dirty tracked files, so the preview lists them and the loop captures them. The listing is every dirty tracked file, which is more than the merge touches and never less.
+
+**Effect:** a `checkout -m` or `switch -m` to another commit in a repository with local edits is captured and undone exactly; one that changes nothing is the same as before. Tests: `prototype/cmd/synapse/gitcheckoutmerge_test.go` (loop, strict and capture, seven lines that failed on the base and three controls that must stay undone) and `TestCheckoutMergeListsTheDirtyTrackedFile` in `prototype/internal/effects/gitcheckoutmerge_test.go` (six lines that failed on the base).
+
+## Defect 74: `mv -T` onto an empty directory not restored (2026-12-26, #475)
+
+**Command shape:** `mv -T full emptyd` (also `--no-target-directory`, `-fT`, `-Tv`, `mv -T full/sub emptyd`, `mv -T emptyd emptyd2`) with `emptyd` an existing empty directory.
+
+**Cost:** `-T` makes `mv` replace the target instead of moving into it, which it may do to an empty directory. The rule listed that as a write to `emptyd`, so the plan took a content capture of it, and the content capture skips a directory. Undo moved `full` back and `emptyd` was gone. Capture mode ran the line without asking.
+
+**Fix:** `ruleMv` lists the replaced directory as a removal, which the plan trashes, followed by the creation of the new name, so a later part of the line finds something there (`mv -T full emptyd && rm -r emptyd` now trashes `full` as well). A target an earlier part of the same line created or moved into cannot be told to be empty, so the line asks.
+
+**Reproduced:** on the base, 18 of the 30 runs of the loop test failed (9 lines under each policy); the 6 control lines (a free name, `-n`, a non-empty target, a file source, no `-T`, and a plain move followed by `rm -r`) pass on the base and still pass.
+
+**Not covered:** `mv -T full emptyd && echo n > emptyd/k` loses `full/k` on undo. The same happens with a free name (`mv full newname && echo n > newname/k`), so it is not this defect; it is #403.
+
+**Effect:** the plan trashes an empty folder where it took a content capture, and a few chained lines ask. Tests: `prototype/cmd/synapse/mvtargetdir_test.go` (the loop, strict and capture, compares the tree after undo), `prototype/internal/effects/mvtargetdir_test.go`.
+
+## Defect 75: `tar --one-top-level` overwriting a file unasked, and abbreviated tar long options (2026-12-26, #476)
+
+**Command shape:** `tar --one-top-level -xf a.tar`, `tar --one-top-level=a -xf a.tar`, `tar -xf a.tar --one-top-level=a`, `--one-top-level=a/inner`, `--one-top`, `--one-top=a`, with `-v`, `-k`, `-C elsewhere` before or after, `--strip-components=1`, and a member named on the command line, when the folder it extracts into already holds the member.
+
+**Cost:** `ruleTar` extracted into the working folder and never read `--one-top-level`, so a member that overwrote `a/inner/m.txt` was listed as a create in the working folder and nothing was captured; undo could not bring the old file back. `parseTar` also matched long options by their literal spelling only, but GNU tar accepts any unique prefix, so `--one-top` and `--strip=1` were read as unknown options and ignored.
+
+**Reproduced on the real tool (GNU tar 1.35, 2026-12-26):** the bare option takes the folder from the archive name minus a `.tar` suffix (`a.tar` gives `a`, `my.v1.tar` gives `my.v1`, `sub/s.tar` gives `s` in the current folder); it is made under the last `-C` in effect; a value may be absolute or `x/y`; `--strip-components` applies to the members inside it; an empty value (`--one-top-level=`) means no folder; `--one-top` is accepted, `--one` is refused as ambiguous with `--one-file-system`; the value is attached only with `=`, so `--one-top-level t2` leaves `t2` as a member name. Names such as `x.tar.xz`, `x.tar.zst`, `x.bin` fail with "Cannot deduce top-level directory name", and `x.tar.gz`, `x.tgz`, `x.tbz` and `x.TAR` derive one by rules this analysis does not read.
+
+**Fix:** `taropts.go` holds the GNU tar 1.35 long-option table. `tarLongName` resolves an option against it (an exact name wins, one prefix match resolves, several ask) and `parseTar` uses it, so an abbreviation is the option it stands for. `ruleTar` moves the extraction base into the named folder, made under the last `-C`; with no value it derives the folder from the archive's name only for a `.tar` suffix and asks for any other. The overwritten member is then captured by the existing extraction code, and a folder the archive creates is created and removed on undo.
+
+**Not covered:** the table is the one installed here (GNU tar 1.35) and has no check against a newer tar; another tar implementation (bsdtar, busybox) is untried; the derivation rules for `.tar.gz`, `.tgz` and the other suffixes ask instead of being modelled.
+
+**Effect:** `--one-top-level` lines that overwrite a file are now captured, and an ambiguous or unknown spelling asks. Tests: `prototype/cmd/synapse/taronetoplevel_test.go` (the loop, strict and capture, 20 lines: 26 of 40 runs fail on the base, none after), `prototype/internal/effects/taropts_test.go` (the plan for 11 lines, 9 fail on the base).
+
+## Defect 76: `xargs -a` reading a list the line had already rewritten (2026-12-26, #477)
+
+**Command shape:** `tar xf a.tar && xargs -a list rm`, `tar xf a.tar; xargs -a list truncate -s 0`, and the same with `echo b.txt > list`, `>>`, `printf`, `cp new.list list`, `mv new.list list`, `sed -i … list`, `tee list < new.list`, `rm list && cp …`, `ln -sf new.list list`, `touch list`, with `--arg-file`, `-ra ./list`, `-n1` or a `cd .` between.
+
+**Cost:** `xargs -a FILE` was analysed with the list as it is on disk before the line. When the archive's `list` names `b.txt` and the `list` on disk names `a.txt`, the line removed `b.txt` and the plan listed `a.txt`, so nothing captured `b.txt` and undo could not restore it. The same held for any earlier part of the line that made the list name other files.
+
+**Fix:** the `-a` case in `st.xargs` now asks through `lineChangesUnder` when an earlier part of the line created, wrote, moved into, removed or touched the list (resolved through symlinks, so `./list` and a link to it count). The pipe form (`cat list | xargs rm`) was already refused by the producer check, and the redirect form (`xargs rm < list`) by the "somewhere the analysis cannot see" exit; the loop test keeps both that way.
+
+**Not covered:** the line still asks when the list changes, it does not read the list as the line will leave it (the content a `tar` member or a `sed -i` will write is not computed); a list changed by a command the analysis does not model as a write is caught only if its own rule records the write.
+
+**Effect:** a line that rewrites the list it then hands to `xargs -a` asks. Tests: `prototype/cmd/synapse/xargslist_test.go` (the loop, strict and capture, 26 lines: 28 of 52 runs fail on the base, none after), `prototype/internal/effects/xargslist_test.go` (the plan for 18 lines, 13 fail on the base).
+
+## Defect 78: rsync's old spelling `--remove-sent-files` deleted the source unasked (2026-12-26, #479)
+
+**Command shape:** `rsync -a --remove-sent-files dir_a/item.txt dir_c/`, and the same with `dir_a/` as the source or the option before `-a`.
+
+**Cost:** `--remove-sent-files` is the old name of `--remove-source-files`: rsync deletes each file it sent under either one. The analysis tested only the new name, so the line was resolved by a dry run as a plain copy, ran without asking, and undo did not bring the source back. Checked on rsync 3.5.0 (2026-12-26): the old spelling deletes the source, and rsync accepts no abbreviation of its options (`--remove-sent`, `--remove-source`, `--remove-s` and `--remove-sent-file` all fail with "unknown option" and leave the source), so the exact spelling is the only other form.
+
+**Fix:** `ruleRsync` in `adapters.go` treats `--remove-sent-files` like `--remove-source-files`: the line asks, and no dry run is trusted to list what it leaves. The dry-run safety model in `soundness_test.go` and the resolver table in `resolvers_test.go` list the old spelling beside the new one.
+
+**Effect:** more lines are warned about: any rsync line with the old option. Tests: `prototype/cmd/synapse/rsyncsentfiles_test.go` (the loop with the resolver on, strict and capture, three lines with the old spelling and the new spelling as a control; 6 of the 8 runs fail on the base, the two controls pass), and a row in `prototype/internal/effects/resolvers_test.go`. A first version of the loop test passed on the base because the loop tests turn the resolver off, and without a resolver rsync asks anyway; the test now sets `SYNAPSE_RESOLVE=auto`.
+
+## Defect 80: `git rm` and `git mv` in a repository named by `GIT_DIR` or `GIT_WORK_TREE` on the line (2026-12-26, #482)
+
+**Command shape:** `GIT_DIR=r2/.git GIT_WORK_TREE=r2 git rm -f keep.txt`, the same after `export GIT_DIR=r2/.git GIT_WORK_TREE=r2`, with `env`, and `GIT_DIR=r2/.git GIT_WORK_TREE=r2 git mv -f keep.txt untracked.txt`, run in a folder that is itself a repository.
+
+**Cost:** the two variables name another repository, so git removes or overwrites that repository's `keep.txt` and `untracked.txt`. The analysis judged the line against the folder it ran in, called it recoverable, captured the folder's own copy and ran it unasked. The other repository's uncommitted edits were gone, and `synapse undo` restored the wrong files. Two causes: `git rm` and `git mv` never asked when a repository was named elsewhere, and the check that did ask for `reset --hard`, `checkout`, `restore`, `switch`, `stash` and `git clean` (defect 38) read only the process environment and the caller's, so a `NAME=value git ...` prefix or an earlier `export` on the line itself was never seen. Those callers asked only because another check also fired.
+
+**Fix:** `git rm` (without `--cached`) and `git mv` call `gitRepoElsewhere`, and `gitRepoElsewhere` now also asks when the line's own scope has set either variable, or when the analysis cannot tell (`lineSetsGitRepo` in `gitrepo.go`). The command-line forms (`--git-dir`, `--work-tree`, `-c core.worktree`) are the business of #448 and are not changed here.
+
+**Effect:** a line that sets `GIT_DIR` or `GIT_WORK_TREE` for a git command that overwrites files now asks with the reason "GIT_DIR or GIT_WORK_TREE may be set" instead of the reason from a later check. Tests: `prototype/cmd/synapse/gitrmmvenv_test.go` (the loop, strict and capture, 11 lines, 10 subtests failing on the base) and `TestGitRmAndMvInARepositoryNamedByTheEnvironmentAsk` in `prototype/internal/effects/gitrepo_test.go`. CI: 3283 tests, 0 failed, 4 skipped (4 allowed), analysis coverage 85.7%. Round 7 rerun (2026-12-26): 5439 of 5439 rows unchanged.
+
+## Defect 90: `mv .git old.git && git init` was not warned about, and undo failed and left HEAD on the wrong branch (2026-12-27, #469)
+
+**Command shape:** `mv .git old.git && git init -q` (also `;`, `mv -T`, `mv --no-clobber`, `mv .git ../old.git`, `cp -a .git old.git && rm -rf .git && git init -q`, `git init -q && git add -A` after it).
+
+**Cost:** the analysis recorded the move of `.git` but not the new `.git` that `git init` makes, so undo had nothing to remove there. Moving `old.git` back onto a `.git` that now held a fresh repository failed ("directory not empty"), `old.git` stayed behind, and HEAD stayed on the new repository's default branch instead of the branch the person was on. The line ran without a question, and nothing said undo could not take it back. Found in the review of #436.
+
+**Fix:** a `git init` (in the working folder, or in a folder named as its argument) whose target `.git` an earlier part of the same line moved or removed now raises an unrecoverable issue, so the line asks and the prompt says undo cannot take it back (`gitInitOverMoved` in `adapters.go`). Undo itself is unchanged: modelling the new `.git` as created would still leave a non-empty directory that `os.Remove` cannot take away, and the old repository's refs are the thing worth keeping.
+
+**Not covered:** a `git init` that creates `.git` where none was moved is not recorded as created in general (a plain `git init -q` followed by undo leaves the new `.git`; not checked here whether #486 covers it). `git clone` or `git init --separate-git-dir` over a moved `.git`, and a `GIT_DIR` set in the environment, are not read. A `git init` in a later step of the loop, after the move ran in an earlier step, is not seen, because the analysis works one line at a time.
+
+**Effect:** a line that moves or removes a repository and then makes a new one now asks. Tests: `prototype/cmd/synapse/gitaside_test.go` (the loop, strict and capture, 7 lines, each failing on the base, and a guard that a plain `mv .git old.git` is still undone with the same HEAD and refs and is not warned about), `prototype/internal/effects/gitinit_moved_test.go` (12 lines that must ask, all failing on the base, and 5 that must not raise this issue). Round 7: see the report on #469.
 
 ## Open defects
 
@@ -470,12 +616,12 @@ Found after the twenty-eight above, by reviews of their fixes, by reviewing the 
 - [#361](https://github.com/willardcsoriano/thesis/issues/361): where the analysis is off or not confident, a write inside a command substitution or through `>&`, or a conditional `cd`, `pushd` or `command cd`, before a removal is not followed, so undo can bring back the wrong content or another folder's file.
 - [#308](https://github.com/willardcsoriano/thesis/issues/308): files trashed on another filesystem than the home folder cannot be restored.
 - [#312](https://github.com/willardcsoriano/thesis/issues/312) and [#319](https://github.com/willardcsoriano/thesis/issues/319): a dropped connection or a terminate signal leaves the command running with no undo entry, or with no one watching it.
-- [#208](https://github.com/willardcsoriano/thesis/issues/208) and [#254](https://github.com/willardcsoriano/thesis/issues/254): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15) and two copy shapes (link-following copies and a copy in a loop).
+- [#208](https://github.com/willardcsoriano/thesis/issues/208) (closed: the lines keep asking) and [#254](https://github.com/willardcsoriano/thesis/issues/254): copies leave residue after undo: bidirectional rsync's extra nesting (the round-7 case now asks, defect 15) and two copy shapes (link-following copies and a copy in a loop).
 
 **The analysis asks when it need not, or stalls:**
 
 - [#322](https://github.com/willardcsoriano/thesis/issues/322): the network check refuses a read-only program at random when a trace line cannot be decoded.
-- [#325](https://github.com/willardcsoriano/thesis/issues/325): the unit-state query is refused, so `systemctl` inverses never apply.
+- [#325](https://github.com/willardcsoriano/thesis/issues/325) (closed as a limitation, not fixed): the unit-state query is refused, so `systemctl` and `service` lines always ask and no inverse applies. The inverse rules are tested against a scripted runner only.
 - [#256](https://github.com/willardcsoriano/thesis/issues/256): `rsync --delete` is not modelled against the overlay, so the last copies of a changed tree ask.
 - [#345](https://github.com/willardcsoriano/thesis/issues/345): once #330's fix lands, a read-only command asks when a quoted variable is only data (`date -d "$d"`, `history -s "$line"`, `file "$f"`), because the unknown word could be a writing option; that fix moves ten round-7 decisions of 5,439 from recoverable to asking.
 
@@ -489,7 +635,6 @@ Found after the twenty-eight above, by reviews of their fixes, by reviewing the 
 
 **The measurement:**
 
-- [#226](https://github.com/willardcsoriano/thesis/issues/226): the sandbox's per-user `TMPDIR` mask lets it see what the host cannot.
 - [#292](https://github.com/willardcsoriano/thesis/issues/292): small test gaps left by the copy-contents fix.
 
 ### Fixed, not yet numbered
@@ -504,3 +649,4 @@ Each landed on 2026-12-16 with a regression test, after review; what each change
 - [#210](https://github.com/willardcsoriano/thesis/issues/210): with the analysis off, a `2>` redirect was read as a truncating write (#339).
 - [#272](https://github.com/willardcsoriano/thesis/issues/272): a FIFO or a huge file at `~/.popt` hung or bloated rsync's analysis (#349).
 - [#334](https://github.com/willardcsoriano/thesis/issues/334): the same for an rsync filter file or an `xargs -a` file (#363).
+- [#226](https://github.com/willardcsoriano/thesis/issues/226): the sandbox's per-user `TMPDIR` mask was thought to let it see what the host cannot. No code change was needed: a test now pins that every unbounded destructive walk of `/tmp` gets the same label with and without a per-user folder (#443). Walks that depend on depth or on a path through that folder still differ, and are tracked in #484.

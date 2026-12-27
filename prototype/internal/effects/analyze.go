@@ -395,13 +395,17 @@ type state struct {
 	// globBeforeLine turns that check off for an expansion that only classifies a
 	// command whose words were already expanded at the right point.
 	globBeforeLine bool
-	a              *Analyzer
-	ctx            context.Context
-	src            string
-	an             *Analysis
-	depth          int
-	substs         map[*syntax.CmdSubst]*Analysis
-	virt           *overlay
+	// globDirs are the directories the last expansion listed to match a glob. A
+	// command whose words came from them acts on names a part running at the same
+	// time may add or take away (#481).
+	globDirs []string
+	a        *Analyzer
+	ctx      context.Context
+	src      string
+	an       *Analysis
+	depth    int
+	substs   map[*syntax.CmdSubst]*Analysis
+	virt     *overlay
 	// fed is set while interpreting a command whose standard input the line supplies.
 	fed bool
 }
@@ -667,6 +671,9 @@ func (st *state) racingMoves(starts []int) {
 				if (e.Kind == Write || e.Kind == Remove) && e.Hint == "" &&
 					(e.Path == mv.MovedTo || strings.HasPrefix(mv.MovedTo, e.Path+"/")) {
 					st.demoteMove(mv.Path, mv.MovedTo)
+					// The source is kept as bytes: a hardlink would share the inode
+					// the other stage writes through once the move put it there.
+					st.an.Effects = append(st.an.Effects, Effect{Kind: Write, Path: mv.Path, Source: mv.Source})
 					break
 				}
 			}
@@ -851,6 +858,7 @@ func (st *state) forLoop(x *syntax.ForClause, sc *scope) {
 		unbound()
 		return
 	}
+	defer st.listedByGlob(&call{src: st.text(x), sc: sc}, st.globDirs, len(st.an.Effects))
 	if len(items) > st.a.MaxLoop {
 		unbound()
 		st.issue(IssueUnresolved, st.text(x), fmt.Sprintf("loop over %d items is too many to analyse one by one", len(items)))
@@ -1073,6 +1081,7 @@ func (st *state) cfg(sc *scope, hit *string) *expand.Config {
 			if st.namesChangedIn(p) || st.madeByTheLine(p) {
 				st.globOverChange = true
 			}
+			st.globDirs = append(st.globDirs, p)
 			return readDirLikeBash(p)
 		},
 		CmdSubst:  func(w io.Writer, cs *syntax.CmdSubst) error { return st.runSubst(w, cs, sc) },
@@ -1083,6 +1092,7 @@ func (st *state) cfg(sc *scope, hit *string) *expand.Config {
 func (st *state) expand(words []*syntax.Word, sc *scope) ([]string, error) {
 	hit := ""
 	st.globOverChange = false
+	st.globDirs = nil
 	f, err := expand.Fields(st.cfg(sc, &hit), words...)
 	if hit != "" {
 		return nil, unknownVarError(hit)
@@ -1245,11 +1255,33 @@ func (st *state) call(c *syntax.CallExpr, sc *scope, pc *pipeCtx) {
 		return
 	}
 	args, aerr := st.expand(c.Args[1:], sc)
+	listed := st.globDirs
 	cl := &call{name: name[0], args: args, aerr: aerr, src: src, sc: sc, pc: pc, words: c.Args[1:]}
 	if len(c.Assigns) > 0 {
 		defer st.prefixAssigns(c.Assigns, sc, cl)()
 	}
+	defer st.listedByGlob(cl, listed, len(st.an.Effects))
 	st.dispatch(cl)
+}
+
+// listedByGlob records, when a command whose words a glob expanded went on to change
+// the tree, that it acted on the names the directories held before the line. A part
+// of a pipeline running at the same time that adds a name there may or may not be in
+// the set, so what the command did to it is unknown (#481); racingCopies asks.
+// from is the number of effects before the command.
+func (st *state) listedByGlob(c *call, dirs []string, from int) {
+	if len(dirs) == 0 || len(st.an.Effects) == from {
+		return
+	}
+	seen := map[string]bool{}
+	var roots []string
+	for _, d := range dirs {
+		if !seen[d] {
+			seen[d] = true
+			roots = append(roots, d)
+		}
+	}
+	st.an.reads = append(st.an.reads, copyRead{c: c, roots: roots})
 }
 
 // call is one command about to be interpreted.
