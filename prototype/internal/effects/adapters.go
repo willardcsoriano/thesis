@@ -1407,12 +1407,20 @@ func ruleGit(st *state, c *call) {
 		if o.has("cached") {
 			return
 		}
+		// A repository named by the environment is not the one around the folder,
+		// so the files it removes are not the ones that exist here (#482).
+		if st.gitRepoElsewhere(c, "git rm removes") {
+			return
+		}
 		for _, op := range o.operands {
 			if p := filepath.Join(wd, op); st.exists(p) {
 				st.add(c, Effect{Kind: Remove, Path: p})
 			}
 		}
 	case "mv":
+		if st.gitRepoElsewhere(c, "git mv overwrites") {
+			return
+		}
 		sub := *c
 		sub.args = rest
 		ruleMv(st, &sub)
