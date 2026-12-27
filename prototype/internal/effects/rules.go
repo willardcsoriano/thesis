@@ -807,7 +807,11 @@ func ruleLn(st *state, c *call) {
 		// which would otherwise be entered. A folder itself is entered either way
 		// under -n.
 		named := o.has("T", "no-target-directory")
-		if fi, ok := st.lstat(last); ok && o.has("n", "no-dereference") && fi.Mode()&fs.ModeSymlink != 0 {
+		// A trailing slash on the operand as written makes -n follow the link into its
+		// folder (GNU ln), so the link is made inside it and the operand is a folder as
+		// without -n. c.abs has already cleaned the slash away.
+		slash := strings.HasSuffix(ops[len(ops)-1], "/")
+		if fi, ok := st.lstat(last); ok && o.has("n", "no-dereference") && !slash && fi.Mode()&fs.ModeSymlink != 0 {
 			named = true
 		}
 		if !named && st.isDir(last) {

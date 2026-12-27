@@ -135,6 +135,29 @@ func TestLnDestinationThatIsALinkToAFolder(t *testing.T) {
 	}
 }
 
+// With a trailing slash on the operand, -n still follows the link into its folder
+// (GNU ln), so the line writes inside the folder and must never plan to remove the link.
+func TestLnNoDereferenceWithATrailingSlashEntersTheFolder(t *testing.T) {
+	wd := fixture(t)
+	os.Symlink("src", filepath.Join(wd, "lnk"))
+	for _, cmd := range []string{
+		"ln -sfn a.txt lnk/",
+		"ln -sf --no-deref a.txt lnk/",
+		"ln -sf --no-dereference a.txt lnk/",
+		"ln -snf a.txt lnk/",
+		"ln -sf -n a.txt lnk/",
+		"ln -sfnb a.txt lnk/",
+	} {
+		got := rel(wd, analyze(t, wd, cmd, false))
+		if contains(got, "remove lnk") {
+			t.Errorf("%s: %v, plans to remove the link the line enters", cmd, got)
+		}
+		if !contains(got, "create lnk/a.txt") {
+			t.Errorf("%s: %v, want create lnk/a.txt among them", cmd, got)
+		}
+	}
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {

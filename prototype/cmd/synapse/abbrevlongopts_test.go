@@ -19,7 +19,7 @@ import (
 // byte. A real cp and ln run each line, in a throwaway folder.
 func TestAbbreviatedLongOptionsAreUndoneOrAsked(t *testing.T) {
 	type row struct {
-		setup string // "A": a link to a folder copied over an existing one; "S": a link to replace
+		setup string // "A": a link to a folder copied over an existing one; "S": a link to replace; "N": "S" with a file in the linked folder
 		line  string
 		ask   bool // the line cannot be read as one command, so it must ask
 	}
@@ -35,6 +35,14 @@ func TestAbbreviatedLongOptionsAreUndoneOrAsked(t *testing.T) {
 		{"A", "cp --recursive --derefer C D", false},
 		{"S", "ln -sf --no-deref a.txt lnk", false},
 		{"S", "ln --symb --forc --no-d a.txt lnk", false},
+		// -n with a trailing slash still enters the folder: the link is written inside
+		// it, over the file that is there, and undo must put that file back.
+		{"N", "ln -sfn a.txt lnk/", false},
+		{"N", "ln -sf --no-deref a.txt lnk/", false},
+		{"N", "ln -snf a.txt lnk/", false},
+		{"N", "ln -sf -n a.txt lnk/", false},
+		{"N", "ln -sfnb a.txt lnk/", false},
+		{"S", "ln -sfn a.txt lnk/", false},
 		{"S", "cp -r --deref lnk out", false},
 		// A prefix that takes a value, written with = and with the value as the next word.
 		{"S", "mkdir out && cp -r --target-dir=out a.txt", false},
@@ -108,7 +116,10 @@ func abbrevFixture(t *testing.T, dir, setup string) {
 		if err := os.Symlink("dir_c", filepath.Join(dir, "C")); err != nil {
 			t.Fatal(err)
 		}
-	case "S":
+	case "S", "N":
+		if setup == "N" {
+			put(t, filepath.Join(dir, "dir_b", "a.txt"), "precious\n")
+		}
 		put(t, filepath.Join(dir, "dir_b", "item.txt"), "b\n")
 		put(t, filepath.Join(dir, "a.txt"), "top\n")
 		if err := os.Symlink("dir_b", filepath.Join(dir, "lnk")); err != nil {
