@@ -397,6 +397,9 @@ func (st *state) extractInto(c *call, base string, names []string, o extractOpts
 			continue
 		}
 		st.writeTo(c, p)
+		// The listing does not say which members are links, and a link a later part
+		// writes through leads out of the tree.
+		st.markLink(p)
 	}
 }
 
@@ -650,8 +653,11 @@ func ruleRsync(st *state, c *call) {
 	// exist yet) is the file itself, not a directory to copy into.
 	if fi, err := os.Lstat(dest); err == nil && !fi.IsDir() {
 		for _, l := range lines(out) {
-			if itemizeLine.MatchString(l) {
+			if m := itemizeLine.FindStringSubmatch(l); m != nil {
 				st.add(c, Effect{Kind: Write, Path: dest})
+				if m[1][1] == 'L' || m[1][0] == 'h' {
+					st.markLink(dest) // it replaced the file with a link
+				}
 				return
 			}
 		}
@@ -659,6 +665,9 @@ func ruleRsync(st *state, c *call) {
 	} else if err != nil && len(ops) == 2 && !strings.HasSuffix(ops[1], "/") {
 		if sfi, serr := os.Lstat(c.abs(ops[0])); serr == nil && !sfi.IsDir() {
 			st.add(c, Effect{Kind: Create, Path: dest})
+			if sfi.Mode()&fs.ModeSymlink != 0 {
+				st.markLink(dest) // a link copied as a link
+			}
 			return
 		}
 	}
@@ -706,6 +715,9 @@ func ruleRsync(st *state, c *call) {
 			// An existing entry whose content stays: rsync changes its permissions,
 			// owner, group, ACL or extended attributes.
 			st.add(c, Effect{Kind: Meta, Path: p})
+		}
+		if m[1][1] == 'L' || m[1][0] == 'h' {
+			st.markLink(p) // a symlink, or a hard link to another file of the transfer
 		}
 	}
 }
