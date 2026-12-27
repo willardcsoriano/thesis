@@ -520,8 +520,11 @@ func ruleRsync(st *state, c *call) {
 	// A backup's name depends on --suffix and on where --backup-dir is, --delete
 	// backs up too and an existing backup is overwritten, so they ask instead of
 	// being modelled. --suffix alone makes no backup (rsync 3.5.0), so it is not a
-	// trigger; with -b it asks through -b (#268).
-	if o.has("b", "backup", "backup-dir", "mkpath") {
+	// trigger; with -b it asks through -b (#268). --no-implied-dirs (and its alias
+	// --no-i-d, the only abbreviation rsync 3.5.0 takes of it) makes the parents of
+	// a -R path the same way: the dry run lists the file and not the directories
+	// above it, so undo left them (#480).
+	if o.has("b", "backup", "backup-dir", "mkpath", "no-implied-dirs", "no-i-d") {
 		st.unresolved(c, "rsync option that makes backups or parent directories its dry run does not list")
 		return
 	}
