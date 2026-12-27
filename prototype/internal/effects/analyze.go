@@ -91,6 +91,11 @@ type overlay struct {
 	// data exists nowhere else, so a later overwrite or removal of the destination
 	// destroys it, and the move can no longer be undone by moving back.
 	movedFrom map[string]string
+	// origin maps the same paths to where that data was before the line's first move
+	// of it. It is fixed when the move is recorded: walking movedFrom back instead
+	// reads a name the line has since reused for another file as part of the chain,
+	// and then the wrong file is the one captured (#507).
+	origin map[string]string
 	// shares maps a path that a demoted move left holding the inode of a file the line
 	// removed to that file. The removal is captured by hardlink, so a write to the path
 	// goes through the inode the capture holds and the file needs its bytes kept (#403).
@@ -126,7 +131,7 @@ type overlay struct {
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, shares: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -151,6 +156,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.movedFrom {
 		n.movedFrom[k] = v
+	}
+	for k, v := range o.origin {
+		n.origin[k] = v
 	}
 	for k, v := range o.shares {
 		n.shares[k] = v
@@ -1410,7 +1418,7 @@ func (st *state) add(c *call, e Effect) {
 		st.unmake(e.Path)
 		st.virt.removed[e.Path] = true
 		if e.MovedTo != "" {
-			st.virt.movedFrom[e.MovedTo] = e.Path
+			st.virt.recordMove(e.Path, e.MovedTo)
 		}
 	}
 	st.an.Effects = append(st.an.Effects, e)
@@ -1441,7 +1449,7 @@ func (st *state) carryMove(e *Effect) bool {
 	// still read as filled, and an rmdir of it as failing (#258).
 	st.unmake(e.Path)
 	st.virt.removed[e.Path] = true
-	st.virt.movedFrom[e.MovedTo] = e.Path
+	st.virt.recordMove(e.Path, e.MovedTo)
 	st.an.Effects = append(st.an.Effects, *e)
 	return true
 }
@@ -1537,15 +1545,17 @@ func (st *state) moveOntoALinePath(from, to string) bool {
 	return false
 }
 
-// chainRoot follows movedFrom back from p to the path the data first came from,
-// where it is at capture time. The walk is bounded, so a cycle cannot loop.
+// recordMove records a move of from to to. Data an earlier move of the line put at
+// from keeps the origin it had.
+func (o *overlay) recordMove(from, to string) {
+	o.origin[to] = o.chainRoot(from)
+	o.movedFrom[to] = from
+}
+
+// chainRoot is the path the data at p first came from, where it is at capture time.
 func (o *overlay) chainRoot(p string) string {
-	for i := 0; i <= len(o.movedFrom); i++ {
-		src, ok := o.movedFrom[p]
-		if !ok {
-			return p
-		}
-		p = src
+	if root, ok := o.origin[p]; ok {
+		return root
 	}
 	return p
 }
@@ -1601,7 +1611,7 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 			continue
 		}
 		if q == e.Path {
-			root := st.virt.chainRoot(src)
+			root := st.virt.chainRoot(q)
 			switch e.Kind {
 			case Create:
 				continue
@@ -1622,7 +1632,7 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 		}
 		rel, _ := filepath.Rel(q, e.Path)
 		orig := *e
-		root := st.virt.chainRoot(src)
+		root := st.virt.chainRoot(q)
 		orig.Path = filepath.Join(root, rel)
 		_, err := os.Lstat(orig.Path)
 		there := st.virt.madeInMoved(root, orig.Path) || err == nil
@@ -1683,20 +1693,27 @@ func (st *state) keepBytes(src, source string) {
 // recorded as a write of the origin, which the plan captures as content.
 func (st *state) demoteMove(src, dst string, written bool) {
 	root := st.virt.chainRoot(src)
-	nodes := map[string]bool{root: true}
-	for grew := true; grew; {
-		grew = false
-		for _, x := range st.an.Effects {
-			if x.Kind == Remove && x.MovedTo != "" && nodes[x.Path] && !nodes[x.MovedTo] {
-				nodes[x.MovedTo] = true
-				grew = true
-			}
+	if st.virt.movedFrom[dst] == src {
+		root = st.virt.chainRoot(dst) // src may since hold another file's data
+	}
+	// The moves of this data, in the order the line makes them. A name stops holding
+	// it once a move puts something else there, so that file's own moves stay.
+	holds := map[string]bool{root: true}
+	chain := map[int]bool{}
+	for i, x := range st.an.Effects {
+		if x.Kind != Remove || x.MovedTo == "" {
+			continue
+		}
+		if holds[x.Path] {
+			chain[i], holds[x.MovedTo] = true, true
+		} else {
+			delete(holds, x.MovedTo)
 		}
 	}
 	source, demoted := "", false
 	kept := st.an.Effects[:0]
-	for _, x := range st.an.Effects {
-		if x.Kind == Remove && x.MovedTo != "" && nodes[x.Path] && nodes[x.MovedTo] {
+	for i, x := range st.an.Effects {
+		if chain[i] {
 			if x.Path != root {
 				continue // an intermediate link: the origin's removal covers it
 			}
@@ -1709,8 +1726,11 @@ func (st *state) demoteMove(src, dst string, written bool) {
 	if written && demoted {
 		st.keepBytes(root, source)
 	}
-	for q := range nodes {
-		delete(st.virt.movedFrom, q)
+	for q, o := range st.virt.origin {
+		if o == root {
+			delete(st.virt.movedFrom, q)
+			delete(st.virt.origin, q)
+		}
 	}
 }
 

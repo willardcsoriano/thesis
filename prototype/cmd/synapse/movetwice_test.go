@@ -57,6 +57,22 @@ func TestFolderMovedTwiceInOneLineIsUndoneOrAsked(t *testing.T) {
 		"mkdir n && mv d n/ && mv n/d k && rmdir n",
 		"mv a.txt b.txt && mkdir a.txt && touch a.txt/f && rm a.txt/f && rm b.txt",
 		"mv sub moved && mkdir sub && touch sub/f && rm sub/f && rm moved/f",
+		// A different file or folder moved onto a name the chain passed through: the
+		// chain must still lead back to where its own data was (#507 review 3).
+		"mv a.txt m && mv m k && mv keep.txt m && mv b.txt k",
+		"mv a.txt m && mv m k && mv keep.txt m && mv m n && mv b.txt k",
+		"mv a.txt m && mv m k && mv keep.txt m && cp b.txt k",
+		"mv sub m && mv m k && mv other m && mv a.txt k/f",
+		"mv sub m && mv m k && mv other m && mv a.txt k/d/g",
+		// The same, where the reused name is one the line first moved the data from.
+		"mv a.txt k && mv keep.txt a.txt && mv b.txt k",
+		"mv a.txt k && mv keep.txt a.txt && cp b.txt k",
+		"mv a.txt k && mv keep.txt a.txt && rm k",
+		"mv a.txt k && mv keep.txt a.txt && echo z > k",
+		"mv a.txt k && mv keep.txt a.txt && mv a.txt n && mv b.txt k",
+		"mv sub k && mv other sub && mv a.txt k/f",
+		"mv sub k && mv other sub && rm -r k",
+		"cp a.txt m && mv m k && mv keep.txt m && mv b.txt k",
 	}
 	for _, mode := range []string{"strict", "capture"} {
 		for _, line := range rows {
@@ -71,6 +87,10 @@ func TestFolderMovedTwiceInOneLineIsUndoneOrAsked(t *testing.T) {
 				put(t, filepath.Join(dir, "notes.txt"), "N\n")
 				put(t, filepath.Join(dir, "d", "keep"), "k\n")
 				put(t, filepath.Join(dir, "tmp", "keep"), "t\n")
+				put(t, filepath.Join(dir, "sub", "d", "g"), "g\n")
+				put(t, filepath.Join(dir, "other", "f"), "other f\n")
+				put(t, filepath.Join(dir, "other", "g"), "other g\n")
+				put(t, filepath.Join(dir, "keep.txt"), "kept\n")
 				t.Chdir(dir)
 				before := takeTree(t, dir)
 
