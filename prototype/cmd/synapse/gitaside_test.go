@@ -28,6 +28,13 @@ var gitAsideLines = []string{
 	"mv --no-clobber .git old.git && git init -q",
 	"cp -a .git old.git && rm -rf .git && git init -q",
 	"mv .git ../old.git && git init -q",
+	// An abbreviated long option is expanded before the rules read the line, and
+	// the guard has to see the line after that (the review of #442, where a merge
+	// of main had dropped the guard and no test used these).
+	"mv .git old.git && git init -q --initial-br main",
+	"mv .git old.git && git init -q --temp /usr/share/git-core/templates",
+	"mv .git old.git && git init -q --obj sha1",
+	"mv .git old.git && git init -q --ref-f files",
 }
 
 // gitAsideFolder makes a repository whose commit is on the branch "other" and

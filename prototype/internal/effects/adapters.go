@@ -1261,6 +1261,29 @@ var gitSafe = []string{"git", "-c", "core.fsmonitor=false", "-c", "core.hooksPat
 
 var gitLocalSafe = setOf(`add commit fetch clone stash tag remote config notes worktree submodule branch switch push`)
 
+// gitInitOverMoved asks for a git init that makes its repository where an earlier
+// part of the line moved or removed one (mv .git old.git && git init). The new
+// repository holds many files that nothing records as made, so undo cannot take it
+// away to put the old one back: it fails on the directory that is not empty and
+// leaves HEAD on the new repository's default branch (#469). Every operand is
+// tried, since an option may take a value before the directory. It reports whether
+// it asked.
+func (st *state) gitInitOverMoved(c *call, wd string, rest []string) bool {
+	dirs := []string{wd}
+	for _, a := range rest {
+		if !strings.HasPrefix(a, "-") {
+			dirs = append(dirs, c.abs(a))
+		}
+	}
+	for _, d := range dirs {
+		if st.virt.wasRemoved(filepath.Join(d, ".git")) {
+			st.unrec(c, "git init makes a new repository where an earlier part of the line moved or removed one, and undo cannot take the new one away to put the old one back")
+			return true
+		}
+	}
+	return false
+}
+
 func ruleGit(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
@@ -1329,6 +1352,9 @@ func ruleGit(st *state, c *call) {
 	case "clean":
 		st.gitClean(c, rest)
 	case "init":
+		if st.gitInitOverMoved(c, wd, rest) {
+			return
+		}
 		st.gitInit(c, wd, c.args[:len(c.args)-len(rest)-1], rest)
 	case "checkout", "restore", "switch":
 		if o.has("staged") && !o.has("worktree", "W") {
