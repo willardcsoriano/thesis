@@ -56,7 +56,9 @@ func TestGitGlobalSplit(t *testing.T) {
 		retargeted bool
 	}{
 		{[]string{"reset", "--hard"}, "", "reset", []string{"--hard"}, false},
-		{[]string{"-C", "a", "-C", "b", "reset"}, "b", "reset", []string{}, false},
+		{[]string{"-C", "a", "-C", "b", "reset"}, "a/b", "reset", []string{}, false},
+		{[]string{"-C", "a", "-C", "/abs", "-C", "c", "reset"}, "/abs/c", "reset", []string{}, false},
+		{[]string{"-C", "a", "-C", "", "reset"}, "a", "reset", []string{}, false},
 		{[]string{"-c", "x=y", "status"}, "", "status", []string{}, false},
 		{[]string{"--git-dir=g", "reset", "--hard"}, "", "reset", []string{"--hard"}, true},
 		{[]string{"--git-dir", "g", "--work-tree", "w", "reset"}, "", "reset", []string{}, true},
