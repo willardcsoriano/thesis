@@ -20,13 +20,13 @@ import (
 func TestCopyFollowingALinkIsUndoneWithItsTree(t *testing.T) {
 	for _, tc := range []struct {
 		name, line string
-		mustAsk    bool // the line copies through a path it made, which the analysis cannot read
+		mustAsk    bool // the analysis cannot list what the copy makes
 	}{
 		{"-rL", "cp -rL C D", false},
 		{"-rH", "cp -rH C D", false},
 		{"--dereference", "cp -r --dereference C D", false},
 		{"-RL", "cp -RL C D", false},
-		{"link in the tree", "cp -rL T D", false},
+		{"link in the tree", "cp -rL T D", true},
 		{"link made earlier in the line", "ln -s dir_c L && cp -rL L D", true},
 		{"link made earlier, -H", "ln -s dir_c L && cp -rH L D", true},
 		{"without following", "cp -r C D", false},

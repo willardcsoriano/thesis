@@ -89,12 +89,8 @@ func cleanDir(c *call, globals []string) (dir, unknown string) {
 		switch a := globals[i]; {
 		case a == "-C" && i+1 < len(globals):
 			i++
-			switch to := globals[i]; {
-			case to == "":
-			case filepath.IsAbs(to) || dir == c.sc.wd:
-				dir = c.abs(to)
-			default:
-				dir = filepath.Join(dir, to)
+			if to := globals[i]; to != "" {
+				dir = gitChdir(c, dir, to)
 			}
 		case a == "--no-pager", a == "-P", a == "-p", a == "--paginate":
 		default:
@@ -115,6 +111,17 @@ func (st *state) gitClean(c *call, rest []string) {
 		return
 	}
 	if cmd.dry {
+		return
+	}
+	// The words above were read by the analysis, not by bash, and two spellings are
+	// read differently (#485). Bash keeps a carriage return as an ordinary
+	// character in a word, so -e keep<CR>zz is one pattern, where the parser ends
+	// the word there. And bash expands a tilde after = or : in a word that starts
+	// like an assignment (-e a=~), where the analysis keeps it as typed. Neither
+	// reading can be told apart from the source cheaply, so a clean whose source
+	// holds one is not listed beforehand.
+	if strings.Contains(c.src, "\r") || strings.Contains(c.src, "=~") || strings.Contains(c.src, ":~") {
+		st.unresolved(c, "git clean with a carriage return or a tilde after = or : in its words, which the shell may read differently from the analysis")
 		return
 	}
 	// The dry run below is made before the line runs. Rather than model what the

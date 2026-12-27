@@ -42,7 +42,6 @@ func TestCpFollowingALinkRecordsTheTreeItMakes(t *testing.T) {
 		{"cp -rH C D", all},
 		{"cp -r --dereference C D", all},
 		{"cp -RL C D", all},
-		{"cp -rL T D", []string{"create D", "create D/inner", "create D/inner/f", "create D/inner/sub", "create D/inner/sub/g", "create D/own"}},
 		// Not following: the link is copied as a link, one new path.
 		{"cp -r C D", []string{"create D"}},
 		{"cp -rP C D", []string{"create D"}},
@@ -73,6 +72,9 @@ func TestCpFollowingWhatCannotBeListedAsks(t *testing.T) {
 		"ln -s dir_c L && cp -rH L D",                 // the same, command-line only
 		"mkdir M && ln -s ../dir_c M/x && cp -rL M D", // a link made inside the tree
 		"cp -rL dir_c D",                              // a link in the tree leading back above it
+		"cp -rL T D",                                  // -L copies the folder a link in the tree points at
+		"cp -rL C dir_c/new",                          // into the folder the link points at
+		"cp -rH C dir_c",
 		"cp -rLP C D",                                 // follows and keeps: which is last is not read
 		"cp -aL C D",
 	} {
