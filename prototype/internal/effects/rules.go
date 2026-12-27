@@ -659,6 +659,7 @@ func (st *state) copyReadsChangedTree(c *call, byContent, follows bool, roots ..
 	case byContent && changed:
 		st.unresolved(c, "an earlier part of the line changes the tree it copies, so what it transfers cannot be listed beforehand")
 	default:
+		st.an.reads = append(st.an.reads, copyRead{c: c, roots: roots, byContent: byContent})
 		return false
 	}
 	return true
@@ -802,7 +803,7 @@ func ruleTouch(st *state, c *call) {
 	for _, op := range o.operands {
 		p := c.abs(op)
 		if st.exists(p) {
-			st.virt.touched[p] = true
+			st.touch(p)
 		} else if !o.has("c", "no-create") {
 			st.add(c, Effect{Kind: Create, Path: p})
 		}
