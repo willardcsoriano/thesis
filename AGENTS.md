@@ -22,7 +22,7 @@ The work is split between one main session, one builder and one permanent paper 
 | `thesis-<job>` | Temporary: one long job, such as a rented live run, ended when it lands | That job's issues only |
 
 - **`thesis-paper` is permanent.** Never end it, delete its conversation or remove its locked worktree (`file-safety-study`), whatever cleanup or restructure is under way. `.github/permanent-sessions` names it. A stop and resume the owner asks for keeps all three.
-- The main session runs `/loop 30m /mydeliver` (the owner's decision, 2026-12-27). It runs without the watchdog's restart or the Healthchecks ping, which are one per machine and held by the owner's configuration repository, until its issue #808 makes them per repository. So start it again after a restart or resume.
+- The main session runs `/loop 30m /mydeliver` (the owner's decision, 2026-12-27). The loop does not survive a restart or resume, so start it again after one.
 - Rentals (`tools/rent/`) need the owner's yes on the cost before a machine is created.
 - Issues here are public: anyone other than the owner appears as initials or a role, never a name.
 
