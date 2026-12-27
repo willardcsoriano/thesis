@@ -1,0 +1,22 @@
+# Defect #542: a cd in a subshell, pipe or untaken branch moved where the pre-run save looked
+
+## Overview
+
+Defect #542 in the pre-run save (`prototype/internal/precapture`): inside `if`, `for`, `while` or `case`, a `cd` that bash does not keep (in a subshell, a pipeline stage or a branch not taken) still moved the folder the save copied from. The file `rm` removed was never saved, so with the analysis off undo did not bring it back. It was found on 2026-12-27 and is tracked as issue #542. The plan now walks a compound line as bash runs it, and saves from every folder the line reaches when it cannot tell which one `rm` is in. The list of all defects is the files in this folder.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Details](#details)
+
+## Details
+
+**Command shape:** `if true; then cd sub; (cd ..); rm a; fi`, and the same with `if false; then cd ..; fi`, `true | cd ..`, a substitution or a background job in place of the subshell; `for i in 1 2; do rm a; cd sub; done`; `f() { rm a; }; if true; then cd sub; f; fi`; and `case x in x) cd sub;& y) rm a;; esac`.
+
+**Cost:** `sub/a` was removed with no warning and undo did not restore it. All but the `;&` line needed the analysis off; the `;&` line also lost the file with it on, in strict and capture.
+
+**Cause:** the plan walked everything inside a compound command as a flat list of calls, so each `cd` applied to the calls written after it wherever it sat. The analysis joined the items of a `case` as alternatives and did not see that `;&` runs the next item after this one.
+
+**Fix:** in the plan, each part of a compound command starts from a copy of the folder bash gives it. Where a folder change may or may not have happened, what `rm` names is saved, and `git clean` is previewed, from every folder the line was followed into, and the line is not counted as covered. A copy of a file the line leaves alone changes nothing at undo. A pipe whose last stage changes folder, on a line that mentions `lastpipe`, is treated the same way. In the analysis, a `case` item also starts from where an earlier item without `;;` left off.
+
+**Effect:** `prototype/cmd/synapse/cdkept_test.go` runs 23 lines through the loop with the analysis strict, in capture mode and off; 15 of the 69 runs failed before the fix. Each now restores every file or asks with the warning that undo will not restore it. Round 7: see the report on #542.
