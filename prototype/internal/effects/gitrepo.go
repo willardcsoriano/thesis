@@ -44,10 +44,24 @@ func (st *state) gitRepoElsewhere(c *call, what string) bool {
 	switch {
 	case gitRedirected(c.args):
 		st.unresolved(c, "git is told which repository or working tree to use by --git-dir, --work-tree or core.worktree, which is not followed, so what "+what+" cannot be listed beforehand")
-	case len(envValues("GIT_DIR", os.Environ(), st.a.Env)) > 0, len(envValues("GIT_WORK_TREE", os.Environ(), st.a.Env)) > 0:
+	case len(envValues("GIT_DIR", os.Environ(), st.a.Env)) > 0, len(envValues("GIT_WORK_TREE", os.Environ(), st.a.Env)) > 0,
+		st.lineSetsGitRepo(c):
 		st.unresolved(c, "GIT_DIR or GIT_WORK_TREE may be set, which is not followed, so what "+what+" cannot be listed beforehand")
 	default:
 		return false
 	}
 	return true
+}
+
+// lineSetsGitRepo reports whether the line itself may have set GIT_DIR or
+// GIT_WORK_TREE for this command: in front of it (GIT_DIR=x git ...), by an earlier
+// export, or by something the analysis cannot see through. The process and caller
+// environments are read separately, so this looks only at what the line did (#482).
+func (st *state) lineSetsGitRepo(c *call) bool {
+	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE"} {
+		if _, set, ok := c.sc.lookup(name, nil); !ok || set {
+			return true
+		}
+	}
+	return false
 }
