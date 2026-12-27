@@ -1450,20 +1450,29 @@ func ruleGit(st *state, c *call) {
 			if root == "" {
 				return
 			}
-			name, start, ok := gitNewBranchOperands(rest)
-			if !ok {
+			// The name and starting point are read by option, not by position, so
+			// that "checkout HEAD~1 -b nb" starts at HEAD~1. A line that reading by
+			// position cannot follow stays unresolved: a name given in the option
+			// itself (-bnb, --create=nb), a "--" (after which git switch still takes
+			// a starting point) or a third word.
+			nb := parseNewBranch(sub, rest)
+			if _, _, separate := gitNewBranchOperands(rest); !separate {
 				st.unresolved(c, "the branch name or its starting point could not be determined")
 				return
+			}
+			start := nb.start
+			if start == "" {
+				start = "HEAD"
 			}
 			// ... over files git does not track and over changes it does.
 			if forced {
 				st.gitTargetWrites(c, wd, root, start, nil)
 			}
-			st.gitNewBranch(c, root, name, o.has("B", "C", "force-create"))
+			st.gitNewBranch(c, root, nb.name, nb.start, nb.track, o.has("B", "C", "force-create"))
 			// A create moves the tree as well when it is merged, or starts from a
 			// commit other than the one checked out. Preview it as the switch it
 			// also is. A forced one was previewed above.
-			if !forced && (o.has("m", "merge") || operandAt(rest, 1) != "") {
+			if !forced && (o.has("m", "merge") || nb.start != "") {
 				st.gitDirtyWrites(c, wd, nil)
 			}
 			return
@@ -2102,9 +2111,16 @@ func insideAny(p string, set map[string]bool) bool {
 // gitNewBranch records that a command creates a branch and switches to it. The undo
 // switches back and deletes the branch, which is safe because it holds no commits of
 // its own yet. Forcing onto an existing branch moves it, which this does not undo.
-func (st *state) gitNewBranch(c *call, root, name string, force bool) {
+func (st *state) gitNewBranch(c *call, root, name, start string, track, force bool) {
 	if name == "" {
 		st.unresolved(c, "the branch name could not be determined")
+		return
+	}
+	if track && start != "" && !st.isBranchName(c, root, start) {
+		// git moves the index and the work tree to the start point and only then
+		// finds that it cannot set up tracking, so the line fails with the tree
+		// already rewritten and nothing for undo to put back.
+		st.unrec(c, "git checkout --track at a start point that is not a branch rewrites the files and then fails")
 		return
 	}
 	if force {
@@ -2123,6 +2139,90 @@ func (st *state) gitNewBranch(c *call, root, name string, force bool) {
 	}
 	st.an.States = append(st.an.States, StateChange{Subject: "git:branch:" + name, Change: "git creates branch " + name,
 		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, {"git", "-C", root, "branch", "-D", name}}, Source: c.src})
+}
+
+// newBranch is what a branch-creating git checkout or switch names: the new branch,
+// the start point after it, and whether the line asks git to set up tracking.
+type newBranch struct {
+	name, start string
+	track       bool
+}
+
+// parseNewBranch reads the branch name, the start point and the tracking request the
+// way git's option parser does. The name is the value of -b or -B (checkout) or -c or
+// -C (switch), given as the next word or attached (-bnb, -tbnb), or of --create or
+// --force-create, given after an equals sign or as the next word. The start point is
+// the first word that is not an option or a value. For --track (or an abbreviation) and
+// --no-track the last one wins, and a short cluster holding t, ahead of the letter that
+// takes the name, is --track. A word is never mistaken for a branch name because it
+// comes first: git checkout HEAD~1 -b nb names nb and starts at HEAD~1.
+func parseNewBranch(sub string, rest []string) newBranch {
+	valued := "bB"
+	if sub == "switch" {
+		valued = "cC"
+	}
+	var nb newBranch
+	named := false
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		switch {
+		case a == "--":
+			return nb
+		case strings.HasPrefix(a, "--"):
+			name, val, has := strings.Cut(a[2:], "=")
+			switch {
+			case sub == "switch" && ((len(name) >= 2 && strings.HasPrefix("create", name)) || (len(name) >= 7 && strings.HasPrefix("force-create", name))):
+				if !has && i+1 < len(rest) {
+					i++
+					val = rest[i]
+				}
+				nb.name, named = val, true
+			case name == "no-track" || (len(name) > 3 && strings.HasPrefix("no-track", name)):
+				nb.track = false
+			case len(name) >= 2 && strings.HasPrefix("track", name):
+				nb.track = true
+			}
+		case len(a) > 1 && a[0] == '-':
+			for j := 1; j < len(a); j++ {
+				if a[j] == 't' {
+					nb.track = true
+				}
+				if strings.IndexByte(valued, a[j]) >= 0 {
+					val := a[j+1:]
+					if val == "" && i+1 < len(rest) {
+						i++
+						val = rest[i]
+					}
+					nb.name, named = val, true
+					break
+				}
+			}
+		default:
+			if nb.start == "" {
+				nb.start = a
+			}
+		}
+	}
+	if !named {
+		nb.name = ""
+	}
+	return nb
+}
+
+// isBranchName reports whether start names a local or remote-tracking branch the way
+// git's tracking setup reads it: the full name it expands to has to be under
+// refs/heads/ or refs/remotes/. A revision expression (side~1, side^{commit},
+// origin/side@{0}) names a commit and expands to nothing, so git refuses tracking
+// there after it has rewritten the tree. rev-parse --symbolic-full-name prints the
+// expansion only for a name that is a ref. A command that exits non-zero is not an
+// error to the runner, so the answer is whether it printed a full name.
+func (st *state) isBranchName(c *call, root, start string) bool {
+	out, err := st.readOnly(c, []string{"git", "-C", root, "rev-parse", "--verify", "-q", "--symbolic-full-name", start})
+	if err != nil {
+		return false
+	}
+	full := strings.TrimSpace(string(out))
+	return strings.HasPrefix(full, "refs/heads/") || strings.HasPrefix(full, "refs/remotes/")
 }
 
 // stashSub is the subcommand of git stash: the first argument when it does not

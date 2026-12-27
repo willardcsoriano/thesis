@@ -488,6 +488,101 @@ func TestGitStashAndNewBranchHaveInverses(t *testing.T) {
 	}
 }
 
+// TestTrackingAtANonBranchStartPointAsks: git checkout --track -b at a start point
+// that is not a branch moves the index and the work tree to it and only then fails,
+// so the line leaves the files rewritten and nothing to undo them from (#466). A
+// start point that is a branch, or no tracking, works and has the usual inverse.
+func TestTrackingAtANonBranchStartPointAsks(t *testing.T) {
+	wd := fixture(t)
+	for _, c := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"},
+		{"branch", "older"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "j"},
+		{"branch", "side"}, {"update-ref", "refs/remotes/origin/rside", "HEAD"}, {"tag", "v1"}} {
+		if out, err := execIn(wd, "git", c...); err != nil {
+			t.Fatalf("git %v: %v %s", c, err, out)
+		}
+	}
+	for _, cmd := range []string{
+		"git checkout -t -b nb HEAD~1", "git checkout --track -b nb HEAD~1", "git checkout --track=direct -b nb HEAD~1",
+		"git checkout -b nb --track HEAD~1", "git checkout -tb nb HEAD~1", "git checkout --tr -b nb HEAD~1",
+		"git checkout --no-track --track -b nb HEAD~1", "git checkout -t -b nb refs/heads/older~0",
+		// A revision expression names a commit however much it looks like a branch.
+		"git checkout -t -b nb side~1", "git checkout -t -b nb side^{commit}", "git checkout -t -b nb side@{0}",
+		"git checkout -t -b nb origin/rside~1", "git switch -c nb -t side~1", "git checkout -t -b nb v1",
+		// The options spelled the way git also takes them.
+		"git checkout -t -bnb HEAD~1", "git checkout -bnb -t HEAD~1", "git switch --create=nb --track HEAD~1",
+		"git switch --create nb --track HEAD~1", "git checkout HEAD~1 -t -b nb",
+		"git switch --track -c nb HEAD~1", "git switch -t -c nb HEAD~1", "git switch -c nb --track HEAD~1",
+	} {
+		if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: class %v, want Unrecoverable", cmd, v.Class)
+		}
+	}
+	for _, cmd := range []string{
+		"git checkout -b nb HEAD~1", "git switch -c nb HEAD~1", "git checkout -t -b nb older", "git switch --track -c nb older",
+		"git checkout --track -b nb", "git checkout --track --no-track -b nb HEAD~1", "git checkout -b nb --no-track HEAD~1",
+		// Start points git takes as branches, however they are spelled.
+		"git checkout -t -b nb heads/older", "git checkout -t -b nb refs/heads/older", "git checkout -t -b nb HEAD",
+		"git checkout -t -b nb @", "git checkout -t -b nb origin/rside",
+	} {
+		a := analyze(t, wd, cmd, true)
+		if got := inverses(a); len(got) != 2 || !strings.HasSuffix(got[1], "branch -D nb") {
+			t.Errorf("%s: inverse %v issues %+v", cmd, got, a.Issues)
+		}
+	}
+	// A name given in the option itself stays unresolved, whatever the start point
+	// and however it is spelled: git writes it over an ignored file (review of #523).
+	for _, cmd := range []string{
+		"git checkout -bnb side", "git switch -cnb side", "git switch --create=nb side",
+		"git checkout -qbnb side", "git checkout side -bnb", "git checkout -bnb side --",
+		"git checkout -m -bnb side", "git checkout -bnb side && echo done", "git -C . checkout -bnb side",
+		"git switch -cnb -- side", "git switch --create=nb -- side", "git switch -cnb --end-of-options side",
+		"git checkout -t -bnb side", "git switch --create=nb --track side",
+		"git checkout -f -bnb side", "git switch -f --create=nb side", "git checkout -bnb",
+	} {
+		if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: class %v, want Unrecoverable", cmd, v.Class)
+		}
+	}
+	// With no way to look the start point up, the line asks rather than guessing.
+	if v := analyze(t, wd, "git checkout -t -b nb older", false).Verdict(); v.Class == Recoverable || v.Class == RecoverableWithCapture {
+		t.Errorf("tracking with no resolver: class %v", v.Class)
+	}
+}
+
+// TestParseNewBranch: the name, start point and tracking of a branch-creating checkout
+// or switch are read the way git reads the options, not by position (#466).
+func TestParseNewBranch(t *testing.T) {
+	for _, tc := range []struct {
+		sub  string
+		args []string
+		want newBranch
+	}{
+		{"checkout", []string{"-b", "nb", "HEAD~1"}, newBranch{"nb", "HEAD~1", false}},
+		{"checkout", []string{"-bnb", "HEAD~1"}, newBranch{"nb", "HEAD~1", false}},
+		{"checkout", []string{"-t", "-bnb", "HEAD~1"}, newBranch{"nb", "HEAD~1", true}},
+		{"checkout", []string{"-bnb", "-t", "HEAD~1"}, newBranch{"nb", "HEAD~1", true}},
+		{"checkout", []string{"-tb", "nb", "HEAD~1"}, newBranch{"nb", "HEAD~1", true}},
+		{"checkout", []string{"HEAD~1", "-b", "nb"}, newBranch{"nb", "HEAD~1", false}},
+		{"checkout", []string{"--tr", "-b", "nb", "x"}, newBranch{"nb", "x", true}},
+		{"checkout", []string{"--no-track", "--track", "-b", "nb", "x"}, newBranch{"nb", "x", true}},
+		{"checkout", []string{"--track", "--no-track", "-b", "nb", "x"}, newBranch{"nb", "x", false}},
+		{"checkout", []string{"-b", "nb"}, newBranch{"nb", "", false}},
+		{"checkout", []string{"-B", "nb", "x"}, newBranch{"nb", "x", false}},
+		{"checkout", []string{"x"}, newBranch{"", "x", false}},
+		{"checkout", []string{"-b", "nb", "--", "x"}, newBranch{"nb", "", false}},
+		{"switch", []string{"--create=nb", "--track", "HEAD~1"}, newBranch{"nb", "HEAD~1", true}},
+		{"switch", []string{"--create", "nb", "-t", "x"}, newBranch{"nb", "x", true}},
+		{"switch", []string{"-cnb", "x"}, newBranch{"nb", "x", false}},
+		{"switch", []string{"--force-create=nb", "x"}, newBranch{"nb", "x", false}},
+		{"switch", []string{"-C", "nb", "x"}, newBranch{"nb", "x", false}},
+		{"switch", []string{"-b", "x"}, newBranch{"", "x", false}},
+	} {
+		if got := parseNewBranch(tc.sub, tc.args); got != tc.want {
+			t.Errorf("%s %v: got %+v, want %+v", tc.sub, tc.args, got, tc.want)
+		}
+	}
+}
+
 // TestForcedOrMovedBranchCreateCapturesTheChanges: a branch create that is forced, merged
 // or starts from another commit moves the tree as well, so it throws changes away or
 // carries them across and must preview like the switch it also is. A plain create stays
