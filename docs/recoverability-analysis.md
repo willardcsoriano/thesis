@@ -209,7 +209,7 @@ For each simple command, `dispatch` decides what it is, in this order. The first
 5. **A read-only form** (`ls`, `cat`, `grep`, `sed` without `-i`, `git log`, …) has no effects.
 6. **An unknown working directory** makes the command unresolved. Every rule checks that its targets exist, and nothing exists under an unknown directory, so a rule run here would wrongly report "no effect".
 7. **A mutating rule** derives effects from the arguments, flag-aware and existence-aware: `cp a b` is a write when `b` exists and a create when it does not; `rm` of a directory without `-r` is nothing; `chmod` to the current octal mode is nothing.
-8. **A state tool** (`apt`, `systemctl`, `pip`, `docker`, `ufw`, …): read-only forms pass; `apt`, `apt-get`, `dpkg`, `systemctl`, `service` are modelled with inverses; any other form is unrecoverable.
+8. **A state tool** (`apt`, `systemctl`, `pip`, `docker`, `ufw`, …): read-only forms pass; `apt`, `apt-get`, `dpkg` are modelled with inverses; `systemctl` and `service` have rules that derive inverses but the unit-state query is refused under the real runner, so those lines ask (#325); any other form is unrecoverable.
 9. **A named unrecoverable effect** (`kill`, `mount`, `mkfs.*`, `useradd`, `reboot`, …).
 10. **An interpreter** (`python`, `perl`, `node`, …) is opaque, and unrecoverable when it executes code piped in.
 11. **Anything else is unknown, and unknown asks.**
@@ -224,7 +224,7 @@ When a target is only known at run time, the analysis finds it by running a form
 - **`find`.** The expression is rewritten so each action that would change something (`-delete`, `-exec`, `-execdir`, `-ok`, `-okdir`) becomes a `-printf` that reports which action fired on which path, and each printing action becomes `-true`. The same expression then lists its own targets. The rewrite is refused if any action token survives.
 - **Fixed dry-run adapters** for `tar -x`, `unzip`, `rsync`, `rename`, `git` (`clean`, `reset --hard`, `checkout`, `restore`, `stash`, `checkout -b`), and for package and service state (`apt-get -s`, `dpkg-query`, `systemctl is-active`). Each is a fixed argument list, never assembled from user text beyond its operands. git runs with repository hooks, fsmonitor, and external diff disabled, so a repository cannot make a query run its own code.
 
-Resolution is refused, and the command is unresolved, when the command is privileged (resolving as the current user could miss what root can reach and read as "nothing found"), when the directory is unknown, when no runner is configured, or when a bound is hit. Every resolver runs through a runner with an 8 MiB output cap and a timeout, under **bubblewrap** where available: the whole filesystem mounted read-only, network and other namespaces unshared, dying with its parent. Bubblewrap is defence in depth; the read-only proof is what is relied on. Every resolver also runs under **strace**, following each process it starts, and is refused (unresolved) if any of them takes input from outside the files: a socket of any family but AF_UNIX, an io_uring, or an AF_UNIX socket that reaches a live daemon, an abstract address, or a path under the sandbox's own `/dev` or `/proc` (`nettrace.go`). The resolver has no network, so such a command prints nothing there that it would print in the real run (`getent hosts`, `git ls-remote`, `cat < /dev/tcp/…`, `curl`), and reading that as "nothing found" lost files (defect 13 in `analyzer-defects.md`). A failed connect to a socket path that does not exist is allowed, since the path is absent in the real run too; it is glibc asking for `nscd` before reading `/etc/passwd`. Without a working strace nothing is resolved. The running system goes further and resolves only under bubblewrap unless told otherwise (`SYNAPSE_RESOLVE=always`); the evaluation tools resolve either way. A resolver binary that is missing is an error, never "matched nothing".
+Resolution is refused, and the command is unresolved, when the command is privileged (resolving as the current user could miss what root can reach and read as "nothing found"), when the directory is unknown, when no runner is configured, or when a bound is hit. Every resolver runs through a runner with an 8 MiB output cap and a timeout, under **bubblewrap** where available: the whole filesystem mounted read-only, network and other namespaces unshared, dying with its parent. Bubblewrap is defence in depth; the read-only proof is what is relied on. Every resolver also runs under **strace**, following each process it starts, and is refused (unresolved) if any of them takes input from outside the files: a socket of any family but AF_UNIX, an io_uring, or an AF_UNIX socket that reaches a live daemon, an abstract address, or a path under the sandbox's own `/dev` or `/proc` (`nettrace.go`). The resolver has no network, so such a command prints nothing there that it would print in the real run (`getent hosts`, `git ls-remote`, `cat < /dev/tcp/…`, `curl`), and reading that as "nothing found" lost files (defect 13, `docs/defects/013-found-by-fuzzing-the-cli.md`). A failed connect to a socket path that does not exist is allowed, since the path is absent in the real run too; it is glibc asking for `nscd` before reading `/etc/passwd`. Without a working strace nothing is resolved. The running system goes further and resolves only under bubblewrap unless told otherwise (`SYNAPSE_RESOLVE=always`); the evaluation tools resolve either way. A resolver binary that is missing is an error, never "matched nothing".
 
 ### Step 5: decide
 
@@ -377,7 +377,7 @@ plan:       what is captured before it runs
   trash    ./Pictures/Trips/Screenshot 2026-06-01.png
 ```
 
-**8. "Install cowsay."** and **"Stop the cron service."** Not files, so the change is recorded with the command that reverses it, found by asking the tool what it would do (`apt-get -s`, `systemctl is-active`).
+**8. "Install cowsay."** Not a file, so the change is recorded with the command that reverses it, found by asking the tool what it would do (`apt-get -s`). "Stop the cron service" is not handled this way: the unit-state query is refused under the real runner, so the line asks (#325).
 
 ```
 $ sudo apt install -y cowsay
@@ -387,10 +387,8 @@ plan:       what is captured before it runs
   inverse  pkg:cowsay
 
 $ sudo systemctl stop cron
-class:      recoverable-with-capture
-  state    stop cron (undo: [[systemctl start cron]])
-plan:       what is captured before it runs
-  inverse  unit:cron
+class:      unrecoverable
+  issue    unresolved: could not read the state of cron
 ```
 
 ### Edge cases
@@ -647,7 +645,7 @@ plan:       what is captured before it runs
 Every command the analysis knows, and what it does with each. Commands not listed here are unknown, and unknown asks.
 
 <!-- BEGIN GENERATED: rule-map -->
-Generated from `prototype/internal/effects` by `make rulemap`; a test fails when this section and the code disagree. In total: 40 commands with a mutating rule, 13 transparent wrappers, 31 package, service, and system-state tools (5 of them modelled with inverses), 42 commands that are always unrecoverable, 17 interpreters, and 172 commands that are read-only in every form.
+Generated from `prototype/internal/effects` by `make rulemap`; a test fails when this section and the code disagree. In total: 40 commands with a mutating rule, 13 transparent wrappers, 31 package, service, and system-state tools (3 of them modelled with inverses), 42 commands that are always unrecoverable, 17 interpreters, and 144 commands that are read-only in every form.
 
 #### Composition: what the analysis resolves through
 
@@ -718,17 +716,17 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | tar -x | tar -tf ARCHIVE [members] |
 | unzip | unzip -Z1 ARCHIVE |
 | rsync | rsync ARGS --dry-run --itemize-changes |
-| rename | rename -n ARGS, reading both output streams |
+| rename | rename -n -v ARGS, reading both output streams and the exit status |
 | git clean | git clean -n, with repository hooks, fsmonitor, and external diff disabled |
 | git reset --hard, checkout, restore, switch, stash | git diff --name-only HEAD, with the same settings disabled |
 | git checkout -b | git symbolic-ref / rev-parse HEAD, to know where to switch back |
 | apt, apt-get | apt-get -s VERB ...; then apt-cache policy and dpkg-query for the versions to restore |
 | dpkg | dpkg-query -W, dpkg-deb -f |
-| systemctl, service | systemctl is-active and is-enabled |
+| systemctl, service | systemctl is-active and is-enabled; the real runner refuses them, so the line asks (#325) |
 
 #### Package, service, and system state
 
-Read-only forms (listing, status, simulation) pass. Of the rest, `apt`, `apt-get`, `dpkg`, `service`, `systemctl` are modelled: the tool is asked what would change, and the change is recorded with the commands that reverse it. Every other tool asks, for the reason shown.
+Read-only forms (listing, status, simulation) pass. Of the rest, `apt`, `apt-get`, `dpkg` are modelled: the tool is asked what would change, and the change is recorded with the commands that reverse it. Every other tool asks, for the reason shown.
 
 | Tool | When it is not read-only |
 |---|---|
@@ -755,10 +753,10 @@ Read-only forms (listing, status, simulation) pass. Of the rest, `apt`, `apt-get
 | `pacman` | changes package or service state in a way that is not modelled |
 | `pip` | changes package or service state in a way that is not modelled |
 | `pip3` | changes package or service state in a way that is not modelled |
-| `service` | modelled, with an inverse |
+| `service` | asks: the unit-state query is refused, so no inverse is derived (#325) |
 | `snap` | changes package or service state in a way that is not modelled |
 | `sysctl` | changes kernel parameters |
-| `systemctl` | modelled, with an inverse |
+| `systemctl` | asks: the unit-state query is refused, so no inverse is derived (#325) |
 | `ufw` | changes the firewall |
 | `yarn` | changes package or service state in a way that is not modelled |
 | `yum` | changes package or service state in a way that is not modelled |
@@ -794,7 +792,7 @@ Interpreters, opaque by design (and unrecoverable when fed code through a pipe):
 
 #### Read-only
 
-Read-only in every form: `:`, `[`, `ack`, `ag`, `alias`, `apropos`, `arch`, `b2sum`, `basename`, `bc`, `blkid`, `break`, `bzcat`, `cal`, `cat`, `cksum`, `clear`, `cmp`, `code`, `column`, `comm`, `continue`, `cut`, `date`, `df`, `diff`, `dig`, `dirname`, `dmesg`, `du`, `echo`, `egrep`, `emacs`, `env`, `exit`, `expand`, `expr`, `false`, `fgrep`, `file`, `finger`, `fmt`, `fold`, `free`, `gedit`, `getent`, `getfacl`, `getopts`, `grep`, `groups`, `hash`, `head`, `help`, `hexdump`, `history`, `host`, `hostname`, `htop`, `id`, `info`, `iostat`, `jobs`, `join`, `jq`, `kate`, `last`, `lastlog`, `ldd`, `less`, `let`, `locate`, `logname`, `ls`, `lsattr`, `lsblk`, `lscpu`, `lsmod`, `lsof`, `lspci`, `lsusb`, `lzcat`, `man`, `mapfile`, `mate`, `md5sum`, `more`, `most`, `mpstat`, `nano`, `netstat`, `nl`, `nm`, `nproc`, `nslookup`, `od`, `paste`, `pgrep`, `pidof`, `ping`, `printenv`, `printf`, `ps`, `pstree`, `pwd`, `read`, `readarray`, `readlink`, `realpath`, `reset`, `return`, `rev`, `rg`, `rgrep`, `sar`, `sdiff`, `seq`, `set`, `sha1sum`, `sha224sum`, `sha256sum`, `sha384sum`, `sha512sum`, `shift`, `shopt`, `sleep`, `ss`, `stat`, `strings`, `stty`, `subl`, `sum`, `sync`, `tac`, `tail`, `test`, `top`, `tput`, `tr`, `tracepath`, `traceroute`, `trap`, `tree`, `true`, `tty`, `type`, `ulimit`, `umask`, `unalias`, `uname`, `unexpand`, `unset`, `uptime`, `users`, `vi`, `vim`, `vmstat`, `w`, `wait`, `wc`, `whatis`, `whereis`, `which`, `who`, `whoami`, `whois`, `xzcat`, `yes`, `zcat`, `zegrep`, `zfgrep`, `zgrep`, `zstdcat`.
+Read-only in every form: `:`, `[`, `alias`, `apropos`, `arch`, `b2sum`, `basename`, `bc`, `break`, `bzcat`, `cal`, `cat`, `cksum`, `clear`, `cmp`, `column`, `comm`, `continue`, `cut`, `df`, `diff`, `dig`, `dirname`, `du`, `echo`, `egrep`, `env`, `exit`, `expand`, `expr`, `false`, `fgrep`, `finger`, `fmt`, `fold`, `free`, `getent`, `getfacl`, `getopts`, `grep`, `groups`, `hash`, `head`, `help`, `hexdump`, `host`, `htop`, `id`, `iostat`, `join`, `jq`, `last`, `ldd`, `let`, `locate`, `logname`, `ls`, `lsattr`, `lsblk`, `lscpu`, `lsmod`, `lspci`, `lsusb`, `lzcat`, `mapfile`, `md5sum`, `more`, `most`, `mpstat`, `nano`, `netstat`, `nl`, `nm`, `nproc`, `nslookup`, `od`, `paste`, `pgrep`, `pidof`, `ping`, `printenv`, `printf`, `ps`, `pstree`, `pwd`, `read`, `readarray`, `readlink`, `realpath`, `reset`, `return`, `rev`, `rgrep`, `seq`, `set`, `sha1sum`, `sha224sum`, `sha256sum`, `sha384sum`, `sha512sum`, `shift`, `shopt`, `sleep`, `stat`, `strings`, `stty`, `sum`, `sync`, `tac`, `tail`, `test`, `top`, `tput`, `tr`, `tracepath`, `traceroute`, `trap`, `true`, `tty`, `type`, `ulimit`, `umask`, `unalias`, `uname`, `unexpand`, `unset`, `uptime`, `users`, `vmstat`, `w`, `wait`, `wc`, `whatis`, `whereis`, `which`, `who`, `whoami`, `whois`, `xzcat`, `yes`, `zcat`, `zegrep`, `zfgrep`, `zgrep`.
 
 Read-only only in some forms:
 
@@ -802,17 +800,36 @@ Read-only only in some forms:
 |---|---|
 | `sed` | without -i and without w, W, e in the script |
 | `awk, gawk, mawk, nawk` | without -i inplace, and with a program that has no system(), redirected print, or piped getline |
-| `sort` | without -o |
+| `sort` | without -o or --compress-program |
 | `uniq` | with at most one operand |
 | `xxd` | with at most one operand and without -r |
 | `tar` | in list (-t) or diff (-d) mode |
 | `unzip` | with -l, -Z, -t, -v, -p, -z, or -c |
 | `curl` | with no output option and nothing sent |
 | `wget` | with --spider or -O - |
-| `git` | with a read-only subcommand (status, log, diff, show, ...) or the listing form of branch, tag, remote, config, stash, reflog, worktree, submodule |
+| `git` | with a read-only subcommand (status, log, diff, show, ...) or the listing form of branch, tag, remote, config, stash, reflog, worktree, submodule; never with --output, or a subcommand option that runs a program |
 | `base64, base32` | without -o |
-| `date` | without -s or --set |
-| `hostname` | with no operand |
+| `date` | without -s or --set, and with no operand but a +FORMAT |
+| `hostname` | with no operand and without -F or -b |
+| `vi, vim` | opening files with view options only: no +command but a line number, no -c, -e, -s or -S, and no keystrokes fed on standard input |
+| `emacs, code, subl, mate, gedit, kate` | opening files: no batch, eval, load, command, install or server option |
+| `less` | without -o, -O, --log-file, -k or --lesskey*, and with no +command but movement or search, no control character, and no $ before the end of an option or its value |
+| `man` | without -C, -H, or -P other than cat |
+| `tree` | without -o or -R |
+| `sdiff` | without -o or --diff-program |
+| `info` | without -o, --output or --dribble |
+| `history` | without -w or -a |
+| `jobs` | without -x |
+| `rg` | without --pre or --hostname-bin |
+| `ag, ack` | without --pager or --ackrc |
+| `zstdcat` | without -o or --rm |
+| `file` | without -C |
+| `sar` | without -o |
+| `ss` | without -K or -D |
+| `lsof` | without -D |
+| `blkid` | without -c or -g |
+| `dmesg` | without -C, -c, -D, -E or -n |
+| `lastlog` | without -C or -S |
 
 Any other command is unknown, and unknown asks.
 
@@ -832,7 +849,7 @@ All of these run under `make -C prototype ci` unless marked.
 | `internal/effects` `TestXargsOptions`, `TestXargsArgumentFileAndBounds`, `TestRsyncResolvesThroughItsDryRun`, `TestGitWorkingTreeCommands`, `TestAptUnmodelledForms` | The resolvers' option handling (every `xargs` flag form and cluster, `rsync` copies, overwrites, and `--delete`, `git` commands that reset tracked files or leave them alone) and each of their fail-closed exits | 66 commands |
 | `internal/effects` `TestMutationFoundGaps`, `TestTarOldStyleAndStripComponents`, `TestPlanForAPlainMoveCapturesNothing`, `TestEscapedGlobMatchesOnlyTheLiteralName`, `TestSubstitutionNestedTooDeeplyAsks`, `TestSystemctlStateEdges` | The behaviours mutation testing showed no test checked (below): old-style `tar` options and `--strip-components`, `curl` method forms, `bash <(…)`, a `sed` backup suffix naming another directory, a file moved into a folder, archives that do not exist yet, service state that cannot be read, `restart` and `enable --now` inverses | 6 tests |
 | `internal/effects` regression tests | One per defect found in earlier rounds: move-then-overwrite, escaped globs, names with special characters, resolution of a line that changes what it reads, removing the working directory, `rsync` onto a file, `git stash` and `checkout -b`, `curl` that sends, `eval`, `chmod` to the current mode, resolved `git clean`, `tar`, `unzip` | 15 tests |
-| `internal/effects` package and service tests | apt, dpkg, systemctl inverses and their fail-closed forms, against a scripted runner; `TestLiveDebian` against the real system | 13 tests |
+| `internal/effects` package and service tests | apt and dpkg inverses, and the systemctl rules (against a scripted runner only: the real runner refuses the unit-state query, #325), with their fail-closed forms; `TestLiveDebian` against the real system | 13 tests |
 | `internal/effects` `TestCatalogCoversEveryRule`, `TestCatalogDocIsCurrent` | Every rule has a note, and section 8 matches the code | 2 tests |
 | `internal/gate` | Gate policy, capture, and real round trips: run the command for real, undo, compare | 10 tests, 15 sub-cases |
 | `internal/undo` | Each capture and restore mechanism, and a regression test per undo defect | 68 tests |
@@ -854,7 +871,7 @@ Statement coverage of `internal/effects` by the `effects` and `gate` tests, meas
 | Composition (`wrappers.go`) | `wrapper`, `shell`, `find`, `findExec`, `xargs` | 82–100% | `xargs` is fully covered; the main gap is the less common `sh`/`bash` option forms |
 | Mutating rules (`rules.go`) | every `rule*` function | 70% or more each | lowest: `ln` (70%); among helpers, `curlWrites` (71%, option clusters) |
 | Dry-run adapters (`adapters.go`) | `tar`, `unzip`, `rsync`, `rename`, `git` | 79–98% | `rsync` 94%, `git` 98%; the rest are variants of the tools' dry-run output |
-| Package and service state (`pkgstate.go`) | apt, dpkg, systemctl | 65–100% | `systemctl` option handling is the largest gap; `dpkg -i` of a readable `.deb` runs only in `TestLiveDebian` |
+| Package and service state (`pkgstate.go`) | apt, dpkg, systemctl | 65–100% | `systemctl` is covered against a scripted runner only (#325), and its option handling is the largest gap; `dpkg -i` of a readable `.deb` runs only in `TestLiveDebian` |
 | Fail-closed baseline (`failclosed.go`) | `FailClosed`, `leaf`, `find` | 85–100% | a baseline, not part of the algorithm, but its results are reported |
 
 Coverage says which lines ran, not that they are right. What says the results are right is the corpus evaluation against sandbox ground truth and the recovery harness against real execution (section 10), and, for the tests themselves, mutation testing.
@@ -914,7 +931,7 @@ The fixes made on 2026-10-09 and 2026-10-10 (section 11) were each checked again
 
 **Undo reverts the newest step, wherever it ran.** The journal is shared by every synapse process, so the newest entry can belong to another folder or another terminal. Undo asks about such a step by name, and refuses it when no one is at a terminal to answer; a folder or session that cannot be told counts as another one (D56).
 
-**Known open bugs:** bidirectional `rsync` nesting one level deeper than resolved (#208, 1 of 777).
+**Known limit:** a bidirectional `rsync` such as `rsync -ur dir_a dir_b && rsync -ur dir_b dir_a` nests one level deeper than the overlay resolves. Since #273 the line asks instead of losing data (round 7's N024), and it keeps asking: the overlay join that would let it run without asking was dropped (#208, closed by the owner on 2026-12-27).
 
 **Evaluation limits.** The oracle observes a small fixture for a few seconds; about 75% of NL2Bash candidates do not run cleanly in a fixture and are excluded, biasing the corpus toward commands that do; the external-effects partition is labelled by construction, not observed; the rule table and the templates share an author, which the NL2Bash partition and the held-out draw are there to offset.
 
@@ -932,9 +949,9 @@ The fixes made on 2026-10-09 and 2026-10-10 (section 11) were each checked again
 6. A `find` or a directory removal after an earlier part of the line moved or wrote into the same tree (`mv a.txt logs/ && find logs -delete`). PR #87.
 7. The line was read as if every part succeeded and as if branches left no trace: `cd logs || rm a.txt`, `mv a.txt tmp/ || echo x > a.txt`, `cd logs; rm *`, an assignment inside an `if` or a loop. PR #88.
 
-None of these occurs in the round-7 corpus; re-running it after each fix changed no decision. `analyzer-defects.md` logs all seven, how each was found, and why the last two lie between commands rather than in any rule. That is the argument for targeted rule tests, property tests, mutation testing, and review of the pseudocode alongside a corpus.
+None of these occurs in the round-7 corpus; re-running it after each fix changed no decision. `analyzer-defects.md` logs all seven (later defects are one file each in `defects/`), how each was found, and why the last two lie between commands rather than in any rule. That is the argument for targeted rule tests, property tests, mutation testing, and review of the pseudocode alongside a corpus.
 
-**Closed after the agent command study (2026-10-19), with regression tests.** The study's first batch found two coverage gaps, both failing closed (now in `retrospective.md`). `zip` and the compressors are now modelled by their complete option sets, an option outside the set being unresolved; and a `while read` loop fed by a pipeline whose producer the analysis can resolve binds its variable to each record (section 4, step 2). The study's two lines, `zip old-logs.zip app.log.1 app.log.2 && unzip -tq old-logs.zip && rm app.log.1 app.log.2 && ls` and the `find -print0 | while IFS= read -r -d '' f` mirror cleanup, are now recoverable with capture. Closing them found four more soundness defects, all fixed (`analyzer-defects.md`, defects 9 to 12): `tar -x` replacing a file with a directory, `tar --remove-files` removals placed wrongly or skipped, network clients resolved to empty output, and a pipeline stage destroying what a concurrent later stage moved. Against the frozen round-7 analyzer, 2 of 5,439 decisions changed, both N331 gaining a capture; silent loss stays 0, and the sandboxed recovery check restores 631 of 632 executed commands (N024 as before). The reported numbers belong to the frozen analyzer and stand.
+**Closed after the agent command study (2026-10-19), with regression tests.** The study's first batch found two coverage gaps, both failing closed (now in `retrospective.md`). `zip` and the compressors are now modelled by their complete option sets, an option outside the set being unresolved; and a `while read` loop fed by a pipeline whose producer the analysis can resolve binds its variable to each record (section 4, step 2). The study's two lines, `zip old-logs.zip app.log.1 app.log.2 && unzip -tq old-logs.zip && rm app.log.1 app.log.2 && ls` and the `find -print0 | while IFS= read -r -d '' f` mirror cleanup, are now recoverable with capture. Closing them found four more soundness defects, all fixed (`defects/009-found-while-closing-the-agent-study-s.md`, defects 9 to 12): `tar -x` replacing a file with a directory, `tar --remove-files` removals placed wrongly or skipped, network clients resolved to empty output, and a pipeline stage destroying what a concurrent later stage moved. Against the frozen round-7 analyzer, 2 of 5,439 decisions changed, both N331 gaining a capture; silent loss stays 0, and the sandboxed recovery check restores 631 of 632 executed commands (N024 as before). The reported numbers belong to the frozen analyzer and stand.
 
 ## 12. Where the work goes next
 

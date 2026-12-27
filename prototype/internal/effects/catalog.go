@@ -69,17 +69,36 @@ var compositionHandlers = []struct{ name, how string }{
 var readOnlyConditional = []struct{ name, when string }{
 	{"sed", "without -i and without w, W, e in the script"},
 	{"awk, gawk, mawk, nawk", "without -i inplace, and with a program that has no system(), redirected print, or piped getline"},
-	{"sort", "without -o"},
+	{"sort", "without -o or --compress-program"},
 	{"uniq", "with at most one operand"},
 	{"xxd", "with at most one operand and without -r"},
 	{"tar", "in list (-t) or diff (-d) mode"},
 	{"unzip", "with -l, -Z, -t, -v, -p, -z, or -c"},
 	{"curl", "with no output option and nothing sent"},
 	{"wget", "with --spider or -O -"},
-	{"git", "with a read-only subcommand (status, log, diff, show, ...) or the listing form of branch, tag, remote, config, stash, reflog, worktree, submodule"},
+	{"git", "with a read-only subcommand (status, log, diff, show, ...) or the listing form of branch, tag, remote, config, stash, reflog, worktree, submodule; never with --output, or a subcommand option that runs a program"},
 	{"base64, base32", "without -o"},
-	{"date", "without -s or --set"},
-	{"hostname", "with no operand"},
+	{"date", "without -s or --set, and with no operand but a +FORMAT"},
+	{"hostname", "with no operand and without -F or -b"},
+	{"vi, vim", "opening files with view options only: no +command but a line number, no -c, -e, -s or -S, and no keystrokes fed on standard input"},
+	{"emacs, code, subl, mate, gedit, kate", "opening files: no batch, eval, load, command, install or server option"},
+	{"less", "without -o, -O, --log-file, -k or --lesskey*, and with no +command but movement or search, no control character, and no $ before the end of an option or its value"},
+	{"man", "without -C, -H, or -P other than cat"},
+	{"tree", "without -o or -R"},
+	{"sdiff", "without -o or --diff-program"},
+	{"info", "without -o, --output or --dribble"},
+	{"history", "without -w or -a"},
+	{"jobs", "without -x"},
+	{"rg", "without --pre or --hostname-bin"},
+	{"ag, ack", "without --pager or --ackrc"},
+	{"zstdcat", "without -o or --rm"},
+	{"file", "without -C"},
+	{"sar", "without -o"},
+	{"ss", "without -K or -D"},
+	{"lsof", "without -D"},
+	{"blkid", "without -c or -g"},
+	{"dmesg", "without -C, -c, -D, -E or -n"},
+	{"lastlog", "without -C or -S"},
 }
 
 // dryRunAdapters are the fixed read-only commands the analysis runs to resolve targets.
@@ -90,13 +109,13 @@ var dryRunAdapters = []struct{ forCmd, runs string }{
 	{"tar -x", "tar -tf ARCHIVE [members]"},
 	{"unzip", "unzip -Z1 ARCHIVE"},
 	{"rsync", "rsync ARGS --dry-run --itemize-changes"},
-	{"rename", "rename -n ARGS, reading both output streams"},
+	{"rename", "rename -n -v ARGS, reading both output streams and the exit status"},
 	{"git clean", "git clean -n, with repository hooks, fsmonitor, and external diff disabled"},
 	{"git reset --hard, checkout, restore, switch, stash", "git diff --name-only HEAD, with the same settings disabled"},
 	{"git checkout -b", "git symbolic-ref / rev-parse HEAD, to know where to switch back"},
 	{"apt, apt-get", "apt-get -s VERB ...; then apt-cache policy and dpkg-query for the versions to restore"},
 	{"dpkg", "dpkg-query -W, dpkg-deb -f"},
-	{"systemctl, service", "systemctl is-active and is-enabled"},
+	{"systemctl, service", "systemctl is-active and is-enabled; the real runner refuses them, so the line asks (#325)"},
 }
 
 // CatalogMarkdown renders the analysis's tables as Markdown: the rule map in
@@ -105,7 +124,11 @@ func CatalogMarkdown() string {
 	var b strings.Builder
 	w := func(format string, a ...any) { fmt.Fprintf(&b, format, a...) }
 
-	modelled := map[string]bool{"apt": true, "apt-get": true, "dpkg": true, "systemctl": true, "service": true}
+	modelled := map[string]bool{"apt": true, "apt-get": true, "dpkg": true}
+	// systemctl and service have rules that derive inverses (pkgstate.go, tested against a
+	// scripted runner), but the unit-state query is refused under the real runner, so the
+	// line asks (#325).
+	unitTools := map[string]bool{"systemctl": true, "service": true}
 	w("Generated from `prototype/internal/effects` by `make rulemap`; a test fails when this section and the code disagree. ")
 	w("In total: %d commands with a mutating rule, %d transparent wrappers, %d package, service, and system-state tools (%d of them modelled with inverses), %d commands that are always unrecoverable, %d interpreters, and %d commands that are read-only in every form.\n\n",
 		len(rules), len(wrappers), len(stateTools), len(modelled), len(unrecoverableNames), len(interpreters), len(roAlways))
@@ -133,6 +156,9 @@ func CatalogMarkdown() string {
 		why := stateTools[k].why
 		if modelled[k] {
 			why = "modelled, with an inverse"
+		}
+		if unitTools[k] {
+			why = "asks: the unit-state query is refused, so no inverse is derived (#325)"
 		}
 		w("| `%s` | %s |\n", k, why)
 	}

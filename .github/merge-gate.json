@@ -1,0 +1,7 @@
+{
+  "required_checks": ["prototype", "distro", "paper"],
+  "owner_paths": [".github/permanent-sessions"],
+  "review_exempt_paths": ["thesis 2/", "thesis 3/"],
+  "session_pushes": true,
+  "builder_pulls": true
+}

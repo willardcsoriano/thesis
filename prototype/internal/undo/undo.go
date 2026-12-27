@@ -52,6 +52,8 @@
 package undo
 
 import (
+	"golang.org/x/sys/unix"
+
 	"bufio"
 	"bytes"
 	"context"
@@ -69,6 +71,8 @@ import (
 	"time"
 
 	"synapseos/internal/executor"
+
+	"synapseos/internal/birthtime"
 )
 
 // Move is one file or directory this package believes moved from OldPath to
@@ -133,6 +137,88 @@ type ContentBackup struct {
 type TrashedItem struct {
 	OriginalPath string `json:"original_path"` // absolute path the item lived at before deletion
 	TrashPath    string `json:"trash_path"`    // absolute path it's preserved at, restorable by moving it back
+	// CopiedFrom is set when a file could not be hardlinked into the trash, on
+	// another filesystem, so that restore can still tell the file it copied.
+	CopiedFrom *CopiedFrom `json:"copied_from,omitempty"`
+	// Partial says part of the item was not saved, all of it when TrashPath is
+	// empty, so an undo restores what there is and reports the failure.
+	Partial bool `json:"partial,omitempty"`
+}
+
+// CopiedFrom is what a file was when the trash took a copy of it. A filesystem
+// gives a removed file's inode number to the next file made, so the number alone
+// names no file: the birth time tells them apart.
+type CopiedFrom struct {
+	ID   FileID `json:"id"`
+	Born int64  `json:"born,omitempty"` // Unix nanoseconds; 0 where the filesystem records none
+}
+
+// sameFile reports that the file at p is the one that was copied, not another
+// made since. Where no birth time is recorded the inode number has to do.
+func (c CopiedFrom) sameFile(p string) bool {
+	id, ok := IDOf(p)
+	return ok && id == c.ID && (c.Born == 0 || birthTime(p) == c.Born)
+}
+
+// birthTime is when the file at p was made, or 0 if the filesystem does not say.
+func birthTime(p string) int64 {
+	var st unix.Statx_t
+	if err := unix.Statx(unix.AT_FDCWD, p, unix.AT_SYMLINK_NOFOLLOW, unix.STATX_BTIME, &st); err != nil || st.Mask&unix.STATX_BTIME == 0 {
+		return 0
+	}
+	return st.Btime.Sec*1e9 + int64(st.Btime.Nsec)
+}
+
+// sameContent reports that a and b are alike in type, mode and content: two
+// regular files with equal bytes, or two symlinks with equal targets.
+func sameContent(a, b string) bool {
+	ai, aerr := os.Lstat(a)
+	bi, berr := os.Lstat(b)
+	if aerr != nil || berr != nil || ai.Mode() != bi.Mode() {
+		return false
+	}
+	switch {
+	case ai.Mode()&os.ModeSymlink != 0:
+		at, aerr := os.Readlink(a)
+		bt, berr := os.Readlink(b)
+		return aerr == nil && berr == nil && at == bt
+	case !ai.Mode().IsRegular():
+		return false
+	}
+	return sameBytes(a, b)
+}
+
+// sameBytes reports that the files at a and b hold the same bytes.
+func sameBytes(a, b string) bool {
+	ai, aerr := os.Stat(a)
+	bi, berr := os.Stat(b)
+	if aerr != nil || berr != nil || ai.Size() != bi.Size() {
+		return false
+	}
+	af, err := os.Open(a)
+	if err != nil {
+		return false
+	}
+	defer af.Close()
+	bf, err := os.Open(b)
+	if err != nil {
+		return false
+	}
+	defer bf.Close()
+	ab, bb := make([]byte, 64<<10), make([]byte, 64<<10)
+	for {
+		n, aerr := io.ReadFull(af, ab)
+		m, berr := io.ReadFull(bf, bb)
+		if !bytes.Equal(ab[:n], bb[:m]) {
+			return false
+		}
+		if aerr == io.EOF || aerr == io.ErrUnexpectedEOF {
+			return berr == aerr
+		}
+		if aerr != nil || berr != nil {
+			return false
+		}
+	}
 }
 
 // MetadataBackup records one file's permission mode and ownership,
@@ -155,9 +241,12 @@ type MetadataBackup struct {
 // MetadataBackups' paths are absolute (they come from classifier functions
 // that already resolve against the working directory) since a
 // confirmed-Irreversible command's target isn't necessarily inside Dir the
-// way a Reversible command's snapshot diff always is. GitReset is the
-// commit HEAD pointed at in the repository at Dir immediately before a
-// confirmed git reset --hard ran there — empty when not applicable.
+// way a Reversible command's snapshot diff always is. GitRepos holds, for each
+// repository a confirmed git reset --hard was about to reset, the commit its
+// HEAD pointed at immediately before; the repository need not be Dir (git -C
+// names another one), so each pair carries its own. GitReset is the same for
+// the repository at Dir alone, as older entries and the pre-capture path
+// record it. Both are empty when not applicable; GitResets reads both.
 type Entry struct {
 	Timestamp time.Time `json:"timestamp"`
 	Command   string    `json:"command"`
@@ -171,6 +260,7 @@ type Entry struct {
 	ContentBackups  []ContentBackup  `json:"content_backups,omitempty"`
 	Trashed         []TrashedItem    `json:"trashed,omitempty"`
 	GitReset        string           `json:"git_reset,omitempty"`
+	GitRepos        []GitRepo        `json:"git_repos,omitempty"`
 	MetadataBackups []MetadataBackup `json:"metadata_backups,omitempty"`
 	// Inverses put package or service state back by running a command.
 	Inverses []Inverse `json:"inverses,omitempty"`
@@ -219,7 +309,7 @@ func (e Entry) Settled() Entry {
 		moves = append(moves, m)
 	}
 	e.Moves = moves
-	e.GitReset = ""
+	e.GitReset, e.GitRepos = "", nil
 	return e.KeepObserved()
 }
 
@@ -245,8 +335,10 @@ func (i Inverse) String() string {
 // whose undo reported "move back" for files that never moved and "Undo
 // complete" with nothing done, and that entry stood in front of the person's
 // real last change (finding r3-atk9-03). Captures stay: they were taken
-// before the command ran and restore whatever it did manage.
+// before the command ran and restore whatever it did manage. A copy of
+// something the command left as it was becomes a hardlink (relinkUntouched).
 func (e Entry) KeepObserved() Entry {
+	relinkUntouched(e.Trashed)
 	exists := func(p string) bool {
 		_, err := os.Lstat(filepath.Join(e.Dir, p))
 		return err == nil
@@ -277,6 +369,22 @@ func (e Entry) KeepObserved() Entry {
 		}
 		return true
 	}
+	// Paths a move touched, taken before pruning: a file a move put somewhere
+	// was not written in place, so its bytes matching the backup's proves
+	// nothing about the file it overwrote (#509 review).
+	movedOver := map[string]bool{}
+	abs := func(p string) string {
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(e.Dir, p)
+		}
+		return filepath.Clean(p)
+	}
+	for _, m := range e.Moves {
+		movedOver[abs(m.OldPath)], movedOver[abs(m.NewPath)] = true, true
+	}
+	for _, c := range e.Created {
+		movedOver[abs(c)] = true
+	}
 	var created []string
 	for _, c := range e.Created {
 		if reaches(c, 0) {
@@ -290,7 +398,45 @@ func (e Entry) KeepObserved() Entry {
 		}
 	}
 	e.Created, e.Moves = created, moves
+	e.ContentBackups = writtenBackups(e.ContentBackups, movedOver)
 	return e
+}
+
+// writtenBackups keeps the content backups of files the command changed. A
+// backup is taken before the command runs, from what the analysis expects it to
+// write, so a command that never got to the write (`false && cp a f`) leaves the
+// file as the backup has it. Restoring such a backup at undo time would put old
+// bytes over whatever the person has written there since (#509). A file that
+// cannot be read, a link, or one whose bytes or permissions differ from the
+// backup keeps its backup. So does a path a move or a creation touched
+// (movedOver): the file there may be the moved one, with the same bytes as the
+// file it overwrote, and the backup is then the only copy of the original.
+func writtenBackups(backups []ContentBackup, movedOver map[string]bool) []ContentBackup {
+	var kept []ContentBackup
+	for _, cb := range backups {
+		if movedOver[filepath.Clean(cb.Path)] || (cb.LinkTarget != "" && movedOver[filepath.Clean(cb.LinkTarget)]) || !leftAsBacked(cb) {
+			kept = append(kept, cb)
+		}
+	}
+	return kept
+}
+
+// leftAsBacked reports that the file cb covers is, now, what the backup holds:
+// the same bytes under the same permissions. A path that was a link must still
+// be that link, and the file it reaches must match.
+func leftAsBacked(cb ContentBackup) bool {
+	target := cb.Path
+	if cb.LinkText != "" {
+		if text, err := os.Readlink(cb.Path); err != nil || text != cb.LinkText {
+			return false
+		}
+		target = cb.LinkTarget
+	}
+	fi, err := os.Lstat(target)
+	if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm() != cb.Mode.Perm() {
+		return false
+	}
+	return sameBytes(cb.BackupPath, target)
 }
 
 // Restorable reports whether undoing e would put anything back. An entry
@@ -298,7 +444,7 @@ func (e Entry) KeepObserved() Entry {
 // not be captured, and restores nothing.
 func (e Entry) Restorable() bool {
 	return len(e.Moves) > 0 || len(e.Created) > 0 || len(e.ContentBackups) > 0 || len(e.Trashed) > 0 ||
-		e.GitReset != "" || len(e.MetadataBackups) > 0 || len(e.Inverses) > 0
+		len(e.GitResets()) > 0 || len(e.MetadataBackups) > 0 || len(e.Inverses) > 0
 }
 
 // IsNoop reports whether e has nothing to undo — no filesystem effect was
@@ -307,7 +453,36 @@ func (e Entry) Restorable() bool {
 func (e Entry) IsNoop() bool {
 	return len(e.Moves) == 0 && len(e.Created) == 0 && len(e.Unhandled) == 0 &&
 		len(e.ContentBackups) == 0 && len(e.Trashed) == 0 &&
-		e.GitReset == "" && len(e.MetadataBackups) == 0 && len(e.Inverses) == 0
+		len(e.GitResets()) == 0 && len(e.MetadataBackups) == 0 && len(e.Inverses) == 0
+}
+
+// GitRepo is one repository a git reset --hard was about to move, and the
+// commit its HEAD was at before.
+type GitRepo struct {
+	Dir string `json:"dir"`
+	SHA string `json:"sha"`
+}
+
+// GitResets lists every repository whose HEAD undo puts back: those in
+// GitRepos, and the one at Dir that GitReset records. A repository named
+// twice is listed once, at the first commit recorded for it.
+func (e Entry) GitResets() []GitRepo {
+	var out []GitRepo
+	seen := map[string]bool{}
+	add := func(r GitRepo) {
+		if r.SHA == "" || seen[r.Dir] {
+			return
+		}
+		seen[r.Dir] = true
+		out = append(out, r)
+	}
+	if e.GitReset != "" {
+		add(GitRepo{Dir: e.Dir, SHA: e.GitReset})
+	}
+	for _, r := range e.GitRepos {
+		add(r)
+	}
+	return out
 }
 
 // Snapshot lists dir's contents up to one level of nesting (dir's direct
@@ -345,11 +520,30 @@ func Snapshot(dir string) (map[string]bool, error) {
 // that appeared with the same FileID is a rename or move, whatever either is called.
 type FileID struct{ Dev, Ino uint64 }
 
+// Seen is a file as one snapshot listed it. The birth time tells it from a later
+// file that was given its inode, which would otherwise read as a rename of it.
+type Seen struct {
+	ID      FileID
+	Born    int64 // 0 where the filesystem does not say
+	Type    fs.FileMode
+	Size    int64
+	ModTime int64 // nanoseconds
+}
+
+// sameBirth reports that the two listings are of the very same file.
+func (s Seen) sameBirth(o Seen) bool { return s.ID == o.ID && s.Born == o.Born }
+
+// sameShape is the evidence for a rename that changed the birth time, as
+// overlayfs does to a file it copies up: the rename kept everything else.
+func (s Seen) sameShape(o Seen) bool {
+	return s.ID == o.ID && s.Type == o.Type && s.Size == o.Size && s.ModTime == o.ModTime
+}
+
 // SnapshotIDs is Snapshot's companion: the FileID of each path Snapshot would
 // list, from lstat so a symlink is identified as itself. Take both before the
 // command runs and both after, and pass them to BuildEntryIDs.
-func SnapshotIDs(dir string) (map[string]FileID, error) {
-	ids := map[string]FileID{}
+func SnapshotIDs(dir string) (map[string]Seen, error) {
+	ids := map[string]Seen{}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, fmt.Errorf("snapshot %s: %w", dir, err)
@@ -357,7 +551,10 @@ func SnapshotIDs(dir string) (map[string]FileID, error) {
 	record := func(rel, abs string) {
 		if fi, err := os.Lstat(abs); err == nil {
 			if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-				ids[rel] = FileID{Dev: uint64(st.Dev), Ino: uint64(st.Ino)}
+				ids[rel] = Seen{
+					ID:   FileID{Dev: uint64(st.Dev), Ino: uint64(st.Ino)},
+					Born: birthtime.Of(abs), Type: fi.Mode().Type(), Size: fi.Size(), ModTime: fi.ModTime().UnixNano(),
+				}
 			}
 		}
 	}
@@ -392,7 +589,7 @@ func BuildEntry(dir, cmd string, before, after map[string]bool) Entry {
 // record "renamed.txt" as created and delete it on undo. Whatever identity
 // cannot pair falls back to the basename rule, which still covers moves across
 // filesystems (a new inode). Nil id maps give plain BuildEntry behaviour.
-func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, afterIDs map[string]FileID) Entry {
+func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, afterIDs map[string]Seen) Entry {
 	var appeared, disappeared []string
 	for p := range after {
 		if !before[p] {
@@ -418,25 +615,40 @@ func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, af
 	used := map[string]bool{}
 	usedAppeared := map[string]bool{}
 
+	// unsure holds new paths that may or may not be a vanished file renamed.
+	// Undo leaves them alone, since removing one could remove the only copy.
+	unsure := map[string]bool{}
 	if beforeIDs != nil && afterIDs != nil {
 		byID := map[FileID][]string{}
 		for _, p := range disappeared {
-			if id, ok := beforeIDs[p]; ok {
-				byID[id] = append(byID[id], p)
+			if seen, ok := beforeIDs[p]; ok {
+				byID[seen.ID] = append(byID[seen.ID], p)
+			}
+		}
+		// The files that are certainly the same are paired first.
+		for _, same := range []func(Seen, Seen) bool{Seen.sameBirth, Seen.sameShape} {
+			for _, p := range appeared {
+				seen, ok := afterIDs[p]
+				if !ok || usedAppeared[p] {
+					continue
+				}
+				for _, cand := range byID[seen.ID] {
+					if !used[cand] && same(beforeIDs[cand], seen) {
+						used[cand] = true
+						usedAppeared[p] = true
+						moves = append(moves, Move{OldPath: cand, NewPath: p})
+						break
+					}
+				}
 			}
 		}
 		for _, p := range appeared {
-			id, ok := afterIDs[p]
-			if !ok {
+			seen, ok := afterIDs[p]
+			if !ok || usedAppeared[p] {
 				continue
 			}
-			for _, cand := range byID[id] {
-				if !used[cand] {
-					used[cand] = true
-					usedAppeared[p] = true
-					moves = append(moves, Move{OldPath: cand, NewPath: p})
-					break
-				}
+			for _, cand := range byID[seen.ID] {
+				unsure[p] = unsure[p] || !used[cand]
 			}
 		}
 	}
@@ -448,7 +660,7 @@ func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, af
 	moves = dropNestedMoves(moves)
 
 	for _, p := range appeared {
-		if usedAppeared[p] {
+		if usedAppeared[p] || unsure[p] {
 			continue
 		}
 		b := filepath.Base(p)
@@ -470,6 +682,11 @@ func BuildEntryIDs(dir, cmd string, before, after map[string]bool, beforeIDs, af
 	var unhandled []string
 	for _, p := range disappeared {
 		if !used[p] {
+			unhandled = append(unhandled, p)
+		}
+	}
+	for _, p := range appeared {
+		if unsure[p] {
 			unhandled = append(unhandled, p)
 		}
 	}
@@ -597,24 +814,38 @@ func Apply(e Entry) []error {
 		}
 	}
 
+	// A file restored by copy is a new file, and as much the original as one
+	// renamed back: the removal of created paths below must leave it.
+	restoredCopy := func(p string) {
+		if id, ok := IDOf(p); ok {
+			targets.originals[p] = id
+		}
+	}
 	for _, item := range e.Trashed {
+		if item.Partial {
+			errs = append(errs, fmt.Errorf("%s was not saved in full, so what is missing from it cannot be restored", item.OriginalPath))
+		}
+		if item.TrashPath == "" {
+			continue
+		}
 		if err := os.MkdirAll(filepath.Dir(item.OriginalPath), 0o755); err != nil {
 			errs = append(errs, fmt.Errorf("restoring %s: %w", item.OriginalPath, err))
 			continue
 		}
-		if err := restoreTrashed(item); err != nil {
+		clearOtherShape(e, item)
+		if err := restoreTrashed(item, restoredCopy); err != nil {
 			errs = append(errs, fmt.Errorf("restoring %s from trash: %w", item.OriginalPath, err))
 		}
 	}
 
-	if e.GitReset != "" {
+	for _, g := range e.GitResets() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		result := executor.RunIn(ctx, e.Dir, "git reset --hard "+e.GitReset)
+		result := executor.RunIn(ctx, g.Dir, "git reset --hard "+g.SHA)
 		cancel()
 		if result.Err != nil {
-			errs = append(errs, fmt.Errorf("restoring git HEAD to %s: %w", e.GitReset, result.Err))
+			errs = append(errs, fmt.Errorf("restoring git HEAD to %s in %s: %w", g.SHA, g.Dir, result.Err))
 		} else if result.ExitCode != 0 {
-			errs = append(errs, fmt.Errorf("restoring git HEAD to %s: exit %d: %s", e.GitReset, result.ExitCode, strings.TrimSpace(result.Stderr)))
+			errs = append(errs, fmt.Errorf("restoring git HEAD to %s in %s: exit %d: %s", g.SHA, g.Dir, result.ExitCode, strings.TrimSpace(result.Stderr)))
 		}
 	}
 
@@ -634,7 +865,7 @@ func Apply(e Entry) []error {
 	// restored original too, so that path is unlinked and written afresh.
 	restored := map[FileID]bool{}
 	for _, item := range e.Trashed {
-		if id, ok := IDOf(item.OriginalPath); ok {
+		if id, ok := IDOf(item.OriginalPath); ok && item.TrashPath != "" {
 			restored[id] = true
 		}
 	}
@@ -664,11 +895,35 @@ func Apply(e Entry) []error {
 		if targets.isOriginal(abs) || targets.contentRestored(abs) {
 			continue // what is there now is the restored original
 		}
-		if err := os.Remove(abs); err != nil && !os.IsNotExist(err) {
+		err := os.Remove(abs)
+		if os.IsNotExist(err) {
+			// Made inside a directory the line then moved: the move went back, so
+			// the path is now under the directory's old name (#430).
+			// Unless what is there is a file the line moved or a capture restored.
+			if old, ok := e.movedBackName(c); ok {
+				oabs := filepath.Join(e.Dir, old)
+				if targets.isOriginal(oabs) || targets.contentRestored(oabs) || movedFile(e, old) {
+					continue
+				}
+				err = os.Remove(oabs)
+			}
+		}
+		if err != nil && !os.IsNotExist(err) {
 			errs = append(errs, fmt.Errorf("removing %s: %w", c, err))
 		}
 	}
 	return errs
+}
+
+// movedBackName maps a path inside a directory the line moved to the path it has
+// once the move is undone, or reports that it is not inside one.
+func (e Entry) movedBackName(c string) (string, bool) {
+	for _, m := range e.Moves {
+		if rel, err := filepath.Rel(m.NewPath, c); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
+			return filepath.Join(m.OldPath, rel), true
+		}
+	}
+	return "", false
 }
 
 // restoreSet is what Apply puts back: the paths captures restore, and the identity of
@@ -713,7 +968,11 @@ func restoreTargets(e Entry) restoreSet {
 			return nil
 		})
 		r.paths = append(r.paths, t.OriginalPath)
-		if id, ok := IDOf(t.TrashPath); ok {
+		if c := t.CopiedFrom; c != nil {
+			if c.sameFile(t.OriginalPath) {
+				r.originals[t.OriginalPath] = c.ID
+			}
+		} else if id, ok := IDOf(t.TrashPath); ok {
 			if fi, err := os.Lstat(t.TrashPath); err == nil && !fi.IsDir() {
 				r.originals[t.OriginalPath] = id // a file's capture is a hardlink to it
 			}
@@ -759,7 +1018,7 @@ func moveBack(from, to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
 	}
-	err := os.Rename(from, to)
+	err := renameGranting(os.Rename, from, to)
 	if err == nil {
 		return nil
 	}
@@ -769,7 +1028,7 @@ func moveBack(from, to string) error {
 		return err
 	}
 	if dst.IsDir() {
-		if merr := mergeTree(from, to, src.Mode().Perm()); merr != nil {
+		if merr := mergeTree(from, to, src.Mode().Perm(), func(string) {}); merr != nil {
 			return merr
 		}
 		return os.Remove(from)
@@ -777,15 +1036,57 @@ func moveBack(from, to string) error {
 	if rerr := os.Remove(to); rerr != nil {
 		return err
 	}
-	return os.Rename(from, to)
+	return renameGranting(os.Rename, from, to)
+}
+
+// clearOtherShape makes room for a trashed item whose path now holds the other shape:
+// the item was a file and the line made a folder there (git checkout of a file whose
+// parent had been a file), or it was a folder and the line made a file. What stands
+// there cannot be the original, which is safe in the trash, so it was made by the line
+// and goes. A folder goes only as far as the paths the line is known to have created
+// and what is left empty; anything else in it stays, and the restore then reports it.
+func clearOtherShape(e Entry, item TrashedItem) {
+	if item.TrashPath == "" {
+		return
+	}
+	src, serr := os.Lstat(item.TrashPath)
+	dst, derr := os.Lstat(item.OriginalPath)
+	if serr != nil || derr != nil || src.IsDir() == dst.IsDir() {
+		return
+	}
+	if !dst.IsDir() {
+		_ = os.Remove(item.OriginalPath)
+		return
+	}
+	created := append([]string(nil), e.Created...)
+	sort.Sort(sort.Reverse(sort.StringSlice(created)))
+	for _, c := range created {
+		abs := filepath.Join(e.Dir, c)
+		if abs != item.OriginalPath && strings.HasPrefix(abs, item.OriginalPath+string(filepath.Separator)) {
+			_ = os.Remove(abs)
+		}
+	}
+	_ = os.Remove(item.OriginalPath)
 }
 
 // restoreTrashed moves a trashed item back. When a directory of the same name exists
 // again (the line made it anew, or the removal never ran), the trashed tree is merged
 // into it: each entry missing from it is moved back, and the directory gets its
 // original mode. An entry present in both is left as it is.
-func restoreTrashed(item TrashedItem) error {
-	err := os.Rename(item.TrashPath, item.OriginalPath)
+func restoreTrashed(item TrashedItem, restored func(string)) error {
+	// Where the trash holds a hardlink, renaming it onto the file that was
+	// never removed does nothing. A copy would replace it, and anything written
+	// to it since, so that file is left. A file made at the path since is the
+	// line's own, and is replaced.
+	if c := item.CopiedFrom; c != nil {
+		if sameContent(item.TrashPath, item.OriginalPath) {
+			return nil // what was saved is what is there
+		}
+		if c.sameFile(item.OriginalPath) {
+			return fmt.Errorf("the file there is the one that was saved, changed since, and was left as it is; the saved copy is at %s", item.TrashPath)
+		}
+	}
+	err := putBack(item.TrashPath, item.OriginalPath, restored)
 	if err == nil {
 		return nil
 	}
@@ -794,10 +1095,10 @@ func restoreTrashed(item TrashedItem) error {
 	if serr != nil || derr != nil || !src.IsDir() || !dst.IsDir() {
 		return err
 	}
-	return mergeTree(item.TrashPath, item.OriginalPath, src.Mode().Perm())
+	return mergeTree(item.TrashPath, item.OriginalPath, src.Mode().Perm(), restored)
 }
 
-func mergeTree(from, into string, mode os.FileMode) error {
+func mergeTree(from, into string, mode os.FileMode, restored func(string)) error {
 	entries, err := os.ReadDir(from)
 	if err != nil {
 		return err
@@ -808,12 +1109,12 @@ func mergeTree(from, into string, mode os.FileMode) error {
 		di, derr := os.Lstat(d)
 		switch {
 		case os.IsNotExist(derr):
-			if err := os.Rename(s, d); err != nil {
+			if err := putBack(s, d, restored); err != nil {
 				errs = append(errs, err)
 			}
 		case derr == nil && en.IsDir() && di.IsDir():
 			if si, err := os.Lstat(s); err == nil {
-				if err := mergeTree(s, d, si.Mode().Perm()); err != nil {
+				if err := mergeTree(s, d, si.Mode().Perm(), restored); err != nil {
 					errs = append(errs, err)
 				}
 			}
@@ -845,6 +1146,12 @@ func restoreContent(cb ContentBackup) error {
 		if err := os.Remove(cb.Path); err != nil {
 			return fmt.Errorf("removing the link that replaced %s: %w", cb.Path, err)
 		}
+	}
+	// An earlier undo step may have removed the folder the file was in (git
+	// reset --hard back to the old commit removes the folder of a file the other
+	// commit added), so the folder is made again.
+	if err := os.MkdirAll(filepath.Dir(cb.Path), 0o755); err != nil {
+		return fmt.Errorf("making the folder of %s again: %w", cb.Path, err)
 	}
 	if err := copyFile(cb.BackupPath, cb.Path, cb.Mode); err != nil {
 		return err
@@ -1018,6 +1325,44 @@ func DefaultTrashDir() (string, error) {
 // hardlinked (EXDEV) — falls back to an actual copy for that path only,
 // the one case where preservation genuinely costs proportional to size.
 func TrashPreserve(paths []string) ([]TrashedItem, []error) {
+	return preserve(paths, linkFunc)
+}
+
+// TrashCopy is TrashPreserve with copies instead of hardlinks, for a line that
+// can write into a file before removing it: a hardlink is the same file, so it
+// would hold what was written, not what was there.
+func TrashCopy(paths []string) ([]TrashedItem, []error) {
+	return preserve(paths, copyEntry)
+}
+
+// copyEntry makes dst an independent copy of the file or symlink src. Anything
+// else has no content to overwrite and is hardlinked. So is a file that cannot
+// be copied (no read permission, no space left), which is reported: the link
+// still brings it back after a removal, though not after a write into it.
+func copyEntry(src, dst string) error {
+	info, err := os.Lstat(src)
+	switch {
+	case err != nil:
+		return err
+	case info.Mode()&os.ModeSymlink != 0:
+		return (&copier{}).copy(src, dst)
+	case !info.Mode().IsRegular():
+		return os.Link(src, dst)
+	}
+	if err := (&copier{}).copy(src, dst); err != nil {
+		// A partial copy put back over a file would lose its content.
+		if rerr := os.Remove(dst); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) {
+			return errors.Join(err, rerr)
+		}
+		if os.Link(src, dst) == nil {
+			return fmt.Errorf("%w; kept as a link, so undo cannot take back a write into it", err)
+		}
+		return err
+	}
+	return nil
+}
+
+func preserve(paths []string, keep func(src, dst string) error) ([]TrashedItem, []error) {
 	trashDir, err := DefaultTrashDir()
 	if err != nil {
 		return nil, []error{err}
@@ -1025,6 +1370,7 @@ func TrashPreserve(paths []string) ([]TrashedItem, []error) {
 
 	var items []TrashedItem
 	var errs []error
+	var unsaved []string
 	for i, path := range paths {
 		info, err := os.Lstat(path)
 		if err != nil {
@@ -1032,13 +1378,56 @@ func TrashPreserve(paths []string) ([]TrashedItem, []error) {
 		}
 
 		trashPath := filepath.Join(trashDir, fmt.Sprintf("%d-%d-%s", time.Now().UnixNano(), i, filepath.Base(path)))
-		if err := preserveViaHardlink(path, trashPath, info); err != nil {
+		copied, err := preserveVia(path, trashPath, info, keep)
+		partial := false
+		if err != nil {
 			errs = append(errs, fmt.Errorf("preserving %s: %w", path, err))
-			continue
+			// What could be kept still comes back.
+			if _, serr := os.Lstat(trashPath); serr != nil {
+				unsaved = append(unsaved, path)
+				continue
+			}
+			partial = incomplete(path, trashPath)
 		}
-		items = append(items, TrashedItem{OriginalPath: path, TrashPath: trashPath})
+		item := TrashedItem{OriginalPath: path, TrashPath: trashPath, Partial: partial}
+		if id, ok := IDOf(path); ok && copied {
+			item.CopiedFrom = &CopiedFrom{ID: id, Born: birthTime(path)}
+		}
+		items = append(items, item)
+	}
+	// With nothing saved at all there is nothing to undo, which was said when
+	// it failed. Beside others, the failure is kept so that undoing them does
+	// not report success.
+	if len(items) > 0 {
+		for _, path := range unsaved {
+			items = append(items, TrashedItem{OriginalPath: path, Partial: true})
+		}
 	}
 	return items, errs
+}
+
+// incomplete reports that something under src has no counterpart under dst, or
+// that src could not be read to the end.
+func incomplete(src, dst string) bool {
+	missing := false
+	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && (path == dst || isTrashRoot(path)) {
+			return filepath.SkipDir
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		if _, err := os.Lstat(filepath.Join(dst, rel)); err != nil {
+			missing = true
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return missing || err != nil
 }
 
 // BackupMetadata walks each directory tree in dirs — dirs themselves
@@ -1100,7 +1489,7 @@ func BackupMetadataPaths(paths []string) ([]MetadataBackup, []error) {
 }
 
 // CaptureGitHead returns the commit HEAD currently points at in the git
-// repository at dir, for a caller to record on Entry.GitReset immediately
+// repository at dir, for a caller to record on Entry.GitRepos immediately
 // before a confirmed git reset --hard runs there. Apply restores it via
 // `git reset --hard <sha>` — git already has its own object store, so a
 // single commit hash is a complete, correct snapshot with no file-level
@@ -1123,16 +1512,28 @@ func CaptureGitHead(dir string) (string, error) {
 // regular file inside it. Falls back to a real copy per-file only on
 // EXDEV (src and dst on different filesystems).
 func preserveViaHardlink(src, dst string, info os.FileInfo) error {
+	_, err := preserveVia(src, dst, info, linkFunc)
+	return err
+}
+
+// preserveVia is preserveViaHardlink with each file kept by keep. copied
+// reports that src, not a directory, had to be copied to another filesystem.
+func preserveVia(src, dst string, info os.FileInfo, keep func(src, dst string) error) (copied bool, err error) {
 	if info.IsDir() {
-		return hardlinkTree(src, dst)
+		return false, keepTree(src, dst, keep)
 	}
-	if err := linkFunc(src, dst); err != nil {
+	if err := keep(src, dst); err != nil {
 		if errors.Is(err, syscall.EXDEV) {
-			return copyFile(src, dst, info.Mode())
+			if err := (&copier{}).copy(src, dst); err != nil {
+				// Half a file put back would pass for the file.
+				_ = os.Remove(dst)
+				return true, err
+			}
+			return true, nil
 		}
-		return err
+		return false, err
 	}
-	return nil
+	return false, nil
 }
 
 // linkFunc is os.Link, indirected so tests can simulate the EXDEV
@@ -1150,18 +1551,27 @@ func isTrashRoot(dir string) bool {
 }
 
 func hardlinkTree(srcDir, dstDir string) error {
+	return keepTree(srcDir, dstDir, linkFunc)
+}
+
+// keepTree is hardlinkTree with each file kept by keep. An entry that cannot be
+// kept does not stop the others: all the failures are returned together.
+func keepTree(srcDir, dstDir string, keep func(src, dst string) error) error {
 	// Directory modes are applied after the walk, deepest first: a directory
 	// captured as read-only could not otherwise receive its own children, and
 	// a hardlink shares its file's mode but a new directory would come back as
 	// 0755 whatever it was.
 	type dirMode struct {
 		path string
-		mode os.FileMode
+		info os.FileInfo
 	}
 	var dirs []dirMode
+	var across copier
+	var errs []error
 	err := filepath.WalkDir(srcDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return err
+			errs = append(errs, err) // unreadable: the walk goes on past it
+			return nil
 		}
 		rel, err := filepath.Rel(srcDir, path)
 		if err != nil {
@@ -1177,21 +1587,24 @@ func hardlinkTree(srcDir, dstDir string) error {
 		}
 		if d.IsDir() {
 			info, ierr := d.Info()
+			if ierr == nil {
+				ierr = os.MkdirAll(target, 0o755)
+			}
 			if ierr != nil {
-				return ierr
+				errs = append(errs, ierr)
+				return filepath.SkipDir
 			}
-			dirs = append(dirs, dirMode{target, info.Mode().Perm()})
-			return os.MkdirAll(target, 0o755)
+			dirs = append(dirs, dirMode{target, info})
+			return nil
 		}
-		if err := linkFunc(path, target); err != nil {
-			if errors.Is(err, syscall.EXDEV) {
-				info, statErr := d.Info()
-				if statErr != nil {
-					return statErr
-				}
-				return copyFile(path, target, info.Mode())
+		err = keep(path, target)
+		if errors.Is(err, syscall.EXDEV) {
+			if err = across.copy(path, target); err != nil {
+				os.Remove(target) // never leave half a copy to be put back
 			}
-			return err
+		}
+		if err != nil {
+			errs = append(errs, err)
 		}
 		return nil
 	})
@@ -1199,11 +1612,11 @@ func hardlinkTree(srcDir, dstDir string) error {
 		return err
 	}
 	for i := len(dirs) - 1; i >= 0; i-- {
-		if cerr := os.Chmod(dirs[i].path, dirs[i].mode); cerr != nil {
-			return cerr
+		if cerr := copyMeta(dirs[i].path, dirs[i].info); cerr != nil {
+			errs = append(errs, cerr)
 		}
 	}
-	return nil
+	return errors.Join(errs...)
 }
 
 // copyFile copies src to dst, creating dst with the given mode.
@@ -1511,4 +1924,15 @@ func readJournal(path string) ([]journalLine, error) {
 			return nil, fmt.Errorf("reading undo journal %s: %w", path, rerr)
 		}
 	}
+}
+
+// movedFile reports whether the line itself moved something from path p: a file
+// the move carried, which undo has just put back, not one the line made.
+func movedFile(e Entry, p string) bool {
+	for _, m := range e.Moves {
+		if m.OldPath == p {
+			return true
+		}
+	}
+	return false
 }

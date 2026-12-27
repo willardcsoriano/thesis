@@ -21,13 +21,20 @@ type Kept struct {
 	Cleared bool
 }
 
+// GitStash is a stash commit made in the repository at Dir.
+type GitStash struct {
+	Dir string
+	SHA string
+}
+
 // SafeResult is what ApplySafely did besides undoing.
 type SafeResult struct {
 	Kept []Kept
-	// GitStash names a stash commit holding the uncommitted changes a git
-	// restore would have discarded; empty when the tree was clean.
-	GitStash string
-	Errs     []error
+	// GitStashes name, for each repository a git restore resets, the stash
+	// commit holding the uncommitted changes it would have discarded; a clean
+	// tree has none.
+	GitStashes []GitStash
+	Errs       []error
 	// Aborted is true when ApplySafely stopped before changing anything
 	// because it could not keep a current version; the entry is not undone.
 	Aborted bool
@@ -89,6 +96,9 @@ func planKeeps(e Entry) []plannedKeep {
 		}
 	}
 	for _, item := range e.Trashed {
+		if item.TrashPath == "" {
+			continue // nothing is restored there
+		}
 		add(item.OriginalPath, keepClear) // restored from the trash into this slot
 	}
 	for _, cb := range e.ContentBackups {
@@ -154,7 +164,7 @@ func ApplySafely(e Entry) SafeResult {
 		}
 	}
 	for _, it := range e.Trashed {
-		if _, err := os.Lstat(it.TrashPath); err != nil {
+		if _, err := os.Lstat(it.TrashPath); err != nil && it.TrashPath != "" {
 			res.Errs = append(res.Errs, fmt.Errorf("nothing was undone: the saved copy of %s is missing (%s)", it.OriginalPath, it.TrashPath))
 		}
 	}
@@ -164,14 +174,16 @@ func ApplySafely(e Entry) SafeResult {
 	}
 	// Uncommitted git changes are saved before anything is set aside, so the
 	// stash holds the person's edits, not the moves made below (r2-atk6-01).
-	if e.GitReset != "" {
-		stash, err := stashUncommitted(e.Dir)
+	for _, g := range e.GitResets() {
+		stash, err := stashUncommitted(g.Dir)
 		if err != nil {
-			res.Errs = append(res.Errs, fmt.Errorf("nothing was undone: could not save the uncommitted changes in %s first: %w", e.Dir, err))
+			res.Errs = append(res.Errs, fmt.Errorf("nothing was undone: could not save the uncommitted changes in %s first: %w", g.Dir, err))
 			res.Aborted = true
 			return res
 		}
-		res.GitStash = stash
+		if stash != "" {
+			res.GitStashes = append(res.GitStashes, GitStash{Dir: g.Dir, SHA: stash})
+		}
 	}
 	trashDir, err := DefaultTrashDir()
 	if err != nil {

@@ -110,6 +110,126 @@ func TestNestedCopiesAreNotExecuted(t *testing.T) {
 	}
 }
 
+// A copy in a pipeline stage, or in a job sent to the background, runs at the same
+// time as the stages and the commands after it, so a path another of them adds
+// under its source may or may not be copied (#253). The analysis reads the parts in
+// text order and cannot list what the copy will create, so the line asks. On main's
+// analyzer each of these ran, and the copy left dir_d/dir_a/new.txt or dir_d/new.txt
+// behind after undo.
+func TestRacingCopiesAreNotExecuted(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"{ sleep 0.3; cp -r dir_a dir_d; } | touch dir_a/new.txt",
+		"{ sleep 0.3; cp -r dir_a dir_c; } | touch dir_a/new.txt",
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } | touch dir_a/new.txt",
+		"{ sleep 0.3; cp -r dir_a dir_c; } | cat | touch dir_a/new.txt",
+		"{ sleep 0.3; cp -r dir_a dir_c; } & touch dir_a/new.txt; wait",
+		"{ sleep 0.3; cp -r dir_a dir_c; } & mkdir dir_a/sub; wait",
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } & touch dir_a/new.txt; wait",
+		// rsync also chooses by content, so a write under its source counts.
+		"{ sleep 0.3; rsync -a dir_a/ dir_d/; } | echo more >> dir_a/item.txt",
+		"{ sleep 0.3; rsync -a dir_a/ dir_d/; } & echo more >> dir_a/item.txt; wait",
+		// The same copies inside another script level, which a walk of the line's own
+		// parts does not see into.
+		"{ sleep 0.3; sh -c 'cp -r dir_a dir_c'; } | touch dir_a/new.txt",
+		"sh -c 'sleep 0.3; cp -r dir_a dir_c' | touch dir_a/new.txt",
+		"bash -c 'sleep 0.3; cp -r dir_a dir_c' | touch dir_a/new.txt",
+		"eval 'sleep 0.3; cp -r dir_a dir_c' | touch dir_a/new.txt",
+		"sh -c 'sleep 0.3; cp -r dir_a dir_c' & touch dir_a/new.txt; wait",
+		"sh -c '{ sleep 0.3; cp -r dir_a dir_c; } &'; touch dir_a/new.txt; sleep 1",
+		"echo \"$(sleep 0.3; cp -r dir_a dir_c)\" | touch dir_a/new.txt",
+		"x=$(sleep 0.3; cp -r dir_a dir_c) & touch dir_a/new.txt; wait",
+		"cat <(sleep 0.3; cp -r dir_a dir_c) | touch dir_a/new.txt",
+		"echo z > >(sleep 0.3; cp -r dir_a dir_c) | touch dir_a/new.txt; sleep 1",
+		"coproc { sleep 0.3; cp -r dir_a dir_c; }; touch dir_a/new.txt; wait",
+		"{ sleep 0.3; sh -c 'rsync -a dir_a/ dir_c/'; } | echo changed-content > dir_a/item.txt",
+	} {
+		c := Case{ID: "race", Setup: nestingSetup + linkSetup, Cmd: cmd}
+		for variant := 1; variant <= 3; variant++ {
+			mustAsk(t, bw, c, variant)
+		}
+	}
+	// A touch of an existing file adds no effect, but rsync's quick check compares
+	// times: item.txt matches in size, so only its time says it differs, and the copy
+	// then overwrites dir_c/item.txt with content nothing saved. The files are dated
+	// long ago, so that the touch makes them differ and a copy within the same second
+	// is not judged equal.
+	const oldTimes = nestingSetup + " && touch -d 2020-01-01 dir_a/item.txt dir_b/item.txt dir_c/item.txt"
+	for _, cmd := range []string{
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } | touch dir_a/item.txt",
+		"{ sleep 0.3; rsync -a dir_a/ dir_c/; } & touch dir_a/item.txt; wait",
+		"{ sleep 0.3; rsync -au dir_a/ dir_c/; } | touch dir_a/item.txt",
+		"sh -c 'sleep 0.3; rsync -a dir_a/ dir_c/' & touch dir_a/item.txt; wait",
+	} {
+		c := Case{ID: "race", Setup: oldTimes, Cmd: cmd}
+		for variant := 1; variant <= 3; variant++ {
+			mustAsk(t, bw, c, variant)
+		}
+	}
+}
+
+// rsync's backups (-b, --backup-dir; --suffix only with -b) and the parents --mkpath makes are
+// paths its itemized dry run does not list as creations, so undo left them behind
+// (item.txt~, bk/, new/ and new/deep/; #268). The options ask instead of
+// modelling the names, which depend on --suffix, on where --backup-dir is and on
+// --delete's own backups.
+func TestRsyncBackupsAndMkpathAsk(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"rsync -aI -b dir_a/ dir_c/",
+		"rsync -aIb dir_a/ dir_c/",
+		"rsync -aI --backup dir_a/ dir_c/",
+		"rsync -aI -b --backup-dir=bk dir_a/ dir_c/",
+		"rsync -aI --backup-dir bk dir_a/ dir_c/",
+		"rsync -aI -b --suffix=.old dir_a/ dir_c/",
+		"rsync -a --mkpath dir_a/ new/deep/",
+	} {
+		c := Case{ID: "backup", Setup: nestingSetup, Cmd: cmd}
+		for variant := 1; variant <= 3; variant++ {
+			mustAsk(t, bw, c, variant)
+		}
+	}
+}
+
+// With --no-implied-dirs (alias --no-i-d) rsync makes the parents of a -R path
+// without listing them in its dry run, so undo left dir_c/s and dir_c/s/t behind
+// (#480). The options ask; the same line without them lists the parents, and
+// undo restores it exactly.
+const impliedSetup = nestingSetup + " && mkdir -p dir_a/s/t && echo deep > dir_a/s/t/f && echo s/t/f > fl"
+
+func TestRsyncNoImpliedDirsAsks(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"rsync -aR --no-implied-dirs dir_a/./s/t/f dir_c/",
+		"rsync -aR --no-i-d dir_a/./s/t/f dir_c/",
+		"rsync -a --no-implied-dirs --files-from=fl dir_a/ dir_c/",
+		"rsync -a --no-i-d --files-from=fl dir_a/ dir_c/",
+	} {
+		c := Case{ID: "implied", Setup: impliedSetup, Cmd: cmd}
+		for variant := 1; variant <= 3; variant++ {
+			mustAsk(t, bw, c, variant)
+		}
+	}
+}
+
+func TestRsyncImpliedDirsStillRestore(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"rsync -aR dir_a/./s/t/f dir_c/",
+		"rsync -aR --implied-dirs dir_a/./s/t/f dir_c/",
+		"rsync -a --files-from=fl dir_a/ dir_c/",
+	} {
+		tr := runTrial(bw, Case{ID: "implied-near", Setup: impliedSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if tr.skipped != "" {
+			t.Errorf("%s: not executed: %s", cmd, tr.skipped)
+			continue
+		}
+		if !tr.ok {
+			t.Errorf("%s: V3 did not restore exactly: %v %v", cmd, tr.diffs, tr.undoErrs)
+		}
+	}
+}
+
 // The neighbours of those cases add nothing under what they copy, so they still
 // run, and the gate's undo (V3, the variant round 7 and composecheck are judged
 // on) must put the tree back exactly. V1 and V2, the older directory-diff paths,
@@ -137,6 +257,11 @@ func TestCopiesOfUnchangedTreesStillRestore(t *testing.T) {
 		"mv dir_b dir_x && cp dir_a/* dir_c",
 		"touch dir_a/new.txt && echo dir_b/item.txt | xargs cp -t dir_c",
 		"echo more >> dir_c/item.txt && rsync -a --delete dir_a/ dir_c/",
+		// A copy that races a command touching something else, or only removing or
+		// writing under what cp copies, still runs.
+		"cp -r dir_a dir_c | touch dir_b/new.txt",
+		"cp -r dir_a dir_c & touch dir_b/new.txt; wait",
+		"cp -r dir_a dir_c | echo more >> dir_a/item.txt",
 	} {
 		tr := runTrial(bw, Case{ID: "near", Setup: nestingSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
 		if tr.skipped != "" {
@@ -358,4 +483,22 @@ func TestTimesOnlyRsyncIsAChangeOfTimes(t *testing.T) {
 	cmd := "rsync -rt --size-only dir_b/ dir_c/ && rsync -a dir_a/ dir_c/"
 	c := Case{ID: "times", Setup: nestingSetup + " && touch -d 2000-01-01 dir_b/item.txt", Cmd: cmd}
 	mustAsk(t, bw, c, 3)
+}
+
+// Applying a batch file changes what the batch says, which the command line does
+// not show and a dry run is not asked for: with one operand it was read as
+// changing nothing (#267).
+func TestRsyncReadBatchAsks(t *testing.T) {
+	bw := workingBwrap(t)
+	// The batch has to hold a change, so a run that gets through loses data:
+	// dir_a/item.txt is made to differ from dir_c/item.txt in size.
+	setup := nestingSetup + " && echo longer >> dir_a/item.txt && rsync -a --only-write-batch=b dir_a/ dir_c/"
+	for _, cmd := range []string{
+		"rsync -a --read-batch=b dir_c/",
+		"rsync -a --read-batch b dir_c/",
+		"rsync -a --read-batch=- dir_c/ < b",
+		"rsync -a -n --read-batch=b dir_c/",
+	} {
+		mustAsk(t, bw, Case{ID: "batch", Setup: setup, Cmd: cmd}, 3)
+	}
 }

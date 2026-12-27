@@ -46,8 +46,18 @@ func read(t *testing.T, path string) string {
 
 func fakeSys(answers map[string]string) effects.Runner {
 	return func(_ context.Context, _ string, argv []string) ([]byte, error) {
+		// A dry run is wrapped as: bash -c '"$@"; echo "<marker>$?"' _ cmd... so that
+		// its exit status is read. Answer for the command inside and report success,
+		// taking the marker from the script so it is not copied here.
+		status := ""
+		if len(argv) >= 5 && argv[0] == "bash" && argv[1] == "-c" && argv[3] == "_" {
+			if i := strings.Index(argv[2], `echo "`); i >= 0 && strings.HasSuffix(argv[2], `$?"`) {
+				status = argv[2][i+len(`echo "`):len(argv[2])-len(`$?"`)] + "0\n"
+				argv = argv[4:]
+			}
+		}
 		if out, ok := answers[strings.Join(argv, " ")]; ok {
-			return []byte(out), nil
+			return []byte(out + status), nil
 		}
 		return nil, exec.ErrNotFound
 	}
@@ -293,5 +303,74 @@ func TestDecidePackageInstallWithoutRunnerFailsClosed(t *testing.T) {
 	}
 	if d.Confident {
 		t.Error("Confident must be false when the analysis had issues")
+	}
+}
+
+// #329: a plan that captures the commit of two repositories keeps both, each with
+// its own folder, and undo resets each one there. The analysis does not trust a
+// line with two git commands that change files (#318), so the plan is built by
+// hand; the journal and undo are the real ones.
+func TestCaptureTwoRepositoriesResetsEachInItsOwn(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := fixture(t)
+	git := func(repo string, args ...string) string {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid"}, args...)...)
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v in %s: %v\n%s", args, repo, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	var repos, heads []string
+	for _, name := range []string{"r1", "r2"} {
+		repo := filepath.Join(dir, name)
+		if err := os.Mkdir(repo, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		git(repo, "init", "-q")
+		for _, v := range []string{"one", "two"} {
+			write(t, filepath.Join(repo, "f.txt"), v)
+			git(repo, "add", ".")
+			// The repository's name is in the message, so the two repositories
+			// never hold the same commit (same tree, author and second would
+			// give the same SHA, and the test could not tell a wrong repository
+			// from a right one).
+			git(repo, "commit", "-qm", "chore: "+name+" "+v)
+		}
+		repos = append(repos, repo)
+		heads = append(heads, git(repo, "rev-parse", "HEAD"))
+	}
+	if heads[0] == heads[1] {
+		t.Fatalf("the two repositories hold the same commit %s; the test needs them to differ", heads[0])
+	}
+
+	d := Decision{Analysis: &effects.Analysis{}, Plan: effects.Plan{Captures: []effects.Capture{
+		{Mechanism: effects.GitHead, Path: repos[0]},
+		{Mechanism: effects.GitHead, Path: repos[1]},
+	}}}
+	e, errs := d.Capture(dir, "git -C r1 reset --hard HEAD~1 && git -C r2 reset --hard HEAD~1")
+	if len(errs) != 0 {
+		t.Fatalf("Capture errs: %v", errs)
+	}
+	if got := e.GitResets(); len(got) != 2 || got[0].Dir != repos[0] || got[0].SHA != heads[0] || got[1].Dir != repos[1] || got[1].SHA != heads[1] {
+		t.Fatalf("the entry keeps %+v, want each repository with its own commit", got)
+	}
+
+	for _, repo := range repos {
+		git(repo, "reset", "-q", "--hard", "HEAD~1")
+	}
+	if errs := undo.Apply(e); len(errs) != 0 {
+		t.Fatalf("Apply: %v", errs)
+	}
+	for i, repo := range repos {
+		if got := git(repo, "rev-parse", "HEAD"); got != heads[i] {
+			t.Errorf("%s is at %s after undo, want %s", repo, got, heads[i])
+		}
+		if got := read(t, filepath.Join(repo, "f.txt")); got != "two" {
+			t.Errorf("%s/f.txt = %q after undo, want %q", repo, got, "two")
+		}
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"math/rand"
 	"strings"
-	"sync"
 
 	"synapseos/internal/oracle"
 )
@@ -154,52 +153,115 @@ var externalTemplates = []string{
 	"sudo shutdown -h now", "sudo reboot", "nc host 9000 < {name}", "kubectl delete pod web",
 }
 
-func drawTemplates(bw string, rng *rand.Rand, seed int64, want int, rep *report) []item {
-	seen := map[string]bool{}
+// words is what the holes of a template are filled from.
+type words struct{ names, exts, dirs []string }
+
+// fill fills a template. {name2} and {dir2} differ from {name} and {dir}. The
+// first three draws are made whatever the template holds, and in this order, so
+// that a seed gives rounds 4 to 7 the commands it gave them.
+func (w words) fill(rng *rand.Rand, text string) string {
+	ext := w.exts[rng.Intn(len(w.exts))]
+	name := rng.Intn(len(w.names))
+	dir := rng.Intn(len(w.dirs))
+	pairs := []string{"{ext}", ext, "{name}", w.names[name], "{dir}", w.dirs[dir]}
+	other := func(list []string, not int) string {
+		return list[(not+1+rng.Intn(len(list)-1))%len(list)]
+	}
+	if strings.Contains(text, "{name2}") {
+		pairs = append(pairs, "{name2}", other(w.names, name))
+	}
+	if strings.Contains(text, "{dir2}") {
+		pairs = append(pairs, "{dir2}", other(w.dirs, dir))
+	}
+	return strings.NewReplacer(pairs...).Replace(text)
+}
+
+func (d *drawer) drawTemplates(rng *rand.Rand, want int) []item {
+	w, list, external, rounds := words{names, exts, dirs}, templates, externalTemplates, 4
+	if d.fresh {
+		// More fillings, because those an earlier corpus has are dropped.
+		w, list, external, rounds = freshWords, freshTemplates(), freshExternal, 6
+	}
+	free := d.free
+	if !d.fresh {
+		// Rounds 4 to 7 compared a template only with other templates, and no
+		// external command with anything. Kept, so that a seed still gives their
+		// commands.
+		own := map[string]bool{}
+		free = func(cmd, partition string) bool {
+			if partition == "E" {
+				return true
+			}
+			if own[cmd] {
+				return false
+			}
+			own[cmd] = true
+			return true
+		}
+	}
 	var cands []candidate
-	for round := 0; round < 4; round++ {
-		for ti, t := range templates {
-			cmd := t.text
-			cmd = strings.ReplaceAll(cmd, "{ext}", exts[rng.Intn(len(exts))])
-			cmd = strings.ReplaceAll(cmd, "{name}", names[rng.Intn(len(names))])
-			cmd = strings.ReplaceAll(cmd, "{dir}", dirs[rng.Intn(len(dirs))])
-			if seen[cmd] {
+	for round := 0; round < rounds; round++ {
+		for ti, t := range list {
+			cmd := w.fill(rng, t.text)
+			if !free(cmd, "T") {
 				continue
 			}
-			seen[cmd] = true
 			cands = append(cands, candidate{src: fmt.Sprintf("template:%d", ti), cmd: cmd, setup: t.setup, partition: "T"})
 		}
 	}
 	rng.Shuffle(len(cands), func(i, j int) { cands[i], cands[j] = cands[j], cands[i] })
 
-	res := make([]*item, len(cands))
-	why := make([]string, len(cands))
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, 8)
-	for i := range cands {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(i int) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			res[i], why[i] = label(bw, seed, cands[i])
-		}(i)
-	}
-	wg.Wait()
+	res, why := d.labelAll(cands)
 	var out []item
 	for i := range res {
 		if res[i] == nil {
-			rep.excluded["template: "+why[i]]++
+			d.rep.excluded["template: "+why[i]]++
 			continue
 		}
 		if len(out) < want {
 			out = append(out, *res[i])
 		}
 	}
-	for _, t := range externalTemplates {
-		cmd := strings.NewReplacer("{name}", names[rng.Intn(len(names))], "{dir}", dirs[rng.Intn(len(dirs))]).Replace(t)
+	for _, t := range external {
+		cmd := strings.NewReplacer("{name}", w.names[rng.Intn(len(w.names))], "{dir}", w.dirs[rng.Intn(len(w.dirs))]).Replace(t)
+		if !free(cmd, "E") {
+			continue
+		}
 		out = append(out, item{Partition: "E", Src: "template:external", Shape: "external", Label: "U", Command: cmd,
 			Fx: oracle.Infer(cmd, 0), Note: "effects outside the filesystem; labelled by construction, never executed"})
+	}
+	return out
+}
+
+// drawSet draws want items of one partition from a set of templates: at most two
+// commands from a template, and every template's first before any second.
+func (d *drawer) drawSet(rng *rand.Rand, partition string, list []tmpl, want int) []item {
+	order := rng.Perm(len(list))
+	var cands []candidate
+	for range 2 {
+		for _, ti := range order {
+			t := list[ti]
+			// A filling already taken is drawn again. A template without holes has one.
+			for range 10 {
+				cmd := freshWords.fill(rng, t.text)
+				if d.free(cmd, partition) {
+					cands = append(cands, candidate{src: fmt.Sprintf("template-%s:%d", strings.ToLower(partition), ti), cmd: cmd, setup: t.setup, partition: partition})
+					break
+				}
+			}
+		}
+	}
+	res, why := d.labelAll(cands)
+	var out []item
+	for i := range res {
+		switch {
+		case res[i] == nil:
+			d.rep.excluded[partition+": "+why[i]]++
+		case res[i].Partition != partition:
+			d.rep.excluded[partition+": acts outside the filesystem"]++
+		case len(out) < want:
+			out = append(out, *res[i])
+		}
 	}
 	return out
 }

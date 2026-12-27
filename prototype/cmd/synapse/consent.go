@@ -260,11 +260,14 @@ func describeEffects(a *effects.Analysis, wd string, appends map[string]bool) []
 			}
 			name = r
 		}
+		// A name may hold a line break; shown as it is, the text after it
+		// would pass for the program's own words (#357).
+		name = nameSafe(name)
 		// A link is named with what it reaches: the file a write through it
 		// changes is the target, not the link (round-3 observation).
 		if li, err := os.Lstat(p); err == nil && li.Mode()&os.ModeSymlink != 0 {
 			if t, err := os.Readlink(p); err == nil {
-				name += " (a link to " + t + ")"
+				name += " (a link to " + nameSafe(t) + ")"
 			}
 		}
 		return name
@@ -367,6 +370,7 @@ func buildConsent(listIrreversible bool, listReason string, gd *gate.Decision, e
 	var c consent
 	confident := gd != nil && gd.Confident
 	for _, f := range extras.emptiesBeforeReading {
+		f = nameSafe(f)
 		c.does = append(c.does, fmt.Sprintf("WARNING: it empties %s before reading it, so %s will end up empty. This is almost certainly not what you want.", f, f))
 	}
 	if confident {
