@@ -102,6 +102,9 @@ func (fc *failClosed) leaf(argv []string, words []*syntax.Word, src string) {
 	case "xargs":
 		inner := xargsInner(args)
 		if len(inner) > 0 {
+			// xargs adds operands when it runs, and with no git subcommand yet
+			// one of them may be it (#389).
+			inner = append([]string{inner[0]}, gitLateOperand(inner[0], inner[1:])...)
 			fc.leaf(inner, nil, src)
 		}
 		return
