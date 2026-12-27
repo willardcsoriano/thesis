@@ -1099,6 +1099,10 @@ func ruleRename(st *state, c *call) {
 			a, b = m[3], m[4]
 		}
 		from, to := c.abs(a), c.abs(b)
+		if st.moveOntoALinePath(from, to) {
+			st.unresolved(c, "renames onto a path that an earlier move of the line wrote or vacated, so what undo must put back cannot be told apart by name")
+			return
+		}
 		if st.exists(to) {
 			st.add(c, Effect{Kind: Write, Path: to})
 		} else {

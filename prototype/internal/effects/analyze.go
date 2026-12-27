@@ -75,8 +75,8 @@ func (a *Analyzer) Analyze(ctx context.Context, cmd string) *Analysis {
 // overlay tracks what earlier parts of the same command line have created or
 // removed, so later parts see the filesystem as it will be by then.
 type pendingDemotion struct {
-	src, dst string
-	written  bool
+	root    string // where the moved data was before the line
+	written bool
 }
 
 type overlay struct {
@@ -96,6 +96,11 @@ type overlay struct {
 	// data exists nowhere else, so a later overwrite or removal of the destination
 	// destroys it, and the move can no longer be undone by moving back.
 	movedFrom map[string]string
+	// origin maps the same paths to where that data was before the line's first move
+	// of it. It is fixed when the move is recorded: walking movedFrom back instead
+	// reads a name the line has since reused for another file as part of the chain,
+	// and then the wrong file is the one captured (#507).
+	origin map[string]string
 	// shares maps a path that a demoted move left holding the inode of a file the line
 	// removed to that file. The removal is captured by hardlink, so a write to the path
 	// goes through the inode the capture holds and the file needs its bytes kept (#403).
@@ -129,6 +134,11 @@ type overlay struct {
 	// maybeMade holds the created paths whose creation may not have run, because a part
 	// that may have failed came after it: a directory they sit in may still be empty.
 	maybeMade map[string]bool
+	// vacated holds the names a move put data at that the line has since moved
+	// away or removed. movedFrom keeps them, for walking the chain and in case the
+	// removal did not run, so what a later change under such a name reaches cannot
+	// be told: it asks (#507).
+	vacated map[string]bool
 	// madeThenRemoved is set when rmdir removes a folder the line made, and
 	// movedUnseen when a move takes a folder that is not on disk yet. A folder moved
 	// twice shows nothing under its new name, so a later move out of it records no
@@ -139,7 +149,7 @@ type overlay struct {
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -156,6 +166,9 @@ func (o *overlay) clone() *overlay {
 	for k, v := range o.links {
 		n.links[k] = v
 	}
+	for k, v := range o.vacated {
+		n.vacated[k] = v
+	}
 	for k, v := range o.madeEmpty {
 		n.madeEmpty[k] = v
 	}
@@ -164,6 +177,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.movedFrom {
 		n.movedFrom[k] = v
+	}
+	for k, v := range o.origin {
+		n.origin[k] = v
 	}
 	for k, v := range o.shares {
 		n.shares[k] = v
@@ -1388,6 +1404,23 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
+	if st.virt.underVacated(e.Path) {
+		st.issue(IssueUnresolved, c.src, "changes a name that the line moved something to and then moved away or removed, so what is there cannot be told")
+		// The effect is still recorded, so that a confirmed line is captured.
+	}
+	// A change under a link the line made, or to the link, lands on what the link
+	// reaches: it is not carried or rewritten as a change inside a moved folder.
+	underLink := st.throughLink(e.Path) || (e.Kind != Remove && st.isLink(e.Path))
+	if e.Hint == "" && e.Kind == Remove && e.MovedTo != "" && st.moveReusesAName(&e) {
+		// A swap or rotation through a temporary name (mv a x && mv b a && mv x b):
+		// the name a is two different files, which the chain of names cannot tell
+		// apart, so demoting the chain would capture the wrong origin.
+		st.issue(IssueUnresolved, c.src, "moves a file back through a name the line has already moved away and reused")
+		return
+	}
+	if e.Hint == "" && e.Kind == Remove && e.MovedTo != "" && !underLink && st.carryMove(&e) {
+		return
+	}
 	if e.Kind == Create && e.Hint == "" {
 		// A new file at a name that still shares the inode a capture holds (a removal
 		// that may not have run) writes through that inode.
@@ -1395,7 +1428,7 @@ func (st *state) add(c *call, e Effect) {
 			st.keepBytes(org, e.Source)
 		}
 	}
-	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta) && st.destroyMoved(c, &e) {
+	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta || (e.Kind == Create && !underLink)) && st.destroyMoved(c, &e) {
 		return
 	}
 	if st.throughLink(e.Path) || (e.Kind != Remove && st.isLink(e.Path)) {
@@ -1412,7 +1445,7 @@ func (st *state) add(c *call, e Effect) {
 				st.unmake(e.Path)
 				// Recorded, so that if this part may not have run (false && rm new;
 				// ...), the path is known to be possibly still there.
-				st.virt.removed[e.Path] = true
+				st.virt.vacate(e.Path)
 			}
 			return
 		}
@@ -1427,12 +1460,210 @@ func (st *state) add(c *call, e Effect) {
 		st.virt.created[e.Path] = e.Dir
 	case Remove:
 		st.unmake(e.Path)
-		st.virt.removed[e.Path] = true
+		st.virt.vacate(e.Path)
 		if e.MovedTo != "" {
-			st.virt.movedFrom[e.MovedTo] = e.Path
+			st.virt.recordMove(e.Path, e.MovedTo)
 		}
 	}
 	st.an.Effects = append(st.an.Effects, e)
+}
+
+// carryMove records a move of data that an earlier part of the line moved into place
+// (mv a b && mv b c): the same data goes on to a new path, so nothing is destroyed,
+// and undo moves it back along the chain. The first move stays a move, and so does
+// this one; demoteMove turns the whole chain into one captured removal of the origin
+// if a later part destroys the data. It reports whether the move was recorded. A move
+// onto a path of the chain (a cycle), or out of a path the earlier move overwrote
+// (the old file there is captured, not the moved one), is left to destroyMoved.
+func (st *state) carryMove(e *Effect) bool {
+	if _, moved := st.virt.movedFrom[e.Path]; !moved {
+		return false
+	}
+	for _, x := range st.an.Effects {
+		if x.Kind == Write && x.Path == e.Path {
+			return false
+		}
+	}
+	if st.inChain(e.Path, e.MovedTo) {
+		return false
+	}
+	// The data is no longer at e.Path, but a later removal of that path is still a
+	// removal of this chain's data when the move did not run, so it stays in movedFrom.
+	// The name is no longer one the line made: left in created, its folder would
+	// still read as filled, and an rmdir of it as failing (#258).
+	st.unmake(e.Path)
+	st.virt.vacate(e.Path)
+	st.virt.recordMove(e.Path, e.MovedTo)
+	st.virt.moveShares(e.Path, e.MovedTo)
+	st.an.Effects = append(st.an.Effects, *e)
+	return true
+}
+
+// moveReusesAName reports that e moves data back onto a path of its own chain
+// (a cycle) and that the chain passes through a name used for two different
+// files. Walking back from e.Path, each link is the effect that moved the data
+// into that name; the links of a real chain were made in order, newest first. A
+// link made later than the one it leads to means the name was emptied by an
+// earlier move and then filled by another file (a swap, a rotation), which
+// movedFrom, keyed by name, cannot tell from one file moved on.
+func (st *state) moveReusesAName(e *Effect) bool {
+	if !st.inChain(e.Path, e.MovedTo) {
+		return false
+	}
+	linkOf := func(p string) int {
+		src, ok := st.virt.movedFrom[p]
+		if !ok {
+			return -1
+		}
+		for i := len(st.an.Effects) - 1; i >= 0; i-- {
+			x := st.an.Effects[i]
+			if x.Kind == Remove && x.Path == src && x.MovedTo == p {
+				return i
+			}
+		}
+		return -1
+	}
+	later := len(st.an.Effects)
+	p := e.Path
+	for i := 0; i <= len(st.virt.movedFrom) && p != e.MovedTo; i++ {
+		at := linkOf(p)
+		if at < 0 {
+			return false
+		}
+		if at > later {
+			return true
+		}
+		later, p = at, st.virt.movedFrom[p]
+	}
+	return false
+}
+
+// moveOntoALinePath reports that a move from -> to moves onto a path an earlier move of the line
+// already used in a way the chain of names cannot follow:
+//   - the destination already holds data an earlier move put there, and the mover is
+//     itself a path the line filled (mv a x && mv b a && mv a x: x is two different
+//     files);
+//   - the destination lies under a folder the line vacated and made again
+//     (mv a x && mkdir a && mv x a/);
+//   - the destination is a name the line vacated, and the moved path holds data the
+//     line put there (mv a sub && mv b a && mv sub b, sub being a folder).
+//
+// A plain move onto a name the line vacated (mv f f.bak && mv new f) is not one, and
+// neither is a move back along its own chain (mv a b && mv b a): moveReusesAName and
+// destroyMoved deal with that, and the names of those chains do say which file is which.
+// The caller checks it before it adds the move's effects: the Create or Write of the
+// destination would already be read as destroying what an earlier move put there.
+func (st *state) moveOntoALinePath(from, to string) bool {
+	e := Effect{Path: from, MovedTo: to}
+	if st.inChain(e.Path, e.MovedTo) {
+		return false
+	}
+	if _, put := st.virt.movedFrom[e.MovedTo]; put {
+		// Overwriting moved data with a file the line did not touch is a plain
+		// overwrite, which destroyMoved captures at the origin. It is the mover that
+		// the line filled (or made) earlier that the names cannot follow.
+		if _, carried := st.virt.movedFrom[e.Path]; carried {
+			return true
+		}
+		if _, made := st.virt.created[e.Path]; made {
+			return true
+		}
+	}
+	for q := filepath.Dir(e.MovedTo); q != "/" && q != "." && q != ""; q = filepath.Dir(q) {
+		if st.virt.recreated[q] {
+			return true
+		}
+	}
+	if st.virt.removed[e.MovedTo] {
+		under := e.Path + "/"
+		for k := range st.virt.movedFrom {
+			if strings.HasPrefix(k, under) {
+				return true
+			}
+		}
+		for k := range st.virt.created {
+			if strings.HasPrefix(k, under) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// recordMove records a move of from to to. Data an earlier move of the line put at
+// from keeps the origin it had.
+func (o *overlay) recordMove(from, to string) {
+	o.origin[to] = o.chainRoot(from)
+	o.movedFrom[to] = from
+}
+
+// moveShares follows a move of from to to, or a removal of from when to is empty:
+// the shared names at and under from go with it.
+func (o *overlay) moveShares(from, to string) {
+	if org, ok := o.shares[from]; ok {
+		delete(o.shares, from)
+		// If the removal or move does not run, the name keeps the share.
+		o.lost[from] = org
+		if to != "" {
+			o.shares[to] = org
+		}
+	}
+	moved := map[string]string{}
+	for q, org := range o.shares {
+		if strings.HasPrefix(q, from+"/") {
+			delete(o.shares, q)
+			if to != "" {
+				rel, _ := filepath.Rel(from, q)
+				moved[filepath.Join(to, rel)] = org
+			}
+		}
+	}
+	for q, org := range moved {
+		o.shares[q] = org
+	}
+}
+
+// vacate records that the line moved p away or removed it. A name a move filled is
+// then vacated, and underVacated covers whatever moves had put below it: removing a
+// folder has already demoted those (destroyMoved), and moving it on carries them.
+func (o *overlay) vacate(p string) {
+	o.removed[p] = true
+	if _, filled := o.movedFrom[p]; filled {
+		o.vacated[p] = true
+	}
+}
+
+// underVacated reports whether p, or a directory above it, is a vacated name.
+func (o *overlay) underVacated(p string) bool {
+	for q := p; q != "/" && q != "."; q = filepath.Dir(q) {
+		if o.vacated[q] {
+			return true
+		}
+	}
+	return false
+}
+
+// chainRoot is the path the data at p first came from, where it is at capture time.
+func (o *overlay) chainRoot(p string) string {
+	if root, ok := o.origin[p]; ok {
+		return root
+	}
+	return p
+}
+
+// inChain reports whether q is on the chain that p belongs to.
+func (st *state) inChain(p, q string) bool {
+	for i := 0; i <= len(st.virt.movedFrom); i++ {
+		if p == q {
+			return true
+		}
+		src, ok := st.virt.movedFrom[p]
+		if !ok {
+			return false
+		}
+		p = src
+	}
+	return true
 }
 
 // destroyMoved handles an effect that overwrites or removes data an earlier part of
@@ -1444,42 +1675,32 @@ func (st *state) add(c *call, e Effect) {
 func (st *state) destroyMoved(c *call, e *Effect) bool {
 	// A path holding the inode of a file the line removed (#403): a write to it needs
 	// that file's bytes, and a move or removal of it carries or ends the sharing.
-	if org, ok := st.virt.shares[e.Path]; ok {
-		switch e.Kind {
-		case Write:
-			st.keepBytes(org, e.Source)
-		case Remove:
-			delete(st.virt.shares, e.Path)
-			// If the removal or move does not run, the name keeps the share.
-			st.virt.lost[e.Path] = org
-			if e.MovedTo != "" {
-				st.virt.shares[e.MovedTo] = org
-			}
-		}
+	if org, ok := st.virt.shares[e.Path]; ok && e.Kind == Write {
+		st.keepBytes(org, e.Source)
+	}
+	if e.Kind == Remove {
+		st.virt.moveShares(e.Path, e.MovedTo)
 	}
 	// Removing a directory also destroys whatever an earlier part of the line moved
 	// into it, which the directory's own capture, taken before the line runs, does not
 	// hold: demote each such move to a captured removal of its source.
 	if e.Kind == Remove {
-		for q, src := range st.virt.movedFrom {
+		// Listed before demoting, which forgets every name of a chain.
+		under := map[string]string{} // name under e.Path -> where its data was
+		for q := range st.virt.movedFrom {
 			if strings.HasPrefix(q, e.Path+"/") {
-				st.demoteMove(src, q, false)
-				if e.MovedTo != "" {
-					// The folder moved on with the file in it, still the inode src's
-					// capture holds, under the folder's new name.
-					rel, _ := filepath.Rel(e.Path, q)
-					st.virt.shares[filepath.Join(e.MovedTo, rel)] = src
-				}
+				under[q] = st.virt.chainRoot(q)
 			}
 		}
-		// A folder moved or removed takes the shared names under it along.
-		for q, org := range st.virt.shares {
-			if strings.HasPrefix(q, e.Path+"/") {
-				delete(st.virt.shares, q)
-				if e.MovedTo != "" {
-					rel, _ := filepath.Rel(e.Path, q)
-					st.virt.shares[filepath.Join(e.MovedTo, rel)] = org
-				}
+		for q, root := range under {
+			if src, still := st.virt.movedFrom[q]; still {
+				st.demoteMove(src, q, false)
+			}
+			if e.MovedTo != "" {
+				// The folder moved on with the file in it, still the inode the
+				// origin's capture holds, under the folder's new name.
+				rel, _ := filepath.Rel(e.Path, q)
+				st.virt.shares[filepath.Join(e.MovedTo, rel)] = root
 			}
 		}
 	}
@@ -1489,39 +1710,57 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 			continue
 		}
 		if q == e.Path {
-			if e.Kind == Meta {
+			root := st.virt.chainRoot(q)
+			switch e.Kind {
+			case Create:
+				continue
+			case Meta:
 				// The moved directory's own mode, which is the original's: the move
 				// carried the inode, and the mode is restored once it is moved back.
 				orig := *e
-				orig.Path = src
-				return st.addOriginal(c, orig)
+				orig.Path = root
+				return st.addOriginal(c, root, orig)
 			}
 			st.demoteMove(src, q, e.Kind == Write)
 			if e.Kind == Remove && e.MovedTo != "" {
-				// Moved on: the data is now at the new name, still the inode src's
-				// capture holds.
-				st.virt.shares[e.MovedTo] = src
+				// Moved on: the data is now at the new name, still the inode the
+				// origin's capture holds.
+				st.virt.shares[e.MovedTo] = root
 			}
 			return false // still apply the effect: the destination is one the line made
 		}
 		rel, _ := filepath.Rel(q, e.Path)
 		orig := *e
-		orig.Path = filepath.Join(src, rel)
-		if _, err := os.Lstat(orig.Path); err != nil {
-			return true // nothing was there to lose
+		root := st.virt.chainRoot(q)
+		orig.Path = filepath.Join(root, rel)
+		_, err := os.Lstat(orig.Path)
+		there := st.virt.madeInMoved(root, orig.Path) || err == nil
+		switch e.Kind {
+		case Create, Write:
+			// A file made or rewritten inside a moved folder is, at capture time, a
+			// new file or an existing one in the folder's origin, which moving the
+			// folder back puts it in.
+			orig.Kind = Create
+			if there {
+				orig.Kind = Write
+			}
+		default:
+			if !there {
+				return true // nothing was there to lose
+			}
 		}
-		return st.addOriginal(c, orig)
+		return st.addOriginal(c, root, orig)
 	}
 	return false
 }
 
 // addOriginal records an effect on the data a move carried away, at the path it had
-// before the move. When the line made something new at that name since (a folder
-// remade after the move), the effect is recorded without touching what the overlay
-// holds of the new thing, which is not what the effect acts on. It reports true, the
-// effect being fully handled.
-func (st *state) addOriginal(c *call, orig Effect) bool {
-	if _, made := st.virt.created[orig.Path]; made {
+// before the move; root is where the moved data was. When the line made something
+// new at that name since (a folder remade after the move), the effect is recorded
+// without touching what the overlay holds of the new thing, which is not what the
+// effect acts on. It reports true, the effect being fully handled.
+func (st *state) addOriginal(c *call, root string, orig Effect) bool {
+	if _, remade := st.virt.created[root]; remade {
 		st.an.Effects = append(st.an.Effects, orig)
 		return true
 	}
@@ -1544,31 +1783,70 @@ func (st *state) keepBytes(src, source string) {
 	st.an.Effects = append(st.an.Effects, Effect{Kind: Write, Path: src, Source: source})
 }
 
-// demoteMove turns the earlier move of src to dst into a plain removal of src, which
-// the plan captures, because moving back would no longer return the data. When dst is
-// then written, the capture of src must hold its bytes: a hardlink shares the inode
-// the write goes into, so src would come back empty (#403). That is recorded as a
-// write of src, which the plan captures as content.
+// demoteMove turns the earlier move of src to dst into a plain removal of the origin
+// of the data, which the plan captures, because moving back would no longer return
+// the data. When the move is one link of a chain (mv a b && mv b c), the whole chain
+// becomes one removal of its origin, as a single move does. When dst is then
+// written, the capture of the origin must hold its bytes: a hardlink shares the
+// inode the write goes into, so the origin would come back empty (#403). That is
+// recorded as a write of the origin, which the plan captures as content.
 func (st *state) demoteMove(src, dst string, written bool) {
-	found := false
-	for i := range st.an.Effects {
-		if x := &st.an.Effects[i]; x.Kind == Remove && x.Path == src && x.MovedTo == dst {
-			x.MovedTo = ""
-			if written {
-				st.keepBytes(src, x.Source)
-			}
-			found = true
-			break
+	root := st.virt.chainRoot(src)
+	if st.virt.movedFrom[dst] == src {
+		root = st.virt.chainRoot(dst) // src may since hold another file's data
+	}
+	if !st.demoteChain(root, written) {
+		// The move is in the list of an analysis this one will be merged into.
+		st.virt.pending = append(st.virt.pending, pendingDemotion{root: root, written: written})
+	}
+	for q, o := range st.virt.origin {
+		if o != root {
+			continue
+		}
+		// If what ended the move did not run, any name of the chain may still hold
+		// the inode the origin's capture holds.
+		if _, kept := st.virt.lost[q]; !written && !kept {
+			st.virt.lost[q] = root
+		}
+		delete(st.virt.movedFrom, q)
+		delete(st.virt.origin, q)
+	}
+}
+
+// demoteChain turns the moves of the data that was at root into one removal of
+// root. It reports false when this analysis's list does not hold the first move.
+func (st *state) demoteChain(root string, written bool) bool {
+	// The moves of this data, in the order the line makes them. A name stops holding
+	// it once a move puts something else there, so that file's own moves stay.
+	holds := map[string]bool{root: true}
+	chain := map[int]bool{}
+	for i, x := range st.an.Effects {
+		if x.Kind != Remove || x.MovedTo == "" {
+			continue
+		}
+		if holds[x.Path] {
+			chain[i], holds[x.MovedTo] = true, true
+		} else {
+			delete(holds, x.MovedTo)
 		}
 	}
-	if !found {
-		// The move is in the list of an analysis this one will be merged into.
-		st.virt.pending = append(st.virt.pending, pendingDemotion{src: src, dst: dst, written: written})
+	source, demoted := "", false
+	kept := st.an.Effects[:0]
+	for i, x := range st.an.Effects {
+		if chain[i] {
+			if x.Path != root {
+				continue // an intermediate link: the origin's removal covers it
+			}
+			x.MovedTo = ""
+			source, demoted = x.Source, true
+		}
+		kept = append(kept, x)
 	}
-	if _, kept := st.virt.lost[dst]; !written && !kept {
-		st.virt.lost[dst] = src
+	st.an.Effects = kept
+	if written && demoted {
+		st.keepBytes(root, source)
 	}
-	delete(st.virt.movedFrom, dst)
+	return demoted
 }
 
 // settle applies the demotions that found no move in the list when they were made,
@@ -1576,18 +1854,7 @@ func (st *state) demoteMove(src, dst string, written bool) {
 func (st *state) settle() {
 	var left []pendingDemotion
 	for _, d := range st.virt.pending {
-		done := false
-		for i := range st.an.Effects {
-			if x := &st.an.Effects[i]; x.Kind == Remove && x.Path == d.src && x.MovedTo == d.dst {
-				x.MovedTo = ""
-				if d.written {
-					st.keepBytes(d.src, x.Source)
-				}
-				done = true
-				break
-			}
-		}
-		if !done {
+		if !st.demoteChain(d.root, d.written) {
 			left = append(left, d)
 		}
 	}
@@ -1887,12 +2154,15 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	if dir, ok := st.virt.created[p]; ok {
 		return fakeInfo{name: filepath.Base(p), dir: dir}, true
 	}
-	if st.virt.removedUnder(p) {
-		return nil, false
-	}
-	if orig, ok := st.virt.movedOrigin(p); ok {
+	if orig, root, ok := st.virt.movedOrigin(p); ok {
+		if st.virt.madeInMoved(root, orig) {
+			return fakeInfo{name: filepath.Base(p), dir: st.virt.created[orig]}, true
+		}
 		fi, err := os.Lstat(orig)
 		return fi, err == nil
+	}
+	if st.virt.removedUnder(p) {
+		return nil, false
 	}
 	fi, err := os.Lstat(p)
 	return fi, err == nil
@@ -1901,31 +2171,44 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 func (st *state) exists(p string) bool { _, ok := st.lstat(p); return ok }
 
 // movedOrigin maps a path inside a directory an earlier part of the line moved to
-// where its data is now on disk: the path it had before the move. The disk does not
-// show it until the line runs, so without this a later write or removal of the path
-// reads as a creation of nothing, and what it destroys is never captured (#430).
-// ok is false when p is not inside a moved directory, or its original was removed.
-func (o *overlay) movedOrigin(p string) (string, bool) {
+// where its data is now on disk: the path it had before the line's moves, of which
+// there may be several (mv a b && mv b c). The disk does not show it until the line
+// runs, so without this a later write or removal of the path reads as a creation of
+// nothing, and what it destroys is never captured (#430). root is the moved
+// directory's own place on disk. ok is false when p is not inside a moved directory,
+// or its original was removed.
+func (o *overlay) movedOrigin(p string) (orig, root string, ok bool) {
 	for q := filepath.Dir(p); q != "/" && q != "."; q = filepath.Dir(q) {
-		src, moved := o.movedFrom[q]
-		if !moved {
+		if _, moved := o.movedFrom[q]; !moved {
 			continue
 		}
 		rel, err := filepath.Rel(q, p)
 		if err != nil {
-			return "", false
+			return "", "", false
 		}
-		orig := filepath.Join(src, rel)
-		// src itself is removed by the move; anything below it that the line removed
+		root = o.chainRoot(q)
+		orig = filepath.Join(root, rel)
+		// root itself is removed by the move; anything below it that the line removed
 		// since is gone.
-		for r := orig; r != src; r = filepath.Dir(r) {
+		for r := orig; r != root; r = filepath.Dir(r) {
 			if o.removed[r] {
-				return "", false
+				return "", "", false
 			}
 		}
-		return orig, true
+		return orig, root, true
 	}
-	return "", false
+	return "", "", false
+}
+
+// madeInMoved reports that the line made orig, the origin of a path inside a moved
+// folder whose own origin is root, through the folder's new name. Once something new
+// is made at root, what the overlay holds under it belongs to that instead.
+func (o *overlay) madeInMoved(root, orig string) bool {
+	if _, remade := o.created[root]; remade {
+		return false
+	}
+	_, made := o.created[orig]
+	return made
 }
 
 // diskTree maps a path that is, or is inside, a directory an earlier part of the line
@@ -1933,10 +2216,11 @@ func (o *overlay) movedOrigin(p string) (string, bool) {
 // moved name does not exist on disk until the line runs. ok is false for a path that
 // is not part of a moved directory.
 func (st *state) diskTree(p string) (string, bool) {
-	if src, ok := st.virt.movedFrom[p]; ok {
-		return src, true
+	if _, ok := st.virt.movedFrom[p]; ok {
+		return st.virt.chainRoot(p), true
 	}
-	return st.virt.movedOrigin(p)
+	orig, _, ok := st.virt.movedOrigin(p)
+	return orig, ok
 }
 
 // isDir follows symlinks for real paths and consults the overlay for virtual ones.
@@ -1949,12 +2233,15 @@ func (st *state) isDir(p string) bool {
 	if dir, ok := st.virt.created[p]; ok {
 		return dir
 	}
-	if st.virt.removedUnder(p) {
-		return false
-	}
-	if orig, ok := st.virt.movedOrigin(p); ok {
+	if orig, root, ok := st.virt.movedOrigin(p); ok {
+		if st.virt.madeInMoved(root, orig) {
+			return st.virt.created[orig]
+		}
 		fi, err := os.Stat(orig)
 		return err == nil && fi.IsDir()
+	}
+	if st.virt.removedUnder(p) {
+		return false
 	}
 	fi, err := os.Stat(p)
 	return err == nil && fi.IsDir()
