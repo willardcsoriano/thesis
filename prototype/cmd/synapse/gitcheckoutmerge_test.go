@@ -1,0 +1,96 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"synapseos/internal/ollama"
+	"synapseos/internal/treesnap"
+	"synapseos/internal/undo"
+)
+
+// #459: git checkout -m <commit> (and --merge, and switch -m) carries a local edit
+// into the target with a three-way merge, so it rewrites a dirty tracked file that
+// the switch changes. It was read as a plain switch, which overwrites nothing, and
+// ran unasked with the edit saved nowhere. The repository has two commits in which
+// kept.txt differs, and kept.txt is edited locally.
+var checkoutMergeLines = []struct {
+	line   string
+	undone bool // nothing to lose, so no warning is wanted
+}{
+	{line: "git checkout -q -m HEAD~1"},
+	{line: "git checkout -q --merge HEAD~1"},
+	{line: "git checkout -qm HEAD~1"},
+	{line: "git checkout -m HEAD~1 -q"},
+	{line: "git -C . checkout -q -m HEAD~1"},
+	{line: "git switch -q -m --detach HEAD~1"},
+	{line: "git switch -q --merge --detach HEAD~1"},
+	// A switch with no -m refuses to carry the edit, so nothing is lost either way.
+	{line: "git checkout -q HEAD~1", undone: true},
+	{line: "git checkout -q -m master", undone: true}, // already there: nothing changes
+	{line: "git status -s; git checkout -q -m HEAD", undone: true},
+}
+
+func checkoutMergeRepo(t *testing.T) (dir, parent string) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	parent = t.TempDir()
+	dir = filepath.Join(parent, "work")
+	put(t, filepath.Join(dir, "kept.txt"), "first\nline two\nline three\n")
+	put(t, filepath.Join(dir, "other.txt"), "other\n")
+	runGit(t, dir, "init", "-q", "-b", "master")
+	runGit(t, dir, "add", ".")
+	runGit(t, dir, "commit", "-q", "-m", "first")
+	put(t, filepath.Join(dir, "kept.txt"), "second\nline two\nline three\n")
+	runGit(t, dir, "commit", "-q", "-a", "-m", "second")
+	put(t, filepath.Join(dir, "kept.txt"), "second\nline two\nmy local edit\n")
+	t.Chdir(dir)
+	return dir, parent
+}
+
+func TestCheckoutMergeKeepsALocalEditOrSaysItCannot(t *testing.T) {
+	for _, mode := range []string{"strict", "capture"} {
+		for _, c := range checkoutMergeLines {
+			t.Run(mode+"/"+c.line, func(t *testing.T) {
+				_, parent := checkoutMergeRepo(t)
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				before := takeTree(t, parent)
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				server := scriptedOllamaServer(t, []string{c.line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				runLoop(context.Background(), ollama.New(server.URL), "m", "tidy up", func(string) bool { return true }, &out, &errOut, journal)
+				if strings.Contains(out.String(), "not run:") {
+					t.Fatalf("the line did not run:\n%s", out.String())
+				}
+				if told := errOut.String(); strings.Contains(told, "undo will NOT") || strings.Contains(told, "Undo cannot take this back") {
+					if c.undone {
+						t.Errorf("warned, want the line undone:\n%s", told)
+					}
+					return
+				}
+				entry, ok, err := undo.PeekLastJournal(journal)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if ok {
+					if errs := undo.Apply(entry); len(errs) != 0 {
+						t.Errorf("undo errors: %v", errs)
+					}
+				}
+				var lost []string
+				for _, p := range treesnap.Diff(before, takeTree(t, parent)) {
+					if !strings.Contains("/"+p+"/", "/.git/") {
+						lost = append(lost, p)
+					}
+				}
+				if len(lost) != 0 {
+					t.Errorf("not warned, and after undo the folder differs: %q\n%s", lost, errOut.String())
+				}
+			})
+		}
+	}
+}
