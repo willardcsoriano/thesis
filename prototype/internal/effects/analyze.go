@@ -1419,6 +1419,10 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
+	if st.underGoneLink(e.Path) {
+		st.askGoneLink()
+		return
+	}
 	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta) && st.destroyMoved(c, &e) {
 		return
 	}
@@ -1762,9 +1766,10 @@ func (st *state) linkUnder(p string) bool {
 // rawAbs is absIn for a path as written. absIn cleans the path as text, which
 // moves a ".." back past a link the line made as if the link were a folder: the
 // real path goes from the link's target, not from the folder holding the link. So
-// a ".." that follows a recorded link, or anything below one, asks.
+// a ".." that follows a recorded link, or anything below one, asks. So does one
+// that follows a link the line took away (see underGoneLink).
 func (st *state) rawAbs(sc *scope, p string) string {
-	if len(st.virt.links) > 0 && strings.Contains(p, "..") {
+	if (len(st.virt.links) > 0 || len(st.virt.removed) > 0) && strings.Contains(p, "..") {
 		cur := ""
 		if !filepath.IsAbs(p) {
 			cur = sc.wd
@@ -1775,6 +1780,9 @@ func (st *state) rawAbs(sc *scope, p string) string {
 			case "..":
 				if cur != "" && (st.isLink(cur) || st.throughLink(cur)) {
 					st.askLink()
+				}
+				if cur != "" && (st.goneLink(cur) || st.underGoneLink(cur)) {
+					st.askGoneLink()
 				}
 				cur = filepath.Dir(cur)
 			default:
@@ -1791,7 +1799,41 @@ func (st *state) rawAbs(sc *scope, p string) string {
 // askLink makes the line ask, once, because it touches p through a link the line
 // made, whose target the analysis does not resolve.
 func (st *state) askLink() {
-	const why = "uses a link an earlier part of the line made, so what it reaches is not known beforehand"
+	st.askOnce("uses a link an earlier part of the line made, so what it reaches is not known beforehand")
+}
+
+// goneLink reports whether p is a symlink on disk that an earlier part of the line
+// removes or moves away, itself or with a folder above it.
+func (st *state) goneLink(p string) bool {
+	if !st.virt.wasRemoved(p) {
+		return false
+	}
+	fi, err := os.Lstat(p)
+	return err == nil && fi.Mode()&os.ModeSymlink != 0
+}
+
+// underGoneLink reports whether p lies below a goneLink. The disk, which every
+// lookup resolves against, still leads from that name to the link's target; when the
+// line runs, the name is whatever the line has put there since, so a path below it
+// would be recorded as a file it does not reach (#474).
+func (st *state) underGoneLink(p string) bool {
+	if len(st.virt.removed) == 0 {
+		return false
+	}
+	for q := filepath.Dir(p); q != filepath.Dir(q) && q != "."; q = filepath.Dir(q) {
+		if st.goneLink(q) {
+			return true
+		}
+	}
+	return false
+}
+
+func (st *state) askGoneLink() {
+	st.askOnce("uses a path below a link an earlier part of the line removes or moves, so what it reaches is not known beforehand")
+}
+
+// askOnce makes the line ask for the given reason, unless it already does.
+func (st *state) askOnce(why string) {
 	for _, is := range st.an.Issues {
 		if is.Kind == IssueUnresolved && is.Reason == why {
 			return
