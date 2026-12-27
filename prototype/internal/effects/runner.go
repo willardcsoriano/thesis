@@ -23,7 +23,7 @@ const maxResolveOutput = 8 << 20
 // a socket to the network or a name server, a connection to a local daemon. In the
 // sandbox such a command gets nothing, or something else, where the real run gets the
 // server's answer, so what it printed cannot stand for what it will print
-// (docs/analyzer-defects.md, defect 13). Without a working tracer every run fails
+// (docs/defects/013-found-by-fuzzing-the-cli.md). Without a working tracer every run fails
 // with ErrNoTracer, so nothing is resolved and every line that needs it asks.
 func DefaultRunner(timeout time.Duration) Runner {
 	bw := bwrapPath()
