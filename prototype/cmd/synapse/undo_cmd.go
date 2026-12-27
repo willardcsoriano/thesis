@@ -64,6 +64,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	entry = entry.Settled()
 
 	d := displaySafe
+	n := nameSafe
 	// The reset a cut-off step was going to make is not undone (Settled).
 	if recorded.Pending {
 		for _, g := range recorded.GitResets() {
@@ -87,44 +88,44 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		}
 		return 1
 	}
-	fmt.Fprintf(out, "Undoing: %s\n  (ran in %s, %s)\n", d(entry.Command), d(entry.Dir), ago(entry.Timestamp))
+	fmt.Fprintf(out, "Undoing: %s\n  (ran in %s, %s)\n", d(entry.Command), n(entry.Dir), ago(entry.Timestamp))
 	if entry.Pending {
 		fmt.Fprintln(out, "  This step did not finish: synapse was stopped while it ran, or it is still running. It may have done only part of this.")
 	}
 	for _, m := range entry.Moves {
-		fmt.Fprintf(out, "  move back: %s -> %s\n", d(m.NewPath), d(m.OldPath))
+		fmt.Fprintf(out, "  move back: %s -> %s\n", n(m.NewPath), n(m.OldPath))
 	}
 	for _, c := range entry.Created {
-		fmt.Fprintf(out, "  remove: %s\n", d(c))
+		fmt.Fprintf(out, "  remove: %s\n", n(c))
 	}
 	for _, cb := range entry.ContentBackups {
-		fmt.Fprintf(out, "  restore content: %s\n", d(cb.Path))
+		fmt.Fprintf(out, "  restore content: %s\n", n(cb.Path))
 	}
 	for _, item := range entry.Trashed {
 		switch {
 		case item.TrashPath == "":
-			fmt.Fprintf(out, "  cannot restore, it was not saved: %s\n", d(item.OriginalPath))
+			fmt.Fprintf(out, "  cannot restore, it was not saved: %s\n", n(item.OriginalPath))
 		case item.Partial:
-			fmt.Fprintf(out, "  restore from trash, only in part: %s\n", d(item.OriginalPath))
+			fmt.Fprintf(out, "  restore from trash, only in part: %s\n", n(item.OriginalPath))
 		default:
-			fmt.Fprintf(out, "  restore from trash: %s\n", d(item.OriginalPath))
+			fmt.Fprintf(out, "  restore from trash: %s\n", n(item.OriginalPath))
 		}
 	}
 	for _, mb := range entry.MetadataBackups {
-		fmt.Fprintf(out, "  restore permissions: %s\n", d(mb.Path))
+		fmt.Fprintf(out, "  restore permissions: %s\n", n(mb.Path))
 	}
 	for _, g := range entry.GitResets() {
 		fmt.Fprintf(out, "  reset git HEAD%s back to: %s\n", inRepo(entry, g, d), g.SHA)
 	}
 	if len(entry.Unhandled) > 0 {
-		fmt.Fprintf(out, "  note: %d change(s) from this command could not be safely reconstructed and are not part of this undo: %s\n", len(entry.Unhandled), d(fmt.Sprint(entry.Unhandled)))
+		fmt.Fprintf(out, "  note: %d change(s) from this command could not be safely reconstructed and are not part of this undo: %s\n", len(entry.Unhandled), n(fmt.Sprint(entry.Unhandled)))
 	}
 	// Said before asking, in plain words: what is there now is never thrown
 	// away by an undo, so a person who changed a file since can still say yes.
 	if aside := undo.WillSetAside(entry); len(aside) > 0 {
 		fmt.Fprintln(out, "  What is there now will not be lost: these are moved to synapse's trash (~/.synapse/trash) first, in case you still need them:")
 		for _, p := range aside {
-			fmt.Fprintf(out, "    %s\n", d(p))
+			fmt.Fprintf(out, "    %s\n", n(p))
 		}
 	}
 	if len(entry.GitResets()) > 0 {
@@ -176,9 +177,9 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	}
 	for _, k := range res.Kept {
 		if k.Cleared {
-			fmt.Fprintf(out, "kept: what was at %s is now at %s\n", d(k.Path), d(k.TrashPath))
+			fmt.Fprintf(out, "kept: what was at %s is now at %s\n", n(k.Path), n(k.TrashPath))
 		} else {
-			fmt.Fprintf(out, "kept: a copy of %s is at %s\n", d(k.Path), d(k.TrashPath))
+			fmt.Fprintf(out, "kept: a copy of %s is at %s\n", n(k.Path), n(k.TrashPath))
 		}
 	}
 	for _, g := range res.GitStashes {
@@ -206,7 +207,7 @@ func elsewhere(e undo.Entry) string {
 	folder, session := e.Elsewhere(cwd, undo.CurrentSession())
 	dir := "a folder that was not recorded"
 	if e.Dir != "" {
-		dir = displaySafe(e.Dir)
+		dir = nameSafe(e.Dir)
 	}
 	switch {
 	case folder && session:
