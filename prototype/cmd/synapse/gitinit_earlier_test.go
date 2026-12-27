@@ -123,3 +123,86 @@ func TestGitInitThroughALinkToARepositoryLeavesItOnUndo(t *testing.T) {
 		})
 	}
 }
+
+// A link the line makes some way other than `ln -s` (a copy, a hard link, a move)
+// is not one the analysis follows, so `git init` on it only re-initialises the
+// repository the link leads to. Undo must not follow the link and remove that
+// repository's .git: the staged file and the remote it holds are lost for good
+// (#436, the second review). Run in strict mode (answered yes) and in capture mode,
+// where the line runs without asking.
+func TestGitInitThroughALinkMadeAnotherWayLeavesTheRepository(t *testing.T) {
+	repo := func(t *testing.T, dir string, withRemote bool) {
+		t.Helper()
+		runGit(t, dir, "init", "-q", "dir_c")
+		put(t, filepath.Join(dir, "dir_c", "a"), "a")
+		runGit(t, filepath.Join(dir, "dir_c"), "add", "a")
+		if withRemote {
+			runGit(t, filepath.Join(dir, "dir_c"), "remote", "add", "origin", "https://example.invalid/r.git")
+		}
+	}
+	link := func(t *testing.T, dir, target, name string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := []struct {
+		line   string
+		remote bool
+		setup  func(t *testing.T, dir string)
+	}{
+		{line: "cp -P L C && git init C", setup: func(t *testing.T, d string) { link(t, d, "dir_c", "L") }},
+		{line: "cp -a L C && git init C", setup: func(t *testing.T, d string) { link(t, d, "dir_c", "L") }},
+		{line: "cp -r L C && git init C", setup: func(t *testing.T, d string) { link(t, d, "dir_c", "L") }},
+		{line: "ln L D && git init D", setup: func(t *testing.T, d string) { link(t, d, "dir_c", "L") }},
+		{line: "ln -s dir_c C && cp -P C D && git init D"},
+		{line: "ln -s dir_c C && mv C D && git init D"},
+		{line: "cp -a proj copy && git init copy/vendor", setup: func(t *testing.T, d string) { link(t, d, "../dir_c", "proj/vendor") }},
+		{line: "cp -d L C && git init -q C", remote: true, setup: func(t *testing.T, d string) { link(t, d, "dir_c", "L") }},
+	}
+	state := func(t *testing.T, dir string) string {
+		t.Helper()
+		var b strings.Builder
+		for _, args := range [][]string{{"ls-files", "-s"}, {"config", "--local", "-l"}, {"status", "--porcelain"}} {
+			out, err := exec.Command("git", append([]string{"-C", filepath.Join(dir, "dir_c")}, args...)...).CombinedOutput()
+			b.WriteString(strings.Join(args, " ") + ": " + string(out))
+			if err != nil {
+				b.WriteString(" (" + err.Error() + ")")
+			}
+		}
+		return b.String()
+	}
+	for _, mode := range []string{"strict", "capture"} {
+		for _, row := range rows {
+			t.Run(mode+"/"+row.line, func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				dir := t.TempDir()
+				repo(t, dir, row.remote)
+				if row.setup != nil {
+					row.setup(t, dir)
+				}
+				t.Chdir(dir)
+				before := state(t, dir)
+				if !strings.Contains(before, "a\n") {
+					t.Fatalf("the fixture has no staged file:\n%s", before)
+				}
+
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				server := scriptedOllamaServer(t, []string{row.line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				runLoop(context.Background(), ollama.New(server.URL), "m", "make a repository", func(string) bool { return true }, &out, &errOut, journal)
+				if entry, ok, err := undo.PeekLastJournal(journal); err == nil && ok {
+					undo.Apply(entry)
+				}
+				if after := state(t, dir); after != before {
+					t.Errorf("the repository the link leads to changed:\nbefore:\n%s\nafter:\n%s", before, after)
+				}
+			})
+		}
+	}
+}

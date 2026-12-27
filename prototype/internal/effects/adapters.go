@@ -1563,15 +1563,23 @@ func (st *state) followLinks(p string) (string, bool) {
 // and the repository has no commit, and refuses (exit 1, saying why) if it has one.
 // The decision is made when the undo runs, so a repository that has grown since is
 // left alone. -f is only for the read-only object files a `git add` leaves.
+//
+// It also does nothing when the folder no longer leads where the analysis found it:
+// a part of the path is a link the line made by copying, hard-linking or moving a
+// link (`cp -P L C && git init C`), which the analysis did not see, so the init only
+// re-initialised the repository the link leads to, and rm -rf would follow the link
+// and remove that one's .git (#436). The path is compared with its resolved form
+// taken now, before the line runs, with the part that does not exist yet as written.
 func removeUnbornGitDir(dir string) []string {
 	script := `d="$1/.git"
 [ -d "$d" ] || exit 0
+[ "$(cd -P -- "$1" && pwd -P)" = "$2" ] || exit 0
 if git --git-dir="$d" rev-parse --verify -q HEAD >/dev/null 2>&1 || [ -n "$(git --git-dir="$d" for-each-ref --count=1 2>/dev/null)" ]; then
 	echo "not removing $d: the repository has commits made since git init" >&2
 	exit 1
 fi
 rm -rf -- "$d"`
-	return []string{"sh", "-c", script, "sh", dir}
+	return []string{"sh", "-c", script, "sh", dir, resolvedPath(dir)}
 }
 
 // gitIndexWrite records that a command rewrites the index, which undo restores
