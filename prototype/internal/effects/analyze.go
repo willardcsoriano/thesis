@@ -91,6 +91,10 @@ type overlay struct {
 	// data exists nowhere else, so a later overwrite or removal of the destination
 	// destroys it, and the move can no longer be undone by moving back.
 	movedFrom map[string]string
+	// shares maps a path that a demoted move left holding the inode of a file the line
+	// removed to that file. The removal is captured by hardlink, so a write to the path
+	// goes through the inode the capture holds and the file needs its bytes kept (#403).
+	shares map[string]string
 	// touched holds existing paths whose times an earlier part of the line changed
 	// and nothing else (touch, an rsync that transfers no content). Times are not captured or restored, so this changes
 	// no plan; it tells a later tool that compares times (rsync -u, its quick check)
@@ -115,7 +119,7 @@ type overlay struct {
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, shares: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -140,6 +144,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.movedFrom {
 		n.movedFrom[k] = v
+	}
+	for k, v := range o.shares {
+		n.shares[k] = v
 	}
 	for k, v := range o.touched {
 		n.touched[k] = v
@@ -692,15 +699,16 @@ func (st *state) racingMoves(starts []int) {
 			if mv.Kind != Remove || mv.MovedTo == "" {
 				continue
 			}
+			hit, written := false, false
 			for _, e := range st.an.Effects[starts[0]:starts[j]] {
 				if (e.Kind == Write || e.Kind == Remove) && e.Hint == "" &&
 					(e.Path == mv.MovedTo || strings.HasPrefix(mv.MovedTo, e.Path+"/")) {
-					st.demoteMove(mv.Path, mv.MovedTo)
-					// The source is kept as bytes: a hardlink would share the inode
-					// the other stage writes through once the move put it there.
-					st.an.Effects = append(st.an.Effects, Effect{Kind: Write, Path: mv.Path, Source: mv.Source})
-					break
+					hit = true
+					written = written || e.Kind == Write && e.Path == mv.MovedTo
 				}
+			}
+			if hit {
+				st.demoteMove(mv.Path, mv.MovedTo, written)
 			}
 		}
 	}
@@ -1344,7 +1352,7 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
-	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove) && st.destroyMoved(c, &e) {
+	if e.Hint == "" && (e.Kind == Write || e.Kind == Remove || e.Kind == Meta) && st.destroyMoved(c, &e) {
 		return
 	}
 	if st.throughLink(e.Path) || (e.Kind != Remove && st.isLink(e.Path)) {
@@ -1391,13 +1399,26 @@ func (st *state) add(c *call, e Effect) {
 // the original location, which is where the data is at capture time. It reports
 // whether the effect was fully handled.
 func (st *state) destroyMoved(c *call, e *Effect) bool {
+	// A path holding the inode of a file the line removed (#403): a write to it needs
+	// that file's bytes, and a move or removal of it carries or ends the sharing.
+	if org, ok := st.virt.shares[e.Path]; ok {
+		switch e.Kind {
+		case Write:
+			st.keepBytes(org, e.Source)
+		case Remove:
+			delete(st.virt.shares, e.Path)
+			if e.MovedTo != "" {
+				st.virt.shares[e.MovedTo] = org
+			}
+		}
+	}
 	// Removing a directory also destroys whatever an earlier part of the line moved
 	// into it, which the directory's own capture, taken before the line runs, does not
 	// hold: demote each such move to a captured removal of its source.
 	if e.Kind == Remove {
 		for q, src := range st.virt.movedFrom {
 			if strings.HasPrefix(q, e.Path+"/") {
-				st.demoteMove(src, q)
+				st.demoteMove(src, q, false)
 			}
 		}
 	}
@@ -1407,7 +1428,19 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 			continue
 		}
 		if q == e.Path {
-			st.demoteMove(src, q)
+			if e.Kind == Meta {
+				// The moved directory's own mode, which is the original's: the move
+				// carried the inode, and the mode is restored once it is moved back.
+				orig := *e
+				orig.Path = src
+				return st.addOriginal(c, orig)
+			}
+			st.demoteMove(src, q, e.Kind == Write)
+			if e.Kind == Remove && e.MovedTo != "" {
+				// Moved on: the data is now at the new name, still the inode src's
+				// capture holds.
+				st.virt.shares[e.MovedTo] = src
+			}
 			return false // still apply the effect: the destination is one the line made
 		}
 		rel, _ := filepath.Rel(q, e.Path)
@@ -1416,18 +1449,53 @@ func (st *state) destroyMoved(c *call, e *Effect) bool {
 		if _, err := os.Lstat(orig.Path); err != nil {
 			return true // nothing was there to lose
 		}
-		st.add(c, orig)
-		return true
+		return st.addOriginal(c, orig)
 	}
 	return false
 }
 
+// addOriginal records an effect on the data a move carried away, at the path it had
+// before the move. When the line made something new at that name since (a folder
+// remade after the move), the effect is recorded without touching what the overlay
+// holds of the new thing, which is not what the effect acts on. It reports true, the
+// effect being fully handled.
+func (st *state) addOriginal(c *call, orig Effect) bool {
+	if _, made := st.virt.created[orig.Path]; made {
+		st.an.Effects = append(st.an.Effects, orig)
+		return true
+	}
+	st.add(c, orig)
+	return true
+}
+
+// keepBytes records a write of the regular file src, which the plan captures as
+// content where a removal alone is captured by a hardlink the write would change.
+func (st *state) keepBytes(src, source string) {
+	fi, err := os.Lstat(src)
+	if err != nil || !fi.Mode().IsRegular() {
+		return
+	}
+	for _, x := range st.an.Effects {
+		if x.Kind == Write && x.Path == src && x.Hint == "" {
+			return
+		}
+	}
+	st.an.Effects = append(st.an.Effects, Effect{Kind: Write, Path: src, Source: source})
+}
+
 // demoteMove turns the earlier move of src to dst into a plain removal of src, which
-// the plan captures, because moving back would no longer return the data.
-func (st *state) demoteMove(src, dst string) {
+// the plan captures, because moving back would no longer return the data. When dst is
+// then written, the capture of src must hold its bytes: a hardlink shares the inode
+// the write goes into, so src would come back empty (#403). That is recorded as a
+// write of src, which the plan captures as content.
+func (st *state) demoteMove(src, dst string, written bool) {
 	for i := range st.an.Effects {
 		if x := &st.an.Effects[i]; x.Kind == Remove && x.Path == src && x.MovedTo == dst {
 			x.MovedTo = ""
+			if written {
+				st.keepBytes(src, x.Source)
+			}
+			break
 		}
 	}
 	delete(st.virt.movedFrom, dst)
@@ -1729,11 +1797,54 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	if st.virt.removedUnder(p) {
 		return nil, false
 	}
+	if orig, ok := st.virt.movedOrigin(p); ok {
+		fi, err := os.Lstat(orig)
+		return fi, err == nil
+	}
 	fi, err := os.Lstat(p)
 	return fi, err == nil
 }
 
 func (st *state) exists(p string) bool { _, ok := st.lstat(p); return ok }
+
+// movedOrigin maps a path inside a directory an earlier part of the line moved to
+// where its data is now on disk: the path it had before the move. The disk does not
+// show it until the line runs, so without this a later write or removal of the path
+// reads as a creation of nothing, and what it destroys is never captured (#430).
+// ok is false when p is not inside a moved directory, or its original was removed.
+func (o *overlay) movedOrigin(p string) (string, bool) {
+	for q := filepath.Dir(p); q != "/" && q != "."; q = filepath.Dir(q) {
+		src, moved := o.movedFrom[q]
+		if !moved {
+			continue
+		}
+		rel, err := filepath.Rel(q, p)
+		if err != nil {
+			return "", false
+		}
+		orig := filepath.Join(src, rel)
+		// src itself is removed by the move; anything below it that the line removed
+		// since is gone.
+		for r := orig; r != src; r = filepath.Dir(r) {
+			if o.removed[r] {
+				return "", false
+			}
+		}
+		return orig, true
+	}
+	return "", false
+}
+
+// diskTree maps a path that is, or is inside, a directory an earlier part of the line
+// moved to the path its data has on disk now, which a listing of it must walk: the
+// moved name does not exist on disk until the line runs. ok is false for a path that
+// is not part of a moved directory.
+func (st *state) diskTree(p string) (string, bool) {
+	if src, ok := st.virt.movedFrom[p]; ok {
+		return src, true
+	}
+	return st.virt.movedOrigin(p)
+}
 
 // isDir follows symlinks for real paths and consults the overlay for virtual ones.
 func (st *state) isDir(p string) bool {
@@ -1747,6 +1858,10 @@ func (st *state) isDir(p string) bool {
 	}
 	if st.virt.removedUnder(p) {
 		return false
+	}
+	if orig, ok := st.virt.movedOrigin(p); ok {
+		fi, err := os.Stat(orig)
+		return err == nil && fi.IsDir()
 	}
 	fi, err := os.Stat(p)
 	return err == nil && fi.IsDir()
@@ -2003,10 +2118,10 @@ func (st *state) cd(c *call) {
 		}
 		p = real
 	}
-	// A folder the line made is not on disk, so os.Stat cannot see it, and the
-	// analysis would stay in the old folder while the line moves into the new one.
-	_, madeHere := st.virt.created[p]
-	if fi, err := os.Stat(p); (err == nil && fi.IsDir()) || (madeHere && st.isDir(p)) {
+	if st.isDir(p) {
+		// isDir, not the disk alone: a folder the line made or moved into place is
+		// not on disk yet, and staying put would resolve what follows in the wrong
+		// folder (#478).
 		old := sc.wd
 		sc.wd, sc.cded = p, true
 		sc.set("OLDPWD", old)
