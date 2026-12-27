@@ -1,8 +1,8 @@
-# Defects 16 to 18 and 20 to 24: what else a copy reads that the line changed, and rsync's resolver
+# Defects 16 to 18 and 20 to 25: what else a copy reads that the line changed, and rsync's resolver
 
 ## Overview
 
-Defects 16 to 18 and 20 to 24 in the recoverability analysis (`prototype/internal/effects`, or undo where the entry says so): what else a copy reads that the line changed, and rsync's resolver. It was recorded on 2026-12-14. It is tracked as issue #208. The entry below says which command shapes trigger it, what it would cost a user, how it was fixed and how that was tested. The list of all defects is the files in this folder; `../analyzer-defects.md` holds the first seven and the story around them.
+Defects 16 to 18 and 20 to 25 in the recoverability analysis (`prototype/internal/effects`, or undo where the entry says so): what else a copy reads that the line changed, and rsync's resolver. It was recorded on 2026-12-14. It is tracked as issue #208. The entry below says which command shapes trigger it, what it would cost a user, how it was fixed and how that was tested. The list of all defects is the files in this folder; `../analyzer-defects.md` holds the first seven and the story around them.
 
 ## Details
 

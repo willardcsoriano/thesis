@@ -6,7 +6,7 @@ Defect 8 in the recoverability analysis (`prototype/internal/effects`, or undo w
 
 ## Details
 
-The differential test proposed above was built (`prototype/pilot/make_compose.py`, `make composecheck`, run in parallel by `pilot/parallel_rc.py`). On its first 2,000 compound lines the analysis let 1,536 run, and undo failed to restore 24 of them. The analysis had captured what was needed; the fault was in undo, which assumed every recorded effect had happened. In several cases undo itself destroyed a file:
+The differential test proposed in the section "What would find the next one first" of [`../analyzer-defects.md`](../analyzer-defects.md) was built (`prototype/pilot/make_compose.py`, `make composecheck`, run in parallel by `pilot/parallel_rc.py`). On its first 2,000 compound lines the analysis let 1,536 run, and undo failed to restore 24 of them. The analysis had captured what was needed; the fault was in undo, which assumed every recorded effect had happened. In several cases undo itself destroyed a file:
 
 | Shape | What undo did |
 |---|---|
