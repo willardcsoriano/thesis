@@ -84,7 +84,9 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 				errs = append(errs, err)
 				continue
 			}
-			e.GitReset = sha
+			// One commit for each repository: the line may reset several, and
+			// none of them need be the folder it runs in.
+			e.GitRepos = append(e.GitRepos, undo.GitRepo{Dir: c.Path, SHA: sha})
 		}
 	}
 	var cerrs []error
