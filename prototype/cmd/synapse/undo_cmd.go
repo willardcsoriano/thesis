@@ -65,8 +65,10 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 
 	d := displaySafe
 	// The reset a cut-off step was going to make is not undone (Settled).
-	if recorded.Pending && recorded.GitReset != "" {
-		fmt.Fprintf(out, "Git history is left as it is: the last step did not finish, so its git command may never have run. Before it, HEAD was %s.\n", d(recorded.GitReset))
+	if recorded.Pending {
+		for _, g := range recorded.GitResets() {
+			fmt.Fprintf(out, "Git history is left as it is: the last step did not finish, so its git command may never have run. Before it, HEAD%s was %s.\n", inRepo(recorded, g, d), d(g.SHA))
+		}
 	}
 	// A step that only recorded changes it could not save has nothing to put
 	// back; "Undo complete" for it was false (finding r2-atk5-08). It is
@@ -75,7 +77,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		why := "the changes it made could not be saved before it ran"
 		if recorded.Pending {
 			why = "it was stopped before it changed anything"
-			if recorded.GitReset != "" {
+			if len(recorded.GitResets()) > 0 {
 				why = "it was stopped, and nothing else it saved needs putting back"
 			}
 		}
@@ -111,8 +113,8 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 	for _, mb := range entry.MetadataBackups {
 		fmt.Fprintf(out, "  restore permissions: %s\n", d(mb.Path))
 	}
-	if entry.GitReset != "" {
-		fmt.Fprintf(out, "  reset git HEAD back to: %s\n", entry.GitReset)
+	for _, g := range entry.GitResets() {
+		fmt.Fprintf(out, "  reset git HEAD%s back to: %s\n", inRepo(entry, g, d), g.SHA)
 	}
 	if len(entry.Unhandled) > 0 {
 		fmt.Fprintf(out, "  note: %d change(s) from this command could not be safely reconstructed and are not part of this undo: %s\n", len(entry.Unhandled), d(fmt.Sprint(entry.Unhandled)))
@@ -125,7 +127,7 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 			fmt.Fprintf(out, "    %s\n", d(p))
 		}
 	}
-	if entry.GitReset != "" {
+	if len(entry.GitResets()) > 0 {
 		fmt.Fprintln(out, "  Any changes you have not committed are saved first (see git stash list).")
 	}
 
@@ -179,8 +181,8 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 			fmt.Fprintf(out, "kept: a copy of %s is at %s\n", d(k.Path), d(k.TrashPath))
 		}
 	}
-	if res.GitStash != "" {
-		fmt.Fprintf(out, "kept: your uncommitted changes are saved as git stash %s (git stash list shows it; git stash apply brings them back)\n", res.GitStash)
+	for _, g := range res.GitStashes {
+		fmt.Fprintf(out, "kept: your uncommitted changes%s are saved as git stash %s (git stash list shows it; git stash apply brings them back)\n", inRepo(recorded, undo.GitRepo{Dir: g.Dir}, d), g.SHA)
 	}
 	if errs := res.Errs; len(errs) > 0 {
 		for _, e := range errs {
@@ -229,4 +231,14 @@ func ago(t time.Time) string {
 		return fmt.Sprintf("%d hour(s) ago", int(d.Hours()))
 	}
 	return fmt.Sprintf("%d day(s) ago", int(d.Hours()/24))
+}
+
+// inRepo names a repository other than the folder the step ran in, as
+// " in <dir>"; for the folder itself it is empty, so the common message
+// reads as it always did.
+func inRepo(e undo.Entry, g undo.GitRepo, display func(string) string) string {
+	if g.Dir == "" || g.Dir == e.Dir {
+		return ""
+	}
+	return " in " + display(g.Dir)
 }
