@@ -1,18 +1,40 @@
 ## Overview
 
-This is the account of the soundness defects found in the recoverability analysis (`prototype/internal/effects`) after the round-7 corpus was frozen on 2026-10-09: the first seven, with the story around them, and a pointer to every later one. Each later defect is its own file in [`defects/`](defects/), named `NNN-short-name.md` after its number, with how it was found, the command shape that triggered it, what it would have cost a user, the fix and the evidence. A fix adds its own file there and edits nothing in this one, so two fixes never conflict on a shared list; `TestDefectFiles` (`prototype/internal/effects`) checks that every file has a unique number and the required parts. Every defect so far has been fixed with a regression test, and before defect 15 none changed a single decision on the round-7 corpus; the later ones are reported in their own files, and no number in the paper moved, because the paper's numbers belong to the frozen analyzer. The pattern matters more than any single entry. Most defects lie where parts of one command line interact (an earlier part changes what a later part sees, may fail before it, or runs at the same time), a shape the corpus almost never contains; the rest are gaps in the rules for single commands, and one, defect 13, is a crash on a malformed line. This file ends with why that happened and the test that would find the next one before a reviewer does: differential testing of generated compound lines against the sandbox.
-
-Probing found the shapes; the regression test `TestEarlierPartMayHaveFailed` holds 19 of them, and three curated cases in `cmd/recoverycheck` (S38 to S40) execute the new captures in the sandbox and check that undo restores them.
+This is the account of the soundness defects found in the recoverability analysis (`prototype/internal/effects`) after the round-7 corpus was frozen on 2026-10-09: the first seven, with the story around them, and a pointer to every later one. Each later defect is its own file in [`defects/`](defects/), named after its number (`NNN-short-name.md`, defects 8 to 91) or, from then on, after its issue (`iNNN-short-name.md`), with how it was found, the command shape that triggered it, what it would have cost a user, the fix and the evidence. A fix adds its own file there and edits nothing in this one, so two fixes never conflict on a shared list; `TestDefectFiles` (`prototype/internal/effects`) checks that every file has a unique number or issue and the required parts. Every defect so far has been fixed with a regression test, and before defect 15 none changed a single decision on the round-7 corpus; the later ones are reported in their own files, and no number in the paper moved, because the paper's numbers belong to the frozen analyzer. The pattern matters more than any single entry. Most defects lie where parts of one command line interact (an earlier part changes what a later part sees, may fail before it, or runs at the same time), a shape the corpus almost never contains; the rest are gaps in the rules for single commands, and one, defect 13, is a crash on a malformed line. This file ends with why that happened and the test that would find the next one before a reviewer does: differential testing of generated compound lines against the sandbox.
 
 ## Table of Contents
 
 - [Overview](#overview)
+- [The defects](#the-defects)
+  - [Defect 7 in detail](#defect-7-in-detail)
 - [Effect on the reported results](#effect-on-the-reported-results)
 - [Why there were seven](#why-there-were-seven)
 - [What would find the next one first](#what-would-find-the-next-one-first)
 - [Recording a new defect](#recording-a-new-defect)
 - [Open defects on 2026-12-16 (a frozen snapshot)](#open-defects-on-2026-12-16-a-frozen-snapshot)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
+
+## The defects
+
+| # | Date | Found by | Shape | What it would have done | Fix |
+|---|---|---|---|---|---|
+| 1 | 2026-10-10 | Writing rule tests for the reference | `cd -; rm a.txt`, or a `cd` to a path that could not be expanded | Passed `rm` as harmless: every rule found no target at the unknown location | Commands at an unknown working directory are unresolved and ask (`ea1a85e`) |
+| 2 | 2026-10-10 | Writing rule tests | `wget URL` onto an existing name | Recorded a creation of `NAME`, though wget saves `NAME.1`; undo would delete the user's original | The rule follows wget's naming (`0e696c1`) |
+| 3 | 2026-10-10 | Writing rule tests | `rsync --dry-run --log-file=…` | The resolver's dry run wrote a file, so it was not read-only (bubblewrap blocked it in the running system) | Such options make `rsync` unresolved; `FuzzResolversAreReadOnly` checks every resolver (`ecfde3c`) |
+| 4 | 2026-10-10 | Mutation testing, first sample | `curl -o x.tar URL && tar xf x.tar` | The archive did not exist yet, the listing came back empty, and that read as "extracts nothing", so extraction could overwrite files unprotected | Extraction asks when the archive does not exist yet or the line creates it (`1148a6d`) |
+| 5 | 2026-10-11 | Mutation testing, second sample | `unset HOME; rm -r "$HOME/x"`, `read f; rm "$f"` | A variable changed by a builtin kept its environment value, so the analysis captured the wrong path | Variables named by `unset`, `read`, `mapfile` become unknown and ask (`10f9c24`) |
+| 6 | 2026-10-12 | Chapter 3 review (round 4 pass/fail) | `mv a.txt logs/ && find logs -delete`, `mv a.txt logs/ && rm -r logs` | `find` listed the tree as it was before the line, missing the moved file; the move stayed "undo moves it back" though the file was deleted | `find` refuses a tree the line changed; the move becomes a captured removal (PR #87) |
+| 7 | 2026-10-12 | Chapter 3 review (round 9 pass/fail), extended by round 10 | `cd logs \|\| rm a.txt`, `mv a.txt tmp/ \|\| echo x > a.txt`, `cd logs; rm *`, `x=a; if c; then x=b; fi; rm $x`, a `cd` inside a loop; then `rm a.txt && touch a.txt; echo x > a.txt` | The line was read as if every part succeeded and as if branches left no trace; each shape lost a file with nothing captured | Failure points and joins (below) (PR #88) |
+
+### Defect 7 in detail
+
+Bash runs the right side of `||` only when the left side failed, runs what follows `;` whether or not the line before it succeeded, and keeps an assignment or a `cd` made inside an `if` or a loop after it ends. The analysis assumed the opposite on all three counts. The fix models them:
+
+- **Failure points.** After `;`, a newline, `||`, a pipe stage, `!`, an else branch, or a loop pass, a removal earlier on the line is only a possibility, so the path is read from disk again and a later write to it is captured; and a `cd` earlier on the line leaves the working directory unknown, which asks. `cd dir || exit` is recognized as certain.
+- **Joins.** After an `if`, `case`, loop, or `&&`/`||`, a variable or directory on which the paths that may have run disagree is unknown. Each part of an `&&` chain still sees the state the parts before it leave.
+- **Re-creations.** The round-10 review found the first version of the fix incomplete: a path removed and then made again (`rm a.txt && touch a.txt; echo x > a.txt`) counted as created by the line, so the last write was not captured, although if `rm` failed it overwrites the original. A creation over a path the line removed is now doubted at a failure point like the removal itself.
+
+Probing found the shapes; the regression test `TestEarlierPartMayHaveFailed` holds 19 of them, and three curated cases in `cmd/recoverycheck` (S38 to S40) execute the new captures in the sandbox and check that undo restores them.
 
 ## Effect on the reported results
 
@@ -40,7 +62,7 @@ A differential test of composition: generate compound lines by joining corpus co
 
 ## Recording a new defect
 
-A fix adds one file, `defects/NNN-short-name.md`, and edits nothing else in the log. `NNN` is the defect's number, three digits and the next one not yet taken (`ls defects/ | tail`); when two branches pick the same number, `TestDefectFiles` fails after the second merges, and the later one renumbers. The file opens with `# Defect N: what went wrong` and a `## Overview`, then a `## Details` section with these fields, each only where it applies: **Command shape**, **Cost** (what a user would have lost), **Fix**, **Not covered**, **Effect** (on the round-7 decisions) and **Evidence** (the tests that fail on the old code). The defect's date and issue are named in the Overview.
+A fix adds one file, `defects/iNNN-short-name.md`, and edits nothing else in the log. `NNN` is the number of the issue that tracks the defect, which is its ID from now on: an issue number is already unique, so two fixes running in parallel never pick the same one (a "next free number" does, and the clash shows only after both merge). Defects 8 to 91 keep their numbers and their `NNN-short-name.md` names, since the paper cites them. The file opens with `# Defect #NNN: what went wrong` (the issue in the title agrees with the name) and a `## Overview`, then a `## Details` section with these fields, each only where it applies: **Command shape**, **Cost** (what a user would have lost), **Fix**, **Not covered**, **Effect** (on the round-7 decisions) and **Evidence** (the tests that fail on the old code). The defect's date and issue are named in the Overview.
 
 Do not add counts, a table row or a link list here or anywhere shared: the folder is the list, and the issue says what is open.
 
@@ -48,7 +70,7 @@ Do not add counts, a table row or a link list here or anywhere shared: the folde
 
 This list is a dated snapshot and is not edited when a defect is fixed: it was the one shared list every fix touched, which made fixes clash. Whether a defect is open now is the state of its issue; a fixed one has its own file in [`defects/`](defects/).
 
-Found after the first twenty-eight, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
+Found after the first twenty-eight, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user.
 
 **A file can be lost with no question asked** (the analysis is confident and wrong):
 
