@@ -87,7 +87,7 @@ func readOnlyResolver(t *testing.T, wd string, argv []string) (bool, string) {
 		if dry < 0 {
 			return false, "rsync without --dry-run before any --"
 		}
-		if hasPrefixAny(argv, "--log-file", "--write-batch", "--only-write-batch", "--read-batch", "--remove-source-files") {
+		if hasPrefixAny(argv, "--log-file", "--write-batch", "--only-write-batch", "--read-batch", "--remove-source-files", "--remove-sent-files") {
 			return false, "rsync option that writes even in a dry run"
 		}
 		if o := parseOpts(argv[1:], rsyncValueShort, rsyncValueLong...); o.has("M", "remote-option") {
