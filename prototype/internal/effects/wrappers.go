@@ -620,6 +620,13 @@ scan:
 	var data []byte
 	switch {
 	case argFile != "":
+		if st.lineChangesUnder([]string{c.abs(argFile)}) {
+			// The list on disk is the one from before the line; an earlier part of the
+			// line (an extraction, a redirect, a copy, a move) may have made it name
+			// other files, and acting on the old names would delete the wrong ones.
+			st.unresolved(c, "an earlier part of the line changes xargs' argument file, so what it acts on cannot be listed beforehand")
+			return
+		}
 		b, err := readPoptFile(c.abs(argFile))
 		if err != nil {
 			st.unresolved(c, "cannot read xargs' argument file")

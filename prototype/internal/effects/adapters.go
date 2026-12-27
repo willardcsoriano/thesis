@@ -67,6 +67,11 @@ type tarCmd struct {
 	short    map[byte]string   // short options seen, with their values
 	long     map[string]string // long options seen, with their values
 	strip    int               // --strip-components; -1 when it could not be read
+	// ambiguous is the first long option that is a prefix of several (tar rejects it).
+	ambiguous string
+	// oneTopDerived is set by --one-top-level given without a value (the folder is named
+	// after the archive); with an empty value (--one-top-level=) tar adds no folder.
+	oneTopDerived bool
 }
 
 // tarValueLetters are GNU tar's short options that take a value.
@@ -122,11 +127,19 @@ blocking-factor format label owner group mode mtime newer after-date newer-mtime
 			i = len(args)
 		case strings.HasPrefix(a, "--"):
 			name, val, has := strings.Cut(a[2:], "=")
+			full, amb := tarLongName(name)
+			if amb && t.ambiguous == "" {
+				t.ambiguous = a
+			}
+			name = full
 			if !has && longValue[name] && i+1 < len(args) {
 				i++
 				val = args[i]
 			}
 			t.long[name] = val
+			if name == "one-top-level" {
+				t.oneTopDerived = !has
+			}
 			switch name {
 			case "file":
 				t.file = val
@@ -210,6 +223,10 @@ func ruleTar(st *state, c *call) {
 	}
 	t := parseTar(c.args)
 	if t.mode == 0 || t.mode == 't' || t.mode == 'd' {
+		return
+	}
+	if t.ambiguous != "" {
+		st.unresolved(c, "tar "+t.ambiguous+" is a prefix of several options, so what it does is not known")
 		return
 	}
 	// Options that make tar run another program, whose effects are not visible here.
@@ -299,6 +316,18 @@ func ruleTar(st *state, c *call) {
 		}
 		if t.has('O', "to-stdout") {
 			return // members go to standard output
+		}
+		if top := t.long["one-top-level"]; top != "" || t.oneTopDerived {
+			// Everything goes into one folder, made if it is not there: the name given,
+			// or one derived from the archive's name.
+			if t.oneTopDerived {
+				var ok bool
+				if top, ok = tarArchiveDir(t.file); !ok {
+					st.unresolved(c, "tar --one-top-level derives the folder from the archive's name, which is not read for this name")
+					return
+				}
+			}
+			base = absIn(&scope{wd: base}, top)
 		}
 		keep := t.has('k', "keep-old-files", "skip-old-files")
 		st.extractInto(c, base, lines(out), extractOpts{strip: t.strip, noClobber: keep, replaces: true, recursiveUnlink: t.has(0, "recursive-unlink")})
@@ -477,7 +506,7 @@ func ruleRsync(st *state, c *call) {
 		}
 	}
 	o := parseOpts(c.args, rsyncValueShort, rsyncValueLong...)
-	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
+	if hasAny(c.args, "--remove-source-files", "--remove-sent-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
 		st.unresolved(c, "rsync option that changes the source or runs a remote command")
 		return
 	}
@@ -1230,6 +1259,27 @@ func repoRoot(from string) string {
 // anything configured in the repository.
 var gitSafe = []string{"git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "diff.external=", "--no-pager"}
 
+// gitInitOverMoved asks for a git init that makes its repository where an earlier
+// part of the line moved or removed one (mv .git old.git && git init). The new
+// repository holds many files that nothing records as made, so undo cannot take it
+// away to put the old one back: it fails on the directory that is not empty and
+// leaves HEAD on the new repository's default branch (#469). Every operand is
+// tried, since an option may take a value before the directory.
+func (st *state) gitInitOverMoved(c *call, wd string, rest []string) {
+	dirs := []string{wd}
+	for _, a := range rest {
+		if !strings.HasPrefix(a, "-") {
+			dirs = append(dirs, c.abs(a))
+		}
+	}
+	for _, d := range dirs {
+		if st.virt.wasRemoved(filepath.Join(d, ".git")) {
+			st.unrec(c, "git init makes a new repository where an earlier part of the line moved or removed one, and undo cannot take the new one away to put the old one back")
+			return
+		}
+	}
+}
+
 var gitLocalSafe = setOf(`add commit fetch init clone stash tag remote config notes worktree submodule branch switch push`)
 
 func ruleGit(st *state, c *call) {
@@ -1261,6 +1311,8 @@ func ruleGit(st *state, c *call) {
 		return
 	}
 	switch sub {
+	case "init":
+		st.gitInitOverMoved(c, wd, rest)
 	case "reset":
 		if root == "" && !o.has("hard") {
 			return
@@ -1324,6 +1376,9 @@ func ruleGit(st *state, c *call) {
 		if st.gitSourceWrites(c, wd, sub, rest) {
 			return
 		}
+		// -m / --merge carries local edits into the target with a three-way merge,
+		// so it rewrites a dirty file the switch changes just as -f does.
+		forced := o.has("f", "force", "discard-changes", "m", "merge")
 		var paths []string
 		afterDash := false
 		for _, a := range rest {
@@ -1338,12 +1393,12 @@ func ruleGit(st *state, c *call) {
 				paths = append(paths, a)
 			}
 		}
-		if sub == "switch" || (sub == "checkout" && len(paths) == 0 && !o.has("f", "force")) {
-			if !o.has("f", "force", "discard-changes") {
+		if sub == "switch" || (sub == "checkout" && len(paths) == 0 && !forced) {
+			if !forced {
 				return
 			}
 			paths = nil
-		} else if len(paths) == 0 && !o.has("f", "force", "discard-changes") {
+		} else if len(paths) == 0 && !forced {
 			return
 		}
 		// No paths is a forced switch or checkout: it overwrites the whole tree,
@@ -1375,12 +1430,20 @@ func ruleGit(st *state, c *call) {
 		if o.has("cached") {
 			return
 		}
+		// A repository named by the environment is not the one around the folder,
+		// so the files it removes are not the ones that exist here (#482).
+		if st.gitRepoElsewhere(c, "git rm removes") {
+			return
+		}
 		for _, op := range o.operands {
 			if p := filepath.Join(wd, op); st.exists(p) {
 				st.add(c, Effect{Kind: Remove, Path: p})
 			}
 		}
 	case "mv":
+		if st.gitRepoElsewhere(c, "git mv overwrites") {
+			return
+		}
 		sub := *c
 		sub.args = rest
 		ruleMv(st, &sub)

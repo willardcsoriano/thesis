@@ -628,7 +628,23 @@ func ruleMv(st *state, c *call) {
 			if o.has("n", "no-clobber") {
 				continue
 			}
-			st.add(c, Effect{Kind: Write, Path: target})
+			if tfi, _ := st.lstat(target); tfi.IsDir() {
+				if _, made := st.virt.created[target]; made || st.virt.movedFrom[target] != "" {
+					// An earlier part of the line put something there, so whether the
+					// folder is empty enough to be replaced cannot be told now.
+					st.unresolved(c, "moves onto a directory an earlier part of the line filled")
+					return
+				}
+				// mv -T onto an existing directory replaces it, and only an empty one
+				// can be replaced. A content capture skips a directory, so the folder
+				// is trashed: undo puts the empty folder back after the move.
+				st.add(c, Effect{Kind: Remove, Path: target})
+				// The source then stands at the target, as it does for a name that was
+				// free, so a later part of the line finds something there.
+				st.add(c, Effect{Kind: Create, Path: target, Dir: true})
+			} else {
+				st.add(c, Effect{Kind: Write, Path: target})
+			}
 			if bp, ok := backupPath(c.args, target); ok {
 				st.createOrOverwrite(c, bp)
 			}
