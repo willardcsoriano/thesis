@@ -1799,13 +1799,17 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 	st.requireTrustedLine(c, "git puts back")
 	// A resolver that exits non-zero is not an error (runner.go), so a name that is
 	// no commit would list as an empty tree. It is told apart by its own answer.
-	if id, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", target+"^{tree}")); !ok {
+	// The name is resolved before its tree is read: ^{tree} written after
+	// :/message becomes part of the message searched for (#402).
+	id, answered := st.gitResolve(c, wd, target, "tree")
+	if !answered {
 		return
-	} else if len(bytes.TrimSpace(id)) == 0 {
+	}
+	if id == "" {
 		st.unresolved(c, "the commit being put back, "+target+", cannot be read")
 		return
 	}
-	tree, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-tree", "-r", "-z", "--name-only", "--full-tree", target))
+	tree, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-tree", "-r", "-z", "--name-only", "--full-tree", id))
 	if !ok {
 		return
 	}
