@@ -39,6 +39,9 @@ var movedOtherSpellingLines = []struct {
 	{"mv a.txt dir_a/sub/f && mv d2/sub t && echo n > t/f", "a.txt", "dir_a/sub/f"},
 	{"mv a.txt d2/sub/f && mv dir_a/sub t && rm t/f", "a.txt", ""},
 	{"mv a.txt ld/f && mv s t && echo n > t/f", "a.txt", ""},
+	// a wrapper changes into the folder the line renamed
+	{"mv sub t && env -C t rm deep/d.txt", "sub/deep/d.txt", ""},
+	{"mv sub t && env --chdir=t truncate -s 0 deep/d.txt", "sub/deep/d.txt", ""},
 }
 
 func TestMovedThenOtherSpellingIsUndoneOrSaidNotToBe(t *testing.T) {
@@ -111,6 +114,7 @@ func TestLinkToAMovedAndRemadeNameIsAsked(t *testing.T) {
 			"mv real k && ln -s k real && echo n > ld/a.txt",
 			"mv real k && ln -s other real && cd ld && echo n > a.txt",
 			"mv real k && mkdir real && echo n > ld/a.txt",
+			"mv other new && echo n > dz/a.txt",
 		} {
 			t.Run(policy+"/"+line, func(t *testing.T) {
 				t.Setenv("HOME", t.TempDir())
@@ -118,8 +122,10 @@ func TestLinkToAMovedAndRemadeNameIsAsked(t *testing.T) {
 				dir := filepath.Join(t.TempDir(), "work")
 				put(t, filepath.Join(dir, "real", "a.txt"), "R\n")
 				put(t, filepath.Join(dir, "other", "a.txt"), "O\n")
-				if err := os.Symlink("real", filepath.Join(dir, "ld")); err != nil {
-					t.Fatal(err)
+				for link, target := range map[string]string{"ld": "real", "dz": "new"} {
+					if err := os.Symlink(target, filepath.Join(dir, link)); err != nil {
+						t.Fatal(err)
+					}
 				}
 				t.Chdir(dir)
 				before := fileContents(t, dir)

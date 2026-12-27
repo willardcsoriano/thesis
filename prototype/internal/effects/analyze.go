@@ -2219,13 +2219,14 @@ func (st *state) askGoneLink() {
 // staleWalk reports whether the kernel, walking p, follows a symlink on disk and
 // then passes a name that an earlier part of the line removed, moved away or made
 // into a link. The disk, which every lookup resolves against, no longer says what
-// that name leads to when the line runs. With followLast a link at the last name is
-// followed too, as a write does.
+// that name leads to when the line runs. It reports the same for a link that leads
+// nowhere on disk once the line changes anything: the line may have made its target
+// by then. With followLast a link at the last name is followed too, as a write does.
 func (st *state) staleWalk(p string, followLast bool) bool {
-	if len(st.virt.removed) == 0 && len(st.virt.links) == 0 || !filepath.IsAbs(p) {
+	if len(st.virt.removed) == 0 && len(st.virt.links) == 0 && len(st.virt.created) == 0 || !filepath.IsAbs(p) {
 		return false
 	}
-	cur, followed, hops := "/", false, 0
+	cur, followed := "/", false
 	parts := strings.Split(p, "/")
 	for len(parts) > 0 {
 		part := parts[0]
@@ -2252,10 +2253,14 @@ func (st *state) staleWalk(p string, followLast bool) bool {
 			cur = name
 			continue
 		}
+		// Matching names cannot tell what the line has put at the end of a link that
+		// leads nowhere yet. Passing this also bounds the walk: a loop fails it.
+		if _, err := os.Stat(name); err != nil {
+			return true
+		}
 		target, err := os.Readlink(name)
-		// Past the kernel's limit of links the line fails there.
-		if hops++; err != nil || hops > 40 {
-			return false
+		if err != nil {
+			return true
 		}
 		if filepath.IsAbs(target) {
 			cur = "/"
@@ -2267,7 +2272,7 @@ func (st *state) staleWalk(p string, followLast bool) bool {
 }
 
 func (st *state) askStaleWalk() {
-	st.askOnce("goes through a link to a name an earlier part of the line changes, so what it reaches is not known beforehand")
+	st.askOnce("goes through a link whose target an earlier part of the line may change, so what it reaches is not known beforehand")
 }
 
 // askOnce makes the line ask for the given reason, unless it already does.
@@ -2735,6 +2740,11 @@ func (st *state) cd(c *call) {
 		old := sc.wd
 		sc.wd, sc.cded = p, true
 		sc.set("OLDPWD", old)
+		return
+	}
+	// A link that leads nowhere yet may lead to a folder by the time cd runs.
+	if st.staleWalk(p, true) {
+		lost()
 		return
 	}
 	// The directory does not exist, so cd fails and the shell stays where it was.

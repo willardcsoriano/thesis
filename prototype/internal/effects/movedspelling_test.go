@@ -114,6 +114,7 @@ func chainFixture(t *testing.T) string {
 	wd := spellingFixture(t)
 	for link, target := range map[string]string{
 		"lf": "backup/old.txt", "la": "a.txt", "l2": "bk", "dang": "new",
+		"dang2": "dang", "dangsub": "s/new", "dangabs": filepath.Join(wd, "new"),
 		"abs": filepath.Join(wd, "backup"), "sub/up": "../backup", "lf2": "lf",
 	} {
 		if err := os.Symlink(target, filepath.Join(wd, link)); err != nil {
@@ -157,6 +158,34 @@ func TestLinkToAChangedNameAsks(t *testing.T) {
 	}
 }
 
+// A link that leads nowhere on disk may lead to a file once the line has made its
+// target, which matching by spelling cannot see, so after any change the line asks.
+func TestDanglingLinkAfterAChangeAsks(t *testing.T) {
+	for _, line := range []string{
+		"mv backup new && echo n > dang/old.txt",
+		"mv backup new && echo n >> dang/old.txt",
+		"mv backup new && cp a.txt dang/old.txt",
+		"mv backup new && mv a.txt dang/old.txt",
+		"mv backup new && echo n > dang2/old.txt",
+		"mv backup new && echo n > dangabs/old.txt",
+		"mv backup new && cd dang && echo n > old.txt",
+		"cd sub && mv ../backup ../new && echo n > ../dang/old.txt",
+		"mv a.txt new && echo n > dang",
+		"mv backup new && cd dang && rm old.txt",
+		"mv backup new && env -C dang rm old.txt",
+		"mv backup new && find dang/ -delete",
+		"mv backup new && find -H dang -type f -delete",
+		"mkdir new && echo n > dang/x",
+	} {
+		t.Run(line, func(t *testing.T) {
+			wd := chainFixture(t)
+			if a := analyze(t, wd, line, true); a.Verdict().Class != Unrecoverable {
+				t.Errorf("%s does not ask: %+v", line, a.Plan().Captures)
+			}
+		})
+	}
+}
+
 // A link that leads to no name the line has changed is followed as before.
 func TestLinkToAnUntouchedNameDoesNotAsk(t *testing.T) {
 	for _, line := range []string{
@@ -168,6 +197,10 @@ func TestLinkToAnUntouchedNameDoesNotAsk(t *testing.T) {
 		// the file a link leads to is gone: that is the moved-file bookkeeping's
 		"rm a.txt && echo n > la",
 		"mv a.txt b2.txt && echo n > la",
+		// nothing changed before the dangling link is written through
+		"echo n > dang",
+		// a file the line made, written again through a link to a folder
+		"echo 1 > bk/n1 && echo 2 >> bk/n1",
 	} {
 		t.Run(line, func(t *testing.T) {
 			wd := chainFixture(t)
