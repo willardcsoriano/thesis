@@ -671,7 +671,7 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | `chgrp` | as chown |
 | `chmod` | changes the mode of each operand, and with -R of everything under it (captured as a metadata record); an octal mode equal to the current one is no change |
 | `chown` | changes ownership of each operand, recursively with -R (metadata record) |
-| `cp` | copies each source: an existing destination is overwritten (captured), a new one created; directories only with -r/-a, walked file by file; --parents creates the intermediate directories; -b makes a backup file |
+| `cp` | copies each source: an existing destination is overwritten (captured), a new one created; directories only with -r/-a, walked file by file; --parents creates the intermediate directories; a backup option asks |
 | `curl` | -o, -O, -D, -c write their files; a request that sends data or uses a method other than GET or HEAD is unrecoverable; -K and trace options are unresolved |
 | `dd` | writes the of= file; a raw device is unrecoverable |
 | `gawk` | as awk |
@@ -682,7 +682,7 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | `ln` | creates each link; -f over an existing file removes that file (captured whole, not through the new link) |
 | `mawk` | as awk |
 | `mkdir` | creates each missing directory, and with -p each missing parent |
-| `mv` | moves each source: onto a new name, a create plus a removal that undo reverses by moving back; onto an existing name, an overwrite (captured); -n skips; -b also makes a backup file |
+| `mv` | moves each source: onto a new name, a create plus a removal that undo reverses by moving back; onto an existing name, an overwrite (captured); -n skips; a backup option asks |
 | `nawk` | as awk |
 | `prename` | as rename |
 | `rename` | resolved by rename -n (both the util-linux and the Perl tool): each rename is a move, and onto an existing name also an overwrite |

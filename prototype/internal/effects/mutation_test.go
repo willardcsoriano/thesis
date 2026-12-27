@@ -50,9 +50,9 @@ func TestMutationGapsShellAndRules(t *testing.T) {
 		// mkdir -p creates only what is missing; mkdir of an existing directory fails
 		{"mkdir -p logs/new/deeper", false, Recoverable, []string{"create logs/new", "create logs/new/deeper"}, []string{"create logs"}},
 		{"mkdir logs", false, Recoverable, nil, []string{"create logs"}},
-		// mv --backup and -S name the copy of the file being replaced (GNU mv, checked)
-		{"mv --backup a.txt b.txt", false, RecoverableWithCapture, []string{"write b.txt", "create b.txt~"}, nil},
-		{"mv -b -S .bak a.txt b.txt", false, RecoverableWithCapture, []string{"create b.txt.bak"}, []string{"create b.txt~"}},
+		// a backup option of mv asks: the backup's name is not modelled (#552)
+		{"mv --backup a.txt b.txt", false, Unrecoverable, nil, nil},
+		{"mv -b -S .bak a.txt b.txt", false, Unrecoverable, nil, nil},
 		// timeout -v is its verbose flag, not the end of its options
 		{"timeout -v 5 rm a.txt", false, RecoverableWithCapture, []string{"remove a.txt"}, nil},
 		// a script file whose name ends in c is still a script file, not -c
@@ -87,8 +87,8 @@ func TestMutationGapsPreparedFiles(t *testing.T) {
 		{"tar -cf backup.tar -- -file.txt", false, RecoverableWithCapture, []string{"write backup.tar"}, nil},
 		// -fNAME takes the rest of the cluster as the archive (GNU tar, checked)
 		{"tar -cfx.tar a.txt", false, RecoverableWithCapture, []string{"write x.tar"}, []string{"write a.txt"}},
-		// numbered backups continue from the highest existing number (GNU cp, checked)
-		{"cp --backup=numbered a.txt c.txt", false, RecoverableWithCapture, []string{"write c.txt", "create c.txt.~3~"}, []string{"write c.txt.~1~"}},
+		// numbered backups beside older ones ask too (#552)
+		{"cp --backup=numbered a.txt c.txt", false, Unrecoverable, nil, nil},
 	})
 }
 

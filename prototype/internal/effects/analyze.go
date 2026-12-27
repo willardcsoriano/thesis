@@ -1987,7 +1987,9 @@ func (st *state) dispatch(c *call) {
 		return
 	}
 	if r, ok := rules[name]; ok {
-		r(st, c)
+		if st.knownLongOptions(c, name) {
+			r(st, c)
+		}
 		return
 	}
 	if t, ok := stateTools[name]; ok {

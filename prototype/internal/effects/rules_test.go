@@ -323,8 +323,8 @@ func TestMutationFoundGaps(t *testing.T) {
 		// read-only forms of pacman and sysctl
 		{"pacman -Qi bash", false, Recoverable, nil, nil},
 		{"sysctl vm.swappiness", false, Recoverable, nil, nil},
-		// -b inside a cluster still makes a backup of the file being replaced
-		{"cp -bv a.txt b.txt", false, RecoverableWithCapture, []string{"write b.txt", "create b.txt~"}, nil},
+		// -b inside a cluster is still a backup option, which asks (#552)
+		{"cp -bv a.txt b.txt", false, Unrecoverable, nil, nil},
 	})
 }
 

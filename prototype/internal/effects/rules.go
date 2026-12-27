@@ -140,6 +140,9 @@ func readOnlyForm(name string, args []string, argsKnown bool) bool {
 	if !argsKnown {
 		return false
 	}
+	if _, unknown := unknownLongOpt(name, args); unknown {
+		return false // sed --in-pl edits the file, and reads here as no option (#491)
+	}
 	if writes, ok := writingForms[name]; ok {
 		return !writes(args)
 	}
@@ -613,6 +616,9 @@ func ruleMv(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	if st.asksBackup(c, o) {
+		return
+	}
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -655,9 +661,6 @@ func ruleMv(st *state, c *call) {
 				st.add(c, Effect{Kind: Create, Path: target, Dir: true})
 			} else {
 				st.add(c, Effect{Kind: Write, Path: target})
-			}
-			if bp, ok := backupPath(c.args, target); ok {
-				st.createOrOverwrite(c, bp)
 			}
 		} else {
 			st.add(c, Effect{Kind: Create, Path: target, Dir: sfi.IsDir()})
@@ -827,6 +830,9 @@ func ruleCp(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	if st.asksBackup(c, o) {
+		return
+	}
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -853,11 +859,6 @@ func ruleCp(st *state, c *call) {
 				st.add(c, Effect{Kind: Create, Path: d, Dir: true})
 			}
 		}
-		if bp, ok := backupPath(c.args, target); ok {
-			if _, exists := st.lstat(target); exists {
-				st.createOrOverwrite(c, bp)
-			}
-		}
 		st.copyInto(c, sp, target, o)
 	}
 }
@@ -870,6 +871,9 @@ func ruleInstall(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "mgotS", "mode", "owner", "group", "target-directory", "suffix")
+	if st.asksBackup(c, o) {
+		return
+	}
 	if o.has("d", "directory") {
 		for _, op := range o.operands {
 			if _, ok := st.lstat(c.abs(op)); !ok {
@@ -900,6 +904,9 @@ func ruleLn(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	if st.asksBackup(c, o) {
+		return
+	}
 	ops := o.operands
 	if len(ops) == 0 {
 		return
@@ -1149,61 +1156,6 @@ func (st *state) createOrOverwrite(c *call, p string) {
 	} else {
 		st.add(c, Effect{Kind: Create, Path: p})
 	}
-}
-
-// backupPath is where mv -b, cp -b and their kin put the copy of a destination they are about
-// to replace, and whether they make one. GNU semantics: a simple suffix (~ unless -S), or
-// numbered .~N~ names when asked for or when numbered backups already exist.
-func backupPath(args []string, dest string) (string, bool) {
-	on, control, suffix := false, "", "~"
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--":
-			i = len(args)
-		case a == "--backup":
-			on = true
-		case strings.HasPrefix(a, "--backup="):
-			on, control = true, strings.TrimPrefix(a, "--backup=")
-		case a == "-S" && i+1 < len(args):
-			i++
-			suffix = args[i]
-		case strings.HasPrefix(a, "--suffix="):
-			suffix = strings.TrimPrefix(a, "--suffix=")
-		case len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.Trim(a[1:], "abdfilnprsuvxPRTHLUZ") == "" && strings.Contains(a, "b"):
-			on = true
-		}
-	}
-	if !on {
-		return "", false
-	}
-	numbered := func() string {
-		max := 0
-		entries, _ := os.ReadDir(filepath.Dir(dest))
-		for _, e := range entries {
-			var n int
-			if _, err := fmt.Sscanf(e.Name(), filepath.Base(dest)+".~%d~", &n); err == nil && n > max {
-				max = n
-			}
-		}
-		return fmt.Sprintf("%s.~%d~", dest, max+1)
-	}
-	switch control {
-	case "none", "off":
-		return "", false
-	case "numbered", "t":
-		return numbered(), true
-	case "simple", "never":
-		return dest + suffix, true
-	}
-	// "existing" (the default): numbered if numbered backups are already there.
-	entries, _ := os.ReadDir(filepath.Dir(dest))
-	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), filepath.Base(dest)+".~") {
-			return numbered(), true
-		}
-	}
-	return dest + suffix, true
 }
 
 func ruleAwk(st *state, c *call) {
