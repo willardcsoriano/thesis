@@ -1,0 +1,17 @@
+# Defect #491: abbreviated long options of `mv`, `rm` and the other rules that read options
+
+## Overview
+
+Defect #491 in the recoverability analysis (`prototype/internal/effects`, or undo where the entry says so): abbreviated long options of `mv`, `rm` and the other rules that read options. It was recorded on 2026-12-27. It is tracked as issue #491, and it was numbered defect 86 while the log was one file. The entry below says which command shapes trigger it, what it would cost a user, how it was fixed and how that was tested. The list of all defects is the files in this folder; `../analyzer-defects.md` holds the first seven and the story around them.
+
+## Details
+
+**Command shape:** `mv --target-dir=d a.txt`, `rm --recurs d`, `mv --no-t a.txt lnk` with `lnk` a link to a folder, and the same prefixes for `mkdir --par`, `touch --no-c`, `truncate --siz 0`, `sort --outp=out.txt`, `uniq --skip-f 1 in.txt out.txt`. GNU getopt_long reads any unambiguous prefix of a long option as that option; defect 71 fixed this for `cp`, `ln` and `install` only.
+
+**Cost:** the rules look an option up by its full name, so an abbreviation was read as no option, or its value as an operand. From the issue: `mv --target-dir=d a.txt` and `rm --recurs d` were recoverable with no effects, so the line ran with nothing saved, and `mv --no-t a.txt lnk` was read as a plain move. On the loop test the base also failed `mkdir --par new/deep/er` and `uniq --skip-f 1 in.txt out.txt`. One gap showed in the full spelling too once it was tested: `mv --suffix=.bak a.txt b.txt` makes a backup `b.txt.bak` (mv, cp, ln and install all turn backups on when they read `-S` or `--suffix`), which `backupPath` did not know, and `--suffix .bak` as two words was not read either.
+
+**Fix:** `fullLongOpts` (defect 71) now runs at the start of `ruleMv`, `ruleRm`, `ruleRmdir`, `ruleMkdir`, `ruleTouch`, `ruleTruncate`, `ruleTee`, `ruleShred`, `ruleSort` and `ruleUniq`, each with a table of the command's long options read from its `--help` on coreutils 9.x (`mvLongOpts` and the rest in `internal/effects/longopts.go`). Each rule now reads its options through the same table (`longOptSpec.opts`), so the expansion and the rule cannot disagree on which word is a value. An option that matches none of the command's, or several, asks. `backupPath` reads `-S` and `--suffix` as turning the backup on.
+
+**Not covered:** `curl` and `rsync` reject an abbreviated long option (checked with curl 8.14.1 and rsync 3.5.0), so they need no expansion. `wget` accepts one, but its options have synonyms that `--help` does not list, so no table that can be checked was written for it. `rmdir -p a/b` removes the parents too, and the rule removes only the operand (older, not part of this). A write that replaces a link to a folder (`mv -T a.txt lnk`) is not restored by undo in capture mode even spelled in full; it is not an abbreviation problem and is left as it was.
+
+**Effect:** the abbreviated line is analysed as its full spelling, and an unknown or ambiguous long option of these ten commands asks (`--ver` is ambiguous between `--verbose` and `--version`, so it asks). A suffix alone now turns the backup on for `mv`, `cp`, `ln` and `install`. Tests: `prototype/cmd/synapse/abbrevlongoptsrest_test.go` (the loop, strict and capture, 50 rows, 17 failing on the base, controls in the full spelling among them), `prototype/internal/effects/longopts_rest_test.go` (3 of 4 failing on the base; the fourth checks operands after `--` and option values are left alone). Round 7: see the report on #491.
