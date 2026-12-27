@@ -2,6 +2,7 @@ package effects
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -50,4 +51,44 @@ func (st *state) gitRepoElsewhere(c *call, what string) bool {
 		return false
 	}
 	return true
+}
+
+// gitIndexRepo reports whether the repository found around wd, the one the index
+// copy is of, is the one git uses for a command that changes the index. When it
+// is not, or cannot be told, the command asks and the copy is not made: no
+// repository around the folder where one is named by GIT_DIR or GIT_WORK_TREE
+// (set by the line or the environment), or a link in the folder's path, already
+// there or made earlier on the line, that leads into another repository or out of
+// this one. Git resolves links before it looks for the repository, as the walk up
+// from the path as written does not. With no repository found and none named, git
+// fails by itself and there is nothing to ask about.
+func (st *state) gitIndexRepo(c *call, wd, root, what string) bool {
+	if st.gitRepoElsewhere(c, what) {
+		return false
+	}
+	if st.gitDirOnLine() {
+		st.unresolved(c, "the line sets GIT_DIR or GIT_WORK_TREE, which is not followed, so what "+what+" cannot be listed beforehand")
+		return false
+	}
+	for p := wd; p != "/" && p != "."; p = filepath.Dir(p) {
+		if dir, made := st.virt.created[p]; made && !dir {
+			st.unresolved(c, "the folder is reached through a link made on this line, which is not followed, so what "+what+" cannot be listed beforehand")
+			return false
+		}
+	}
+	real := repoRoot(resolvedPath(wd))
+	if root == "" && real == "" {
+		return false
+	}
+	if root == "" || real == "" || resolvedPath(root) != real {
+		st.unresolved(c, "a link in the folder's path leads to another repository, so what "+what+" cannot be listed beforehand")
+		return false
+	}
+	return true
+}
+
+// gitDirOnLine reports whether the line names GIT_DIR or GIT_WORK_TREE anywhere, so
+// a repository that no option or inherited variable names may still be set by it.
+func (st *state) gitDirOnLine() bool {
+	return strings.Contains(st.src, "GIT_DIR") || strings.Contains(st.src, "GIT_WORK_TREE")
 }

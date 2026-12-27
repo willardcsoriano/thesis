@@ -1784,6 +1784,14 @@ func (st *state) cd(c *call) {
 		}
 		p = real
 	}
+	for q := p; q != "/" && q != "."; q = filepath.Dir(q) {
+		if dir, made := st.virt.created[q]; made && !dir {
+			// A link made earlier on the line: whether cd succeeds, and where it
+			// goes, is not known until it runs.
+			lost()
+			return
+		}
+	}
 	if fi, err := os.Stat(p); err == nil && fi.IsDir() {
 		old := sc.wd
 		sc.wd, sc.cded = p, true

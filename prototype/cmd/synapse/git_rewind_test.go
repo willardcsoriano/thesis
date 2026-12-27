@@ -58,6 +58,19 @@ var rewindLines = []string{
 	"git rm --cached -r .",
 	"git rm --cached tracked.txt clean.txt",
 	"git rm -n --cached tracked.txt",
+	// A plain git rm beside a clean or a hard reset (#432): the index copy lists only
+	// what git rm --cached drops, so the line must ask or be restored whole.
+	"git rm -f second.txt && git reset --hard",
+	"git rm clean.txt && git clean -fd",
+	"git rm clean.txt; git clean -f newfile.txt",
+	"cd . && git rm -q ':/clean.txt' && git clean -fd",
+	// A dry run that a later --no-dry-run cancels does run (#432).
+	"git stage -n --no-dry-run -A",
+	"git add -n --no-dry-run newfile.txt",
+	"git add --dry-run --no-dry-run newfile.txt",
+	"git add -n --no-dry newfile.txt",
+	"git mv -n --no-dry-run clean.txt moved.txt",
+	"git add -n --no-dry-run newfile.txt && git clean -fd",
 	"git mv clean.txt moved.txt",
 	"git mv second.txt moved.txt",
 }

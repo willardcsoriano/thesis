@@ -235,19 +235,14 @@ func (st *state) lineTrustsClean() bool {
 						cleans++
 					}
 					return true
-				case "add", "stage", "mv":
-					// changes the index, which is copied (#432)
-					if parseOpts(rest, "").has("n", "dry-run") {
+				case "add", "stage", "mv", "rm":
+					// These change the index, which is copied (#432), and a plain git rm
+					// also removes files the copy does not list, so each counts as a
+					// change the listing is not made for, unless it is only a dry run.
+					if gitDryRun(rest) {
 						return true
 					}
 					cleans++
-					return true
-				case "rm":
-					// only the --cached form is listed by the index copy
-					o := parseOpts(rest, "")
-					if o.has("cached") && !o.has("n", "dry-run") {
-						cleans++
-					}
 					return true
 				}
 			}
