@@ -1,6 +1,9 @@
 package effects
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // #414: the new branch's name is the value of the create option wherever it
 // stands, as git reads it, never the first word that is not an option (which is
@@ -54,6 +57,35 @@ func TestGitCreatedBranchIsReadAsGitReadsIt(t *testing.T) {
 	} {
 		if got := gitCreatedBranch(tc.sub, tc.args); got != tc.want {
 			t.Errorf("git %s %q: name %q, want %q", tc.sub, tc.args, got, tc.want)
+		}
+	}
+}
+
+// A create of a name that is already a branch records no deletion, since git
+// refuses it and the branch is not the line's to delete (#409), but it still asks:
+// the branch is looked for in the repository read before the line runs, and the
+// line may run in another one or remove the branch first (#414, review of #423).
+func TestACreateOfAnExistingBranchAsksAndRecordsNoDeletion(t *testing.T) {
+	wd := fixture(t)
+	for _, c := range [][]string{{"init", "-q"}, {"add", "-A"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"}, {"branch", "other"}} {
+		if out, err := execIn(wd, "git", c...); err != nil {
+			t.Fatalf("git %v: %v %s", c, err, out)
+		}
+	}
+	for _, line := range []string{
+		"git checkout -b other",
+		"git switch -c other",
+		"git switch dev -c other",
+		"git switch --crea=other HEAD",
+	} {
+		a := analyze(t, wd, line, true)
+		if v := a.Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: class %v, want Unrecoverable (asks)", line, v.Class)
+		}
+		for _, inv := range inverses(a) {
+			if strings.Contains(inv, "branch -D") {
+				t.Errorf("%s: records a deletion of a branch it did not create: %s", line, inv)
+			}
 		}
 	}
 }

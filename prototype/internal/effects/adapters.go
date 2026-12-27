@@ -1498,9 +1498,14 @@ func (st *state) gitNewBranch(c *call, root, name string, force bool) {
 		from = strings.TrimSpace(string(out))
 	}
 	// A branch of that name that is already there makes git refuse (exit 128) and
-	// change nothing, so there is nothing to undo, and an inverse that deleted it
-	// would delete work that this line did not create (#409).
+	// change nothing, so an inverse that deleted it would delete work this line did
+	// not create (#409): no inverse is recorded. The line still asks, because the
+	// branch was looked for in the repository read before the line runs, and the
+	// line may run in another one (-C, --git-dir, GIT_DIR) or remove the branch
+	// first, and then it does create one and rewrites the tree (#423, review).
+	// git normally refuses such a create, so the ask costs little.
 	if out, err := st.readOnly(c, []string{"git", "-C", root, "rev-parse", "--verify", "-q", "refs/heads/" + name}); err == nil && strings.TrimSpace(string(out)) != "" {
+		st.unrec(c, "git creates a branch of a name that already exists, or one in another repository")
 		return
 	}
 	st.an.States = append(st.an.States, StateChange{Subject: "git:branch:" + name, Change: "git creates branch " + name,
