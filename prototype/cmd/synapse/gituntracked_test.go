@@ -111,7 +111,8 @@ func TestUntrackedFileInTheWayIsSavedOrAskedAbout(t *testing.T) {
 
 // A branch named like a file or a folder is still the branch. The check took any
 // first operand that exists as a path, so a branch "docs" beside docs/ ran with no
-// copy of what it overwrote.
+// copy of what it overwrote. Nor is the branch name then a path: read as one, a
+// forced switch saved only what lay under it and lost the edit to "kept".
 func TestBranchNamedLikeAFileOrFolderIsStillTheCommit(t *testing.T) {
 	lines := []string{
 		"git checkout -q -f other",
@@ -129,6 +130,7 @@ func TestBranchNamedLikeAFileOrFolderIsStillTheCommit(t *testing.T) {
 		for _, line := range lines {
 			untrackedRow(t, line, func(t *testing.T) (string, string) {
 				dir, parent := untrackedInTheWay(t)
+				put(t, filepath.Join(dir, "kept"), "not committed")
 				mk(dir)
 				return dir, parent
 			})
