@@ -12,8 +12,10 @@ Defect #399 in the recoverability analysis (`prototype/internal/effects`, or und
 
 **Reproduced in the sandbox (2026-12-26):** 19 of 28 lines in `TestDotDotAfterASymlinkAsksOrRestores` left the tree different after undo (`extra sub/out`, `missing sub/z.txt`, `content sub/z.txt`, `mode sub/z.txt`). The other nine already restored: `..` after a real folder, `cd -P`, and lines such as `cd lk2 && cp ../z.txt out_z` where only the file read is misplaced and what is written lands where it was listed.
 
-**Fix:** `absIn`, which resolves every operand and redirect, now walks a path containing `..` the way the kernel does (`physicalClean` in `analyze.go`): each `..` applies to the part before it with its symlinks resolved (`resolvedPath`). A part that does not exist cannot be resolved, so there the text is cleaned as written, which is also where the command fails. A path without `..` is cleaned as before. `cd` keeps the shell's logical path (`absLogical`), because bash cleans `cd a/../b` as text; `cd -P` was already physical.
+**Fix:** the analysis does not model where such a path leads. A line that changes something and names a path through `..` where the part before it is a symlink, goes through one, or is a link the line made, removed or moved away, asks and says undo will not bring things back (`checkDotDot` and `climbsElsewhere` in `analyze.go`), under the owner's decision on rare shapes (#552). That covers every operand and redirect, `cd -P` (every statement after `set -P` asks already), the operands of `git`, and the names `tar` is given. A plain `cd` keeps the shell's logical path, because bash cleans `cd a/../b` as text. A `..` that leads where the text says does not ask: after a real folder, or after a link whose target is beside it.
 
-**Tests:** `internal/effects/dotdot_test.go` (the path table and `cd lk2 && touch ../t.txt`) and `cmd/recoverycheck/dotdot_test.go` (the 28 lines, each asking or restored exactly by V3). Both fail without the fix.
+An earlier form of the fix walked such a path the way the kernel does. Review found shapes it still got wrong, so it was taken out.
 
-**Not covered:** a symlink the same line creates, then `..` after it (`ln -s sub lk && cp a lk/../b`). The link does not exist when the line is analysed, so the part before `..` cannot be resolved and the text is cleaned. #257 (created symlinks) is the place for it.
+**Tests:** `internal/effects/dotdot_test.go` (which lines ask and which do not) and `cmd/recoverycheck/dotdot_test.go` (sandbox lines, each asking or restored exactly by V3, and `git` lines in a repository).
+
+**Not covered:** a symlink that a command the analysis does not follow creates, then `..` after it.
