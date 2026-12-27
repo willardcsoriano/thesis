@@ -31,6 +31,28 @@ func TestGitCreateBranchAtAnOlderCommitIsUndoneOrWarned(t *testing.T) {
 		"git checkout -t -b nb older",
 		"git switch --track -c nb older",
 		"git checkout -b nb",
+		// A start point spelled as a revision expression names a commit, not a
+		// branch: git refuses tracking there after it has moved the tree, and an
+		// uncommitted edit to a tracked file goes with it (review of #523).
+		"git checkout -t -b nb side~1",
+		"git switch -c nb -t side~1",
+		"git checkout -t -b nb HEAD~1^{commit}",
+		"git switch -c nb -t HEAD~1^{commit}",
+		"git checkout -t -b nb origin/rside~1",
+		"git switch -c nb -t origin/rside~1",
+		// The same refusal with the options spelled the way git also accepts them.
+		"git checkout -t -bnb HEAD~1",
+		"git checkout -bnb -t HEAD~1",
+		"git switch --create=nb --track HEAD~1",
+		"git switch --create nb --track HEAD~1",
+		"git checkout HEAD~1 -t -b nb",
+		// Start points git does take as branches.
+		"git checkout -t -b nb side",
+		"git checkout -t -b nb origin/rside",
+		"git checkout -t -b nb refs/heads/side",
+		"git checkout -t -b nb heads/side",
+		"git checkout -t -b nb HEAD",
+		"git checkout -t -bnb side",
 	} {
 		t.Run(strings.ReplaceAll(line, " ", "_"), func(t *testing.T) {
 			dir := t.TempDir()
@@ -39,11 +61,17 @@ func TestGitCreateBranchAtAnOlderCommitIsUndoneOrWarned(t *testing.T) {
 			runGit(t, dir, "config", "user.name", "t")
 			put(t, filepath.Join(dir, "f"), "one\n")
 			put(t, filepath.Join(dir, "g"), "same\n")
+			put(t, filepath.Join(dir, "other"), "o1\n")
 			runGit(t, dir, "add", "-A")
 			runGit(t, dir, "commit", "-qm", "first")
 			runGit(t, dir, "branch", "older")
 			put(t, filepath.Join(dir, "f"), "two\n")
+			put(t, filepath.Join(dir, "other"), "o2\n")
 			runGit(t, dir, "commit", "-qam", "second")
+			// side and origin/rside sit on the second commit, so side~1 is the first.
+			runGit(t, dir, "branch", "side")
+			runGit(t, dir, "remote", "add", "origin", filepath.Join(dir, "no-such-remote"))
+			runGit(t, dir, "update-ref", "refs/remotes/origin/rside", "HEAD")
 			t.Chdir(dir)
 			t.Setenv("HOME", t.TempDir())
 			t.Setenv("SYNAPSE_ANALYSIS", "strict")
@@ -57,7 +85,7 @@ func TestGitCreateBranchAtAnOlderCommitIsUndoneOrWarned(t *testing.T) {
 					out, _ := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
 					b.WriteString(strings.Join(args, " ") + ":\n" + string(out))
 				}
-				for _, f := range []string{"f", "g"} {
+				for _, f := range []string{"f", "g", "other"} {
 					out, _ := os.ReadFile(filepath.Join(dir, f))
 					b.WriteString(f + "=" + string(out))
 				}
