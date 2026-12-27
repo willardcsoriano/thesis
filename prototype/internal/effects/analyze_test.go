@@ -460,6 +460,59 @@ func TestGitStashAndNewBranchHaveInverses(t *testing.T) {
 	}
 }
 
+// TestForcedOrMovedBranchCreateCapturesTheChanges: a branch create that is forced, merged
+// or starts from another commit moves the tree as well, so it throws changes away or
+// carries them across and must preview like the switch it also is. A plain create stays
+// the two state inverses with nothing captured. Issue #391.
+func TestForcedOrMovedBranchCreateCapturesTheChanges(t *testing.T) {
+	wd := fixture(t)
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := execIn(wd, "git", args...); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	git("add", "-A")
+	git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i")
+	os.WriteFile(filepath.Join(wd, "a.txt"), []byte("second\n"), 0o644)
+	git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qam", "second")
+	os.WriteFile(filepath.Join(wd, "a.txt"), []byte("dirty\n"), 0o644)
+	captured := func(cmd string) bool {
+		a := analyze(t, wd, cmd, true)
+		for _, c := range a.Plan().Captures {
+			if c.Path == filepath.Join(wd, "a.txt") {
+				return true
+			}
+		}
+		return false
+	}
+	for _, cmd := range []string{
+		"git checkout -f -b nb HEAD~1",
+		"git switch -f -c nb HEAD~1",
+		"git switch --discard-changes -c nb HEAD~1",
+		"git checkout -f -b nb",
+		"git switch --force -c nb",
+		"git switch --discard-changes -c nb",
+		"git checkout -b nb HEAD~1",
+		"git switch -c nb HEAD~1",
+		"git checkout -m -b nb",
+		"git switch --merge -c nb",
+	} {
+		if !captured(cmd) {
+			t.Errorf("%q: the changed tracked file is not captured", cmd)
+		}
+	}
+	for _, cmd := range []string{"git checkout -b nb", "git switch -c nb", "git switch --create nb"} {
+		if captured(cmd) {
+			t.Errorf("%q: a plain create captured a file it does not touch", cmd)
+		}
+		if got := inverses(analyze(t, wd, cmd, true)); len(got) != 2 {
+			t.Errorf("%q: inverses = %v, want the two state inverses", cmd, got)
+		}
+	}
+}
+
 // TestPipelineStageMayDestroyALaterMove: pipeline stages run at the same time, so an
 // earlier stage can remove or overwrite what a later stage moved into place after the
 // move. Found by the differential test of composition (K1343 of seed 20261015, lost in
