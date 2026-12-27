@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"syscall"
 	"time"
@@ -27,7 +28,7 @@ var chownFunc = os.Lchown
 // exactly as by a rename, and never holds half a copy; src goes only after
 // that. restored is told every path a copy created.
 func putBack(src, dst string, restored func(string)) error {
-	err := renameFunc(src, dst)
+	err := renameGranting(renameFunc, src, dst)
 	if !errors.Is(err, syscall.EXDEV) {
 		return err
 	}
@@ -48,6 +49,40 @@ func putBack(src, dst string, restored func(string)) error {
 		}
 	}
 	removeTree(src) // a leftover copy in the trash loses nothing
+	return nil
+}
+
+// renameGranting is rename, except that a folder without write permission is
+// moved too. Moving a folder into another parent rewrites its ".." entry, which
+// needs write permission on the folder itself, so a mode-555 folder (a line can
+// remove one: rmdir needs write on the parent only) was refused with "permission
+// denied" and could not be put back (#489). The folder is given owner write for
+// the move and gets exactly the mode it had straight after, also when the move
+// fails; a SIGINT or SIGTERM in between waits until it has, so an interrupted
+// undo never leaves the folder wider than it was. SIGKILL or a power cut in that
+// window cannot be caught and leaves it with the owner's write permission.
+func renameGranting(rename func(src, dst string) error, src, dst string) error {
+	err := rename(src, dst)
+	if err == nil || !(errors.Is(err, syscall.EACCES) || errors.Is(err, syscall.EPERM)) {
+		return err
+	}
+	info, lerr := os.Lstat(src)
+	if lerr != nil || !info.IsDir() || info.Mode().Perm()&0o200 != 0 {
+		return err
+	}
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sig)
+	if cerr := os.Chmod(src, info.Mode()|0o200); cerr != nil {
+		return err
+	}
+	if rerr := rename(src, dst); rerr != nil {
+		os.Chmod(src, info.Mode())
+		return rerr
+	}
+	if cerr := os.Chmod(dst, info.Mode()); cerr != nil {
+		return fmt.Errorf("restoring the mode of %s after moving it: %w", dst, cerr)
+	}
 	return nil
 }
 
