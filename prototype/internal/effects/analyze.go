@@ -1437,6 +1437,9 @@ func (st *state) carryMove(e *Effect) bool {
 	}
 	// The data is no longer at e.Path, but a later removal of that path is still a
 	// removal of this chain's data when the move did not run, so it stays in movedFrom.
+	// The name is no longer one the line made: left in created, its folder would
+	// still read as filled, and an rmdir of it as failing (#258).
+	st.unmake(e.Path)
 	st.virt.removed[e.Path] = true
 	st.virt.movedFrom[e.MovedTo] = e.Path
 	st.an.Effects = append(st.an.Effects, *e)
