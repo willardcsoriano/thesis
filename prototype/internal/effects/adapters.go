@@ -1457,7 +1457,11 @@ func (st *state) gitRevWrites(c *call, wd, rev string, paths []string, fromRev b
 	}
 	for _, f := range bytes.Split(out, []byte{0}) {
 		if len(f) > 0 {
-			if p := filepath.Join(root, string(f)); st.exists(p) {
+			p := filepath.Join(root, string(f))
+			if fromRev && st.fileInTheWay(c, root, p) {
+				continue
+			}
+			if st.exists(p) {
 				st.add(c, Effect{Kind: Write, Path: p})
 			} else if fromRev {
 				st.add(c, Effect{Kind: Create, Path: p})
@@ -1636,6 +1640,24 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 			}
 		}
 	}
+}
+
+// fileInTheWay reports, and makes the line unresolved, when the commit being put
+// back holds a file where the working tree has a folder, or holds a folder where
+// the working tree has a file. Undo cannot write a file where a folder now is, nor
+// a folder where a file is, so the person is told undo will not bring it back.
+func (st *state) fileInTheWay(c *call, root, p string) bool {
+	if fi, there := st.lstat(p); there && fi.IsDir() {
+		st.unresolved(c, "a folder is where the commit being checked out has a file")
+		return true
+	}
+	for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+		if fi, there := st.lstat(d); there && !fi.IsDir() {
+			st.unresolved(c, "a file is where the commit being checked out has a folder")
+			return true
+		}
+	}
+	return false
 }
 
 // gitIndexWrite records that a command rewrites the index, which undo restores
