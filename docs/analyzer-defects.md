@@ -20,6 +20,9 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 26: rsync applying a batch file (2026-12-16, #267)](#defect-26-rsync-applying-a-batch-file-2026-12-16-267)
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
+- [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
+- [Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)](#defect-38-git-reset---hard-checkout-restore-switch-and-stash-with-no-repository-yet-or-one-named-by-an-option-2026-12-25-393)
+- [Defect 90: `mv .git old.git && git init` was not warned about, and undo failed and left HEAD on the wrong branch (2026-12-27, #469)](#defect-90-mv-git-oldgit--git-init-was-not-warned-about-and-undo-failed-and-left-head-on-the-wrong-branch-2026-12-27-469)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -286,6 +289,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 **Not covered:** `git -C OTHER reset --hard` keeps the wrong HEAD for the undo (#401, with #329).
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
+
+## Defect 90: `mv .git old.git && git init` was not warned about, and undo failed and left HEAD on the wrong branch (2026-12-27, #469)
+
+**Command shape:** `mv .git old.git && git init -q` (also `;`, `mv -T`, `mv --no-clobber`, `mv .git ../old.git`, `cp -a .git old.git && rm -rf .git && git init -q`, `git init -q && git add -A` after it).
+
+**Cost:** the analysis recorded the move of `.git` but not the new `.git` that `git init` makes, so undo had nothing to remove there. Moving `old.git` back onto a `.git` that now held a fresh repository failed ("directory not empty"), `old.git` stayed behind, and HEAD stayed on the new repository's default branch instead of the branch the person was on. The line ran without a question, and nothing said undo could not take it back. Found in the review of #436.
+
+**Fix:** a `git init` (in the working folder, or in a folder named as its argument) whose target `.git` an earlier part of the same line moved or removed now raises an unrecoverable issue, so the line asks and the prompt says undo cannot take it back (`gitInitOverMoved` in `adapters.go`). Undo itself is unchanged: modelling the new `.git` as created would still leave a non-empty directory that `os.Remove` cannot take away, and the old repository's refs are the thing worth keeping.
+
+**Not covered:** a `git init` that creates `.git` where none was moved is not recorded as created in general (a plain `git init -q` followed by undo leaves the new `.git`; not checked here whether #486 covers it). `git clone` or `git init --separate-git-dir` over a moved `.git`, and a `GIT_DIR` set in the environment, are not read. A `git init` in a later step of the loop, after the move ran in an earlier step, is not seen, because the analysis works one line at a time.
+
+**Effect:** a line that moves or removes a repository and then makes a new one now asks. Tests: `prototype/cmd/synapse/gitaside_test.go` (the loop, strict and capture, 7 lines, each failing on the base, and a guard that a plain `mv .git old.git` is still undone with the same HEAD and refs and is not warned about), `prototype/internal/effects/gitinit_moved_test.go` (12 lines that must ask, all failing on the base, and 5 that must not raise this issue). Round 7: see the report on #469.
 
 ## Open defects
 
