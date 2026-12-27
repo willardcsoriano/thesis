@@ -84,6 +84,14 @@ var movedIntoRenamedLines = []string{
 	"mv other m && mv a.txt m/d && mv m n && mkdir m && touch m/d",
 }
 
+// movedIntoAskedLines are the lines that ask and warn that undo cannot restore
+// them; every other line runs and is undone exactly.
+var movedIntoAskedLines = map[string]bool{
+	"mv other m && mv sub m/s && mv m/s z && mv m n && mv a.txt n/s":           true,
+	"mv other m && mv sub m/s && mv m/s z && mv m n && mv a.txt n/s && rm n/s": true,
+	"mv other m && mv a.txt m/d && mv m n && mkdir m && touch m/d":             true,
+}
+
 func TestMovedIntoRenamedFolderIsUndone(t *testing.T) {
 	for _, policy := range []string{"strict", "capture"} {
 		for _, line := range movedIntoRenamedLines {
@@ -105,8 +113,12 @@ func TestMovedIntoRenamedFolderIsUndone(t *testing.T) {
 				if treeEqual(before, treeWithModes(t, dir)) {
 					t.Fatalf("the line did nothing:\n%s", errOut.String())
 				}
-				if strings.Contains(errOut.String(), "undo will NOT") {
-					t.Skip("ASKED with the warning")
+				asked := strings.Contains(errOut.String(), "undo will NOT")
+				if asked != movedIntoAskedLines[line] {
+					t.Fatalf("asked with the warning: %v, want %v:\n%s", asked, movedIntoAskedLines[line], errOut.String())
+				}
+				if asked {
+					return
 				}
 				entry, ok, err := undo.PeekLastJournal(journal)
 				if err != nil || !ok {
