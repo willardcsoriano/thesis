@@ -343,7 +343,7 @@ func (e Entry) KeepObserved() Entry {
 			seen[at] = true
 			next := -1
 			for j := from; j < len(e.Moves); j++ {
-				if e.Moves[j].OldPath == at {
+				if o := e.Moves[j].OldPath; at == o || strings.HasPrefix(at, o+"/") {
 					next = j
 					break
 				}
@@ -351,7 +351,8 @@ func (e Entry) KeepObserved() Entry {
 			if next < 0 {
 				return false
 			}
-			at, from = e.Moves[next].NewPath, next+1
+			// A path inside a directory that moved goes where the directory went.
+			at, from = e.Moves[next].NewPath+strings.TrimPrefix(at, e.Moves[next].OldPath), next+1
 		}
 		return true
 	}
