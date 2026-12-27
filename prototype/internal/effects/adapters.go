@@ -514,6 +514,17 @@ func ruleRsync(st *state, c *call) {
 		st.unrec(c, "rsync with a reference tree (--compare-dest, --copy-dest, --link-dest) removes destination files its dry run does not list")
 		return
 	}
+	// A backup (-b, or --backup-dir, which implies it) is a file the dry run itemizes
+	// no creation for, and --mkpath makes the destination's missing parents, which
+	// the dry run reports only as a count (rsync 3.5.0), so undo would leave them.
+	// A backup's name depends on --suffix and on where --backup-dir is, --delete
+	// backs up too and an existing backup is overwritten, so they ask instead of
+	// being modelled. --suffix alone makes no backup (rsync 3.5.0), so it is not a
+	// trigger; with -b it asks through -b (#268).
+	if o.has("b", "backup", "backup-dir", "mkpath") {
+		st.unresolved(c, "rsync option that makes backups or parent directories its dry run does not list")
+		return
+	}
 	// The dry run's itemized output is what is read: these silence it, turn it
 	// off, replace its format or send it to standard error, and an empty listing
 	// reads as "transfers nothing". On main's analyzer -q and --out-format did so.
@@ -639,7 +650,7 @@ func ruleRsync(st *state, c *call) {
 		if m[1][0] == '.' && m[1][1] == 'f' && strings.ContainsAny(m[1][4:5], "tT") {
 			// Only the file's times change ("--size-only -t"): no content is
 			// written, but a later tool comparing times sees the file differently.
-			st.virt.touched[p] = true
+			st.touch(p)
 		}
 		if strings.HasPrefix(m[1][2:], "++") {
 			if p == dest {
@@ -1048,20 +1059,44 @@ func ruleRename(st *state, c *call) {
 // ---- git ----
 
 func gitSplit(args []string) (dir, sub string, rest []string) {
+	dir, sub, rest, _ = gitGlobal(args)
+	return dir, sub, rest
+}
+
+// gitRepoOptions are git's own options that name the repository, or how to
+// read it, in place of the folder the command runs in. Each one that takes a
+// value takes it as the next word or after an =, except --bare and --namespace's
+// siblings that take none.
+var gitRepoOptions = []string{"--git-dir", "--work-tree", "--namespace", "--bare"}
+
+// gitGlobal is gitSplit that also reports retargets: git's own options before
+// the subcommand named another repository than -C does (--git-dir, --work-tree,
+// --bare, --namespace). The analysis models -C and nothing else, so it reads a
+// command that retargets as acting on the wrong repository (#401).
+func gitGlobal(args []string) (dir, sub string, rest []string, retargets bool) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
 		case a == "-C" && i+1 < len(args):
 			i++
 			dir = args[i]
-		case (a == "-c" || a == "--git-dir" || a == "--work-tree" || a == "--namespace") && i+1 < len(args):
+		case a == "-c" && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
+			name, _, hasValue := strings.Cut(a, "=")
+			if slices.Contains(gitRepoOptions, name) {
+				retargets = true
+			}
+			// A value in the next word (--git-dir ../r2/.git) is not the
+			// subcommand.
+			if !hasValue && name != "--bare" && slices.Contains(gitRepoOptions, name) && i+1 < len(args) {
+				i++
+			}
 		default:
-			return dir, a, args[i+1:]
+			return dir, a, args[i+1:], retargets
 		}
 	}
-	return dir, "", nil
+	return dir, "", nil, retargets
 }
 
 var gitReadSubs = setOf(`status log diff show ls-files ls-tree blame rev-parse rev-list describe grep shortlog whatchanged
@@ -1092,7 +1127,7 @@ func gitReadOnly(args []string) bool {
 	case "config":
 		return !gitConfigWrites(rest)
 	case "stash":
-		f := firstOperand(rest)
+		f := stashSub(rest)
 		return f == "list" || f == "show"
 	case "reflog":
 		f := firstOperand(rest)
@@ -1187,12 +1222,25 @@ func ruleGit(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	dirOpt, sub, rest := gitSplit(c.args)
+	dirOpt, sub, rest, retargets := gitGlobal(c.args)
+	if retargets && sub != "" && !gitReadSubs[sub] {
+		// --git-dir, --work-tree and the like name a repository the analysis does
+		// not follow, so what the command resets or removes is not known (#401).
+		st.opaque(c, "git names its repository with an option the analysis does not follow")
+		return
+	}
 	wd := c.sc.wd
 	if dirOpt != "" {
 		wd = c.abs(dirOpt)
 	}
 	root := repoRoot(wd)
+	// git takes any unique prefix of a long option, so write each in full before
+	// the rules below match names; one that cannot be resolved is asked about.
+	rest, unknown := gitLongOptions(sub, rest)
+	if unknown != "" {
+		st.unresolved(c, "git "+sub+" with "+unknown+", which is not modelled")
+		return
+	}
 	o := parseOpts(rest, "")
 	if why := gitWrites(sub, rest); why != "" {
 		st.opaque(c, why)
@@ -1200,14 +1248,15 @@ func ruleGit(st *state, c *call) {
 	}
 	switch sub {
 	case "reset":
-		if root != "" && o.has("keep", "merge") {
+		if root == "" && !o.has("hard") {
+			return
+		}
+		if o.has("keep", "merge") {
 			st.unrec(c, "git reset --keep and --merge rewrite the working tree and are not modelled")
 			return
 		}
 		if !o.has("hard") {
-			if root != "" {
-				st.gitResetRefs(c, wd, root, rest, o)
-			}
+			st.gitResetRefs(c, wd, root, rest, o)
 			return
 		}
 		if st.gitRepoElsewhere(c, "git reset --hard overwrites") {
@@ -1239,8 +1288,8 @@ func ruleGit(st *state, c *call) {
 	case "checkout", "restore", "switch":
 		if o.has("staged") && !o.has("worktree", "W") {
 			// Only the index changes, and it is put back from a copy.
+			st.requireTrustedLine(c, "git restore --staged changes the index")
 			if root != "" {
-				st.requireTrustedLine(c, "git restore --staged changes the index")
 				st.gitIndexWrite(c, wd)
 			}
 			return
@@ -1250,6 +1299,12 @@ func ruleGit(st *state, c *call) {
 				return
 			}
 			st.gitNewBranch(c, root, firstOperand(rest), o.has("B", "C", "force-create"))
+			// A create moves the tree as well when it is forced (the changes are
+			// thrown away), merged, or starts from a commit other than the one
+			// checked out. Preview it as the forced switch it also is.
+			if o.has("f", "force", "discard-changes", "m", "merge") || operandAt(rest, 1) != "" {
+				st.gitDirtyWrites(c, wd, nil)
+			}
 			return
 		}
 		if root != "" && st.gitSourceWrites(c, wd, sub, rest) {
@@ -1284,7 +1339,7 @@ func ruleGit(st *state, c *call) {
 		}
 		st.gitDirtyWrites(c, wd, paths)
 	case "stash":
-		switch f := firstOperand(rest); {
+		switch f := stashSub(rest); {
 		case f == "list" || f == "show":
 		case f == "drop" || f == "clear":
 			st.unrec(c, "git stash "+f+" discards saved work")
@@ -1350,7 +1405,7 @@ func ruleGit(st *state, c *call) {
 			if sub == "tag" && (hasShort(rest, "d") || hasLong(rest, "delete")) {
 				st.unrec(c, "git tag removes a tag")
 			}
-			if sub == "stash" && (firstOperand(rest) == "drop" || firstOperand(rest) == "clear") {
+			if sub == "stash" && (stashSub(rest) == "drop" || stashSub(rest) == "clear") {
 				st.unrec(c, "git stash drop discards saved work")
 			}
 			if sub == "config" && gitConfigWrites(rest) {
@@ -1566,4 +1621,17 @@ func (st *state) gitNewBranch(c *call, root, name string, force bool) {
 	}
 	st.an.States = append(st.an.States, StateChange{Subject: "git:branch:" + name, Change: "git creates branch " + name,
 		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, {"git", "-C", root, "branch", "-D", name}}, Source: c.src})
+}
+
+// stashSub is the subcommand of git stash: the first argument when it does not
+// begin with a dash, and "" otherwise. A leading option makes git push, and an
+// option such as -m takes the next word as its value, so that word is a message or
+// a path, never a subcommand: git stash -m list pushes with the message "list".
+// Git refuses a bare word after other options, and that is read as a push too,
+// which asks and runs nothing.
+func stashSub(rest []string) string {
+	if len(rest) == 0 || strings.HasPrefix(rest[0], "-") {
+		return ""
+	}
+	return rest[0]
 }
