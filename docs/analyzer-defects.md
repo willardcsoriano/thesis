@@ -287,6 +287,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
 
+## Defect 87: a folder moved twice in one line, and edits inside a moved folder (2026-12-27, #496)
+
+**Command shape:** `mv sub moved && echo y > moved/g && mv moved moved2`, `mv sub moved && chmod 600 moved/f && mv moved moved2`, a three-move chain, a chain of files, and the single-move forms `mv sub moved && echo y > moved/g`, `mv sub moved && chmod 600 moved/f`, `mv sub moved && echo z > moved/f`.
+
+**Cost:** a second move of data the line had already moved was treated as destroying the first move's result. The first move became a captured removal, the second was dropped, and the final name was recorded as a plain create of a non-empty folder, which undo cannot remove ("directory not empty"), so the line was undone only in part or not at all. Separately, the analysis did not see inside a folder the line had moved: `chmod 600 moved/f` was skipped as a path that does not exist, `echo z > moved/f` was recorded as a create instead of a write, and `echo y > moved/g` left `sub/g` behind after undo. The single-move forms failed on main too.
+
+**Fix:** a move whose source is moved data extends the chain (`carryMove`); destroying any link demotes the whole chain to one captured removal of the origin (`demoteMove`), and a cycle ends. `lstat` and `isDir` look through a folder the line moved (`viaMoved`), and files made, rewritten or changed inside it are recorded at the origin's capture-time location. `undo.KeepObserved` follows a kept path through a moved ancestor.
+
+**Not covered:** a chain whose first move overwrote an existing file is not extended; it is demoted, as before.
+
+**Effect:** the card's two lines and their variants are restored exactly in strict and capture. Tests: `prototype/cmd/synapse/movetwice_test.go` (the loop, strict and capture; 12 subtests failed on the base), `prototype/internal/effects/movechain_test.go` (2 of 6 tests fail on the base, the rest guard the demotion rules), `TestKeepObservedFollowsAMovedFolder` in `prototype/internal/undo/observed_test.go` (fails on the base). Round 7: 5439 of 5439 unchanged. `make ci`: 3303 tests, 0 failed, 4 skipped, analysis coverage 86.1%.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
