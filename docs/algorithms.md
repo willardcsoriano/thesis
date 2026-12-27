@@ -619,6 +619,10 @@ Y is drawn as the other NL2Bash partitions are: random order, no line any earlie
 
 Two things the design did not foresee. First, `oracle.Infer` creates every relative file a command names, so a read of `missing.md` does not fail in the fixture; only a path under `/nonexistent`, or a failure of another kind, does. That is why X names `/nonexistent/...` for a read that must fail, and why Y holds few missing-file failures. Second, 91 of Y's 100 losses are `find`, `tar` or `xargs` lines (76, 9 and 6 by the first of those words found in the line), and 11 of the 100 stopped at the time limit. The rates for Y therefore describe lines this fixture could not satisfy, not a sample of what people type when a command fails.
 
+Third, found in review before the run: the recovery check ran every line for up to 60 s with no `ulimit` cap, while the labels were made under 3 s with caps, so a timed-out row would have run far past what its label describes. The check now runs a generated row under the oracle's caps, and a timed-out one under the oracle's time limit (`oracle.CapShim`, `oracle.LabelTime`). The kill falls where the machine's speed puts it, so a line still changing files when its time ran out can leave a different tree from the one the oracle saw.
+
+X's templates are written out in `prototype/cmd/corpusgen/failing.go`, so reading that file shows the held-out commands.
+
 ## Entry 2 — Resolving a spoken app name to one installed application
 
 **Status:** implemented as `internal/launch` (`desktop.go`, `match.go`) with tests against real Debian desktop entries; decision D54. Not a research contribution: it is the small piece that had to be written so the chat can open an app (issue #182). It is recorded here because it is built, not adopted.

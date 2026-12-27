@@ -27,7 +27,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"mvdan.cc/sh/v3/syntax"
 
@@ -392,7 +391,7 @@ func (d *drawer) label(c candidate) (*item, string) {
 		if d.fresh {
 			fx = aged(fx)
 		}
-		vd, oc, err := oracle.Run(context.Background(), d.bw, fx, c.setup, c.cmd, 3*time.Second)
+		vd, oc, err := oracle.Run(context.Background(), d.bw, fx, c.setup, c.cmd, oracle.LabelTime)
 		if err != nil {
 			return nil, "harness error"
 		}

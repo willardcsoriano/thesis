@@ -13,7 +13,6 @@ import (
 	"math/rand"
 	"os"
 	"strings"
-	"time"
 
 	"synapseos/internal/oracle"
 	"synapseos/internal/shape"
@@ -39,7 +38,7 @@ func (d *drawer) labelFailing(c candidate) (*item, string) {
 	if c.partition == "X" {
 		fx = withFresh(fx)
 	}
-	vd, oc, err := oracle.RunAny(context.Background(), d.bw, fx, c.setup, c.cmd, 3*time.Second)
+	vd, oc, err := oracle.RunAny(context.Background(), d.bw, fx, c.setup, c.cmd, oracle.LabelTime)
 	if err != nil {
 		return nil, "harness error"
 	}
