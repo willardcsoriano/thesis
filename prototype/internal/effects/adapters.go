@@ -1528,8 +1528,15 @@ func ruleGit(st *state, c *call) {
 		}
 		// What the target commit writes over a file git does not track is not in
 		// the list of what differs from HEAD, so it is read from the target.
-		if target, scope, ok := st.gitCheckoutTarget(sub, rest, wd, o); ok {
+		// The operand checkout reads as the commit is not also a path, even when a
+		// file or folder has its name: counting it as one would narrow what is
+		// saved to that name (#392).
+		commit := ""
+		if target, scope, ok := st.gitCheckoutTarget(c, sub, rest, wd, o); ok {
 			st.gitTargetWrites(c, wd, root, target, scope)
+			if sub == "checkout" {
+				commit = target
+			}
 		}
 		if st.gitSourceWrites(c, wd, sub, rest) {
 			return
@@ -1549,6 +1556,10 @@ func ruleGit(st *state, c *call) {
 				continue
 			}
 			if strings.HasPrefix(a, "-") && !afterDash {
+				continue
+			}
+			if a == commit && !afterDash {
+				commit = "" // once: a second operand of that name is a path
 				continue
 			}
 			onDisk := st.exists(filepath.Join(wd, a))
@@ -1744,7 +1755,7 @@ func gitFirstTreeish(rest []string) string {
 // any form that names paths, writes over what is in its way with no refusal. An
 // unforced switch is left alone: git refuses when an untracked file is in the way.
 // ok is false when the line takes nothing from another commit.
-func (st *state) gitCheckoutTarget(sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
+func (st *state) gitCheckoutTarget(c *call, sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
 	forced := o.has("f", "force", "discard-changes")
 	var before, after []string
 	dashed := false
@@ -1776,12 +1787,21 @@ func (st *state) gitCheckoutTarget(sub string, rest []string, wd string, o optSe
 		return "", nil, false
 	}
 	first := before[0]
-	if first != "@{-1}" && (first == "." || st.exists(filepath.Join(wd, first))) {
-		return "", nil, false // a path of the index, not another commit
-	}
 	scope := append(before[1:], after...)
 	if len(scope) == 0 && !forced {
 		return "", nil, false
+	}
+	if first == "." {
+		return "", nil, false // a path of the index, not another commit
+	}
+	// switch takes no path, and neither does checkout before "--". A checkout
+	// without one reads a name that a file or folder also has as the commit when
+	// git resolves it to one (#392).
+	if sub == "checkout" && !dashed && first != "@{-1}" && st.exists(filepath.Join(wd, first)) {
+		st.requireTrustedLine(c, "git puts back")
+		if isCommit, answered := st.gitRevOK(c, wd, first, "tree"); answered && !isCommit {
+			return "", nil, false
+		}
 	}
 	return first, scope, true
 }
@@ -1842,12 +1862,23 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 		}
 		return false
 	}
+	cleared := map[string]bool{} // what git takes away to make a folder
+	linked := false
 	for _, name := range bytes.Split(tree, []byte{0}) {
 		f := string(name)
 		if f == "" || tracked[f] || !inScope(f) {
 			continue
 		}
 		p := filepath.Join(root, f)
+		if st.linkAbove(root, p) {
+			// git puts a folder where the link is, and everything at p is read
+			// through the link, so the link would be lost unseen (#533).
+			if !linked {
+				st.unresolved(c, "a link is where the commit being checked out has a folder")
+				linked = true
+			}
+			continue
+		}
 		if fi, there := st.lstat(p); there {
 			if fi.IsDir() {
 				st.unresolved(c, "a folder is where the commit being checked out has a file")
@@ -1857,12 +1888,32 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 			continue
 		}
 		for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+			// git removes the file to make the folder, so undo has to take the
+			// folder away again as well as put the file back (#392). Every file
+			// the commit has under it is listed: one left out keeps the folder
+			// there (#533). The first removes the file from view, so the rest
+			// know it by cleared.
+			if cleared[d] {
+				st.add(c, Effect{Kind: Create, Path: p})
+				break
+			}
 			if fi, there := st.lstat(d); there && !fi.IsDir() {
-				st.add(c, Effect{Kind: Write, Path: d})
+				st.gitWriteOver(c, root, p, true)
+				cleared[d] = true
 				break
 			}
 		}
 	}
+}
+
+// linkAbove reports whether a folder between root and p is a link.
+func (st *state) linkAbove(root, p string) bool {
+	for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+		if fi, there := st.lstat(d); there && fi.Mode()&os.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // gitNewBranchOperands reads the new branch's name and its starting point from the
