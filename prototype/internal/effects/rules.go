@@ -528,6 +528,15 @@ func ruleRmdir(st *state, c *call) {
 	for _, op := range parseOpts(c.args, "").operands {
 		p := c.abs(op)
 		if fi, ok := st.lstat(p); ok && fi.IsDir() {
+			if st.madeByTheLine(p) {
+				// The folder is not on disk yet, so it holds exactly what the earlier
+				// parts of the line put in it: rmdir fails when one is still there
+				// and removes the folder when none is.
+				if !st.holdsMadeEntry(p) {
+					st.add(c, Effect{Kind: Remove, Path: p})
+				}
+				continue
+			}
 			ents, err := os.ReadDir(p)
 			if err != nil {
 				// A folder that cannot be read (mode 000) may be empty, and then

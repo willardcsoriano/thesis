@@ -1500,6 +1500,18 @@ func (st *state) madeByTheLine(dir string) bool {
 	return ok
 }
 
+// holdsMadeEntry reports whether an earlier part of the line created or moved an
+// entry directly inside dir that is still there.
+func (st *state) holdsMadeEntry(dir string) bool {
+	d := filepath.Clean(dir)
+	for p := range st.virt.created {
+		if filepath.Dir(p) == d && st.exists(p) {
+			return true
+		}
+	}
+	return false
+}
+
 // namesChangedIn reports whether an earlier part of the line created or moved in
 // an entry directly in dir, which a glob there would miss. A removal only makes
 // the glob match a name the command will not find, which lists more than happens
