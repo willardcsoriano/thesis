@@ -14,6 +14,9 @@ import (
 // displaySafe is termsafe.Display; see there.
 func displaySafe(s string) string { return termsafe.Display(s) }
 
+// nameSafe is termsafe.Name: a file name or path, kept on one line.
+func nameSafe(s string) string { return termsafe.Name(s) }
+
 // outputGuard wraps stdout so that losing it, as `synapse run … | head -1`
 // does once head has its line, stops the task instead of the process. main
 // catches SIGPIPE (catchBrokenPipe), so a write to a closed pipe returns
