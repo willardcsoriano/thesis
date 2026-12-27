@@ -315,6 +315,8 @@ Tests for the revision: `TestBranchNamedLikeAFileOrFolderIsStillTheCommit` (seve
 
 **Effect:** a forced switch, a hard reset to another commit and a checkout or restore of paths from another commit save the files in their way, and ask when the commit cannot be read. Tests: `prototype/cmd/synapse/gituntracked_test.go` runs twelve lines through the loop in the strict and capture modes and checks the folder after undo (twenty rows failed before the fix); `TestGitTargetOverUntrackedFiles` in `internal/effects` and `TestContentRestoreMakesItsFolderAgain` in `internal/undo`. Round 7: see the report on #392.
 
+**Merge with main (2026-12-27):** main had since added a second path for `git checkout REV -- PATHS` and `git restore --source=REV` (`gitSourceWrites` into `gitRevWrites`), which skipped the file-where-a-folder-is check, so four lines of `TestGitTargetOverUntrackedFiles` came out recoverable again. `gitRevWrites` now makes the line unresolved, through `fileInTheWay`, when a path from the commit meets a folder on disk or sits under a file. Verified with `go test ./internal/effects` and `make ci` (3622 tests ran, 0 failed, 6 skipped, coverage 86.5%) on 2026-12-27; the round-7 rerun changed 0 of 5439.
+
 ## Defect 56: A copy that races a change to its source (2026-12-26, #253)
 
 **Command shape:** `{ sleep 0.3; cp -r dir_a dir_d; } | touch dir_a/new.txt`, the same with `&` (`{ sleep 0.3; cp -r dir_a dir_d; } & touch dir_a/new.txt; wait`), and `rsync -a dir_a/ dir_c/` against a stage that appends to a file under `dir_a`.
