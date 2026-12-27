@@ -16,7 +16,7 @@ import (
 // (printf -v, declare and its kin, getopts, read, mapfile, arithmetic, ${v:=x},
 // eval, wait -p, {fd} redirections, coproc) rebinds the name: to its value where
 // that is known, otherwise to unknown. A word that reads an unknown variable cannot
-// be expanded, so the command that has it asks (defect 14 in analyzer-defects.md).
+// be expanded, so the command that has it asks (docs/defects/014-found-by-the-differential-test-on-a.md).
 //
 // "Unknown" is not "unset": an unset variable expands to nothing and ${v:-x} to x,
 // which is exactly what the shell does after `unset v`, but after `read v` either
