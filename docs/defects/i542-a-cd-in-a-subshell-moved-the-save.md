@@ -17,6 +17,16 @@ Defect #542 in the pre-run save (`prototype/internal/precapture`): inside `if`, 
 
 **Cause:** the plan walked everything inside a compound command as a flat list of calls, so each `cd` applied to the calls written after it wherever it sat. The analysis joined the items of a `case` as alternatives and did not see that `;&` runs the next item after this one.
 
-**Fix:** in the plan, each part of a compound command starts from a copy of the folder bash gives it. Where a folder change may or may not have happened, what `rm` names is saved, and `git clean` is previewed, from every folder the line was followed into, and the line is not counted as covered. A copy of a file the line leaves alone changes nothing at undo. A pipe whose last stage changes folder, on a line that mentions `lastpipe`, is treated the same way. In the analysis, a `case` item also starts from where an earlier item without `;;` left off.
+**Fix:** in the plan, each part of a compound command starts from a copy of the folder bash gives it. Where a folder change may or may not have happened, what `rm` names is saved, and `git clean` is previewed, from every folder the line was followed into, and the line is not counted as covered. A copy of a file the line leaves alone is put back as it was; a file the line has since moved into a folder saved this way ends up only in the trash copy of that folder (#553). A pipe whose last stage changes folder, on a line that mentions `lastpipe`, is treated the same way. In the analysis, a `case` item also starts from where an earlier item without `;;` left off.
 
 **Effect:** `prototype/cmd/synapse/cdkept_test.go` runs 23 lines through the loop with the analysis strict, in capture mode and off; 15 of the 69 runs failed before the fix. Each now restores every file or asks with the warning that undo will not restore it. Round 7: see the report on #542.
+
+### A file removed through a link the line also removes
+
+**Command shape:** `rm ln/f; rm ln`, where `ln` links to a folder, and `rm ln/f; cd sub; rm -f ln; cd -`.
+
+**Cost:** the folder's `f` was removed and undo did not restore it, with the analysis off. The first line did this before #542; the second only with the first version of its fix, which saves `ln` from the starting folder.
+
+**Cause:** the save listed `ln` and `ln/f`, and dropped `ln/f` as covered by a listed path. Saving a link saves nothing under it.
+
+**Fix:** where a link is among the paths to save, each path is saved under the real name of its folder, so the link and the file are saved apart. `prototype/cmd/synapse/cdlink_test.go` runs 16 lines in the three modes; all 16 failed with the analysis off before the fix.
