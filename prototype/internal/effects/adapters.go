@@ -506,7 +506,7 @@ func ruleRsync(st *state, c *call) {
 		}
 	}
 	o := parseOpts(c.args, rsyncValueShort, rsyncValueLong...)
-	if hasAny(c.args, "--remove-source-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
+	if hasAny(c.args, "--remove-source-files", "--remove-sent-files") || hasPrefixAny(c.args, "-e", "--rsh", "--rsync-path") || o.has("e", "rsh", "rsync-path") {
 		st.unresolved(c, "rsync option that changes the source or runs a remote command")
 		return
 	}
