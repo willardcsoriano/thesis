@@ -2111,9 +2111,18 @@ func insideAny(p string, set map[string]bool) bool {
 // gitNewBranch records that a command creates a branch and switches to it. The undo
 // switches back and deletes the branch, which is safe because it holds no commits of
 // its own yet. Forcing onto an existing branch moves it, which this does not undo.
+// A create of a name that is already a branch is one git refuses, so its undo must
+// not delete that branch (#409).
 func (st *state) gitNewBranch(c *call, root, name, start string, track, force bool) {
 	if name == "" {
 		st.unresolved(c, "the branch name could not be determined")
+		return
+	}
+	// A ref name cannot contain "@{", so a name that does is not a name: git expands
+	// it (@{-1} is the branch before this one), at the create and again at the undo,
+	// when the recorded deletion would take whatever branch that is then (#414).
+	if strings.Contains(name, "@{") {
+		st.unrec(c, "the branch name is a revision expression that git expands, not a literal name")
 		return
 	}
 	if track && start != "" && !st.isBranchName(c, root, start) {
@@ -2127,6 +2136,14 @@ func (st *state) gitNewBranch(c *call, root, name, start string, track, force bo
 		st.unrec(c, "git resets an existing branch to a new starting point")
 		return
 	}
+	// The branch is looked for in the repository as it is before the line runs, and
+	// the line may run in another one, or remove the branch first and then create
+	// one over an edited tree. So an existing name is not a create that can be
+	// undone, and not one that does nothing either: it asks and records no inverse.
+	if out, err := st.readOnly(c, []string{"git", "-C", root, "rev-parse", "--verify", "-q", "refs/heads/" + name}); err == nil && strings.TrimSpace(string(out)) != "" {
+		st.unrec(c, "git creates a branch of a name that already exists, or one in another repository")
+		return
+	}
 	prev, err := st.readOnly(c, []string{"git", "-C", root, "symbolic-ref", "--short", "-q", "HEAD"})
 	from := strings.TrimSpace(string(prev))
 	if err != nil || from == "" {
@@ -2138,7 +2155,14 @@ func (st *state) gitNewBranch(c *call, root, name, start string, track, force bo
 		from = strings.TrimSpace(string(out))
 	}
 	st.an.States = append(st.an.States, StateChange{Subject: "git:branch:" + name, Change: "git creates branch " + name,
-		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, {"git", "-C", root, "branch", "-D", name}}, Source: c.src})
+		Inverse: [][]string{{"git", "-C", root, "checkout", "-q", from}, deleteBranchIfThere(root, name)}, Source: c.src})
+}
+
+// deleteBranchIfThere is the undo of a branch create. The create can still be
+// refused when the line runs, for a reason the analysis does not tell beforehand,
+// and then there is no branch: the inverse does nothing instead of failing the undo.
+func deleteBranchIfThere(root, name string) []string {
+	return []string{"sh", "-c", `if git -C "$1" rev-parse --verify -q "refs/heads/$2" >/dev/null; then git -C "$1" branch -D -- "$2"; fi`, "sh", root, name}
 }
 
 // newBranch is what a branch-creating git checkout or switch names: the new branch,
