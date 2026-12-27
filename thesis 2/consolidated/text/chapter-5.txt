@@ -467,26 +467,29 @@ them from recoverable to asking, and fixes for the defects that ask too often ma
 
 the rate at which the analysis asks. Closing the silent-loss defects and measuring again
 
-on a corpus the analysis has not seen are under way (Section 5.5(a)). Each open defect is
-recorded with its issue in docs/analyzer-defects.md in the project’s
-
-repository; the list holds what has been found and is not exhaustive.
-
-         Appendix D lists the further open limits of the copy rules.
+on a corpus the analysis has not seen are under way (Section 5.5(a)). The counts above
+are a snapshot of 16 December 2026, kept in docs/analyzer-defects.md in
 
 ──────── p. 112 ────────
-                                                                                         112
+                                                                                           112
 
+
+the project’s repository; each defect has its own record, with its issue and current state, in
+
+the docs/defects/ folder. The records hold what has been found and are not
+
+exhaustive.
+          Appendix D lists the further open limits of the copy rules.
 
           What the comparisons cover. The coding-agent comparison scores only those
-
 tools’ command checks, Codex CLI’s as a port of its source, not their other safeguards or
+
 the version control they assume. Of the snapshot hooks of Chapter 2, Section 2.5, only
-
 doover has been scored, on fixtures of at most 25 entries that lie wholly inside the
-working directory, which favors its copy of that directory; airbag and SafeShell have not
 
+working directory, which favors its copy of that directory; airbag and SafeShell have not
 been.
+
           What the corpus does not cover. It is mostly single commands and && chains,
 
 and its templates omit ||, which only two of its commands use. The oracle excludes
@@ -500,33 +503,33 @@ interrupted or terminated while it runs are therefore almost absent, and restora
 such a partial change was not evaluated; a failure-oriented evaluation is under way
 
 (Section 5.5(a)). Several of the defects found afterwards lie between the parts of one line
-
 (Appendix D), so the corpus result says little about that region.
+
           What the analysis cannot see.         What it cannot determine, it treats as
-
 unrecoverable and protects only by asking, which is the cause of the 34 commands listed
+
 by cause in Section 4.1 (10.5% of the 325 file-destroying commands, Section 1.7). Its
-
 model of package and service changes is checked by unit tests rather than by execution,
+
 since no command in the corpus changes installed packages or running services under
-
 observation, and its per-command rules are a hand-written enumeration on which
-composition builds. It resolves targets shortly before a command runs, so a file another
 
+composition builds. It resolves targets shortly before a command runs, so a file another
 process changes in the interval is captured as it was when resolved. It covers Bash on
+
 Debian.
 
-          What the minimality claim rests on.      Minimality is proved, not measured.
+──────── p. 113 ────────
+                                                                                          113
+
+
+         What the minimality claim rests on.        Minimality is proved, not measured.
 Chapter 3, Section 2.1(c) proves that the planning step solves the minimization exactly
 
 under the stated cost model (assumptions A1 to A3) and relative to the predicted effect set
 E, so the plan is minimum-cost under that model and for those effects, not over every
 
 conceivable way of restoring a system and not for effects the analysis misses. The
-
-──────── p. 113 ────────
-                                                                                          113
-
 
 experiments of Chapter 4 measure sufficiency, that plans restore, and not cost; an
 exhaustive-enumeration check on small instances, as an empirical check of the proof, is
@@ -535,64 +538,64 @@ under way (Issue 380; Section 5.5(a)).
          What the corpus shows. The labels describe what a command did on its fixture,
 
 not on every filesystem; the 80 external commands, a fifth of the 405 behind the silent-
-
 loss result, are labeled from a table of state-changing tools and not observed; and a large
+
 share of NL2Bash candidates were excluded because the fixture could not supply their
-
 paths or programs, which favors commands that run on a small tree.              The corpus
+
 combines human-written commands from NL2Bash with templates written by the same
-
 team that wrote the rule table and the pattern-list baseline; it was written by people, not
+
 by the model. The partition the deployed model wrote rests on 19 losses and was
-
 generated before the analyzer was frozen, and its advantage in coverage over the pattern
+
 list is not significant. On that partition the analysis let one command through silently (1
-
 of 34, 2.9%), a listing that the partition’s own external-partition rule mislabeled as device
+
 access (Section 4.1). One compound rsync line was not restored.
-
          The held-out corpus is not independent of development. Of its 777 commands,
+
 416 (53.5%) repeat a command of the development rounds, and the analyzer was frozen
-
 before the run but developed on those commands, so the overall figures may be
+
 optimistic. On the 361 commands that do not repeat, coverage is 84.7% against 89.5%
-
 overall, and silent loss is zero. A fresh corpus disjoint from every development dataset is
-part of the work under way (Section 5.5(a)).
 
+part of the work under way (Section 5.5(a)).
          What the analysis costs. It asks more often than the coding-agent checks and no
+
 less often than the pattern list, though not significantly more, and the deployed gate asks
 
 more often than the analysis alone; the figures are in the third conclusion of Section 5.2.
-How often the user is asked also depends on the policy, strict or capture; which serves
-
-users better has not been measured.
-         The model and the machines. A small local model fails on a substantial share of
-
-plain requests: the 3B model completed 22 of 36 (61%) and so failed 14 (39%), and
-
-failed 6 of 36 interface-level requests (17%) (Section 4.3). The platform commits to a
 
 ──────── p. 114 ────────
                                                                                        114
 
 
+How often the user is asked also depends on the policy, strict or capture; which serves
+users better has not been measured.
+
+         The model and the machines. A small local model fails on a substantial share of
+plain requests: the 3B model completed 22 of 36 (61%) and so failed 14 (39%), and
+
+failed 6 of 36 interface-level requests (17%) (Section 4.3). The platform commits to a
 locally hosted, open-weights model sized to the machine, which prioritizes privacy and
+
 offline operation over the capability of larger hosted models and may limit how often a
-
 request is translated correctly; this bounds how useful the platform is and not the
+
 analysis. The plain wordings were written by the researcher to stand in for a novice’s
-
 and were not collected from novices. The development figures overstate the result, 105
+
 of 108 against 88 for the 3B model, which is why only held-out figures are offered.
-
 These are the final round’s figures, on the prompt before a later change (Section 4.3); on
+
 the prompt the system now ships, the 3B model passed 84 of 108 runs and 30 of 36 turns
-
 with the aids, against 88 and 36 for the 7B model, and the selection rule has not been
-revised on this evidence. In the final round the 7B model was no more accurate than the
 
+revised on this evidence. In the final round the 7B model was no more accurate than the
 3B on held-out tasks, and the aids that were adopted so that none would hurt any size
+
 hurt it on one task (6 runs). The 32B model was timed but not scored for accuracy. All
 
 timings were taken on rented CPU-only servers with shared cores, where two servers of
@@ -602,16 +605,16 @@ do not describe a particular person’s computer. The rule for choosing a model 
 machine is decided (Section 4.3): the 14B model on a machine with at least 15 GiB of
 
 installed memory and 8 cores when it is installed, the 3B model otherwise or when
-
 anything is unknown, and a set SYNAPSE_MODEL always wins. As shipped, every
 
 machine runs the 3B model, and every figure in this paper about the deployed model is
+
 about the 3B.
-
          The scope of the study. The platform targets the Linux desktop, so the findings
-may not carry over to other operating systems. No human participants took part: nothing
 
+may not carry over to other operating systems. No human participants took part: nothing
 here shows how people use the system, or whether its confirmations serve them
+
 (Section 1.7).
 
 ──────── p. 115 ────────

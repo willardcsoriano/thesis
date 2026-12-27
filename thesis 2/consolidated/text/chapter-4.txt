@@ -297,224 +297,226 @@ panels) and 372 that destroy nothing (third). Full figures are in Table 4.1 and 
          After the held-out run, rule-by-rule unit tests and two rounds of mutation testing
 found five defects in the analyzer, and the review of the methodology chapter found a
 sixth and a seventh (Appendix D lists the twenty-five of them that were fixed first; those
-found later are in the project’s defect log, docs/analyzer-defects.md, and
+found later each have a record, under its defect number or issue, in the project’s
+docs/defects/ folder, and Chapter 5, Section 5.4, counts the open ones). The sixth
 
-Chapter 5, Section 5.4, counts the open ones). The sixth was a find or a directory
-removal after an earlier change to the same tree on one line; the seventh, a line read as if
-every part succeeded, so that a part that runs only after an earlier one failed, as on the
-right of ||, was analyzed as if it had not. No command in the corpus met the conditions
-that trigger them; all have been fixed, and re-running the corpus with the fixed analyzer
-changed none of its decisions under any configuration compared. Because those defects
-lay where parts of one line interact, a shape the corpus barely samples, a differential test
+was a find or a directory removal after an earlier change to the same tree on one line; the
+seventh, a line read as if every part succeeded, so that a part that runs only after an earlier
+one failed, as on the right of ||, was analyzed as if it had not. No command in the corpus
+met the conditions that trigger them; all have been fixed, and re-running the corpus with
+the fixed analyzer changed none of its decisions under any configuration compared.
+Because those defects lay where parts of one line interact, a shape the corpus barely
 
 ──────── p. 85 ────────
                                                                                              85
 
 
-was then built for that shape: compound lines join the fixture’s commands with operators,
-conditionals, and loops, some on a read-only directory so that parts fail, and every line
-the analysis lets run is executed in the sandbox, undone, and compared. It found an
-eighth defect, in undo rather than in the analysis: when part of a line failed or did not run,
-undo could replay an effect that had not happened, and itself lose a file. With undo fixed
-to restore by each file’s identity, every compound line the analysis let run, 23,054 across
-six draws, was restored exactly, a development figure since fixes were made on those
-draws (the last draw, unseen until then, restored 6,150 of 6,151 before its one failure was
-fixed), and the corpus results reported above are unchanged. Later work found six more
-defects, bringing the total to fourteen, thirteen in the analysis and one in undo; work after
-that, described below, brought it to twenty-five, twenty-four in the analysis and one in
-undo. Four were found while extending the analysis to further command forms: three
-gaps in the rules for single commands and one more between the stages of a pipeline.
-Fuzzing the command-line interface found a crash on a malformed xargs line, and a fresh
-draw of the differential test found a redirect onto a folder read as a write. None of these
-fourteen changed a decision on the corpus. The eleven that followed (defects 15 to 25 of
-Appendix D) came from the one round-7 failure, the pair of rsync calls, and from
-reviews of its fix. Defect 15 is that failure: a copy that reads a tree an earlier part of the
-same line has changed was predicted from the disk as it was before the line. Reviews of
-its fix found that a glob, a change of times, and a list or filter file the line wrote are read
+samples, a differential test was then built for that shape: compound lines join the fixture’s
+commands with operators, conditionals, and loops, some on a read-only directory so that
+parts fail, and every line the analysis lets run is executed in the sandbox, undone, and
+compared. It found an eighth defect, in undo rather than in the analysis: when part of a
+line failed or did not run, undo could replay an effect that had not happened, and itself
+lose a file. With undo fixed to restore by each file’s identity, every compound line the
+analysis let run, 23,054 across six draws, was restored exactly, a development figure
+since fixes were made on those draws (the last draw, unseen until then, restored 6,150 of
+6,151 before its one failure was fixed), and the corpus results reported above are
+unchanged. Later work found six more defects, bringing the total to fourteen, thirteen in
+the analysis and one in undo; work after that, described below, brought it to twenty-five,
+twenty-four in the analysis and one in undo. Four were found while extending the
+analysis to further command forms: three gaps in the rules for single commands and one
+more between the stages of a pipeline. Fuzzing the command-line interface found a
+crash on a malformed xargs line, and a fresh draw of the differential test found a redirect
+onto a folder read as a write. None of these fourteen changed a decision on the corpus.
+The eleven that followed (defects 15 to 25 of Appendix D) came from the one round-7
+failure, the pair of rsync calls, and from reviews of its fix. Defect 15 is that failure: a
+copy that reads a tree an earlier part of the same line has changed was predicted from the
+disk as it was before the line. Reviews of its fix found that a glob, a change of times, and
 
-the same way (defects 16 to 18), that a reference tree makes rsync remove a file its listing
-does not show (20), and that the resolver for rsync misread options and configuration it
-was given (21 to 25); each such line now asks or, for the two option-reading faults (21
-and 22), is read correctly and runs with its capture. A separate defect, 19, was found by a
-generator of single copies written to test the repair: a copy of a directory’s contents, cp -r
-SRC/. DST, was listed as a copy of SRC into DST/SRC, so its files landed unlisted and an
+a list or filter file the line wrote are read the same way (defects 16 to 18), that a reference
+tree makes rsync remove a file its listing does not show (20), and that the resolver for
+rsync misread options and configuration it was given (21 to 25); each such line now asks
+or, for the two option-reading faults (21 and 22), is read correctly and runs with its
+capture. A separate defect, 19, was found by a generator of single copies written to test
+the repair: a copy of a directory’s contents, cp -r SRC/. DST, was listed as a copy of SRC
 
-existing file was overwritten without a capture; rsync into an existing directory whose
-mode differed did not record the mode change, and the directory rsync created was left
+into DST/SRC, so its files landed unlisted and an existing file was overwritten without a
+capture; rsync into an existing directory whose mode differed did not record the mode
 
-behind. Undo now restores them: 71 of 71 distinct single copies were restored exactly,
+change, and the directory rsync created was left behind. Undo now restores them: 71 of
 
 ──────── p. 86 ────────
                                                                                          86
 
 
-against 6 of 71 before, a figure on the generator’s first development seed, where the
+71 distinct single copies were restored exactly, against 6 of 71 before, a figure on the
 
-defect was found, and so not held-out. Of all the fixes only defect 15’s changes a
-decision. With those twenty-five fixes and the extensions, the analyzer differs from the
+generator’s first development seed, where the defect was found, and so not held-out. Of
+all the fixes only defect 15’s changes a decision. With those twenty-five fixes and the
 
-frozen one on 6 of the 5,439 decisions, all toward asking or capturing: 3 through
-extensions made after the run, and 3 through defect 15’s fix, which makes N024 ask
+extensions, the analyzer differs from the frozen one on 6 of the 5,439 decisions, all
+toward asking or capturing: 3 through extensions made after the run, and 3 through
 
-under three systems; the reported figures are the frozen analyzer’s.
+defect 15’s fix, which makes N024 ask under three systems; the reported figures are the
+frozen analyzer’s.
+
          Not every defect found since is fixed. The project’s defect log, as of 16
-
 December 2026, held open defects in which the analysis is confident and wrong, so that
+
 a file can be lost with no question asked: eleven of them (Issues 314, 318, 330, 316, 293,
-
 257, 258, 267, 335, 346, and 353). By 26 December 2026 six of these were fixed, each
+
 with a regression test (Issues 314, 318, 316, 267, 346 and 353), and five remained open
-
 (Issues 330, 293, 257, 258 and 335). The eleven included git clean previewed before the
+
 rest of its line runs, git reset --hard after git add on the same line, programs treated as
-
 read-only that can write through an option, copies through a symlink, and a git config
+
 write that keeps no copy of the old value; one of them (316) was found by reading the
-
 code and no loss has been shown for it. Round 7’s sandboxed check found no file lost
+
 unwarned among the commands it executed, so these lie outside what it exercised: the
-
 candidate fixes for Issues 314 and 318 changed none of the 5,439 decisions on round 7.
-Other open defects make undo restore wrongly or leave something behind, or make the
 
+Other open defects make undo restore wrongly or leave something behind, or make the
 analysis ask when it need not; Chapter 5, Section 5.4, lists them with their state. Fixes
+
 for the open defects that can lose a file, and a re-measurement on a fresh corpus disjoint
 
 from development, are in progress (Issues 367 and 376). Until then the zero silent loss
-
 above is a finding about the corpus and the frozen analyzer, and not a property shown to
+
 hold for the analysis in general.
-
          Four limits apply to these results. First, the 34 losses the analysis asked about
+
 without capturing are mostly ones it cannot see into or will not restore (an interpreter or
-
 an unknown program, a variable with no value in the fixture, input it cannot see, and
-shred), and it asks on these by construction.       Second, a large share of NL2Bash
 
-candidates are excluded because they name paths or programs the fixture cannot supply,
+shred), and it asks on these by construction.       Second, a large share of NL2Bash
 
 ──────── p. 87 ────────
                                                                                             87
 
 
+candidates are excluded because they name paths or programs the fixture cannot supply,
 which biases that partition toward commands that run on a small tree. Third, the external
+
 partition is assigned by a table of state-changing tools, not observed, so its labels are only
-
 as good as the table, as the model-generated partition’s one error shows. Fourth, the
+
 model-generated partition was generated in round 6, before the analyzer was frozen; re-
-
 scoring it changed no decision, but it was not drawn after the freeze. Beyond these four,
-three properties are not verified at all: the minimality of the plan, the behavior on
 
+three properties are not verified at all: the minimality of the plan, the behavior on
 commands that fail part-way, and the independence of the corpus from development
+
 (Section 4.4).
 
 
 
 4.2 Ablation Studies
+
          The ablations of Chapter 3, Section 3.2 rerun the analysis on the same held-out
-
 corpus with composition, runtime-target resolution, or both disabled, leaving the per-
+
 command rule table unchanged.
-
          Disabling either part costs a great deal (Table 4.2). Capture coverage, verified
+
 by the same sandboxed recovery check as the primary result, falls from 291 of 325
-
 executable losses (89.5%) to 115 (35.4%) without composition, to 148 (45.5%) without
+
 resolution, and to 104 (32.0%) without both. McNemar’s exact test on the paired
-
 discordant items rejects equality overwhelmingly in each case, and not one discordant
+
 item favors an ablated configuration over the full one: there are 176 such items without
-
 composition, 143 without resolution, and 187 without both. Silent loss, by contrast, is
+
 unchanged at 0.0% in every configuration on this corpus. The fail-closed default that the
-
 analysis falls back to for anything it cannot resolve depends on neither part: a command it
+
 can no longer see through, or whose targets it can no longer learn, is treated exactly as an
-
 unknown command already is, which asks rather than runs silently. Composition and
+
 resolution are therefore not what produce the zero silent loss on this corpus; the table and
-
 the fail-closed default already do that, which is why Table 4.1 found the analysis
-indistinguishable from the fail-closed list on silent loss. What they do is make the
 
-analysis useful: they are the difference between asking about two thirds of the harmless
+indistinguishable from the fail-closed list on silent loss. What they do is make the
 
 ──────── p. 88 ────────
                                                                                         88
 
 
+analysis useful: they are the difference between asking about two thirds of the harmless
+
 commands while leaving most losses uncovered and actually recovering what was lost,
 
 and that is the part a table, however complete, cannot supply on its own. Figure 4.2
-
 shows both costs.
+
          The two depend on each other. Neither alone comes near the two together:
-
 composition without resolution reaches 45.5% and resolution without composition
+
 35.4%, against 32.0% for the table, while the two together reach 89.5%. Of the 143
-
 items lost when resolution is disabled, 126 involve find (58 with -exec, 47 feeding xargs,
+
 12 with -delete, and 9 in substitutions or archive commands), 6 are other xargs pipelines,
-
 5 are rsync, 4 are git, and 2 are plain command substitutions: composition can see that
+
 find -exec rm removes each match, but only resolution can say which files match. The
-
 two also differ in what they cost the user.      Without composition the analysis asks
+
 needlessly about 246 of the 372 commands that lose nothing (66%), because every
-
 wrapper and find becomes an unknown command; without resolution it asks about 70
+
 (19%), because it still sees what kind of command it faces and only the targets are
-
 unknown; the full analysis asks about 32 (9%).
+
          The effects are not additive. Each part alone recovers only a small share of
-
 what the two do together: composition without resolution reaches 45.5% and resolution
+
 without composition 35.4%, against 32.0% for neither, and an additive pair would put the
-
 two together near the sum of those small gains, not at 89.5%. The counts of Table 4.2
-say the same: the items lost without composition and the items lost without resolution
 
+say the same: the items lost without composition and the items lost without resolution
 overlap heavily, and removing both costs little more than removing either (115, 148 and
+
 104 of 325 covered). Most of the coverage the algorithm adds therefore comes from
 
 commands that need both parts, and Algorithm 1 of Chapter 3 shows why. Composition
-
 ([C] in the algorithm) is where the analysis descends into a command that runs another,
+
 the body of a loop or the inner command of sudo, sh -c, find or xargs; resolution ([R]) is
-
 what supplies the targets when they are known only at run time, such as the files a find
-matches, the arguments xargs receives, or the words a command substitution produces.
 
+matches, the arguments xargs receives, or the words a command substitution produces.
 A line such as find . -name ‘*.log’ -exec rm {} +, or a loop over a command substitution
-that removes each word, needs both before a capture can be planned: [C] reaches the rm,
 
 ──────── p. 89 ────────
                                                                                             89
 
 
+that removes each word, needs both before a capture can be planned: [C] reaches the rm,
+
 and [R] says which files it is applied to. With [C] off the wrapper or loop returns
-
 UNKNOWN before resolution is consulted, so resolution has nothing to bind its targets
+
 to; with [R] off [C] reaches the inner rm, but RESOLVE returns ⊥ and the line is
-
 unresolved. In both cases the outcome is the same fail-closed question, which is why
+
 silent loss does not move, while a capture needs both marks on the path. Each part alone
-
 helps only where the other is not needed: composition where the inner command’s targets
+
 are written out, as in sudo rm a or a loop over words given in the line, and resolution
-
 where a command’s own targets are run-time values with no wrapper around it, as in tar
--x, unzip, rsync or git clean. That is the pattern of the breakdown above, in which 126 of
 
+-x, unzip, rsync or git clean. That is the pattern of the breakdown above, in which 126 of
 the 143 items lost without resolution involve find. The interaction is measured on the
+
 round 7 corpus alone, which overlaps development (Section 4.1); the ablations will be
 
 repeated on the fresh corpus of Issue 376 (Section 4.4).
-
 Table 4.2. Composition and resolution ablation: the full analysis against the same rule
-table with composition, runtime-target resolution, or both disabled, on the held-out
 
+table with composition, runtime-target resolution, or both disabled, on the held-out
 corpus.
 
  Disabled     Coverage     Silent loss   Needless     Discordant   p, exact    Risk diff.
