@@ -738,7 +738,7 @@ kill %1                 # stop it
 
 `sudo` is a **wrapper**: the analysis strips it and analyses the command inside. But it marks that command **privileged**, and refuses to resolve its targets as you, because root can see files you cannot. Looking as yourself might find nothing and wrongly report "no effect", so it asks.
 
-Packages and services are not files, so they are recorded with **inverse commands**: installing a package records how to purge it; stopping a running service records how to start it again. The analysis finds out what would change with the tools' own simulation modes (`apt-get -s`, `systemctl is-active`).
+Packages and services are not files, so they are recorded with **inverse commands**: installing a package records how to purge it. The analysis finds out what would change with the tool's own simulation mode (`apt-get -s`). A service stop is not recorded this way: the unit-state query is refused under the real runner, so `systemctl` and `service` lines ask (#325).
 
 Some things cannot be undone at all, and the analysis says so:
 
@@ -897,7 +897,8 @@ What each common command can destroy, and how the analysis treats it. The analys
 | `wget` | Nothing by default | recoverable | Undo removes the download |
 | `gzip F` | `F` (replaced by `F.gz`) | with capture | Hardlink |
 | `git reset --hard`, `git checkout -- F` | Uncommitted changes | with capture | Commit id and content copies |
-| `apt install`, `systemctl stop` | (System state) | with capture | Inverse command |
+| `apt install` | (System state) | with capture | Inverse command |
+| `systemctl stop`, `service … stop` | (System state) | asks | None: the unit-state query is refused (#325) |
 | `kill`, `shred`, `mkfs`, `mount`, `reboot`, `useradd` | Running state, data, disks | unrecoverable | — |
 | `git push --force`, `curl -X POST` | Remote state | unrecoverable | — |
 | `python`, `perl`, `node`, `./script.sh` | Anything | unrecoverable (opaque) | — |
