@@ -163,6 +163,69 @@ func TestFileWhereTheCommitHasAFolderIsPutBack(t *testing.T) {
 	}
 }
 
+// The same with folders two and three deep in the commit: git makes each folder
+// on the way, and undo must take all of them away before the file or link can go
+// back (#533). "git reset --hard" restored it before #392 and must still.
+func TestFileWhereTheCommitHasNestedFoldersIsPutBack(t *testing.T) {
+	tracked := map[string][]string{
+		"one branch":   {"deep/a/b"},
+		"two deep":     {"deep/a/b/c"},
+		"mixed depths": {"deep/a/b", "deep/a/c", "deep/x", "deep/y/z"},
+	}
+	inTheWay := map[string]func(t *testing.T, dir string){
+		"file": func(t *testing.T, dir string) { put(t, filepath.Join(dir, "deep"), "precious") },
+		"link": func(t *testing.T, dir string) {
+			put(t, filepath.Join(dir, "keep.txt"), "kept")
+			if err := os.Symlink("keep.txt", filepath.Join(dir, "deep")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"tracked file, changed": func(t *testing.T, dir string) {
+			put(t, filepath.Join(dir, "deep"), "committed")
+			runGit(t, dir, "add", "deep")
+			runGit(t, dir, "commit", "-q", "-m", "deep")
+			put(t, filepath.Join(dir, "deep"), "precious")
+		},
+		"link to a folder": func(t *testing.T, dir string) {
+			put(t, filepath.Join(dir, "t", "own"), "kept")
+			if err := os.Symlink("t", filepath.Join(dir, "deep")); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for shape, files := range tracked {
+		for kind, mk := range inTheWay {
+			t.Run(shape+"/"+kind, func(t *testing.T) {
+				for _, line := range []string{
+					"git reset -q --hard other",
+					"git checkout -q -f other",
+					"git switch -q -f other",
+					"git checkout -q other -- .",
+					"git checkout -q other -- deep",
+					"git restore -q -s other deep",
+					"git restore -q -SW -s other .",
+				} {
+					untrackedRow(t, line, func(t *testing.T) (string, string) {
+						dir, parent := cleanRepo(t)
+						runGit(t, dir, "checkout", "-q", "-b", "other")
+						for _, f := range files {
+							put(t, filepath.Join(dir, f), "from other "+f)
+							runGit(t, dir, "add", f)
+						}
+						runGit(t, dir, "commit", "-q", "-m", "other")
+						runGit(t, dir, "checkout", "-q", "-")
+						if err := os.RemoveAll(filepath.Join(dir, "deep")); err != nil {
+							t.Fatal(err)
+						}
+						mk(t, dir)
+						return dir, parent
+					})
+				}
+			})
+		}
+	}
+}
+
 // A rename pair hides one of its two names: git diff --name-only prints only the
 // new name. When a staged file has the content the other commit holds under the
 // path of an untracked file, git pairs the two, the untracked name is never

@@ -1861,6 +1861,7 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 		}
 		return false
 	}
+	cleared := map[string]bool{} // what git takes away to make a folder
 	for _, name := range bytes.Split(tree, []byte{0}) {
 		f := string(name)
 		if f == "" || tracked[f] || !inScope(f) {
@@ -1876,10 +1877,18 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 			continue
 		}
 		for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+			// git removes the file to make the folder, so undo has to take the
+			// folder away again as well as put the file back (#392). Every file
+			// the commit has under it is listed: one left out keeps the folder
+			// there (#533). The first removes the file from view, so the rest
+			// know it by cleared.
+			if cleared[d] {
+				st.add(c, Effect{Kind: Create, Path: p})
+				break
+			}
 			if fi, there := st.lstat(d); there && !fi.IsDir() {
-				// git removes the file to make the folder, so undo has to take
-				// the folder away again as well as put the file back (#392).
 				st.gitWriteOver(c, root, p, true)
+				cleared[d] = true
 				break
 			}
 		}
