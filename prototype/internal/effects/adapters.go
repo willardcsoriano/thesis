@@ -1184,6 +1184,10 @@ func gitReadOnly(args []string) bool {
 		return false
 	}
 	_, sub, rest := gitSplit(args)
+	rest, unknown := gitLongOptions(sub, rest)
+	if unknown != "" {
+		return false
+	}
 	if gitWrites(sub, rest) != "" {
 		return false
 	}
