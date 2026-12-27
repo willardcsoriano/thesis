@@ -1343,7 +1343,7 @@ func ruleGit(st *state, c *call) {
 		sc.wd = wd
 		cc := *c
 		cc.sc = sc
-		if out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "-z", "--no-ext-diff", "--no-textconv", "HEAD"), false); ok {
+		if out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "diff", "--name-only", "--no-renames", "-z", "--no-ext-diff", "--no-textconv", "HEAD"), false); ok {
 			for _, f := range bytes.Split(out, []byte{0}) {
 				if len(f) == 0 {
 					continue
@@ -1532,7 +1532,7 @@ func (st *state) gitRevWrites(c *call, wd, rev string, paths []string, fromRev b
 	if root == "" {
 		return
 	}
-	out, ok := git(paths, "diff", "--name-only", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", rev, "--")
+	out, ok := git(paths, "diff", "--name-only", "--no-renames", "-z", "--no-relative", "--no-ext-diff", "--no-textconv", rev, "--")
 	if !ok {
 		return
 	}
@@ -1643,7 +1643,9 @@ func (st *state) gitIsCommit(c *call, root, name string) (isCommit, known bool) 
 	if !ok {
 		return false, false
 	}
-	return len(bytes.TrimSpace(id)) != 0, true
+	// A start point written A...B prints two lines and exits non-zero: it is no
+	// single commit, so any output is not an answer. One name is one field.
+	return len(bytes.Fields(id)) == 1, true
 }
 
 // gitTargetWrites adds a write for each file the target commit holds, within
@@ -1768,7 +1770,7 @@ func (st *state) gitRevOK(c *call, wd, name, typ string) (ok, answered bool) {
 	cc := *c
 	cc.sc = sc
 	out, got := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", name+"^{"+typ+"}"), false, "1")
-	return got && strings.TrimSpace(string(out)) != "", got
+	return got && len(strings.Fields(string(out))) == 1, got
 }
 
 // gitResetRefs handles git reset without --hard. It moves the branch when it names

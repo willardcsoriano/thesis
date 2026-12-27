@@ -152,3 +152,87 @@ func TestFileWhereTheCommitHasAFolderIsNotPromisedBack(t *testing.T) {
 		})
 	}
 }
+
+// A rename pair hides one of its two names: git diff --name-only prints only the
+// new name. When a staged file has the content the other commit holds under the
+// path of an untracked file, git pairs the two, the untracked name is never
+// listed, and the commit overwrote it with no copy. The preview turns rename
+// detection off, whatever diff.renames says.
+const renameBody = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n"
+
+func renamePairedWithOther(t *testing.T) (dir, parent string) {
+	t.Helper()
+	dir, parent = cleanRepo(t)
+	runGit(t, dir, "checkout", "-q", "-b", "other")
+	put(t, filepath.Join(dir, "gone.txt"), renameBody)
+	runGit(t, dir, "add", "gone.txt")
+	runGit(t, dir, "commit", "-q", "-m", "other")
+	runGit(t, dir, "checkout", "-q", "-")
+	put(t, filepath.Join(dir, "renamed.txt"), renameBody)
+	runGit(t, dir, "add", "renamed.txt")
+	put(t, filepath.Join(dir, "gone.txt"), "mine gone.txt")
+	return dir, parent
+}
+
+func renamePairedWithHead(t *testing.T) (dir, parent string) {
+	t.Helper()
+	dir, parent = cleanRepo(t)
+	put(t, filepath.Join(dir, "gone.txt"), renameBody)
+	runGit(t, dir, "add", "gone.txt")
+	runGit(t, dir, "commit", "-q", "-m", "gone")
+	runGit(t, dir, "mv", "gone.txt", "old.txt")
+	put(t, filepath.Join(dir, "gone.txt"), "mine gone.txt")
+	return dir, parent
+}
+
+func TestRenamePairDoesNotHideTheFileTheCommitWrites(t *testing.T) {
+	for _, line := range []string{
+		"git checkout -q other -- .",
+		"git checkout -q other .",
+		"git restore -q --source=other .",
+	} {
+		untrackedRow(t, line, renamePairedWithOther)
+	}
+	for _, line := range []string{
+		"git checkout -q HEAD -- .",
+		"git restore -q --source=HEAD .",
+		"git reset -q --hard",
+		"git checkout -q -f",
+	} {
+		untrackedRow(t, line, renamePairedWithHead)
+	}
+}
+
+// A start point written A...B names the merge base's side, and rev-parse prints
+// two lines for it while exiting non-zero. Any output was read as "it resolves",
+// so the check was skipped. One name is one line.
+func threeDotRepo(t *testing.T) (dir, parent string) {
+	t.Helper()
+	dir, parent = cleanRepo(t)
+	runGit(t, dir, "branch", "work")
+	runGit(t, dir, "checkout", "-q", "-b", "other")
+	put(t, filepath.Join(dir, "gone.txt"), "from other gone.txt")
+	runGit(t, dir, "add", "gone.txt")
+	runGit(t, dir, "commit", "-q", "-m", "other")
+	runGit(t, dir, "checkout", "-q", "-b", "top")
+	put(t, filepath.Join(dir, "top.txt"), "top")
+	runGit(t, dir, "add", "top.txt")
+	runGit(t, dir, "commit", "-q", "-m", "top")
+	runGit(t, dir, "checkout", "-q", "work")
+	put(t, filepath.Join(dir, "gone.txt"), "mine gone.txt")
+	return dir, parent
+}
+
+func TestThreeDotStartPointIsStillChecked(t *testing.T) {
+	for _, line := range []string{
+		"git checkout -q -f other...top",
+		"git checkout -q --force other...top",
+		"git switch -q -f --detach other...top",
+		"git checkout -q other...top -- .",
+		"git checkout -q other...top gone.txt",
+		"git restore -q --source=other...top .",
+		"git restore -q -s other...top -- gone.txt",
+	} {
+		untrackedRow(t, line, threeDotRepo)
+	}
+}
