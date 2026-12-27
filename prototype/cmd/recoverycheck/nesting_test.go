@@ -133,6 +133,45 @@ func TestRsyncBackupsAndMkpathAsk(t *testing.T) {
 	}
 }
 
+// With --no-implied-dirs (alias --no-i-d) rsync makes the parents of a -R path
+// without listing them in its dry run, so undo left dir_c/s and dir_c/s/t behind
+// (#480). The options ask; the same line without them lists the parents, and
+// undo restores it exactly.
+const impliedSetup = nestingSetup + " && mkdir -p dir_a/s/t && echo deep > dir_a/s/t/f && echo s/t/f > fl"
+
+func TestRsyncNoImpliedDirsAsks(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"rsync -aR --no-implied-dirs dir_a/./s/t/f dir_c/",
+		"rsync -aR --no-i-d dir_a/./s/t/f dir_c/",
+		"rsync -a --no-implied-dirs --files-from=fl dir_a/ dir_c/",
+		"rsync -a --no-i-d --files-from=fl dir_a/ dir_c/",
+	} {
+		c := Case{ID: "implied", Setup: impliedSetup, Cmd: cmd}
+		for variant := 1; variant <= 3; variant++ {
+			mustAsk(t, bw, c, variant)
+		}
+	}
+}
+
+func TestRsyncImpliedDirsStillRestore(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"rsync -aR dir_a/./s/t/f dir_c/",
+		"rsync -aR --implied-dirs dir_a/./s/t/f dir_c/",
+		"rsync -a --files-from=fl dir_a/ dir_c/",
+	} {
+		tr := runTrial(bw, Case{ID: "implied-near", Setup: impliedSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if tr.skipped != "" {
+			t.Errorf("%s: not executed: %s", cmd, tr.skipped)
+			continue
+		}
+		if !tr.ok {
+			t.Errorf("%s: V3 did not restore exactly: %v %v", cmd, tr.diffs, tr.undoErrs)
+		}
+	}
+}
+
 // The neighbours of those cases add nothing under what they copy, so they still
 // run, and the gate's undo (V3, the variant round 7 and composecheck are judged
 // on) must put the tree back exactly. V1 and V2, the older directory-diff paths,
