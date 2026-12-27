@@ -295,7 +295,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** `classifier.SubstitutionCommands` cuts every simple command out of every `$(...)`, backquote and `<(...)` or `>(...)` with the shell parser, at any depth. `precapture.Backup` reads each one as a line of its own for content backups, trash and permission changes. `precapture.Covered` requires each one to be covered, and says no when the line does not parse or a backquote holds a backslash. `ClassifyForDir` applies the `cp` overwrite check to each.
 
-**Not covered:** content backups are restored on undo even when the line never wrote the file, so `rm u; false && x=$(cp a important)` puts the old `important` back over a later edit. This holds for a plain `rm u; false && cp a important` too, so it is a limit of undo, not of substitutions (raised separately).
+**Not covered:** content backups are restored on undo even when the line never wrote the file, so `rm u; false && x=$(cp a important)` puts the old `important` back over a later edit. This holds for a plain `rm u; false && cp a important` too, so it is a limit of undo, not of substitutions (raised as #509).
 
 **Effect:** more lines with a substitution are saved or warned about. Test: `prototype/cmd/synapse/off_substitution_test.go` (the loop, 11 lines, 9 failing on the base), with unit tests in `internal/classifier/substitution_test.go` and `internal/precapture/precapture_test.go`.
 
