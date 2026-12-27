@@ -23,6 +23,8 @@ func TestCleanPreviewIsBuiltFromParsedWordsNotSource(t *testing.T) {
 		{"caret bracket", `git clean -fd -- log[^0]`, ` -- log[^0]`},
 		{"negated bracket with quoted member", `git clean -fd -- [!a]*`, ` -- [!a]*`},
 		{"tilde after equals", `git clean -fd -e a=~ -- c`, ` -e a=~ -- c`},
+		{"empty quotes before a tilde", `git clean -f -- u ""~`, ` -- u ''~`},
+		{"empty quotes before equals-tilde", `git clean -f -- a""=~`, ` -- a''=~`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := planClean(tc.cmd, t.TempDir())

@@ -499,10 +499,16 @@ func shellWord(w *syntax.Word) string {
 		case *syntax.SglQuoted:
 			b.WriteString(singleQuote(x.Value))
 		case *syntax.DblQuoted:
+			n := b.Len()
 			for _, in := range x.Parts {
 				if l, ok := in.(*syntax.Lit); ok {
 					b.WriteString(singleQuote(l.Value))
 				}
+			}
+			if b.Len() == n {
+				// An empty "" still ends the piece before it: left out, the next
+				// piece (a ~) is read as the start of a tilde word.
+				b.WriteString("''")
 			}
 		}
 	}
