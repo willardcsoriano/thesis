@@ -287,6 +287,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** more lines are warned about: any `reset --hard`, forced checkout or stash that follows a command that may make a repository, and every one given a `--git-dir`. Tests: `prototype/cmd/synapse/gitnorepo_test.go` (the loop, strict and capture, 22 lines, 32 failing on the base), `prototype/internal/effects/gitrepo_test.go`. Round 7: see the report on #393.
 
+## Defect 89: with the analysis off, a write inside a substitution was not saved (2026-12-27, #462)
+
+**Command shape:** `x=$(cp a important); rm u`, the same with `tee` or `sed -i`, `v=$(cp a important)`, `rm u > >(rm a); sleep 1`, and a backquote form.
+
+**Cost:** with `SYNAPSE_ANALYSIS=off` the copy and edit scans read the first match of a command name up to the next `|`, `;` or `&`, and `)` is none of those. So `cp a important)` named a destination that does not exist, nothing was saved, and `rm u > >(rm a)` read only the first `rm`. Confirm and then undo lost the overwritten or removed file with no warning, and `v=$(cp a important)` ran without being asked.
+
+**Fix:** `classifier.SubstitutionCommands` cuts every simple command out of every `$(...)`, backquote and `<(...)` or `>(...)` with the shell parser, at any depth. `precapture.Backup` reads each one as a line of its own for content backups, trash and permission changes. `precapture.Covered` requires each one to be covered, and says no when the line does not parse or a backquote holds a backslash. `ClassifyForDir` applies the `cp` overwrite check to each.
+
+**Not covered:** content backups are restored on undo even when the line never wrote the file, so `rm u; false && x=$(cp a important)` puts the old `important` back over a later edit. This holds for a plain `rm u; false && cp a important` too, so it is a limit of undo, not of substitutions (raised separately).
+
+**Effect:** more lines with a substitution are saved or warned about. Test: `prototype/cmd/synapse/off_substitution_test.go` (the loop, 11 lines, 9 failing on the base), with unit tests in `internal/classifier/substitution_test.go` and `internal/precapture/precapture_test.go`.
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
