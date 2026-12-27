@@ -287,7 +287,7 @@ func capture(plan effects.Plan, wd string) (undo.Entry, int, []error) {
 			if err != nil {
 				errs = append(errs, err)
 			} else {
-				e.GitReset = sha
+				e.GitRepos = append(e.GitRepos, undo.GitRepo{Dir: c.Path, SHA: sha})
 			}
 		}
 	}
@@ -315,7 +315,7 @@ func capture(plan effects.Plan, wd string) (undo.Entry, int, []error) {
 		}
 	}
 	n := len(e.Trashed) + len(e.ContentBackups) + len(e.MetadataBackups)
-	if e.GitReset != "" {
+	if len(e.GitResets()) > 0 {
 		n++
 	}
 	return e, n, errs

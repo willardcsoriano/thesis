@@ -202,7 +202,10 @@ func unitAnswers(unit, active, enabled string) map[string]string {
 	}
 }
 
-func TestSystemctlInverses(t *testing.T) {
+// TestSystemctlInversesWithAScriptedRunner checks the inverse rules against fakeSys
+// answers only. Under the real runner the unit-state query is refused and the line
+// asks (#325), so this test does not show that an inverse applies on a host.
+func TestSystemctlInversesWithAScriptedRunner(t *testing.T) {
 	cases := []struct {
 		cmd, active, enabled string
 		want                 []string
