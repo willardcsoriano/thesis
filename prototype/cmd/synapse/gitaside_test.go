@@ -28,6 +28,11 @@ var gitAsideLines = []string{
 	"mv --no-clobber .git old.git && git init -q",
 	"cp -a .git old.git && rm -rf .git && git init -q",
 	"mv .git ../old.git && git init -q",
+	// An option value before the directory, and unique prefixes of long options (#436).
+	"mv .git old.git && git init -q --initial-br dev .",
+	"mv .git old.git && git init -q --templ /nonexistent-template .",
+	"mv .git old.git && git init -q --obj sha1 .",
+	"mv .git old.git && git init -q --ref-f files .",
 }
 
 // gitAsideFolder makes a repository whose commit is on the branch "other" and

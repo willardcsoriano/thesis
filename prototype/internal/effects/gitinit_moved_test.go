@@ -32,6 +32,14 @@ func TestGitInitWhereAnEarlierPartMovedARepositoryAway(t *testing.T) {
 		"mv sub/.git old.git && git init -q sub",
 		"mv .git old.git && git init -q --template=/usr/share/git-core/templates",
 		"mv .git old.git && git init -q && git add -A",
+		// The value of an option comes before the directory, and git takes any
+		// unique prefix of a long option (#436).
+		"mv .git old.git && git init --initial-br dev .",
+		"mv .git old.git && git init --initial-branch dev .",
+		"mv .git old.git && git init -b dev .",
+		"mv .git old.git && git init --templ /usr/share/git-core/templates .",
+		"mv .git old.git && git init --obj sha1 .",
+		"mv .git old.git && git init --ref-f files .",
 	}
 	for _, cmd := range asks {
 		if a := analyze(t, work, cmd, false); len(a.Issues) == 0 {
