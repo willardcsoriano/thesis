@@ -278,6 +278,11 @@ func TestTraceJudgement(t *testing.T) {
 		{[]string{`2302279 ???()                           = ?`}, false},
 		{[]string{`2268526 ???( <unfinished ...>`, `2268527 ???( <detached ...>`}, false},
 		{[]string{`7 ???( <unfinished ...>`}, false},
+		// The same thread's resumption, printed after another thread's line (#463).
+		{[]string{`3171708 ???( <unfinished ...>`, `3171707 ???( <unfinished ...>`, `3171708 <... ??? resumed>)              = ?`}, false},
+		// It does not clear a named call pending for that thread: that one is still
+		// unread at the end of the trace and counts.
+		{[]string{`7 connect(4, {sa_family=AF_UNIX, sun_path="/var/run/nscd/socket"}, 110 <unfinished ...>`, `7 <... ??? resumed>)              = ?`}, true},
 		// A named call that is cut short the same way is still outside input.
 		{[]string{`7 socket(AF_INET, SOCK_STREAM, IPPROTO_IP) = ? <unavailable>`}, true},
 		{[]string{`7 connect(4, {sa_family=AF_INET, sin_port=htons(80), sin_addr=inet_addr("1.2.3.4")}, 16 <unfinished ...>`, `8 ???( <unfinished ...>`}, true},

@@ -93,6 +93,7 @@ func TestRsyncResolvesThroughItsDryRun(t *testing.T) {
 		{"rsync -a src", true, Recoverable, nil, nil},
 		{"rsync -a -e ssh src/ dest/", true, Unrecoverable, nil, nil},
 		{"rsync -a --remove-source-files src/ dest/", true, Unrecoverable, nil, nil},
+		{"rsync -a --remove-sent-files src/ dest/", true, Unrecoverable, nil, nil},
 		{"rsync -a src/ backup/", false, Unrecoverable, nil, nil}, // no resolver
 		{"rsync -a $UNSET_VARIABLE_XYZ backup/", true, Unrecoverable, nil, nil},
 		{"rename 's/a/b/' $UNSET_VARIABLE_XYZ", true, Unrecoverable, nil, nil},

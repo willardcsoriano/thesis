@@ -200,6 +200,13 @@ func (tr *traceReader) line(l string) string {
 		// judged below, as outside input.
 		return ""
 	}
+	if strings.HasPrefix(l, "<... ??? resumed>") {
+		// The resumption of such a thread, printed when another thread's line came
+		// between ("<... ??? resumed>)  = ?"). Its head was never kept above, so there
+		// is nothing to join, and a named call pending for the same thread is left
+		// pending, so flush still counts it.
+		return ""
+	}
 	if head, ok := strings.CutSuffix(l, " <unfinished ...>"); ok {
 		tr.pending[pid] = head
 		return ""
