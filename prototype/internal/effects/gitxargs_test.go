@@ -60,7 +60,8 @@ func TestGitSubcommandFromXargsIsJudgedWhenResolved(t *testing.T) {
 }
 
 // Nothing is added to a git call whose subcommand is on the line or that has no
-// operands added to it.
+// operands added to it. A git read behind xargs is judged on what xargs reads
+// (#471), so the input is resolved here: with resolution off such a line asks.
 func TestGitReadsStayReadOnlyUnderXargs(t *testing.T) {
 	wd := fixture(t)
 	for _, cmd := range []string{
@@ -73,7 +74,7 @@ func TestGitReadsStayReadOnlyUnderXargs(t *testing.T) {
 		"git",
 		"git --version",
 	} {
-		if v := analyze(t, wd, cmd, false).Verdict(); v.Class != Recoverable {
+		if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Recoverable {
 			t.Errorf("%q: %v %q, want recoverable", cmd, v.Class, v.Reasons)
 		}
 	}

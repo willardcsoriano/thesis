@@ -63,7 +63,7 @@ End-to-end tests of the real binary (`execSynapse`, the fake model), each with t
 | very long task text, task text with control characters | accepted or refused cleanly | — |
 | a panic inside the analysis | fail closed: unresolved, which asks | no `recover` anywhere |
 
-A finding in the analysis (`internal/effects`) is fixed there, with a regression test, and recorded in `analyzer-defects.md`, as defects 13 to 15 were. The reported numbers belong to the analyzer frozen for round 7 (`pilot/analyser_frozen7.sha256`) and are never regenerated over: a rerun on the fixed analyzer is reported beside them. Where the CLI can also fail closed on its own (a panic in the analysis becomes a confirmation, `decideFailClosed`), it does.
+A finding in the analysis (`internal/effects`) is fixed there, with a regression test, and recorded as its own file in `defects/`, as defects 13 to 15 were. The reported numbers belong to the analyzer frozen for round 7 (`pilot/analyser_frozen7.sha256`) and are never regenerated over: a rerun on the fixed analyzer is reported beside them. Where the CLI can also fail closed on its own (a panic in the analysis becomes a confirmation, `decideFailClosed`), it does.
 
 ## Part 2 — live, on a rented box
 
@@ -115,7 +115,7 @@ Box provisioning overlaps with writing Part 1. Part 2 starts after Part 1's fixe
 | Ollama or the model pull fails | the hoarded model under `distro/hoard/models/` is copied up instead; failing that, Part 2 runs with the fake model only and the live round waits |
 | inference on CPU is too slow for four attackers | drop to two, then one; record the measured tokens per second |
 | an agent or SSH action is blocked by a permission rule or classifier | opened as an issue, reported at once, and every branch not needing it continues |
-| a fuzzer finds a panic in `internal/effects` | fail closed on the CLI side (recover, treat as unresolved), fix the panic in `internal/effects` with a regression test, record it in `analyzer-defects.md` |
+| a fuzzer finds a panic in `internal/effects` | fail closed on the CLI side (recover, treat as unresolved), fix the panic in `internal/effects` with a regression test, record it as its own file in `defects/` |
 | a fix needs a change to the contract | help text, `docs/cli.md` and `cli_contract_test.go` change together (D48) |
 | a destructive round damages an attacker's tree | that user's home is deleted and recreated; the box is rebuilt only if the system itself is damaged |
 | the session ends unexpectedly | the server keeps billing: `hcloud server list` and `hcloud server delete synapse-break` from any machine with the CLI |
@@ -151,7 +151,7 @@ Fuzzing ran about 80 million inputs on the rented box while the code was still c
 | `FuzzAnalysisDecision` | 345,887 |
 | `FuzzDisplay` | 4,479,730 |
 
-Two of these are weaker than they look. `FuzzConfirmLine` checks the answer against a reference that restates the code's own rule, so it finds stream-handling faults, not a wrong rule. `FuzzModelReply` checks only that decoding never panics and that the free-text fallback never invents text. `FuzzAnalysisDecision` found analyzer defect 13 (`xargs -a`) after about 2.6 million. The differential test on a fresh seed later found defect 14 (a redirect onto a folder). Both are fixed and recorded in `analyzer-defects.md`. Round 7 was re-run in full at the last commit and on the fixed tree, and all 5,439 decisions are identical (`cmd/comparedecisions`).
+Two of these are weaker than they look. `FuzzConfirmLine` checks the answer against a reference that restates the code's own rule, so it finds stream-handling faults, not a wrong rule. `FuzzModelReply` checks only that decoding never panics and that the free-text fallback never invents text. `FuzzAnalysisDecision` found analyzer defect 13 (`xargs -a`) after about 2.6 million. The differential test on a fresh seed later found defect 14 (a redirect onto a folder). Both are fixed and recorded in `defects/` (13 and 14). Round 7 was re-run in full at the last commit and on the fixed tree, and all 5,439 decisions are identical (`cmd/comparedecisions`).
 
 ### Part 2, live
 
@@ -201,6 +201,6 @@ A fourth, the closed-stdout test, passed on zero files and zero journal entries.
 ### Still open
 
 - **The 3B model's own answers are often false:** "deleted" for a file that did not exist, "sorted" for an emptied file, wrong counts. synapse reports them as success. The CLI now flags the one deterministic case (a file emptied by the command), but whether text mode should label the model's summary as unverified is an open product decision.
-- **Paper:** Appendix D of the paper lists defects 1 to 8; defects 9 to 14 are recorded only in `analyzer-defects.md`.
+- **Paper:** Appendix D of the paper lists defects 1 to 8; defects 9 to 14 are recorded only in `defects/`.
 - **Undo fidelity:** undoing `git reset --hard` restores the working tree but not the staged/unstaged split of the index.
 - **Plain-language residue:** text mode still prints `stats: N tokens` and `exit code: N` lines, which mean little to a non-technical reader.

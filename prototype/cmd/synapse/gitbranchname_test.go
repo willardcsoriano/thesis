@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -24,18 +23,20 @@ func TestUndoOfABranchCreateNeverDeletesTheStartPoint(t *testing.T) {
 	}{
 		{"git checkout -q dev -b nb", true},
 		{"git checkout -q -b nb dev", true},
-		{"git checkout -q -bnb dev", true},
-		{"git checkout -q dev -bnb", true},
-		{"git switch -q --create=nb dev", true},
-		{"git switch -q dev --create=nb", true},
 		{"git switch -q --create nb dev", true},
 		{"git switch -q dev --create nb", true},
-		{"git switch -q -cnb dev", true},
-		{"git switch -q dev -cnb", true},
 		{"git switch -q dev -c nb", true},
 		{"git switch -q -qc nb dev", true},
-		{"git switch -q --crea=nb dev", true},
 		{"git switch -q -t -c nb dev", true},
+		// A name given in the option itself is not read, so the line asks and
+		// records nothing (#466): dev must survive.
+		{"git checkout -q -bnb dev", false},
+		{"git checkout -q dev -bnb", false},
+		{"git switch -q --create=nb dev", false},
+		{"git switch -q dev --create=nb", false},
+		{"git switch -q -cnb dev", false},
+		{"git switch -q dev -cnb", false},
+		{"git switch -q --crea=nb dev", false},
 		// An abbreviation git cannot resolve, or one that turns the option off:
 		// the name cannot be told apart, so dev must still survive.
 		{"git switch -q --c=nb dev", false},
@@ -149,13 +150,41 @@ func branchRepo(t *testing.T) string {
 	return dir
 }
 
-func gitOut(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
-	out, err := cmd.Output()
-	if err != nil {
-		t.Fatalf("git %v: %v", args, err)
+// A create named @{-1} is not a literal name: git expands it to the branch checked out
+// before this one, at the create and again at the undo, so a journaled deletion of
+// "@{-1}" would delete whatever branch that is by then, here dev (#423, review). The
+// line must ask and record no deletion, so dev survives, in either mode.
+func TestUndoOfACreateNamedByAReflogExpressionNeverDeletesAnotherBranch(t *testing.T) {
+	for _, line := range []string{
+		"git switch -q --create=@{-1}; git switch -q dev",
+		"git switch -q --crea=@{-1}; git switch -q dev",
+		"git switch -q -c@{-1}; git switch -q dev",
+		"git checkout -q -b@{-1}; git checkout -q dev",
+		"git checkout -q -b @{-1}; git checkout -q dev",
+		"git switch -q -c @{-1}; git switch -q dev",
+	} {
+		for _, mode := range []string{"strict", "capture"} {
+			t.Run(mode+"/"+line, func(t *testing.T) {
+				dir := branchRepo(t)
+				runGit(t, dir, "switch", "-q", "dev")
+				runGit(t, dir, "switch", "-q", "-")
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				before := gitOut(t, dir, "branch", "--format=%(refname:short) %(objectname)")
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				runLoop(context.Background(), ollama.New(server.URL), "m", "branch", func(string) bool { return true }, &out, &errOut, journal)
+				if entry, ok, err := undo.PeekLastJournal(journal); err != nil {
+					t.Fatal(err)
+				} else if ok {
+					undo.Apply(entry)
+				}
+				after := gitOut(t, dir, "branch", "--format=%(refname:short) %(objectname)")
+				if !strings.Contains(after, "dev ") {
+					t.Errorf("dev was deleted by the undo:\nbefore:\n%s\nafter:\n%s\n%s", before, after, errOut.String())
+				}
+			})
+		}
 	}
-	return strings.TrimSpace(string(out))
 }

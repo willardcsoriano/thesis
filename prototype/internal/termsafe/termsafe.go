@@ -63,3 +63,32 @@ func Display(s string) string {
 func Line(s string) string {
 	return strings.Join(strings.Fields(Display(s)), " ")
 }
+
+// Name is Display for a file name or path taken from the file system, which
+// must stay on one line wherever a person reads it to decide: a name may hold
+// a line break, and the text after it would start a line of its own that
+// passes for the program's own words ("It deletes a" then a forged "Undo is
+// complete."). Line break, carriage return and tab become the escapes \n, \r
+// and \t, and the other line separators (NEL, U+2028, U+2029) become \u
+// escapes; every other control is shown as Display shows it. A name without
+// them comes back unchanged.
+func Name(s string) string {
+	var b strings.Builder
+	for len(s) > 0 {
+		r, size := utf8.DecodeRuneInString(s)
+		switch r {
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		case '\u2028', '\u2029':
+			fmt.Fprintf(&b, `\u%04x`, r)
+		default:
+			b.WriteString(s[:size]) // an invalid byte stays a byte, for Display to show
+		}
+		s = s[size:]
+	}
+	return Display(b.String())
+}
