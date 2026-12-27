@@ -643,6 +643,24 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 			st.add(c, Effect{Kind: Create, Path: dst})
 		}
 	}
+	root := sp
+	followAll := o.has("L", "dereference")
+	if fi.Mode()&fs.ModeSymlink != 0 && (followAll || o.has("H")) {
+		// -L (and -H, for a name on the command line) copies what a link points at, so
+		// a link to a folder is a folder copy, not one link.
+		if o.has("P", "a", "d", "archive", "no-dereference") {
+			st.unresolved(c, "-L or -H together with an option that does not follow links: the last one decides")
+			return
+		}
+		if tfi, err := os.Stat(sp); err == nil && tfi.IsDir() {
+			r, err := filepath.EvalSymlinks(sp)
+			if err != nil {
+				st.unresolved(c, "a link to a folder that cannot be followed")
+				return
+			}
+			fi, root = tfi, r
+		}
+	}
 	if !fi.IsDir() {
 		put(target)
 		return
@@ -656,19 +674,26 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 		st.unrec(c, "copies a directory into itself")
 		return
 	}
-	if st.copyReadsChangedTree(c, false, o.has("L", "dereference"), sp) {
+	if st.copyReadsChangedTree(c, false, followAll, sp) {
 		return
 	}
 	count := 0
-	_ = filepath.WalkDir(sp, func(p string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
+		}
+		if followAll && d.Type()&fs.ModeSymlink != 0 {
+			if tfi, err := os.Stat(p); err == nil && tfi.IsDir() {
+				// The folder behind the link is copied too, and not listed here.
+				st.unresolved(c, "-L copies the folder a link inside the tree points at")
+				return filepath.SkipAll
+			}
 		}
 		if count++; count > st.a.MaxItems {
 			st.unresolved(c, errTooManyItems.Error())
 			return filepath.SkipAll
 		}
-		rel, _ := filepath.Rel(sp, p)
+		rel, _ := filepath.Rel(root, p)
 		dst := filepath.Join(target, rel)
 		if d.IsDir() {
 			if _, exists := st.lstat(dst); !exists {
@@ -717,6 +742,9 @@ func ruleCp(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
+	if !st.fullLongOpts(c, cpLongOpts) {
+		return
+	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
@@ -757,6 +785,9 @@ func ruleInstall(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
+	if !st.fullLongOpts(c, installLongOpts) {
+		return
+	}
 	o := parseOpts(c.args, "mgotS", "mode", "owner", "group", "target-directory", "suffix")
 	if o.has("d", "directory") {
 		for _, op := range o.operands {
@@ -784,6 +815,9 @@ func ruleLn(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
+	if !st.fullLongOpts(c, lnLongOpts) {
+		return
+	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
 	ops := o.operands
 	if len(ops) == 0 {
@@ -798,7 +832,14 @@ func ruleLn(st *state, c *call) {
 		links = []string{filepath.Join(c.sc.wd, filepath.Base(ops[0]))}
 	} else {
 		last := c.abs(ops[len(ops)-1])
-		if st.isDir(last) {
+		// -T always names the link; -n does when the name is a link to a folder,
+		// which would otherwise be entered. A folder itself is entered either way
+		// under -n.
+		named := o.has("T", "no-target-directory")
+		if fi, ok := st.lstat(last); ok && o.has("n", "no-dereference") && fi.Mode()&fs.ModeSymlink != 0 {
+			named = true
+		}
+		if !named && st.isDir(last) {
 			for _, op := range ops[:len(ops)-1] {
 				links = append(links, filepath.Join(last, filepath.Base(op)))
 			}
