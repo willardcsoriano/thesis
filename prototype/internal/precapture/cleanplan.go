@@ -32,14 +32,15 @@ type cleanPlan struct {
 	previews []preview
 	writes   []string // files a redirect writes, copied before the line runs
 
-	other  bool // some part can do more than remove: cd, rm and git clean cannot
-	moves  bool // some part is mv or git mv
-	unsure bool // a cd may not get where the plan followed it
-	astray bool // something is removed or written after such a cd
+	funcs  map[string]bool // functions the line defines, which may run anything
+	other  bool            // some part can do more than remove: cd, rm and git clean cannot
+	moves  bool            // some part is mv or git mv
+	unsure bool            // a cd may not get where the plan followed it
+	astray bool            // something is removed or written after such a cd
 }
 
 func planClean(cmd, wd string) cleanPlan {
-	p := &cleanPlan{complete: true, cr: strings.ContainsRune(cmd, '\r')}
+	p := &cleanPlan{complete: true, cr: strings.ContainsRune(cmd, '\r'), funcs: map[string]bool{}}
 	// bash takes a carriage return as an ordinary character of a word, and the
 	// parser ends the word there, so what is read from such a line may not be
 	// what bash runs (#485). gitClean gives it no preview. found is set on any
@@ -66,6 +67,9 @@ func planClean(cmd, wd string) cleanPlan {
 	// can turn a quoted pathspec into a command.
 	p.backtick = map[*syntax.CallExpr]bool{}
 	syntax.Walk(f, func(n syntax.Node) bool {
+		if fn, ok := n.(*syntax.FuncDecl); ok {
+			p.funcs[fn.Name.Value] = true
+		}
 		if cs, ok := n.(*syntax.CmdSubst); ok && cs.Backquotes {
 			syntax.Walk(cs, func(in syntax.Node) bool {
 				if c, ok := in.(*syntax.CallExpr); ok {
@@ -88,6 +92,15 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 	if st.Negated || st.Background || st.Coprocess || len(st.Redirs) > 0 {
 		p.complete = false
 	}
+	if st.Background || st.Coprocess {
+		// Run in a shell of its own: a cd there does not move this one.
+		own := *dir
+		dir = &own
+	}
+	// A redirect that fails skips the command, so a cd it goes with may not happen.
+	if len(st.Redirs) > 0 && st.Cmd != nil && p.shifts(st.Cmd) {
+		defer p.lose(dir)
+	}
 	p.redirects(st.Redirs, *dir)
 	switch c := st.Cmd.(type) {
 	case *syntax.CallExpr:
@@ -97,10 +110,18 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 		case syntax.AndStmt:
 			p.stmt(c.X, dir)
 			p.stmt(c.Y, dir)
+			// A cd after a command that can fail may be skipped, and what the
+			// line does next then runs in the folder it started in.
+			if p.shifts(c.Y) && !onlyCds(c.X) {
+				p.lose(dir)
+			}
 		case syntax.OrStmt:
 			p.complete = false
 			p.stmt(c.X, dir)
 			p.stmt(c.Y, dir)
+			if p.shifts(c.Y) { // runs only when X failed
+				p.lose(dir)
+			}
 		default: // a pipe: each side is its own shell
 			p.complete = false
 			x, y := *dir, *dir
@@ -125,6 +146,11 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 			// that changes the folder it cannot be told, and what is removed
 			// next is asked about (#361). Inside, the folder is followed in
 			// the order written, so that a removal after the cd is read there.
+			// A loop repeats, so what it removes before its cd runs again after
+			// it, in the folder the cd reached: nothing in it has a folder.
+			if p.loopShifts(st.Cmd) {
+				p.lose(dir)
+			}
 			here := *dir
 			syntax.Walk(st.Cmd, func(n syntax.Node) bool {
 				if call, ok := n.(*syntax.CallExpr); ok {
@@ -140,7 +166,10 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 				}
 				return true
 			})
-			if here != *dir {
+			// A folder change inside if, for, while or case may happen, repeat
+			// or cancel out, and what runs in it or after it is in a folder this
+			// plan cannot name (#461).
+			if here != *dir || p.shifts(st.Cmd) {
 				*dir = ""
 				p.complete, p.unsure = false, true
 			}
@@ -170,15 +199,47 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 		}
 	}
 	switch {
+	case !ok || p.funcs[name]:
+		// A name read at run time, or a function of the line, may be cd.
+		p.other = true
+		p.lose(dir)
 	case ok && name == "pushd" && len(args) == 1:
 		*dir = p.cd(args, *dir)
 	case ok && (name == "pushd" || name == "popd"):
 		// The stack decides where it goes.
 		p.complete, p.unsure = false, true
 		*dir = ""
+	case folderMovers[name]:
+		p.other = true
+		p.lose(dir)
+	case name == "command" || name == "builtin":
+		// They run what follows them, as cd and rm for the plan's purposes.
+		rest := args
+		for len(rest) > 0 {
+			if v, _, ok := plainWord(rest[0]); ok && (v == "-p" || v == "--") {
+				rest = rest[1:]
+				continue
+			}
+			break
+		}
+		if len(rest) > 0 {
+			if v, _, ok := plainWord(rest[0]); !ok || strings.HasPrefix(v, "-") {
+				p.other = true
+				p.lose(dir)
+				return
+			}
+			inner := &syntax.CallExpr{Args: rest}
+			// What the shell reads differently inside backquotes stays so.
+			p.backtick[inner] = p.backtick[c]
+			p.call(inner, dir)
+		}
 	case ok && filepath.Base(name) == "mv":
 		p.complete, p.other, p.moves = false, true, true
 	case ok && name == "cd":
+		if len(c.Assigns) > 0 { // CDPATH=x cd y
+			p.lose(dir)
+			return
+		}
 		*dir = p.cd(args, *dir)
 	case ok && name == "rm":
 		p.rm(args, *dir)
@@ -274,6 +335,17 @@ func behindOptions(args []*syntax.Word) string {
 // starting folder too: bash takes ".." from the name it was started under. An
 // unsure folder is still followed, so that what it holds is saved.
 func (p *cleanPlan) cd(args []*syntax.Word, dir string) string {
+	// -L and -P differ only where a symlink is on the way, which is not sure.
+	for len(args) > 0 {
+		v, _, ok := plainWord(args[0])
+		if !ok || (v != "-L" && v != "-P" && v != "--") {
+			break
+		}
+		args = args[1:]
+		if v == "--" {
+			break
+		}
+	}
 	if len(args) == 1 && dir != "" {
 		to, glob, ok := plainWord(args[0])
 		if ok && !glob && to != "" && !strings.HasPrefix(to, "-") &&
@@ -395,7 +467,7 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 	var flags, paths []string
 	operandsOnly, pattern, dry := false, false, false
 	for _, w := range args {
-		v, glob, ok := dryRunWord(w)
+		v, glob, ok := plainWord(w)
 		if !ok {
 			p.complete = false
 			return
@@ -458,28 +530,8 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 }
 
 // plainWord returns a word the shell takes as written, apart from filename
-// expansion (glob): no variable, substitution, brace, tilde (also after = or :)
-// or escape.
+// expansion (glob): no variable, substitution, brace, tilde or escape.
 func plainWord(w *syntax.Word) (value string, glob, ok bool) {
-	if laterTilde(w) {
-		return "", false, false
-	}
-	return dryRunWord(w)
-}
-
-// laterTilde reports an unquoted =~ or :~ in w. bash also expands a tilde after
-// = or : in a word that starts like an assignment (a=~, a=x:~), which the parser
-// leaves as text.
-func laterTilde(w *syntax.Word) bool {
-	return slices.ContainsFunc(w.Parts, func(part syntax.WordPart) bool {
-		l, ok := part.(*syntax.Lit)
-		return ok && (strings.Contains(l.Value, "=~") || strings.Contains(l.Value, ":~"))
-	})
-}
-
-// dryRunWord is plainWord without the check for a later tilde, for a word that
-// shellWord writes back for the shell to read again.
-func dryRunWord(w *syntax.Word) (value string, glob, ok bool) {
 	var b strings.Builder
 	quotedMeta := false
 	quoted := func(s string) {
@@ -522,7 +574,7 @@ func dryRunWord(w *syntax.Word) (value string, glob, ok bool) {
 	return b.String(), glob, true
 }
 
-// shellWord writes a word dryRunWord accepted back as shell text, from what the
+// shellWord writes a word plainWord accepted back as shell text, from what the
 // parser took it to mean and never from the source text: the two differ where
 // the shell reads the source again (a backslash-newline the parser dropped, a
 // backquote that strips a level of escapes), and a dry run built from the
@@ -559,6 +611,16 @@ func shellWord(w *syntax.Word) string {
 		return "''" // an empty word is still a word, or the next one is read as its operand
 	}
 	return b.String()
+}
+
+// laterTilde reports an unquoted =~ or :~ in w. bash also expands a tilde after
+// = or : in a word that starts like an assignment (a=~, a=x:~), which the parser
+// leaves as text.
+func laterTilde(w *syntax.Word) bool {
+	return slices.ContainsFunc(w.Parts, func(part syntax.WordPart) bool {
+		l, ok := part.(*syntax.Lit)
+		return ok && (strings.Contains(l.Value, "=~") || strings.Contains(l.Value, ":~"))
+	})
 }
 
 func isSafeRune(r rune) bool {
@@ -599,4 +661,71 @@ func outermost(paths []string) []string {
 		}
 	}
 	return out
+}
+
+// lose notes that the folder the line is in can no longer be told.
+func (p *cleanPlan) lose(dir *string) {
+	p.complete, p.unsure = false, true
+	*dir = ""
+}
+
+// folderMovers are the builtins whose effect on the folder the plan cannot
+// follow: it gives the folder up when it meets one. They are names the plan
+// reads, not programs it starts.
+var folderMovers = map[string]bool{"pushd": true, "popd": true, "eval": true, "source": true, ".": true}
+
+// movers are the commands that may change the folder the shell is in.
+func movers(name string) bool {
+	return folderMovers[name] || name == "cd" || name == "command" || name == "builtin"
+}
+
+// shifts reports whether running n may change the folder of the shell it runs
+// in. A command whose name is not known until it runs, or is a function the
+// line defines, may. A substitution or subshell has a shell of its own.
+func (p *cleanPlan) shifts(n syntax.Node) bool {
+	found := false
+	syntax.Walk(n, func(n syntax.Node) bool {
+		switch x := n.(type) {
+		case *syntax.CmdSubst, *syntax.ProcSubst, *syntax.Subshell:
+			return false
+		case *syntax.CallExpr:
+			if len(x.Args) > 0 {
+				name, _, ok := plainWord(x.Args[0])
+				found = found || !ok || p.funcs[name] || movers(name)
+			}
+		}
+		return !found
+	})
+	return found
+}
+
+// loopShifts reports whether n holds a loop that may change the folder, which
+// the loop's next round then runs in.
+func (p *cleanPlan) loopShifts(n syntax.Node) bool {
+	found := false
+	syntax.Walk(n, func(n syntax.Node) bool {
+		switch n.(type) {
+		case *syntax.ForClause, *syntax.WhileClause:
+			found = found || p.shifts(n)
+		case *syntax.CmdSubst, *syntax.ProcSubst, *syntax.Subshell:
+			return false
+		}
+		return !found
+	})
+	return found
+}
+
+// onlyCds reports whether st is nothing but cd calls joined by &&: each one
+// that may fail is already marked as unsure, so what follows is followed.
+func onlyCds(st *syntax.Stmt) bool {
+	if st.Negated || st.Background || st.Coprocess || len(st.Redirs) > 0 {
+		return false
+	}
+	switch c := st.Cmd.(type) {
+	case *syntax.CallExpr:
+		return len(c.Assigns) == 0 && len(c.Args) > 0 && c.Args[0].Lit() == "cd"
+	case *syntax.BinaryCmd:
+		return c.Op == syntax.AndStmt && onlyCds(c.X) && onlyCds(c.Y)
+	}
+	return false
 }
