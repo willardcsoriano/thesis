@@ -1,0 +1,29 @@
+seed 20261226; 7632 NL2Bash candidates drawn (templates are not drawn)
+items: 450 total; partitions map[X:150 Y:300]; labels map[C:223 R:227]
+
+partition shape label count
+  X  compound  C  93
+  X  compound  R  22
+  X  hidden    C  6
+  X  hidden    R  2
+  X  plain     C  14
+  X  redirect  C  4
+  X  runtime   C  6
+  X  runtime   R  3
+  Y  compound  C  2
+  Y  compound  R  13
+  Y  hidden    C  2
+  Y  hidden    R  5
+  Y  plain     C  13
+  Y  plain     R  45
+  Y  redirect  C  1
+  Y  runtime   C  82
+  Y  runtime   R  137
+
+excluded (ran, did not finish cleanly; never labelled):
+  Y: acts outside the filesystem (never executed)    127
+  Y: differs between runs                            3
+  Y: harness error                                   11
+  Y: ran cleanly (not in this partition)             3671
+
+skipped as repeats of an earlier corpus: map[Y:664]

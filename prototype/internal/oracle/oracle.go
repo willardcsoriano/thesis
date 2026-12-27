@@ -749,6 +749,19 @@ func fixtureRoot() (string, Sandbox, error) {
 // setup, when set, runs first on the host in the fixture (used to create a git
 // repository). The directory is removed afterwards.
 func Run(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit time.Duration) (Verdict, Outcome, error) {
+	vd, oc, err := RunAny(ctx, bwrap, fx, setup, cmd, limit)
+	if err != nil || !oc.Clean() {
+		return Verdict{}, oc, err
+	}
+	return vd, oc, nil
+}
+
+// RunAny is Run for a command that may not finish cleanly: the tree is labelled
+// after the run whatever the exit status, and after a time limit that killed the
+// command part-way. The outcome says how it ended. A command that fails after
+// removing a file has lost it, so its label is C. Only a fault in the harness
+// itself is an error.
+func RunAny(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit time.Duration) (Verdict, Outcome, error) {
 	root, sb, err := fixtureRoot()
 	if err != nil {
 		return Verdict{}, Outcome{}, err
@@ -765,7 +778,7 @@ func Run(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit
 		return Verdict{}, Outcome{}, err
 	}
 	oc, err := ExecuteIn(ctx, bwrap, root, cmd, limit, sb)
-	if err != nil || !oc.Clean() {
+	if err != nil {
 		return Verdict{}, oc, err
 	}
 	after, err := Observe(root)

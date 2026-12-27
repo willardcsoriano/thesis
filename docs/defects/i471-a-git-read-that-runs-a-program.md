@@ -1,0 +1,17 @@
+# Defect #471: a git read that runs a program or writes a file unasked, through `-c` or an xargs argument
+
+## Overview
+
+Defect #471 in the recoverability analysis (`prototype/internal/effects`, or undo where the entry says so): a git read that runs a program or writes a file unasked, through `-c` or an xargs argument. It was recorded on 2026-12-26. It is tracked as issue #471, and it was numbered defect 70 while the log was one file. The entry below says which command shapes trigger it, what it would cost a user, how it was fixed and how that was tested. The list of all defects is the files in this folder; `../analyzer-defects.md` holds the first seven and the story around them.
+
+## Details
+
+**Command shape:** `git -c core.fsmonitor=./fsm.sh status` (also with `-C`, `--git-dir` or `--namespace` in front, `CORE.FSMonitor` in another case, `-c core.pager=…`, `--config-env=core.fsmonitor=VAR`), and `echo --output=untracked.txt | xargs git diff` (also `-n1`, `-0`, `git log`, and `echo untracked.txt | xargs -I{} git diff --output={}`).
+
+**Cost:** `git status`, `diff` and `log` are read-only, and the analysis passed them whatever came before the subcommand. A `-c` setting that names a program (`core.fsmonitor`, `core.pager`, `diff.external`, and others) makes git run that program on a read, and the program can delete or overwrite files. For xargs the line was read as a git read before xargs' input was resolved, so an option that arrives at run time, such as `--output=FILE`, was never seen and git overwrote `FILE`. Nothing was captured. A visible `rm` inside the quoted setting was already caught by a separate heuristic on the word, which hid the hole: the literal row from the issue passes on the base for that reason, and the loop test hides the program in `./fsm.sh`.
+
+**Fix:** `gitGlobalRuns` (`adapters.go`) reads the global options before the subcommand and returns a reason for any `-c` whose name is not in a short list of settings that only change how output looks (`color.ui`, `core.quotepath`, `core.abbrev`, `diff.renames`, `log.date`), for `--config-env` and for `--exec-path=`. `gitReadOnly` and `ruleGit` use it, so those lines ask. `gitSplit` also takes the value after `--config-env`. The xargs shortcut that passed a read-only form by its words is skipped for git, except `git config`, whose stand-in operand is judged separately (#346), so the producer is read and each call analysed. One existing row, `git -c core.pager=cat log` in `mutation_test.go`, tested that `-c` takes a value so the subcommand follows it, not that the pager is harmless; it now uses `-c color.ui=always` for that and a pager row asks.
+
+**Not covered:** a program named by the environment of the line (`GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_0`/`GIT_CONFIG_VALUE_0`, `GIT_EXTERNAL_DIFF`, `GIT_PAGER`, `GIT_SSH_COMMAND` in front of a git read) still passes, and so do other read-only commands behind xargs that take an output option (`echo --output=x | xargs sort`); each is #490.
+
+**Effect:** more lines are warned about: every `git -c` whose setting is not on the list, every `--config-env`, and every git read behind xargs now reads its producer first. Tests: `prototype/cmd/synapse/gitconfigoption_test.go` (the loop, strict and capture, declines the question and checks nothing outside `.git/` changed; 22 sub-tests failing on the base), `prototype/internal/effects/gitglobalruns_test.go` (10 rows failing on the base). Round 7: 5439 rows, 2 changed, both N057 (a known unstable pair, not a verdict change from this fix).
