@@ -516,6 +516,18 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Effect:** `--one-top-level` lines that overwrite a file are now captured, and an ambiguous or unknown spelling asks. Tests: `prototype/cmd/synapse/taronetoplevel_test.go` (the loop, strict and capture, 20 lines: 26 of 40 runs fail on the base, none after), `prototype/internal/effects/taropts_test.go` (the plan for 11 lines, 9 fail on the base).
 
+## Defect 76: `xargs -a` reading a list the line had already rewritten (2026-12-26, #477)
+
+**Command shape:** `tar xf a.tar && xargs -a list rm`, `tar xf a.tar; xargs -a list truncate -s 0`, and the same with `echo b.txt > list`, `>>`, `printf`, `cp new.list list`, `mv new.list list`, `sed -i … list`, `tee list < new.list`, `rm list && cp …`, `ln -sf new.list list`, `touch list`, with `--arg-file`, `-ra ./list`, `-n1` or a `cd .` between.
+
+**Cost:** `xargs -a FILE` was analysed with the list as it is on disk before the line. When the archive's `list` names `b.txt` and the `list` on disk names `a.txt`, the line removed `b.txt` and the plan listed `a.txt`, so nothing captured `b.txt` and undo could not restore it. The same held for any earlier part of the line that made the list name other files.
+
+**Fix:** the `-a` case in `st.xargs` now asks through `lineChangesUnder` when an earlier part of the line created, wrote, moved into, removed or touched the list (resolved through symlinks, so `./list` and a link to it count). The pipe form (`cat list | xargs rm`) was already refused by the producer check, and the redirect form (`xargs rm < list`) by the "somewhere the analysis cannot see" exit; the loop test keeps both that way.
+
+**Not covered:** the line still asks when the list changes, it does not read the list as the line will leave it (the content a `tar` member or a `sed -i` will write is not computed); a list changed by a command the analysis does not model as a write is caught only if its own rule records the write.
+
+**Effect:** a line that rewrites the list it then hands to `xargs -a` asks. Tests: `prototype/cmd/synapse/xargslist_test.go` (the loop, strict and capture, 26 lines: 28 of 52 runs fail on the base, none after), `prototype/internal/effects/xargslist_test.go` (the plan for 18 lines, 13 fail on the base).
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
