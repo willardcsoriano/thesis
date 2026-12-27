@@ -105,3 +105,63 @@ func TestUndoStillRestoresAFileTheLineWrote(t *testing.T) {
 		})
 	}
 }
+
+// A file overwritten by a move is restored although the file now there has the
+// same bytes as the original: it is the moved file (#509 review).
+func TestUndoRestoresAFileAMoveOverwroteWithIdenticalBytes(t *testing.T) {
+	lines := []string{
+		"mv a b",
+		"mv a important",
+		"mv -f a important",
+		"mv -T a important",
+		"mv a d/x",
+		"mv -f b a",
+		"mv important a",
+		"mv a important; mv b a",
+		"mv a important; mv b a; mv important b",
+		"mv a important; rm b",
+		"rm important; mv a important",
+		"rm u; mv a important",
+		"rm u; mv a important; mv b a",
+		"cp a d/x && mv a d/x",
+	}
+	// Off mode takes no capture of a move's overwritten file, with or without
+	// this fix (documented limit), so only the modes that capture are checked.
+	files := map[string]string{"important": "same\n", "a": "same\n", "b": "same\n", "u": "u\n", "d/x": "same\n"}
+	for _, mode := range []string{"strict", "capture"} {
+		for _, line := range lines {
+			t.Run(mode+"/"+line, func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				dir := filepath.Join(t.TempDir(), "work")
+				for name, content := range files {
+					put(t, filepath.Join(dir, name), content)
+				}
+				if err := os.Symlink("important", filepath.Join(dir, "lnk")); err != nil {
+					t.Fatal(err)
+				}
+				t.Chdir(dir)
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", func(string) bool { return true }, &out, &errOut, journal)
+				entry, ok, err := undo.PeekLastJournal(journal)
+				if err != nil || !ok {
+					t.Fatalf("no journal entry: %v\n%s", err, errOut.String())
+				}
+				if errs := undo.Apply(entry); len(errs) != 0 {
+					t.Errorf("undo errors: %v", errs)
+				}
+				for name, want := range files {
+					if got, err := os.ReadFile(filepath.Join(dir, name)); err != nil || string(got) != want {
+						t.Errorf("%s after undo = %q (%v), want %q", name, got, err, want)
+					}
+				}
+				if text, err := os.Readlink(filepath.Join(dir, "lnk")); err != nil || text != "important" {
+					t.Errorf("lnk after undo = %q (%v)", text, err)
+				}
+			})
+		}
+	}
+}

@@ -365,6 +365,22 @@ func (e Entry) KeepObserved() Entry {
 		}
 		return true
 	}
+	// Paths a move touched, taken before pruning: a file a move put somewhere
+	// was not written in place, so its bytes matching the backup's proves
+	// nothing about the file it overwrote (#509 review).
+	movedOver := map[string]bool{}
+	abs := func(p string) string {
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(e.Dir, p)
+		}
+		return filepath.Clean(p)
+	}
+	for _, m := range e.Moves {
+		movedOver[abs(m.OldPath)], movedOver[abs(m.NewPath)] = true, true
+	}
+	for _, c := range e.Created {
+		movedOver[abs(c)] = true
+	}
 	var created []string
 	for _, c := range e.Created {
 		if reaches(c, 0) {
@@ -378,7 +394,7 @@ func (e Entry) KeepObserved() Entry {
 		}
 	}
 	e.Created, e.Moves = created, moves
-	e.ContentBackups = writtenBackups(e.ContentBackups)
+	e.ContentBackups = writtenBackups(e.ContentBackups, movedOver)
 	return e
 }
 
@@ -388,11 +404,13 @@ func (e Entry) KeepObserved() Entry {
 // file as the backup has it. Restoring such a backup at undo time would put old
 // bytes over whatever the person has written there since (#509). A file that
 // cannot be read, a link, or one whose bytes or permissions differ from the
-// backup keeps its backup.
-func writtenBackups(backups []ContentBackup) []ContentBackup {
+// backup keeps its backup. So does a path a move or a creation touched
+// (movedOver): the file there may be the moved one, with the same bytes as the
+// file it overwrote, and the backup is then the only copy of the original.
+func writtenBackups(backups []ContentBackup, movedOver map[string]bool) []ContentBackup {
 	var kept []ContentBackup
 	for _, cb := range backups {
-		if !leftAsBacked(cb) {
+		if movedOver[filepath.Clean(cb.Path)] || (cb.LinkTarget != "" && movedOver[filepath.Clean(cb.LinkTarget)]) || !leftAsBacked(cb) {
 			kept = append(kept, cb)
 		}
 	}

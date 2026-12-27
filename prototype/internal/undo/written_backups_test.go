@@ -112,3 +112,35 @@ func TestKeepObservedKeepsABackupOfALinkWrittenThrough(t *testing.T) {
 		t.Errorf("kept %d backups, want 1", len(kept))
 	}
 }
+
+// A file a move overwrote keeps its backup even when the file now there has the
+// backup's bytes: it is the moved file, not the original (#509 review).
+func TestKeepObservedKeepsABackupOfAFileAMoveOverwrote(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	dst := filepath.Join(dir, "dst")
+	if err := os.WriteFile(dst, []byte("same\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, errs := BackupContent([]string{dst})
+	if len(errs) != 0 || len(got) != 1 {
+		t.Fatalf("backup: %v %v", got, errs)
+	}
+	// The line moved a file with the same bytes onto dst.
+	if err := os.WriteFile(dst, []byte("same\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, e := range map[string]Entry{
+		"relative destination": {Dir: dir, ContentBackups: got, Moves: []Move{{OldPath: "src", NewPath: "dst"}}},
+		"absolute destination": {Dir: dir, ContentBackups: got, Moves: []Move{{OldPath: filepath.Join(dir, "src"), NewPath: dst}}},
+		"a move on again":      {Dir: dir, ContentBackups: got, Moves: []Move{{OldPath: "src", NewPath: "dst"}, {OldPath: "dst", NewPath: "elsewhere"}}},
+	} {
+		if kept := e.KeepObserved().ContentBackups; len(kept) != 1 {
+			t.Errorf("%s: kept %d backups, want 1", name, len(kept))
+		}
+	}
+	// Without a move the same file is left as it was and its backup is dropped.
+	if kept := (Entry{Dir: dir, ContentBackups: got}).KeepObserved().ContentBackups; len(kept) != 0 {
+		t.Errorf("no move: kept %d backups, want 0", len(kept))
+	}
+}
