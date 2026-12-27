@@ -832,6 +832,7 @@ func Apply(e Entry) []error {
 			errs = append(errs, fmt.Errorf("restoring %s: %w", item.OriginalPath, err))
 			continue
 		}
+		clearOtherShape(e, item)
 		if err := restoreTrashed(item, restoredCopy); err != nil {
 			errs = append(errs, fmt.Errorf("restoring %s from trash: %w", item.OriginalPath, err))
 		}
@@ -1036,6 +1037,36 @@ func moveBack(from, to string) error {
 		return err
 	}
 	return renameGranting(os.Rename, from, to)
+}
+
+// clearOtherShape makes room for a trashed item whose path now holds the other shape:
+// the item was a file and the line made a folder there (git checkout of a file whose
+// parent had been a file), or it was a folder and the line made a file. What stands
+// there cannot be the original, which is safe in the trash, so it was made by the line
+// and goes. A folder goes only as far as the paths the line is known to have created
+// and what is left empty; anything else in it stays, and the restore then reports it.
+func clearOtherShape(e Entry, item TrashedItem) {
+	if item.TrashPath == "" {
+		return
+	}
+	src, serr := os.Lstat(item.TrashPath)
+	dst, derr := os.Lstat(item.OriginalPath)
+	if serr != nil || derr != nil || src.IsDir() == dst.IsDir() {
+		return
+	}
+	if !dst.IsDir() {
+		_ = os.Remove(item.OriginalPath)
+		return
+	}
+	created := append([]string(nil), e.Created...)
+	sort.Sort(sort.Reverse(sort.StringSlice(created)))
+	for _, c := range created {
+		abs := filepath.Join(e.Dir, c)
+		if abs != item.OriginalPath && strings.HasPrefix(abs, item.OriginalPath+string(filepath.Separator)) {
+			_ = os.Remove(abs)
+		}
+	}
+	_ = os.Remove(item.OriginalPath)
 }
 
 // restoreTrashed moves a trashed item back. When a directory of the same name exists

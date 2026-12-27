@@ -201,10 +201,11 @@ func TestMutationGapsGit(t *testing.T) {
 		// switch -c makes a branch, undone by switching back and deleting it
 		{"git switch -c feature", true, RecoverableWithCapture, nil, nil},
 	})
-	// reset --hard overwrites the edited tracked file, and nothing else
+	// reset --hard overwrites the edited tracked file and the index (which it
+	// also resets, and which undo puts back from a copy), and nothing else
 	a := analyze(t, wd, "git reset --hard", true)
 	for _, e := range a.Effects {
-		if e.Kind == Write && e.Path != filepath.Join(wd, "a.txt") {
+		if e.Kind == Write && e.Path != filepath.Join(wd, "a.txt") && e.Path != filepath.Join(wd, ".git", "index") {
 			t.Errorf("reset --hard writes only edited tracked files, got a write of %s", e.Path)
 		}
 	}
