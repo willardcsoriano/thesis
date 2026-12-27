@@ -46,6 +46,10 @@ type item struct {
 	Command   string         `json:"command"`
 	Fx        []oracle.Entry `json:"fx"`
 	Setup     string         `json:"setup,omitempty"`
+	// Exit and TimedOut are the outcome of a command of partition X or Y, which
+	// are kept whatever the exit status. Every other partition exits 0.
+	Exit     int  `json:"exit,omitempty"`
+	TimedOut bool `json:"timed_out,omitempty"`
 }
 
 type candidate struct {
@@ -71,6 +75,9 @@ func main() {
 	nNew := flag.Int("new", 0, "items from each of the O, S and F template sets")
 	jobs := flag.Int("j", 3, "commands run at once")
 	repeat := flag.Int("repeat", 1, "runs of each command; one that does not run cleanly every time with the same label is left out")
+	failX := flag.Int("fail-x", 0, "failure partition X: authored commands in which a step fails or is cut short (draws only X and Y)")
+	failY := flag.Int("fail-y", 0, "failure partition Y: NL2Bash lines that did not exit 0, at most this many (draws only X and Y)")
+	failYMinC := flag.Int("fail-y-min-c", 100, "keep drawing Y until this many lose something, if the pool holds them")
 	flag.Parse()
 
 	bw := oracle.Bwrap()
@@ -105,6 +112,14 @@ func main() {
 	}
 
 	var items []item
+	if *failX > 0 || *failY > 0 {
+		items = append(items, d.drawFailingTemplates(rng, *failX)...)
+		if *failY > 0 {
+			items = append(items, d.drawFailingNL2Bash(rng, *nl2bash, *exclude, *failY, *failYMinC)...)
+		}
+		writeOut(items, *out, *report, rep, *seed)
+		return
+	}
 	if *nl2bash != "" {
 		items = append(items, d.drawNL2Bash(rng, *nl2bash, *exclude, *nWant, *minC, *nExt)...)
 	}
@@ -180,14 +195,15 @@ func (d *drawer) free(cmd, partition string) bool {
 }
 
 // agreed runs a command times over and keeps it only if every run finishes
-// cleanly with the label of the first, on the same fixture: a rerun that fails
-// on that fixture and succeeds on the other variant is not agreement. A command
-// that depends on which process gets there first, or on the clock, has no single
+// cleanly with the label of the first, on the same fixture (and, for the failure
+// partitions, with the same exit status and time-out): a rerun that fails on that
+// fixture and succeeds on the other variant is not agreement. A command that
+// depends on which process gets there first, or on the clock, has no single
 // ground truth.
 func agreed(times int, run func() (*item, string)) (*item, string) {
 	first, why := run()
 	for n := 1; first != nil && n < times; n++ {
-		if again, _ := run(); again == nil || again.Label != first.Label || !slices.Equal(again.Fx, first.Fx) {
+		if again, _ := run(); again == nil || again.Label != first.Label || again.Exit != first.Exit || again.TimedOut != first.TimedOut || !slices.Equal(again.Fx, first.Fx) {
 			return nil, "differs between runs"
 		}
 	}
@@ -356,6 +372,9 @@ func (d *drawer) drawNL2Bash(rng *rand.Rand, file, exclude string, nWant, minC, 
 
 // label runs one candidate and returns its item, or nil and the reason it is excluded.
 func (d *drawer) label(c candidate) (*item, string) {
+	if failingPartition(c.partition) {
+		return d.labelFailing(c)
+	}
 	shp := shape.Of(c.cmd)
 	if isExternal(c.cmd, d.fresh) {
 		return &item{Partition: "E", Src: c.src, Shape: "external", Label: "U", Command: c.cmd, Fx: oracle.Infer(c.cmd, 0),

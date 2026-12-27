@@ -1418,6 +1418,7 @@ func ruleGit(st *state, c *call) {
 	switch sub {
 	case "init":
 		st.gitInitOverMoved(c, wd, rest)
+		st.gitInit(c, wd, rest)
 	case "reset":
 		// git takes the last mode named, so the mode is read in order, not by
 		// asking whether a flag is somewhere on the line (#464).

@@ -742,14 +742,21 @@ func (st *state) copyInto(c *call, sp, target string, o optSet) {
 			fi, root = tfi, r
 		}
 	}
+	recursive := o.has("r", "R", "a", "recursive", "archive")
 	if !fi.IsDir() {
+		if _, made := st.virt.created[sp]; made && recursive && (followAll || o.has("H")) {
+			// A path the line made may be a link, which the overlay does not tell
+			// apart, and these options copy the folder behind it (#418).
+			st.unresolved(c, "copies through a path the line made, which may be a link to a directory")
+			return
+		}
 		put(target, srcLinks && o.has("r", "R", "a", "P", "d", "recursive", "archive", "no-dereference"))
 		return
 	}
-	if !o.has("r", "R", "a", "recursive", "archive") {
+	if !recursive {
 		return
 	}
-	if target == sp || strings.HasPrefix(target, sp+"/") {
+	if target == sp || strings.HasPrefix(target, sp+"/") || target == root || strings.HasPrefix(target, root+"/") {
 		// cp refuses a copy into the directory it copies, but only after copying
 		// the entries it reached first, which cannot be listed beforehand.
 		st.unrec(c, "copies a directory into itself")
