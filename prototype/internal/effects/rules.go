@@ -660,7 +660,7 @@ func ruleMv(st *state, c *call) {
 			} else {
 				st.add(c, Effect{Kind: Write, Path: target})
 			}
-			if bp, ok := backupPath(c.args, target); ok {
+			if bp, ok := backupPath(o, target); ok {
 				st.createOrOverwrite(c, bp)
 			}
 		} else {
@@ -915,7 +915,7 @@ func ruleCp(st *state, c *call) {
 		if (destIsDir || len(srcs) > 1) && !contents {
 			target = filepath.Join(dest, filepath.Base(sp))
 		}
-		if hasAny(c.args, "--parents") {
+		if o.has("parents") {
 			// The whole source path is recreated under the destination directory.
 			target = filepath.Join(dest, strings.TrimLeft(filepath.Clean(s), "/"))
 			var missing []string
@@ -928,7 +928,7 @@ func ruleCp(st *state, c *call) {
 				st.add(c, Effect{Kind: Create, Path: d, Dir: true})
 			}
 		}
-		if bp, ok := backupPath(c.args, target); ok {
+		if bp, ok := backupPath(o, target); ok {
 			if _, exists := st.lstat(target); exists {
 				st.createOrOverwrite(c, bp)
 			}
@@ -1238,25 +1238,13 @@ func (st *state) createOrOverwrite(c *call, p string) {
 // backupPath is where mv -b, cp -b and their kin put the copy of a destination they are about
 // to replace, and whether they make one. GNU semantics: a simple suffix (~ unless -S), or
 // numbered .~N~ names when asked for or when numbered backups already exist.
-func backupPath(args []string, dest string) (string, bool) {
-	on, control, suffix := false, "", "~"
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--":
-			i = len(args)
-		case a == "--backup":
-			on = true
-		case strings.HasPrefix(a, "--backup="):
-			on, control = true, strings.TrimPrefix(a, "--backup=")
-		case a == "-S" && i+1 < len(args):
-			i++
-			suffix = args[i]
-		case strings.HasPrefix(a, "--suffix="):
-			suffix = strings.TrimPrefix(a, "--suffix=")
-		case len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.Trim(a[1:], "abdfilnprsuvxPRTHLUZ") == "" && strings.Contains(a, "b"):
-			on = true
-		}
+func backupPath(o optSet, dest string) (string, bool) {
+	// -S and --suffix turn backups on by themselves (GNU cp and mv, checked).
+	on := o.has("b", "backup", "S", "suffix")
+	control, _ := o.val("backup")
+	suffix := "~"
+	if v, has := o.val("S", "suffix"); has {
+		suffix = v
 	}
 	if !on {
 		return "", false

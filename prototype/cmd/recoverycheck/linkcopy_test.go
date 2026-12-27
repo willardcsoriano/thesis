@@ -160,3 +160,20 @@ func TestLaterPartsThroughALinkCopiedIntoRestoreOrAsk(t *testing.T) {
 		"rsync -a a.txt lnk/ && mv lnk/a.txt b.txt",
 	})
 }
+
+// The word after -S or --suffix is the backup suffix, however it is spelled: it
+// must not be read as an option, or the file named by it is overwritten unlisted
+// (#446).
+func TestBackupSuffixThatLooksLikeAnOption(t *testing.T) {
+	for _, suffix := range []string{"--par", "--parents", "--no-clob", "--arch"} {
+		setup := "mkdir bsrc bout && echo new > bsrc/a.txt && echo precious > bout/a.txt && echo keep > bout/a.txt" + suffix
+		askOrRestore(t, setup, []string{
+			"cp -b -S " + suffix + " bsrc/a.txt bout",
+			"cp -b --suffix " + suffix + " bsrc/a.txt bout",
+			"cp -b --suffix=" + suffix + " bsrc/a.txt bout",
+			"cp -bS " + suffix + " bsrc/a.txt bout",
+			"cp -S" + suffix + " bsrc/a.txt bout",
+			"mv --suffix " + suffix + " bsrc/a.txt bout",
+		})
+	}
+}

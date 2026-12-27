@@ -2,13 +2,14 @@
 
 ## Overview
 
-Defect #293 in the recoverability analysis (`prototype/internal/effects`): copies through a symlink, and `rsync` filling a destination the line removed, were listed against the wrong directory. It was recorded on 2026-12-25 and is tracked as issue #293; it was numbered defect 31 while the log was one file. The entry below says which command shapes trigger it, what it would cost a user, how it was fixed and how that was tested.
+Defect #293 in the recoverability analysis (`prototype/internal/effects`): copies through a symlink, and `rsync` filling a destination the line removed, were listed against the wrong directory. It was recorded on 2026-12-25 and is tracked as issue #293; it was numbered defect 31 while the log was one file. A second part, found by review of the fix, concerns how `cp` and `mv` backup options were read. The entries below say which command shapes trigger each one, what it would cost a user, how it was fixed and how that was tested.
 
 ## Table of Contents
 
 - [Overview](#overview)
 - [Details](#details)
   - [Copies through a symlink](#copies-through-a-symlink)
+  - [Backup options read by hand](#backup-options-read-by-hand)
 
 ## Details
 
@@ -23,3 +24,13 @@ Defect #293 in the recoverability analysis (`prototype/internal/effects`): copie
 **Effect:** more lines ask, including harmless "clean then sync" lines such as `rm -r build && rsync -a src/ build/`, which is accepted. A copy or `rsync` into a link to a directory records the files under the real directory, so a later call that is not read-only and names them by the link (`cd lnk`, `lnk/x`, `--target-directory=lnk`) asks, even when it only reads them.
 
 **Evidence:** `prototype/internal/effects/linkcopy_test.go` and `prototype/cmd/recoverycheck/linkcopy_test.go`, which runs each line in the sandbox and compares the folder after undo.
+
+### Backup options read by hand
+
+**Command shape:** `cp -b --suffix --par a out`, `cp -b -S --parents a out`, `cp -S .bak a out` and `cp -S.bak a out`, where `out` already holds the file the backup is written to; and the same with `mv`.
+
+**Cost:** that file was overwritten with nothing captured. The function that predicts the backup's name had its own reader of the raw words: it did not know `--suffix` with its value as a separate word or `-S` with the value attached, and it did not know that `-S` turns backups on without `-b` (GNU coreutils 9.7). A suffix of `--parents` was also taken for the `--parents` option.
+
+**Fix:** the backup name and `--parents` are now read from the options the shared parser produces, so a word that is an option's value is never read as an option.
+
+**Evidence:** `TestBackupSuffixThatLooksLikeAnOption` in `prototype/cmd/recoverycheck/linkcopy_test.go`.
