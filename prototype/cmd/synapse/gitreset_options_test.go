@@ -53,12 +53,12 @@ func TestGitResetOptionsAreAskedAndUndoneOrSaidNotToBe(t *testing.T) {
 					t.Fatal(err)
 				}
 				if !c.plain {
-					if ok && entry.GitReset != "" {
+					if ok && len(entry.GitResets()) > 0 {
 						t.Errorf("recorded a HEAD that may be of the wrong repository: %+v", entry)
 					}
 					return
 				}
-				if !ok || entry.GitReset == "" {
+				if !ok || len(entry.GitResets()) == 0 {
 					t.Fatalf("no HEAD recorded: %+v", entry)
 				}
 				if errs := undo.Apply(entry); len(errs) != 0 {
