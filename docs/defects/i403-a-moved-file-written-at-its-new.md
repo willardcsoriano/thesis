@@ -24,4 +24,6 @@ The first fix missed three shapes, each of which still lost the source's bytes.
 2. The file was moved into a folder that was then moved, and was written under the new folder name. The share is re-keyed under that name.
 3. A removal of the moved name that may not run (`&& false && rm`, `|| rm`, inside an `if` or loop, `rm -i`) ended the share at once. It now ends it only if the line is certain to reach the removal, and a create onto a still-shared name writes through the same inode, so it captures the bytes.
 
+Joined with #496 (2026-12-27), which lets a write demote a whole chain of moves: a write in a nested shell demotes the chain through the same pending list, and a share follows a later move of the file or of a folder above it.
+
 **Evidence:** `prototype/internal/effects/movedwritten_test.go` and the added rows of the loop test fail without this fix. The undo of a move into a folder that is then moved can still leave a stray copy or folder behind, with or without a write (checked 2026-12-27 by running the three folder rows as exact comparisons: two fail). That is no loss and is on the rolling list #553 (first filed as #534), so those rows check only that the bytes come back.
