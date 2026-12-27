@@ -154,3 +154,75 @@ func TestGitResetUnknownRevisionIsNotRecoverableByGuess(t *testing.T) {
 		t.Fatalf("an unknown revision produced an inverse: %+v", a.Plan().Captures)
 	}
 }
+
+// git takes the last of the reset modes named, and an abbreviation counts when it names
+// only one of them (#464).
+func TestResetModeIsTheLastNamed(t *testing.T) {
+	for args, want := range map[string]string{
+		"":                  "mixed",
+		"--soft":            "soft",
+		"--soft --mixed":    "mixed",
+		"--hard --soft":     "soft",
+		"--soft --hard":     "hard",
+		"--so --ha":         "hard",
+		"--m":               "mixed", // ambiguous with merge: not a mode, so the default stays
+		"--keep --soft":     "soft",
+		"--soft -- --hard":  "soft",
+		"HEAD~1 --hard":     "hard",
+		"--no-such --mixed": "mixed",
+	} {
+		if got := resetMode(strings.Fields(args)); got != want {
+			t.Errorf("resetMode(%q) = %q, want %q", args, got, want)
+		}
+	}
+}
+
+// A revision git resolves but a ^{type} suffix would mangle (a message search, a path
+// inside a revision, the branch before this one) is resolved, not mistaken for a path.
+func TestGitRewindResolvesRevisionsByMessageAndPath(t *testing.T) {
+	wd := rewindRepo(t)
+	if out, err := execIn(wd, "git", "-c", "user.email=t@t", "-c", "user.name=t", "checkout", "-q", "-b", "other"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := execIn(wd, "git", "checkout", "-q", "-"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	clean := filepath.Join(wd, "clean.txt")
+	for _, cmd := range []string{
+		"git checkout :/c1 -- clean.txt",
+		"git restore --source=:/c1 clean.txt",
+	} {
+		a := analyze(t, wd, cmd, true)
+		found := false
+		for _, c := range capturesOf(a)[Content] {
+			found = found || c.Path == clean
+		}
+		if !found {
+			t.Errorf("%s: clean.txt is rewritten but not captured: %+v", cmd, a.Plan().Captures)
+		}
+	}
+	a := analyze(t, wd, "git reset --soft :/c1", true)
+	if len(capturesOf(a)[Inverse]) == 0 {
+		t.Errorf("git reset --soft :/c1 moves the branch but records no inverse: %+v", a.Plan().Captures)
+	}
+}
+
+// git restore --staged and --staged --worktree change the index, which is put back
+// from a copy.
+func TestGitRestoreStagedKeepsTheIndex(t *testing.T) {
+	wd := rewindRepo(t)
+	if out, err := execIn(wd, "git", "add", "dirty.txt"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	index := filepath.Join(wd, ".git", "index")
+	for _, cmd := range []string{"git restore -S dirty.txt", "git restore -SW dirty.txt", "git restore --staged --worktree dirty.txt"} {
+		a := analyze(t, wd, cmd, true)
+		found := false
+		for _, c := range capturesOf(a)[Content] {
+			found = found || c.Path == index
+		}
+		if !found {
+			t.Errorf("%s: the index changes but is not kept: %+v", cmd, a.Plan().Captures)
+		}
+	}
+}

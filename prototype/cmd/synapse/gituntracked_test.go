@@ -51,6 +51,15 @@ var untrackedLines = []string{
 	"git checkout -q -f other~0",
 	"git reset -q --hard refs/heads/other",
 	"git checkout -q -f $(git rev-parse other)",
+	// A forced branch creation writes the start point's files like a forced switch.
+	"git checkout -q -f -b nb other",
+	"git switch -q -f -c nb other",
+	"git checkout -q -fb nb other",
+	"git checkout -q -f -B nb other",
+	"git switch -q -f -C nb other",
+	"git switch -q --force --create nb other",
+	"git switch -q -f --create=nb other",
+	"git checkout -q -f -bnb other",
 }
 
 // untrackedRow runs the loop on line over the repository setup builds, in each
@@ -102,7 +111,8 @@ func TestUntrackedFileInTheWayIsSavedOrAskedAbout(t *testing.T) {
 
 // A branch named like a file or a folder is still the branch. The check took any
 // first operand that exists as a path, so a branch "docs" beside docs/ ran with no
-// copy of what it overwrote.
+// copy of what it overwrote. Nor is the branch name then a path: read as one, a
+// forced switch saved only what lay under it and lost the edit to "kept".
 func TestBranchNamedLikeAFileOrFolderIsStillTheCommit(t *testing.T) {
 	lines := []string{
 		"git checkout -q -f other",
@@ -120,6 +130,7 @@ func TestBranchNamedLikeAFileOrFolderIsStillTheCommit(t *testing.T) {
 		for _, line := range lines {
 			untrackedRow(t, line, func(t *testing.T) (string, string) {
 				dir, parent := untrackedInTheWay(t)
+				put(t, filepath.Join(dir, "kept"), "not committed")
 				mk(dir)
 				return dir, parent
 			})
@@ -128,9 +139,8 @@ func TestBranchNamedLikeAFileOrFolderIsStillTheCommit(t *testing.T) {
 }
 
 // An untracked file where the commit has a folder: git replaces it with the folder.
-// Undo cannot write a file where that folder now is, so the line is not resolved
-// and the person is told undo will not bring the file back.
-func TestFileWhereTheCommitHasAFolderIsNotPromisedBack(t *testing.T) {
+// Undo removes what was made under the folder, and then puts the file back.
+func TestFileWhereTheCommitHasAFolderIsPutBack(t *testing.T) {
 	for _, line := range []string{
 		"git checkout -q -f other",
 		"git switch -q -f other",
@@ -174,9 +184,15 @@ func ignoredInTheWay(t *testing.T) (dir, parent string) {
 // must hold what it held, unless the person was told undo will not bring it back.
 func ignoredRow(t *testing.T, line string) {
 	t.Helper()
+	ignoredRowOn(t, line, ignoredInTheWay)
+}
+
+// ignoredRowOn is ignoredRow over another repository.
+func ignoredRowOn(t *testing.T, line string, setup func(t *testing.T) (dir, parent string)) {
+	t.Helper()
 	for _, mode := range []string{"strict", "capture"} {
 		t.Run(mode+"/"+line, func(t *testing.T) {
-			dir, _ := ignoredInTheWay(t)
+			dir, _ := setup(t)
 			t.Setenv("SYNAPSE_ANALYSIS", mode)
 			journal := filepath.Join(t.TempDir(), "undo.log")
 			server := scriptedOllamaServer(t, []string{line, "DONE"})
@@ -219,7 +235,116 @@ func TestIgnoredFileInTheWayOfAnUnforcedSwitchIsSavedOrAskedAbout(t *testing.T) 
 		"git checkout -q $(git rev-parse other)",
 		"git switch -q --create nb other",
 		"git checkout -q -B nb other",
+		"git switch -q --cre=nb other",
+		// #548: the create option after the start point.
+		"git switch -q -m other -c nb",
+		"git checkout -q -m other -b nb",
 	} {
 		ignoredRow(t, line)
+	}
+}
+
+// A branch that exists only on a remote is made and switched to by the same two
+// lines, and writes over an ignored file just as a local one does.
+func TestIgnoredFileInTheWayOfABranchMadeFromARemoteIsSavedOrAskedAbout(t *testing.T) {
+	remoteOnly := func(t *testing.T) (string, string) {
+		dir, parent := ignoredInTheWay(t)
+		up := filepath.Join(parent, "up.git")
+		runGit(t, parent, "clone", "-q", "--bare", dir, up)
+		runGit(t, dir, "remote", "add", "origin", up)
+		runGit(t, dir, "fetch", "-q", "origin")
+		runGit(t, dir, "update-ref", "refs/remotes/origin/far/dev", "refs/remotes/origin/other")
+		return dir, parent
+	}
+	for _, line := range []string{
+		"git checkout -q far/dev",
+		"git switch -q far/dev",
+		"git checkout -q -m far/dev",
+	} {
+		ignoredRowOn(t, line, remoteOnly)
+	}
+}
+
+// A rename pair hides one of its two names: git diff --name-only prints only the
+// new name. When a staged file has the content the other commit holds under the
+// path of an untracked file, git pairs the two, the untracked name is never
+// listed, and the commit overwrote it with no copy. The preview turns rename
+// detection off, whatever diff.renames says.
+const renameBody = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n"
+
+func renamePairedWithOther(t *testing.T) (dir, parent string) {
+	t.Helper()
+	dir, parent = cleanRepo(t)
+	runGit(t, dir, "checkout", "-q", "-b", "other")
+	put(t, filepath.Join(dir, "gone.txt"), renameBody)
+	runGit(t, dir, "add", "gone.txt")
+	runGit(t, dir, "commit", "-q", "-m", "other")
+	runGit(t, dir, "checkout", "-q", "-")
+	put(t, filepath.Join(dir, "renamed.txt"), renameBody)
+	runGit(t, dir, "add", "renamed.txt")
+	put(t, filepath.Join(dir, "gone.txt"), "mine gone.txt")
+	return dir, parent
+}
+
+func renamePairedWithHead(t *testing.T) (dir, parent string) {
+	t.Helper()
+	dir, parent = cleanRepo(t)
+	put(t, filepath.Join(dir, "gone.txt"), renameBody)
+	runGit(t, dir, "add", "gone.txt")
+	runGit(t, dir, "commit", "-q", "-m", "gone")
+	runGit(t, dir, "mv", "gone.txt", "old.txt")
+	put(t, filepath.Join(dir, "gone.txt"), "mine gone.txt")
+	return dir, parent
+}
+
+func TestRenamePairDoesNotHideTheFileTheCommitWrites(t *testing.T) {
+	for _, line := range []string{
+		"git checkout -q other -- .",
+		"git checkout -q other .",
+		"git restore -q --source=other .",
+	} {
+		untrackedRow(t, line, renamePairedWithOther)
+	}
+	for _, line := range []string{
+		"git checkout -q HEAD -- .",
+		"git restore -q --source=HEAD .",
+		"git reset -q --hard",
+		"git checkout -q -f",
+	} {
+		untrackedRow(t, line, renamePairedWithHead)
+	}
+}
+
+// A start point written A...B names the merge base's side, and rev-parse prints
+// two lines for it while exiting non-zero. Any output was read as "it resolves",
+// so the check was skipped. One name is one line.
+func threeDotRepo(t *testing.T) (dir, parent string) {
+	t.Helper()
+	dir, parent = cleanRepo(t)
+	runGit(t, dir, "branch", "work")
+	runGit(t, dir, "checkout", "-q", "-b", "other")
+	put(t, filepath.Join(dir, "gone.txt"), "from other gone.txt")
+	runGit(t, dir, "add", "gone.txt")
+	runGit(t, dir, "commit", "-q", "-m", "other")
+	runGit(t, dir, "checkout", "-q", "-b", "top")
+	put(t, filepath.Join(dir, "top.txt"), "top")
+	runGit(t, dir, "add", "top.txt")
+	runGit(t, dir, "commit", "-q", "-m", "top")
+	runGit(t, dir, "checkout", "-q", "work")
+	put(t, filepath.Join(dir, "gone.txt"), "mine gone.txt")
+	return dir, parent
+}
+
+func TestThreeDotStartPointIsStillChecked(t *testing.T) {
+	for _, line := range []string{
+		"git checkout -q -f other...top",
+		"git checkout -q --force other...top",
+		"git switch -q -f --detach other...top",
+		"git checkout -q other...top -- .",
+		"git checkout -q other...top gone.txt",
+		"git restore -q --source=other...top .",
+		"git restore -q -s other...top -- gone.txt",
+	} {
+		untrackedRow(t, line, threeDotRepo)
 	}
 }
