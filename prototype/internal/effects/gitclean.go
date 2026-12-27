@@ -113,6 +113,17 @@ func (st *state) gitClean(c *call, rest []string) {
 	if cmd.dry {
 		return
 	}
+	// The words above were read by the analysis, not by bash, and two spellings are
+	// read differently (#485). Bash keeps a carriage return as an ordinary
+	// character in a word, so -e keep<CR>zz is one pattern, where the parser ends
+	// the word there. And bash expands a tilde after = or : in a word that starts
+	// like an assignment (-e a=~), where the analysis keeps it as typed. Neither
+	// reading can be told apart from the source cheaply, so a clean whose source
+	// holds one is not listed beforehand.
+	if strings.Contains(c.src, "\r") || strings.Contains(c.src, "=~") || strings.Contains(c.src, ":~") {
+		st.unresolved(c, "git clean with a carriage return or a tilde after = or : in its words, which the shell may read differently from the analysis")
+		return
+	}
 	// The dry run below is made before the line runs. Rather than model what the
 	// rest of the line can change about it, it is trusted only for a line that
 	// can change nothing (#314). The listing still names what would be removed

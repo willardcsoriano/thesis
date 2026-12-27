@@ -41,6 +41,16 @@ type cleanPlan struct {
 
 func planClean(cmd, wd string) cleanPlan {
 	p := &cleanPlan{complete: true, cr: strings.ContainsRune(cmd, '\r'), funcs: map[string]bool{}}
+	// bash takes a carriage return as an ordinary character of a word, and the
+	// parser ends the word there, so what is read from such a line may not be
+	// what bash runs (#485). gitClean gives it no preview. found is set on any
+	// mention of clean, so the person is warned rather than the line falling
+	// through to the checks that would parse it the same way. The line is still
+	// read, so that what rm and a redirect name in it is saved.
+	if p.cr {
+		p.found = strings.Contains(cmd, "clean")
+		p.complete, p.other = false, true
+	}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
 		p.complete, p.other = false, true
@@ -462,6 +472,11 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 			p.complete = false
 			return
 		}
+		// bash may expand a tilde after = or :, so the word may not be what it
+		// reads here (#485). The dry run leaves it unquoted and so reads it as
+		// the line does: what it lists is still saved, and the person is told
+		// the plan may not hold everything.
+		p.complete = p.complete && !laterTilde(w)
 		// The shell expands a pattern when git clean runs, not when the dry
 		// run does: after a removal it can name different files (with no match
 		// left it is passed as written), and one starting with the pattern can
@@ -596,6 +611,16 @@ func shellWord(w *syntax.Word) string {
 		return "''" // an empty word is still a word, or the next one is read as its operand
 	}
 	return b.String()
+}
+
+// laterTilde reports an unquoted =~ or :~ in w. bash also expands a tilde after
+// = or : in a word that starts like an assignment (a=~, a=x:~), which the parser
+// leaves as text.
+func laterTilde(w *syntax.Word) bool {
+	return slices.ContainsFunc(w.Parts, func(part syntax.WordPart) bool {
+		l, ok := part.(*syntax.Lit)
+		return ok && (strings.Contains(l.Value, "=~") || strings.Contains(l.Value, ":~"))
+	})
 }
 
 func isSafeRune(r rune) bool {

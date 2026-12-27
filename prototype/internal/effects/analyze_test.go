@@ -263,6 +263,32 @@ func TestGitCleanResolvesByDryRun(t *testing.T) {
 	}
 }
 
+// A line that bash reads differently from the parser is not listed beforehand
+// (#485): bash keeps a carriage return inside a word and expands a tilde after =
+// or : in a word that starts like an assignment, so the dry run would be of
+// another command.
+func TestGitCleanWordsReadDifferentlyByBashAreUnresolved(t *testing.T) {
+	wd := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "t@t"}, {"config", "user.name", "t"}} {
+		if out, err := execIn(wd, "git", args...); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	os.WriteFile(filepath.Join(wd, "keep"), []byte("k"), 0o644)
+	os.WriteFile(filepath.Join(wd, "u"), []byte("u"), 0o644)
+	for _, cmd := range []string{"git clean -fd -e keep\rzz", "git clean -fd -e a=~", "git clean -fd -e keep:~"} {
+		a := analyze(t, wd, cmd, true)
+		if len(a.Issues) == 0 || a.Verdict().Class == RecoverableWithCapture || a.Verdict().Class == Recoverable {
+			t.Errorf("%q must be unresolved, got class %s issues %+v effects %v", cmd, a.Verdict().Class, a.Issues, rel(wd, a))
+		}
+	}
+	// the same line without those spellings is still listed
+	a := analyze(t, wd, "git clean -fd -e keep", true)
+	if got := strings.Join(rel(wd, a), ","); !strings.Contains(got, "remove u") {
+		t.Errorf("git clean -fd -e keep should list u, got %s %+v", got, a.Issues)
+	}
+}
+
 func TestTarExtractResolvesMembers(t *testing.T) {
 	wd := fixture(t)
 	if out, err := execIn(wd, "tar", "-czf", "arch.tgz", "a.txt", "src"); err != nil {
