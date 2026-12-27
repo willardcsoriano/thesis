@@ -51,6 +51,15 @@ var untrackedLines = []string{
 	"git checkout -q -f other~0",
 	"git reset -q --hard refs/heads/other",
 	"git checkout -q -f $(git rev-parse other)",
+	// A forced branch creation writes the start point's files like a forced switch.
+	"git checkout -q -f -b nb other",
+	"git switch -q -f -c nb other",
+	"git checkout -q -fb nb other",
+	"git checkout -q -f -B nb other",
+	"git switch -q -f -C nb other",
+	"git switch -q --force --create nb other",
+	"git switch -q -f --create=nb other",
+	"git checkout -q -f -bnb other",
 }
 
 // untrackedRow runs the loop on line over the repository setup builds, in each
@@ -128,9 +137,8 @@ func TestBranchNamedLikeAFileOrFolderIsStillTheCommit(t *testing.T) {
 }
 
 // An untracked file where the commit has a folder: git replaces it with the folder.
-// Undo cannot write a file where that folder now is, so the line is not resolved
-// and the person is told undo will not bring the file back.
-func TestFileWhereTheCommitHasAFolderIsNotPromisedBack(t *testing.T) {
+// Undo removes what was made under the folder, and then puts the file back.
+func TestFileWhereTheCommitHasAFolderIsPutBack(t *testing.T) {
 	for _, line := range []string{
 		"git checkout -q -f other",
 		"git switch -q -f other",
