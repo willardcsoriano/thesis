@@ -1379,7 +1379,7 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
-	if st.virt.underVacated(e.Path) || (e.MovedTo != "" && st.virt.underVacated(e.MovedTo)) {
+	if st.virt.underVacated(e.Path) {
 		st.issue(IssueUnresolved, c.src, "changes a name that the line moved something to and then moved away or removed, so what is there cannot be told")
 		// The effect is still recorded, so that a confirmed line is captured.
 	}
@@ -1562,17 +1562,15 @@ func (st *state) moveOntoALinePath(from, to string) bool {
 func (o *overlay) recordMove(from, to string) {
 	o.origin[to] = o.chainRoot(from)
 	o.movedFrom[to] = from
-	delete(o.vacated, to)
 }
 
-// vacate records that the line moved p away or removed it, and with it whatever
-// moves had put there.
+// vacate records that the line moved p away or removed it. A name a move filled is
+// then vacated, and underVacated covers whatever moves had put below it: removing a
+// folder has already demoted those (destroyMoved), and moving it on carries them.
 func (o *overlay) vacate(p string) {
 	o.removed[p] = true
-	for q := range o.movedFrom {
-		if q == p || strings.HasPrefix(q, p+"/") {
-			o.vacated[q] = true
-		}
+	if _, filled := o.movedFrom[p]; filled {
+		o.vacated[p] = true
 	}
 }
 

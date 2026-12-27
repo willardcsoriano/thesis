@@ -78,6 +78,9 @@ func TestFolderMovedTwiceInOneLineIsUndoneOrAsked(t *testing.T) {
 		"mv sub m && mv m k ; mkdir -p m/d && mv keep.txt m/d/ && mv m n && cp a.txt n/d/keep.txt",
 		"mv sub m ; mv m k ; mkdir -p m/d ; mv keep.txt m/d/ ; mv m n ; cp a.txt n/d/keep.txt",
 		"false && mv sub m && mv m k ; mkdir -p m/d && mv keep.txt m/d/",
+		// a folder made again under the name, or under one below a folder moved away
+		"mv sub m && mv m k && mkdir -p m/e",
+		"mv sub m && mv m k && mkdir -p m/d && mv keep.txt m/d/",
 	}
 	for _, mode := range []string{"strict", "capture"} {
 		for _, line := range rows {
