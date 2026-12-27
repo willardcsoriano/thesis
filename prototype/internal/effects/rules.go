@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -14,8 +15,11 @@ import (
 
 type optSet struct {
 	flags    map[string]string
+	given    []givenValue // every value an option was given, in line order
 	operands []string
 }
+
+type givenValue struct{ name, val string }
 
 // parseOpts splits GNU-style arguments. short lists the single-letter options that
 // take a value; long lists the long options that do.
@@ -35,9 +39,12 @@ func parseOpts(args []string, short string, long ...string) optSet {
 			name, val, has := strings.Cut(a[2:], "=")
 			if !has && takes[name] && i+1 < len(args) {
 				i++
-				val = args[i]
+				val, has = args[i], true
 			}
 			o.flags[name] = val
+			if has {
+				o.given = append(o.given, givenValue{name, val})
+			}
 		case len(a) > 1 && a[0] == '-':
 			cl := a[1:]
 			for j := 0; j < len(cl); j++ {
@@ -49,6 +56,7 @@ func parseOpts(args []string, short string, long ...string) optSet {
 						val = args[i]
 					}
 					o.flags[ch] = val
+					o.given = append(o.given, givenValue{ch, val})
 					break
 				}
 				o.flags[ch] = ""
@@ -73,6 +81,18 @@ func (o optSet) val(keys ...string) (string, bool) {
 	for _, k := range keys {
 		if v, ok := o.flags[k]; ok {
 			return v, true
+		}
+	}
+	return "", false
+}
+
+// lastValue is the value given last to any of the options, for spellings of one
+// option that override each other. An option given bare, such as --backup, gives no
+// value and so does not take back one given before it, as in GNU cp and mv.
+func (o optSet) lastValue(keys ...string) (string, bool) {
+	for i := len(o.given) - 1; i >= 0; i-- {
+		if slices.Contains(keys, o.given[i].name) {
+			return o.given[i].val, true
 		}
 	}
 	return "", false
@@ -1241,9 +1261,10 @@ func (st *state) createOrOverwrite(c *call, p string) {
 func backupPath(o optSet, dest string) (string, bool) {
 	// -S and --suffix turn backups on by themselves (GNU cp and mv, checked).
 	on := o.has("b", "backup", "S", "suffix")
-	control, _ := o.val("backup")
+	control, _ := o.lastValue("backup")
 	suffix := "~"
-	if v, has := o.val("S", "suffix"); has {
+	// cp and mv fall back to ~ for a suffix that is empty or holds a slash.
+	if v, has := o.lastValue("S", "suffix"); has && v != "" && !strings.Contains(v, "/") {
 		suffix = v
 	}
 	if !on {

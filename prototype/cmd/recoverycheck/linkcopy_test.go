@@ -177,3 +177,26 @@ func TestBackupSuffixThatLooksLikeAnOption(t *testing.T) {
 		})
 	}
 }
+
+// Two spellings of one backup option override each other in line order, and a bare
+// --backup takes back no value given before it.
+func TestTheLastBackupOptionWins(t *testing.T) {
+	suffixes := "mkdir bsrc bout && echo new > bsrc/a.txt && echo precious > bout/a.txt && echo keep > bout/a.txt.two"
+	askOrRestore(t, suffixes, []string{
+		"cp -b -S .one --suffix=.two bsrc/a.txt bout",
+		"mv -b -S .one --suffix=.two bsrc/a.txt bout",
+		"cp -S.one --suffix=.two bsrc/a.txt bout",
+		"mv -S .one --suffix .two bsrc/a.txt bout",
+	})
+	controls := "mkdir bsrc bout && echo new > bsrc/a.txt && echo precious > bout/a.txt && echo keep > bout/a.txt~ && echo v > bout/a.txt.~1~"
+	askOrRestore(t, controls, []string{
+		"cp --backup=simple --backup bsrc/a.txt bout",
+		"mv --backup=simple --backup bsrc/a.txt bout",
+	})
+	// cp and mv use ~ for a suffix they cannot use.
+	fallback := "mkdir bsrc bout && echo new > bsrc/a.txt && echo precious > bout/a.txt && echo keep > bout/a.txt~"
+	askOrRestore(t, fallback, []string{
+		"cp -b -S '' bsrc/a.txt bout",
+		"mv -b --suffix=x/y bsrc/a.txt bout",
+	})
+}
