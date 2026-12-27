@@ -44,3 +44,27 @@ func TestKeepObservedEndsOnACycle(t *testing.T) {
 		t.Errorf("moves = %+v, want none: nothing exists", got.Moves)
 	}
 }
+
+// A path made inside a folder the line then moved lies where the folder went: sub/g
+// made at moved/g, with moved moved on to moved2, is at moved2/g, so the creation
+// happened and undo must remove it. A path made under a folder that moved to
+// nowhere that exists did not happen.
+func TestKeepObservedFollowsAMovedFolder(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "moved2"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "moved2", "g"), []byte("y"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := Entry{Dir: dir,
+		Created: []string{"sub/g", "sub/never"},
+		Moves: []Move{
+			{OldPath: "sub", NewPath: "moved"},
+			{OldPath: "moved", NewPath: "moved2"},
+		}}
+	got := e.KeepObserved()
+	if !reflect.DeepEqual(got.Created, []string{"sub/g"}) {
+		t.Errorf("created = %v, want only sub/g (sub/never exists nowhere)", got.Created)
+	}
+}
