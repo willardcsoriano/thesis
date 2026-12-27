@@ -464,7 +464,11 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Not covered:** a mode-555 empty folder cannot be moved back from the trash, since renaming a directory to a new parent needs write permission on it; that is a separate defect (see #489).
 
-**Tests:** `prototype/cmd/recoverycheck/emptydirmode_test.go` (sandboxed, V3, seven lines), `prototype/cmd/synapse/findemptydir_test.go` (the loop, strict and capture, 7 lines), `prototype/internal/effects/findcascade_test.go`. Each fails with the cascade and the rmdir change switched off.
+**Second hole, found in review (#518):** `emptyByThen` read the disk and returned false when the folder was not there, so `rmdir` of a folder this same line had made (`mkdir a/n && rmdir a/n a`) added no removal, and the earlier-made `a/n` stayed on the line's list of created paths. `a` then looked non-empty and was removed with nothing captured. A folder only the line made is not on disk and now counts as empty unless the line put something in it that is still there.
+
+**Tests:** `prototype/cmd/recoverycheck/emptydirmode_test.go` (sandboxed, V3: seven lines, and the five review lines at V1, V2 and V3), `prototype/cmd/synapse/findemptydir_test.go` (the loop, strict and capture, 7 + 5 lines), `prototype/internal/effects/findcascade_test.go`. Of the first seven recoverycheck lines four fail with the cascade and the rmdir change switched off; the other three (`find . -name 'dir_*' -empty -type d -delete`, `find . -type d -empty -exec rmdir {} +`, `rmdir dir_x/inner dir_y dir_z`) already passed and are guards. All five review lines fail at every variant with the second fix switched off.
+
+**Not covered, same on main (found by the review of #518):** `rmdir -p a/b/c`, `find a -type d -empty -exec rmdir -p {} \;` and `find ./a/ -empty -type d -delete` (trailing slash on the root) lose the mode of `a` when it is not itself a listed removal.
 
 ## Defect 79: Racing glob copies, list-file and destination writes (2026-12-26, #481)
 

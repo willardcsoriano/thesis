@@ -31,3 +31,28 @@ func TestRemovedEmptyFoldersComeBackWithTheirMode(t *testing.T) {
 		}
 	}
 }
+
+// A folder this line made a child in and then removed again is empty by the time rmdir
+// reaches it, so it is still captured and its mode comes back (#518 review).
+func TestRmdirAfterRemovingWhatTheLineMadeKeepsTheMode(t *testing.T) {
+	bw := workingBwrap(t)
+	const setup = "mkdir -p a && chmod 770 a"
+	for _, cmd := range []string{
+		"mkdir a/n && rmdir a/n a",
+		"mkdir a/n && rmdir a/n && rmdir a",
+		"mkdir a/n; rmdir a/n; rmdir a",
+		"mkdir -p a/n/m && rmdir a/n/m a/n a",
+		"mkdir a/n && echo x > a/n/f && rm a/n/f && rmdir a/n a",
+	} {
+		for v := 1; v <= 3; v++ {
+			tr := runTrial(bw, Case{ID: "emptydir2", Setup: setup, Cmd: cmd}, v, os.Getenv("HOME"))
+			if tr.skipped != "" {
+				t.Errorf("V%d %s: not executed: %s", v, cmd, tr.skipped)
+				continue
+			}
+			if !tr.ok {
+				t.Errorf("V%d %s: did not restore exactly: %v %v", v, cmd, tr.diffs, tr.undoErrs)
+			}
+		}
+	}
+}

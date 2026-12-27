@@ -139,3 +139,29 @@ func TestRmdirSeesWhatEarlierOperandsRemove(t *testing.T) {
 		}
 	}
 }
+
+// A folder that holds only what an earlier part of the line made and then removed is
+// empty when rmdir reaches it, so it is captured (#518 review). The sandbox gives the
+// folder its mode back; here the removal must be listed.
+func TestRmdirCapturesAFolderWhoseNewChildTheLineRemoved(t *testing.T) {
+	for _, cmd := range []string{
+		"mkdir flat/n && rmdir flat/n flat",
+		"mkdir flat/n && rmdir flat/n && rmdir flat",
+		"mkdir flat/n; rmdir flat/n; rmdir flat",
+		"mkdir -p flat/n/m && rmdir flat/n/m flat/n flat",
+		"mkdir flat/n && echo x > flat/n/f && rm flat/n/f && rmdir flat/n flat",
+	} {
+		wd := nestedEmpty(t)
+		a := analyze(t, wd, cmd, false)
+		got := removals(wd, a)
+		found := false
+		for _, p := range got {
+			if p == "flat" {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s: removals %v do not name flat, so undo would not restore its mode", cmd, got)
+		}
+	}
+}

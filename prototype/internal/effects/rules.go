@@ -1,6 +1,7 @@
 package effects
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -528,9 +529,11 @@ func ruleRm(st *state, c *call) {
 // that goes leaves it to come back with the wrong mode (#458).
 func (st *state) emptyByThen(p string) bool {
 	ents, err := os.ReadDir(p)
-	if err != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return false
 	}
+	// A folder only this line made is not on disk, and holds only what the line put
+	// in it.
 	for _, e := range ents {
 		q := filepath.Join(p, e.Name())
 		if _, made := st.virt.created[q]; made || !st.virt.wasRemoved(q) {
@@ -552,7 +555,7 @@ func ruleRmdir(st *state, c *call) {
 	for _, op := range parseOpts(c.args, "").operands {
 		p := c.abs(op)
 		if fi, ok := st.lstat(p); ok && fi.IsDir() {
-			if _, err := os.ReadDir(p); err != nil {
+			if _, err := os.ReadDir(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				// A folder that cannot be read (mode 000) may be empty, and then
 				// rmdir removes it; saying nothing would call the line harmless
 				// with the folder gone, and saving it unread cannot be exact (#489).
