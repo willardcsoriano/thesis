@@ -1324,6 +1324,9 @@ func ruleGit(st *state, c *call) {
 		if st.gitSourceWrites(c, wd, sub, rest) {
 			return
 		}
+		// -m / --merge carries local edits into the target with a three-way merge,
+		// so it rewrites a dirty file the switch changes just as -f does.
+		forced := o.has("f", "force", "discard-changes", "m", "merge")
 		var paths []string
 		afterDash := false
 		for _, a := range rest {
@@ -1338,12 +1341,12 @@ func ruleGit(st *state, c *call) {
 				paths = append(paths, a)
 			}
 		}
-		if sub == "switch" || (sub == "checkout" && len(paths) == 0 && !o.has("f", "force")) {
-			if !o.has("f", "force", "discard-changes") {
+		if sub == "switch" || (sub == "checkout" && len(paths) == 0 && !forced) {
+			if !forced {
 				return
 			}
 			paths = nil
-		} else if len(paths) == 0 && !o.has("f", "force", "discard-changes") {
+		} else if len(paths) == 0 && !forced {
 			return
 		}
 		// No paths is a forced switch or checkout: it overwrites the whole tree,

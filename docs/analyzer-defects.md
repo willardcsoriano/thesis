@@ -478,6 +478,16 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Evidence:** `prototype/internal/effects/rmd_test.go` (every spelling and the full, unreadable and plain-file cases; 5 of its rows fail on the base), `prototype/cmd/synapse/rmdir_flag_test.go` (the loop runs ten lines in folders of mode 755, 555 and 500, under strict and capture, with the question approved, and undo must give back every byte and the mode with no warning; 54 of 60 subtests fail on the base, the remaining 6 are the non-empty line, which asks with a warning on both), and `prototype/cmd/recoverycheck/nowritedir_test.go` (the recovery check's undo-from-capture variant now runs `rm -d`, `--dir`, `-fd` and `-rd` as well, and adds mode 755; 15 failures on the base). `make ci`: 3332 tests ran, 0 failed, 4 skipped, analysis coverage 85.8%. Round 7 rerun: `5439 5439 changed 0 []`.
 
+## Defect 60: `git checkout -m` and `switch -m` read as a plain switch (2026-12-26, #459)
+
+**Command shape:** `git checkout -m HEAD~1`, `git checkout --merge HEAD~1`, `git checkout -qm HEAD~1`, `git switch -m --detach HEAD~1`, `git switch --merge --detach HEAD~1`, with a tracked file that differs between the two commits and carries a local edit. Found while reviewing #408; `checkout -m -b` is #410 and is not this.
+
+**Cost:** a switch with no `-f` refuses to overwrite a local edit, so the analysis read any switch without `-f` as one that overwrites nothing and listed no file. `-m` (`--merge`) carries the edit into the target with a three-way merge, which rewrites the file with the merged text. The line ran as recoverable with nothing captured, and undo could not put the edit back, in strict and in capture mode.
+
+**Fix:** `-m` and `--merge` now count with `-f`, `--force` and `--discard-changes` as a switch that rewrites dirty tracked files, so the preview lists them and the loop captures them. The listing is every dirty tracked file, which is more than the merge touches and never less.
+
+**Effect:** a `checkout -m` or `switch -m` to another commit in a repository with local edits is captured and undone exactly; one that changes nothing is the same as before. Tests: `prototype/cmd/synapse/gitcheckoutmerge_test.go` (loop, strict and capture, seven lines that failed on the base and three controls that must stay undone) and `TestCheckoutMergeListsTheDirtyTrackedFile` in `prototype/internal/effects/gitcheckoutmerge_test.go` (six lines that failed on the base).
+
 ## Open defects
 
 Found after the twenty-eight above, by reviews of their fixes, by reviewing the paper, and by audits of the analyzer's code, and open on 2026-12-16. Each is an open issue with its reproduction. Round 7's sandboxed check found no file lost unwarned among the commands it executed, so the losses below lie outside what it exercised. Its one restore failure, N024, was residue (#208), and that command now asks (defect 15). Whether a fix changes a round-7 decision is measured when it is made: for #314 and #318 the candidate fixes changed none of the 5,439, and the fixes for the defects that ask too often may lower the rate at which round 7 asks. They are grouped by what they would cost a user. A fix removes its line here and adds it to [Fixed, not yet numbered](#fixed-not-yet-numbered), below; a numbered row above follows with its write-up.
