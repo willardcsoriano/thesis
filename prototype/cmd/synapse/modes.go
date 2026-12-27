@@ -298,13 +298,13 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 			if isUndoRequest(task) {
 				runUndo(func(p string) bool { return confirmFn(ctx, p) }, interactive, out, errOut, journalPath, tel, tracker.current())
 				if readErr != nil {
-					return 0
+					return stoppedBy()
 				}
 				continue
 			}
 			if handled := handleSessionCommand(task, model, sc, tracker, out); handled {
 				if readErr != nil {
-					return 0
+					return stoppedBy()
 				}
 				continue
 			}
@@ -319,8 +319,10 @@ func runInteractiveSession(ctx context.Context, client *ollama.Client, model, jo
 			fmt.Fprintln(out)
 		}
 
+		// The input ended, and a last line with no newline was still run: a
+		// signal that arrived while it ran is still the reason for ending.
 		if readErr != nil {
-			return 0
+			return stoppedBy()
 		}
 	}
 }
@@ -364,7 +366,17 @@ func tuiRunner(client *ollama.Client, model, journalPath string, sc *session.Con
 func cancelOnSignals(parent context.Context, sigs ...os.Signal) (context.Context, func() int, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(parent)
 	ch := make(chan os.Signal, 1)
-	signal.Notify(ch, sigs...)
+	// A hang-up that was ignored at start (`nohup synapse repl`) stays
+	// ignored: catching it would end the session nohup asked to keep (#362).
+	var catch []os.Signal
+	for _, s := range sigs {
+		if s != syscall.SIGHUP || !hangupIgnoredAtStart {
+			catch = append(catch, s)
+		}
+	}
+	if len(catch) > 0 {
+		signal.Notify(ch, catch...)
+	}
 	var code atomic.Int32
 	go func() {
 		defer signal.Stop(ch)
@@ -378,6 +390,11 @@ func cancelOnSignals(parent context.Context, sigs ...os.Signal) (context.Context
 	}()
 	return ctx, func() int { return int(code.Load()) }, cancel
 }
+
+// hangupIgnoredAtStart is whether the process began with SIGHUP ignored, as
+// `nohup` leaves it. It is read at package initialisation, before any
+// signal.Notify changes what signal.Ignored reports.
+var hangupIgnoredAtStart = signal.Ignored(syscall.SIGHUP)
 
 // endSignals end a whole session, at its prompt or in the middle of a task.
 // Ctrl+C is not one: in a session it cancels only the task.
