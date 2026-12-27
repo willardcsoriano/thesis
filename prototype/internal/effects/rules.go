@@ -20,6 +20,17 @@ type optSet struct {
 // parseOpts splits GNU-style arguments. short lists the single-letter options that
 // take a value; long lists the long options that do.
 func parseOpts(args []string, short string, long ...string) optSet {
+	return parseOptsAbbrev(args, short, long, nil)
+}
+
+// parseOptsAbbrev is parseOpts for a GNU tool, which takes any unambiguous prefix of
+// a long option for the option: --recurs is --recursive. all lists every long option
+// the tool has, and a flag is recorded under the full name, so a rule that asks for
+// "recursive" sees every spelling. A prefix that fits more than one option is an
+// error in the tool and nothing runs; here it records all of them, so the rule
+// takes the worst reading. Options with a value that follows as a separate word are
+// named in long, as parseOpts has them.
+func parseOptsAbbrev(args []string, short string, long, all []string) optSet {
 	o := optSet{flags: map[string]string{}}
 	takes := map[string]bool{}
 	for _, l := range long {
@@ -33,11 +44,19 @@ func parseOpts(args []string, short string, long ...string) optSet {
 			return o
 		case strings.HasPrefix(a, "--"):
 			name, val, has := strings.Cut(a[2:], "=")
-			if !has && takes[name] && i+1 < len(args) {
-				i++
-				val = args[i]
+			names := expandLong(name, all)
+			if !has && i+1 < len(args) {
+				for _, n := range names {
+					if takes[n] {
+						i++
+						val = args[i]
+						break
+					}
+				}
 			}
-			o.flags[name] = val
+			for _, n := range names {
+				o.flags[n] = val
+			}
 		case len(a) > 1 && a[0] == '-':
 			cl := a[1:]
 			for j := 0; j < len(cl); j++ {
@@ -59,6 +78,41 @@ func parseOpts(args []string, short string, long ...string) optSet {
 	}
 	return o
 }
+
+// expandLong resolves a long option as written to the full names it can mean: the
+// name itself when it is one, or every option it is a prefix of.
+func expandLong(name string, all []string) []string {
+	if len(all) == 0 || name == "" {
+		return []string{name}
+	}
+	var fits []string
+	for _, n := range all {
+		if n == name {
+			return []string{name}
+		}
+		if strings.HasPrefix(n, name) {
+			fits = append(fits, n)
+		}
+	}
+	if len(fits) == 0 {
+		return []string{name}
+	}
+	return fits
+}
+
+// The long options of the GNU coreutils tools whose rules read them by name.
+var (
+	lnLongs = []string{"backup", "directory", "force", "interactive", "logical", "no-dereference", "physical",
+		"relative", "symbolic", "suffix", "target-directory", "no-target-directory", "verbose", "help", "version"}
+	cpLongs = []string{"archive", "attributes-only", "backup", "copy-contents", "debug", "dereference", "force",
+		"interactive", "keep-directory-symlink", "link", "no-clobber", "no-dereference", "no-preserve",
+		"no-target-directory", "one-file-system", "parents", "preserve", "recursive", "reflink",
+		"remove-destination", "sparse", "strip-trailing-slashes", "suffix", "symbolic-link", "target-directory",
+		"update", "verbose", "context", "help", "version"}
+	mvLongs = []string{"backup", "context", "debug", "exchange", "force", "interactive", "no-clobber", "no-copy",
+		"no-target-directory", "strip-trailing-slashes", "suffix", "target-directory", "update", "verbose",
+		"help", "version"}
+)
 
 func (o optSet) has(keys ...string) bool {
 	for _, k := range keys {
@@ -563,7 +617,7 @@ func ruleMv(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	o := parseOptsAbbrev(c.args, "tS", []string{"target-directory", "suffix"}, mvLongs)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -727,7 +781,7 @@ func ruleCp(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	o := parseOptsAbbrev(c.args, "tS", []string{"target-directory", "suffix"}, cpLongs)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -794,7 +848,7 @@ func ruleLn(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	o := parseOptsAbbrev(c.args, "tS", []string{"target-directory", "suffix"}, lnLongs)
 	ops := o.operands
 	if len(ops) == 0 {
 		return
