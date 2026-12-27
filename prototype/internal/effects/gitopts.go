@@ -87,6 +87,20 @@ func gitLongOption(names map[string]bool, name string) (full string, ok bool) {
 	return "", false
 }
 
+// mayTakeAValue reports whether an option word written without =value could take the
+// next word as its value. A long option may (the tables do not say which do). A short
+// one may unless every letter is one that is a plain switch in every subcommand here
+// (-q, -v, -f); the others, such as tag -m and checkout -b, take one.
+func mayTakeAValue(a string) bool {
+	if len(a) < 2 || a[0] != '-' || a == "--" || strings.Contains(a, "=") {
+		return false
+	}
+	if a[1] == '-' {
+		return true
+	}
+	return strings.Trim(a[1:], "qvf") != ""
+}
+
 // gitLongOptions returns rest with every long option written in full, and the
 // first argument it cannot resolve ("" when all resolve). Reading stops at "--".
 // For stash only the options that belong to the push form are read: those before
@@ -99,9 +113,12 @@ func gitLongOptions(sub string, rest []string) (norm []string, unknown string) {
 	norm = make([]string, 0, len(rest))
 	skip := false    // the next word is the value of -m or --message
 	operand := false // a word that is not an option has been seen
+	bare := false    // the word before is an option written without =value
 	for i, a := range rest {
 		wasSkip := skip
 		skip = false
+		wasBare := bare
+		bare = mayTakeAValue(a)
 		switch {
 		case a == "--":
 			return append(norm, rest[i:]...), ""
@@ -109,6 +126,12 @@ func gitLongOptions(sub string, rest []string) (norm []string, unknown string) {
 			name, val, has := strings.Cut(a[2:], "=")
 			full, known := gitLongOption(names, name)
 			if !known {
+				return rest, a
+			}
+			if wasBare && full != name {
+				// A word that is only part of an option's name, right after an option
+				// that may take a value, may be that value: git would read it as the
+				// value, and the name written in full would swallow the next word.
 				return rest, a
 			}
 			if has {
