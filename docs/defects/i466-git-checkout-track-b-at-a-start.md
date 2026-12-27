@@ -1,0 +1,19 @@
+# Defect #466: `git checkout --track -b` at a start point that is not a branch
+
+## Overview
+
+Defect #466 in the recoverability analysis (`prototype/internal/effects`, or undo where the entry says so): `git checkout --track -b` at a start point that is not a branch. It was recorded on 2026-12-26. It is tracked as issue #466, and it was numbered defect 66 while the log was one file. The entry below says which command shapes trigger it, what it would cost a user, how it was fixed and how that was tested. The list of all defects is the files in this folder; `../analyzer-defects.md` holds the first seven and the story around them.
+
+## Details
+
+**Command shape:** `git checkout -t -b nb HEAD~1`, `git checkout --track -b nb HEAD~1`, `git checkout --track=direct -b nb HEAD~1`, `git switch --track -c nb HEAD~1`, `git switch -t -c nb HEAD~1`, in a repository where HEAD~1 differs from HEAD.
+
+**Cost:** git moves the index and the work tree to the start point first and only then finds that it cannot set up tracking ("starting point is not a branch"). The line exits 128 with the files already rewritten, and the journal entry exists all the same. The analysis recorded only the branch creation, whose undo (`checkout -q <from>`, then `branch -D nb`) failed on the branch that was never made and left the old file content in the work tree and the old entry in the index. Nothing warned of it.
+
+**Fix:** a branch-creating `checkout` or `switch` that asks for tracking (`-t`, `--track`, an abbreviation, a short cluster holding `t`; the last of `--track` and `--no-track` wins) and names a start point now asks unless the start point names a local or remote-tracking branch. The lookup is `git rev-parse --verify -q --symbolic-full-name <start>`, read-only, and the answer is yes only if the full name it prints is under `refs/heads/` or `refs/remotes/`. `HEAD`, `@`, `refs/heads/older`, `heads/older` and `origin/side` pass; `HEAD~1`, `side~1`, `side^{commit}`, `side@{0}`, `origin/side~1`, a tag and a commit id ask, and so does a start point that cannot be looked up. The option scan (`parseNewBranch`) reads the name, the start point and the tracking mode the way git does, including `-bnb`, `-t -bnb`, `-bnb -t`, `--create=nb`, and the start point placed before the options. Without tracking, or at a real branch, the usual inverse stays: the loop test shows undo restores both. The warning is the whole fix: capturing the files and the index for a line that is going to fail was judged not worth it, since the line can do nothing useful.
+
+**What the first design got wrong:** it asked `rev-parse --verify refs/heads/<start>`, which resolves revision expressions, so `side~1`, `side^{commit}` and `origin/side~1` counted as "a branch" and git refused after rewriting the tree; and it took the first non-option word as the branch name, so the attached forms `-bnb` and `--create=nb` were missed. Asking for the full name instead of a resolved object fixed the first; the option scan fixed the second. The same change stops the over-asks on `HEAD`, `@`, `refs/heads/older` and `heads/older`.
+
+**Not covered:** `branch.autoSetupMerge=always` makes git track by default, so a plain `git checkout -b nb HEAD~1` can fail the same way under that setting. It was not tried: reading git's configuration is not on the list of read-only resolvers, and the list is not widened for it. For the same reason a `refs/remotes/<x>/<y>` ref whose remote `<x>` is not configured counts as a branch here, though git refuses tracking at it (tried by hand: a hand-made `refs/remotes/origin/rside` with no remote `origin`).
+
+**Effect:** more lines are warned about: tracking at a start point that is not a branch. Tests: `prototype/cmd/synapse/git_trackstart_test.go` (the loop, 27 lines, 8 of them failing on the previous head), `prototype/internal/effects/analyze_test.go` (`TestTrackingAtANonBranchStartPointAsks`, `TestParseNewBranch`). Round 7: see the report on #466.
