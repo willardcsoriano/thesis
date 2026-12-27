@@ -260,6 +260,12 @@ func gitWrites(sub string, rest []string) string {
 		sub == "push" && hasLong(rest, "receive-pack", "exec"),
 		sub == "submodule" && first == "foreach":
 		return "git " + sub + " runs a program it is given"
+	// The paths come from a file the analysis does not read, so what the command
+	// overwrites or removes is unknown: ask. Git takes any unambiguous prefix of a
+	// long option, which hasLong covers.
+	case (sub == "checkout" || sub == "restore" || sub == "stash" || sub == "rm") &&
+		hasLong(rest, "pathspec-from-file", "pathspec-file-nul"):
+		return "git " + sub + " reads the paths it acts on from a file"
 	case sub == "fsck" && hasLong(rest, "lost-found"):
 		return "git fsck --lost-found writes files"
 	case (sub == "branch" || sub == "tag") && forced:

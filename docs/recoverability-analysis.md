@@ -209,7 +209,7 @@ For each simple command, `dispatch` decides what it is, in this order. The first
 5. **A read-only form** (`ls`, `cat`, `grep`, `sed` without `-i`, `git log`, …) has no effects.
 6. **An unknown working directory** makes the command unresolved. Every rule checks that its targets exist, and nothing exists under an unknown directory, so a rule run here would wrongly report "no effect".
 7. **A mutating rule** derives effects from the arguments, flag-aware and existence-aware: `cp a b` is a write when `b` exists and a create when it does not; `rm` of a directory without `-r` is nothing; `chmod` to the current octal mode is nothing.
-8. **A state tool** (`apt`, `systemctl`, `pip`, `docker`, `ufw`, …): read-only forms pass; `apt`, `apt-get`, `dpkg`, `systemctl`, `service` are modelled with inverses; any other form is unrecoverable.
+8. **A state tool** (`apt`, `systemctl`, `pip`, `docker`, `ufw`, …): read-only forms pass; `apt`, `apt-get`, `dpkg` are modelled with inverses; `systemctl` and `service` have rules that derive inverses but the unit-state query is refused under the real runner, so those lines ask (#325); any other form is unrecoverable.
 9. **A named unrecoverable effect** (`kill`, `mount`, `mkfs.*`, `useradd`, `reboot`, …).
 10. **An interpreter** (`python`, `perl`, `node`, …) is opaque, and unrecoverable when it executes code piped in.
 11. **Anything else is unknown, and unknown asks.**
@@ -377,7 +377,7 @@ plan:       what is captured before it runs
   trash    ./Pictures/Trips/Screenshot 2026-06-01.png
 ```
 
-**8. "Install cowsay."** and **"Stop the cron service."** Not files, so the change is recorded with the command that reverses it, found by asking the tool what it would do (`apt-get -s`, `systemctl is-active`).
+**8. "Install cowsay."** Not a file, so the change is recorded with the command that reverses it, found by asking the tool what it would do (`apt-get -s`). "Stop the cron service" is not handled this way: the unit-state query is refused under the real runner, so the line asks (#325).
 
 ```
 $ sudo apt install -y cowsay
@@ -387,10 +387,8 @@ plan:       what is captured before it runs
   inverse  pkg:cowsay
 
 $ sudo systemctl stop cron
-class:      recoverable-with-capture
-  state    stop cron (undo: [[systemctl start cron]])
-plan:       what is captured before it runs
-  inverse  unit:cron
+class:      unrecoverable
+  issue    unresolved: could not read the state of cron
 ```
 
 ### Edge cases
@@ -647,7 +645,7 @@ plan:       what is captured before it runs
 Every command the analysis knows, and what it does with each. Commands not listed here are unknown, and unknown asks.
 
 <!-- BEGIN GENERATED: rule-map -->
-Generated from `prototype/internal/effects` by `make rulemap`; a test fails when this section and the code disagree. In total: 40 commands with a mutating rule, 13 transparent wrappers, 31 package, service, and system-state tools (5 of them modelled with inverses), 42 commands that are always unrecoverable, 17 interpreters, and 144 commands that are read-only in every form.
+Generated from `prototype/internal/effects` by `make rulemap`; a test fails when this section and the code disagree. In total: 40 commands with a mutating rule, 13 transparent wrappers, 31 package, service, and system-state tools (3 of them modelled with inverses), 42 commands that are always unrecoverable, 17 interpreters, and 144 commands that are read-only in every form.
 
 #### Composition: what the analysis resolves through
 
@@ -724,11 +722,11 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | git checkout -b | git symbolic-ref / rev-parse HEAD, to know where to switch back |
 | apt, apt-get | apt-get -s VERB ...; then apt-cache policy and dpkg-query for the versions to restore |
 | dpkg | dpkg-query -W, dpkg-deb -f |
-| systemctl, service | systemctl is-active and is-enabled |
+| systemctl, service | systemctl is-active and is-enabled; the real runner refuses them, so the line asks (#325) |
 
 #### Package, service, and system state
 
-Read-only forms (listing, status, simulation) pass. Of the rest, `apt`, `apt-get`, `dpkg`, `service`, `systemctl` are modelled: the tool is asked what would change, and the change is recorded with the commands that reverse it. Every other tool asks, for the reason shown.
+Read-only forms (listing, status, simulation) pass. Of the rest, `apt`, `apt-get`, `dpkg` are modelled: the tool is asked what would change, and the change is recorded with the commands that reverse it. Every other tool asks, for the reason shown.
 
 | Tool | When it is not read-only |
 |---|---|
@@ -755,10 +753,10 @@ Read-only forms (listing, status, simulation) pass. Of the rest, `apt`, `apt-get
 | `pacman` | changes package or service state in a way that is not modelled |
 | `pip` | changes package or service state in a way that is not modelled |
 | `pip3` | changes package or service state in a way that is not modelled |
-| `service` | modelled, with an inverse |
+| `service` | asks: the unit-state query is refused, so no inverse is derived (#325) |
 | `snap` | changes package or service state in a way that is not modelled |
 | `sysctl` | changes kernel parameters |
-| `systemctl` | modelled, with an inverse |
+| `systemctl` | asks: the unit-state query is refused, so no inverse is derived (#325) |
 | `ufw` | changes the firewall |
 | `yarn` | changes package or service state in a way that is not modelled |
 | `yum` | changes package or service state in a way that is not modelled |
@@ -851,7 +849,7 @@ All of these run under `make -C prototype ci` unless marked.
 | `internal/effects` `TestXargsOptions`, `TestXargsArgumentFileAndBounds`, `TestRsyncResolvesThroughItsDryRun`, `TestGitWorkingTreeCommands`, `TestAptUnmodelledForms` | The resolvers' option handling (every `xargs` flag form and cluster, `rsync` copies, overwrites, and `--delete`, `git` commands that reset tracked files or leave them alone) and each of their fail-closed exits | 66 commands |
 | `internal/effects` `TestMutationFoundGaps`, `TestTarOldStyleAndStripComponents`, `TestPlanForAPlainMoveCapturesNothing`, `TestEscapedGlobMatchesOnlyTheLiteralName`, `TestSubstitutionNestedTooDeeplyAsks`, `TestSystemctlStateEdges` | The behaviours mutation testing showed no test checked (below): old-style `tar` options and `--strip-components`, `curl` method forms, `bash <(…)`, a `sed` backup suffix naming another directory, a file moved into a folder, archives that do not exist yet, service state that cannot be read, `restart` and `enable --now` inverses | 6 tests |
 | `internal/effects` regression tests | One per defect found in earlier rounds: move-then-overwrite, escaped globs, names with special characters, resolution of a line that changes what it reads, removing the working directory, `rsync` onto a file, `git stash` and `checkout -b`, `curl` that sends, `eval`, `chmod` to the current mode, resolved `git clean`, `tar`, `unzip` | 15 tests |
-| `internal/effects` package and service tests | apt, dpkg, systemctl inverses and their fail-closed forms, against a scripted runner; `TestLiveDebian` against the real system | 13 tests |
+| `internal/effects` package and service tests | apt and dpkg inverses, and the systemctl rules (against a scripted runner only: the real runner refuses the unit-state query, #325), with their fail-closed forms; `TestLiveDebian` against the real system | 13 tests |
 | `internal/effects` `TestCatalogCoversEveryRule`, `TestCatalogDocIsCurrent` | Every rule has a note, and section 8 matches the code | 2 tests |
 | `internal/gate` | Gate policy, capture, and real round trips: run the command for real, undo, compare | 10 tests, 15 sub-cases |
 | `internal/undo` | Each capture and restore mechanism, and a regression test per undo defect | 68 tests |
@@ -873,7 +871,7 @@ Statement coverage of `internal/effects` by the `effects` and `gate` tests, meas
 | Composition (`wrappers.go`) | `wrapper`, `shell`, `find`, `findExec`, `xargs` | 82–100% | `xargs` is fully covered; the main gap is the less common `sh`/`bash` option forms |
 | Mutating rules (`rules.go`) | every `rule*` function | 70% or more each | lowest: `ln` (70%); among helpers, `curlWrites` (71%, option clusters) |
 | Dry-run adapters (`adapters.go`) | `tar`, `unzip`, `rsync`, `rename`, `git` | 79–98% | `rsync` 94%, `git` 98%; the rest are variants of the tools' dry-run output |
-| Package and service state (`pkgstate.go`) | apt, dpkg, systemctl | 65–100% | `systemctl` option handling is the largest gap; `dpkg -i` of a readable `.deb` runs only in `TestLiveDebian` |
+| Package and service state (`pkgstate.go`) | apt, dpkg, systemctl | 65–100% | `systemctl` is covered against a scripted runner only (#325), and its option handling is the largest gap; `dpkg -i` of a readable `.deb` runs only in `TestLiveDebian` |
 | Fail-closed baseline (`failclosed.go`) | `FailClosed`, `leaf`, `find` | 85–100% | a baseline, not part of the algorithm, but its results are reported |
 
 Coverage says which lines ran, not that they are right. What says the results are right is the corpus evaluation against sandbox ground truth and the recovery harness against real execution (section 10), and, for the tests themselves, mutation testing.
@@ -933,7 +931,7 @@ The fixes made on 2026-10-09 and 2026-10-10 (section 11) were each checked again
 
 **Undo reverts the newest step, wherever it ran.** The journal is shared by every synapse process, so the newest entry can belong to another folder or another terminal. Undo asks about such a step by name, and refuses it when no one is at a terminal to answer; a folder or session that cannot be told counts as another one (D56).
 
-**Known open bugs:** bidirectional `rsync` nesting one level deeper than resolved (#208, 1 of 777).
+**Known limit:** a bidirectional `rsync` such as `rsync -ur dir_a dir_b && rsync -ur dir_b dir_a` nests one level deeper than the overlay resolves. Since #273 the line asks instead of losing data (round 7's N024), and it keeps asking: the overlay join that would let it run without asking was dropped (#208, closed by the owner on 2026-12-27).
 
 **Evaluation limits.** The oracle observes a small fixture for a few seconds; about 75% of NL2Bash candidates do not run cleanly in a fixture and are excluded, biasing the corpus toward commands that do; the external-effects partition is labelled by construction, not observed; the rule table and the templates share an author, which the NL2Bash partition and the held-out draw are there to offset.
 
