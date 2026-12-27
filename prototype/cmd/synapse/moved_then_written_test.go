@@ -33,6 +33,11 @@ var movedThenWrittenLines = []string{
 	"mv x.cfg notes.md && sh -c 'echo x > notes.md'",
 	"mv x.cfg notes.md && env sh -c 'echo x > notes.md'",
 	"mv x.cfg notes.md && eval 'echo x > notes.md'",
+	// The file is moved more than once before a nested shell writes it (#496).
+	"mv x.cfg tmp.md && mv tmp.md notes.md && bash -c 'echo x > notes.md'",
+	"mv x.cfg tmp.md && bash -c 'mv tmp.md notes.md && echo x > notes.md'",
+	"mv x.cfg tmp.md && mv tmp.md notes.md && eval 'echo x > notes.md'",
+	"mv x.cfg tmp.md && mv tmp.md notes.md && sh -c 'echo more >> notes.md'",
 	// A removal of the new name sits between the move and the write and may not run.
 	"mv x.cfg notes.md && false && rm notes.md; echo x > notes.md",
 	"mv x.cfg notes.md || rm notes.md; echo x > notes.md",
@@ -71,6 +76,9 @@ var movedThenWrittenUnderAMovedFolder = []string{
 	"mv x.cfg logs/ && mv logs moved && echo x > moved/x.cfg",
 	"mv x.cfg logs/ && mv logs moved && mv moved again && echo x > again/x.cfg",
 	"mv x.cfg logs/ && mv logs moved && echo x > moved/new.txt",
+	"mv x.cfg logs/t && mv logs/t logs/u && mv logs moved && echo x > moved/u",
+	"mv x.cfg logs/t && mv logs/t logs/u && false && rm -r logs; echo x > logs/u",
+	"mv x.cfg logs/t && mv logs/t logs/u && false && mv logs moved; echo x > logs/u",
 }
 
 func TestMovedThenWrittenUnderAMovedFolderKeepsTheBytes(t *testing.T) {
