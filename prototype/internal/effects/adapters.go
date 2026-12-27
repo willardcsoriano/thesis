@@ -1862,12 +1862,22 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 		return false
 	}
 	cleared := map[string]bool{} // what git takes away to make a folder
+	linked := false
 	for _, name := range bytes.Split(tree, []byte{0}) {
 		f := string(name)
 		if f == "" || tracked[f] || !inScope(f) {
 			continue
 		}
 		p := filepath.Join(root, f)
+		if st.linkAbove(root, p) {
+			// git puts a folder where the link is, and everything at p is read
+			// through the link, so the link would be lost unseen (#533).
+			if !linked {
+				st.unresolved(c, "a link is where the commit being checked out has a folder")
+				linked = true
+			}
+			continue
+		}
 		if fi, there := st.lstat(p); there {
 			if fi.IsDir() {
 				st.unresolved(c, "a folder is where the commit being checked out has a file")
@@ -1893,6 +1903,16 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 			}
 		}
 	}
+}
+
+// linkAbove reports whether a folder between root and p is a link.
+func (st *state) linkAbove(root, p string) bool {
+	for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+		if fi, there := st.lstat(d); there && fi.Mode()&os.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // gitNewBranchOperands reads the new branch's name and its starting point from the

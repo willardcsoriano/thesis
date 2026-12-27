@@ -226,6 +226,64 @@ func TestFileWhereTheCommitHasNestedFoldersIsPutBack(t *testing.T) {
 	}
 }
 
+// An untracked link to a folder that already holds what the commit has under the
+// link's name: every path reads as there, through the link, and git replaces the
+// link with a folder. The link was not saved, and undo said nothing. It asks (#533).
+func TestLinkWhereTheCommitHasAFolderIsPutBackOrSaidNotToBe(t *testing.T) {
+	both := []string{"a/b", "x"}
+	shapes := map[string]struct{ committed, inTarget []string }{
+		"all there":    {both, []string{"a/b"}},
+		"one missing":  {both, both},
+		"one deep":     {both, []string{"x"}},
+		"folders only": {[]string{"a/b"}, []string{"a/b"}}, // no file directly under the link
+	}
+	for shape, sh := range shapes {
+		t.Run(shape, func(t *testing.T) {
+			for _, line := range []string{
+				"git reset -q --hard other",
+				"git checkout -q -f other",
+				"git switch -q -f other",
+				"git checkout -q other -- .",
+				"git checkout -q other -- deep",
+				"git restore -q -s other deep",
+				"git restore -q -SW -s other .",
+			} {
+				untrackedRow(t, line, func(t *testing.T) (string, string) {
+					dir, parent := cleanRepo(t)
+					top := "deep"
+					if shape == "one deep" {
+						top = "deep/in" // the link is a level below the top
+					}
+					runGit(t, dir, "checkout", "-q", "-b", "other")
+					for _, f := range sh.committed {
+						put(t, filepath.Join(dir, top, f), "from other "+f)
+						runGit(t, dir, "add", filepath.Join(top, f))
+					}
+					runGit(t, dir, "commit", "-q", "-m", "other")
+					runGit(t, dir, "checkout", "-q", "-")
+					if err := os.RemoveAll(filepath.Join(dir, "deep")); err != nil {
+						t.Fatal(err)
+					}
+					for _, f := range sh.inTarget {
+						put(t, filepath.Join(dir, "t", f), "mine "+f)
+					}
+					if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, top)), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					target, err := filepath.Rel(filepath.Dir(filepath.Join(dir, top)), filepath.Join(dir, "t"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Symlink(target, filepath.Join(dir, top)); err != nil {
+						t.Fatal(err)
+					}
+					return dir, parent
+				})
+			}
+		})
+	}
+}
+
 // A rename pair hides one of its two names: git diff --name-only prints only the
 // new name. When a staged file has the content the other commit holds under the
 // path of an untracked file, git pairs the two, the untracked name is never
