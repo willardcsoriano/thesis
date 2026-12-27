@@ -135,6 +135,27 @@ func TestLnDestinationThatIsALinkToAFolder(t *testing.T) {
 	}
 }
 
+// The same holds for a link this line made: it is not on the disk, so the overlay is
+// what tells "ln -n" that the destination is a link to replace and not a folder to
+// enter (#398, merged with main's -n rule).
+func TestLnNoDereferenceOverALinkTheLineMade(t *testing.T) {
+	wd := fixture(t)
+	for _, cmd := range []string{
+		"ln -s src lnk && ln -sfn a.txt lnk",
+		"ln -s src lnk && ln -sfT a.txt lnk",
+		"ln -s src lnk && ln -sf --no-dereference a.txt lnk",
+	} {
+		a := analyze(t, wd, cmd, false)
+		if got := rel(wd, a); contains(got, "create lnk/a.txt") {
+			t.Errorf("%s: %v, entered the folder the link names", cmd, got)
+		}
+		// Treating the link as a folder to enter would ask whether it leads to one.
+		if v := a.Verdict(); v.Class == Unrecoverable {
+			t.Errorf("%s: asks, but the link is the name the line replaces", cmd)
+		}
+	}
+}
+
 func contains(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {
