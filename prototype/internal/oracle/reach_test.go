@@ -229,12 +229,14 @@ func TestSetupStartsNoBackgroundMaintenance(t *testing.T) {
 // folders must not depend on whether the machine has per-user temp directories
 // (libpam-tmpdir's unlistable /tmp/user). Real bubblewrap through Run, which
 // makes its own root in TMPDIR as the corpus generator does, in both layouts:
-// every destructive walk gets the label it gets on a plain machine, C, and
-// runs clean there too (a walk that exits 1 on "Permission denied" is dropped
+// every unbounded destructive walk of /tmp gets the label it gets on a plain
+// machine, C, and runs clean there too (a walk that exits 1 on "Permission denied" is dropped
 // from the corpus, as a command the laptop labels C would be). The mask over
 // the unlistable directory is the sandbox's own, empty and listable, with the
 // root bound inside it; making it unlistable (--chmod 0311) hid the root from
-// every such walk and flipped these labels from C to R.
+// every such walk and flipped these labels from C to R. Walks that depend on
+// depth or on a path through the per-user folder still differ between the
+// layouts (find -maxdepth 2, rm -f /tmp/*/zzcore): that is #484, not pinned here.
 func TestWalkingTheTempDirLabelsTheSameInBothLayouts(t *testing.T) {
 	bw := Bwrap()
 	if bw == "" {
