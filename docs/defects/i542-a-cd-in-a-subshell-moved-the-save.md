@@ -29,4 +29,4 @@ Defect #542 in the pre-run save (`prototype/internal/precapture`): inside `if`, 
 
 **Cause:** the save listed `ln` and `ln/f`, and dropped `ln/f` as covered by a listed path. Saving a link saves nothing under it.
 
-**Fix:** where a link is among the paths to save, each path is saved under the real name of its folder, so the link and the file are saved apart. `prototype/cmd/synapse/cdlink_test.go` runs 16 lines in the three modes; all 16 failed with the analysis off before the fix.
+**Fix:** where a link is among the paths to save, each path is saved under the real name of its folder, so the link and the file are saved apart. `prototype/cmd/synapse/cdlink_test.go` runs 16 lines in the three modes; 15 of them failed with the analysis off before the fix.
