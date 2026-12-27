@@ -1122,7 +1122,7 @@ func gitGlobal(args []string) (dir, sub string, rest []string, retargets bool) {
 		switch {
 		case a == "-C" && i+1 < len(args):
 			i++
-			dir = args[i]
+			dir = gitJoinC(dir, args[i])
 		case a == "-c" && i+1 < len(args):
 			i++
 		case strings.HasPrefix(a, "-"):
@@ -1140,6 +1140,20 @@ func gitGlobal(args []string) (dir, sub string, rest []string, retargets bool) {
 		}
 	}
 	return dir, "", nil, retargets
+}
+
+// gitJoinC applies one more -C to the folder the earlier ones reached: git
+// takes each relative -C from the one before it, an absolute one replaces it,
+// and an empty one changes nothing. The names are joined as written, not
+// cleaned, so that a link in the earlier one is followed by gitChdir.
+func gitJoinC(dir, value string) string {
+	switch {
+	case value == "":
+		return dir
+	case dir == "" || filepath.IsAbs(value):
+		return value
+	}
+	return dir + "/" + value
 }
 
 var gitReadSubs = setOf(`status log diff show ls-files ls-tree blame rev-parse rev-list describe grep shortlog whatchanged
@@ -1415,6 +1429,10 @@ func ruleGit(st *state, c *call) {
 		forced := o.has("f", "force", "discard-changes", "m", "merge")
 		var paths []string
 		afterDash := false
+		// magicOnly is a name kept only because it looks like a pathspec: it is
+		// not on disk, so what it matches is not known here, and it may name a
+		// revision (":/c1", "HEAD^{/c}") that a forced checkout moves to (#402).
+		magicOnly := false
 		for _, a := range rest {
 			if a == "--" {
 				afterDash = true
@@ -1423,9 +1441,18 @@ func ruleGit(st *state, c *call) {
 			if strings.HasPrefix(a, "-") && !afterDash {
 				continue
 			}
-			if afterDash || sub == "restore" || a == "." || gitPathspecMagic(a) || st.exists(filepath.Join(wd, a)) {
+			onDisk := st.exists(filepath.Join(wd, a))
+			if afterDash || sub == "restore" || a == "." || onDisk {
 				paths = append(paths, a)
+			} else if gitPathspecMagic(a) {
+				paths = append(paths, a)
+				magicOnly = true
 			}
+		}
+		if magicOnly && forced && sub == "checkout" {
+			// It may be a revision rather than a pathspec, and then the forced
+			// checkout rewrites the whole tree: preview all of it.
+			paths = nil
 		}
 		if sub == "switch" || (sub == "checkout" && len(paths) == 0 && !forced) {
 			if !forced {
