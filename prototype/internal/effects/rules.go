@@ -20,6 +20,17 @@ type optSet struct {
 // parseOpts splits GNU-style arguments. short lists the single-letter options that
 // take a value; long lists the long options that do.
 func parseOpts(args []string, short string, long ...string) optSet {
+	return parseOptsAbbrev(args, short, long, nil)
+}
+
+// parseOptsAbbrev is parseOpts for a GNU tool, which takes any unambiguous prefix of
+// a long option for the option: --recurs is --recursive. all lists every long option
+// the tool has, and a flag is recorded under the full name, so a rule that asks for
+// "recursive" sees every spelling. A prefix that fits more than one option is an
+// error in the tool and nothing runs; here it records all of them, so the rule
+// takes the worst reading. Options with a value that follows as a separate word are
+// named in long, as parseOpts has them.
+func parseOptsAbbrev(args []string, short string, long, all []string) optSet {
 	o := optSet{flags: map[string]string{}}
 	takes := map[string]bool{}
 	for _, l := range long {
@@ -33,11 +44,19 @@ func parseOpts(args []string, short string, long ...string) optSet {
 			return o
 		case strings.HasPrefix(a, "--"):
 			name, val, has := strings.Cut(a[2:], "=")
-			if !has && takes[name] && i+1 < len(args) {
-				i++
-				val = args[i]
+			names := expandLong(name, all)
+			if !has && i+1 < len(args) {
+				for _, n := range names {
+					if takes[n] {
+						i++
+						val = args[i]
+						break
+					}
+				}
 			}
-			o.flags[name] = val
+			for _, n := range names {
+				o.flags[n] = val
+			}
 		case len(a) > 1 && a[0] == '-':
 			cl := a[1:]
 			for j := 0; j < len(cl); j++ {
@@ -59,6 +78,43 @@ func parseOpts(args []string, short string, long ...string) optSet {
 	}
 	return o
 }
+
+// expandLong resolves a long option as written to the full names it can mean: the
+// name itself when it is one, or every option it is a prefix of.
+func expandLong(name string, all []string) []string {
+	if len(all) == 0 || name == "" {
+		return []string{name}
+	}
+	var fits []string
+	for _, n := range all {
+		if n == name {
+			return []string{name}
+		}
+		if strings.HasPrefix(n, name) {
+			fits = append(fits, n)
+		}
+	}
+	if len(fits) == 0 {
+		return []string{name}
+	}
+	return fits
+}
+
+// The long options of the GNU coreutils tools whose rules read them by name.
+var (
+	// The long options of ln, cp and mv that take a value.
+	valuedLongs = []string{"target-directory", "suffix"}
+	lnLongs     = []string{"backup", "directory", "force", "interactive", "logical", "no-dereference", "physical",
+		"relative", "symbolic", "suffix", "target-directory", "no-target-directory", "verbose", "help", "version"}
+	cpLongs = []string{"archive", "attributes-only", "backup", "copy-contents", "debug", "dereference", "force",
+		"interactive", "keep-directory-symlink", "link", "no-clobber", "no-dereference", "no-preserve",
+		"no-target-directory", "one-file-system", "parents", "preserve", "recursive", "reflink",
+		"remove-destination", "sparse", "strip-trailing-slashes", "suffix", "symbolic-link", "target-directory",
+		"update", "verbose", "context", "help", "version"}
+	mvLongs = []string{"backup", "context", "debug", "exchange", "force", "interactive", "no-clobber", "no-copy",
+		"no-target-directory", "strip-trailing-slashes", "suffix", "target-directory", "update", "verbose",
+		"help", "version"}
+)
 
 func (o optSet) has(keys ...string) bool {
 	for _, k := range keys {
@@ -499,9 +555,18 @@ func ruleRm(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "")
-	rec := o.has("r", "R", "recursive")
+	// GNU rm takes any unique prefix of --recursive.
+	rec := o.has("r", "R", "recursive") || hasLong(c.args, "recursive")
 	for _, op := range o.operands {
 		p := c.abs(op)
+		if rec && strings.HasSuffix(op, "/") && (st.isLink(p) || isDiskLink(p)) {
+			// "rm -r L/" with L a link to a folder removes what the link leads to,
+			// not the link, so what is lost is the target's contents, which are
+			// recorded under the link's name here (#397). This runs before the
+			// existence check, which reports gone a link the line repoints with
+			// "ln -f".
+			st.askLink()
+		}
 		fi, ok := st.lstat(p)
 		if !ok || (fi.IsDir() && !rec) {
 			continue
@@ -509,12 +574,6 @@ func ruleRm(st *state, c *call) {
 		if rec && isSystemTop(p) {
 			st.unrec(c, "removes a top-level system directory "+p)
 			continue
-		}
-		if rec && strings.HasSuffix(op, "/") && (st.isLink(p) || isDiskLink(p)) {
-			// "rm -r L/" with L a link to a folder removes what the link leads to,
-			// not the link, so what is lost is the target's contents, which are
-			// recorded under the link's name here (#397).
-			st.askLink()
 		}
 		st.add(c, Effect{Kind: Remove, Path: p})
 	}
@@ -560,7 +619,7 @@ func ruleMv(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	o := parseOptsAbbrev(c.args, "tS", valuedLongs, mvLongs)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -725,7 +784,7 @@ func ruleCp(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	o := parseOptsAbbrev(c.args, "tS", valuedLongs, cpLongs)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -792,7 +851,7 @@ func ruleLn(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "tS", "target-directory", "suffix")
+	o := parseOptsAbbrev(c.args, "tS", valuedLongs, lnLongs)
 	ops := o.operands
 	if len(ops) == 0 {
 		return
@@ -891,8 +950,8 @@ func metaRule(st *state, c *call, owner bool) {
 		case a == "--":
 			rest = append(rest, c.args[i+1:]...)
 			i = len(c.args)
-		case a == "--recursive":
-			rec = true
+		case len(a) > 2 && strings.HasPrefix("--recursive", strings.SplitN(a, "=", 2)[0]):
+			rec = true // any unique prefix of --recursive
 		case strings.HasPrefix(a, "--") && !strings.HasPrefix(a, "--reference"):
 		case chmodFlag.MatchString(a):
 			if strings.ContainsAny(a, "R") {
@@ -922,6 +981,14 @@ func metaRule(st *state, c *call, owner bool) {
 	}
 	for _, op := range rest[1:] { // rest[0] is the mode or owner
 		p := c.abs(op)
+		if rec && (st.isLink(p) || st.throughLink(p) || (follow && st.linkUnder(p)) ||
+			(strings.HasSuffix(op, "/") && isDiskLink(p))) {
+			// The walk below reads the disk, where a link the line made does not exist
+			// yet, so it would see nothing and record nothing. This runs before the
+			// existence check, which reports gone a link the line repoints.
+			st.askLink()
+			continue
+		}
 		if _, ok := st.lstat(p); !ok {
 			continue
 		}
@@ -929,12 +996,6 @@ func metaRule(st *state, c *call, owner bool) {
 			if !unchanged(p) {
 				st.add(c, Effect{Kind: Meta, Path: p})
 			}
-			continue
-		}
-		// The walk below reads the disk, where a link the line made does not exist
-		// yet, so it would see nothing and record nothing.
-		if st.isLink(p) || st.throughLink(p) || (follow && st.linkUnder(p)) {
-			st.askLink()
 			continue
 		}
 		count := 0

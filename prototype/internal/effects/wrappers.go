@@ -382,6 +382,12 @@ func (st *state) find(c *call) {
 	for i, r := range roots {
 		absRoots[i] = c.abs(r)
 	}
+	for _, r := range absRoots {
+		if st.isLink(r) || st.throughLink(r) {
+			st.unresolved(c, "searches through a link an earlier part of the line made, so its matches cannot be listed beforehand")
+			return
+		}
+	}
 	if st.lineChangesUnder(absRoots) {
 		st.unresolved(c, "an earlier part of the line changes the tree it searches, so its matches cannot be listed beforehand")
 		return
