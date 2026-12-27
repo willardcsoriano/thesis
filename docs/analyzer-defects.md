@@ -284,7 +284,17 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** `repoRoot` resolves the folder's links first, as git does, then walks up. A `-C` folder is resolved the same way before any `..` in it is read, so `git -C LINK/.. checkout -f` names the repository's top folder, as git reads it (a review found `Clean` had already folded the `..` away, #402). `git clean` joined `-C` lexically in its own helper, so `git -C LINK/.. clean -f` still lost the repository's untracked files unasked; `ruleGit` and `cleanDir` now share one resolver, `gitChdir` (the second review of #402). An operand that holds a pathspec character (`*`, `?`, `[`, `\` or `:`) is kept as a path even when no such file exists; one without any of them may be a branch and is still dropped. Tests: `TestGitThroughALinkAndAPathspec` in `prototype/internal/effects/resolvers_test.go` (it failed on the unfixed code for each row above except the branch names and the `-C` form into a second repository) and `TestGitThroughALinkOrAPathspecIsUndone` in `prototype/cmd/synapse/gitlink_test.go`, which runs each line through the loop with the analysis strict and compares the tree after undo. The loop test's `cd LINK` rows passed before the fix; the analysis did miss them (checked with `effexplain`), and the loop recovered them by another route that was not traced.
 
-**Not fixed, raised apart:** `git -C OTHER reset --hard`, with the repository not the session's folder, keeps the wrong HEAD for the undo (#401, same family as #329); `git checkout --pathspec-from-file=FILE` takes its paths from a file and is read the same way as a branch switch and loses the changes without asking (#413).
+**Not fixed, raised apart:** `git -C OTHER reset --hard`, with the repository not the session's folder, kept the wrong HEAD for the undo (fixed in defect 93, #402); `git checkout --pathspec-from-file=FILE` takes its paths from a file and is read the same way as a branch switch and loses the changes without asking (#413).
+
+## Defect 93: undo of a `git reset --hard` in another repository reset the session's own (2026-12-27, #402)
+
+**Command shape:** `git -C OTHER reset --hard`, or `git -C LINK/.. reset --hard` with `LINK` a link into another working tree of the same repository or into another repository, run from a folder that is a repository of its own with uncommitted work in it.
+
+**Cost:** the analysis captured the commit of the repository the reset runs in (`OTHER`), but the entry did not say which repository that was, so undo ran `git reset --hard <that commit>` in the folder the line ran in. The session's own repository was moved to the other repository's commit, and its uncommitted files were set back to the committed ones. With the other working tree one commit ahead, undo also moved the session's branch.
+
+**Fix:** the entry records `GitResetDir`, the repository the commit was read from, when that is not the folder the line ran in (`gate.Capture`, `recoverycheck`), and undo saves uncommitted changes and resets in that repository (`Entry.GitDir`). The undo listing names the repository when it differs. Test: `TestResetInAnotherRepositoryNeverTouchesTheSessionsOwn` in `prototype/cmd/synapse/gitreset_otherrepo_test.go`, four lines with the other working tree level and one commit ahead; it fails on the unfixed code (7 failing rows) and passes now.
+
+**Not examined:** the path used when the analysis is off (`precapture.go`) takes the commit of the folder the line ran in whatever `-C` names; it was not changed or tested here.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 
