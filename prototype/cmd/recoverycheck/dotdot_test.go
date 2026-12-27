@@ -60,3 +60,41 @@ func TestDotDotAfterASymlinkAsksOrRestores(t *testing.T) {
 		}
 	}
 }
+
+// dotdotLineSetup adds a second link, d2, to a folder that holds a folder sub, so
+// that a ".." after d2 and after lk2 lead to different places than the text says.
+const dotdotLineSetup = "mkdir -p sub/deep dir_a/sub && echo a > dir_a/item.txt && ln -s sub/deep lk2" +
+	" && ln -s dir_a d2 && echo top > z.txt && echo sub > sub/z.txt && echo deep > sub/deep/d.txt"
+
+// Lines that change the tree and then go ".." through a link. The disk shows the
+// link as it is before the line runs, but by the time the command runs the link may
+// be gone, moved or pointing elsewhere, so resolving ".." against the disk names
+// the wrong file and undo restores the wrong one (#399, review of #455). Each line
+// must ask or, if it runs, be restored exactly by the gate (V3).
+func TestDotDotAfterALineChangedTheTreeAsksOrRestores(t *testing.T) {
+	bw := workingBwrap(t)
+	for _, cmd := range []string{
+		"mv lk2 old && mkdir lk2 && echo new > lk2/../z.txt",
+		"rm lk2 && mkdir lk2 && rm lk2/../z.txt",
+		"rm lk2 && mkdir lk2 && cp sub/z.txt lk2/../z.txt",
+		"rm lk2 && cp -r dir_a lk2 && rm lk2/../z.txt",
+		"rm lk2 && mkdir lk2 && chmod 000 lk2/../z.txt",
+		"rm lk2 && mkdir -p lk2/x && rm lk2/x/../../z.txt",
+		"cd dir_a && rm ../lk2 && mkdir ../lk2 && rm ../lk2/../z.txt",
+		"rm -r sub/deep && ln -s ../dir_a sub/deep && rm lk2/../z.txt",
+		"unlink lk2; mkdir lk2; truncate -s 0 lk2/../z.txt",
+		"unlink lk2; mkdir lk2; sed -i s/top/x/ lk2/../z.txt",
+		"ln -sfn dir_a lk2 && rm lk2/../z.txt",
+		"ln -sfn dir_a lk2 && echo new > lk2/../z.txt",
+		"mv d2/item.txt d2/x && rm d2/sub/../x",
+	} {
+		tr := runTrial(bw, Case{ID: "dotdot-line", Setup: dotdotLineSetup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if tr.skipped != "" && !strings.HasPrefix(tr.skipped, askedPrefix) {
+			t.Errorf("%s: not executed for another reason: %s", cmd, tr.skipped)
+			continue
+		}
+		if tr.skipped == "" && !tr.ok {
+			t.Errorf("%s: ran and V3 did not restore exactly: %v %v", cmd, tr.diffs, tr.undoErrs)
+		}
+	}
+}

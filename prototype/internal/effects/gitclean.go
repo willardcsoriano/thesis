@@ -323,7 +323,7 @@ func (st *state) plainGitDir(c *call, root string) bool {
 		return false
 	}
 	for _, d := range dirs {
-		if real(absIn(c.sc, d)) != dot {
+		if real(c.abs(d)) != dot {
 			return false
 		}
 	}

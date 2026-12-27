@@ -179,7 +179,11 @@ scan:
 				st.unresolved(c, errUnknownWD.Error())
 				return
 			}
-			p := absIn(isc, dir)
+			p := st.absIn(isc, dir)
+			if strings.HasPrefix(p, unknownWD) {
+				st.unresolved(c, errDotDotChanged.Error())
+				return
+			}
 			if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
 				return // the wrapper cannot change to it, and runs nothing
 			}

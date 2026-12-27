@@ -55,10 +55,11 @@ func New(wd string) *Analyzer {
 const unknownWD = "\x00unknown-wd"
 
 var (
-	errUnknownWD    = errors.New("working directory is unknown")
-	errNotResolved  = errors.New("substitution is not provably read-only")
-	errNoRunner     = errors.New("resolution is disabled")
-	errTooManyItems = errors.New("too many targets")
+	errUnknownWD     = errors.New("working directory is unknown")
+	errDotDotChanged = errors.New("a .. after a symlink may lead elsewhere once the line has changed the tree")
+	errNotResolved   = errors.New("substitution is not provably read-only")
+	errNoRunner      = errors.New("resolution is disabled")
+	errTooManyItems  = errors.New("too many targets")
 	// A glob is matched against the disk as it is before the line, so in a directory
 	// an earlier part added to or moved into place it would miss what the command
 	// finds there.
@@ -120,6 +121,12 @@ func (o *overlay) clone() *overlay {
 		n.touched[k] = v
 	}
 	return n
+}
+
+// changedTree reports whether an earlier part of the line created, removed or moved
+// anything, so that the disk no longer shows the tree the line will run in.
+func (o *overlay) changedTree() bool {
+	return len(o.created)+len(o.removed)+len(o.recreated)+len(o.movedFrom) > 0
 }
 
 // doubt makes every removal so far, and every creation over a removed path, a
@@ -834,7 +841,7 @@ func (st *state) redirect(r *syntax.Redirect, sc *scope) {
 	if r.Op == syntax.DplOut && (target == "-" || isDigits(target)) {
 		return
 	}
-	p := absIn(sc, target)
+	p := st.absIn(sc, target)
 	switch {
 	case strings.HasPrefix(p, "/dev/"):
 		if !deviceOK(p) {
@@ -894,6 +901,23 @@ func absIn(sc *scope, p string) string {
 		return unknownWD + "/" + p
 	}
 	return physicalClean(sc.wd + "/" + p)
+}
+
+// absIn is the package function absIn, except that an operand the line itself may
+// have made wrong is not resolved. The physical path is read from the disk as it is
+// before the line runs, so once an earlier part of the line has created, removed or
+// moved something, a ".." after a symlink may lead somewhere else by the time the
+// command runs. Where that differs from the text cleaned, the path is unresolved
+// and the command asks (#399).
+func (st *state) absIn(sc *scope, p string) string {
+	phys := absIn(sc, p)
+	if st == nil || !strings.Contains(p, "..") || !st.virt.changedTree() {
+		return phys
+	}
+	if phys != absLogical(sc, p) {
+		return unknownWD + "/" + p
+	}
+	return phys
 }
 
 // absLogical is p cleaned as the text reads, which is how cd (without -P) moves.
@@ -1148,7 +1172,7 @@ func (st *state) call(c *syntax.CallExpr, sc *scope, pc *pipeCtx) {
 		return
 	}
 	args, aerr := st.expand(c.Args[1:], sc)
-	cl := &call{name: name[0], args: args, aerr: aerr, src: src, sc: sc, pc: pc, words: c.Args[1:]}
+	cl := &call{name: name[0], args: args, aerr: aerr, src: src, sc: sc, st: st, pc: pc, words: c.Args[1:]}
 	if len(c.Assigns) > 0 {
 		defer st.prefixAssigns(c.Assigns, sc, cl)()
 	}
@@ -1162,6 +1186,7 @@ type call struct {
 	aerr  error // set when the arguments could not be expanded
 	src   string
 	sc    *scope
+	st    *state // the analysis the command belongs to; nil for a path with no line around it
 	pc    *pipeCtx
 	words []*syntax.Word
 	// priv is set when the command runs under sudo, doas, or similar. Resolving its
@@ -1170,7 +1195,15 @@ type call struct {
 	priv bool
 }
 
-func (c *call) abs(p string) string { return absIn(c.sc, p) }
+// abs is the path an operand names (st.absIn). One that cannot be told is also an
+// issue on the command, so that it asks instead of acting on a path that is not there.
+func (c *call) abs(p string) string {
+	r := c.st.absIn(c.sc, p)
+	if c.st != nil && c.sc.wd != unknownWD && strings.HasPrefix(r, unknownWD) {
+		c.st.issue(IssueUnresolved, c.src, errDotDotChanged.Error())
+	}
+	return r
+}
 
 func (st *state) add(c *call, e Effect) {
 	if strings.HasPrefix(e.Path, unknownWD) {

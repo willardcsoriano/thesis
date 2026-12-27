@@ -245,7 +245,7 @@ func ruleTar(st *state, c *call) {
 		if o.dir == "" {
 			return c.abs(o.name)
 		}
-		return absIn(&scope{wd: c.abs(o.dir)}, o.name)
+		return c.st.absIn(&scope{wd: c.abs(o.dir)}, o.name)
 	}
 	switch t.mode {
 	case 'c', 'r', 'u', 'A', 'D':

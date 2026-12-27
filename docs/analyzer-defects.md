@@ -21,7 +21,7 @@ This is the log of every soundness defect found in the recoverability analysis (
 - [Defect 27: `git clean` previewed before the line changed what it reads (2026-12-16, #314)](#defect-27-git-clean-previewed-before-the-line-changed-what-it-reads-2026-12-16-314)
 - [Defect 28: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` previewed before the line changed the index (2026-12-25, #318)](#defect-28-git-reset---hard-checkout-restore-switch-and-stash-previewed-before-the-line-changed-the-index-2026-12-25-318)
 - [Defect 32: a failed or silent dry run read as "nothing to lose" (2026-12-25, #316)](#defect-32-a-failed-or-silent-dry-run-read-as-nothing-to-lose-2026-12-25-316)
-- [Defect 52: `..` after a symlink cleaned as text (2026-12-26, #399)](#defect-52--after-a-symlink-cleaned-as-text-2026-12-26-399)
+- [Defect 92: `..` after a symlink cleaned as text (2026-12-26, #399)](#defect-92--after-a-symlink-cleaned-as-text-2026-12-26-399)
 - [Open defects](#open-defects)
   - [Fixed, not yet numbered](#fixed-not-yet-numbered)
 
@@ -277,7 +277,7 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** one helper, `dryChecked` in `adapters.go`, runs a dry run inside the status wrapper that `rsync` and `git clean` already used, and treats a non-zero status or a missing status line as unresolved, so the command asks. `rename` now passes `-n -v` and accepts exit 4. The soundness check understands the wrapper and still requires `-n` on rename. Test: `prototype/internal/effects/dryfail_test.go`; each case fails with the status check switched off.
 
-## Defect 52: `..` after a symlink cleaned as text (2026-12-26, #399)
+## Defect 92: `..` after a symlink cleaned as text (2026-12-26, #399)
 
 **Command shape:** with `lk2` a symlink to `sub/deep`, `cp -r dir_a lk2/../out`, `echo x > lk2/../r.txt`, `rm lk2/../z.txt`, `mv`, `mkdir`, `touch`, `chmod` and `ln -s` with a `lk2/..` path, and the same after `cd lk2` with `../z.txt`.
 
@@ -285,11 +285,15 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Reproduced in the sandbox (2026-12-26):** 19 of 28 lines in `TestDotDotAfterASymlinkAsksOrRestores` left the tree different after undo (`extra sub/out`, `missing sub/z.txt`, `content sub/z.txt`, `mode sub/z.txt`). The other nine already restored: `..` after a real folder, `cd -P`, and lines such as `cd lk2 && cp ../z.txt out_z` where only the file read is misplaced and what is written lands where it was listed.
 
-**Fix:** `absIn`, which resolves every operand and redirect, now walks a path containing `..` the way the kernel does (`physicalClean` in `analyze.go`): each `..` applies to the part before it with its symlinks resolved (`resolvedPath`). A part that does not exist cannot be resolved, so there the text is cleaned as written, which is also where the command fails. A path without `..` is cleaned as before. `cd` keeps the shell's logical path (`absLogical`), because bash cleans `cd a/../b` as text; `cd -P` was already physical.
+**Fix:** `absIn`, which resolves every operand and redirect, now walks a path containing `..` the way the kernel does (`physicalClean` in `analyze.go`): each `..` applies to the part before it with its symlinks resolved (`resolvedPath`). A part that does not exist cannot be resolved, so there the text is cleaned as written. A path without `..` is cleaned as before. `cd` keeps the shell's logical path (`absLogical`), because bash cleans `cd a/../b` as text; `cd -P` is physical only when its operand holds no `..`.
 
-**Tests:** `internal/effects/dotdot_test.go` (the path table and `cd lk2 && touch ../t.txt`) and `cmd/recoverycheck/dotdot_test.go` (the 28 lines, each asking or restored exactly by V3). Both fail without the fix.
+**Second fix (the review of #455, Holds: blocked):** resolving against the disk is right only while the line has not changed the tree. A line that removes, moves or remakes a link and then goes `..` through it (`rm lk2 && mkdir lk2 && rm lk2/../z.txt`, `mv d2/item.txt d2/x && rm d2/sub/../x`) is analysed before it runs, so the disk still shows the old link and the wrong file was saved. Now `state.absIn` checks `overlay.changedTree()` (the line has created, removed, recreated or moved something): after that, a path with `..` whose physical and text-cleaned forms differ is unresolved, and the command asks (`errDotDotChanged`). `call.abs` raises the issue itself, since a path marked unresolved was otherwise read by `rm` as a path that does not exist and the line ran unasked. A path whose two forms agree, or a line that has changed nothing, is resolved as before.
 
-**Not covered:** a symlink the same line creates, then `..` after it (`ln -s sub lk && cp a lk/../b`). The link does not exist when the line is analysed, so the part before `..` cannot be resolved and the text is cleaned. #257 (created symlinks) is the place for it.
+**Tests:** `internal/effects/dotdot_test.go` (the path table, `cd lk2 && touch ../t.txt`, and `TestDotDotAfterALineChangedTheTreeIsUnresolved`) and `cmd/recoverycheck/dotdot_test.go` (the 28 lines, and 13 more in `TestDotDotAfterALineChangedTheTreeAsksOrRestores`, each asking or restored exactly by V3). Both fail without the fix; the unit test fails with `changedTree` forced to false.
+
+**Over-ask:** `cd lk2 && <command that creates or removes> && … ../x` now asks, because the working folder is the link's logical path. Accepted as the conservative side.
+
+**Not covered:** a symlink the same line creates or renames, then `..` after it (`ln -s sub lk && cp a lk/../b`, `mv lk2 lk9 && rm lk9/../z.txt`). The link does not exist when the line is analysed, so the part before `..` cannot be resolved; when the line has already changed the tree the text and physical forms usually agree, so it is not caught. Also not covered: `cd -P lk2/.. && rm z.txt`, `mv d2/item.txt d2/x && echo n > d2/sub/../x` and `ln -sfn dir_a lk2` alone (the link is repointed unasked). Raised as a follow-up with #257.
 
 ## Defect 38: `git reset --hard`, `checkout`, `restore`, `switch` and `stash` with no repository yet, or one named by an option (2026-12-25, #393)
 

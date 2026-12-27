@@ -75,3 +75,46 @@ func TestDotDotAfterCdIntoASymlink(t *testing.T) {
 	}
 	t.Errorf("effects %v, want one %q", got, want)
 }
+
+// Once an earlier part of the line has created, removed or moved something, the
+// disk no longer shows the tree the rest of the line runs in, so a ".." after a
+// link may lead somewhere the analysis cannot read from it. Such a path is
+// unresolved and the line asks; the same path on a line that changes nothing is
+// still resolved against the disk (#399, review of #455).
+func TestDotDotAfterALineChangedTheTreeIsUnresolved(t *testing.T) {
+	wd, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"sub/deep", "dir_a/sub"} {
+		if err := os.MkdirAll(filepath.Join(wd, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, target := range map[string]string{"lk2": "sub/deep", "d2": "dir_a"} {
+		if err := os.Symlink(target, filepath.Join(wd, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range []string{"z.txt", "sub/z.txt", "dir_a/item.txt"} {
+		if err := os.WriteFile(filepath.Join(wd, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, cmd := range []string{
+		"rm lk2 && mkdir lk2 && rm lk2/../z.txt",
+		"mv lk2 old && mkdir lk2 && echo new > lk2/../z.txt",
+		"mv d2/item.txt d2/x && rm d2/sub/../x",
+		"rm lk2 && mkdir -p lk2/x && rm lk2/x/../../z.txt",
+		"cd lk2 && cp ../z.txt . && rm ../z.txt",
+	} {
+		if v := analyze(t, wd, cmd, false).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: class %v, want a question", cmd, v.Class)
+		}
+	}
+	// A line that changes nothing before the path is resolved against the disk.
+	a := analyze(t, wd, "rm lk2/../z.txt", false)
+	if got := rel(wd, a); len(got) != 1 || got[0] != "remove sub/z.txt" {
+		t.Errorf("rm lk2/../z.txt: effects %v, want remove sub/z.txt", got)
+	}
+}
