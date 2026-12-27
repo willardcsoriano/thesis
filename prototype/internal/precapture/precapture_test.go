@@ -49,6 +49,10 @@ func TestCovered(t *testing.T) {
 		"git clean -f 'unclosed":                false,
 		"rm .git/index && git clean -f":         false,
 		"git clean -f && echo done > ../leaked": false,
+		"git clean -fd -e keep\rzz":             false, // bash keeps the CR in one pattern (#485)
+		"git clean -fd -e a=~":                  false, // bash expands the tilde after = (#485)
+		"git clean -fd -e keep:~":               false,
+		"git clean -fd -e 'a'":                  true,
 	} {
 		if got := Covered(cmd, wd); got != want {
 			t.Errorf("Covered(%q) = %v, want %v", cmd, got, want)

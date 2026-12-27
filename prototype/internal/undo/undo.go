@@ -357,7 +357,7 @@ func (e Entry) KeepObserved() Entry {
 			seen[at] = true
 			next := -1
 			for j := from; j < len(e.Moves); j++ {
-				if e.Moves[j].OldPath == at {
+				if o := e.Moves[j].OldPath; at == o || strings.HasPrefix(at, o+"/") {
 					next = j
 					break
 				}
@@ -365,7 +365,8 @@ func (e Entry) KeepObserved() Entry {
 			if next < 0 {
 				return false
 			}
-			at, from = e.Moves[next].NewPath, next+1
+			// A path inside a directory that moved goes where the directory went.
+			at, from = e.Moves[next].NewPath+strings.TrimPrefix(at, e.Moves[next].OldPath), next+1
 		}
 		return true
 	}
@@ -832,6 +833,7 @@ func Apply(e Entry) []error {
 			errs = append(errs, fmt.Errorf("restoring %s: %w", item.OriginalPath, err))
 			continue
 		}
+		clearOtherShape(e, item)
 		if err := restoreTrashed(item, restoredCopy); err != nil {
 			errs = append(errs, fmt.Errorf("restoring %s from trash: %w", item.OriginalPath, err))
 		}
@@ -894,11 +896,35 @@ func Apply(e Entry) []error {
 		if targets.isOriginal(abs) || targets.contentRestored(abs) {
 			continue // what is there now is the restored original
 		}
-		if err := os.Remove(abs); err != nil && !os.IsNotExist(err) {
+		err := os.Remove(abs)
+		if os.IsNotExist(err) {
+			// Made inside a directory the line then moved: the move went back, so
+			// the path is now under the directory's old name (#430).
+			// Unless what is there is a file the line moved or a capture restored.
+			if old, ok := e.movedBackName(c); ok {
+				oabs := filepath.Join(e.Dir, old)
+				if targets.isOriginal(oabs) || targets.contentRestored(oabs) || movedFile(e, old) {
+					continue
+				}
+				err = os.Remove(oabs)
+			}
+		}
+		if err != nil && !os.IsNotExist(err) {
 			errs = append(errs, fmt.Errorf("removing %s: %w", c, err))
 		}
 	}
 	return errs
+}
+
+// movedBackName maps a path inside a directory the line moved to the path it has
+// once the move is undone, or reports that it is not inside one.
+func (e Entry) movedBackName(c string) (string, bool) {
+	for _, m := range e.Moves {
+		if rel, err := filepath.Rel(m.NewPath, c); err == nil && rel != "." && !strings.HasPrefix(rel, "..") {
+			return filepath.Join(m.OldPath, rel), true
+		}
+	}
+	return "", false
 }
 
 // restoreSet is what Apply puts back: the paths captures restore, and the identity of
@@ -1014,6 +1040,47 @@ func moveBack(from, to string) error {
 	return renameGranting(os.Rename, from, to)
 }
 
+// clearOtherShape makes room for a trashed item whose path now holds the other shape:
+// the item was a file and the line made a folder there (git checkout of a file whose
+// parent had been a file), or it was a folder and the line made a file. What stands
+// there cannot be the original, which is safe in the trash, so it was made by the line
+// and goes. A folder goes only as far as the paths the line is known to have created,
+// the folders on the way to them, and what is left empty; anything else in it stays,
+// and the restore then reports it.
+func clearOtherShape(e Entry, item TrashedItem) {
+	if item.TrashPath == "" {
+		return
+	}
+	src, serr := os.Lstat(item.TrashPath)
+	dst, derr := os.Lstat(item.OriginalPath)
+	if serr != nil || derr != nil || src.IsDir() == dst.IsDir() {
+		return
+	}
+	if !dst.IsDir() {
+		_ = os.Remove(item.OriginalPath)
+		return
+	}
+	created := append([]string(nil), e.Created...)
+	sort.Sort(sort.Reverse(sort.StringSlice(created)))
+	below := item.OriginalPath + string(filepath.Separator)
+	for _, c := range created {
+		abs := filepath.Join(e.Dir, c)
+		if !strings.HasPrefix(abs, below) {
+			continue
+		}
+		_ = os.Remove(abs)
+		// git makes the folders on the way to a file, and the line names none of
+		// them (#533): each goes once nothing is left in it. Rmdir takes only an
+		// empty folder, never a file or a link.
+		for d := filepath.Dir(abs); strings.HasPrefix(d, below); d = filepath.Dir(d) {
+			if syscall.Rmdir(d) != nil {
+				break
+			}
+		}
+	}
+	_ = os.Remove(item.OriginalPath)
+}
+
 // restoreTrashed moves a trashed item back. When a directory of the same name exists
 // again (the line made it anew, or the removal never ran), the trashed tree is merged
 // into it: each entry missing from it is moved back, and the directory gets its
@@ -1091,6 +1158,12 @@ func restoreContent(cb ContentBackup) error {
 		if err := os.Remove(cb.Path); err != nil {
 			return fmt.Errorf("removing the link that replaced %s: %w", cb.Path, err)
 		}
+	}
+	// An earlier undo step may have removed the folder the file was in (git
+	// reset --hard back to the old commit removes the folder of a file the other
+	// commit added), so the folder is made again.
+	if err := os.MkdirAll(filepath.Dir(cb.Path), 0o755); err != nil {
+		return fmt.Errorf("making the folder of %s again: %w", cb.Path, err)
 	}
 	if err := copyFile(cb.BackupPath, cb.Path, cb.Mode); err != nil {
 		return err
@@ -1863,4 +1936,15 @@ func readJournal(path string) ([]journalLine, error) {
 			return nil, fmt.Errorf("reading undo journal %s: %w", path, rerr)
 		}
 	}
+}
+
+// movedFile reports whether the line itself moved something from path p: a file
+// the move carried, which undo has just put back, not one the line made.
+func movedFile(e Entry, p string) bool {
+	for _, m := range e.Moves {
+		if m.OldPath == p {
+			return true
+		}
+	}
+	return false
 }

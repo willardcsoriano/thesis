@@ -19,7 +19,7 @@ import (
 // line removes must be there after the line and undo; a line the dry run did
 // not delete anything for removes nothing.
 func TestGitCleanDryRunReadsEveryWordAsTheLineDoes(t *testing.T) {
-	untracked := []string{"keep", "u", "important", "build/out", "aaa", "bbb", "log0", "log1", "a.c", "a.o", ".env"}
+	untracked := []string{"keep", "u", "important", "build/out", "aaa", "bbb", "log0", "log1", "a.c", "a.o", ".env", "~", "a=~"}
 	for _, line := range []string{
 		`false && x=$(git clean -fd -e "" -- --no-dry-run)`,
 		`echo "$(git clean -fd -e """" -- --no-dry-run)"`,
@@ -31,6 +31,16 @@ func TestGitCleanDryRunReadsEveryWordAsTheLineDoes(t *testing.T) {
 		`git clean -f -- log[^0]`,
 		`git clean -f -- a.[!c]`,
 		`git clean -f -- [!"a"]*`,
+		// An empty "" before a ~ is a word piece, not nothing: dropped, the ~ is
+		// the home directory, git lists nothing and nothing is saved.
+		`git clean -f -- u ""~`,
+		`git clean -f -- important ""~`,
+		`git clean -fd -- . ""~`,
+		`git clean -f -- ""~`,
+		`git clean -f -- a=""~`,
+		`git clean -f -- a=~""`,
+		`git clean -f -- a""=~`,
+		`git clean -fd -e zzz -- u a""=~`,
 	} {
 		for _, mode := range []string{"off", "strict"} {
 			t.Run(mode+"/"+line, func(t *testing.T) {
