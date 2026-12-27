@@ -38,8 +38,14 @@ type Effect struct {
 	// output is different bytes.
 	MovedTo string
 	// Hint marks effects that are not a plain path, e.g. "git-head".
-	Hint   string
-	Source string // text of the leaf command that produced it
+	Hint string
+	// ByInverse is set on a Create that the state change's own inverse takes back
+	// (the .git a git init makes). The analysis still sees the path, but the undo
+	// does not also remove it as a created path: if the folder was reached through a
+	// link the analysis did not follow, that removal would take an existing .git
+	// file or link away from a repository the init only re-initialised (#436).
+	ByInverse bool
+	Source    string // text of the leaf command that produced it
 }
 
 // IssueKind says why a command could not be given a clean effect set.

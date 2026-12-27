@@ -206,3 +206,84 @@ func TestGitInitThroughALinkMadeAnotherWayLeavesTheRepository(t *testing.T) {
 		}
 	}
 }
+
+// #436 review, fourth round: when the line reaches a repository through a link the
+// analysis did not follow, the repository's .git may be a file (a linked worktree or
+// a separate git dir) or a link. git init there only re-initialises it, so undo has
+// nothing to remove, and must not remove the .git file or link behind the link.
+func TestGitInitThroughALinkLeavesAGitFileOrLink(t *testing.T) {
+	link := func(t *testing.T, dir, target, name string) {
+		t.Helper()
+		if err := os.Symlink(target, filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A: a linked worktree wt, whose .git is a file.
+	worktree := func(t *testing.T, d string) string {
+		runGit(t, d, "init", "-q", "main")
+		put(t, filepath.Join(d, "main", "a"), "a")
+		runGit(t, filepath.Join(d, "main"), "add", "a")
+		runGit(t, filepath.Join(d, "main"), "commit", "-qm", "i")
+		runGit(t, filepath.Join(d, "main"), "worktree", "add", "-q", "../wt")
+		link(t, d, "wt", "L")
+		return "wt"
+	}
+	// B: a repository whose git dir is elsewhere, so sub/.git is a file.
+	separate := func(t *testing.T, d string) string {
+		runGit(t, d, "init", "-q", "--separate-git-dir", "sdir", "sub")
+		link(t, d, "sub", "L")
+		return "sub"
+	}
+	// C: a repository whose w/.git is a symbolic link.
+	linked := func(t *testing.T, d string) string {
+		runGit(t, d, "init", "-q", "r0")
+		if err := os.Mkdir(filepath.Join(d, "w"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		link(t, d, "../r0/.git", "w/.git")
+		link(t, d, "w", "L")
+		return "w"
+	}
+	rows := []struct {
+		line  string
+		setup func(t *testing.T, d string) string
+	}{
+		{"cp -P L C && git init C", worktree},
+		{"cp -P L C && false && git init C", worktree},
+		{"ln L D && git init D", separate},
+		{"rsync -a L C && git init C", separate},
+		{"ln -s sub C && mv C D && git init D", separate},
+		{"cp -P L C && git init C", linked},
+	}
+	for _, mode := range []string{"strict", "capture"} {
+		for i, row := range rows {
+			t.Run(mode+"/"+strings.ReplaceAll(row.line, "/", "_")+string(rune('a'+i)), func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				dir := t.TempDir()
+				repoDir := row.setup(t, dir)
+				t.Chdir(dir)
+				gitPath := filepath.Join(dir, repoDir, ".git")
+				before, err := os.Lstat(gitPath)
+				if err != nil {
+					t.Fatal(err)
+				}
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				server := scriptedOllamaServer(t, []string{row.line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				runLoop(context.Background(), ollama.New(server.URL), "m", "make a repository", func(string) bool { return true }, &out, &errOut, journal)
+				if entry, ok, err := undo.PeekLastJournal(journal); err == nil && ok {
+					undo.Apply(entry)
+				}
+				after, err := os.Lstat(gitPath)
+				if err != nil {
+					t.Fatalf("the .git behind the link is gone after undo: %v", err)
+				}
+				if after.Mode().Type() != before.Mode().Type() {
+					t.Errorf(".git changed kind: %v -> %v", before.Mode().Type(), after.Mode().Type())
+				}
+			})
+		}
+	}
+}

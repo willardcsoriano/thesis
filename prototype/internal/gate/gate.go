@@ -128,7 +128,7 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 	}
 	seen := map[string]bool{}
 	for _, ef := range d.Analysis.Effects {
-		if ef.Kind == effects.Create && !moveTargets[ef.Path] && !seen[ef.Path] {
+		if ef.Kind == effects.Create && !ef.ByInverse && !moveTargets[ef.Path] && !seen[ef.Path] {
 			seen[ef.Path] = true
 			e.Created = append(e.Created, rel(dir, ef.Path))
 			if id, ok := undo.IDOf(ef.Path); ok {

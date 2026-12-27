@@ -1583,7 +1583,7 @@ func (st *state) gitInit(c *call, wd string, global, rest []string) {
 	for i := len(missing) - 1; i >= 0; i-- {
 		st.add(c, Effect{Kind: Create, Path: missing[i], Dir: true})
 	}
-	st.add(c, Effect{Kind: Create, Path: gitDir, Dir: true})
+	st.add(c, Effect{Kind: Create, Path: gitDir, Dir: true, ByInverse: true})
 	st.an.States = append(st.an.States, StateChange{Subject: "git:init:" + real, Change: "git init makes a repository in " + real,
 		Inverse: [][]string{removeUnbornGitDir(real)}, Source: c.src})
 }
