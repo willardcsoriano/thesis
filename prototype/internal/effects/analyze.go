@@ -116,6 +116,13 @@ type overlay struct {
 	// maybeMade holds the created paths whose creation may not have run, because a part
 	// that may have failed came after it: a directory they sit in may still be empty.
 	maybeMade map[string]bool
+	// madeThenRemoved is set when rmdir removes a folder the line made, and
+	// movedUnseen when a move takes a folder that is not on disk yet. A folder moved
+	// twice shows nothing under its new name, so a later move out of it records no
+	// effect; with a removal of a folder the line made in the same line, the loss
+	// is not asked about, so the pair asks, whichever comes first (#258).
+	madeThenRemoved bool
+	movedUnseen     bool
 }
 
 func newOverlay() *overlay {
@@ -151,6 +158,7 @@ func (o *overlay) clone() *overlay {
 	for k, v := range o.touched {
 		n.touched[k] = v
 	}
+	n.madeThenRemoved, n.movedUnseen = o.madeThenRemoved, o.movedUnseen
 	return n
 }
 
@@ -213,6 +221,9 @@ func (a *Analyzer) analyzeText(ctx context.Context, text string, sc *scope, dept
 	}
 	st := &state{a: a, ctx: ctx, src: text, an: an, depth: depth, substs: map[*syntax.CmdSubst]*Analysis{}, virt: virt}
 	st.stmts(f.Stmts, sc)
+	if depth == 0 && virt.madeThenRemoved && virt.movedUnseen {
+		st.issue(IssueUnresolved, text, "removes a folder the line made and moves a folder that is not on disk yet; a folder moved twice shows nothing under its new name, so what a later move takes out of it is not recorded")
+	}
 	if depth == 0 {
 		// A script inside another hands its jobs up (Analysis.merge); the enclosing
 		// line decides what runs at the same time as them.

@@ -62,6 +62,11 @@ func TestRmdirItCannotDecideIsNotExecuted(t *testing.T) {
 		"if [ -e nofile ]; then touch emptyd/x; fi; rmdir emptyd",
 		"rm symd/s ; rmdir symd",
 		"rmdir --parents emptyd",
+		// A folder moved twice shows nothing under its new name, so the last move
+		// would overwrite a file unrecorded; removing a folder the line made asks
+		// for it (#258).
+		"mkdir n && mv dir_b n/ && mv n/dir_b k && rmdir n; mv k/item.txt dir_c/item.txt",
+		"mkdir n && mv dir_b n/ && mv n/dir_b k && mkdir m && rmdir m; mv dir_c/item.txt k/item.txt",
 	} {
 		c := Case{ID: "rmdir", Setup: rmdirSetup, Cmd: cmd}
 		for variant := 1; variant <= 3; variant++ {

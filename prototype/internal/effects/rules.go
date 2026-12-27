@@ -566,6 +566,9 @@ func ruleRmdir(st *state, c *call) {
 				st.unresolved(c, "removes a directory whose contents an earlier part of the line changes or the disk does not show, so whether it is empty is not known beforehand")
 				return
 			case empty:
+				if _, made := st.virt.created[p]; made {
+					st.virt.madeThenRemoved = true
+				}
 				st.add(c, Effect{Kind: Remove, Path: p})
 			}
 		}
@@ -619,6 +622,11 @@ func ruleMv(st *state, c *call) {
 		sfi, ok := st.lstat(sp)
 		if !ok {
 			continue
+		}
+		if sfi.IsDir() {
+			if _, err := os.Lstat(sp); err != nil {
+				st.virt.movedUnseen = true
+			}
 		}
 		target := dest
 		if destIsDir || len(srcs) > 1 {
