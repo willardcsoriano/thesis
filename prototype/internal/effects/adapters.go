@@ -1482,11 +1482,7 @@ func ruleGit(st *state, c *call) {
 		if st.gitRepoElsewhere(c, "git rm removes") {
 			return
 		}
-		for _, op := range o.operands {
-			if p := filepath.Join(wd, op); st.exists(p) {
-				st.add(c, Effect{Kind: Remove, Path: p})
-			}
-		}
+		st.gitRm(c, wd, root, o.operands)
 	case "mv":
 		if st.gitRepoElsewhere(c, "git mv overwrites") {
 			return
@@ -1876,6 +1872,65 @@ func (st *state) gitSourceWrites(c *call, wd, sub string, rest []string) bool {
 	st.gitRevWrites(c, wd, rev, paths, true)
 	st.gitIndexWrite(c, wd)
 	return true
+}
+
+// gitRm records what git rm takes: each file the operands name, whether as a path or as
+// a pathspec (a glob, the :/ form), and the index entry of each, which git rm drops too.
+// The file goes to the trash. The entry is put back by update-index from the blob the
+// index holds, so a staged change that differs from the working file comes back as
+// well. An entry git cannot name one blob for (an unmerged path) asks.
+func (st *state) gitRm(c *call, wd, root string, operands []string) {
+	removed := map[string]bool{}
+	for _, op := range operands {
+		if p := filepath.Join(wd, op); st.exists(p) {
+			st.add(c, Effect{Kind: Remove, Path: p})
+			removed[p] = true
+		}
+	}
+	if root == "" || len(operands) == 0 {
+		return
+	}
+	sc := c.sc.clone()
+	sc.wd = wd
+	cc := *c
+	cc.sc = sc
+	argv := append(append([]string{}, gitSafe...), "ls-files", "-s", "-z", "--full-name", "--")
+	out, ok := st.dryChecked(&cc, append(argv, operands...), false)
+	if !ok {
+		return
+	}
+	for _, rec := range bytes.Split(out, []byte{0}) {
+		if len(rec) == 0 {
+			continue
+		}
+		meta, name, found := strings.Cut(string(rec), "\t")
+		f := strings.Fields(meta)
+		if !found || len(f) != 3 {
+			st.unresolved(c, "could not read an index entry that git rm removes")
+			return
+		}
+		if f[2] != "0" {
+			st.unrec(c, "git rm removes the unmerged path "+name+", and its conflict stages are not kept")
+			return
+		}
+		p := filepath.Join(root, name)
+		if !removed[p] && !insideAny(p, removed) && st.exists(p) {
+			st.add(c, Effect{Kind: Remove, Path: p})
+			removed[p] = true
+		}
+		st.an.States = append(st.an.States, StateChange{Subject: "git:index:" + name, Change: "git rm drops the index entry of " + name,
+			Inverse: [][]string{{"git", "-C", root, "update-index", "--add", "--cacheinfo", f[0] + "," + f[1] + "," + name}}, Source: c.src})
+	}
+}
+
+// insideAny reports whether p lies inside one of the paths in set.
+func insideAny(p string, set map[string]bool) bool {
+	for d := range set {
+		if strings.HasPrefix(p, d+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // gitNewBranch records that a command creates a branch and switches to it. The undo
