@@ -1148,6 +1148,13 @@ func (st *state) add(c *call, e Effect) {
 		st.issue(IssueUnrecoverable, c.src, "removes the directory it runs in, which cannot be captured beforehand")
 		return
 	}
+	if e.Hint == "" && e.Kind == Remove && e.MovedTo != "" && st.moveReusesAName(&e) {
+		// A swap or rotation through a temporary name (mv a x && mv b a && mv x b):
+		// the name a is two different files, which the chain of names cannot tell
+		// apart, so demoting the chain would capture the wrong origin.
+		st.issue(IssueUnresolved, c.src, "moves a file back through a name the line has already moved away and reused")
+		return
+	}
 	if e.Hint == "" && e.Kind == Remove && e.MovedTo != "" && st.carryMove(&e) {
 		return
 	}
@@ -1208,6 +1215,45 @@ func (st *state) carryMove(e *Effect) bool {
 	st.virt.movedFrom[e.MovedTo] = e.Path
 	st.an.Effects = append(st.an.Effects, *e)
 	return true
+}
+
+// moveReusesAName reports that e moves data back onto a path of its own chain
+// (a cycle) and that the chain passes through a name used for two different
+// files. Walking back from e.Path, each link is the effect that moved the data
+// into that name; the links of a real chain were made in order, newest first. A
+// link made later than the one it leads to means the name was emptied by an
+// earlier move and then filled by another file (a swap, a rotation), which
+// movedFrom, keyed by name, cannot tell from one file moved on.
+func (st *state) moveReusesAName(e *Effect) bool {
+	if !st.inChain(e.Path, e.MovedTo) {
+		return false
+	}
+	linkOf := func(p string) int {
+		src, ok := st.virt.movedFrom[p]
+		if !ok {
+			return -1
+		}
+		for i := len(st.an.Effects) - 1; i >= 0; i-- {
+			x := st.an.Effects[i]
+			if x.Kind == Remove && x.Path == src && x.MovedTo == p {
+				return i
+			}
+		}
+		return -1
+	}
+	later := len(st.an.Effects)
+	p := e.Path
+	for i := 0; i <= len(st.virt.movedFrom) && p != e.MovedTo; i++ {
+		at := linkOf(p)
+		if at < 0 {
+			return false
+		}
+		if at > later {
+			return true
+		}
+		later, p = at, st.virt.movedFrom[p]
+	}
+	return false
 }
 
 // chainRoot follows movedFrom back from p to the path the data first came from,

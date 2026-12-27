@@ -160,3 +160,32 @@ func TestARemovedFileInAMovedFolderIsGone(t *testing.T) {
 		}
 	}
 }
+
+// A swap or rotation of files through a temporary name moves the same name back
+// and forth, which the chain of names cannot follow: the line asks. The plain
+// chains and cycles with no reused name stay recoverable.
+func TestASwapOrRotationThroughATemporaryNameAsks(t *testing.T) {
+	wd := moveFixture(t)
+	for _, cmd := range []string{
+		"mv a.txt b.txt && mv sub a.txt && mv b.txt sub",
+		"mv a.txt x && mv b.txt a.txt && mv x b.txt",
+		"mv a.txt c.txt && mv b.txt a.txt && mv c.txt b.txt",
+		"mv a.txt x && mv b.txt a.txt && mv x b.txt && rm b.txt",
+	} {
+		a := analyze(t, wd, cmd, false)
+		if v := a.Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: %v, want a line that asks; effects %q", cmd, v, shape(wd, a))
+		}
+	}
+	for _, cmd := range []string{
+		"mv a.txt b.txt && mv b.txt a.txt",
+		"mv a.txt x && mv x a.txt",
+		"mv a.txt b.txt ; mv b.txt c.txt ; mv c.txt a.txt",
+		"mv a.txt b.txt && mv b.txt c.txt && mv c.txt d.txt",
+	} {
+		a := analyze(t, wd, cmd, false)
+		if v := a.Verdict(); v.Class == Unrecoverable {
+			t.Errorf("%s: %v, want recoverable; effects %q", cmd, v, shape(wd, a))
+		}
+	}
+}

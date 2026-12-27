@@ -295,9 +295,9 @@ Still open: a symlink the line itself creates is not resolved, so undo can delet
 
 **Fix:** a move whose source is moved data extends the chain (`carryMove`); destroying any link demotes the whole chain to one captured removal of the origin (`demoteMove`), and a cycle ends. `lstat` and `isDir` look through a folder the line moved (`viaMoved`), and files made, rewritten or changed inside it are recorded at the origin's capture-time location. `undo.KeepObserved` follows a kept path through a moved ancestor.
 
-**Not covered:** a chain whose first move overwrote an existing file is not extended; it is demoted, as before.
+**Not covered:** a chain whose first move overwrote an existing file is not extended; it is demoted, as before. A swap or rotation of files through a temporary name (`mv a.txt x && mv b.txt a.txt && mv x b.txt`) reuses a name for two different files, which the chain, keyed by name, cannot tell apart; the line asks (`moveReusesAName`) instead of capturing the wrong origin. The same moves joined by `;` are not affected.
 
-**Effect:** the card's two lines and their variants are restored exactly in strict and capture. Tests: `prototype/cmd/synapse/movetwice_test.go` (the loop, strict and capture; 12 subtests failed on the base), `prototype/internal/effects/movechain_test.go` (2 of 6 tests fail on the base, the rest guard the demotion rules), `TestKeepObservedFollowsAMovedFolder` in `prototype/internal/undo/observed_test.go` (fails on the base). Round 7: 5439 of 5439 unchanged. `make ci`: 3303 tests, 0 failed, 4 skipped, analysis coverage 86.1%.
+**Effect:** the card's two lines and their variants are restored exactly in strict and capture. Tests: `prototype/cmd/synapse/movetwice_test.go` (the loop, strict and capture; 12 subtests failed on the base), `prototype/internal/effects/movechain_test.go` (3 of 7 tests fail on the base, the rest guard the demotion rules; the swap and rotation lines are in `TestASwapOrRotationThroughATemporaryNameAsks` and in the loop test), `TestKeepObservedFollowsAMovedFolder` in `prototype/internal/undo/observed_test.go` (fails on the base). Round 7: 5439 of 5439 unchanged. `make ci`: 3320 tests, 0 failed, 4 skipped, analysis coverage 86.1%.
 
 ## Open defects
 

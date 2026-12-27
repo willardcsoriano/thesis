@@ -36,6 +36,15 @@ func TestFolderMovedTwiceInOneLineIsUndoneOrAsked(t *testing.T) {
 		"mv sub moved && mv moved moved2 && rm moved2/f",
 		"mv sub moved && mv moved moved2 && echo z > moved2/f",
 		"mv sub moved && mv moved moved2 && chmod 600 moved2/f",
+		// A swap or rotation through a temporary name asks (#507 review).
+		"mv a.txt b.txt && mv notes.txt a.txt && mv b.txt notes.txt",
+		"mv a.txt x && mv b.txt a.txt && mv x b.txt",
+		"mv a.txt c.txt && mv b.txt a.txt && mv c.txt b.txt",
+		"mv a.txt x && mv b.txt a.txt && mv x b.txt && rm b.txt",
+		"mv a.txt x ; mv b.txt a.txt ; mv x b.txt",
+		"mv a.txt b.txt && mv b.txt a.txt",
+		"mv a.txt x && mv x a.txt",
+		"mv a.txt b.txt ; mv b.txt c.txt ; mv c.txt a.txt",
 	}
 	for _, mode := range []string{"strict", "capture"} {
 		for _, line := range rows {
@@ -47,6 +56,7 @@ func TestFolderMovedTwiceInOneLineIsUndoneOrAsked(t *testing.T) {
 				put(t, filepath.Join(dir, "sub", "f"), "a\n")
 				put(t, filepath.Join(dir, "a.txt"), "top\n")
 				put(t, filepath.Join(dir, "b.txt"), "bee\n")
+				put(t, filepath.Join(dir, "notes.txt"), "N\n")
 				put(t, filepath.Join(dir, "d", "keep"), "k\n")
 				t.Chdir(dir)
 				before := takeTree(t, dir)
@@ -67,7 +77,7 @@ func TestFolderMovedTwiceInOneLineIsUndoneOrAsked(t *testing.T) {
 				}
 				// Not asked: the line ran, and undo must put every byte back.
 				if len(treesnap.Diff(before, takeTree(t, dir))) == 0 {
-					if line == "mv sub moved && mv moved sub" {
+					if line == "mv sub moved && mv moved sub" || line == "mv a.txt x && mv x a.txt" || line == "mv a.txt b.txt && mv b.txt a.txt" {
 						return // moved there and back: nothing left to undo
 					}
 					t.Fatalf("the line did not run:\n%s", errOut.String())
