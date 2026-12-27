@@ -102,7 +102,9 @@ func expandLong(name string, all []string) []string {
 
 // The long options of the GNU coreutils tools whose rules read them by name.
 var (
-	lnLongs = []string{"backup", "directory", "force", "interactive", "logical", "no-dereference", "physical",
+	// The long options of ln, cp and mv that take a value.
+	valuedLongs = []string{"target-directory", "suffix"}
+	lnLongs     = []string{"backup", "directory", "force", "interactive", "logical", "no-dereference", "physical",
 		"relative", "symbolic", "suffix", "target-directory", "no-target-directory", "verbose", "help", "version"}
 	cpLongs = []string{"archive", "attributes-only", "backup", "copy-contents", "debug", "dereference", "force",
 		"interactive", "keep-directory-symlink", "link", "no-clobber", "no-dereference", "no-preserve",
@@ -617,7 +619,7 @@ func ruleMv(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOptsAbbrev(c.args, "tS", []string{"target-directory", "suffix"}, mvLongs)
+	o := parseOptsAbbrev(c.args, "tS", valuedLongs, mvLongs)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -782,7 +784,7 @@ func ruleCp(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOptsAbbrev(c.args, "tS", []string{"target-directory", "suffix"}, cpLongs)
+	o := parseOptsAbbrev(c.args, "tS", valuedLongs, cpLongs)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -849,7 +851,7 @@ func ruleLn(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOptsAbbrev(c.args, "tS", []string{"target-directory", "suffix"}, lnLongs)
+	o := parseOptsAbbrev(c.args, "tS", valuedLongs, lnLongs)
 	ops := o.operands
 	if len(ops) == 0 {
 		return
