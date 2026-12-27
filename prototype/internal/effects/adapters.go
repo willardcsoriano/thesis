@@ -188,6 +188,34 @@ func tarArgs(args []string) (mode byte, file, dir string, rest []string) {
 	return t.mode, t.file, t.dir, rest
 }
 
+// ignoresZeros reports whether tar was given -i or --ignore-zeros, which GNU tar also
+// accepts as any abbreviation of the long name (--ig, --ignore-z, ...).
+func (t tarCmd) ignoresZeros() bool {
+	if _, ok := t.short['i']; ok {
+		return true
+	}
+	for l := range t.long {
+		if len(l) >= 2 && strings.HasPrefix("ignore-zeros", l) {
+			return true
+		}
+	}
+	return false
+}
+
+// archiveMayHaveChanged reports whether an earlier part of the line did anything but
+// make directories. A file written, copied or moved there may be the archive that is
+// about to be listed under another name (through a link, say), so the listing's
+// member types cannot be trusted to describe what the extraction reads.
+func (st *state) archiveMayHaveChanged() bool {
+	for _, e := range st.an.Effects {
+		if e.Kind == Create && e.Dir {
+			continue
+		}
+		return true
+	}
+	return false
+}
+
 func (t tarCmd) has(short byte, long ...string) bool {
 	if _, ok := t.short[short]; ok && short != 0 {
 		return true
@@ -306,7 +334,14 @@ func ruleTar(st *state, c *call) {
 			return // members go to standard output
 		}
 		keep := t.has('k', "keep-old-files", "skip-old-files")
-		st.extractInto(c, base, names, extractOpts{strip: t.strip, noClobber: keep, replaces: true, recursiveUnlink: t.has(0, "recursive-unlink"), plain: tarPlain(names, lines(verbose))})
+		plain := tarPlain(names, lines(verbose))
+		if t.ignoresZeros() || len(envValues("TAR_OPTIONS", os.Environ(), st.a.Env)) > 0 || c.sc.envDiffers([]string{"TAR_OPTIONS"}) || st.archiveMayHaveChanged() {
+			// -i reads past an end-of-archive mark, so the listing misses members after
+			// it; TAR_OPTIONS can add that option unseen; and an archive an earlier part
+			// of the line wrote or replaced is not the one that was listed.
+			plain = nil
+		}
+		st.extractInto(c, base, names, extractOpts{strip: t.strip, noClobber: keep, replaces: true, recursiveUnlink: t.has(0, "recursive-unlink"), plain: plain})
 	default:
 		st.opaque(c, "tar mode not modelled")
 	}
@@ -427,7 +462,9 @@ func (st *state) extractInto(c *call, base string, names []string, o extractOpts
 		st.writeTo(c, p)
 		// A link a later part writes through leads out of the tree; only a member
 		// the type listing shows to be a regular file cannot be one.
-		if o.plain == nil || !o.plain[i] {
+		// An existing link or other non-file where a regular member lands may be written
+		// through (unzip, tar -k), so it stays a link.
+		if o.plain == nil || !o.plain[i] || (exists && !fi.Mode().IsRegular()) {
 			st.markLink(p)
 		}
 	}

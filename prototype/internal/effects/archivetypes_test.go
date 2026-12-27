@@ -1,10 +1,12 @@
 package effects
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // memberTypeArchives builds, with the real tar and zip, a folder holding archives whose
@@ -48,8 +50,23 @@ func memberTypeArchives(t *testing.T) string {
 	if err := os.Link(filepath.Join(src, "inner", "m.txt"), filepath.Join(src, "inner", "h")); err != nil {
 		t.Fatal(err)
 	}
-	run("tar", "cf", "../hard.tar", "inner")
+	run("tar", "cf", "../hard.tar", "inner/h", "inner/m.txt") // order named, not the directory's: h is stored as the file, m.txt as its link
+	// swap.tar has a link where plain.tar has the regular file inner/m.txt.
+	if err := os.Remove(filepath.Join(src, "inner", "h")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(src, "inner", "m.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("sub/n.txt", filepath.Join(src, "inner", "m.txt")); err != nil {
+		t.Fatal(err)
+	}
+	run("tar", "cf", "../swap.tar", "inner")
 	if err := os.RemoveAll(src); err != nil {
+		t.Fatal(err)
+	}
+	// lk leads back to this folder: a name through it is the same file as without it.
+	if err := os.Symlink(".", filepath.Join(wd, "lk")); err != nil {
 		t.Fatal(err)
 	}
 	return wd
@@ -86,6 +103,17 @@ func TestArchiveMemberTypesDecideWhetherALaterChangeAsks(t *testing.T) {
 		{"unzip link.zip && chmod 600 inner/m.txt", Recoverable},
 		// a member list that leaves the link out
 		{"tar xf link.tar inner/m.txt && chmod +x inner/m.txt", Recoverable},
+		// -i reads past an end-of-archive mark, so a listing can miss members after it
+		{"tar xif plain.tar && chmod +x inner/m.txt", Unrecoverable},
+		{"tar -x --ignore-zeros -f plain.tar && chmod +x inner/m.txt", Unrecoverable},
+		{"tar -x --ig -f plain.tar && chmod +x inner/m.txt", Unrecoverable},
+		{"tar -x --ignore-z -f plain.tar && chmod +x inner/m.txt", Unrecoverable},
+		// an archive that an earlier part of the line replaces, under another name for it,
+		// is not the one that was listed
+		{"cp swap.tar lk/plain.tar && tar xf plain.tar && chmod +x inner/m.txt", Unrecoverable},
+		{"cp swap.tar lk/lk/plain.tar && tar xf lk/plain.tar && echo y >> inner/m.txt", Unrecoverable},
+		// directories made first leave the archive as it was
+		{"mkdir -p out && tar xf plain.tar -C out && chmod +x out/inner/m.txt", Recoverable},
 	}
 	for _, c := range cases {
 		got := analyze(t, wd, c.cmd, true).Verdict().Class
@@ -139,5 +167,54 @@ func TestArchiveTypeListingsThatDoNotLineUpFailClosed(t *testing.T) {
 	})
 	if len(zp) != 2 || !zp[0] || zp[1] {
 		t.Errorf("zip types = %v, want [true false]", zp)
+	}
+}
+
+// A regular member that lands where a link already stands may be written through that
+// link (unzip, tar -k), so the type listing does not clear it: a later change asks.
+func TestArchiveMemberOverAnExistingLinkStaysALink(t *testing.T) {
+	wd := memberTypeArchives(t)
+	if err := os.MkdirAll(filepath.Join(wd, "inner"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wd, "real.txt"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../real.txt", filepath.Join(wd, "inner", "m.txt")); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{
+		"tar xf plain.tar && chmod +x inner/m.txt",
+		"unzip -o plain.zip && echo y >> inner/m.txt",
+	} {
+		if got := analyze(t, wd, cmd, true).Verdict().Class; got != Unrecoverable {
+			t.Errorf("%s: class %s, want %s", cmd, got, Unrecoverable)
+		}
+	}
+	// the same archive over a regular file is still plain
+	if err := os.Remove(filepath.Join(wd, "inner", "m.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wd, "inner", "m.txt"), []byte("y\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := analyze(t, wd, "tar xf plain.tar && chmod +x inner/m.txt", true).Verdict().Class; got == Unrecoverable {
+		t.Errorf("tar over a regular file asked: class %s", got)
+	}
+}
+
+// TAR_OPTIONS can add -i without the command line showing it, whether the session or
+// the command sets it.
+func TestTarOptionsLeaveMemberTypesUnknown(t *testing.T) {
+	wd := memberTypeArchives(t)
+	line := "tar xf plain.tar && chmod +x inner/m.txt"
+	a := New(wd)
+	a.Run = DefaultRunner(10 * time.Second)
+	a.Env = []string{"TAR_OPTIONS=-i"}
+	if got := a.Analyze(context.Background(), line).Verdict().Class; got != Unrecoverable {
+		t.Errorf("TAR_OPTIONS in the session: class %s, want %s", got, Unrecoverable)
+	}
+	if got := analyze(t, wd, "TAR_OPTIONS=-i "+line, true).Verdict().Class; got != Unrecoverable {
+		t.Errorf("TAR_OPTIONS on the command: class %s, want %s", got, Unrecoverable)
 	}
 }
