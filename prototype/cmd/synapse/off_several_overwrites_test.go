@@ -31,6 +31,10 @@ func TestOffSeveralOverwritesAreUndoneOrSaidNotToBe(t *testing.T) {
 		// A read-only sed before the one that edits in place, and lines split by a
 		// newline or held in substitutions, which Backup reads one by one.
 		{"sed -n p a; sed -i d a", true},
+		// The same, with a second overwrite after it: the line holds two, so the
+		// question must warn, and the file main saved (important) stays saved.
+		{"sed -n p a; sed -i d a && tee important < sub/a", false},
+		{"sed -n p a; sed -i d a && truncate -s0 important", false},
 		{"truncate -s0 a\ntruncate -s0 important", false},
 		{"echo $(truncate -s0 a) $(truncate -s0 important)", true}, // Backup reads each substitution
 		// A backslash continuation keeps the command whole, so it is still read

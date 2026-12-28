@@ -528,13 +528,28 @@ func ContentMutationTargets(cmd, wd string) []string {
 		return targets
 	}
 
-	// The first segment that edits in place, not the first of the command's
-	// name: a read-only "sed -n p a" before "sed -i d a" is not the one to save.
-	if seg := firstMatching(sedSegment, sedInPlaceFlag, cmd); seg != "" {
+	if seg := sedSegment.FindString(cmd); seg != "" && sedInPlaceFlag.MatchString(seg) {
 		return withRedirected(lastNonFlagToken(seg))
 	}
-	if seg := firstMatching(awkSegment, awkInPlaceFlag, cmd); seg != "" {
+	if seg := awkSegment.FindString(cmd); seg != "" && awkInPlaceFlag.MatchString(seg) {
 		return withRedirected(lastNonFlagToken(seg))
+	}
+	// A read-only "sed -n p a" before "sed -i d a" leaves the first segment
+	// without the flag, so the edit that follows is saved too. It is added to
+	// the redirected files, not returned, so the truncate and tee below still
+	// run and what main saved on such a line is still saved.
+	for _, found := range []struct{ segments, flag *regexp.Regexp }{
+		{sedSegment, sedInPlaceFlag}, {awkSegment, awkInPlaceFlag},
+	} {
+		seg := firstMatching(found.segments, found.flag, cmd)
+		if seg == "" {
+			continue
+		}
+		for _, t := range lastNonFlagToken(seg) {
+			if !slices.Contains(redirected, t) {
+				redirected = append(redirected, t)
+			}
+		}
 	}
 	if seg := truncateSegment.FindString(cmd); seg != "" {
 		return withRedirected(lastNonFlagToken(seg))
