@@ -2951,6 +2951,11 @@ func (st *state) dispatch(c *call) {
 		// The analysis goes on, so an approved line still has its copies taken.
 		st.issue(IssueUnfollowed, c.src, "git runs with a variable the line set, which can name a program it runs or a file it writes")
 	}
+	// Ahead of the reads too: wget -qO- only reads until a settings file says otherwise.
+	if name == "wget" && wgetSettingsChosen(c.sc, st.a.Env) {
+		// The analysis goes on, so an approved line still has its copies taken.
+		st.issue(IssueUnfollowed, c.src, "wget reads a settings file the line names, which can name a file to write")
+	}
 	if readOnlyForm(name, c.args, c.aerr == nil) {
 		return
 	}
