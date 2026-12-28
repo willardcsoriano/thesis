@@ -935,7 +935,7 @@ func Apply(e Entry) []error {
 
 	for _, c := range late {
 		abs := filepath.Join(e.Dir, c)
-		if targets.isOriginal(abs) || targets.contentRestored(abs) || stuck.holds(abs) {
+		if targets.isOriginal(abs) || targets.savedFolder(abs) || targets.contentRestored(abs) || stuck.holds(abs) {
 			continue // what is there now is the restored original, or a stuck file
 		}
 		err := os.Remove(abs)
@@ -945,7 +945,7 @@ func Apply(e Entry) []error {
 			// Unless what is there is a file the line moved or a capture restored.
 			if old, ok := e.movedBackName(c); ok {
 				oabs := filepath.Join(e.Dir, old)
-				if targets.isOriginal(oabs) || targets.contentRestored(oabs) || stuck.holds(oabs) || movedFile(e, old) {
+				if targets.isOriginal(oabs) || targets.savedFolder(oabs) || targets.contentRestored(oabs) || stuck.holds(oabs) || movedFile(e, old) {
 					continue
 				}
 				err = os.Remove(oabs)
@@ -1073,10 +1073,15 @@ type restoreSet struct {
 	// original only at that path; the same file under another name (a second link
 	// the line left behind) is a leftover.
 	held map[FileID]string
+	// folders names every folder a saved copy holds, by the path it belongs at. A
+	// folder restored there has no identity to know it by: the saved copy is another
+	// folder than the one the line removed, and only some filesystems give the new
+	// one the old inode number (#613).
+	folders map[string]bool
 }
 
 func restoreTargets(e Entry) restoreSet {
-	r := restoreSet{originals: map[string]FileID{}, content: map[string]bool{}, held: map[FileID]string{}}
+	r := restoreSet{originals: map[string]FileID{}, content: map[string]bool{}, held: map[FileID]string{}, folders: map[string]bool{}}
 	for _, m := range e.Moves {
 		abs := filepath.Join(e.Dir, m.OldPath)
 		r.paths = append(r.paths, abs)
@@ -1093,13 +1098,20 @@ func restoreTargets(e Entry) restoreSet {
 		r.originals[filepath.Join(e.Dir, rel)] = id
 	}
 	for _, t := range e.Trashed {
+		real := inRealFolder(t.OriginalPath)
 		_ = filepath.WalkDir(t.TrashPath, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
-				if id, ok := IDOf(p); ok {
-					if rel, rerr := filepath.Rel(t.TrashPath, p); rerr == nil {
-						r.held[id] = filepath.Join(t.OriginalPath, rel)
-					}
-				}
+			if err != nil {
+				return nil
+			}
+			rel, rerr := filepath.Rel(t.TrashPath, p)
+			if rerr != nil {
+				return nil
+			}
+			if d.IsDir() {
+				r.folders[filepath.Join(t.OriginalPath, rel)] = true
+				r.folders[filepath.Join(real, rel)] = true
+			} else if id, ok := IDOf(p); ok {
+				r.held[id] = filepath.Join(t.OriginalPath, rel)
 			}
 			return nil
 		})
@@ -1119,6 +1131,16 @@ func restoreTargets(e Entry) restoreSet {
 		r.content[cb.Path] = true
 	}
 	return r
+}
+
+// savedFolder reports whether abs is a folder now and a saved copy holds a folder
+// there, under either spelling of the folders on the way to it. Such a folder is
+// not one the line made, whatever its identity.
+func (r restoreSet) savedFolder(abs string) bool {
+	if fi, err := os.Lstat(abs); err != nil || !fi.IsDir() {
+		return false
+	}
+	return r.folders[abs] || r.folders[inRealFolder(abs)]
 }
 
 // contentRestored reports whether a content capture put back the file at abs. One
