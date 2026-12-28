@@ -1557,8 +1557,18 @@ func ruleWget(st *state, c *call) {
 	if unseen != "" {
 		st.unresolved(c, unseen)
 	}
+	if wgetShortened(o) {
+		st.unresolved(c, "wget reads a shortened option that is not read here")
+		return
+	}
 	// wget obeys the last -O and -P. Which one is last depends on reading every option
 	// as wget does, so each value given counts (#558).
+	// -k and --convert-file-only rewrite what was saved; with -K the file as fetched is
+	// first kept under a .orig name, replacing what is there, under -O too.
+	converts := o.has("k", "convert-links", "convert-file-only")
+	if converts && o.has("K", "backup-converted") {
+		st.unresolved(c, "wget -K keeps its copy under a .orig name and replaces a file there")
+	}
 	if outputs := o.values("O", "output-document"); len(outputs) > 0 {
 		for _, v := range outputs {
 			if v != "-" {
@@ -1567,13 +1577,33 @@ func ruleWget(st *state, c *call) {
 		}
 		return
 	}
-	if o.has("spider") {
+	if wgetSpiders(o) {
 		return // saves none of what it fetches
 	}
-	if o.has("r", "recursive", "m", "mirror", "p", "page-requisites", "i", "input-file") || hasAny(c.args, "--content-disposition", "--trust-server-names") {
+	if o.has("r", "recursive", "m", "mirror", "p", "page-requisites", "i", "input-file", "content-disposition", "trust-server-names") {
 		st.unresolved(c, "wget takes its file names from the server or another file")
 		return
 	}
+	// Under these the URL does not give the name saved to (#583): -x puts the file under
+	// folders named from the URL, and -E adds a suffix for the type the server sends.
+	// Both replace a file already there in forms that would otherwise save NAME.1.
+	if o.has("x", "force-directories", "E", "adjust-extension", "html-extension") {
+		st.unresolved(c, "wget -x and -E save under names other than the URL's")
+		return
+	}
+	// These change the name too, or keep numbered copies over ones already there.
+	if o.has("default-page", "restrict-file-names", "backups") || slices.ContainsFunc(o.operands, wgetHidesName) ||
+		slices.ContainsFunc(o.operands, wgetCutsName) {
+		st.unresolved(c, "wget saves under a name the line does not show")
+		return
+	}
+	noClobber := o.has("nc", "no-clobber")
+	if noClobber && o.has("delete-after") {
+		st.unresolved(c, "wget --delete-after with -nc removes the file already there")
+		return
+	}
+	// wget ignores -nc when it converts, and --no-clobber=off and --no-no-clobber take it back.
+	noClobber = noClobber && !converts && o.flags["no-clobber"] == "" && !o.has("no-no-clobber")
 	var dirs []string
 	for _, v := range o.values("P", "directory-prefix") {
 		dirs = append(dirs, c.abs(v))
@@ -1581,7 +1611,6 @@ func ruleWget(st *state, c *call) {
 	if len(dirs) == 0 {
 		dirs = []string{c.sc.wd}
 	}
-	noClobber := hasAny(c.args, "-nc", "--no-clobber")
 	overwrites := o.has("N", "timestamping", "c", "continue") && !noClobber
 	for _, dir := range dirs {
 		for _, u := range o.operands {
@@ -1615,9 +1644,8 @@ func wgetSave(st *state, c *call, target string, noClobber, overwrites bool) {
 
 // wget's options that take the next word as their value, as wget 1.25.0 itself
 // reports each ("requires an argument"). Leaving one out reads its value as an option:
-// in --referer -O the -O is the referrer. -n is left out so that -nc and -nv read as
-// their own letters.
-const wgetShortValued = "aeilotwABDIOPQRTUXY"
+// in --referer -O the -O is the referrer.
+const wgetShortValued = "aeilnotwABDIOPQRTUXY"
 
 var wgetLongValued = strings.Fields(`accept accept-regex append-output base bind-address body-data body-file
 ca-certificate ca-directory certificate certificate-type ciphers compression config connect-timeout crl-file
@@ -1629,9 +1657,60 @@ random-file read-timeout referer regex-type reject reject-regex rejected-log rem
 save-cookies secure-protocol start-pos timeout tries use-askpass user user-agent wait waitretry warc-dedup warc-file
 warc-header warc-max-size warc-tempdir`)
 
-// wgetOpts reads wget's options.
+// wgetOpts reads wget's options. -n takes the rest of its word, or the next one, as
+// letters that are each an option: -ndp is -nd and -np, not -n -d -p.
 func wgetOpts(args []string) optSet {
-	return parseOpts(args, wgetShortValued, wgetLongValued...)
+	o := parseOpts(args, wgetShortValued, wgetLongValued...)
+	for _, letters := range o.values("n") {
+		for _, l := range letters {
+			o.flags["n"+string(l)] = ""
+		}
+	}
+	return o
+}
+
+// wgetLongRead are the long options whose presence decides what the rule records.
+var wgetLongRead = strings.Fields(`adjust-extension append-output backup-converted backups config
+content-disposition continue convert-file-only convert-links default-page delete-after directory-prefix
+execute force-directories hsts-file html-extension input-file mirror no-clobber no-no-clobber no-spider output-document
+output-file page-requisites recursive restrict-file-names save-cookies timestamping trust-server-names
+warc-file`)
+
+// wgetShortened reports whether one of them may be given shortened, which wget reads
+// and the rule does not (#552).
+func wgetShortened(o optSet) bool {
+	// --rejected-log is apart: --reject, another option, is a prefix of it.
+	return o.has("rejected", "rejected-", "rejected-l", "rejected-lo") || slices.ContainsFunc(wgetLongRead, func(name string) bool {
+		return longOptionAbbreviates(o, name) && !o.has(name)
+	})
+}
+
+// wgetSpiders reports whether the line saves nothing because of --spider. --no-spider
+// and a value such as =off take it back, and --delete-after with -nc still removes the
+// file already there.
+func wgetSpiders(o optSet) bool {
+	return o.has("spider") && o.flags["spider"] == "" && !o.has("no-spider") &&
+		!(o.has("nc", "no-clobber") && o.has("delete-after"))
+}
+
+// wgetHidesName reports whether the name saved to cannot be read from the URL: wget
+// decodes %XX, may write a control byte as %XX (bytes 0-31 and 128-159, DEL too), and
+// over FTP it expands patterns into the server's names and drops everything from a ;.
+func wgetHidesName(u string) bool {
+	for i := 0; i < len(u); i++ {
+		if b := u[i]; b < ' ' || b >= 0x7f && b <= 0x9f {
+			return true
+		}
+	}
+	return strings.Contains(u, "%") ||
+		strings.HasPrefix(strings.ToLower(u), "ftp") && strings.ContainsAny(u, "*?[;")
+}
+
+// wgetCutsName reports whether wget may shorten the name it saves to. wget 1.25.0
+// cuts a name over 236 bytes; the bound is lower because a file system may allow
+// less.
+func wgetCutsName(u string) bool {
+	return len(wgetName(u)) > 100
 }
 
 // wgetReadOnly reports whether wget saves nothing it fetches and writes no file of
@@ -1639,7 +1718,7 @@ func wgetOpts(args []string) optSet {
 func wgetReadOnly(args []string) bool {
 	o := wgetOpts(args)
 	outputs := o.values("O", "output-document") // any of them may be the one wget obeys
-	if slices.ContainsFunc(outputs, func(v string) bool { return v != "-" }) || len(outputs) == 0 && !o.has("spider") {
+	if wgetShortened(o) || slices.ContainsFunc(outputs, func(v string) bool { return v != "-" }) || len(outputs) == 0 && !wgetSpiders(o) {
 		return false
 	}
 	files, unseen := wgetFiles(o)
@@ -1678,19 +1757,21 @@ func wgetFiles(o optSet) (files []string, unseen string) {
 }
 
 // wgetName is the file name wget saves a URL to: the last path segment, or index.html
-// when the path is empty or ends in a slash.
+// when the path is empty or names a folder, with the query kept and its slashes written
+// as %2F.
 func wgetName(u string) string {
-	p := strings.SplitN(strings.SplitN(u, "?", 2)[0], "#", 2)[0]
-	if i := strings.Index(p, "://"); i >= 0 {
-		p = p[i+3:]
-		if j := strings.IndexByte(p, '/'); j >= 0 {
-			p = p[j:]
-		} else {
-			p = ""
-		}
+	u, _, _ = strings.Cut(u, "#")
+	p, query, hasQuery := strings.Cut(u, "?")
+	if _, rest, ok := strings.Cut(p, "://"); ok {
+		p = rest
 	}
-	if p == "" || strings.HasSuffix(p, "/") {
-		return "index.html"
+	_, p, _ = strings.Cut(p, "/") // the host is never the name
+	name := p[strings.LastIndexByte(p, '/')+1:]
+	if name == "" || name == "." || name == ".." {
+		name = "index.html"
 	}
-	return filepath.Base(p)
+	if hasQuery {
+		name += "?" + strings.ReplaceAll(query, "/", "%2F")
+	}
+	return name
 }
