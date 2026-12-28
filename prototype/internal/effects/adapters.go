@@ -1768,6 +1768,14 @@ func gitFirstTreeish(rest []string) string {
 func (st *state) gitCheckoutTarget(c *call, root, sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
 	po, before, after, dashed := gitCheckoutOperands(sub, rest)
 	if sub == "restore" {
+		// git takes the source named last, and the parsed options no longer say
+		// which that was when both spellings are given.
+		s, short := po.flags["s"]
+		long, spelled := po.flags["source"]
+		if short && spelled && s != long {
+			st.unresolved(c, "git restore is given two sources, "+s+" and "+long)
+			return "", nil, false
+		}
 		target, _ = po.val("s", "source")
 		if po.has("pathspec-from-file") {
 			// The paths are in a file: none can be named, which is the whole tree.
@@ -1877,7 +1885,10 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 		return
 	}
 	if id == "" {
-		if !ignoredOnly {
+		// A...B is the merge base of the two: git reads it, rev-parse does not
+		// answer with one name for it, and no branch holds its files. So it asks
+		// for an unforced line too, which overwrites an ignored file (#470).
+		if !ignoredOnly || strings.Contains(target, "...") {
 			st.unresolved(c, "the commit being put back, "+target+", cannot be read")
 			return
 		}
