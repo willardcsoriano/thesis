@@ -89,6 +89,10 @@ type Analysis struct {
 	Issues  []Issue
 	// States are reversible changes to package or service state, each with an inverse.
 	States []StateChange
+	// CopyRemoved is set where a part removes its input and refuses a file with
+	// a second link, as gzip, bzip2 and xz do. A hardlink in the trash is such a
+	// link, so what this line removes is saved by copy (#601).
+	CopyRemoved bool
 
 	// What the checks of parts that run at the same time need (racingCopies,
 	// racingJobs). They live here, not in the walk's state, so that a script analysed
@@ -112,6 +116,7 @@ func (a *Analysis) merge(b *Analysis) {
 	a.Effects = append(a.Effects, b.Effects...)
 	a.Issues = append(a.Issues, b.Issues...)
 	a.States = append(a.States, b.States...)
+	a.CopyRemoved = a.CopyRemoved || b.CopyRemoved
 	for _, j := range b.jobs {
 		j.end.effects += len(a.Effects) - len(b.Effects)
 		j.end.reads += len(a.reads)

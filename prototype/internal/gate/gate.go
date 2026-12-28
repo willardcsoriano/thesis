@@ -142,7 +142,11 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 		errs = append(errs, cerrs...)
 	}
 	if len(trash) > 0 {
-		e.Trashed, cerrs = undo.TrashPreserve(trash)
+		keep := undo.TrashPreserve
+		if d.Plan.CopyTrash {
+			keep = undo.TrashCopy
+		}
+		e.Trashed, cerrs = keep(trash)
 		errs = append(errs, cerrs...)
 	}
 	if len(meta) > 0 {

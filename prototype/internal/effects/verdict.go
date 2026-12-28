@@ -114,11 +114,14 @@ type Capture struct {
 type Plan struct {
 	Captures   []Capture
 	TotalBytes int64
+	// CopyTrash asks for the Trash captures to be copies and not hardlinks
+	// (see Analysis.CopyRemoved). TotalBytes does not count them.
+	CopyTrash bool
 }
 
 // Plan chooses, for each capturable effect, the cheapest sufficient mechanism, and
 // drops captures made redundant by another. A removal is a hardlink whatever the
-// size; an overwrite needs the bytes; a mode change needs a record. A path both
+// size (a copy where CopyTrash is set); an overwrite needs the bytes; a mode change needs a record. A path both
 // overwritten and removed needs the bytes, because a hardlink shares the inode the
 // write would change. A directory hardlinked as a whole covers every removal under it.
 func (a *Analysis) Plan() Plan {
@@ -153,7 +156,7 @@ func (a *Analysis) Plan() Plan {
 	}
 	sort.Strings(paths)
 
-	var plan Plan
+	plan := Plan{CopyTrash: a.CopyRemoved}
 	// A directory saved by Trash covers what is really inside it. A link inside
 	// it is saved as the link alone, so what is named through that link is not
 	// covered, and is saved under its real name (#542).
