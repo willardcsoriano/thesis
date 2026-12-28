@@ -16,6 +16,7 @@ import (
 type optSet struct {
 	flags    map[string]string
 	given    []givenValue // every value an option was given, in line order
+	order    []string     // every option's name, in line order, so the last of a set wins
 	operands []string
 }
 
@@ -37,6 +38,7 @@ func parseOpts(args []string, short string, long ...string) optSet {
 			return o
 		case strings.HasPrefix(a, "--"):
 			name, val, has := strings.Cut(a[2:], "=")
+			o.order = append(o.order, name)
 			if !has && takes[name] && i+1 < len(args) {
 				i++
 				val, has = args[i], true
@@ -49,6 +51,7 @@ func parseOpts(args []string, short string, long ...string) optSet {
 			cl := a[1:]
 			for j := 0; j < len(cl); j++ {
 				ch := string(cl[j])
+				o.order = append(o.order, ch)
 				if strings.Contains(short, ch) {
 					val := cl[j+1:]
 					if val == "" && i+1 < len(args) {
@@ -66,6 +69,16 @@ func parseOpts(args []string, short string, long ...string) optSet {
 		}
 	}
 	return o
+}
+
+// lastOf returns whichever of keys was given last, or "" if none was.
+func (o optSet) lastOf(keys ...string) string {
+	for i := len(o.order) - 1; i >= 0; i-- {
+		if slices.Contains(keys, o.order[i]) {
+			return o.order[i]
+		}
+	}
+	return ""
 }
 
 func (o optSet) has(keys ...string) bool {
@@ -632,11 +645,17 @@ func ruleMv(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
+	if !st.fullLongOpts(c, mvLongOpts) {
+		return
+	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
 	}
+	// Of -n, -f and -i, mv takes the last one given.
+	last := o.lastOf("n", "no-clobber", "f", "force", "i", "interactive")
+	noClobber := last == "n" || last == "no-clobber"
 	for _, s := range srcs {
 		sp := c.abs(s)
 		sfi, ok := st.lstat(sp)
@@ -660,8 +679,14 @@ func ruleMv(st *state, c *call) {
 			return
 		}
 		if _, exists := st.lstat(target); exists {
-			if o.has("n", "no-clobber") {
+			if noClobber {
 				continue
+			}
+			if mvMaySkip(o) {
+				// A skipped move exits 0 and leaves the source where it was, so
+				// recording it as moved would leave a later write to it unsaved.
+				st.unresolved(c, "mv may skip this move (-u or --update), so whether the source stays cannot be told beforehand")
+				return
 			}
 			if tfi, _ := st.lstat(target); tfi.IsDir() {
 				if _, made := st.virt.madeAt(target); made || st.virt.movedFrom[canonSpelling(target)] != "" {
@@ -689,6 +714,18 @@ func ruleMv(st *state, c *call) {
 		st.add(c, Effect{Kind: Remove, Path: sp, MovedTo: target})
 		st.moveLinks(sp, target, sfi.Mode()&fs.ModeSymlink != 0)
 	}
+}
+
+// mvMaySkip reports whether mv may leave a source in place because of the last
+// update option given. Only --update=all moves over every target.
+func mvMaySkip(o optSet) bool {
+	switch o.lastOf("u", "update") {
+	case "u":
+		return true
+	case "update":
+		return o.flags["update"] != "all"
+	}
+	return false
 }
 
 // moveLinks follows the links an earlier part of the line made when it moves sp to
@@ -736,17 +773,20 @@ func (st *state) copyInto(c *call, sp, target string, o optSet, named bool) {
 	// a plain cp; one inside a copied directory is followed only by -L.
 	linked := o.has("s", "symbolic-link", "l", "link")
 	asLink := !o.has("L", "dereference")
+	// Of -n and -i, cp takes the last one given; its -f does not override -n.
+	last := o.lastOf("n", "no-clobber", "i", "interactive")
+	noClobber := last == "n" || last == "no-clobber"
 	put := func(dst string, srcIsLink bool) {
 		existed := false
 		if _, exists := st.lstat(dst); exists {
 			existed = true
-			if !o.has("n", "no-clobber") {
+			if !noClobber {
 				st.add(c, Effect{Kind: Write, Path: dst})
 			}
 		} else {
 			st.add(c, Effect{Kind: Create, Path: dst})
 		}
-		if (linked || srcIsLink && asLink) && !(existed && o.has("n", "no-clobber")) {
+		if (linked || srcIsLink && asLink) && !(existed && noClobber) {
 			st.markLink(dst)
 		}
 	}
@@ -1036,12 +1076,20 @@ func ruleLn(st *state, c *call) {
 		}
 	}
 	for _, l := range links {
-		if _, exists := st.lstat(l); exists {
-			if o.has("f", "force") {
+		if fi, exists := st.lstat(l); exists {
+			// -f replaces the name, and so does -i when the answer is yes.
+			if o.has("f", "force", "i", "interactive") {
 				// The link replaces the file with a different inode. Writing the old bytes
 				// back through the new link would corrupt what it points at, so the old
 				// file is captured whole (a hardlink to its inode) and put back by rename.
 				st.add(c, Effect{Kind: Remove, Path: l})
+				if !fi.IsDir() { // ln never replaces a folder
+					// The new link stands at the name, so a later part of the line can
+					// move or copy it. A link the line made there before is gone, which
+					// is why its mark is cleared before the name is made again.
+					delete(st.virt.links, linkKey(l))
+					st.add(c, Effect{Kind: Create, Path: l})
+				}
 				st.markLink(l)
 			}
 			continue

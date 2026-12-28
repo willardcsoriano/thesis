@@ -394,6 +394,14 @@ func (st *state) find(c *call) {
 			return
 		}
 	}
+	// What is under a link the line made is not on disk yet, so a search that starts
+	// there would list nothing.
+	for _, r := range absRoots {
+		if st.isLink(r) || st.throughLink(r) {
+			st.unresolved(c, "searches through a link an earlier part of the line made, so its matches cannot be listed beforehand")
+			return
+		}
+	}
 	if st.lineChangesUnder(absRoots) {
 		st.unresolved(c, "an earlier part of the line changes the tree it searches, so its matches cannot be listed beforehand")
 		return
