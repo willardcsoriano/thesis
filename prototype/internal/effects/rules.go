@@ -1763,6 +1763,9 @@ func ruleWget(st *state, c *call) {
 		return
 	}
 	o := wgetOpts(c.args)
+	if wgetSends(o) {
+		st.unrec(c, "wget sends data to or changes state on a remote system")
+	}
 	files, unseen := wgetFiles(o)
 	for _, f := range files {
 		if p := c.abs(f); !deviceOK(p) {
@@ -1886,10 +1889,10 @@ func wgetOpts(args []string) optSet {
 }
 
 // wgetLongRead are the long options whose presence decides what the rule records.
-var wgetLongRead = strings.Fields(`adjust-extension append-output backup-converted backups config
+var wgetLongRead = strings.Fields(`adjust-extension append-output backup-converted backups body-data body-file config
 content-disposition continue convert-file-only convert-links default-page delete-after directory-prefix
-execute force-directories hsts-file html-extension input-file mirror no-clobber no-no-clobber no-spider output-document
-output-file page-requisites recursive restrict-file-names save-cookies timestamping trust-server-names
+execute force-directories hsts-file html-extension input-file method mirror no-clobber no-no-clobber no-spider
+output-document output-file page-requisites post-data post-file recursive restrict-file-names save-cookies timestamping trust-server-names
 warc-file`)
 
 // wgetShortened reports whether one of them may be given shortened, which wget reads
@@ -1929,12 +1932,22 @@ func wgetCutsName(u string) bool {
 	return len(wgetName(u)) > 100
 }
 
-// wgetReadOnly reports whether wget saves nothing it fetches and writes no file of
-// its own either (#558). --spider does not stop -O: wget empties that file first.
+// wgetSends reports whether wget would send data or change state on the remote end:
+// a request body, or a method other than GET or HEAD (#581). wget upper-cases the
+// method it is given.
+func wgetSends(o optSet) bool {
+	return o.has("post-data", "post-file", "body-data", "body-file") ||
+		slices.ContainsFunc(o.values("method"), func(m string) bool {
+			return !strings.EqualFold(m, "GET") && !strings.EqualFold(m, "HEAD")
+		})
+}
+
+// wgetReadOnly reports whether wget sends nothing, saves nothing it fetches and writes
+// no file of its own either (#558). --spider does not stop -O: wget empties that file first.
 func wgetReadOnly(args []string) bool {
 	o := wgetOpts(args)
 	outputs := o.values("O", "output-document") // any of them may be the one wget obeys
-	if wgetShortened(o) || slices.ContainsFunc(outputs, func(v string) bool { return v != "-" }) || len(outputs) == 0 && !wgetSpiders(o) {
+	if wgetSends(o) || wgetShortened(o) || slices.ContainsFunc(outputs, func(v string) bool { return v != "-" }) || len(outputs) == 0 && !wgetSpiders(o) {
 		return false
 	}
 	files, unseen := wgetFiles(o)
