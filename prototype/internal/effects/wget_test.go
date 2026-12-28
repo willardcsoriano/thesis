@@ -118,6 +118,8 @@ func TestWgetNamesAndNoClobber(t *testing.T) {
 		{"wget -np -N 'ftp://example.com/a.txt;foo'", false, Unrecoverable, nil, nil},
 		{"wget -np -c 'http://example.com/a\tb'", false, Unrecoverable, nil, nil},
 		{"wget -np -c http://example.com/a€b", false, Unrecoverable, nil, nil},
+		// bytes outside 128-159 keep their name, so the line is still followed
+		{"wget -q -c http://example.com/café", false, Recoverable, []string{"create café"}, nil},
 		{"wget -np -c 'ftp://example.com/a.txt;TYPE=i'", false, Unrecoverable, nil, nil},
 		{"wget -np -c 'https://example.com/a.txt?sig=" + strings.Repeat("x", 300) + "'", false, Unrecoverable, nil, nil},
 		{"wget -np -N https://example.com/" + strings.Repeat("n", 101), false, Unrecoverable, nil, nil},
