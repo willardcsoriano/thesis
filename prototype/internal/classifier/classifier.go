@@ -546,7 +546,8 @@ func ContentMutationTargets(cmd, wd string) []string {
 			continue
 		}
 		for _, t := range lastNonFlagToken(seg) {
-			if !slices.Contains(redirected, t) {
+			// A pipe or device has no content to save and can block the open.
+			if !slices.Contains(redirected, t) && !special(t) {
 				redirected = append(redirected, t)
 			}
 		}

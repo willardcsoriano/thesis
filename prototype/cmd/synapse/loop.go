@@ -1047,6 +1047,11 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		// 755 dir && rm other.txt" triggers both metadata backup and trash).
 		var undoBefore map[string]bool
 		var undoBeforeIDs map[string]undo.Seen
+		// What a step that is backed up by content alone did to the folder's
+		// layout (a move, a new file) is recorded beside its backups: when the
+		// line also moves files, undo puts them back (#589 review).
+		var layoutBefore map[string]bool
+		var layoutBeforeIDs map[string]undo.Seen
 		var gateEntry *undo.Entry
 		var contentBackups []undo.ContentBackup
 		var trashed []undo.TrashedItem
@@ -1091,6 +1096,10 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				if len(trashed) == 0 && len(contentBackups) == 0 &&
 					gitReset == "" && len(metadataBackups) == 0 {
 					undoBefore, _ = undo.Snapshot(wd)
+				} else if len(contentBackups) > 0 && len(trashed) == 0 &&
+					gitReset == "" && len(metadataBackups) == 0 {
+					layoutBefore, _ = undo.Snapshot(wd)
+					layoutBeforeIDs, _ = undo.SnapshotIDs(wd)
 				}
 			}
 		}
@@ -1212,6 +1221,14 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			// applying its effect — exactly the surprising-outcome case this
 			// safety net exists for.
 			kept := ahead.KeepObserved()
+			if layoutBefore != nil && result.ExitCode == 0 {
+				if after, err := undo.Snapshot(wd); err == nil {
+					afterIDs, _ := undo.SnapshotIDs(wd)
+					seen := undo.BuildEntryIDs(wd, cmd, layoutBefore, after, layoutBeforeIDs, afterIDs)
+					kept.Moves = append(kept.Moves, seen.Moves...)
+					kept.Created = append(kept.Created, seen.Created...)
+				}
+			}
 			observed = &kept
 		}
 		if pending != nil {
