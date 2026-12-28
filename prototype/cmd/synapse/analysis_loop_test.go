@@ -136,18 +136,27 @@ func TestAnalysisAsksWhereTheListDoesNotAndDeclineStopsIt(t *testing.T) {
 	}
 }
 
-// With the flag off nothing changes: the same interpreter one-liner runs unasked,
-// which is the gap the analysis exists to close.
-func TestAnalysisOffLeavesBehaviourUnchanged(t *testing.T) {
+// With the flag off the classifier's list still decides, but a line it cannot
+// read as a shape it saves now asks and says undo will not bring files back
+// (#612). It used to run unasked, which is the gap the analysis closes.
+func TestAnalysisOffAsksWithTheWarningForALineItCannotRead(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	dir := t.TempDir()
 	chdir(t, dir)
 	os.WriteFile("a.tmp", []byte("x"), 0o644)
-	server := scriptedOllamaServer(t, []string{"python3 -c \"import os; os.remove('a.tmp')\"", "DONE"})
+	server := scriptedOllamaServer(t, []string{"python3 -c \"import os; os.remove('a.tmp')\""})
 	defer server.Close()
+	asked := 0
+	confirm := func(string) bool { asked++; return false }
 	var out, errOut bytes.Buffer
-	runLoop(context.Background(), ollama.New(server.URL), "m", "remove the tmp file", neverConfirm(t), &out, &errOut, "")
-	if _, err := os.Stat("a.tmp"); err == nil {
-		t.Fatal("with the analysis off the list should have let this through")
+	runLoop(context.Background(), ollama.New(server.URL), "m", "remove the tmp file", confirm, &out, &errOut, filepath.Join(t.TempDir(), "undo.log"))
+	if asked != 1 {
+		t.Fatalf("with the analysis off a line it cannot read must ask once, asked %d\n%s", asked, errOut.String())
+	}
+	if !strings.Contains(errOut.String(), "undo will NOT") {
+		t.Fatalf("the question must say undo will not bring files back:\n%s", errOut.String())
+	}
+	if _, err := os.Stat("a.tmp"); err != nil {
+		t.Fatal("declined, but the file is gone")
 	}
 }

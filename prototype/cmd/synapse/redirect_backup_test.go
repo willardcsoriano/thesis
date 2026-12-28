@@ -60,16 +60,22 @@ func TestApprovedCommandWithARedirectIsUndone(t *testing.T) {
 
 // Every file a line's redirects truncate is saved (list path).
 func TestEveryRedirectedFileIsUndone(t *testing.T) {
-	for _, line := range []string{
-		`bash -c "date > a; echo $HOME"`,
-		`bash -c "date > a; date > b; echo $HOME"`,
-		"trap 'date > a' EXIT",
-		"trap -- 'date > a' EXIT",
-		"date > a; date > b",
-		"date > a 2>b",
-		"date | tee a > b",
-		"date > ~/a",
+	// warns: a line that is not a plain shape the off mode is known to save
+	// asks with the warning (#612), though the files are still saved.
+	for _, c := range []struct {
+		line  string
+		warns bool
+	}{
+		{`bash -c "date > a; echo $HOME"`, true},
+		{`bash -c "date > a; date > b; echo $HOME"`, true},
+		{"trap 'date > a' EXIT", true},
+		{"trap -- 'date > a' EXIT", true},
+		{"date > a; date > b", false},
+		{"date > a 2>b", false},
+		{"date | tee a > b", false},
+		{"date > ~/a", true},
 	} {
+		line := c.line
 		t.Run(line, func(t *testing.T) {
 			t.Setenv("SYNAPSE_ANALYSIS", "off")
 			dir := t.TempDir()
@@ -95,7 +101,7 @@ func TestEveryRedirectedFileIsUndone(t *testing.T) {
 					changed++
 				}
 			}
-			if changed == 0 || strings.Contains(errOut.String(), "undo will NOT") {
+			if warned := strings.Contains(errOut.String(), "undo will NOT"); changed == 0 || warned != c.warns {
 				t.Fatalf("changed=%d; stderr:\n%s", changed, errOut.String())
 			}
 			if code := runUndo(yes, true, &out, &errOut, journal, nil, ""); code != 0 {

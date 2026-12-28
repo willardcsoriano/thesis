@@ -33,9 +33,10 @@ var overwriteLines = []struct {
 	{"echo new > important; rm -r sub important", true},
 	{"truncate -s 0 sub/a && rm -r sub", true},
 	{"echo new | tee important; rm important", true},
-	{"python3 -c 'open(\"important\",\"w\")'; rm important", true},
+	// A command the off mode cannot read asks with the warning (#612).
+	{"python3 -c 'open(\"important\",\"w\")'; rm important", false},
 	{"echo new > important; echo done", true},
-	{"ln important other; echo new > other; rm important", true},
+	{"ln important other; echo new > other; rm important", false},
 	// A cd after a removal of something else still gets where it says.
 	{"rm u; cd sub; rm a", true},
 	{"rm u; cd sub; echo new > a; rm a", false},
