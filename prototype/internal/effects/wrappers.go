@@ -359,8 +359,10 @@ func (st *state) find(c *call) {
 			continue
 		}
 		// env runs the command named after it, and git with a variable the line set
-		// is not a read by its words: both are analysed as commands (#552).
-		if a.inner[0] == "env" && len(a.inner) > 1 || a.inner[0] == "git" && gitVarSet(c.sc) {
+		// or wget with another settings file is not a read by its words: all are
+		// analysed as commands (#552, #580).
+		if a.inner[0] == "env" && len(a.inner) > 1 || a.inner[0] == "git" && gitVarSet(c.sc) ||
+			a.inner[0] == "wget" && wgetSettingsChosen(c.sc, st.a.Env) {
 			needRun = true
 		}
 	}
@@ -650,7 +652,8 @@ scan:
 	// xargs sort` writes x), so only a command read-only in every form passes on its
 	// words. Another that reads by its words asks (#552). The one git that gets
 	// here is git config, whose words already hold the stand-in operand.
-	if !gitReads && len(ro) > 0 && readOnlyForm(ro[0], ro[1:], true) {
+	if !gitReads && len(ro) > 0 && readOnlyForm(ro[0], ro[1:], true) &&
+		!(ro[0] == "wget" && wgetSettingsChosen(c.sc, st.a.Env)) {
 		if !roAlways[ro[0]] && ro[0] != "git" {
 			st.issue(IssueUnfollowed, c.src, "xargs can add an option that makes "+ro[0]+" write a file or run a program")
 			return
