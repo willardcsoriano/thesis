@@ -76,6 +76,34 @@ func TestVerdicts(t *testing.T) {
 		{"mkdir out && cp a.txt out/ && rm -rf out", false, Recoverable, nil},
 		{"mv notes.txt renamed.txt", false, Recoverable, []string{"create renamed.txt"}},
 		{"ln -s a.txt link", false, Recoverable, []string{"create link"}},
+		// a link the line makes is not on disk yet: a write through it, a relative link, a
+		// chain of two, a hard link and a cd through it all ask (#257)
+		{"ln -s logs L && touch L/z.log", false, Unrecoverable, nil},
+		{"ln -s ../logs sub/L && rm sub/L/x.log", false, Unrecoverable, nil},
+		{"ln -s logs L1 && ln -s L1 L2 && echo x > L2/x.log", false, Unrecoverable, nil},
+		{"ln logs/x.log H && echo x > H", false, Unrecoverable, nil},
+		{"ln -s logs L && cd L && echo x > x.log", false, Unrecoverable, nil},
+		{"mv logs lg && ln -s lg L && touch L/n", false, Unrecoverable, nil},
+		// ...but a link nothing writes through is still undone by removing it
+		{"ln -s logs L && touch other.txt", false, Recoverable, []string{"create L", "create other.txt"}},
+		// A ".." after a link the line made goes from the link's target, not from the
+		// folder holding the link; a recursive change walks the disk, where it is not.
+		{"ln -s logs sub/L && echo x > sub/L/../f", false, Unrecoverable, nil},
+		{"ln -s logs sub/L && rm sub/L/../f", false, Unrecoverable, nil},
+		{"ln -s logs L && chmod -R 700 L", false, Unrecoverable, nil},
+		{"ln -s logs L && chmod -R 700 L/", false, Unrecoverable, nil},
+		// A folder the line made is where a later cd goes, so a link made in it counts.
+		{"mkdir d9 && ln -s ../logs d9/L && cd d9 && echo x > L/x.log", false, Unrecoverable, nil},
+		{"mkdir d9 && cd d9 && touch f", false, Recoverable, []string{"create d9", "create d9/f"}},
+		{"ln -s logs L && rm L", false, Recoverable, nil},
+		// "rm -r L/" removes what the link leads to; a cd to an unexpanded tilde name
+		// leaves the folder unknown (#397).
+		{"ln -s logs L && rm -r L/", false, Unrecoverable, nil},
+		{"ln -s logs L && rm -rf ./L/", false, Unrecoverable, nil},
+		{"ln -s logs L && rm --recursive L/", false, Unrecoverable, nil},
+		{"mkdir d && cd d && cd ~- && rm -r logs", false, Unrecoverable, nil},
+		{"mkdir d && cd d && cd ~1 && rm -r logs", false, Unrecoverable, nil},
+		{"ln -s logs L && rm -r L", false, Recoverable, nil},
 		{"tar -czf src.tar.gz src && rm -rf src", false, RecoverableWithCapture, nil}, // rm still captured: the archive is not analysed as a backup
 		// compression is a transformation, not a move: the original must be captured
 		{"gzip big.log", false, RecoverableWithCapture, []string{"remove big.log", "create big.log.gz"}},
@@ -232,6 +260,32 @@ func TestGitCleanResolvesByDryRun(t *testing.T) {
 	}
 	if b.Plan().Captures[len(b.Plan().Captures)-1].Mechanism != GitHead {
 		t.Fatalf("missing git-head capture: %+v", b.Plan().Captures)
+	}
+}
+
+// A line that bash reads differently from the parser is not listed beforehand
+// (#485): bash keeps a carriage return inside a word and expands a tilde after =
+// or : in a word that starts like an assignment, so the dry run would be of
+// another command.
+func TestGitCleanWordsReadDifferentlyByBashAreUnresolved(t *testing.T) {
+	wd := t.TempDir()
+	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "t@t"}, {"config", "user.name", "t"}} {
+		if out, err := execIn(wd, "git", args...); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	os.WriteFile(filepath.Join(wd, "keep"), []byte("k"), 0o644)
+	os.WriteFile(filepath.Join(wd, "u"), []byte("u"), 0o644)
+	for _, cmd := range []string{"git clean -fd -e keep\rzz", "git clean -fd -e a=~", "git clean -fd -e keep:~"} {
+		a := analyze(t, wd, cmd, true)
+		if len(a.Issues) == 0 || a.Verdict().Class == RecoverableWithCapture || a.Verdict().Class == Recoverable {
+			t.Errorf("%q must be unresolved, got class %s issues %+v effects %v", cmd, a.Verdict().Class, a.Issues, rel(wd, a))
+		}
+	}
+	// the same line without those spellings is still listed
+	a := analyze(t, wd, "git clean -fd -e keep", true)
+	if got := strings.Join(rel(wd, a), ","); !strings.Contains(got, "remove u") {
+		t.Errorf("git clean -fd -e keep should list u, got %s %+v", got, a.Issues)
 	}
 }
 
@@ -452,11 +506,106 @@ func TestGitStashAndNewBranchHaveInverses(t *testing.T) {
 	}
 	br := analyze(t, wd, "git checkout -b feature", true)
 	got := inverses(br)
-	if len(got) != 2 || !strings.HasSuffix(got[1], "branch -D feature") || !strings.Contains(got[0], "checkout -q ") {
+	if len(got) != 2 || !strings.Contains(got[1], "branch -D -- \"$2\"") || !strings.HasSuffix(got[1], " feature") || !strings.Contains(got[0], "checkout -q ") {
 		t.Fatalf("branch inverse = %v issues %+v", got, br.Issues)
 	}
 	if v := analyze(t, wd, "git checkout -B main", true).Verdict(); v.Class != Unrecoverable {
 		t.Fatalf("forcing a branch: %v", v.Class)
+	}
+}
+
+// TestTrackingAtANonBranchStartPointAsks: git checkout --track -b at a start point
+// that is not a branch moves the index and the work tree to it and only then fails,
+// so the line leaves the files rewritten and nothing to undo them from (#466). A
+// start point that is a branch, or no tracking, works and has the usual inverse.
+func TestTrackingAtANonBranchStartPointAsks(t *testing.T) {
+	wd := fixture(t)
+	for _, c := range [][]string{{"init", "-q", "-b", "main"}, {"add", "-A"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "i"},
+		{"branch", "older"}, {"-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "j"},
+		{"branch", "side"}, {"update-ref", "refs/remotes/origin/rside", "HEAD"}, {"tag", "v1"}} {
+		if out, err := execIn(wd, "git", c...); err != nil {
+			t.Fatalf("git %v: %v %s", c, err, out)
+		}
+	}
+	for _, cmd := range []string{
+		"git checkout -t -b nb HEAD~1", "git checkout --track -b nb HEAD~1", "git checkout --track=direct -b nb HEAD~1",
+		"git checkout -b nb --track HEAD~1", "git checkout -tb nb HEAD~1", "git checkout --tr -b nb HEAD~1",
+		"git checkout --no-track --track -b nb HEAD~1", "git checkout -t -b nb refs/heads/older~0",
+		// A revision expression names a commit however much it looks like a branch.
+		"git checkout -t -b nb side~1", "git checkout -t -b nb side^{commit}", "git checkout -t -b nb side@{0}",
+		"git checkout -t -b nb origin/rside~1", "git switch -c nb -t side~1", "git checkout -t -b nb v1",
+		// The options spelled the way git also takes them.
+		"git checkout -t -bnb HEAD~1", "git checkout -bnb -t HEAD~1", "git switch --create=nb --track HEAD~1",
+		"git switch --create nb --track HEAD~1", "git checkout HEAD~1 -t -b nb",
+		"git switch --track -c nb HEAD~1", "git switch -t -c nb HEAD~1", "git switch -c nb --track HEAD~1",
+	} {
+		if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: class %v, want Unrecoverable", cmd, v.Class)
+		}
+	}
+	for _, cmd := range []string{
+		"git checkout -b nb HEAD~1", "git switch -c nb HEAD~1", "git checkout -t -b nb older", "git switch --track -c nb older",
+		"git checkout --track -b nb", "git checkout --track --no-track -b nb HEAD~1", "git checkout -b nb --no-track HEAD~1",
+		// Start points git takes as branches, however they are spelled.
+		"git checkout -t -b nb heads/older", "git checkout -t -b nb refs/heads/older", "git checkout -t -b nb HEAD",
+		"git checkout -t -b nb @", "git checkout -t -b nb origin/rside",
+	} {
+		a := analyze(t, wd, cmd, true)
+		if got := inverses(a); len(got) != 2 || !strings.Contains(got[1], "branch -D -- \"$2\"") || !strings.HasSuffix(got[1], " nb") {
+			t.Errorf("%s: inverse %v issues %+v", cmd, got, a.Issues)
+		}
+	}
+	// A name given in the option itself stays unresolved, whatever the start point
+	// and however it is spelled: git writes it over an ignored file (review of #523).
+	for _, cmd := range []string{
+		"git checkout -bnb side", "git switch -cnb side", "git switch --create=nb side",
+		"git checkout -qbnb side", "git checkout side -bnb", "git checkout -bnb side --",
+		"git checkout -m -bnb side", "git checkout -bnb side && echo done", "git -C . checkout -bnb side",
+		"git switch -cnb -- side", "git switch --create=nb -- side", "git switch -cnb --end-of-options side",
+		"git checkout -t -bnb side", "git switch --create=nb --track side",
+		"git checkout -f -bnb side", "git switch -f --create=nb side", "git checkout -bnb",
+	} {
+		if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+			t.Errorf("%s: class %v, want Unrecoverable", cmd, v.Class)
+		}
+	}
+	// With no way to look the start point up, the line asks rather than guessing.
+	if v := analyze(t, wd, "git checkout -t -b nb older", false).Verdict(); v.Class == Recoverable || v.Class == RecoverableWithCapture {
+		t.Errorf("tracking with no resolver: class %v", v.Class)
+	}
+}
+
+// TestParseNewBranch: the name, start point and tracking of a branch-creating checkout
+// or switch are read the way git reads the options, not by position (#466).
+func TestParseNewBranch(t *testing.T) {
+	for _, tc := range []struct {
+		sub  string
+		args []string
+		want newBranch
+	}{
+		{"checkout", []string{"-b", "nb", "HEAD~1"}, newBranch{"nb", "HEAD~1", false}},
+		{"checkout", []string{"-bnb", "HEAD~1"}, newBranch{"nb", "HEAD~1", false}},
+		{"checkout", []string{"-t", "-bnb", "HEAD~1"}, newBranch{"nb", "HEAD~1", true}},
+		{"checkout", []string{"-bnb", "-t", "HEAD~1"}, newBranch{"nb", "HEAD~1", true}},
+		{"checkout", []string{"-tb", "nb", "HEAD~1"}, newBranch{"nb", "HEAD~1", true}},
+		{"checkout", []string{"HEAD~1", "-b", "nb"}, newBranch{"nb", "HEAD~1", false}},
+		{"checkout", []string{"--tr", "-b", "nb", "x"}, newBranch{"nb", "x", true}},
+		{"checkout", []string{"--no-track", "--track", "-b", "nb", "x"}, newBranch{"nb", "x", true}},
+		{"checkout", []string{"--track", "--no-track", "-b", "nb", "x"}, newBranch{"nb", "x", false}},
+		{"checkout", []string{"-b", "nb"}, newBranch{"nb", "", false}},
+		{"checkout", []string{"-B", "nb", "x"}, newBranch{"nb", "x", false}},
+		{"checkout", []string{"x"}, newBranch{"", "x", false}},
+		{"checkout", []string{"-b", "nb", "--", "x"}, newBranch{"nb", "", false}},
+		{"switch", []string{"--create=nb", "--track", "HEAD~1"}, newBranch{"nb", "HEAD~1", true}},
+		{"switch", []string{"--create", "nb", "-t", "x"}, newBranch{"nb", "x", true}},
+		{"switch", []string{"-cnb", "x"}, newBranch{"nb", "x", false}},
+		{"switch", []string{"--force-create=nb", "x"}, newBranch{"nb", "x", false}},
+		{"switch", []string{"-C", "nb", "x"}, newBranch{"nb", "x", false}},
+		{"switch", []string{"-b", "x"}, newBranch{"", "x", false}},
+	} {
+		if got := parseNewBranch(tc.sub, tc.args); got != tc.want {
+			t.Errorf("%s %v: got %+v, want %+v", tc.sub, tc.args, got, tc.want)
+		}
 	}
 }
 
@@ -1064,6 +1213,168 @@ func TestRsyncCreatedDestinationIsListedOnce(t *testing.T) {
 // the files that differ from HEAD. The files the target has that the index does
 // not must be captured when they exist, and the line must ask when the target
 // cannot be listed or a folder is where it has a file.
+// #467: git overwrites an ignored file that the other branch tracks, with no
+// refusal and with no force. Git refuses only for an untracked file that is not
+// ignored, so only the ignored ones are read from the target for an unforced line.
+func TestGitUnforcedSwitchOverIgnoredFiles(t *testing.T) {
+	git := func(t *testing.T, wd string, args ...string) {
+		t.Helper()
+		if out, err := execIn(wd, "git", append([]string{"-c", "user.email=t@t", "-c", "user.name=t"}, args...)...); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	put := func(t *testing.T, wd, name, body string) {
+		t.Helper()
+		os.MkdirAll(filepath.Dir(filepath.Join(wd, name)), 0o755)
+		if err := os.WriteFile(filepath.Join(wd, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// other tracks cfg.local, cache/x and plain.txt; the first two are ignored here.
+	setup := func(t *testing.T) string {
+		wd := fixture(t)
+		put(t, wd, ".gitignore", "cfg.local\ncache/\n")
+		git(t, wd, "init", "-q")
+		git(t, wd, "add", "-A")
+		git(t, wd, "commit", "-qm", "i")
+		git(t, wd, "checkout", "-q", "-b", "other")
+		put(t, wd, "cfg.local", "theirs\n")
+		put(t, wd, "cache/x", "theirs\n")
+		put(t, wd, "plain.txt", "theirs\n")
+		git(t, wd, "add", "-f", "cfg.local", "cache/x", "plain.txt")
+		git(t, wd, "commit", "-qm", "o")
+		git(t, wd, "checkout", "-q", "-")
+		return wd
+	}
+	captured := func(wd string, a *Analysis) string {
+		var out []string
+		for _, c := range a.Plan().Captures {
+			if !strings.HasPrefix(c.Path, "git:") { // a branch the line makes, not a file
+				out = append(out, strings.TrimPrefix(c.Path, wd+"/"))
+			}
+		}
+		return strings.Join(out, ",")
+	}
+	lines := []string{"git checkout other", "git switch other", "git switch --detach other", "git checkout -b nb other",
+		"git switch -c nb other", "git checkout other~0", "git switch -c nb --track other"}
+	t.Run("an ignored file the target tracks is captured", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "cfg.local", "mine\n")
+		for _, cmd := range lines {
+			a := analyze(t, wd, cmd, true)
+			if got := captured(wd, a); !strings.Contains(got, "cfg.local") {
+				t.Errorf("%s: cfg.local not captured: %s (%v %+v)", cmd, got, a.Verdict().Class, a.Issues)
+			}
+		}
+	})
+	t.Run("a file in an ignored folder is captured", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "cache/x", "mine\n")
+		for _, cmd := range lines {
+			if got := captured(wd, analyze(t, wd, cmd, true)); !strings.Contains(got, "cache/x") {
+				t.Errorf("%s: cache/x not captured: %s", cmd, got)
+			}
+		}
+	})
+	t.Run("an untracked file that is not ignored is left to git, which refuses", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "plain.txt", "mine\n")
+		for _, cmd := range lines {
+			a := analyze(t, wd, cmd, true)
+			if got := captured(wd, a); got != "" {
+				t.Errorf("%s: captured %s though git refuses and writes nothing", cmd, got)
+			}
+			if a.Verdict().Class == Unrecoverable {
+				t.Errorf("%s asks though git refuses: %+v", cmd, a.Issues)
+			}
+		}
+	})
+	t.Run("a folder where the target has an ignored file asks", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "cfg.local/inner", "mine\n")
+		os.MkdirAll(filepath.Join(wd, "cfg.local"), 0o755)
+		for _, cmd := range lines {
+			if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+				t.Errorf("%s: an ignored folder in the way: %v", cmd, v.Class)
+			}
+		}
+	})
+	// filed has a file d where this branch tracks d/a, and d also holds an ignored
+	// folder. Git removes all of d to put the file there.
+	t.Run("a folder holding an ignored folder, where the target has a file, asks", func(t *testing.T) {
+		for _, inside := range []string{"d/cache/data", "d/s/cache/data"} {
+			wd := setup(t)
+			put(t, wd, "d/a", "tracked\n")
+			git(t, wd, "add", "d/a")
+			git(t, wd, "commit", "-qm", "folder")
+			git(t, wd, "checkout", "-q", "-b", "filed")
+			git(t, wd, "rm", "-q", "-r", "d")
+			put(t, wd, "d", "theirs\n")
+			git(t, wd, "add", "d")
+			git(t, wd, "commit", "-qm", "file")
+			git(t, wd, "checkout", "-q", "-")
+			put(t, wd, inside, "mine\n")
+			for _, cmd := range []string{"git checkout filed", "git switch filed", "git switch -c nb filed", "git checkout -b nb filed"} {
+				if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+					t.Errorf("%s: %s in the way: %v", cmd, inside, v.Class)
+				}
+			}
+		}
+	})
+	// other has cache/x, so a file named cache is in the way of its folder. The
+	// "cache/" pattern matches folders only, so the file is not ignored by it.
+	t.Run("a file in the way of a folder is captured only when ignored", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "cache", "mine\n")
+		for _, cmd := range lines {
+			if got := captured(wd, analyze(t, wd, cmd, true)); got != "" {
+				t.Errorf("%s: captured %s though git refuses and writes nothing", cmd, got)
+			}
+		}
+		if _, err := execIn(wd, "git", "switch", "other"); err == nil {
+			t.Fatal("git switched over a file that is not ignored")
+		}
+		put(t, wd, ".git/info/exclude", "/cache\n")
+		for _, cmd := range lines {
+			if got := captured(wd, analyze(t, wd, cmd, true)); got != "cache" {
+				t.Errorf("%s: the ignored file in the way not captured: %q", cmd, got)
+			}
+		}
+	})
+	t.Run("a name only a remote has is read from there", func(t *testing.T) {
+		wd := setup(t)
+		git(t, wd, "update-ref", "refs/remotes/origin/faraway", "other")
+		put(t, wd, "cfg.local", "mine\n")
+		for _, cmd := range []string{"git checkout faraway", "git switch faraway", "git checkout -m faraway"} {
+			if got := captured(wd, analyze(t, wd, cmd, true)); !strings.Contains(got, "cfg.local") {
+				t.Errorf("%s: cfg.local not captured: %s", cmd, got)
+			}
+		}
+		// A pathspec is not a branch name, and reads no remote branch.
+		if got := captured(wd, analyze(t, wd, "git checkout '*'", true)); strings.Contains(got, "cfg.local") {
+			t.Errorf("git checkout '*' captured %s", got)
+		}
+		for _, cmd := range []string{"git checkout -f faraway", "git switch -f faraway"} {
+			if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+				t.Errorf("%s: forced over a commit that cannot be named: %v", cmd, v.Class)
+			}
+		}
+	})
+	t.Run("a switch to a name that is no commit writes nothing and does not ask", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "cfg.local", "mine\n")
+		for _, cmd := range []string{"git checkout no-such-branch", "git switch no-such-branch", "git checkout cfg.local"} {
+			a := analyze(t, wd, cmd, true)
+			if got := captured(wd, a); got != "" {
+				t.Errorf("%s captured %s", cmd, got)
+			}
+			if a.Verdict().Class == Unrecoverable {
+				t.Errorf("%s asks: %+v", cmd, a.Issues)
+			}
+		}
+	})
+}
+
 func TestGitTargetOverUntrackedFiles(t *testing.T) {
 	setup := func(t *testing.T) string {
 		wd := fixture(t)
@@ -1103,14 +1414,22 @@ func TestGitTargetOverUntrackedFiles(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a file where the commit has a folder asks, since undo cannot put it back", func(t *testing.T) {
+	t.Run("a file where the commit has a folder is kept, and what is made under it is undone", func(t *testing.T) {
 		wd := setup(t)
 		os.WriteFile(filepath.Join(wd, "deep"), []byte("mine\n"), 0o644)
 		for _, cmd := range []string{"git checkout -f other", "git switch -f other", "git checkout other -- .", "git checkout other -- deep",
 			"git restore --source=other .", "git restore -s other deep"} {
 			a := analyze(t, wd, cmd, true)
-			if v := a.Verdict(); v.Class != Unrecoverable {
+			if v := a.Verdict(); v.Class != RecoverableWithCapture {
 				t.Errorf("%s: a file in the way of a folder: %v %+v", cmd, v.Class, a.Issues)
+			}
+			var removed, created bool
+			for _, e := range a.Effects {
+				removed = removed || (e.Kind == Remove && e.Path == filepath.Join(wd, "deep"))
+				created = created || (e.Kind == Create && e.Path == filepath.Join(wd, "deep", "x"))
+			}
+			if !removed || !created {
+				t.Errorf("%s: deep removed=%v, deep/x created=%v: %+v", cmd, removed, created, a.Effects)
 			}
 		}
 	})

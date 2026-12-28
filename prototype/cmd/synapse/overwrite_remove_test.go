@@ -64,9 +64,15 @@ var overwriteLines = []struct {
 	{"cd sub; for i in 1; do v=$(cd ..; pwd); rm a; done", true},
 	{"cd sub; if true; then true | cd ..; rm a; fi", true},
 	{"cd sub; if true; then cd .. & rm a; fi", true},
-	// #361: a cd that may not run, or a folder change that is not cd.
-	{"true || cd sub; rm a", true},
-	{"false && cd sub; rm a", true},
+	// #461: after a cd that may not run the folder is one of two, so the line
+	// asks. The first two come back all the same, since the first rm is also
+	// read in the starting folder; the next ones lose a file that way.
+	{"true || cd sub; rm a", false},
+	{"false && cd sub; rm a", false},
+	{"true || cd sub; rm u; rm a", false},
+	{"test -e u || cd sub; rm u; rm a", false},
+	{"cd sub; false && cd ..; rm a", false},
+	// #361: a folder change that is not cd.
 	{"if true; then cd sub; fi; rm a", false},
 	{"pushd sub; rm a", true},
 	{"command cd sub; rm a", true},

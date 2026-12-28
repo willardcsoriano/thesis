@@ -3,7 +3,6 @@ package effects
 import (
 	"bytes"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -179,8 +178,14 @@ scan:
 				st.unresolved(c, errUnknownWD.Error())
 				return
 			}
-			p := absIn(isc, dir)
-			if fi, err := os.Stat(p); err != nil || !fi.IsDir() {
+			p := st.rawAbs(isc, dir)
+			// isDir and not the disk alone, as for cd: the line may have made or
+			// moved the folder into place (#474).
+			if st.staleWalk(p, true) {
+				st.askStaleWalk()
+				return
+			}
+			if !st.isDir(p) {
 				return // the wrapper cannot change to it, and runs nothing
 			}
 			isc.wd = p
@@ -222,6 +227,7 @@ func (st *state) shell(c *call) {
 			if i+1 < len(args) {
 				an := st.a.analyzeText(st.ctx, args[i+1], c.sc.clone(), st.depth+1, st.virt)
 				st.an.merge(an)
+				st.settle()
 				return
 			}
 			return
@@ -381,6 +387,12 @@ func (st *state) find(c *call) {
 	absRoots := make([]string, len(roots))
 	for i, r := range roots {
 		absRoots[i] = c.abs(r)
+		// A root reached through a link the line's changes lead to is not on disk
+		// to be compared with them.
+		if st.staleWalk(absRoots[i], true) {
+			st.askStaleWalk()
+			return
+		}
 	}
 	if st.lineChangesUnder(absRoots) {
 		st.unresolved(c, "an earlier part of the line changes the tree it searches, so its matches cannot be listed beforehand")
@@ -611,7 +623,16 @@ scan:
 	for len(ro) > 0 && ro[0] == "env" {
 		ro = stripWrapper(ro[1:], wrappers["env"])
 	}
-	if len(ro) > 0 && readOnlyForm(ro[0], ro[1:], true) {
+	// For git the operands xargs adds can be options that write (--output=FILE), so
+	// its input is read and each call analysed even where the words here read (#471).
+	// git config is judged above with a stand-in operand instead.
+	gitReads := len(ro) > 0 && ro[0] == "git"
+	if gitReads {
+		if _, sub, _ := gitSplit(ro[1:]); sub == "config" {
+			gitReads = false
+		}
+	}
+	if !gitReads && len(ro) > 0 && readOnlyForm(ro[0], ro[1:], true) {
 		return
 	}
 	var data []byte

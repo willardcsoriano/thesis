@@ -233,7 +233,7 @@ func ruleCompress(st *state, c *call) {
 		if !recursive {
 			continue
 		}
-		if _, made := st.virt.created[p]; made {
+		if _, made := st.virt.madeAt(p); made {
 			st.unresolved(c, "the directory is made earlier on the line, so its files cannot be listed")
 			continue
 		}
