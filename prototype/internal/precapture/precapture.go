@@ -53,6 +53,11 @@ func Covered(cmd, wd string) bool {
 	if classifier.ChangesFolder(cmd) && overwriters.MatchString(cmd) {
 		return false
 	}
+	// Backup saves the first command of each kind of overwrite, so a line with
+	// two of them leaves the other file overwritten (#589).
+	if classifier.MostOverwritesOfOneKind(cmd, wd) > 1 {
+		return false
+	}
 	// A command inside a substitution is checked as a line of its own, so a
 	// removal or a write there is not hidden behind the ")" that closes it.
 	inner, ok := classifier.SubstitutionCommands(cmd)
@@ -135,23 +140,7 @@ func coveredLine(cmd, wd string) bool {
 
 // ContentTargets are the files Backup copies the contents of before cmd runs.
 func ContentTargets(cmd, wd string) []string {
-	targets := contentTargets(cmd, wd)
-	// Each command inside a substitution is read on its own. A line that
-	// changes folder or names a file only at run time is not read this way:
-	// a name resolved here would be the wrong file (RedirectTargetsUnknown).
-	inner, _ := classifier.SubstitutionCommands(cmd)
-	if !classifier.RedirectTargetsUnknown(cmd) {
-		for _, c := range inner {
-			for _, t := range contentTargets(c, wd) {
-				if !slices.Contains(targets, t) {
-					targets = append(targets, t)
-				}
-			}
-		}
-	}
-	if plan := planClean(cmd, wd); plan.found {
-		targets = outermost(append(targets, plan.writes...))
-	}
+	targets, _, _ := backupTargets(cmd, wd, true)
 	return targets
 }
 
@@ -165,9 +154,7 @@ func ContentTargets(cmd, wd string) []string {
 // best-effort — errOut gets a warning on failure, but nothing here ever
 // blocks the execution the user already confirmed.
 func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (contentBackups []undo.ContentBackup, trashed []undo.TrashedItem, gitReset string, metadataBackups []undo.MetadataBackup) {
-	targets := ContentTargets(cmd, wd)
-	inner, _ := classifier.SubstitutionCommands(cmd)
-	plan := planClean(cmd, wd)
+	targets, plan, inner := backupTargets(cmd, wd, true)
 	if len(targets) > 0 {
 		var errs []error
 		contentBackups, errs = undo.BackupContent(targets)
@@ -248,10 +235,39 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 	return contentBackups, trashed, gitReset, metadataBackups
 }
 
+// backupTargets are the files Backup saves by content for a line, with the
+// git clean plan and the substitution commands it read on the way. Without
+// laterEdits a later in-place edit on the line is left out, as it was before
+// #589.
+func backupTargets(cmd, wd string, laterEdits bool) (targets []string, plan cleanPlan, inner []string) {
+	targets = contentTargets(cmd, wd, laterEdits)
+	// Each command inside a substitution is read on its own. A line that
+	// changes folder or names a file only at run time is not read this way:
+	// a name resolved here would be the wrong file (RedirectTargetsUnknown).
+	inner, _ = classifier.SubstitutionCommands(cmd)
+	if !classifier.RedirectTargetsUnknown(cmd) {
+		for _, c := range inner {
+			for _, t := range contentTargets(c, wd, laterEdits) {
+				if !slices.Contains(targets, t) {
+					targets = append(targets, t)
+				}
+			}
+		}
+	}
+	plan = planClean(cmd, wd)
+	if plan.found {
+		targets = outermost(append(targets, plan.writes...))
+	}
+	return targets, plan, inner
+}
+
 // contentTargets are the files one line overwrites in place, by the shapes the
 // classifier reads.
-func contentTargets(cmd, wd string) []string {
+func contentTargets(cmd, wd string, laterEdits bool) []string {
 	targets := classifier.ContentMutationTargets(cmd, wd)
+	if !laterEdits {
+		targets = classifier.FirstSegmentContentTargets(cmd, wd)
+	}
 	if dst, ok := classifier.CpOverwriteTarget(cmd, wd); ok {
 		targets = append(targets, dst)
 	}
@@ -285,4 +301,13 @@ func parseGitCleanDryRunOutput(stdout string) []string {
 // cannot start a line of its own.
 func warn(errOut io.Writer, what string, detail any) {
 	fmt.Fprintf(errOut, "warning: %s: %s\n", what, strings.ReplaceAll(termsafe.Display(fmt.Sprint(detail)), "\n", `\n`))
+}
+
+// SavedOnlyByLaterEdits reports that Backup saves content on this line only
+// because a later in-place edit is now read. Before that nothing was saved, and
+// the undo entry recorded the folder's changes instead (#589).
+func SavedOnlyByLaterEdits(cmd, wd string) bool {
+	now, _, _ := backupTargets(cmd, wd, true)
+	before, _, _ := backupTargets(cmd, wd, false)
+	return len(now) > 0 && len(before) == 0
 }

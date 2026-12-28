@@ -57,3 +57,26 @@ func TestRedirectToAFIFOIsNotSaved(t *testing.T) {
 		}
 	}
 }
+
+// A later in-place sed or awk is saved beside the file main saved, but a
+// FIFO or a device that a following line names as its last word is not: it
+// has no content to copy, and opening the pipe blocks (#589 review).
+func TestLaterInPlaceEditSkipsPipesAndDevices(t *testing.T) {
+	wd := t.TempDir()
+	if err := syscall.Mkfifo(filepath.Join(wd, "p"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{
+		"sed -n p a; sed -i d a\ntest -p p",
+		"sed -n p a; sed -i d a\nls -l /dev/zero",
+		"sed -n p a; tee important < sub/a; sed -i d a\nls -l /dev/zero",
+		"truncate -s0 important; sed -n p a; sed -i d a\nls -l /dev/zero",
+	} {
+		got := ContentMutationTargets(line, wd)
+		for _, bad := range []string{filepath.Join(wd, "p"), "/dev/zero"} {
+			if slices.Contains(got, bad) {
+				t.Errorf("%q saves %v, which has no content to copy", line, got)
+			}
+		}
+	}
+}
