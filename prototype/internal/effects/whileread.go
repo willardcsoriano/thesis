@@ -178,14 +178,10 @@ func (st *state) whileRead(x *syntax.WhileClause, sc *scope, pc *pipeCtx, src st
 	}
 	before := len(st.an.Effects)
 	// The passes share the subshell's state: each starts from what the one before left.
-	sc.fresh(func() {
-		for i, it := range items {
-			if i > 0 {
-				st.mayHaveFailed(sc) // the pass before may have failed part-way
-			}
-			st.assign(sc, src, rl.name, it, false)
-			st.stmts(x.Do, sc)
-		}
+	leaves, _ := leftEarly(x.Do)
+	st.passes(src, sc, len(items), leaves, func(i int) {
+		st.assign(sc, src, rl.name, items[i], false)
+		st.stmts(x.Do, sc)
 	})
 	// The read that ends the loop empties the variable, or leaves a final record
 	// that had no delimiter in it.

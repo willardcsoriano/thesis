@@ -1567,35 +1567,74 @@ func ruleUniq(st *state, c *call) {
 	}
 }
 
+// curlShortValues is every short option of curl that takes a value: the rest of its
+// word, or the next word, is that value and not more options.
+const curlShortValues = "oHdXAuUeCmrxyYzbwQKDcEFPhtT"
+
+// curlLongValues is every long option of curl 8.14.1 that takes a value: those its
+// option table (src/tool_getparam.c) marks as a string or a file. krb4 is in the
+// table and not in `curl --help all`.
+var curlLongValues = strings.Fields(`
+	abstract-unix-socket alt-svc aws-sigv4 cacert capath cert cert-type ciphers config
+	connect-timeout connect-to continue-at cookie cookie-jar create-file-mode crlfile
+	curves data data-ascii data-binary data-raw data-urlencode delegation dns-interface
+	dns-ipv4-addr dns-ipv6-addr dns-servers doh-url dump-header ech egd-file engine
+	etag-compare etag-save expect100-timeout form form-string ftp-account
+	ftp-alternative-to-user ftp-method ftp-port ftp-ssl-ccc-mode
+	happy-eyeballs-timeout-ms haproxy-clientip header hostpubmd5 hostpubsha256 hsts
+	interface ip-tos ipfs-gateway json keepalive-cnt keepalive-time key key-type krb krb4
+	libcurl limit-rate local-port login-options mail-auth mail-from mail-rcpt
+	max-filesize max-redirs max-time netrc-file noproxy oauth2-bearer output output-dir
+	parallel-max pass pinnedpubkey preproxy proto proto-default proto-redir proxy
+	proxy-cacert proxy-capath proxy-cert proxy-cert-type proxy-ciphers proxy-crlfile
+	proxy-header proxy-key proxy-key-type proxy-pass proxy-pinnedpubkey
+	proxy-service-name proxy-tls13-ciphers proxy-tlsauthtype proxy-tlspassword
+	proxy-tlsuser proxy-user proxy1.0 pubkey quote random-file range rate referer
+	request request-target resolve retry retry-delay retry-max-time sasl-authzid
+	service-name sigalgs socks4 socks4a socks5 socks5-gssapi-service socks5-hostname
+	speed-limit speed-time ssl-sessions stderr telnet-option tftp-blksize time-cond
+	tls-max tls13-ciphers tlsauthtype tlspassword tlsuser trace trace-ascii trace-config
+	unix-socket upload-file upload-flags url url-query user user-agent variable
+	vlan-priority write-out`)
+
+// curlLong is curlLongValues and the --expand- form of each, which takes a value
+// too.
+var curlLong = func() []string {
+	all := slices.Clone(curlLongValues)
+	for _, name := range curlLongValues {
+		all = append(all, "expand-"+name)
+	}
+	return all
+}()
+
 // curlSends reports whether curl would send data or change state on the remote end:
-// a method other than GET or HEAD, a request body, a form, or an upload. -G turns
-// data options into a query string, which is a GET.
+// a method other than GET or HEAD, a request body, a form, an upload, or a command
+// for the server.
 func curlSends(args []string) bool {
-	get := false
-	sends := false
-	for i, a := range args {
-		switch {
-		case a == "-G" || a == "--get":
-			get = true
-		case a == "-X" || a == "--request":
-			if i+1 < len(args) && args[i+1] != "GET" && args[i+1] != "HEAD" {
-				sends = true
-			}
-		case strings.HasPrefix(a, "-X") && len(a) > 2 && a != "-XGET" && a != "-XHEAD",
-			strings.HasPrefix(a, "--request=") && a != "--request=GET" && a != "--request=HEAD":
-			sends = true
-		case a == "-d" || strings.HasPrefix(a, "--data") || a == "-F" || strings.HasPrefix(a, "--form") ||
-			a == "-T" || a == "--upload-file" || strings.HasPrefix(a, "--json"):
-			sends = sends || !get || a == "-F" || a == "-T" || a == "--upload-file" || strings.HasPrefix(a, "--form")
+	o := curlOpts(args)
+	for _, m := range o.values("X", "request") {
+		if m != "GET" && m != "HEAD" {
+			return true
 		}
 	}
-	return sends
+	if o.has("F", "form", "form-string", "T", "upload-file", "Q", "quote") {
+		return true
+	}
+	if !o.has("d", "data", "data-ascii", "data-binary", "data-raw", "data-urlencode", "json") {
+		return false
+	}
+	// -G puts the data in the URL of a GET. --no-get takes that back, and --next
+	// starts a request -G does not reach.
+	return !o.has("G", "get") || o.has("no-get", ":", "next")
 }
 
-// curlOpts reads curl's options. Every short option that takes a value is listed,
-// since the rest of its word, or the next word, is that value and not more options.
+// curlOpts reads curl's options. Every value is consumed, so one that looks like an
+// option is not read as one: in --referer -G there is no -G (#599). The URLs are
+// the operands, those given with --url among them.
 func curlOpts(args []string) optSet {
-	return parseOpts(args, "oHdXAuUeCmrxyYzbwQKDcEFPhtT", "output", "header", "data", "request", "user-agent", "user", "output-dir", "dump-header", "cookie-jar", "write-out")
+	o := parseOpts(args, curlShortValues, curlLong...)
+	o.operands = append(o.operands, o.values("url")...)
+	return o
 }
 
 // curlGlob is what curl expands in a URL: a set in braces, or a range in brackets.
