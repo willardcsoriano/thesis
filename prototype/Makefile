@@ -1,4 +1,4 @@
-.PHONY: build test test-gated gitsentinel run task cli repl scratch tui tui-scratch undo ollama-serve ollama-serve-bg ollama-pull ollama-status pilot pilot3 clean ci fmt-check vet corpus4 round4 deps-check deps-hoard manualtest
+.PHONY: build test test-gated gitsentinel run task cli repl scratch tui tui-scratch undo ollama-serve ollama-serve-bg ollama-pull ollama-status pilot pilot3 clean ci fmt-check vet corpus4 round4 probecheck deps-check deps-hoard manualtest
 
 # Falls back to the user-local toolchain (no sudo required) if `go` isn't
 # already on PATH — see ../setup.md.
@@ -213,6 +213,13 @@ COMPOSE_SEED ?= 20261015
 # record of the reported draws and is updated by hand.
 COMPOSE_N ?= 4000
 COMPOSE_OUT ?= pilot/out/compose-$(COMPOSE_SEED)-$(COMPOSE_N)
+# The review probes (cmd/probecheck/probes.jsonl): each line runs here and on
+# the branch point, is undone and compared. Fails on a file lost with no warning
+# that the branch point did not lose. Run it before asking for review.
+.PHONY: probecheck
+probecheck:
+	GO=$(GO) $(GO) run ./cmd/probecheck
+
 .PHONY: composecheck
 composecheck:
 	@mkdir -p $(dir $(COMPOSE_OUT))
