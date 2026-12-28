@@ -15,9 +15,12 @@ import (
 
 type optSet struct {
 	flags    map[string]string
-	order    []string // every option's name, in line order, so the last of a set wins
+	given    []givenValue // every value an option was given, in line order
+	order    []string     // every option's name, in line order, so the last of a set wins
 	operands []string
 }
+
+type givenValue struct{ name, val string }
 
 // parseOpts splits GNU-style arguments. short lists the single-letter options that
 // take a value; long lists the long options that do.
@@ -41,6 +44,9 @@ func parseOpts(args []string, short string, long ...string) optSet {
 				val, has = args[i], true
 			}
 			o.flags[name] = val
+			if has {
+				o.given = append(o.given, givenValue{name, val})
+			}
 		case len(a) > 1 && a[0] == '-':
 			cl := a[1:]
 			for j := 0; j < len(cl); j++ {
@@ -53,6 +59,7 @@ func parseOpts(args []string, short string, long ...string) optSet {
 						val = args[i]
 					}
 					o.flags[ch] = val
+					o.given = append(o.given, givenValue{ch, val})
 					break
 				}
 				o.flags[ch] = ""
@@ -90,6 +97,18 @@ func (o optSet) val(keys ...string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// values is every value given to any of the options, for a rule that does not rely
+// on which of them wins.
+func (o optSet) values(keys ...string) []string {
+	var vals []string
+	for _, g := range o.given {
+		if slices.Contains(keys, g.name) {
+			vals = append(vals, g.val)
+		}
+	}
+	return vals
 }
 
 func setOf(words string) map[string]bool {
@@ -182,8 +201,7 @@ func readOnlyForm(name string, args []string, argsKnown bool) bool {
 	case "curl":
 		return !curlWrites(args) && !curlSends(args)
 	case "wget":
-		v, _ := o.val("O", "output-document")
-		return o.has("spider") || v == "-"
+		return wgetReadOnly(args)
 	case "git":
 		return gitReadOnly(args)
 	case "base64", "base32":
@@ -1468,51 +1486,135 @@ func ruleWget(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "OPoaeUTtwlQ", "output-document", "directory-prefix", "output-file", "append-output", "quota")
-	dir := c.sc.wd
-	if v, ok := o.val("P", "directory-prefix"); ok {
-		dir = c.abs(v)
+	o := wgetOpts(c.args)
+	files, unseen := wgetFiles(o)
+	for _, f := range files {
+		if p := c.abs(f); !deviceOK(p) {
+			st.writeTo(c, p)
+		}
 	}
-	if v, ok := o.val("O", "output-document"); ok {
-		if v != "-" {
-			st.writeTo(c, c.abs(v)) // -O is relative to the working directory, not -P
+	if unseen != "" {
+		st.unresolved(c, unseen)
+	}
+	// wget obeys the last -O and -P. Which one is last depends on reading every option
+	// as wget does, so each value given counts (#558).
+	if outputs := o.values("O", "output-document"); len(outputs) > 0 {
+		for _, v := range outputs {
+			if v != "-" {
+				st.writeTo(c, c.abs(v)) // -O is relative to the working directory, not -P
+			}
 		}
 		return
 	}
-	for _, f := range []string{"o", "output-file", "a", "append-output"} {
-		if v, ok := o.val(f); ok && v != "" {
-			st.writeTo(c, c.abs(v)) // wget's own log
-		}
+	if o.has("spider") {
+		return // saves none of what it fetches
 	}
 	if o.has("r", "recursive", "m", "mirror", "p", "page-requisites", "i", "input-file") || hasAny(c.args, "--content-disposition", "--trust-server-names") {
 		st.unresolved(c, "wget takes its file names from the server or another file")
 		return
 	}
+	var dirs []string
+	for _, v := range o.values("P", "directory-prefix") {
+		dirs = append(dirs, c.abs(v))
+	}
+	if len(dirs) == 0 {
+		dirs = []string{c.sc.wd}
+	}
 	noClobber := hasAny(c.args, "-nc", "--no-clobber")
 	overwrites := o.has("N", "timestamping", "c", "continue") && !noClobber
-	for _, u := range o.operands {
-		target := filepath.Join(dir, wgetName(u))
-		if !st.exists(target) {
-			st.add(c, Effect{Kind: Create, Path: target})
-			continue
+	for _, dir := range dirs {
+		for _, u := range o.operands {
+			wgetSave(st, c, filepath.Join(dir, wgetName(u)), noClobber, overwrites)
 		}
-		switch {
-		case noClobber:
-			st.askRemade(c, target)
-		case overwrites:
-			st.add(c, Effect{Kind: Write, Path: target}) // -N replaces a newer copy, -c appends to it
-		default:
-			// wget never replaces an existing file by default: it saves to NAME.1, NAME.2,
-			// and so on. Recording a creation of NAME here would make undo delete the
-			// file that was already there.
-			for n := 1; ; n++ {
-				if p := fmt.Sprintf("%s.%d", target, n); !st.exists(p) {
-					st.add(c, Effect{Kind: Create, Path: p})
-					break
-				}
+	}
+}
+
+// wgetSave records what saving one download to target does.
+func wgetSave(st *state, c *call, target string, noClobber, overwrites bool) {
+	if !st.exists(target) {
+		st.add(c, Effect{Kind: Create, Path: target})
+		return
+	}
+	switch {
+	case noClobber:
+		st.askRemade(c, target)
+	case overwrites:
+		st.add(c, Effect{Kind: Write, Path: target}) // -N replaces a newer copy, -c appends to it
+	default:
+		// wget never replaces an existing file by default: it saves to NAME.1, NAME.2,
+		// and so on. Recording a creation of NAME here would make undo delete the
+		// file that was already there.
+		for n := 1; ; n++ {
+			if p := fmt.Sprintf("%s.%d", target, n); !st.exists(p) {
+				st.add(c, Effect{Kind: Create, Path: p})
+				break
 			}
 		}
 	}
+}
+
+// wget's options that take the next word as their value, as wget 1.25.0 itself
+// reports each ("requires an argument"). Leaving one out reads its value as an option:
+// in --referer -O the -O is the referrer. -n is left out so that -nc and -nv read as
+// their own letters.
+const wgetShortValued = "aeilotwABDIOPQRTUXY"
+
+var wgetLongValued = strings.Fields(`accept accept-regex append-output base bind-address body-data body-file
+ca-certificate ca-directory certificate certificate-type ciphers compression config connect-timeout crl-file
+cut-dirs default-page directory-prefix dns-timeout domains dot-style egd-file exclude-directories exclude-domains
+execute follow-tags ftp-password ftp-user header hsts-file http-password http-user ignore-tags include-directories
+input-file level limit-rate load-cookies local-encoding max-redirect method no output-document output-file password
+pinnedpubkey post-data post-file prefer-family private-key private-key-type progress proxy-password proxy-user quota
+random-file read-timeout referer regex-type reject reject-regex rejected-log remote-encoding retry-on-http-error
+save-cookies secure-protocol start-pos timeout tries use-askpass user user-agent wait waitretry warc-dedup warc-file
+warc-header warc-max-size warc-tempdir`)
+
+// wgetOpts reads wget's options.
+func wgetOpts(args []string) optSet {
+	return parseOpts(args, wgetShortValued, wgetLongValued...)
+}
+
+// wgetReadOnly reports whether wget saves nothing it fetches and writes no file of
+// its own either (#558). --spider does not stop -O: wget empties that file first.
+func wgetReadOnly(args []string) bool {
+	o := wgetOpts(args)
+	outputs := o.values("O", "output-document") // any of them may be the one wget obeys
+	if slices.ContainsFunc(outputs, func(v string) bool { return v != "-" }) || len(outputs) == 0 && !o.has("spider") {
+		return false
+	}
+	files, unseen := wgetFiles(o)
+	return unseen == "" && !slices.ContainsFunc(files, func(f string) bool { return !deviceOK(f) })
+}
+
+// wgetFiles lists the files wget writes besides what it downloads: the log, the
+// cookie jar, the list of rejected URLs and the HSTS database. unseen says why when
+// an option can name a file that cannot be read from the line.
+func wgetFiles(o optSet) (files []string, unseen string) {
+	for _, g := range o.given {
+		switch g.name {
+		case "o", "output-file", "a", "append-output":
+			if g.val != "" && g.val != "-" { // - is standard output
+				files = append(files, g.val)
+			}
+		case "save-cookies", "rejected-log", "hsts-file":
+			if g.val != "" { // here - is a file of that name
+				files = append(files, g.val)
+			}
+		case "warc-file":
+			unseen = "wget --warc-file writes archives named from its value"
+		case "config":
+			unseen = "a wget config file can name a file to write"
+		case "e", "execute":
+			// wget ignores case, - and _ in the name of a .wgetrc command.
+			name, _, _ := strings.Cut(g.val, "=")
+			switch strings.ToLower(strings.NewReplacer("-", "", "_", "", " ", "").Replace(name)) {
+			case "robots", "useproxy", "httpproxy", "httpsproxy", "ftpproxy", "noproxy":
+			default:
+				unseen = "a wget -e command can name a file to write"
+			}
+		}
+	}
+	return files, unseen
 }
 
 // wgetName is the file name wget saves a URL to: the last path segment, or index.html

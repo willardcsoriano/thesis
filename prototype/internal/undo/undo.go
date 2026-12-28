@@ -986,7 +986,39 @@ func restoreTargets(e Entry) restoreSet {
 	return r
 }
 
-func (r restoreSet) contentRestored(abs string) bool { return r.content[abs] }
+// contentRestored reports whether a content capture put back the file at abs. One
+// line may name a file two ways, through a symlinked folder and by the folder
+// itself (#569), so names are also compared by the folder each is really in, read
+// now that the restores are done.
+func (r restoreSet) contentRestored(abs string) bool {
+	if r.content[abs] {
+		return true
+	}
+	// Resolving a folder reads the disk, and a line can restore thousands of
+	// files, so only a path with the same last name is resolved.
+	base, name := filepath.Base(abs), ""
+	for p := range r.content {
+		if filepath.Base(p) != base {
+			continue
+		}
+		if name == "" {
+			name = inRealFolder(abs)
+		}
+		if inRealFolder(p) == name {
+			return true
+		}
+	}
+	return false
+}
+
+// inRealFolder spells p by the folder it is really in. The last element is kept as
+// it is, so a link and what it points to stay two names.
+func inRealFolder(p string) string {
+	if dir, err := filepath.EvalSymlinks(filepath.Dir(p)); err == nil {
+		return filepath.Join(dir, filepath.Base(p))
+	}
+	return p
+}
 
 // covers reports whether abs is, or lies under, a path a capture restores.
 func (r restoreSet) covers(abs string) bool {

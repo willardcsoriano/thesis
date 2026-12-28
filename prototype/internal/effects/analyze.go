@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -156,6 +156,25 @@ type overlay struct {
 
 func newOverlay() *overlay {
 	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}, through: map[string]bool{}}
+}
+
+// unmade reports whether a name o holds as made by the line is gone in n. A
+// reading that removes one would otherwise be dropped with that removal, and what a
+// later part moves or links to the name would read as written over the line's own
+// file.
+func (o *overlay) unmade(n *overlay) bool {
+	for p := range o.created {
+		if _, ok := n.created[p]; !ok {
+			return true
+		}
+	}
+	return false
+}
+
+// sameNames reports whether o and n agree on what each name stands for.
+func (o *overlay) sameNames(n *overlay) bool {
+	return maps.Equal(o.movedFrom, n.movedFrom) && maps.Equal(o.origin, n.origin) && maps.Equal(o.shares, n.shares) &&
+		maps.Equal(o.links, n.links) && maps.Equal(o.madeEmpty, n.madeEmpty)
 }
 
 func (o *overlay) clone() *overlay {
@@ -703,7 +722,22 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		st.stmts(x.Cond, sc)
 		// The condition runs again after every pass, in what the body left behind: a
 		// link it made, a folder it moved, a variable it changed (#569).
-		st.loopBody(append(slices.Clip(x.Do), x.Cond...), sc, nil)
+		st.loopBody(x.Do, sc, nil)
+		if rereadsCondition(x) {
+			// Only what it would do is wanted. The condition may be skipped or fail, so
+			// the names stay as the body left them: taking a move in it for done would
+			// hide the loss of the file still under the old name.
+			kept, inner := st.virt.clone(), sc.clone()
+			st.stmts(x.Cond, inner)
+			// A variable or folder it would change may or may not have changed. What
+			// a file name would then stand for cannot be carried either way, so ask.
+			sc.join(sc.clone(), inner)
+			if !kept.sameNames(st.virt) || kept.unmade(st.virt) {
+				st.askOnce("reads a loop condition again that changes what a name stands for, so what it reaches is not known beforehand")
+			}
+			kept.pending, kept.madeThenRemoved, kept.movedUnseen = st.virt.pending, st.virt.madeThenRemoved, st.virt.movedUnseen
+			*st.virt = *kept
+		}
 	case *syntax.ForClause:
 		if !st.a.Compose {
 			st.issue(IssueOpaque, st.text(s), "composition disabled (ablation): loop body not expanded")
@@ -948,6 +982,45 @@ func (st *state) loopBody(body []*syntax.Stmt, sc *scope, prep func(*scope)) {
 	st.stmts(body, pass)
 	sc.join(sc.clone(), pass)
 	st.virt.doubt()
+}
+
+// mayLeaveLoop names the builtins that can leave a loop before its condition runs
+// again, or run text that does.
+var mayLeaveLoop = map[string]bool{
+	"break": true, "continue": true, "return": true, "eval": true, "source": true, ".": true,
+	"command": true, "builtin": true, "trap": true, "mapfile": true, "readarray": true,
+}
+
+// rereadsCondition reports whether the loop's condition is read again after the body.
+// Not where the loop may be left between the two, a shape that keeps the single
+// reading: a command named break and the like, or one not named in plain
+// text, which may be any of them. Nor where the condition holds a loop of its own,
+// which would be analysed three times over at every depth.
+func rereadsCondition(x *syntax.WhileClause) bool {
+	ok := true
+	inCond := false
+	visit := func(n syntax.Node) bool {
+		switch c := n.(type) {
+		case *syntax.WhileClause, *syntax.ForClause:
+			ok = ok && !inCond
+		case *syntax.CallExpr:
+			if len(c.Args) == 0 {
+				break
+			}
+			name := c.Args[0].Lit()
+			plain := name == "[" || name != "" && !strings.ContainsAny(name, `\*?[{`)
+			ok = ok && plain && !mayLeaveLoop[name]
+		}
+		return ok
+	}
+	for _, s := range x.Do {
+		syntax.Walk(s, visit)
+	}
+	inCond = true
+	for _, s := range x.Cond {
+		syntax.Walk(s, visit)
+	}
+	return ok
 }
 
 func (st *state) forLoop(x *syntax.ForClause, sc *scope) {
