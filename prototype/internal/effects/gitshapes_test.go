@@ -85,6 +85,15 @@ func TestCheckoutOperandsReadOptionValues(t *testing.T) {
 	if !reflect.DeepEqual(before, []string{"other"}) {
 		t.Errorf("got %q", before)
 	}
+	// Only the first operand is a branch: a later "-" is a file of that name.
+	_, before, _, _ = gitCheckoutOperands("checkout", []string{"-", "-"})
+	if !reflect.DeepEqual(before, []string{"@{-1}", "-"}) {
+		t.Errorf("got %q", before)
+	}
+	_, before, _, _ = gitCheckoutOperands("restore", []string{"-q", "-"})
+	if !reflect.DeepEqual(before, []string{"-"}) {
+		t.Errorf("got %q", before)
+	}
 }
 
 // untrackedRepo is a repository with a file that only the branch "other" commits, and a

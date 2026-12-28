@@ -80,41 +80,86 @@ func TestCheckoutMergeKeepsALocalEditOrSaysItCannot(t *testing.T) {
 		for _, c := range checkoutMergeLines {
 			t.Run(mode+"/"+c.line, func(t *testing.T) {
 				_, parent := checkoutMergeRepo(t)
-				t.Setenv("SYNAPSE_ANALYSIS", mode)
-				before := takeTree(t, parent)
-				journal := filepath.Join(t.TempDir(), "undo.log")
-				server := scriptedOllamaServer(t, []string{c.line, "DONE"})
-				defer server.Close()
-				var out, errOut bytes.Buffer
-				runLoop(context.Background(), ollama.New(server.URL), "m", "tidy up", func(string) bool { return true }, &out, &errOut, journal)
-				if strings.Contains(out.String(), "not run:") {
-					t.Fatalf("the line did not run:\n%s", out.String())
-				}
-				if told := errOut.String(); strings.Contains(told, "undo will NOT") || strings.Contains(told, "Undo cannot take this back") {
-					if c.undone {
-						t.Errorf("warned, want the line undone:\n%s", told)
-					}
-					return
-				}
-				entry, ok, err := undo.PeekLastJournal(journal)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if ok {
-					if errs := undo.Apply(entry); len(errs) != 0 {
-						t.Errorf("undo errors: %v", errs)
-					}
-				}
-				var lost []string
-				for _, p := range treesnap.Diff(before, takeTree(t, parent)) {
-					if !strings.Contains("/"+p+"/", "/.git/") {
-						lost = append(lost, p)
-					}
-				}
-				if len(lost) != 0 {
-					t.Errorf("not warned, and after undo the folder differs: %q\n%s", lost, errOut.String())
-				}
+				keptOrWarned(t, parent, mode, c.line, c.undone)
 			})
 		}
+	}
+}
+
+// git reads "-" as the previous branch only as the first operand of a checkout or
+// a switch. Anywhere else, and anywhere in a restore, it is a file of that name,
+// and a local edit in it is written over like any other (#470).
+func TestCheckoutOfAFileNamedDashKeepsItsEdit(t *testing.T) {
+	lines := []string{
+		"git checkout -q mod -",
+		"git checkout -q HEAD -",
+		"git checkout -q HEAD kept.txt -",
+		"git checkout -q -f mod -",
+		"git checkout -q kept.txt -",
+		"git checkout -q -- -",
+		"git restore -q -",
+		"git restore -q kept.txt -",
+		"git restore -q --source=mod -",
+	}
+	for _, mode := range []string{"strict", "capture"} {
+		for _, line := range lines {
+			t.Run(mode+"/"+line, func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				parent := t.TempDir()
+				dir := filepath.Join(parent, "work")
+				put(t, filepath.Join(dir, "-"), "first\n")
+				put(t, filepath.Join(dir, "kept.txt"), "first\n")
+				runGit(t, dir, "init", "-q", "-b", "master")
+				runGit(t, dir, "add", ".")
+				runGit(t, dir, "commit", "-q", "-m", "first")
+				put(t, filepath.Join(dir, "-"), "second\n")
+				runGit(t, dir, "commit", "-q", "-a", "-m", "second")
+				runGit(t, dir, "branch", "mod", "HEAD~1")
+				put(t, filepath.Join(dir, "-"), "my local edit\n")
+				t.Chdir(dir)
+				keptOrWarned(t, parent, mode, line, false)
+			})
+		}
+	}
+}
+
+// keptOrWarned runs line, approving it, and requires that the line either warned
+// that undo will not take it back or that undo leaves the folder as it was. undone
+// says there is nothing to lose, so a warning is itself wrong.
+func keptOrWarned(t *testing.T, parent, mode, line string, undone bool) {
+	t.Helper()
+	t.Setenv("SYNAPSE_ANALYSIS", mode)
+	before := takeTree(t, parent)
+	journal := filepath.Join(t.TempDir(), "undo.log")
+	server := scriptedOllamaServer(t, []string{line, "DONE"})
+	defer server.Close()
+	var out, errOut bytes.Buffer
+	runLoop(context.Background(), ollama.New(server.URL), "m", "tidy up", func(string) bool { return true }, &out, &errOut, journal)
+	if strings.Contains(out.String(), "not run:") {
+		t.Fatalf("the line did not run:\n%s", out.String())
+	}
+	if told := errOut.String(); strings.Contains(told, "undo will NOT") || strings.Contains(told, "Undo cannot take this back") {
+		if undone {
+			t.Errorf("warned, want the line undone:\n%s", told)
+		}
+		return
+	}
+	entry, ok, err := undo.PeekLastJournal(journal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok {
+		if errs := undo.Apply(entry); len(errs) != 0 {
+			t.Errorf("undo errors: %v", errs)
+		}
+	}
+	var lost []string
+	for _, p := range treesnap.Diff(before, takeTree(t, parent)) {
+		if !strings.Contains("/"+p+"/", "/.git/") {
+			lost = append(lost, p)
+		}
+	}
+	if len(lost) != 0 {
+		t.Errorf("not warned, and after undo the folder differs: %q\n%s", lost, errOut.String())
 	}
 }

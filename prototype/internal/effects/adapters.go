@@ -1841,7 +1841,9 @@ func (st *state) gitCheckoutTarget(c *call, root, sub string, rest []string, wd 
 // gitCheckoutOperands splits the arguments of a checkout, switch or restore line
 // the way git reads them: options, including the flags of a cluster such as
 // "-qs other" and the value an option takes, come out of the operands before the
-// "--"; what follows the "--" is only paths. "-" names the previous branch.
+// "--"; what follows the "--" is only paths. To checkout and switch, a "-" that
+// is the first operand names the previous branch; any other "-", and every one to
+// restore, is a file of that name.
 func gitCheckoutOperands(sub string, rest []string) (po optSet, before, after []string, dashed bool) {
 	head := rest
 	if i := slices.Index(rest, "--"); i >= 0 {
@@ -1852,11 +1854,9 @@ func gitCheckoutOperands(sub string, rest []string) (po optSet, before, after []
 		short, long = "s", append(long, "source")
 	}
 	po = parseOpts(head, short, long...)
-	for _, a := range po.operands {
-		if a == "-" {
-			a = "@{-1}"
-		}
-		before = append(before, a)
+	before = slices.Clone(po.operands)
+	if sub != "restore" && len(before) > 0 && before[0] == "-" {
+		before[0] = "@{-1}"
 	}
 	return po, before, after, dashed
 }
