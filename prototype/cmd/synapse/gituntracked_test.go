@@ -518,3 +518,21 @@ func TestThreeDotStartPointIsStillChecked(t *testing.T) {
 		untrackedRow(t, line, threeDotRepo)
 	}
 }
+
+// A forced branch creation from a three-dot start point writes the merge base's
+// files over what is in the way, like one from a plain name.
+func TestForcedCreationFromAThreeDotStartPointIsStillChecked(t *testing.T) {
+	withTop := func(t *testing.T) (dir, parent string) {
+		dir, parent = untrackedInTheWay(t)
+		runGit(t, dir, "branch", "top", "other")
+		return dir, parent
+	}
+	for _, line := range []string{
+		"git checkout -q -f -b nb other...top",
+		"git switch -q -f -c nb other...top",
+		"git checkout -q -f -B nb top...other",
+		"git switch -q -f -C nb other...other",
+	} {
+		untrackedRow(t, line, withTop)
+	}
+}
