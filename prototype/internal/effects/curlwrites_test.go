@@ -81,6 +81,11 @@ func TestCurlWrittenFiles(t *testing.T) {
 		{"curl -s -g -O 'http://example.com/[1-3].txt'", false, Recoverable, []string{"create [1-3].txt"}, nil},
 		{"curl -s -O 'http://[::1]/new.txt'", false, Recoverable, []string{"create new.txt"}, nil},
 		{"curl -s --ssl" + u, false, Recoverable, nil, nil},
+
+		// A URL given with --url is a URL for -O, and another option's value is not.
+		{"curl -s -O --url http://example.com/a.txt", false, RecoverableWithCapture, []string{"write a.txt"}, nil},
+		{"curl -s -O --url 'http://example.com/{a,b}'", false, Unrecoverable, nil, nil},
+		{"curl -s --proxy http://example.com/b.txt -O http://example.com/new.txt", false, Recoverable, []string{"create new.txt"}, []string{"write b.txt"}},
 	})
 }
 

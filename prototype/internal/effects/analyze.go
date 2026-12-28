@@ -834,6 +834,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 	case *syntax.WhileClause:
 		// `producer | while read v; do ...; done` binds v to each record the producer
 		// gives, when the producer can be resolved (whileread.go).
+		st.askLoopLeft(st.text(s), x.Do)
 		if !x.Until && st.a.Compose && pc != nil && pc.idx > 0 && !readsStdinElsewhere(s) && st.whileRead(x, sc, pc, st.text(s)) {
 			break
 		}
@@ -841,10 +842,15 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		// The condition runs again after every pass, in what the body left behind: a
 		// link it made, a folder it moved, a variable it changed (#569).
 		st.loopBody(x.Do, sc, nil)
-		if rereadsCondition(x) {
-			// Only what it would do is wanted. The condition may be skipped or fail, so
-			// the names stay as the body left them: taking a move in it for done would
-			// hide the loss of the file still under the old name.
+		if holdsLoop(x.Cond) {
+			// Reading it again would analyse it three times over at every depth.
+			st.issue(IssueUnfollowed, st.text(s), whyLoopInCondition)
+		} else {
+			// The condition is read again however the body may leave: a continue comes back to
+			// it with what the body changed (#576). Only what it would do is wanted. The
+			// condition may be skipped or fail, so the names stay as the body left them:
+			// taking a move in it for done would hide the loss of the file still under the old
+			// name.
 			kept, inner := st.virt.clone(), sc.clone()
 			st.stmts(x.Cond, inner)
 			// A variable or folder it would change may or may not have changed. What
@@ -861,6 +867,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			st.issue(IssueOpaque, st.text(s), "composition disabled (ablation): loop body not expanded")
 			return
 		}
+		st.askLoopLeft(st.text(s), x.Do)
 		st.forLoop(x, sc)
 	case *syntax.CaseClause:
 		st.collectNode(x.Word, sc)
@@ -1098,6 +1105,9 @@ func (st *state) loopBody(body []*syntax.Stmt, sc *scope, prep func(*scope)) {
 	scratch := st.child(st.depth)
 	scratch.virt = st.virt.clone()
 	scratch.stmts(body, once)
+	if st.virt.renames(scratch.virt) && len(body) > 0 {
+		st.issue(IssueUnfollowed, st.text(body[0]), whyLoopRenames)
+	}
 	pass := sc.clone()
 	pass.join(sc, once)
 	pass.cded = once.cded
@@ -1108,43 +1118,19 @@ func (st *state) loopBody(body []*syntax.Stmt, sc *scope, prep func(*scope)) {
 	st.virt.doubt()
 }
 
-// mayLeaveLoop names the builtins that can leave a loop before its condition runs
-// again, or run text that does.
-var mayLeaveLoop = map[string]bool{
-	"break": true, "continue": true, "return": true, "eval": true, "source": true, ".": true,
-	"command": true, "builtin": true, "trap": true, "mapfile": true, "readarray": true,
-}
-
-// rereadsCondition reports whether the loop's condition is read again after the body.
-// Not where the loop may be left between the two, a shape that keeps the single
-// reading: a command named break and the like, or one not named in plain
-// text, which may be any of them. Nor where the condition holds a loop of its own,
-// which would be analysed three times over at every depth.
-func rereadsCondition(x *syntax.WhileClause) bool {
-	ok := true
-	inCond := false
-	visit := func(n syntax.Node) bool {
-		switch c := n.(type) {
-		case *syntax.WhileClause, *syntax.ForClause:
-			ok = ok && !inCond
-		case *syntax.CallExpr:
-			if len(c.Args) == 0 {
-				break
+// holdsLoop reports whether any of the statements has a loop in it.
+func holdsLoop(stmts []*syntax.Stmt) bool {
+	found := false
+	for _, s := range stmts {
+		syntax.Walk(s, func(n syntax.Node) bool {
+			switch n.(type) {
+			case *syntax.WhileClause, *syntax.ForClause:
+				found = true
 			}
-			name := c.Args[0].Lit()
-			plain := name == "[" || name != "" && !strings.ContainsAny(name, `\*?[{`)
-			ok = ok && plain && !mayLeaveLoop[name]
-		}
-		return ok
+			return !found
+		})
 	}
-	for _, s := range x.Do {
-		syntax.Walk(s, visit)
-	}
-	inCond = true
-	for _, s := range x.Cond {
-		syntax.Walk(s, visit)
-	}
-	return ok
+	return found
 }
 
 func (st *state) forLoop(x *syntax.ForClause, sc *scope) {
@@ -1184,14 +1170,10 @@ func (st *state) forLoop(x *syntax.ForClause, sc *scope) {
 	}
 	// The passes share the shell's state, as they do in bash: each starts from what the
 	// one before left, and the loop variable keeps the last item afterwards.
-	sc.fresh(func() {
-		for i, it := range items {
-			if i > 0 {
-				st.mayHaveFailed(sc) // the pass before may have failed part-way
-			}
-			st.assign(sc, st.text(x), name, it, false)
-			st.stmts(x.Do, sc)
-		}
+	leaves, _ := leftEarly(x.Do)
+	st.passes(st.text(x), sc, len(items), leaves, func(i int) {
+		st.assign(sc, st.text(x), name, items[i], false)
+		st.stmts(x.Do, sc)
 	})
 	if len(items) > 0 {
 		st.virt.doubt()
@@ -1678,6 +1660,10 @@ func (st *state) record(c *call, e Effect) {
 		return
 	}
 	e.Source = c.src
+	if e.Kind == Remove && e.MovedTo != "" && st.virt.fills(e.MovedTo) {
+		st.issue(IssueUnfollowed, c.src, whyOntoFilled)
+		// The effect is still recorded, so that a confirmed line is captured.
+	}
 	if st.virt.underDeclinable(e.Path) || (e.MovedTo != "" && st.virt.holdsDeclinable(e.Path)) {
 		st.issue(IssueUnfollowed, c.src, whyDeclinable)
 		// The effect is still recorded, so that a confirmed line is captured.
