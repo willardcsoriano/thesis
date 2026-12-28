@@ -21,6 +21,13 @@ var (
 		takes: []string{"suffix", "target-directory", "no-preserve", "sparse"},
 		short: "tS",
 	}
+	mvLongOpts = longOptSpec{
+		names: []string{"backup", "debug", "exchange", "force", "interactive", "no-clobber",
+			"no-copy", "strip-trailing-slashes", "suffix", "target-directory",
+			"no-target-directory", "update", "verbose", "context", "help", "version"},
+		takes: []string{"suffix", "target-directory"},
+		short: "tS",
+	}
 	lnLongOpts = longOptSpec{
 		names: []string{"backup", "directory", "force", "interactive", "logical", "no-dereference",
 			"physical", "relative", "symbolic", "suffix", "target-directory", "no-target-directory",
