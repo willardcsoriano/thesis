@@ -1236,7 +1236,9 @@ var mkdirMode = regexp.MustCompile(`^([0-7]{1,4}|[ugoa]*([-+=]([rwxXst]*|[ugo]))
 // at an option or a mode it does not take, and --help and --version only print.
 func mkdirMayFail(o optSet) bool {
 	for _, n := range o.order {
-		if !slices.Contains([]string{"p", "parents", "v", "verbose", "Z", "context", "m", "mode"}, n) {
+		switch n {
+		case "p", "parents", "v", "verbose", "Z", "context", "m", "mode":
+		default:
 			return true
 		}
 	}
