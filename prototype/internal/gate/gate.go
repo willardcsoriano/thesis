@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"synapseos/internal/effects"
@@ -39,6 +40,10 @@ type Decision struct {
 	// Confident is true when the analysis found nothing it could not resolve, so
 	// the effect set is complete and the plan can stand in for the legacy backups.
 	Confident bool
+	// PlanStands is true when Capture is what to run before the command: always
+	// when Confident, and also for a shape that only asks (effects.IssueUnfollowed),
+	// so that saying yes does not give up the copies.
+	PlanStands bool
 }
 
 // Decide analyses cmd in dir. The analyzer decides how resolution runs: a nil Run
@@ -46,7 +51,7 @@ type Decision struct {
 func Decide(ctx context.Context, an *effects.Analyzer, cmd string, p Policy) Decision {
 	res := an.Analyze(ctx, cmd)
 	v := res.Verdict()
-	d := Decision{Analysis: res, Verdict: v, Plan: res.Plan(), Confident: len(res.Issues) == 0}
+	d := Decision{Analysis: res, Verdict: v, Plan: res.Plan(), Confident: len(res.Issues) == 0, PlanStands: res.PlanStands()}
 	switch p {
 	case Capture:
 		d.Confirm = v.Class == effects.Unrecoverable
@@ -54,6 +59,38 @@ func Decide(ctx context.Context, an *effects.Analyzer, cmd string, p Policy) Dec
 		d.Confirm = v.Class != effects.Recoverable
 	}
 	return d
+}
+
+// rewritten lists the files that are under a removed path and written again, apart
+// from those in have. The removal may not run (rm -i answered no), and the write
+// then lands in the original, which the hardlink kept for the removal shares, so
+// these need a copy of their own (#560).
+func rewritten(efs []effects.Effect, have []string) []string {
+	var removed, out []string
+	seen := map[string]bool{}
+	for _, p := range have {
+		seen[p] = true
+	}
+	for _, ef := range efs {
+		if ef.Kind == effects.Remove && ef.MovedTo == "" {
+			removed = append(removed, ef.Path)
+			continue
+		}
+		if (ef.Kind != effects.Create && ef.Kind != effects.Write) || seen[ef.Path] {
+			continue
+		}
+		for _, r := range removed {
+			if ef.Path != r && !strings.HasPrefix(ef.Path, r+"/") {
+				continue
+			}
+			if fi, err := os.Lstat(ef.Path); err == nil && fi.Mode().IsRegular() {
+				seen[ef.Path] = true
+				out = append(out, ef.Path)
+			}
+			break
+		}
+	}
+	return out
 }
 
 // Capture takes every capture in the plan and returns a journal entry that undoes
@@ -88,6 +125,9 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 			// none of them need be the folder it runs in.
 			e.GitRepos = append(e.GitRepos, undo.GitRepo{Dir: c.Path, SHA: sha})
 		}
+	}
+	if !d.Confident {
+		content = append(content, rewritten(d.Analysis.Effects, content)...)
 	}
 	var cerrs []error
 	if len(content) > 0 {

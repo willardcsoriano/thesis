@@ -1052,9 +1052,9 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		var trashed []undo.TrashedItem
 		var gitReset string
 		var metadataBackups []undo.MetadataBackup
-		if journalPath != "" && wd != "" && gd != nil && gd.Confident {
-			// The analysis found nothing it could not resolve, so its effect set is
-			// complete and its plan replaces the legacy backups for this step.
+		if journalPath != "" && wd != "" && gd != nil && gd.PlanStands {
+			// The analysis listed everything the command touches, so its plan
+			// replaces the legacy backups for this step.
 			e, errs := gd.Capture(wd, cmd)
 			if len(errs) > 0 {
 				// The person was told undo could put this back, or it ran without
@@ -1362,7 +1362,7 @@ func sameDecision(a, b *gate.Decision) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	if a.Confirm != b.Confirm || a.Confident != b.Confident || a.Verdict.Class != b.Verdict.Class {
+	if a.Confirm != b.Confirm || a.Confident != b.Confident || a.PlanStands != b.PlanStands || a.Verdict.Class != b.Verdict.Class {
 		return false
 	}
 	pa, _ := json.Marshal(a.Plan)

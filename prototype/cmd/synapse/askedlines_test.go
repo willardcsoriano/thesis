@@ -90,3 +90,54 @@ func TestAskedLinesWarnWhereUndoFails(t *testing.T) {
 		}
 	}
 }
+
+// A line asked about only for what an rm -i may have kept, or a move may not have
+// vacated, is still captured by its plan: the warning shows, and undo gives back
+// every file anyway, whether the rm was answered yes or no.
+func TestWarnedLinesKeepTheirCopies(t *testing.T) {
+	files := map[string]string{"a": "A\n", "b": "B\n", "c": "C\n", "d/e": "E\n", "d/f": "F\n"}
+	lines := []string{
+		"rm -i a && x=$(mv b a)",
+		"false ; rm -ri d ; mv d/f c",
+		"rm -i d/e ; mv d/e c && mv a d/e",
+		"rm -ri a && echo n > a",
+	}
+	for _, answer := range []string{"", "echo y | ", "echo n | ", "yes n | "} {
+		lines = append(lines, answer+"rm -i a ; mv c a")
+		lines = append(lines, answer+"rm -i a ; cp c a", answer+"rm -ri d ; echo x > d/e")
+	}
+	lines = append(lines, "rm -fi a ; mv c a", "rm --interactive=once a ; mv c a")
+	for _, mode := range []string{"strict", "capture"} {
+		for _, line := range lines {
+			t.Run(mode+" "+line, func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				dir := filepath.Join(t.TempDir(), "work")
+				for p, b := range files {
+					put(t, filepath.Join(dir, p), b)
+				}
+				t.Chdir(dir)
+				before := fileContents(t, dir)
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				asked := false
+				confirm := func(string) bool { asked = true; return true }
+				runLoop(context.Background(), ollama.New(server.URL), "m", "tidy", confirm, &out, &errOut, journal)
+				if !asked || !strings.Contains(errOut.String(), "undo will NOT") {
+					t.Fatalf("asked %v, and no warning:\n%s", asked, errOut.String())
+				}
+				if entry, ok, _ := undo.PeekLastJournal(journal); ok {
+					undo.Apply(entry)
+				}
+				after := fileContents(t, dir)
+				for name, want := range before {
+					if got, ok := after[name]; !ok || got != want {
+						t.Errorf("undo left %s = %q (present: %v), want %q", name, got, ok, want)
+					}
+				}
+			})
+		}
+	}
+}

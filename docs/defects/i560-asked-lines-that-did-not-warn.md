@@ -28,6 +28,8 @@ A defect in the recoverability analysis and in the capture used when it is off: 
 
 - The analysis marks a name an asking `rm` removed, and reports a later write or move that depends on it as not recoverable. It does the same for a name an uncertain removal left empty.
 - With the analysis off, a line that changes folder and also runs a command that changes or replaces a file warns, and so does a line that moves and also writes.
+- The two new doubts ask as a line not followed, not as an unresolved one, so the approved line still has its copies taken first. Marking them unresolved had taken those copies away, and undo then restored less than before.
+- A file that a removal names and the same line writes again gets a content copy as well. The removal may not run, and the write then lands in the file the trash copy shares.
 
 **What now warns that did not:** with the analysis off, a line such as `cd dir && cp a b` warns even when `b` did not exist, so nothing could have been lost.
 

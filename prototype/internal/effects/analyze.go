@@ -1517,7 +1517,7 @@ func (st *state) add(c *call, e Effect) {
 	}
 	e.Source = c.src
 	if st.virt.underDeclinable(e.Path) || (e.MovedTo != "" && st.virt.holdsDeclinable(e.Path)) {
-		st.issue(IssueUnresolved, c.src, whyDeclinable)
+		st.issue(IssueUnfollowed, c.src, whyDeclinable)
 		// The effect is still recorded, so that a confirmed line is captured.
 	}
 	if e.Kind == Remove && e.MovedTo == "" && e.Hint == "" && (e.Path == st.a.WD || strings.HasPrefix(st.a.WD, e.Path+"/")) {
@@ -2530,7 +2530,7 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 		// The removal of this name may not have run, so it may hold the data the
 		// line moved there. Read as empty, a later rm or mv of it records nothing,
 		// and the loss is not asked about (#560).
-		st.issue(IssueUnresolved, st.src, whyVacated)
+		st.issue(IssueUnfollowed, st.src, whyVacated)
 	}
 	return fi, ok
 }
@@ -2541,7 +2541,7 @@ func (st *state) lstatOverlay(p string) (fs.FileInfo, bool) {
 		st.askLink()
 	}
 	if st.virt.underDeclinable(p) {
-		st.issue(IssueUnresolved, st.src, whyDeclinable)
+		st.issue(IssueUnfollowed, st.src, whyDeclinable)
 	}
 	if st.staleWalk(p, false) {
 		// What the disk shows is what gets captured if the line is confirmed.

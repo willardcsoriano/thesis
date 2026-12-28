@@ -53,16 +53,31 @@ const (
 	IssueOpaque
 	// IssueUnrecoverable: modelled, and known not to be restorable by capturing files.
 	IssueUnrecoverable
+	// IssueUnfollowed: the command is modelled and its effects are listed, but it
+	// has a shape the analysis is not trusted to follow (#552). It asks, and what
+	// was listed is still captured first.
+	IssueUnfollowed
 )
 
 func (k IssueKind) String() string {
-	return [...]string{"unresolved", "opaque", "unrecoverable"}[k]
+	return [...]string{"unresolved", "opaque", "unrecoverable", "unfollowed"}[k]
 }
 
 type Issue struct {
 	Kind   IssueKind
 	Source string
 	Reason string
+}
+
+// PlanStands reports that the plan is still what to capture before running: every
+// issue is one that asks without putting the listed effects in doubt.
+func (a *Analysis) PlanStands() bool {
+	for _, is := range a.Issues {
+		if is.Kind != IssueUnfollowed {
+			return false
+		}
+	}
+	return true
 }
 
 // Analysis is the raw result of analysing one command line.
