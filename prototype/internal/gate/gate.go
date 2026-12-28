@@ -9,6 +9,7 @@ package gate
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -106,6 +107,12 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 	for _, c := range d.Plan.Captures {
 		switch c.Mechanism {
 		case effects.Content:
+			// A content capture copies a file. Of a folder it saves nothing and
+			// reports nothing, so the failure is raised here (#621).
+			if fi, err := os.Lstat(c.Path); err == nil && fi.IsDir() {
+				errs = append(errs, fmt.Errorf("backing up %s: it is a folder, and only a file can be copied", c.Path))
+				continue
+			}
 			content = append(content, c.Path)
 		case effects.Trash:
 			trash = append(trash, c.Path)
