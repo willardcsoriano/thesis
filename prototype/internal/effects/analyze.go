@@ -2797,9 +2797,8 @@ func (st *state) dispatch(c *call) {
 		}
 	}
 	if r, ok := rules[name]; ok {
-		if st.knownLongOptions(c, name) {
-			r(st, c)
-		}
+		st.knownLongOptions(c, name)
+		r(st, c)
 		return
 	}
 	if t, ok := stateTools[name]; ok {

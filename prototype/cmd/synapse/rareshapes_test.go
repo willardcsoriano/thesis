@@ -211,26 +211,135 @@ func TestApprovedRemadeNamesAreStillUndone(t *testing.T) {
 			"mkdir L2 && rmdir L2 && ln -s dir_a L2",
 		} {
 			t.Run(mode+"/"+strings.NewReplacer("&&", "then", " ", "_", "/", "~").Replace(line), func(t *testing.T) {
+				approveAskedAndUndo(t, mode, setup, line)
+			})
+		}
+	}
+}
+
+// approveAskedAndUndo runs a line that is asked about as one the analysis cannot read,
+// says yes, undoes it, and requires the folder to be as it started.
+func approveAskedAndUndo(t *testing.T, mode string, setup func(t *testing.T, dir string), line string) {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("SYNAPSE_ANALYSIS", mode)
+	t.Setenv("SYNAPSE_RESOLVE", "auto") // find -delete is only read with a resolver
+	setup(t, dir)
+	t.Chdir(dir)
+	before := takeTree(t, dir)
+
+	server := scriptedOllamaServer(t, []string{line, "DONE"})
+	defer server.Close()
+	var out, errOut, questions bytes.Buffer
+	journal := filepath.Join(t.TempDir(), "undo.log")
+	confirm := func(q string) bool { questions.WriteString(q + "\n"); return true }
+	runLoop(context.Background(), ollama.New(server.URL), "m", "tidy", confirm, &out, &errOut, journal)
+	said := questions.String() + errOut.String()
+
+	if !strings.Contains(said, cannotTell) {
+		t.Fatalf("not asked as one the analysis cannot read:\n%s", said)
+	}
+	if len(treesnap.Diff(before, takeTree(t, dir))) == 0 {
+		t.Fatalf("the line did not run:\n%s", said)
+	}
+	entry, ok, err := undo.PeekLastJournal(journal)
+	if err != nil || !ok {
+		t.Fatalf("no journal entry: ok=%v err=%v\n%s", ok, err, said)
+	}
+	if res := undo.ApplySafely(entry); len(res.Errs) != 0 || res.Aborted {
+		t.Errorf("undo errors: %v (aborted %v)", res.Errs, res.Aborted)
+	}
+	if d := treesnap.Diff(before, takeTree(t, dir)); len(d) != 0 {
+		t.Errorf("after undo the folder differs: %q\n%s", d, said)
+	}
+}
+
+// Asking about one part of a line must not give up the copies of what the rest of it
+// changes, nor of an older backup the asked part overwrites (review of #591).
+func TestAnAskKeepsTheLinesCopies(t *testing.T) {
+	if !effects.SandboxAvailable() {
+		testenv.Unavailable(t, "no read-only sandbox: find's matches cannot be resolved")
+	}
+	setup := func(t *testing.T, dir string) {
+		put(t, filepath.Join(dir, "a.txt"), "a\n")
+		put(t, filepath.Join(dir, "b.txt"), "b\n")
+		put(t, filepath.Join(dir, "c.txt"), "c\n")
+		put(t, filepath.Join(dir, "important"), "z\ny\n")
+		put(t, filepath.Join(dir, "d.txt"), "d\n")
+		put(t, filepath.Join(dir, "d.txt~"), "an older d\n")
+		put(t, filepath.Join(dir, "old.txt"), "o\n")
+		put(t, filepath.Join(dir, "old.txt~"), "older\n")
+		put(t, filepath.Join(dir, "num.txt"), "n\n")
+		put(t, filepath.Join(dir, "num.txt.~1~"), "v1\n")
+		put(t, filepath.Join(dir, "sfx.txt.bak"), "kept\n")
+		put(t, filepath.Join(dir, "sfx.txt"), "s\n")
+	}
+	for _, mode := range []string{"strict", "capture"} {
+		for _, line := range []string{
+			"find . -name important -delete && cp -b b.txt n.txt",
+			"sort -o important b.txt && cp -b b.txt n.txt",
+			"ln -sf b.txt important && cp -b b.txt n.txt",
+			"sort -o important b.txt && install -b b.txt n.txt",
+			"sort -o important b.txt && ls b.txt | xargs sort",
+			"sort -o important b.txt && xz --check=sha256 c.txt",
+			"install -b b.txt a.txt",
+			"ln -sb b.txt a.txt",
+			"install -b b.txt d.txt",
+			"ln -sb b.txt d.txt",
+			"cp -b a.txt old.txt",
+			"cp --backup=numbered a.txt num.txt",
+			"cp -b -S .bak a.txt sfx.txt",
+			"mv -b a.txt old.txt",
+			// A shortened option asks, and the rest of its line is still saved.
+			"sort -o important b.txt && truncate --siz=0 a.txt",
+		} {
+			t.Run(mode+"/"+strings.NewReplacer("&&", "then", " ", "_", "/", "~").Replace(line), func(t *testing.T) {
+				approveAskedAndUndo(t, mode, setup, line)
+			})
+		}
+	}
+}
+
+// A line that takes a file by a name that is both a branch and a tag asks, and an
+// approved one still keeps the unsaved edit it replaces (review of #591).
+func TestAnApprovedBranchAndTagRestoreKeepsTheEdit(t *testing.T) {
+	setup := func(t *testing.T, dir string) {
+		put(t, filepath.Join(dir, "a.txt"), "one\n")
+		runGit(t, dir, "init", "-q", "-b", "main", ".")
+		runGit(t, dir, "add", "a.txt")
+		runGit(t, dir, "-c", "user.email=a@b.c", "-c", "user.name=n", "commit", "-qm", "one")
+		runGit(t, dir, "branch", "dup")
+		runGit(t, dir, "tag", "dup")
+		put(t, filepath.Join(dir, "a.txt"), "mine\n")
+	}
+	for _, mode := range []string{"strict", "capture"} {
+		for _, line := range []string{
+			"git restore -s dup a.txt",
+			"git restore --source=dup --worktree a.txt",
+			"git checkout dup -- a.txt",
+		} {
+			t.Run(mode+"/"+strings.ReplaceAll(line, " ", "_"), func(t *testing.T) {
 				dir := t.TempDir()
 				t.Setenv("HOME", t.TempDir())
 				t.Setenv("SYNAPSE_ANALYSIS", mode)
-				t.Setenv("SYNAPSE_RESOLVE", "never")
+				t.Setenv("SYNAPSE_RESOLVE", "auto")
 				setup(t, dir)
 				t.Chdir(dir)
-				before := takeTree(t, dir)
+				before := workFiles(t, dir)
 
 				server := scriptedOllamaServer(t, []string{line, "DONE"})
 				defer server.Close()
 				var out, errOut, questions bytes.Buffer
 				journal := filepath.Join(t.TempDir(), "undo.log")
 				confirm := func(q string) bool { questions.WriteString(q + "\n"); return true }
-				runLoop(context.Background(), ollama.New(server.URL), "m", "tidy", confirm, &out, &errOut, journal)
+				runLoop(context.Background(), ollama.New(server.URL), "m", "go", confirm, &out, &errOut, journal)
 				said := questions.String() + errOut.String()
 
 				if !strings.Contains(said, cannotTell) {
 					t.Fatalf("not asked as one the analysis cannot read:\n%s", said)
 				}
-				if len(treesnap.Diff(before, takeTree(t, dir))) == 0 {
+				if maps.Equal(workFiles(t, dir), before) {
 					t.Fatalf("the line did not run:\n%s", said)
 				}
 				entry, ok, err := undo.PeekLastJournal(journal)
@@ -240,8 +349,8 @@ func TestApprovedRemadeNamesAreStillUndone(t *testing.T) {
 				if res := undo.ApplySafely(entry); len(res.Errs) != 0 || res.Aborted {
 					t.Errorf("undo errors: %v (aborted %v)", res.Errs, res.Aborted)
 				}
-				if d := treesnap.Diff(before, takeTree(t, dir)); len(d) != 0 {
-					t.Errorf("after undo the folder differs: %q\n%s", d, said)
+				if after := workFiles(t, dir); !maps.Equal(after, before) {
+					t.Errorf("after undo %q, was %q\n%s", after, before, said)
 				}
 			})
 		}

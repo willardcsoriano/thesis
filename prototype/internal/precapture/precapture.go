@@ -92,8 +92,12 @@ func Misread(cmd string) bool {
 				args = args[1:]
 			}
 			if len(args) > 0 {
-				v, _, ok := plainWord(args[0])
-				other = other || !ok || !slices.Contains([]string{"cd", "rm", "echo", "printf"}, v)
+				switch v, _, ok := plainWord(args[0]); {
+				case !ok:
+					other = true
+				case v != "cd" && v != "rm" && v != "echo" && v != "printf":
+					other = true
+				}
 			}
 		}
 		return true

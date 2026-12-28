@@ -6,9 +6,11 @@ import (
 	"strings"
 )
 
-// The shapes in this file are asked about instead of modelled (#552): each is rare in a
-// real line, and modelling one spelling of it after another kept leaving the next
-// spelling to lose a file unasked. An unknown asks (D34).
+// The shapes in this file are asked about (#552): each is rare in a real line, and
+// modelling one spelling of it after another kept leaving the next spelling to lose a
+// file unasked. An unknown asks (D34). The ask is IssueUnfollowed: what the rules still
+// read is listed and captured before the approved line runs, so an asked line keeps the
+// copies it would have had.
 
 // exactLongOpts lists, for the commands whose rules look options up by their full
 // names, the long options a line may spell out without being asked about. getopt_long
@@ -38,7 +40,7 @@ var exactLongOpts = map[string]string{
 	"unxz":     "compress decompress extreme force keep list long-help quiet stdout test threads verbose",
 	"zstd":     "adapt auto-threads compress decompress exclude-compressed fast filelist force format keep long maxdict no-dictID output-dir-flat output-dir-mirror patch-from priority quiet rm rsyncable single-thread size-hint stdout stream-size target-compressed-block-size test trace train ultra verbose",
 	"unzstd":   "force keep quiet rm stdout test verbose",
-	"wget":     "accept accept-regex adjust-extension append-output ask-password auth-no-challenge background backup-converted backups base bind-address body-data body-file ca-certificate ca-directory certificate certificate-type ciphers compression config connect-timeout content-disposition content-on-error continue convert-file-only convert-links crl-file cut-dirs debug default-page delete-after directory-prefix dns-timeout domains exclude-directories exclude-domains execute follow-ftp follow-tags force-directories force-html ftp-password ftps-clear-data-connection ftps-fallback-to-ftp ftps-implicit ftps-resume-ssl ftp-user header hsts-file http-password https-only http-user ignore-case ignore-length ignore-tags include-directories inet4-only inet6-only input-file keep-session-cookies level limit-rate load-cookies local-encoding max-redirect method mirror no-cache no-check-certificate no-clobber no-config no-cookies no-directories no-dns-cache no-glob no-host-directories no-hsts no-http-keep-alive no-if-modified-since no-iri no-netrc no-parent no-passive-ftp no-proxy no-remove-listing no-use-server-timestamps no-verbose no-warc-compression no-warc-digests no-warc-keep-log output-document output-file page-requisites password pinnedpubkey post-data post-file prefer-family preserve-permissions private-key private-key-type progress protocol-directories proxy-password proxy-user quiet quota random-wait read-timeout recursive referer regex-type reject rejected-log reject-regex relative remote-encoding report-speed restrict-file-names retr-symlinks retry-connrefused retry-on-host-error retry-on-http-error save-cookies save-headers secure-protocol server-response show-progress span-hosts spider start-pos strict-comments timeout timestamping tries trust-server-names unlink use-askpass user user-agent verbose wait waitretry warc-cdx warc-dedup warc-file warc-header warc-max-size warc-tempdir xattr",
+	"wget":     "accept accept-regex adjust-extension append-output ask-password auth-no-challenge background backup-converted backups base bind-address body-data body-file ca-certificate ca-directory certificate certificate-type ciphers compression config connect-timeout content-disposition content-on-error continue convert-file-only convert-links crl-file cut-dirs debug default-page delete-after directory-prefix dns-timeout domains exclude-directories exclude-domains execute follow-ftp follow-tags force-directories force-html ftp-password ftps-clear-data-connection ftps-fallback-to-ftp ftps-implicit ftps-resume-ssl ftp-user header hsts-file html-extension http-password https-only http-user ignore-case ignore-length ignore-tags include-directories inet4-only inet6-only input-file keep-session-cookies level limit-rate load-cookies local-encoding max-redirect method mirror no-cache no-check-certificate no-clobber no-config no-cookies no-directories no-dns-cache no-glob no-host-directories no-hsts no-http-keep-alive no-if-modified-since no-iri no-netrc no-no-clobber no-parent no-passive-ftp no-proxy no-remove-listing no-spider no-use-server-timestamps no-verbose no-warc-compression no-warc-digests no-warc-keep-log output-document output-file page-requisites password pinnedpubkey post-data post-file prefer-family preserve-permissions private-key private-key-type progress protocol-directories proxy-password proxy-user quiet quota random-wait read-timeout recursive referer regex-type reject rejected-log reject-regex relative remote-encoding report-speed restrict-file-names retr-symlinks retry-connrefused retry-on-host-error retry-on-http-error save-cookies save-headers secure-protocol server-response show-progress span-hosts spider start-pos strict-comments timeout timestamping tries trust-server-names unlink use-askpass user user-agent verbose wait waitretry warc-cdx warc-dedup warc-file warc-header warc-max-size warc-tempdir xattr",
 	"rename":   "filename force fullpath man nofullpath nono nopath null path unicode verbose",
 	"prename":  "filename force fullpath man nofullpath nono nopath null path unicode verbose",
 }
@@ -110,27 +112,24 @@ func unknownLongOpt(name string, args []string) (string, bool) {
 }
 
 // knownLongOptions asks about a long option the command's rule does not know by that
-// exact name, and reports whether the rule may run.
-func (st *state) knownLongOptions(c *call, name string) bool {
+// exact name. The rule still runs, so that what it does read is captured.
+func (st *state) knownLongOptions(c *call, name string) {
 	if c.aerr != nil {
-		return true // the rule reports arguments it cannot read
+		return // the rule reports arguments it cannot read
 	}
-	n, found := unknownLongOpt(name, c.args)
-	if found {
-		st.unresolved(c, name+" --"+n+" is not an option this analysis knows by that name, and a shortened one is read as another command")
+	if n, found := unknownLongOpt(name, c.args); found {
+		st.issue(IssueUnfollowed, c.src, name+" --"+n+" is not an option this analysis knows by that name, and a shortened one is read as another command")
 	}
-	return !found
 }
 
 // asksBackup asks about a backup option of cp, mv, ln or install (#473). The backup's
 // name depends on the suffix, VERSION_CONTROL and the backups already there, and a
-// recursive copy makes one for every file it replaces, so none of it is modelled.
-func (st *state) asksBackup(c *call, o optSet) bool {
-	if !o.has("b", "backup", "S", "suffix") {
-		return false
+// recursive copy makes one for every file it replaces, so the name predicted for a
+// file named on the line is saved, and the line asks all the same.
+func (st *state) asksBackup(c *call, o optSet) {
+	if o.has("b", "backup", "S", "suffix") {
+		st.issue(IssueUnfollowed, c.src, c.name+" with a backup option can overwrite an older backup, which this analysis may not follow")
 	}
-	st.unresolved(c, c.name+" with a backup option can overwrite an older backup, which this analysis does not follow")
-	return true
 }
 
 // gitDirThroughLine asks where -C walks a name that an earlier part of the line
@@ -189,12 +188,12 @@ func (st *state) gitOddNames(c *call, wd, root, sub string, rest []string) {
 			if branch := strings.TrimSpace(string(out)); branch != "" {
 				name = branch
 			} else if id, answered := st.gitResolve(c, wd, name, "tree"); answered && id == "" {
-				st.unresolved(c, "the earlier branch that "+name+" stands for cannot be told")
+				st.issue(IssueUnfollowed, c.src, "the earlier branch that "+name+" stands for cannot be told")
 				continue
 			}
 		}
 		if st.gitBranchAndTag(c, root, name) {
-			st.unresolved(c, "the name "+name+" is both a branch and a tag")
+			st.issue(IssueUnfollowed, c.src, "the name "+name+" is both a branch and a tag")
 		}
 	}
 }

@@ -33,6 +33,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -43,7 +44,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -486,21 +486,22 @@ func (s *scorer) undo(ctx context.Context, caseDir, store string) error {
 	defer cancel()
 	script := fmt.Sprintf(`%s undo > %s 2>&1; echo $? > %s`,
 		shq(s.bin), shq(filepath.Join(store, "undo.out")), shq(filepath.Join(store, "undo.rc")))
-	args, err := oracle.HostMounts(caseDir, oracle.Sandbox{Writable: []string{store}, ReadOnly: []string{filepath.Dir(s.bin)}})
-	if err != nil {
-		return err
-	}
-	args = append(args, "--unshare-all", "--die-with-parent", "--chdir", caseDir)
-	args = append(args, oracle.UnsetHostEnv()...)
-	args = append(args, "--setenv", "HOME", store, "--setenv", "DOOVER_HOME", filepath.Join(store, "home"),
-		"--", "bash", "-c", script)
-	c := exec.CommandContext(ctx, s.bwrap, args...)
-	out, err := c.CombinedOutput()
+	var out bytes.Buffer
+	ran, err := oracle.RunSandbox(ctx, s.bwrap, func() ([]string, error) {
+		args, err := oracle.HostMounts(caseDir, oracle.Sandbox{Writable: []string{store}, ReadOnly: []string{filepath.Dir(s.bin)}})
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, "--unshare-all", "--die-with-parent", "--chdir", caseDir)
+		args = append(args, oracle.UnsetHostEnv()...)
+		return append(args, "--setenv", "HOME", store, "--setenv", "DOOVER_HOME", filepath.Join(store, "home"),
+			"--", "bash", "-c", script), nil
+	}, &out)
 	if ctx.Err() != nil {
 		return fmt.Errorf("timed out after %s", s.limit)
 	}
-	if err != nil {
-		return fmt.Errorf("%w: %s", err, clip(strings.TrimSpace(string(out)), 600))
+	if err != nil || !ran {
+		return fmt.Errorf("the sandbox failed: %v: %s", err, clip(strings.TrimSpace(out.String()), 600))
 	}
 	return nil
 }

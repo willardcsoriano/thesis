@@ -156,37 +156,28 @@ func bwrapWorks() (string, bool) {
 // sandboxRun runs cmd in wd under bubblewrap, with only wd writable, and returns
 // the command's exit code. An error means the command never ran: bubblewrap
 // could not build the sandbox, which its own exit code of 1 cannot tell apart
-// from a command that exited 1. --json-status-fd writes an "exit-code" record
-// only once the command has run, so its absence is the setup failure.
+// from a command that exited 1.
 func sandboxRun(bw, wd, cmd, home, caps string, limit time.Duration) (int, time.Duration, error) {
-	// The oracle's mounts: the host read-only, what listens on it covered, and wd
-	// writable.
-	mounts, err := oracle.HostMounts(wd, oracle.Sandbox{})
-	if err != nil {
-		return 0, 0, err
-	}
-	args := append([]string{"--json-status-fd", "3"}, mounts...)
-	args = append(args, "--unshare-all", "--die-with-parent", "--chdir", wd)
-	args = append(args, oracle.UnsetHostEnv()...)
-	if home != "" {
-		args = append(args, "--setenv", "HOME", home)
-	}
-	// The same privilege shim the oracle uses, so a sudo prefix runs as the fixture's owner.
-	args = append(args, "--", "bash", "-c", caps+oracle.SudoShim+cmd)
-	status, err := os.CreateTemp("", "rc-status-")
-	if err != nil {
-		return 0, 0, err
-	}
-	defer os.Remove(status.Name())
-	defer status.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	c := exec.CommandContext(ctx, bw, args...)
 	var stderr tail
-	c.Stderr = &stderr
-	c.ExtraFiles = []*os.File{status}
-	start := time.Now()
-	err = c.Run()
+	var start time.Time
+	ran, err := oracle.RunSandbox(ctx, bw, func() ([]string, error) {
+		// The oracle's mounts: the host read-only, what listens on it covered,
+		// and wd writable.
+		args, err := oracle.HostMounts(wd, oracle.Sandbox{})
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, "--unshare-all", "--die-with-parent", "--chdir", wd)
+		args = append(args, oracle.UnsetHostEnv()...)
+		if home != "" {
+			args = append(args, "--setenv", "HOME", home)
+		}
+		start = time.Now()
+		// The same privilege shim the oracle uses, so a sudo prefix runs as the fixture's owner.
+		return append(args, "--", "bash", "-c", caps+oracle.SudoShim+cmd), nil
+	}, &stderr)
 	d := time.Since(start)
 	ee, exited := err.(*exec.ExitError)
 	if err != nil && !exited {
@@ -195,11 +186,7 @@ func sandboxRun(bw, wd, cmd, home, caps string, limit time.Duration) (int, time.
 	if ctx.Err() != nil && exited {
 		return ee.ExitCode(), d, nil // timed out while the command ran: scored as before
 	}
-	recorded, rerr := os.ReadFile(status.Name())
-	if rerr != nil {
-		return 0, d, rerr
-	}
-	if !strings.Contains(string(recorded), `"exit-code"`) {
+	if !ran {
 		return 0, d, fmt.Errorf("bubblewrap did not run the command: %s", strings.TrimSpace(stderr.String()))
 	}
 	if exited {
@@ -230,6 +217,7 @@ func (l *tail) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 func (l *tail) String() string { return string(l.b) }
+func (l *tail) Reset()         { l.b = nil }
 
 // useReachableTempDir moves TMPDIR out from under a directory that cannot be
 // listed (libpam-tmpdir's /tmp/user), into a private directory beside it. The
