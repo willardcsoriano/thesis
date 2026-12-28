@@ -33,6 +33,15 @@ jobs:
         env:
           SYNAPSE_REQUIRE_SANDBOX: "1"
         run: make -C prototype ci
+      # Every probe a review has used, run here and on the branch the pull
+      # request merges into (prototype/cmd/probecheck).
+      - name: Review probes against the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE_REF"
+          PROBE_BASE=FETCH_HEAD make -C prototype probecheck
   distro:
     runs-on: ubuntu-24.04
     steps:
