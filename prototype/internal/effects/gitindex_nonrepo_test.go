@@ -51,7 +51,17 @@ func TestGitIndexOutsideTheRepositoryAround(t *testing.T) {
 		}
 	}
 	// Control: no repository anywhere, and none named, is git's own error.
-	for _, cmd := range []string{"git add f", "git rm --cached f", "git mv f g"} {
+	// So is a line that makes its repository, or copies one: undo removes it. And
+	// moving something elsewhere brings nothing to this folder.
+	for _, cmd := range []string{
+		"git add f", "git rm --cached f", "git mv f g",
+		"git init -q . && git add .",
+		"git init -q n && git -C n add .",
+		"mkdir n && cd n && git init -q && git add .",
+		"cp -r o/.git o/f . && git add f",
+		"cp -r o p && git -C p add f",
+		"mv K K2 && git add f",
+	} {
 		a := analyze(t, base, cmd, true)
 		if len(a.Issues) != 0 {
 			t.Errorf("%s: asked: %v", cmd, a.Issues)

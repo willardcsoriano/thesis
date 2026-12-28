@@ -75,6 +75,9 @@ func (st *state) gitIndexRepo(c *call, wd, root, what string) bool {
 	}
 	real := repoRoot(resolvedPath(wd))
 	if root == "" && real == "" {
+		if st.gitRepoBrought(wd) {
+			st.unresolved(c, "the line puts a repository where git will look, so what "+what+" cannot be listed beforehand")
+		}
 		return false
 	}
 	if root == "" || real == "" || resolvedPath(root) != real {
@@ -91,6 +94,52 @@ func (st *state) gitIndexRepo(c *call, wd, root, what string) bool {
 func (st *state) lineSetsGitRepo(c *call) bool {
 	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE"} {
 		if _, set, ok := c.sc.lookup(name, nil); !ok || set {
+			return true
+		}
+	}
+	return false
+}
+
+// gitRepoBrought reports whether the line can make a repository that already
+// exists the one git finds from wd, which has none now: it moves a folder to wd or
+// above it, moves, links or writes a .git there, or moves or links something into a
+// .git there. A repository the line makes or copies is a new one, which undo
+// removes.
+func (st *state) gitRepoBrought(wd string) bool {
+	moved := func(p string) bool {
+		if _, ok := st.virt.movedHere(p); ok {
+			return true
+		}
+		_, _, ok := st.virt.movedOrigin(p)
+		return ok
+	}
+	for _, from := range []string{wd, resolvedPath(wd)} {
+		for p := from; ; p = filepath.Dir(p) {
+			git := filepath.Join(p, ".git")
+			dir, made := st.virt.madeAt(git)
+			if moved(p) || moved(git) || made && !dir || st.virt.broughtBelow(git) {
+				return true
+			}
+			if p == "/" || p == "." {
+				break
+			}
+		}
+	}
+	return false
+}
+
+// broughtBelow reports whether a move or a symlink of the line put something below
+// dir. git writes through a linked index, so a .git made of another repository's
+// parts changes that repository.
+func (o *overlay) broughtBelow(dir string) bool {
+	below := canonSpelling(dir) + "/"
+	for p := range o.movedFrom {
+		if strings.HasPrefix(p, below) {
+			return true
+		}
+	}
+	for p := range o.links {
+		if strings.HasPrefix(canonSpelling(p), below) {
 			return true
 		}
 	}
