@@ -518,3 +518,60 @@ func TestThreeDotStartPointIsStillChecked(t *testing.T) {
 		untrackedRow(t, line, threeDotRepo)
 	}
 }
+
+// A forced branch creation from a three-dot start point writes the merge base's
+// files over what is in the way, like one from a plain name.
+func TestForcedCreationFromAThreeDotStartPointIsStillChecked(t *testing.T) {
+	withTop := func(t *testing.T) (dir, parent string) {
+		dir, parent = untrackedInTheWay(t)
+		runGit(t, dir, "branch", "top", "other")
+		return dir, parent
+	}
+	for _, line := range []string{
+		"git checkout -q -f -b nb other...top",
+		"git switch -q -f -c nb other...top",
+		"git checkout -q -f -B nb top...other",
+		"git switch -q -f -C nb other...other",
+	} {
+		untrackedRow(t, line, withTop)
+	}
+}
+
+// An unforced line overwrites an ignored file that is in the way, and the files of
+// a merge base written A...B are not read, so it asks there too (#470). Nothing
+// untracked is left to make git refuse.
+func TestUnforcedThreeDotStartPointAsks(t *testing.T) {
+	ignoredInTheWay := func(t *testing.T) (dir, parent string) {
+		dir, parent = untrackedInTheWay(t)
+		runGit(t, dir, "branch", "top", "other")
+		for _, p := range []string{"gone.txt", "deep"} {
+			if err := os.RemoveAll(filepath.Join(dir, p)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir, parent
+	}
+	for _, line := range []string{
+		"git checkout -q other...top",
+		"git checkout -q other...other",
+		"git switch -q --detach other...top",
+		"git checkout -q -b nb other...top",
+		"git switch -q -c nb other...top",
+	} {
+		untrackedRow(t, line, ignoredInTheWay)
+	}
+}
+
+// git restore takes the source named last, whichever way each one is written, so
+// that is the commit whose files are read (#470).
+func TestLastRestoreSourceWins(t *testing.T) {
+	for _, line := range []string{
+		"git restore -q -s HEAD --source=other .",
+		"git restore -q --source=HEAD -s other .",
+		"git restore -q --source HEAD -Wsother .",
+		"git restore -q -sHEAD --source other .",
+		"git restore -q -s other --source=other .",
+	} {
+		untrackedRow(t, line, untrackedInTheWay)
+	}
+}
