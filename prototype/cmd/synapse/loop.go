@@ -949,10 +949,13 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		extras.ownState = touchesOwnState(cmd, gd)
 		// The analysis, when on, asks about these itself.
 		extras.misread = gd == nil && precapture.Misread(cmd)
+		// With the analysis off, a line that is not a plain shape the copy is
+		// shown to save asks, whatever the patterns made of it (#612).
+		offUnknown := gd == nil && wd != "" && !precapture.Known(cmd, wd)
 		// Without undo, nothing that changes files may run unasked; with the
 		// analysis off there is no telling what does, so everything asks.
 		changesWithoutUndo := cfg.noUndo && (gd == nil || gd.Analysis == nil || !gd.Analysis.ReadOnly())
-		if verdict == classifier.Irreversible || (gd != nil && gd.Confirm) || extras.privileged || extras.network || extras.ownState || changesWithoutUndo || extras.misread || len(extras.emptiesBeforeReading) > 0 {
+		if verdict == classifier.Irreversible || (gd != nil && gd.Confirm) || extras.privileged || extras.network || extras.ownState || changesWithoutUndo || extras.misread || offUnknown || len(extras.emptiesBeforeReading) > 0 {
 			if verdict != classifier.Irreversible {
 				switch {
 				case gd != nil && gd.Confirm:
@@ -965,6 +968,8 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 					reason = "empties a file before reading it"
 				case extras.misread && !extras.privileged && !extras.network:
 					reason = "holds file names the shell may read differently"
+				case offUnknown && !extras.privileged && !extras.network:
+					reason = "may change files in a way I cannot read from the command"
 				case extras.privileged:
 					reason = "uses administrator rights"
 				default:

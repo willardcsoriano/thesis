@@ -25,7 +25,7 @@ func TestCovered(t *testing.T) {
 		"git clean -f -e '*.log'":               true,
 		"cd sub && git clean -fd -- .":          true,
 		"rm *.tmp; git clean -fX":               true,
-		"rm a; frobnicate":                      true, // no git clean: not this package's question
+		"rm a; frobnicate":                      false, // a command it cannot read (#612)
 		"git clean -f $DIR":                     false,
 		"git clean -f \"$(cat list)\"":          false,
 		"git clean -f ~/x":                      false,

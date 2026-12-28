@@ -39,7 +39,7 @@ var overwriters = regexp.MustCompile(`\b(awk|cp|dd|install|ln|mv|rsync|sed|shred
 // (#568). It is also false for a line this package would read differently from
 // bash (see Misread).
 func Covered(cmd, wd string) bool {
-	if Misread(cmd) {
+	if Misread(cmd) || !Known(cmd, wd) {
 		return false
 	}
 	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) || classifier.WritesUnresolvable(cmd) {
