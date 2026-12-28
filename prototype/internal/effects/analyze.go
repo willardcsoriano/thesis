@@ -710,13 +710,20 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 	case *syntax.CaseClause:
 		st.collectNode(x.Word, sc)
 		alts := []*scope{sc.clone()} // no pattern matched
+		// in is what an item may start from: the state before the case, joined with the
+		// end of every earlier item that does not stop there (`;&` runs the next item,
+		// `;;&` and `;|` go on testing patterns), so a cd in one reaches the other (#542).
+		in := sc.clone()
 		for _, it := range x.Items {
 			for _, p := range it.Patterns {
-				st.collectNode(p, sc)
+				st.collectNode(p, in)
 			}
-			b := sc.clone()
+			b := in.clone()
 			st.stmts(it.Stmts, b)
 			alts = append(alts, b)
+			if it.Op != syntax.Break {
+				in.join(in.clone(), b)
+			}
 		}
 		sc.join(alts...)
 		st.virt.doubt()

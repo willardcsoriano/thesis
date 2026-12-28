@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"synapseos/internal/executor"
@@ -100,5 +101,26 @@ func TestFolderChangesAreFollowedOrReported(t *testing.T) {
 				t.Errorf("not restored: %v", d)
 			}
 		})
+	}
+}
+
+// Where a folder change may or may not have happened, git clean is previewed
+// from every folder the line reaches, so what it removes in any of them is
+// saved (#542).
+func TestGitCleanIsPreviewedFromEveryFolderReached(t *testing.T) {
+	wd, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(wd, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	plan := planClean("{ if true; then cd sub; fi; git clean -fdx; }", wd)
+	var dirs []string
+	for _, p := range plan.previews {
+		dirs = append(dirs, p.dir)
+	}
+	if want := []string{wd, filepath.Join(wd, "sub")}; !slices.Equal(dirs, want) || plan.complete {
+		t.Fatalf("previews in %v, complete %v, want %v and not complete", dirs, plan.complete, want)
 	}
 }
