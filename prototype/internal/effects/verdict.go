@@ -177,7 +177,9 @@ func (a *Analysis) Plan() Plan {
 		fi, err := os.Lstat(p)
 		isDir := err == nil && fi.IsDir()
 		switch {
-		case n.write:
+		// A content capture copies a file and saves nothing of a folder, so a
+		// folder the line removes and writes again is saved whole (#621).
+		case n.write && !(isDir && n.remove):
 			b := int64(0)
 			if err == nil && fi.Mode().IsRegular() {
 				b = fi.Size()
