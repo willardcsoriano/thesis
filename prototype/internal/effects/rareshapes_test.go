@@ -30,21 +30,31 @@ func TestShortenedLongOptions(t *testing.T) {
 	})
 }
 
-// curl and rsync are left out of the check on shortened options because they reject one.
-func TestCommandsThatTakeNoAbbreviation(t *testing.T) {
-	for _, argv := range [][]string{
-		{"curl", "--outpu", "out", "http://127.0.0.1:9/"},
-		{"rsync", "--dry-ru", "a", "b"},
-	} {
-		if _, err := exec.LookPath(argv[0]); err != nil {
-			t.Skipf("%s is not installed", argv[0])
-		}
-		cmd := exec.Command(argv[0], argv[1:]...)
-		cmd.Dir = t.TempDir()
-		cmd.Env = append(os.Environ(), "HOME="+cmd.Dir, "LC_ALL=C")
-		out, err := cmd.CombinedOutput()
-		if err == nil || !strings.Contains(string(out), "unknown") {
-			t.Errorf("%s took %s: err %v\n%s", argv[0], argv[1], err, out)
-		}
+// Some curl builds take the start of a long option as the whole of it, so a start of
+// one the rule reads asks, whatever the installed curl does with it.
+func TestShortenedCurlOptions(t *testing.T) {
+	runRuleCases(t, []ruleCase{
+		{"curl -s --outpu a.txt http://example.com/x", false, Unrecoverable, nil, nil},
+		{"curl -s --remote-n http://example.com/a.txt", false, Unrecoverable, nil, nil},
+		{"curl -s --cookie-j a.txt http://example.com/x", false, Unrecoverable, nil, nil},
+		{"curl -s --dat x http://example.com/x", false, Unrecoverable, nil, nil},
+		// Whole options, two of them also the start of a longer one.
+		{"curl -s --output a.txt http://example.com/x", false, RecoverableWithCapture, []string{"write a.txt"}, nil},
+		{"curl -s --cookie k=v http://example.com/x", false, Recoverable, nil, nil},
+		// An option the rule does not read is not asked about.
+		{"curl --silent --fail --location http://example.com/x", false, Recoverable, nil, nil},
+	})
+}
+
+// rsync is left out of the check on shortened options because it rejects one.
+func TestRsyncTakesNoAbbreviation(t *testing.T) {
+	if _, err := exec.LookPath("rsync"); err != nil {
+		t.Skip("rsync is not installed")
+	}
+	cmd := exec.Command("rsync", "--dry-ru", "a", "b")
+	cmd.Dir = t.TempDir()
+	cmd.Env = append(os.Environ(), "HOME="+cmd.Dir, "LC_ALL=C")
+	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "unknown") {
+		t.Errorf("rsync took --dry-ru: err %v\n%s", err, out)
 	}
 }

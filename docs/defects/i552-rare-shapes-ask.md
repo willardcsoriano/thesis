@@ -13,6 +13,7 @@ Families of defects in what runs unasked or is promised back by undo, recorded o
   - [Tracking a start point under refs/remotes](#tracking-a-start-point-under-refsremotes)
   - [Words the copy reads differently, with the analysis off](#words-the-copy-reads-differently-with-the-analysis-off)
   - [Names and folders git reads differently from the disk](#names-and-folders-git-reads-differently-from-the-disk)
+  - [Shortened curl options](#shortened-curl-options)
   - [Round 7 rerun](#round-7-rerun)
 
 ## Details
@@ -73,7 +74,7 @@ Answers #550. With `SYNAPSE_ANALYSIS=off` nothing but the pattern list and the c
 
 **Cost:** bash keeps a carriage return as part of a word and may expand a `~` after `=` or `:` differently from the text, so the copy missed the file. The line either ran unasked or was approved on the promise that undo could put things back.
 
-**Fix:** a line holding a carriage return, or an unquoted `~` after `=` or `:`, asks and says that undo will not be able to bring things back (`precapture.Misread`). A line whose only commands are `cd` and `rm` is left alone for the `~`, since those two are followed with the words as bash keeps them.
+**Fix:** a line holding a carriage return, or an unquoted `~` after `=` or `:`, asks and says that undo will not be able to bring things back (`precapture.Misread`). A line whose only commands are `cd`, `rm`, `echo` and `printf` is left alone for the `~` unless a redirect targets such a word: `cd` and `rm` are followed with the words as bash keeps them, and `echo` and `printf` change no file their words name.
 
 **What now asks that ran before:** with the analysis off, reads such as `ls a:~`.
 
@@ -96,6 +97,18 @@ Replaces the exotic findings in the reviews of #447 and #441. Their plain cases 
 **Not covered:** a branch switch itself is not undone, so files only the new branch tracks stay after `synapse undo`.
 
 **Tests:** `prototype/cmd/synapse/rareshapes_test.go`, from `TestMovedFoldersKeepWhatTheLinePutThere` to `TestGitInAFolderTheLineRepointsAsks`.
+
+### Shortened curl options
+
+Found by CI: its `curl` takes `--outpu` as the start of `--output`, while `curl` 8.14.1 refuses it, so the earlier claim that `curl` takes no abbreviation held only for newer builds.
+
+**Command shape:** `curl --outpu a.txt URL`, `curl --remote-n URL`, `curl --dat x URL`.
+
+**Cost:** the analysis read a shortened option as no option, so the line ran unasked and could write over a file or send data.
+
+**Fix:** a long option that is the start of one the `curl` rule reads, and is not itself one, asks. Options the rule does not read are left alone.
+
+**Tests:** `TestShortenedCurlOptions` in `prototype/internal/effects/rareshapes_test.go`.
 
 ### Round 7 rerun
 

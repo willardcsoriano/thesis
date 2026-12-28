@@ -44,9 +44,9 @@ var exactLongOpts = map[string]string{
 
 // ownLongOpts names the commands whose rules read their own long options: cp, mv, ln,
 // install, git and tar expand an abbreviation or ask about it, zip asks about any
-// option it does not model, and curl and rsync take no abbreviation
-// (TestCommandsThatTakeNoAbbreviation).
-var ownLongOpts = setOf("cp mv ln install git tar zip curl rsync")
+// option it does not model, curl is checked by shortenedCurlOpt, and rsync takes
+// no abbreviation (TestRsyncTakesNoAbbreviation).
+var ownLongOpts = setOf("cp mv ln install git tar zip rsync")
 
 // prefixesRead names the long options a rule already reads in every shortened form, so
 // shortening one of them changes nothing about how the line is read.
@@ -57,9 +57,37 @@ var prefixesRead = map[string]string{
 	"chgrp": "recursive",
 }
 
+// curlRead are the long options ruleCurl and curlSends read, and cookie, a whole
+// option that starts like one of them.
+var curlRead = strings.Fields("config cookie cookie-jar data data-ascii data-binary data-raw data-urlencode dump-header " +
+	"form form-string get json output output-dir remote-name request stderr trace trace-ascii upload-file")
+
+// shortenedCurlOpt returns the first long option in args that is the start of one
+// curl's rule reads. Some curl builds take such a start as the whole option and
+// others refuse it, so --outpu may write a file. Every other option of curl is
+// left alone: the rule names too few of them to ask about the rest.
+func shortenedCurlOpt(args []string) (string, bool) {
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		if !strings.HasPrefix(a, "--") {
+			continue
+		}
+		n, _, _ := strings.Cut(a[2:], "=")
+		if n != "" && !slices.Contains(curlRead, n) && slices.ContainsFunc(curlRead, func(o string) bool { return strings.HasPrefix(o, n) }) {
+			return n, true
+		}
+	}
+	return "", false
+}
+
 // unknownLongOpt returns the first long option in args that the rule of the command
 // name does not know by that exact name. It reports none for a command with no rule.
 func unknownLongOpt(name string, args []string) (string, bool) {
+	if name == "curl" {
+		return shortenedCurlOpt(args)
+	}
 	if _, ok := rules[name]; !ok || ownLongOpts[name] {
 		return "", false
 	}
