@@ -1,9 +1,14 @@
 package effects
 
 import (
+	"maps"
+	"math"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
+
+	"mvdan.cc/sh/v3/syntax"
 )
 
 // The shapes in this file are asked about (#552): each is rare in a real line, and
@@ -240,4 +245,135 @@ func (st *state) gitRemoteBranches(c, cc *call, name string) []string {
 		}
 	}
 	return refs
+}
+
+// The loops and moves below are asked about rather than followed spelling by spelling
+// (#575, #576, #579). The analysis reads a loop body a fixed number of times, every
+// statement of it as running, and reads a move by the names it gives.
+
+const (
+	whyLoopRenames     = "moves or links a name inside a loop, so what a name stands for in the next pass, or in the condition, is not known beforehand"
+	whyLoopLeft        = "may leave a loop with break or continue before the rest of its body, so what the rest changes may not have happened"
+	whyOntoFilled      = "moves onto a folder that an earlier part of the line filled, so where the files end up is not known beforehand"
+	whyLoopInCondition = "has a loop inside its condition, so what a later pass does is not known beforehand"
+)
+
+// renames reports whether now holds a move or a link that o does not: a name stands
+// for another file than it did. Files a loop only creates or removes change none.
+func (o *overlay) renames(now *overlay) bool {
+	return !maps.Equal(o.movedFrom, now.movedFrom) || !maps.Equal(o.links, now.links) || !maps.Equal(o.shares, now.shares)
+}
+
+// fills reports whether the line put a file, a link or moved data below dir.
+func (o *overlay) fills(dir string) bool {
+	under := canonSpelling(dir) + "/"
+	below := func(p string) bool { return strings.HasPrefix(p, under) }
+	return slices.ContainsFunc(slices.Collect(maps.Keys(o.created)), below) ||
+		slices.ContainsFunc(slices.Collect(maps.Keys(o.movedFrom)), below) ||
+		slices.ContainsFunc(slices.Collect(maps.Keys(o.links)), below)
+}
+
+// leftEarly reports whether a break or continue may leave the loop whose body this is,
+// and whether one may do so with a statement of the body still after it.
+func leftEarly(body []*syntax.Stmt) (leaves, skips bool) {
+	first, last := uint(math.MaxUint), uint(0) // the first jump's end, the last statement's start
+	var open []syntax.Node
+	depth := 0 // loops inside this one, around the node being visited
+	for _, s := range body {
+		syntax.Walk(s, func(n syntax.Node) bool {
+			if n == nil {
+				switch open[len(open)-1].(type) {
+				case *syntax.WhileClause, *syntax.ForClause:
+					depth--
+				}
+				open = open[:len(open)-1]
+				return true
+			}
+			open = append(open, n)
+			switch c := n.(type) {
+			case *syntax.WhileClause, *syntax.ForClause:
+				depth++
+			case *syntax.Stmt:
+				last = max(last, c.Pos().Offset())
+			case *syntax.CallExpr:
+				if jumpLevels(c) > depth {
+					first = min(first, c.End().Offset())
+				}
+			}
+			return true
+		})
+	}
+	leaves = first != math.MaxUint
+	return leaves, leaves && last >= first
+}
+
+// jumpLevels is how many loops a command may leave or restart: what break and
+// continue say, and any number for a command this cannot read, which may be either.
+func jumpLevels(c *syntax.CallExpr) int {
+	if len(c.Args) == 0 {
+		return 0
+	}
+	unread := func(s string) bool { return s != "[" && strings.ContainsAny(s, "$`*?[{") }
+	i, name := 0, staticWord(c.Args[0])
+	for i+1 < len(c.Args) && (name == "command" || name == "builtin" || strings.HasPrefix(name, "-")) {
+		i++
+		name = staticWord(c.Args[i])
+	}
+	switch {
+	case name == "break" || name == "continue":
+		if i+1 == len(c.Args) {
+			return 1
+		}
+		if n, err := strconv.Atoi(staticWord(c.Args[i+1])); err == nil && n > 0 {
+			return n
+		}
+		return math.MaxInt
+	case name == "eval":
+		for _, a := range c.Args[i+1:] {
+			if t := staticWord(a); unread(t) || strings.Contains(t, "break") || strings.Contains(t, "continue") {
+				return math.MaxInt
+			}
+		}
+	case unread(name):
+		return math.MaxInt
+	}
+	return 0
+}
+
+// askLoopLeft asks when a loop's body may be left with some of it still to run.
+func (st *state) askLoopLeft(src string, body []*syntax.Stmt) {
+	if _, skips := leftEarly(body); skips {
+		st.issue(IssueUnfollowed, src, whyLoopLeft)
+	}
+}
+
+// passes runs the n passes of a loop whose items are known. When a pass may be the
+// last (leaves), what follows starts from any of them, and a move or a link in one of
+// them leaves no telling which names changed.
+func (st *state) passes(src string, sc *scope, n int, leaves bool, pass func(int)) {
+	sc.fresh(func() {
+		if !leaves || n < 2 {
+			for i := range n {
+				if i > 0 {
+					st.mayHaveFailed(sc) // the pass before may have failed part-way
+				}
+				pass(i)
+			}
+			return
+		}
+		before := st.virt.clone()
+		pass(0)
+		after := []*scope{sc.clone()}
+		st.onCondition(func() {
+			for i := 1; i < n; i++ {
+				st.mayHaveFailed(sc)
+				pass(i)
+				after = append(after, sc.clone())
+			}
+		})
+		sc.join(after...)
+		if before.renames(st.virt) {
+			st.issue(IssueUnfollowed, src, whyLoopRenames)
+		}
+	})
 }
