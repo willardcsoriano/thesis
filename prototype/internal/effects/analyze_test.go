@@ -1491,3 +1491,18 @@ func TestGitTargetOverUntrackedFiles(t *testing.T) {
 		}
 	})
 }
+
+// A loop in a loop's condition is not read again with the body (#569): reading it
+// there too would analyse the innermost loop three times over at every depth, and
+// this line would take minutes.
+func TestLoopsInLoopConditionsAreAnalysedQuickly(t *testing.T) {
+	line := "true"
+	for range 14 {
+		line = "while " + line + "; do :; done"
+	}
+	start := time.Now()
+	analyze(t, t.TempDir(), line, false)
+	if d := time.Since(start); d > 10*time.Second {
+		t.Errorf("analysis took %v", d)
+	}
+}

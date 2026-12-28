@@ -703,7 +703,11 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		st.stmts(x.Cond, sc)
 		// The condition runs again after every pass, in what the body left behind: a
 		// link it made, a folder it moved, a variable it changed (#569).
-		st.loopBody(append(slices.Clip(x.Do), x.Cond...), sc, nil)
+		body := x.Do
+		if rereadsCondition(x) {
+			body = append(slices.Clip(body), x.Cond...)
+		}
+		st.loopBody(body, sc, nil)
 	case *syntax.ForClause:
 		if !st.a.Compose {
 			st.issue(IssueOpaque, st.text(s), "composition disabled (ablation): loop body not expanded")
@@ -948,6 +952,45 @@ func (st *state) loopBody(body []*syntax.Stmt, sc *scope, prep func(*scope)) {
 	st.stmts(body, pass)
 	sc.join(sc.clone(), pass)
 	st.virt.doubt()
+}
+
+// mayLeaveLoop names the builtins that can leave a loop before its condition runs
+// again, or run text that does.
+var mayLeaveLoop = map[string]bool{
+	"break": true, "continue": true, "return": true, "eval": true, "source": true, ".": true,
+	"command": true, "builtin": true, "trap": true, "mapfile": true, "readarray": true,
+}
+
+// rereadsCondition reports whether the loop's condition can be read as the end of its
+// body. Not where the loop may be left between the two, or what the body left behind
+// would be forgotten: a command named break and the like, or one not named in plain
+// text, which may be any of them. Nor where the condition holds a loop of its own,
+// which would be analysed three times over at every depth.
+func rereadsCondition(x *syntax.WhileClause) bool {
+	ok := true
+	inCond := false
+	visit := func(n syntax.Node) bool {
+		switch c := n.(type) {
+		case *syntax.WhileClause, *syntax.ForClause:
+			ok = ok && !inCond
+		case *syntax.CallExpr:
+			if len(c.Args) == 0 {
+				break
+			}
+			name := c.Args[0].Lit()
+			plain := name == "[" || name != "" && !strings.ContainsAny(name, `\*?[{`)
+			ok = ok && plain && !mayLeaveLoop[name]
+		}
+		return ok
+	}
+	for _, s := range x.Do {
+		syntax.Walk(s, visit)
+	}
+	inCond = true
+	for _, s := range x.Cond {
+		syntax.Walk(s, visit)
+	}
+	return ok
 }
 
 func (st *state) forLoop(x *syntax.ForClause, sc *scope) {

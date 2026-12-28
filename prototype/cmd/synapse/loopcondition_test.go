@@ -64,6 +64,65 @@ func TestALoopConditionIsReadAgainAfterTheBody(t *testing.T) {
 	}
 }
 
+// A loop left by break, continue or return does not run its condition again, so what
+// the body did must not be forgotten by reading it.
+func TestALoopLeftEarlyKeepsWhatItsBodyDid(t *testing.T) {
+	setup := func(t *testing.T, dir string) {
+		put(t, filepath.Join(dir, "s"), "source\n")
+		put(t, filepath.Join(dir, "keep"), "the user's\n")
+		put(t, filepath.Join(dir, "o", "f"), "the user's too\n")
+	}
+	lines := []string{
+		"while a=new; do a=keep; break; done; echo x > $a",
+		"while d=n; do d=o; break; done; cp s $d/f",
+		"while a=new; do a=keep; [ -f $a ] && break; done; echo x > $a",
+		"while { test -e done && break; d=n; }; do d=o; touch done; done; echo x > $d/f",
+		"for i in 1; do while a=new; do a=keep; continue 2; done; done; echo x > $a",
+		"until d=n; test -e nothing; do d=o; break; done; cp s $d/f",
+		"while a=new; do a=keep; break; done; unlink $a",
+		"while mv new z || true; do mv keep new; break; done; unlink new",
+		"for i in 1; do while mv new z || true; do mv keep new; continue 2; done; done; unlink new",
+		"until mv new z; do mv keep new; break; done; unlink new",
+		// Other ways of saying break, and of leaving.
+		"while a=new; do a=keep; eval break; done; echo x > $a",
+		"while a=new; do a=keep; command break; done; echo x > $a",
+		"while a=new; do a=keep; b=break; $b; done; echo x > $a",
+		"f() { while a=new; do a=keep; return; done; }; f; echo x > $a",
+	}
+	for _, mode := range []string{"strict", "capture"} {
+		for _, line := range lines {
+			t.Run(mode+"/"+strings.NewReplacer(" ", "_", "/", "~").Replace(line), func(t *testing.T) {
+				dir := t.TempDir()
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				t.Setenv("SYNAPSE_RESOLVE", "never")
+				setup(t, dir)
+				t.Chdir(dir)
+				before := takeTree(t, dir)
+
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				asked := false
+				confirm := func(string) bool { asked = true; return false }
+				runLoop(context.Background(), ollama.New(server.URL), "m", "go", confirm, &out, &errOut, journal)
+				t.Logf("asked=%v changed=%v", asked, treesnap.Diff(before, takeTree(t, dir)))
+				if !asked {
+					if entry, ok, err := undo.PeekLastJournal(journal); err != nil || !ok {
+						t.Fatalf("no journal entry: ok=%v err=%v", ok, err)
+					} else if res := undo.ApplySafely(entry); len(res.Errs) != 0 || res.Aborted {
+						t.Errorf("undo errors: %v (aborted %v)", res.Errs, res.Aborted)
+					}
+				}
+				if d := treesnap.Diff(before, takeTree(t, dir)); len(d) != 0 {
+					t.Errorf("left after asking or undo: %v\n%s", d, errOut.String())
+				}
+			})
+		}
+	}
+}
+
 // A line may name a file two ways, through a symlinked session folder or a link to
 // a folder, and undo must still leave every file as it was. Reading a loop's
 // condition twice does that, and so do lines with no loop.
