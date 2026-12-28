@@ -54,11 +54,18 @@ func TestCovered(t *testing.T) {
 		"git clean -fd -e keep:~":               false,
 		"git clean -fd -e 'a'":                  true,
 		// #550: the ask rule for what the reader takes differently from bash.
-		"rm f\r\necho done":    false,
-		"rm f\necho done":      true,
-		"cd y=~; rm a":         false,
-		"echo a=~ > /dev/null": true,
-		"cd sub; rm ~a":        true,
+		"rm f\r\necho done":     false,
+		"rm f\necho done":       true,
+		"cd sub && cp ../k a:~": false,
+		"cd y=~; rm a":          false,
+		"echo a=~ > /dev/null":  true,
+		"cd sub; rm ~a":         true,
+		// #568: files the reading cannot name, or cannot save through a link.
+		"cd sub && truncate -s0 a": false,
+		"cd sub && cp ../k a":      false,
+		"cp -t sub k":              false,
+		"ln -sf k a":               true, // nothing there to replace in the test's folder
+		"ls -l":                    true,
 	} {
 		if got := Covered(cmd, wd); got != want {
 			t.Errorf("Covered(%q) = %v, want %v", cmd, got, want)

@@ -28,13 +28,18 @@ type Runner func(ctx context.Context, dir, line string) executor.Result
 // writes a file its text does not name, that moves something and also removes,
 // or that holds a git clean next to a part whose effect cannot be told without
 // running it, and for a git reset --hard that may be of another repository.
-// It is false for a line this package would read differently from bash (see
-// readsDifferentlyFromBash).
+// It is false for a command that replaces files it cannot name from the line
+// (after a change of folder), and for a forced ln onto a file that is there
+// (#568). It is also false for a line this package would read differently from
+// bash (see readsDifferentlyFromBash).
 func Covered(cmd, wd string) bool {
 	if readsDifferentlyFromBash(cmd) {
 		return false
 	}
-	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) {
+	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) || classifier.WritesUnresolvable(cmd) {
+		return false
+	}
+	if _, replaces := classifier.ForcedLinkReplaces(cmd, wd); replaces {
 		return false
 	}
 	// A command inside a substitution is checked as a line of its own, so a
@@ -123,6 +128,9 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 			trashCandidates = append(trashCandidates, classifier.TrashTargets(c, wd)...)
 		}
 	}
+	// An mv onto a file that is there: what it moves away is gone from the
+	// folder afterwards, and the file it replaced is saved with the content.
+	trashCandidates = append(trashCandidates, classifier.MvSources(cmd, wd)...)
 	// The plan follows cd, which the classifier does not.
 	trashCandidates = append(trashCandidates, plan.removes...)
 	for _, p := range plan.previews {
@@ -190,6 +198,9 @@ func contentTargets(cmd, wd string) []string {
 		targets = append(targets, dst)
 	}
 	if dst, ok := classifier.RawWriteOverwriteTarget(cmd, wd); ok {
+		targets = append(targets, dst)
+	}
+	if dst, ok := classifier.MvOverwriteTarget(cmd, wd); ok {
 		targets = append(targets, dst)
 	}
 	return targets
