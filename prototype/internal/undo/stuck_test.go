@@ -138,6 +138,58 @@ func TestApplyLeavesTheFilesOfAStuckFolderAlone(t *testing.T) {
 	}
 }
 
+// A folder that only partly merges back takes the stuck file with it too, and
+// leaves it where it is when its name is taken on the other side.
+func TestApplyFollowsAStuckFileIntoAMergedFolder(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root moves a file into a read-only folder, so the move back does not fail")
+	}
+	for name, c := range map[string]struct{ moved, ends string }{
+		"carried":        {"t/l", "sub/l"},
+		"left by a name": {"t/k", "t/k"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			d := filepath.Join(dir, "d")
+			for _, f := range []string{"d", "sub", "t"} {
+				if err := os.Mkdir(filepath.Join(dir, f), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// k is in sub, so a second k stays in t and t cannot be removed.
+			put(t, dir, "sub/k", "K\n")
+			if c.moved != "t/k" {
+				put(t, dir, "t/k", "K\n")
+			}
+			put(t, dir, c.moved, "IMPORTANT\n")
+			if err := os.Chmod(d, 0o500); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(d, 0o755) })
+
+			// The line is recorded as having replaced a file at the name the
+			// stuck one ends at, whose saved copy must not be put back over it.
+			// The k in sub is not stuck, so its saved copy does go back.
+			put(t, dir, "saved", "OLD\n")
+			put(t, dir, "savedk", "OLD K\n")
+			errs := Apply(Entry{Dir: dir,
+				Trashed: []TrashedItem{
+					{OriginalPath: filepath.Join(dir, c.ends), TrashPath: filepath.Join(dir, "saved")},
+					{OriginalPath: filepath.Join(dir, "sub", "k"), TrashPath: filepath.Join(dir, "savedk")},
+				},
+				Moves: []Move{{OldPath: "sub", NewPath: "t"}, {OldPath: "d/f", NewPath: c.moved}},
+			})
+
+			if got, err := os.ReadFile(filepath.Join(dir, c.ends)); err != nil || string(got) != "IMPORTANT\n" {
+				t.Errorf("%s holds %q (%v), want the moved file; errors %v", c.ends, got, err, errs)
+			}
+			if got, err := os.ReadFile(filepath.Join(dir, "sub", "k")); err != nil || string(got) != "OLD K\n" {
+				t.Errorf("sub/k holds %q (%v), want its saved copy; errors %v", got, err, errs)
+			}
+		})
+	}
+}
+
 // linkRecord replaces nothing on disk: it records that l was a link to name,
 // whose content was OLD.
 func linkRecord(t *testing.T, dir, name string) Entry {
@@ -150,4 +202,46 @@ func linkRecord(t *testing.T, dir, name string) Entry {
 		Path: filepath.Join(dir, "l"), BackupPath: filepath.Join(dir, "saved"), Mode: 0o644,
 		LinkText: name, LinkTarget: filepath.Join(dir, name),
 	}}}
+}
+
+// A file restored from trash and then written through a link is the one inode,
+// so its other names get the old content too, whether the line replaced it or
+// never did.
+func TestApplyWritesThroughALinkIntoARestoredFile(t *testing.T) {
+	for name, replaced := range map[string]bool{"replaced": true, "left in place": false} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			f, h, l := filepath.Join(dir, "f"), filepath.Join(dir, "h"), filepath.Join(dir, "l")
+			trash, backup := filepath.Join(dir, "trash"), filepath.Join(dir, "backup")
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			must(os.WriteFile(f, []byte("new"), 0o644))
+			must(os.WriteFile(backup, []byte("orig"), 0o644))
+			must(os.Link(f, h))
+			must(os.Link(f, trash))
+			must(os.Symlink("f", l))
+			if replaced {
+				must(os.Remove(f))
+				must(os.WriteFile(f, []byte("other"), 0o644))
+			}
+			errs := Apply(Entry{Dir: dir,
+				Trashed:        []TrashedItem{{OriginalPath: f, TrashPath: trash}},
+				ContentBackups: []ContentBackup{{Path: l, BackupPath: backup, Mode: 0o644, LinkText: "f", LinkTarget: f}},
+			})
+			if len(errs) != 0 {
+				t.Fatal(errs)
+			}
+			for _, p := range []string{f, h} {
+				got, err := os.ReadFile(p)
+				must(err)
+				if string(got) != "orig" {
+					t.Errorf("%s holds %q, want %q", filepath.Base(p), got, "orig")
+				}
+			}
+		})
+	}
 }

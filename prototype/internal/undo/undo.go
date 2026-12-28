@@ -62,6 +62,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -824,7 +825,11 @@ func Apply(e Entry) []error {
 			stuck.add(newAbs)
 			continue
 		}
-		if err := moveBack(newAbs, to); err != nil {
+		from := inRealFolder(newAbs)
+		err := moveBack(newAbs, to)
+		// A folder moved back, whole or in part, takes its stuck files with it.
+		stuck.carry(from, inRealFolder(to))
+		if err != nil {
 			errs = append(errs, fmt.Errorf("moving %s back to %s: %w", m.NewPath, back.OldPath, err))
 			stuck.add(newAbs)
 		}
@@ -887,26 +892,32 @@ func Apply(e Entry) []error {
 	// about to be restored is that same inode (an earlier part of the line moved the
 	// file there and a later part failed), writing in place would rewrite the
 	// restored original too, so that path is unlinked and written afresh.
-	// A second name of a stuck file is separated the same way.
-	restored := map[FileID]bool{}
+	// A second name of a stuck file is separated the same way. So is a name of a
+	// saved copy left in the trash by a restore that failed, the only kind a link
+	// is not written through to (#560): writing through a link to a restored file
+	// keeps that file's other names.
+	restored, left := map[FileID]bool{}, map[FileID]bool{}
 	for _, id := range stuck.ids {
 		restored[id] = true
 	}
 	for _, item := range e.Trashed {
-		if id, ok := IDOf(item.OriginalPath); ok && item.TrashPath != "" {
+		if item.TrashPath == "" {
+			continue
+		}
+		if id, ok := IDOf(item.OriginalPath); ok {
 			restored[id] = true
 		}
+		noteLeft(item.TrashPath, item.OriginalPath, left)
 	}
+	maps.Copy(restored, left)
 	for _, cb := range e.ContentBackups {
 		if stuck.holds(cb.Path) || cb.LinkTarget != "" && (stuck.holds(cb.LinkTarget) || stuck.sameFile(cb.LinkTarget)) {
 			errs = append(errs, fmt.Errorf("%s was not restored, since that would write over a file that could not be moved back; %s", cb.Path, cb.saved()))
 			continue
 		}
-		if id, ok := IDOf(cb.Path); ok && restored[id] {
-			if err := os.Remove(cb.Path); err != nil {
-				errs = append(errs, fmt.Errorf("separating %s from a restored file: %w", cb.Path, err))
-				continue
-			}
+		if err := cb.separate(restored, left); err != nil {
+			errs = append(errs, err)
+			continue
 		}
 		if err := restoreContent(cb); err != nil {
 			errs = append(errs, fmt.Errorf("restoring content of %s: %w", cb.Path, err))
@@ -961,6 +972,18 @@ func (s *stuckSet) add(p string) {
 	}
 }
 
+// carry renames the stuck paths under from that are now under to.
+func (s *stuckSet) carry(from, to string) {
+	for i, p := range s.paths {
+		if rel, ok := strings.CutPrefix(p, from+"/"); ok {
+			moved := filepath.Join(to, rel)
+			if id, ok := IDOf(moved); ok && id == s.ids[i] {
+				s.paths[i] = moved
+			}
+		}
+	}
+}
+
 // holds reports whether abs is a stuck path or lies inside a stuck folder.
 func (s stuckSet) holds(abs string) bool {
 	if len(s.paths) == 0 {
@@ -979,6 +1002,45 @@ func (s stuckSet) holds(abs string) bool {
 func (s stuckSet) sameFile(abs string) bool {
 	id, ok := IDOf(abs)
 	return ok && slices.Contains(s.ids, id)
+}
+
+// noteLeft adds the identity of every file at or under saved, in the trash, that
+// is not also at its own name under original.
+func noteLeft(saved, original string, ids map[FileID]bool) {
+	// What cannot be read is skipped, and a saved copy that is gone adds nothing.
+	_ = filepath.WalkDir(saved, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		id, ok := IDOf(path)
+		own, there := IDOf(original + strings.TrimPrefix(path, saved))
+		if ok && (!there || own != id) {
+			ids[id] = true
+		}
+		return nil
+	})
+}
+
+// separate removes each name the restore of cb would write that is another name of
+// a file it must leave alone, so the restore makes a new file there: cb.Path when
+// it is one of the files in named, the target of its link when one of those in
+// linked.
+func (cb ContentBackup) separate(named, linked map[FileID]bool) error {
+	remove := func(p string, ids map[FileID]bool) error {
+		if id, ok := IDOf(p); ok && ids[id] {
+			if err := os.Remove(p); err != nil {
+				return fmt.Errorf("separating %s from a restored file: %w", p, err)
+			}
+		}
+		return nil
+	}
+	if err := remove(cb.Path, named); err != nil {
+		return err
+	}
+	if cb.LinkTarget == "" || cb.linkOnly() {
+		return nil
+	}
+	return remove(cb.LinkTarget, linked)
 }
 
 // saved says where what a content capture holds can be found.

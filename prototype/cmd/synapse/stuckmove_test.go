@@ -22,11 +22,17 @@ func TestAFileThatCannotBeMovedBackIsNotDestroyed(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root moves a file into a read-only folder, so the move back does not fail")
 	}
+	k := map[string]string{"sub/k": "K\n"}
+	x := map[string]string{"x": "OLD X\n"}
+	xk := map[string]string{"x": "OLD X\n", "sub/k": "K\n"}
+	oldL := map[string]string{"sub/l": "OLD L\n"}
+	oldF := map[string]string{"sub/f": "OLD F\n"}
 	cases := []struct {
 		name string
 		link string // what l links to, when the line uses l
 		line string
-		then bool // the folder is made read-only by hand, after the line
+		then bool              // the folder is made read-only by hand, after the line
+		also map[string]string // files that exist as well, before the line
 	}{
 		{name: "onto a file", line: "mv d/f g && chmod 500 d"},
 		{name: "onto a file, forced, u-w", line: "mv -f d/f g && chmod u-w d"},
@@ -43,6 +49,22 @@ func TestAFileThatCannotBeMovedBackIsNotDestroyed(t *testing.T) {
 		{name: "moved aside to an earlier name", line: "mv g aa && mv d/f g && chmod 500 d"},
 		{name: "moved aside to a later name", line: "mv g zz && mv d/f g && chmod 500 d"},
 		{name: "a second name for it gets old content", line: "mv d/f g && ln -f g j && chmod 500 d"},
+		// The folder that holds the stuck file is moved back, taking it along.
+		{name: "in a folder moved back", also: k, line: "mv sub sub2 && mv -f d/f sub2/l && chmod 500 d"},
+		{name: "in a folder moved twice", also: k, line: "mv sub s2 && mv s2 s3 && mv -f d/f s3/l && chmod 500 d"},
+		{name: "over an old file in a moved folder", also: oldL, line: "mv sub sub2 && mv -f d/f sub2/l && chmod 500 d"},
+		{name: "where a removed file was, in a moved folder", also: oldL, line: "rm sub/l && mv sub sub2 && mv d/f sub2/l && chmod 500 d"},
+		{name: "touched first, in a moved folder", also: k, line: "mv sub sub2 && touch sub2/l && mv -f d/f sub2/l && chmod 500 d"},
+		{name: "written first, in a moved folder", also: k, line: "mv sub sub2 && echo x > sub2/l && mv -f d/f sub2/l && chmod 500 d"},
+		{name: "copied to first, in a moved folder", also: k, line: "mv sub sub2 && cp e/x sub2/l && mv -f d/f sub2/l && chmod 500 d"},
+		{name: "removed first, in a moved folder", also: oldL, line: "mv sub sub2 && rm -f sub2/l && mv d/f sub2/l && chmod 500 d"},
+		// A removed file made again as a folder that holds the stuck file.
+		{name: "in a folder made where a file was", also: x, line: "rm x && mkdir x && mv d/f x/l && chmod 500 d"},
+		{name: "in a folder moved where a file was", also: xk, line: "rm x && mv sub x && mv d/f x/l && chmod 500 d"},
+		// The saved copy that could not be restored is a second name of the file.
+		{name: "moved on inside a folder", also: oldF, line: "mv d/f sub/f && mv sub sub2 && chmod 500 d"},
+		{name: "shut before the folder move", also: oldF, line: "mv d/f sub/f && chmod 500 d && mv sub sub2"},
+		{name: "written through a link first", also: oldF, link: "sub/f", line: "echo new > l && mv d/f sub/f && mv sub sub2 && chmod 500 d"},
 	}
 	for _, mode := range []string{"strict", "capture", "off"} {
 		for _, c := range cases {
@@ -57,6 +79,9 @@ func TestAFileThatCannotBeMovedBackIsNotDestroyed(t *testing.T) {
 				put(t, filepath.Join(dir, "g"), "OLD\n")
 				put(t, filepath.Join(dir, "e", "x"), "X\n")
 				put(t, filepath.Join(dir, "j"), "OLD J\n")
+				for name, content := range c.also {
+					put(t, filepath.Join(dir, name), content)
+				}
 				t.Cleanup(func() { _ = os.Chmod(d, 0o755) })
 				if err := syscall.Mkfifo(filepath.Join(dir, "pipe"), 0o644); err != nil {
 					t.Fatal(err)
