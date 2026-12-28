@@ -18,15 +18,27 @@ import (
 // told before it runs that undo will not bring them back. The confirm
 // approves, so the line really runs.
 func TestOffSeveralOverwritesAreUndoneOrSaidNotToBe(t *testing.T) {
-	for _, line := range []string{
-		"truncate -s0 a && truncate -s0 important",
-		"sed -i d a; sed -i d important",
-		"cp important a; cp a sub/a",
-		"truncate -s0 sub/a && x=$(sed -i d a)",
-		// Control: one overwrite is saved and given back, with no warning needed.
-		"truncate -s0 important",
+	for _, c := range []struct {
+		line string
+		// quiet is a line the copy covers whole: it needs no warning, so a
+		// warning there would be false.
+		quiet bool
+	}{
+		{"truncate -s0 a && truncate -s0 important", false},
+		{"sed -i d a; sed -i d important", false},
+		{"cp important a; cp a sub/a", false},
+		{"truncate -s0 sub/a && x=$(sed -i d a)", false},
+		// A read-only sed before the one that edits in place, and lines split by a
+		// newline or held in substitutions, which Backup reads one by one.
+		{"sed -n p a; sed -i d a", true},
+		{"truncate -s0 a\ntruncate -s0 important", false},
+		{"echo $(truncate -s0 a) $(truncate -s0 important)", true}, // Backup reads each substitution
+		// One overwrite, or one of each kind, is saved whole.
+		{"truncate -s0 important", true},
+		{"cp important a && echo x | tee sub/a", true},
 	} {
-		t.Run(strings.NewReplacer("/", "_", " ", "_").Replace(line), func(t *testing.T) {
+		line := c.line
+		t.Run(strings.NewReplacer("/", "_", " ", "_", "\n", "<LF>").Replace(line), func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir())
 			t.Setenv("SYNAPSE_ANALYSIS", "off")
 			dir := filepath.Join(t.TempDir(), "work")
@@ -48,7 +60,11 @@ func TestOffSeveralOverwritesAreUndoneOrSaidNotToBe(t *testing.T) {
 			if !asked {
 				t.Fatalf("%q did not ask", line)
 			}
-			if strings.Contains(errOut.String(), "undo will NOT") {
+			warned := strings.Contains(errOut.String(), "undo will NOT")
+			if warned && c.quiet {
+				t.Errorf("%q was saved whole but the question said undo will NOT bring files back\n%s", line, errOut.String())
+			}
+			if warned {
 				return // the person was told, before the line ran
 			}
 			if entry, ok, err := undo.PeekLastJournal(journal); err == nil && ok {

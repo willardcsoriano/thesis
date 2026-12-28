@@ -271,11 +271,14 @@ func TestCoveredSeveralOverwrites(t *testing.T) {
 		"cp important a; cp a sub/a":                     false,
 		"truncate -s0 sub/a && x=$(sed -i d a)":          false,
 		"sed -i d a && truncate -s0 important":           false,
-		"cp important a && echo x | tee sub/a":           false,
-		"dd if=/dev/zero of=dev.img; truncate -s0 a":     false,
+		"truncate -s0 a\ntruncate -s0 important":         false, // a newline separates them
 		"dd if=/dev/zero of=dev.img; dd if=a of=dev.img": false,
-		"cp important new1; cp a new2":                   true, // neither replaces a file
-		"sed -n p a; sed -i d a":                         true, // one in-place edit
+		// One of each kind: each reader saves its own file.
+		"cp important a && echo x | tee sub/a":         true,
+		"dd if=/dev/zero of=dev.img; truncate -s0 a":   true,
+		"cp important new1; cp a new2":                 true, // neither replaces a file
+		"sed -n p a; sed -i d a":                       true, // one in-place edit
+		"echo $(truncate -s0 a) $(truncate -s0 sub/a)": true, // Backup reads each substitution
 	} {
 		if got := Covered(cmd, wd); got != want {
 			t.Errorf("Covered(%q) = %v, want %v", cmd, got, want)

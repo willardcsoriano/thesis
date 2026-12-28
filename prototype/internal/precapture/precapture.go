@@ -42,9 +42,9 @@ func Covered(cmd, wd string) bool {
 	if _, replaces := classifier.ForcedLinkReplaces(cmd, wd); replaces {
 		return false
 	}
-	// Backup saves the first command of each overwriting shape, so a line with
+	// Backup saves the first command of each kind of overwrite, so a line with
 	// two of them leaves the other file overwritten (#589).
-	if classifier.OverwritingCommands(cmd, wd) > 1 {
+	if classifier.MostOverwritesOfOneKind(cmd, wd) > 1 {
 		return false
 	}
 	// A command inside a substitution is checked as a line of its own, so a
