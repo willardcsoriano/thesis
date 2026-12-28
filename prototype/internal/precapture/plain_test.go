@@ -44,6 +44,16 @@ func TestKnownPlainShapes(t *testing.T) {
 		"truncate -s0 a && mv b2 sub":    false,
 		"python3 -c 'pass'":              false,
 		"frobnicate":                     false,
+		"unlink b2":                      false,
+		"find . -name b2 '-delete'":      false,
+		"find . -name b2 -dele''te":      false,
+		"find . -name b2 -print":         true,
+		"sort b2 --out=a":                false,
+		"sort b2 --o=a":                  false,
+		"sort -r b2":                     true,
+		"git log '--output=a'":           false,
+		"git log --oneline":              true,
+		"echo x 1<> a":                   false,
 		"echo $(frobnicate)":             false,
 	} {
 		if got := Known(line, wd); got != want {

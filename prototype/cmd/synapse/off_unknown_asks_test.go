@@ -109,6 +109,27 @@ func TestOffUnknownLinesAskWithTheWarningOrAreUndone(t *testing.T) {
 		"truncate -s0 new && sed -n p a; sed -i d a && mv b2 dst/",
 		"sed -n p a; sed -i d sub/a && mv sub new",
 		"sed -i d sub/a && mv sub new && ln -s ../outside sub",
+		// The delivery review of #616: lines nothing saves, spelled so that a
+		// word read as plain text misses them.
+		"unlink b2",
+		"command unlink b2",
+		"mv b2 sub; unlink a",
+		"find . -name b2 '-delete'",
+		`find . -name b2 "-delete"`,
+		`find . -name b2 -dele\te`,
+		"find . -name b2 -dele''te",
+		"find . -name b2 '-fprint' a",
+		"x=-delete; find . -name b2 $x",
+		"sort b2 --out=a",
+		"sort b2 --o=a",
+		"sort b2 --outpu a",
+		"x=-oa; sort $x b2",
+		"git log '--output=a'",
+		"git diff '--output' a",
+		`git -C . log "--output=a"`,
+		`x=--output=a; git log "$x"`,
+		"echo x 1<> a",
+		"cat b2 1<> a",
 	} {
 		t.Run(strings.NewReplacer("/", "_", " ", "_", "\n", "<LF>").Replace(line), func(t *testing.T) {
 			asked, warned, before, after, errText := runOff(t, line)

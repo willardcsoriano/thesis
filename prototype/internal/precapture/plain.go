@@ -161,6 +161,15 @@ func (s *shape) abs(p string) string {
 	return filepath.Join(s.wd, p)
 }
 
+// abbreviates is true when v is the long option full, or a shortening of it
+// that a command may accept (--output=x, --outpu, --o).
+func abbreviates(v, full string) bool {
+	if i := strings.IndexByte(v, '='); i >= 0 {
+		v = v[:i]
+	}
+	return len(v) >= 3 && strings.HasPrefix(full, v)
+}
+
 // operand is a word that is one plain file name.
 func operand(w *syntax.Word) (string, bool) {
 	v, glob, ok := plainWord(w)
@@ -191,7 +200,7 @@ func (s *shape) overwrites(path string) {
 
 func (s *shape) redirect(r *syntax.Redirect) {
 	switch r.Op {
-	case syntax.RdrIn, syntax.DplIn, syntax.RdrInOut, syntax.Hdoc, syntax.DashHdoc, syntax.WordHdoc,
+	case syntax.RdrIn, syntax.DplIn, syntax.Hdoc, syntax.DashHdoc, syntax.WordHdoc,
 		syntax.AppOut, syntax.AppAll, syntax.AppClob:
 	case syntax.DplOut:
 		if r.Word == nil {
@@ -202,7 +211,7 @@ func (s *shape) redirect(r *syntax.Redirect) {
 			return // a file descriptor, not a file
 		}
 		fallthrough // >&word writes a file named word
-	case syntax.RdrOut, syntax.ClbOut, syntax.RdrAll:
+	case syntax.RdrOut, syntax.ClbOut, syntax.RdrAll, syntax.RdrInOut:
 		if r.Word != nil && len(r.Word.Parts) == 1 {
 			if _, ok := r.Word.Parts[0].(*syntax.ProcSubst); ok {
 				return // into a command, which is read as one
@@ -269,8 +278,10 @@ func (s *shape) call(c *syntax.CallExpr) {
 	case "cd", "pushd", "popd":
 		s.cd = true
 	case "mkdir", "touch", "chmod", "chown":
-	case "rm", "rmdir", "unlink":
+	case "rm", "rmdir":
 		s.deleters++
+	case "unlink":
+		s.unknown = true // nothing here shows a copy of its target is made
 	case "sed":
 		s.sed(args)
 	case "truncate":
@@ -286,15 +297,26 @@ func (s *shape) call(c *syntax.CallExpr) {
 	case "ln":
 		s.link(args)
 	case "sort":
-		for _, w := range args {
-			v, _, _ := plainWord(w)
-			if strings.HasPrefix(v, "--output") || strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "--") && strings.Contains(v, "o") {
+		// Every word is read as written, so a quoted or expanded option is
+		// not mistaken for a file name. --output may be shortened.
+		vals, ok := words(args)
+		if !ok {
+			s.unknown = true
+			break
+		}
+		for _, v := range vals {
+			if abbreviates(v, "--output") || strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "--") && strings.Contains(v, "o") {
 				s.unknown = true
 			}
 		}
 	case "find":
-		for _, w := range args {
-			switch w.Lit() {
+		vals, ok := words(args)
+		if !ok {
+			s.unknown = true
+			break
+		}
+		for _, v := range vals {
+			switch v {
 			case "-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls":
 				s.unknown = true
 			}
@@ -320,8 +342,13 @@ func (s *shape) git(args []*syntax.Word) {
 	sub := args[0].Lit()
 	switch {
 	case gitReading[sub]:
-		for _, w := range args[1:] {
-			if strings.HasPrefix(w.Lit(), "--output") {
+		vals, ok := words(args[1:])
+		if !ok {
+			s.unknown = true
+			return
+		}
+		for _, v := range vals {
+			if abbreviates(v, "--output") {
 				s.unknown = true
 			}
 		}
