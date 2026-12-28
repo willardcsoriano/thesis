@@ -1972,6 +1972,29 @@ func wgetFiles(o optSet) (files []string, unseen string) {
 	return files, unseen
 }
 
+// wgetSettingsVars choose a settings file wget reads before its command line:
+// WGETRC, or .wgetrc under HOME, and the system one SYSTEM_WGETRC names.
+var wgetSettingsVars = []string{"WGETRC", "SYSTEM_WGETRC", "HOME"}
+
+// wgetSettingsChosen reports whether the line points wget at a settings file of its
+// own choosing. A setting there can name a file wget writes, so what the line saves
+// says nothing about what it overwrites (#580, checked against wget 1.25.0). The
+// files the environment already names are the user's, and are not read here. env is
+// that environment.
+func wgetSettingsChosen(sc *scope, env []string) bool {
+	return slices.ContainsFunc(wgetSettingsVars, func(k string) bool {
+		if sc.envUnknown && !sc.touchesVar(k) {
+			return false // env -i and sudo clear it, and wget reads its usual file
+		}
+		v, set, ok := sc.lookup(k, env)
+		if !ok {
+			return true
+		}
+		own, _, _ := newScope("").lookup(k, env)
+		return set && v != "" && v != own && v != "/dev/null"
+	})
+}
+
 // wgetName is the file name wget saves a URL to: the last path segment, or index.html
 // when the path is empty or names a folder, with the query kept and its slashes written
 // as %2F.
