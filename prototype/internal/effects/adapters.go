@@ -1555,8 +1555,14 @@ func ruleGit(st *state, c *call) {
 			// A create moves the tree as well when it is merged, or starts from a
 			// commit other than the one checked out. Preview it as the switch it
 			// also is. A forced one was previewed above.
-			if !forced && (o.has("m", "merge") || nb.start != "") {
+			merged := o.has("m", "merge", "conflict")
+			if !forced && (merged || nb.start != "") {
 				st.gitDirtyWrites(c, wd, nil)
+			}
+			// A merge that conflicts leaves an index that git will not switch
+			// back from, so the undo of the create would fail (#470).
+			if !forced && merged && nb.start != "" {
+				st.unrec(c, "git merges local edits into the new branch, and after a conflict undo cannot switch back")
 			}
 			return
 		}
@@ -1579,8 +1585,9 @@ func ruleGit(st *state, c *call) {
 			return
 		}
 		// -m / --merge carries local edits into the target with a three-way merge,
-		// so it rewrites a dirty file the switch changes just as -f does.
-		forced := o.has("f", "force", "discard-changes", "m", "merge")
+		// so it rewrites a dirty file the switch changes just as -f does. git reads
+		// --conflict=<style> as --merge (#470).
+		forced := o.has("f", "force", "discard-changes", "m", "merge", "conflict")
 		var paths []string
 		_, operands, afterDash, _ := gitCheckoutOperands(sub, rest)
 		// magicOnly is a name kept only because it looks like a pathspec: it is
@@ -2312,12 +2319,10 @@ func (st *state) gitSourceWrites(c *call, wd, sub string, rest []string) bool {
 		}
 		paths = po.operands
 	case "checkout":
-		before, after, dash := rest, []string(nil), false
-		if i := slices.Index(rest, "--"); i >= 0 {
-			before, after, dash = rest[:i], rest[i+1:], true
-		}
-		ops := parseOpts(before, "").operands
-		if parseOpts(before, "").has("patch", "p") || len(ops) == 0 {
+		// The value of --conflict is not an operand: read as one, it made the
+		// commit before it look like the source of a path (#470).
+		po, ops, after, dash := gitCheckoutOperands(sub, rest)
+		if po.has("patch", "p") || len(ops) == 0 {
 			return false
 		}
 		rev = ops[0]

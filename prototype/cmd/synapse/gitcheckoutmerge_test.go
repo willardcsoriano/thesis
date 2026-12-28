@@ -28,6 +28,29 @@ var checkoutMergeLines = []struct {
 	{line: "git -C . checkout -q -m HEAD~1"},
 	{line: "git switch -q -m --detach HEAD~1"},
 	{line: "git switch -q --merge --detach HEAD~1"},
+	// --conflict=<style> is --merge to git, given in any form (#470).
+	{line: "git checkout -q --conflict diff3 mod"},
+	{line: "git checkout -q --conflict=diff3 mod"},
+	{line: "git checkout -q --conflict merge mod"},
+	{line: "git checkout -q --conflict=zdiff3 mod"},
+	{line: "git checkout -q --confl diff3 mod"},
+	{line: "git checkout -q --conf=merge mod"},
+	{line: "git checkout -q mod --conflict diff3"},
+	{line: "git checkout -q --conflict diff3 mod --"},
+	{line: "git checkout -q --conflict diff3 --detach mod"},
+	{line: "git -C . checkout -q --conflict diff3 mod"},
+	{line: "git checkout -q --conflict diff3 mod && ls"},
+	{line: "git switch -q --conflict diff3 mod"},
+	{line: "git switch -q --conflict=merge mod"},
+	{line: "git switch -q --confl diff3 mod"},
+	{line: "git switch -q mod --conflict=diff3"},
+	{line: "git checkout -q --conflict diff3 -b nb mod"},
+	{line: "git checkout -q -b nb --conflict diff3 mod"},
+	{line: "git checkout -q --conflict=diff3 -b nb mod"},
+	{line: "git switch -q --conflict diff3 -c nb mod"},
+	{line: "git switch -q --conflict=diff3 -c nb mod"},
+	{line: "git checkout -q -m -b nb mod"},
+	{line: "git checkout -q mod --merge"},
 	// A switch with no -m refuses to carry the edit, so nothing is lost either way.
 	{line: "git checkout -q HEAD~1", undone: true},
 	{line: "git checkout -q -m master", undone: true}, // already there: nothing changes
@@ -46,6 +69,7 @@ func checkoutMergeRepo(t *testing.T) (dir, parent string) {
 	runGit(t, dir, "commit", "-q", "-m", "first")
 	put(t, filepath.Join(dir, "kept.txt"), "second\nline two\nline three\n")
 	runGit(t, dir, "commit", "-q", "-a", "-m", "second")
+	runGit(t, dir, "branch", "mod", "HEAD~1")
 	put(t, filepath.Join(dir, "kept.txt"), "second\nline two\nmy local edit\n")
 	t.Chdir(dir)
 	return dir, parent
