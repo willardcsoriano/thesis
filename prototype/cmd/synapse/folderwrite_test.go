@@ -20,6 +20,8 @@ func TestAFolderRemovedAndWrittenAgainIsRestored(t *testing.T) {
 	for _, mode := range []string{"strict", "capture"} {
 		for _, line := range []string{
 			"mv d e && rm -r e/in && mkdir e/in",
+			"rm d/in/f; mv d e; echo x > e/in/f",
+			"rm -r d/in; mv d e; mkdir e/in",
 			"rm -r d/in && mv d e && mkdir e/in",
 			"mv d e && rm -r e/in && mkdir -p e/in/new",
 			"mv d e && rm -r e/in && mv src e/in",
