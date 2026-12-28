@@ -2734,8 +2734,9 @@ func (st *state) cd(c *call) {
 	for _, a := range c.args {
 		if !strings.HasPrefix(a, "-") || a == "-" {
 			ops = append(ops, a)
-		} else if strings.ContainsRune(a, 'P') {
-			physical = true
+		} else if i := strings.LastIndexAny(a, "LP"); i >= 0 {
+			// Where both are given, bash takes the one named last.
+			physical = a[i] == 'P'
 		}
 	}
 	target := ""
@@ -2779,14 +2780,28 @@ func (st *state) cd(c *call) {
 		lost()
 		return
 	}
-	if physical && strings.Contains(target, "..") {
-		// -P resolves links before .., where the textual path does not.
-		real, err := filepath.EvalSymlinks(filepath.Join(sc.wd, target))
-		if err != nil {
+	if physical {
+		// -P leaves the shell in the folder a link leads to, and resolves links
+		// before "..", where the textual path does not (#457). The path is resolved
+		// as written: cleaning it first would drop a "..", and with it the link
+		// before it.
+		raw := target
+		if !filepath.IsAbs(raw) {
+			raw = sc.wd + "/" + raw
+		}
+		// The disk is followed here, so it must still say what the line will find.
+		if st.goneLink(p) || st.underGoneLink(p) || st.staleWalk(raw, true) {
 			lost()
 			return
 		}
-		p = real
+		if _, err := filepath.EvalSymlinks(raw); err != nil && strings.Contains(target, "..") {
+			lost()
+			return
+		}
+		// The resolver git -C uses, so that cd and git cannot read a folder
+		// differently. A folder the line makes is not on disk yet; what is above it
+		// is.
+		p = resolvedPath(gitChdir(c, sc.wd, target))
 	}
 	if st.isDir(p) {
 		// isDir, not the disk alone: a folder the line made or moved into place is

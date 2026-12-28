@@ -1360,8 +1360,8 @@ func repoRoot(from string) string {
 // gitChdir is the folder git moves to for "-C to" when it starts in dir. The system
 // follows a link before the `..` after it, and Clean does not: `-C L/..` with L a
 // link into a repository names the repository's root (#335). Resolve the path as
-// written; when it does not exist yet, keep the lexical one. ruleGit and cleanDir
-// share it, so no git subcommand reads the folder differently.
+// written; when it does not exist yet, keep the lexical one. ruleGit, cleanDir and
+// cd -P share it, so no git subcommand reads the folder differently from cd.
 func gitChdir(c *call, dir, to string) string {
 	if c.st != nil {
 		// A link the line made or took away is not on disk to resolve.
