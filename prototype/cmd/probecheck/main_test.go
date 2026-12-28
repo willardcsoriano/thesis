@@ -160,7 +160,7 @@ func TestRevertingAFixFailsTheCheck(t *testing.T) {
 		name, file, fixed, without, probe string
 	}{
 		{"#571: a loop condition is read again after the body", "internal/effects/analyze.go",
-			"if rereadsCondition(x) {", "if false && rereadsCondition(x) {", "571-37"},
+			"st.stmts(x.Cond, inner)\n", "_ = inner\n", "571-37"},
 		{"#590: rm -i may have kept what it named", "internal/effects/rules.go",
 			"st.virt.declinable[canonSpelling(p)] = true", "_ = canonSpelling(p)", "590-05"},
 	} {
