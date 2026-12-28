@@ -108,6 +108,11 @@ func TestASecondReadingThatChangesANameLosesNothing(t *testing.T) {
 		"b=new; while a=$b; test -z \"$q\"; do b=keep; q=1; done; echo x > $a",
 		// A folder only the second try makes: the move after the loop goes into it.
 		"until mkdir n; do rmdir n; done; mv keep n; echo x > n/keep",
+		// The second try of the condition takes away a file the body made: what is
+		// then moved or linked to the name is the person's.
+		"until unlink n; test -e flag; do echo y > n; touch flag; done; mv -n keep n; echo x > n",
+		"until unlink n; test -e flag; do echo y > n; touch flag; done; ln keep n; echo x > n",
+		"until unlink n; test -e flag; do echo y > n; touch flag; done; ln -s keep n; echo x > n",
 	})
 }
 

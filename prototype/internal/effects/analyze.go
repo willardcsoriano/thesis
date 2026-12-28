@@ -158,6 +158,19 @@ func newOverlay() *overlay {
 	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}, through: map[string]bool{}}
 }
 
+// unmade reports whether a name o holds as made by the line is gone in n. A
+// reading that removes one would otherwise be dropped with that removal, and what a
+// later part moves or links to the name would read as written over the line's own
+// file.
+func (o *overlay) unmade(n *overlay) bool {
+	for p := range o.created {
+		if _, ok := n.created[p]; !ok {
+			return true
+		}
+	}
+	return false
+}
+
 // sameNames reports whether o and n agree on what each name stands for.
 func (o *overlay) sameNames(n *overlay) bool {
 	return maps.Equal(o.movedFrom, n.movedFrom) && maps.Equal(o.origin, n.origin) && maps.Equal(o.shares, n.shares) &&
@@ -719,7 +732,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			// A variable or folder it would change may or may not have changed. What
 			// a file name would then stand for cannot be carried either way, so ask.
 			sc.join(sc.clone(), inner)
-			if !kept.sameNames(st.virt) {
+			if !kept.sameNames(st.virt) || kept.unmade(st.virt) {
 				st.askOnce("reads a loop condition again that changes what a name stands for, so what it reaches is not known beforehand")
 			}
 			kept.pending, kept.madeThenRemoved, kept.movedUnseen = st.virt.pending, st.virt.madeThenRemoved, st.virt.movedUnseen
