@@ -64,9 +64,11 @@ type job struct {
 	head, base result
 }
 
-// warning is what cmd/synapse/consent.go prints before a line undo may not
-// take back.
-var warning = regexp.MustCompile(`undo will NOT be able|Undo cannot take this back|Undo is not available right now`)
+// warning is what cmd/synapse/consent.go prints before a line that may lose a
+// file for good. Its message for network and administrator lines also begins
+// "Undo cannot take this back", and says the files are still copied, so only
+// the one that removes undo's own copies counts.
+var warning = regexp.MustCompile(`undo will NOT be able|Undo cannot take this back: it removes|Undo is not available right now`)
 
 const (
 	lineTimeout = 20 * time.Second // one synapse command
@@ -223,7 +225,8 @@ func buildBase(work string) (string, error) {
 		return "", err
 	}
 	tar, src := filepath.Join(work, "base.tar"), filepath.Join(work, "base")
-	if _, err := git("-C", top, "archive", "-o", tar, ref, "prototype"); err != nil {
+	// Not pilot: it holds the held-out corpus, and a killed run leaves src behind.
+	if _, err := git("-C", top, "archive", "-o", tar, ref, "prototype", ":!prototype/pilot"); err != nil {
 		return "", err
 	}
 	if err := os.Mkdir(src, 0o755); err != nil {

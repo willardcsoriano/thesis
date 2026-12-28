@@ -120,3 +120,8 @@
 {"name": "571-40", "setup": "mkdir o; echo user > o/f; echo src > s; echo keep > keep; echo two > k2", "line": "until unlink n; test -e flag; do echo y > n; touch flag; done; ln -s keep n; echo x > n"}
 {"name": "571-41", "setup": "mkdir o; echo user > o/f; echo src > s; echo keep > keep; echo two > k2", "line": "until test -e flag && unlink n; do echo y > n; touch flag; done; mv -n keep n; echo x > n"}
 {"name": "571-42", "setup": "mkdir o; echo user > o/f; echo src > s; echo keep > keep; echo two > k2", "line": "echo y > b; x=a; until unlink $x; test -e flag; do x=b; touch flag; done; mv -n keep b; echo x > b"}
+{"name": "627-01", "setup": "echo A > a; echo B > b", "line": "rm -i a && mv a b && echo curl"}
+{"name": "627-02", "setup": "echo A > a; echo B > b", "line": "rm -i a && mv a b && echo ssh"}
+{"name": "627-03", "setup": "echo A > a; echo B > b", "line": "rm -i a && mv a b && echo sudo"}
+{"name": "627-04", "setup": "echo A > a; echo B > b", "line": "rm -i a && mv a b && curl --version"}
+{"name": "627-05", "setup": "git init -q; echo A > a; echo B > b; git add a; git commit -qm one", "line": "rm -i a && mv a b; git fetch -q"}

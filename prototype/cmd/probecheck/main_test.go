@@ -136,6 +136,17 @@ func TestRunSideUndoesWhatItRan(t *testing.T) {
 	}
 }
 
+func TestBaseIsBuiltWithoutTheCorpora(t *testing.T) {
+	t.Setenv("PROBE_BASE", "HEAD")
+	work := testWork(t)
+	if _, err := buildBase(work); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(work, "base", "prototype", "pilot")); !os.IsNotExist(err) {
+		t.Errorf("the base was extracted with prototype/pilot in it (stat: %v)", err)
+	}
+}
+
 // Takes a reviewed fix back out of a copy of the module and checks that copy
 // against the module as it is. A fix whose text has moved fails here: point the
 // row at where it is now, or at another reviewed fix.
@@ -163,6 +174,8 @@ func TestRevertingAFixFailsTheCheck(t *testing.T) {
 			"st.stmts(x.Cond, inner)\n", "_ = inner\n", "571-37"},
 		{"#590: rm -i may have kept what it named", "internal/effects/rules.go",
 			"st.virt.declinable[canonSpelling(p)] = true", "_ = canonSpelling(p)", "590-05"},
+		{"#627: naming a network program excuses no loss", "internal/effects/rules.go",
+			"st.virt.declinable[canonSpelling(p)] = true", "_ = canonSpelling(p)", "627-01"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			probes := slices.DeleteFunc(slices.Clone(table), func(p probe) bool { return p.Name != c.probe })
