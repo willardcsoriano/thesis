@@ -160,3 +160,35 @@ func gitLongOptions(sub string, rest []string) (norm []string, unknown string) {
 	}
 	return norm, ""
 }
+
+// gitDryRun reports whether git add, stage, rm or mv with these arguments only
+// lists what it would do. git reads -n, --dry-run and any unique prefix of the long
+// name, and a later --no-dry-run (or a prefix of it) turns the dry run off again,
+// so a line is a dry run only when nothing on it may cancel one: with a cancel
+// anywhere it counts as the real command, which at worst asks once too often.
+// Reading stops at "--", after which the words are names.
+func gitDryRun(args []string) bool {
+	dry, cancel := false, false
+	for _, a := range args {
+		switch {
+		case a == "--":
+			return dry && !cancel
+		case strings.HasPrefix(a, "--"):
+			name, _, _ := strings.Cut(a[2:], "=")
+			if name == "" {
+				continue
+			}
+			if strings.HasPrefix("dry-run", name) {
+				dry = true
+			}
+			if n, ok := strings.CutPrefix(name, "no-"); ok && strings.HasPrefix("dry-run", n) {
+				cancel = true
+			}
+		case strings.HasPrefix(a, "-") && len(a) > 1:
+			if strings.Contains(a[1:], "n") {
+				dry = true
+			}
+		}
+	}
+	return dry && !cancel
+}

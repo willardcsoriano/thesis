@@ -38,8 +38,11 @@ type Effect struct {
 	// output is different bytes.
 	MovedTo string
 	// Hint marks effects that are not a plain path, e.g. "git-head".
-	Hint   string
-	Source string // text of the leaf command that produced it
+	Hint string
+	// GitIndex marks git's own rewrite of its index. It is captured like any
+	// write, but is not a change to the tree the line's other parts read.
+	GitIndex bool
+	Source   string // text of the leaf command that produced it
 }
 
 // IssueKind says why a command could not be given a clean effect set.

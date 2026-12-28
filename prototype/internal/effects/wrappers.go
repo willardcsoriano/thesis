@@ -181,7 +181,7 @@ scan:
 			p := st.rawAbs(isc, dir)
 			// isDir and not the disk alone, as for cd: the line may have made or
 			// moved the folder into place (#474).
-			if st.staleWalk(p, true) {
+			if st.staleWalk(p, true, false) {
 				st.askStaleWalk()
 				return
 			}
@@ -356,6 +356,12 @@ func (st *state) find(c *call) {
 	for _, a := range acts {
 		if a.kind == "delete" || len(a.inner) == 0 || !readOnlyForm(a.inner[0], a.inner[1:], true) {
 			needRun = true
+			continue
+		}
+		// env runs the command named after it, and git with a variable the line set
+		// is not a read by its words: both are analysed as commands (#552).
+		if a.inner[0] == "env" && len(a.inner) > 1 || a.inner[0] == "git" && gitVarSet(c.sc) {
+			needRun = true
 		}
 	}
 	if !needRun {
@@ -389,7 +395,7 @@ func (st *state) find(c *call) {
 		absRoots[i] = c.abs(r)
 		// A root reached through a link the line's changes lead to is not on disk
 		// to be compared with them.
-		if st.staleWalk(absRoots[i], true) {
+		if st.staleWalk(absRoots[i], true, false) {
 			st.askStaleWalk()
 			return
 		}
@@ -640,8 +646,20 @@ scan:
 			gitReads = false
 		}
 	}
+	// xargs adds options and operands the words do not show (`echo --output=x |
+	// xargs sort` writes x), so only a command read-only in every form passes on its
+	// words. Another that reads by its words asks (#552). The one git that gets
+	// here is git config, whose words already hold the stand-in operand.
 	if !gitReads && len(ro) > 0 && readOnlyForm(ro[0], ro[1:], true) {
-		return
+		if !roAlways[ro[0]] && ro[0] != "git" {
+			st.issue(IssueUnfollowed, c.src, "xargs can add an option that makes "+ro[0]+" write a file or run a program")
+			return
+		}
+		// Behind env with an assignment or an option the command is analysed: what
+		// env sets can load a program.
+		if !slices.ContainsFunc(full[:len(full)-len(ro)], func(a string) bool { return a != "env" }) {
+			return
+		}
 	}
 	var data []byte
 	switch {
