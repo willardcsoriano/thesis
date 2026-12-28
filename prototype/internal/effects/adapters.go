@@ -1685,7 +1685,7 @@ func ruleGit(st *state, c *call) {
 		if !st.gitIndexRepo(c, dirOpt, wd, root, "git add changes the index") {
 			return
 		}
-		st.requireTrustedLine(c, "git add changes the index")
+		st.askUntrustedIndex(c, "git add changes")
 		st.gitIndexWrite(c, wd)
 	case "rm":
 		if o.has("cached") {
@@ -1695,7 +1695,7 @@ func ruleGit(st *state, c *call) {
 			if !st.gitIndexRepo(c, dirOpt, wd, root, "git rm --cached changes the index") {
 				return
 			}
-			st.requireTrustedLine(c, "git rm --cached changes the index")
+			st.askUntrustedIndex(c, "git rm --cached changes")
 			st.gitIndexWrite(c, wd)
 			return
 		}
@@ -1725,7 +1725,7 @@ func ruleGit(st *state, c *call) {
 		if !st.gitIndexRepo(c, dirOpt, wd, root, "git mv changes the index") {
 			return
 		}
-		st.requireTrustedLine(c, "git mv changes the index")
+		st.askUntrustedIndex(c, "git mv changes")
 		st.gitIndexWrite(c, wd)
 	case "push":
 		if o.has("f", "force", "force-with-lease", "delete", "d", "mirror", "prune") {
