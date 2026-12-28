@@ -151,10 +151,13 @@ type overlay struct {
 	// directory the link leads to, so a later part naming the same files by the link's
 	// name would look for them where they are not.
 	through map[string]bool
+	// declinable holds the names an rm that asks first (-i, -I) removed. It exits 0
+	// when the answer is no, so a later part may still find the file there (#560).
+	declinable map[string]bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}, through: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}, through: map[string]bool{}, declinable: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -198,6 +201,9 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.through {
 		n.through[k] = v
+	}
+	for k, v := range o.declinable {
+		n.declinable[k] = v
 	}
 	n.madeThenRemoved, n.movedUnseen = o.madeThenRemoved, o.movedUnseen
 	return n
@@ -1434,6 +1440,10 @@ func (st *state) add(c *call, e Effect) {
 		return
 	}
 	e.Source = c.src
+	if st.virt.underDeclinable(e.Path) || (e.MovedTo != "" && st.virt.holdsDeclinable(e.Path)) {
+		st.issue(IssueUnresolved, c.src, whyDeclinable)
+		// The effect is still recorded, so that a confirmed line is captured.
+	}
 	if e.Kind == Remove && e.MovedTo == "" && e.Hint == "" && (e.Path == st.a.WD || strings.HasPrefix(st.a.WD, e.Path+"/")) {
 		// The directory the command runs in cannot be moved aside to a holding
 		// directory while the command is running in it.
@@ -1450,7 +1460,7 @@ func (st *state) add(c *call, e Effect) {
 		// disk shows there now.
 	}
 	if st.virt.underVacated(e.Path) {
-		st.issue(IssueUnresolved, c.src, "changes a name that the line moved something to and then moved away or removed, so what is there cannot be told")
+		st.issue(IssueUnresolved, c.src, whyVacated)
 		// The effect is still recorded, so that a confirmed line is captured.
 	}
 	// A change under a link the line made, or to the link, lands on what the link
@@ -1714,6 +1724,37 @@ func (o *overlay) vacate(p string) {
 	if _, filled := o.movedFrom[p]; filled {
 		o.vacated[p] = true
 	}
+}
+
+const (
+	whyVacated    = "changes a name that the line moved something to and then moved away or removed, so what is there cannot be told"
+	whyDeclinable = "names a file that an earlier rm -i may have kept, since rm succeeds when the answer is no"
+)
+
+// underDeclinable reports whether p, or a directory above it, is a name an rm
+// that asks first removed.
+func (o *overlay) underDeclinable(p string) bool {
+	if len(o.declinable) == 0 {
+		return false
+	}
+	for q := canonSpelling(p); q != "/" && q != "."; q = filepath.Dir(q) {
+		if o.declinable[q] {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsDeclinable reports whether such a name is below the directory p, which a
+// move of p would carry elsewhere.
+func (o *overlay) holdsDeclinable(p string) bool {
+	under := canonSpelling(p) + "/"
+	for q := range o.declinable {
+		if strings.HasPrefix(q, under) {
+			return true
+		}
+	}
+	return false
 }
 
 // underVacated reports whether p, or a directory above it, is a vacated name.
@@ -2408,8 +2449,23 @@ func (f fakeInfo) Sys() any           { return nil }
 // lstat is os.Lstat as the filesystem will look once the earlier parts of the
 // command line have run.
 func (st *state) lstat(p string) (fs.FileInfo, bool) {
+	fi, ok := st.lstatOverlay(p)
+	if !ok && st.virt.underVacated(p) && !st.virt.removedUnder(p) {
+		// The removal of this name may not have run, so it may hold the data the
+		// line moved there. Read as empty, a later rm or mv of it records nothing,
+		// and the loss is not asked about (#560).
+		st.issue(IssueUnresolved, st.src, whyVacated)
+	}
+	return fi, ok
+}
+
+// lstatOverlay is what lstat reads, before it doubts a name found empty.
+func (st *state) lstatOverlay(p string) (fs.FileInfo, bool) {
 	if st.throughLink(p) {
 		st.askLink()
+	}
+	if st.virt.underDeclinable(p) {
+		st.issue(IssueUnresolved, st.src, whyDeclinable)
 	}
 	if st.staleWalk(p, false) {
 		// What the disk shows is what gets captured if the line is confirmed.

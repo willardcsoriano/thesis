@@ -548,6 +548,7 @@ func ruleRm(st *state, c *call) {
 	// -d / --dir removes an empty folder; "--d" and "--di" are abbreviations of
 	// it, and no other rm option starts with "d" (#505).
 	dirs := o.has("d", "di", "dir")
+	asks := rmAsksFirst(o)
 	for _, op := range o.operands {
 		p := c.abs(op)
 		if rec && strings.HasSuffix(op, "/") && (st.isLink(p) || isDiskLink(p)) {
@@ -571,7 +572,27 @@ func ruleRm(st *state, c *call) {
 			continue
 		}
 		st.add(c, Effect{Kind: Remove, Path: p})
+		if asks {
+			st.virt.declinable[canonSpelling(p)] = true
+		}
 	}
+}
+
+// rmAsksFirst reports whether rm prompts before removing: the last of -i, -I,
+// --interactive and -f decides, and GNU rm takes any unique prefix of the long
+// forms. -I prompts only for some removals; it counts whenever it is given.
+func rmAsksFirst(o optSet) bool {
+	asks := false
+	for _, k := range o.order {
+		switch {
+		case k == "f" || (len(k) > 1 && strings.HasPrefix("force", k)):
+			asks = false
+		case k == "i" || k == "I" || (len(k) > 1 && strings.HasPrefix("interactive", k)):
+			v := o.flags[k]
+			asks = v != "never" && v != "no" && v != "none"
+		}
+	}
+	return asks
 }
 
 // isDiskLink reports whether p, as it stands on disk, is a symbolic link.

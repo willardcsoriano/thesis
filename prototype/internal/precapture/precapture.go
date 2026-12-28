@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -23,13 +24,21 @@ import (
 // folder dir. The line holds nothing else from the confirmed command.
 type Runner func(ctx context.Context, dir, line string) executor.Result
 
+// overwriters are the commands that change or replace a file that is there.
+var overwriters = regexp.MustCompile(`\b(awk|cp|dd|install|ln|mv|rsync|sed|shred|tee|truncate)\b`)
+
 // Covered reports whether Backup can save everything cmd overwrites or removes.
 // It is false, and the person is told before being asked, for a line that
-// writes a file its text does not name, that moves something and also removes,
-// or that holds a git clean next to a part whose effect cannot be told without
+// writes a file its text does not name, that moves something and also removes or
+// writes, that changes folder and also overwrites, or that holds a git clean next to a part whose effect cannot be told without
 // running it, and for a git reset --hard that may be of another repository.
 func Covered(cmd, wd string) bool {
 	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) {
+		return false
+	}
+	// Backup follows a cd for what rm and git clean remove, but reads what
+	// another command overwrites from the starting folder (#560, #568).
+	if classifier.ChangesFolder(cmd) && overwriters.MatchString(cmd) {
 		return false
 	}
 	// A command inside a substitution is checked as a line of its own, so a
@@ -58,8 +67,11 @@ func coveredLine(cmd, wd string) bool {
 	case plan.astray:
 		return false
 	}
+	// Undo puts a moved file back by moving it, so a later write or removal under
+	// its new name takes the file with it: "mv a b; echo n > b".
 	removes := len(plan.removes) > 0 || len(classifier.TrashTargets(cmd, wd)) > 0
-	return !(plan.moves && removes) && !classifier.IsGitCleanForce(cmd)
+	writes := len(classifier.ContentMutationTargets(cmd, wd)) > 0
+	return !(plan.moves && (removes || writes)) && !classifier.IsGitCleanForce(cmd)
 }
 
 // Backup runs every pre-execution backup that applies to
