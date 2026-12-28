@@ -19,11 +19,12 @@ A defect in the recoverability analysis (`prototype/internal/effects`): a `wget`
 
 - The log, the cookie jar, the rejected-URL log and the HSTS database are recorded as written, so they are saved first.
 - A `--warc-file`, a `--config` file and a `-e` command other than `robots` or a proxy can name a file that the line does not show, so they ask.
-- The last of `-O` and `--output-document`, and of `-P` and `--directory-prefix`, wins, as in `wget`.
+- Every value given to `-O` / `--output-document` and to `-P` / `--directory-prefix` is recorded, whichever `wget` obeys. Picking the last one needs every other option read as `wget` reads it: the first version of this fix took the `--output-document=-` in `--referer --output-document=-` for an option, though `wget` sends it as the referrer and writes the earlier `-O` file.
+- The long options that take the next word as their value are listed from `wget` 1.25.0's own report, so that word is not read as an option.
 - `wget` is read-only only when it saves nothing it fetches and names no file of its own other than a device such as `/dev/null`.
 
 **What now asks that ran before:** `-e`, `--config` and `--warc-file` on a line that fetches to standard output or only checks a URL, including lines that lost nothing.
 
-**Not covered:** `--backups` and a settings file named by `WGETRC` can still overwrite a file; they are tracked separately.
+**Not covered:** `--backups` and a settings file named by `WGETRC` can still overwrite a file (#580). `-x`, and `-nc` with `-k`, can replace one (#583). A shortened long option such as `--refer` is not read, so its value is taken as the next option (#553).
 
-**Tests:** `TestWgetWritesBesidesTheDownload` in `prototype/internal/effects/wget_test.go` (`go test ./internal/effects/ -run TestWgetWrites` from `prototype/`, passed 2026-12-28). The readings were also compared by hand with `wget` 1.25.0 against a local server on 2026-12-28, on lines the fix was not developed from.
+**Tests:** `TestWgetWritesBesidesTheDownload` and `TestWgetValueThatLooksLikeAnOption` in `prototype/internal/effects/wget_test.go` (`go test ./internal/effects/ -run TestWget` from `prototype/`, passed 2026-12-28). The readings were also compared with `wget` 1.25.0 against a local server on 2026-12-28, on 1500 random lines the fix was not developed from: of 507 that changed an existing file, the analysis missed 8, against 57 before the second version, and each of the 8 had `-x`, `-nc` with `-k`, or a shortened long option.

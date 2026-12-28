@@ -18,10 +18,10 @@ func TestWgetWritesBesidesTheDownload(t *testing.T) {
 		{"wget -O out.txt -o a.txt" + u, false, RecoverableWithCapture, []string{"create out.txt", "write a.txt"}, nil},
 		// --spider still empties the -O file.
 		{"wget --spider -O a.txt" + u, false, RecoverableWithCapture, log, saved},
-		// the last -O wins, however it is spelled
+		// every -O counts, however it is spelled: which one wins is not relied on
 		{"wget -qO- --output-document=a.txt" + u, false, RecoverableWithCapture, log, nil},
 		{"wget --output-document=- -O a.txt" + u, false, RecoverableWithCapture, log, nil},
-		{"wget -O a.txt --output-document=-" + u, false, Recoverable, nil, []string{"create x"}},
+		{"wget -O a.txt --output-document=-" + u, false, RecoverableWithCapture, log, nil},
 		{"wget -qO- --save-cookies a.txt" + u, false, RecoverableWithCapture, log, nil},
 		{"wget --spider --save-cookies=a.txt" + u, false, RecoverableWithCapture, log, saved},
 		{"wget -qO- --rejected-log=a.txt" + u, false, RecoverableWithCapture, log, nil},
@@ -41,5 +41,28 @@ func TestWgetWritesBesidesTheDownload(t *testing.T) {
 		{"wget -qO- -e robots=off" + u, false, Recoverable, nil, nil},
 		{"wget -qO- -e use_proxy=yes -e http_proxy=h:1" + u, false, Recoverable, nil, nil},
 		{"wget -qO- --save-cookies /dev/null" + u, false, Recoverable, nil, nil},
+	})
+}
+
+// An option's value may look like another option. wget takes the next word as the
+// value of --referer, -R and the rest, so it is not the -O or -P it looks like
+// (#558). The last line spells an option short, which is not read, so every value of
+// -O and -P counts as a file written.
+func TestWgetValueThatLooksLikeAnOption(t *testing.T) {
+	const u = " https://example.com/x"
+	log := []string{"write a.txt"}
+	runRuleCases(t, []ruleCase{
+		{"wget -q -O a.txt --referer --output-document=-" + u, false, RecoverableWithCapture, log, nil},
+		{"wget -q -O a.txt --header --output-document=-" + u, false, RecoverableWithCapture, log, nil},
+		{"wget -q -O a.txt -R --output-document=-" + u, false, RecoverableWithCapture, log, nil},
+		{"wget -q -O a.txt -A --output-document=-" + u, false, RecoverableWithCapture, log, nil},
+		{"wget -q -O a.txt -A -O-" + u, false, RecoverableWithCapture, log, nil},
+		{"wget -q --referer -o -O a.txt" + u, false, RecoverableWithCapture, log, []string{"create -O"}},
+		{"wget -q --referer -P -O a.txt" + u, false, RecoverableWithCapture, log, nil},
+		{"wget -q -c -P logs --referer --directory-prefix=d2" + u + ".log", false, RecoverableWithCapture, []string{"write logs/x.log"}, []string{"create d2/x.log"}},
+		{"wget -q -c -P logs --referer --spider" + u + ".log", false, RecoverableWithCapture, []string{"write logs/x.log"}, nil},
+		{"wget -qO- -A --spider -o a.txt" + u, false, RecoverableWithCapture, log, nil},
+		{"wget -q -O a.txt --refer --output-document=-" + u, false, RecoverableWithCapture, log, nil},
+		{"wget -q -c -P logs --refer --directory-prefix=d2" + u + ".log", false, RecoverableWithCapture, []string{"write logs/x.log", "create d2/x.log"}, nil},
 	})
 }
