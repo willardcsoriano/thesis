@@ -3,6 +3,7 @@ package effects
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -22,30 +23,35 @@ func askedFixture(t *testing.T) string {
 }
 
 // An rm that asks first exits 0 when the answer is no, so a later write to the
-// name lands in the file that was there.
+// name lands in the file that was there. The line asks either way, since it
+// makes a removed name again (#552); only an asking rm gives this reason too.
 func TestWriteAfterARemovalThatAsks(t *testing.T) {
-	for flags, want := range map[string]Class{
-		"-i":                    Unrecoverable,
-		"-I":                    Unrecoverable,
-		"-ri":                   Unrecoverable,
-		"-f -i":                 Unrecoverable,
-		"--interactive":         Unrecoverable,
-		"--interactive=always":  Unrecoverable,
-		"--interactive=once":    Unrecoverable,
-		"--inter":               Unrecoverable,
-		"":                      RecoverableWithCapture,
-		"-f":                    RecoverableWithCapture,
-		"-i -f":                 RecoverableWithCapture,
-		"--interactive=never":   RecoverableWithCapture,
-		"--interactive=no":      RecoverableWithCapture,
-		"-I --force":            RecoverableWithCapture,
-		"--force --interactive": Unrecoverable,
+	for flags, asks := range map[string]bool{
+		"-i":                    true,
+		"-I":                    true,
+		"-ri":                   true,
+		"-f -i":                 true,
+		"--interactive":         true,
+		"--interactive=always":  true,
+		"--interactive=once":    true,
+		"--inter":               true,
+		"":                      false,
+		"-f":                    false,
+		"-i -f":                 false,
+		"--interactive=never":   false,
+		"--interactive=no":      false,
+		"-I --force":            false,
+		"--force --interactive": true,
 	} {
 		line := "rm " + flags + " a.txt; echo x > a.txt"
 		t.Run(line, func(t *testing.T) {
 			a := analyze(t, askedFixture(t), line, false)
-			if v := a.Verdict(); v.Class != want {
-				t.Fatalf("class = %s, want %s; issues: %+v", v.Class, want, a.Issues)
+			if v := a.Verdict(); v.Class != Unrecoverable {
+				t.Fatalf("class = %s, want %s; issues: %+v", v.Class, Unrecoverable, a.Issues)
+			}
+			got := slices.ContainsFunc(a.Issues, func(i Issue) bool { return i.Reason == whyDeclinable })
+			if got != asks {
+				t.Fatalf("declinable reason given = %v, want %v; issues: %+v", got, asks, a.Issues)
 			}
 		})
 	}
