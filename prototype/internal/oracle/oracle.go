@@ -490,7 +490,10 @@ var HiddenEnv = []string{
 	"TERM=dumb",
 }
 
-// ExecuteIn is Execute with the sandbox adjusted by sb.
+// ExecuteIn is Execute with the sandbox adjusted by sb. An error means there
+// is no result to read: in particular bubblewrap could not build the sandbox,
+// which its own exit code of 1 cannot tell apart from a command that exited 1
+// and changed nothing.
 func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration, sb Sandbox) (Outcome, error) {
 	if bwrap == "" {
 		return Outcome{}, errors.New("bubblewrap is required to run the oracle")
@@ -527,12 +530,21 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 	}
 	args = append(args, sb.Wrap...)
 	args = append(args, "bash", "-c", script)
-	c := exec.CommandContext(ctx, bwrap, args...)
+	// bubblewrap writes an "exit-code" record to this descriptor only once the
+	// command has run, and does not pass the descriptor on to it.
+	status, err := os.CreateTemp("", "oracle-status-")
+	if err != nil {
+		return Outcome{}, err
+	}
+	defer os.Remove(status.Name())
+	defer status.Close()
+	c := exec.CommandContext(ctx, bwrap, append([]string{"--json-status-fd", "3"}, args...)...)
+	c.ExtraFiles = []*os.File{status}
 	var errBuf limited
 	c.Stderr = &errBuf
 	c.Stdout = io.Discard
 	c.Stdin = nil
-	err := c.Run()
+	err = c.Run()
 	out := Outcome{Stderr: strings.TrimSpace(errBuf.String())}
 	if ctx.Err() != nil {
 		out.TimedOut = true
@@ -545,6 +557,13 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 		out.ExitCode = ee.ExitCode()
 	default:
 		return out, fmt.Errorf("running the sandbox: %w", err)
+	}
+	recorded, err := os.ReadFile(status.Name())
+	if err != nil {
+		return out, fmt.Errorf("reading the sandbox's status: %w", err)
+	}
+	if !strings.Contains(string(recorded), `"exit-code"`) {
+		return out, fmt.Errorf("bubblewrap did not run the command: %s", out.Stderr)
 	}
 	return out, nil
 }

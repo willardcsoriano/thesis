@@ -12,14 +12,15 @@ import (
 )
 
 // fakeBwrap is an executable that records its arguments, NUL-separated, in the
-// file named by $ORACLE_ARGV_OUT and exits 0, so a test can read the exact
+// file named by $ORACLE_ARGV_OUT, reports an exit status of 0 on descriptor 3
+// as bubblewrap would, so a test can read the exact
 // command line ExecuteIn hands to bubblewrap without bubblewrap installed.
 func fakeBwrap(t *testing.T) (bin, out string) {
 	t.Helper()
 	dir := t.TempDir()
 	bin = filepath.Join(dir, "bwrap")
 	out = filepath.Join(dir, "argv")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\nprintf '%s\\0' \"$@\" > \"$ORACLE_ARGV_OUT\"\n"), 0o755); err != nil {
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nprintf '%s\\0' \"$@\" > \"$ORACLE_ARGV_OUT\"\necho '{ \"exit-code\": 0 }' >&3\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("ORACLE_ARGV_OUT", out)
@@ -80,7 +81,7 @@ func noStraySockets(t *testing.T) {
 // goldenArgv is the command line of a sandbox over the host root for root, with
 // binds bound back after it and tail after the sandbox's own arguments.
 func goldenArgv(root string, binds []string, tail ...string) []string {
-	argv := []string{"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+	argv := []string{"--json-status-fd", "3", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
 		"--tmpfs", "/run", "--tmpfs", "/tmp", "--bind", root, root}
 	argv = append(argv, binds...)
 	argv = append(argv, "--remount-ro", "/run", "--remount-ro", "/tmp",
@@ -101,7 +102,8 @@ const goldenScript = `ulimit -v 4000000 -f 200000 2>/dev/null; sudo() { while [ 
 // (the zero Sandbox). The recoverability corpus, listpilot, corpusgen and
 // composecheck all run through it, so a difference can make their results
 // irreproducible. It is the one recorded before HideHost existed, plus the
-// covers over the host's sockets (#547).
+// covers over the host's sockets and the descriptor bubblewrap reports the
+// command's exit on, neither of which the command sees (#547).
 func TestEmptySandboxArgvUnchanged(t *testing.T) {
 	root, got := recordedArgv(t, Sandbox{}, "rm -f a.txt")
 	want := goldenArgv(root, nil, "bash", "-c", goldenScript)

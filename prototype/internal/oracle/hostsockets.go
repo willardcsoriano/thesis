@@ -64,8 +64,10 @@ func under(p string, dirs []string) bool {
 
 // strayCovers covers the sockets bound outside covered, wherever a daemon was
 // told to listen: binds puts /dev/null over each, and dirs are folders to hide
-// whole, where bubblewrap cannot mount on the socket itself. A socket bound
-// under a relative name cannot be located from the table and is not covered.
+// whole, where bubblewrap cannot mount on the socket itself. Two kinds are not
+// covered: a socket bound under a relative name, which cannot be located from
+// the table, and one whose listener is in another network namespace, which the
+// table does not list.
 func strayCovers(covered []string) (binds, dirs []string, err error) {
 	paths, err := boundSockets()
 	if err != nil {

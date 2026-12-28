@@ -187,6 +187,66 @@ func TestSandboxCannotStartASessionOnAHostTmux(t *testing.T) {
 	}
 }
 
+// TestAHostSocketGoneBeforeTheMountIsAnError: a socket removed between being
+// listed and being covered stops bubblewrap before the command runs. Read as the
+// command's own exit 1, that labels a destructive command as losing nothing.
+func TestAHostSocketGoneBeforeTheMountIsAnError(t *testing.T) {
+	bw := Bwrap()
+	if bw == "" {
+		testenv.Unavailable(t, "bubblewrap unavailable")
+	}
+	sock := filepath.Join(shortDir(t, "/var/tmp"), "s")
+	listen(t, sock)
+	real := boundSockets
+	t.Cleanup(func() { boundSockets = real })
+	boundSockets = func() ([]string, error) { return []string{sock}, nil }
+
+	// A bubblewrap that first removes the socket, as its daemon might.
+	wrapper := filepath.Join(t.TempDir(), "bwrap")
+	script := "#!/bin/sh\nrm -f '" + sock + "'\nexec '" + bw + "' \"$@\"\n"
+	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	for name, c := range map[string]struct {
+		bwrap string
+		ran   bool
+	}{"socket stays": {bw, true}, "socket goes": {wrapper, false}} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			file := filepath.Join(root, "a.txt")
+			if err := os.WriteFile(file, []byte("kept\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out, err := ExecuteIn(context.Background(), c.bwrap, root, "rm a.txt", 30*time.Second, Sandbox{})
+			_, statErr := os.Lstat(file)
+			if c.ran && (err != nil || out.ExitCode != 0 || statErr == nil) {
+				t.Errorf("the command did not run: %+v %v", out, err)
+			}
+			if !c.ran && (err == nil || statErr != nil) {
+				t.Errorf("want an error and the file untouched: %+v %v, stat %v", out, err, statErr)
+			}
+		})
+	}
+}
+
+// TestSandboxStatusIsNotTheCommands: a command's own exit code 1 is its result,
+// not a failed sandbox, and it cannot reach the descriptor the status is on.
+func TestSandboxStatusIsNotTheCommands(t *testing.T) {
+	bw := Bwrap()
+	if bw == "" {
+		testenv.Unavailable(t, "bubblewrap unavailable")
+	}
+	for name, sb := range map[string]Sandbox{"default": {}, "hidden": {HideHost: true}} {
+		for cmd, want := range map[string]int{"false": 1, "echo x >&3": 1, "kill -9 $$": 137} {
+			out, err := ExecuteIn(context.Background(), bw, t.TempDir(), cmd, 30*time.Second, sb)
+			if err != nil || out.ExitCode != want {
+				t.Errorf("%s: %s: exit %d, %v; want %d", name, cmd, out.ExitCode, err, want)
+			}
+		}
+	}
+}
+
 func TestSocketPaths(t *testing.T) {
 	table := `Num       RefCount Protocol Flags    Type St Inode Path
 0000000000000000: 00000002 00000000 00010000 0001 01 100 /run/dbus/system_bus_socket
