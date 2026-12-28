@@ -10,11 +10,12 @@ import (
 // real line, and modelling one spelling of it after another kept leaving the next
 // spelling to lose a file unasked. An unknown asks (D34).
 
-// exactLongOpts holds every long option of the commands whose rules look options up by
-// their full names. getopt_long takes any unambiguous prefix of one, so such a rule
-// read a shortened option as no option at all: rm --recurs d was analysed as a plain
-// rm of a folder, which removes nothing (#491). A command with a rule, no entry here
-// and no reader of its own (ownLongOpts) has every long option asked about.
+// exactLongOpts lists, for the commands whose rules look options up by their full
+// names, the long options a line may spell out without being asked about. getopt_long
+// takes any unambiguous prefix of one, so such a rule read a shortened option as no
+// option at all: rm --recurs d was analysed as a plain rm of a folder, which removes
+// nothing (#491). A command with a rule, no entry here and no reader of its own
+// (ownLongOpts) has every long option asked about.
 var exactLongOpts = map[string]string{
 	"rm":       "dir force interactive no-preserve-root one-file-system preserve-root recursive verbose",
 	"rmdir":    "ignore-fail-on-non-empty parents verbose",
