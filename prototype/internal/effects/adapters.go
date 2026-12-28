@@ -394,6 +394,7 @@ func (st *state) extractInto(c *call, base string, names []string, o extractOpts
 			continue
 		}
 		if o.noClobber && exists {
+			st.askRemade(c, p)
 			continue
 		}
 		st.writeTo(c, p)

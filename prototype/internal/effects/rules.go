@@ -667,6 +667,7 @@ func ruleMv(st *state, c *call) {
 		}
 		if _, exists := st.lstat(target); exists {
 			if noClobber {
+				st.askRemade(c, target)
 				continue
 			}
 			if mvMaySkip(o) {
@@ -764,7 +765,9 @@ func (st *state) copyInto(c *call, sp, target string, o optSet, named bool) {
 		existed := false
 		if _, exists := st.lstat(dst); exists {
 			existed = true
-			if !noClobber {
+			if noClobber {
+				st.askRemade(c, dst)
+			} else {
 				st.add(c, Effect{Kind: Write, Path: dst})
 			}
 		} else {
@@ -1079,6 +1082,8 @@ func ruleLn(st *state, c *call) {
 					st.add(c, Effect{Kind: Create, Path: l})
 				}
 				st.markLink(l)
+			} else {
+				st.askRemade(c, l)
 			}
 			continue
 		}
@@ -1104,6 +1109,9 @@ func ruleMkdir(st *state, c *call) {
 				break
 			}
 		}
+		if len(missing) == 0 {
+			st.askRemade(c, p)
+		}
 		for i := len(missing) - 1; i >= 0; i-- {
 			st.add(c, Effect{Kind: Create, Path: missing[i], Dir: true})
 			if _, made := st.virt.madeAt(missing[i]); made {
@@ -1124,6 +1132,7 @@ func ruleTouch(st *state, c *call) {
 			// touch sets the times of what the link reaches.
 			st.askLink()
 		} else if st.exists(p) {
+			st.askRemade(c, p)
 			st.touch(p)
 		} else if !o.has("c", "no-create") {
 			st.add(c, Effect{Kind: Create, Path: p})
@@ -1489,6 +1498,7 @@ func ruleWget(st *state, c *call) {
 		}
 		switch {
 		case noClobber:
+			st.askRemade(c, target)
 		case overwrites:
 			st.add(c, Effect{Kind: Write, Path: target}) // -N replaces a newer copy, -c appends to it
 		default:

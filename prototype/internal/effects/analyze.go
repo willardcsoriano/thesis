@@ -1419,6 +1419,10 @@ type call struct {
 	// targets as the current user could miss what root can reach and read as "nothing
 	// found", so such commands are never resolved.
 	priv bool
+	// removes holds the names this command itself removes or moves away while they
+	// stand. A command that replaces a name (ln -sfn, mv -T) removes and makes it
+	// at once.
+	removes map[string]bool
 }
 
 func (c *call) abs(p string) string {
@@ -1428,7 +1432,45 @@ func (c *call) abs(p string) string {
 	return absIn(c.sc, p)
 }
 
+// askRemade asks when an earlier part of the line removed or moved away p, or a
+// folder above it, and this part makes or writes that name. Undo tells what was
+// there before the line from what the line made there by the name alone, and the
+// two have overwritten or buried each other (#416, #425, #549).
+func (st *state) askRemade(c *call, p string) {
+	if strings.HasPrefix(p, unknownWD) || !st.virt.wasRemoved(p) {
+		return
+	}
+	for q := canonSpelling(p); q != "/" && q != "."; q = filepath.Dir(q) {
+		if c.removes[q] {
+			return
+		}
+	}
+	st.issue(IssueUnfollowed, c.src, "makes or writes a name that the line removed or moved away earlier, which this analysis does not follow")
+}
+
+// add records an effect of the command c.
 func (st *state) add(c *call, e Effect) {
+	if e.Kind == Remove {
+		// A name an earlier part removed and nothing made since is not this command's
+		// to remove: the removal may not have run, so this one is recorded in case it
+		// did not, and what the command makes there is still made again.
+		p := canonSpelling(e.Path)
+		if _, made := st.virt.created[p]; made || !st.virt.wasRemoved(p) {
+			if c.removes == nil {
+				c.removes = map[string]bool{}
+			}
+			c.removes[p] = true
+		}
+	} else {
+		// The effect is still recorded, so that a confirmed line is captured.
+		st.askRemade(c, e.Path)
+	}
+	st.record(c, e)
+}
+
+// record is add without the question about a name the line removed: it also takes
+// an effect on data a move carried away, recorded at the path it had before.
+func (st *state) record(c *call, e Effect) {
 	if strings.HasPrefix(e.Path, unknownWD) {
 		st.issue(IssueUnresolved, c.src, errUnknownWD.Error())
 		return
@@ -1870,7 +1912,7 @@ func (st *state) addOriginal(c *call, root string, orig Effect) bool {
 		st.an.Effects = append(st.an.Effects, orig)
 		return true
 	}
-	st.add(c, orig)
+	st.record(c, orig)
 	return true
 }
 

@@ -128,3 +128,112 @@ func TestBackupOptionsAsk(t *testing.T) {
 	rows = append(rows, rareRow{"cp --back a.txt b.txt", true}, rareRow{"mv --suff=.bak a.txt b.txt", true})
 	runRareRows(t, setup, rows)
 }
+
+// #416, #425, #549: a line removes or moves away a path and later creates it again, or
+// moves onto it. What undo would put back at that name cannot be told.
+func TestRemadeNamesAsk(t *testing.T) {
+	setup := func(t *testing.T, dir string) {
+		put(t, filepath.Join(dir, "a.txt"), "a\n")
+		put(t, filepath.Join(dir, "b.txt"), "b\n")
+		put(t, filepath.Join(dir, "sub", "f"), "f\n")
+		for _, d := range []string{"emptyd", "dir_x/sub", "m", "n"} {
+			if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	var rows []rareRow
+	for _, line := range []string{
+		"rmdir emptyd && mkdir emptyd && rmdir emptyd",
+		"rmdir dir_x/sub && mkdir dir_x/sub && rmdir dir_x/sub",
+		"touch emptyd/x && rm -r emptyd && mkdir emptyd && rmdir emptyd",
+		"rmdir emptyd; touch emptyd",
+		"rmdir m n && mv sub m && rm -r m",
+		"mkdir m/n && rmdir m/n m && mv n m && rm -r m",
+		"mkdir m/n && rmdir m/n m && mkdir -p m/n/o && rmdir m/n/o m/n m",
+		"rm a.txt && echo new > a.txt",
+		"rm a.txt; echo new >> a.txt",
+		"rm -f a.txt; ln -sf b.txt a.txt",
+		"rm a.txt; touch a.txt",
+		"rm -r sub; mkdir -p sub",
+		"mv a.txt old.txt && mv b.txt a.txt",
+		"mv sub gone && mkdir sub && echo n > sub/f",
+		"(rm a.txt) && echo new > a.txt",
+		"rm a.txt && cp b.txt a.txt",
+		"mv a.txt sub/p && mv sub n2 && mv b.txt a.txt && mv n2/p b.txt && echo y >> b.txt",
+		"rm a.txt; ln -s b.txt a.txt",
+		"rm a.txt; cp -n b.txt a.txt",
+		"rm a.txt; mv -n b.txt a.txt",
+		"rm -r sub; mkdir sub",
+		"rm a.txt; rsync --ignore-existing b.txt a.txt",
+	} {
+		rows = append(rows, rareRow{line, true})
+	}
+	// Replacing a name is not making it again: one command does both.
+	rows = append(rows,
+		rareRow{"ln -sfn b.txt a.txt", false},
+		rareRow{"mv -T sub emptyd", false},
+		rareRow{"rm a.txt && echo new > c.txt", false},
+		rareRow{"mv a.txt old.txt && cp b.txt c.txt", false},
+	)
+	runRareRows(t, setup, rows)
+}
+
+// Lines that ran unasked and were undone exactly until #552 ask now. Asking only adds a
+// question: what was saved is still saved, so an approved one is still undone exactly.
+func TestApprovedRemadeNamesAreStillUndone(t *testing.T) {
+	setup := func(t *testing.T, dir string) {
+		put(t, filepath.Join(dir, "a.txt"), "a\n")
+		put(t, filepath.Join(dir, "b.txt"), "b\n")
+		put(t, filepath.Join(dir, "c.txt"), "c\n")
+		put(t, filepath.Join(dir, "sub", "f"), "f\n")
+		put(t, filepath.Join(dir, "dir_a", "item.txt"), "i\n")
+	}
+	for _, mode := range []string{"strict", "capture"} {
+		for _, line := range []string{
+			"mv a.txt b.txt && mv b.txt a.txt",
+			"mv a.txt b.txt ; mv b.txt c.txt ; mv c.txt a.txt",
+			"mv -u --update=all a.txt b.txt && echo x > a.txt",
+			"mv a.txt a.bak && cp b.txt a.txt",
+			"rm a.txt && touch a.txt",
+			"rm -rf sub && mkdir sub",
+			"mkdir L2 && rmdir L2 && touch L2",
+			"mkdir L2 && rmdir L2 && ln -s dir_a L2",
+		} {
+			t.Run(mode+"/"+strings.NewReplacer("&&", "then", " ", "_", "/", "~").Replace(line), func(t *testing.T) {
+				dir := t.TempDir()
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				t.Setenv("SYNAPSE_RESOLVE", "never")
+				setup(t, dir)
+				t.Chdir(dir)
+				before := takeTree(t, dir)
+
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut, questions bytes.Buffer
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				confirm := func(q string) bool { questions.WriteString(q + "\n"); return true }
+				runLoop(context.Background(), ollama.New(server.URL), "m", "tidy", confirm, &out, &errOut, journal)
+				said := questions.String() + errOut.String()
+
+				if !strings.Contains(said, cannotTell) {
+					t.Fatalf("not asked as one the analysis cannot read:\n%s", said)
+				}
+				if len(treesnap.Diff(before, takeTree(t, dir))) == 0 {
+					t.Fatalf("the line did not run:\n%s", said)
+				}
+				entry, ok, err := undo.PeekLastJournal(journal)
+				if err != nil || !ok {
+					t.Fatalf("no journal entry: ok=%v err=%v\n%s", ok, err, said)
+				}
+				if res := undo.ApplySafely(entry); len(res.Errs) != 0 || res.Aborted {
+					t.Errorf("undo errors: %v (aborted %v)", res.Errs, res.Aborted)
+				}
+				if d := treesnap.Diff(before, takeTree(t, dir)); len(d) != 0 {
+					t.Errorf("after undo the folder differs: %q\n%s", d, said)
+				}
+			})
+		}
+	}
+}

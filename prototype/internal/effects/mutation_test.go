@@ -35,7 +35,8 @@ func TestMutationGapsShellAndRules(t *testing.T) {
 		// bash: `>&WORD` with a file name sends both streams to that file.
 		{"echo x >& a.txt", false, RecoverableWithCapture, []string{"write a.txt"}, nil},
 		// a file removed earlier on the line no longer exists, so touch makes a new one
-		{"rm a.txt && touch a.txt", false, RecoverableWithCapture, []string{"remove a.txt", "create a.txt"}, nil},
+		// The line asks, since it makes a removed name again (#552).
+		{"rm a.txt && touch a.txt", false, Unrecoverable, []string{"remove a.txt", "create a.txt"}, nil},
 		// an arithmetic for loop runs its body
 		{"for ((i=0;i<2;i++)); do rm a.txt; done", false, RecoverableWithCapture, []string{"remove a.txt"}, nil},
 		// xxd's second operand is an output file it overwrites
@@ -294,13 +295,15 @@ func TestEarlierPartMayHaveFailed(t *testing.T) {
 	// as if every part succeeded. After ;, ||, a pipe, or a branch, a later part can
 	// run although an earlier one failed, so a removal may not have happened, a cd may
 	// have left the shell where it was, and a branch's assignment may not have run.
+	// Each line that makes a removed name again asks (#552); the effects show what is
+	// still captured when it is approved.
 	runRuleCases(t, []ruleCase{
 		// the move may fail, leaving a.txt for the redirect to overwrite
-		{"mv a.txt tmp/ || echo x > a.txt", false, RecoverableWithCapture, []string{"write a.txt"}, nil},
-		{"mv a.txt tmp/; echo x > a.txt", false, RecoverableWithCapture, []string{"write a.txt"}, nil},
-		{"rm a.txt | echo x > a.txt", false, RecoverableWithCapture, []string{"write a.txt"}, nil},
+		{"mv a.txt tmp/ || echo x > a.txt", false, Unrecoverable, []string{"write a.txt"}, nil},
+		{"mv a.txt tmp/; echo x > a.txt", false, Unrecoverable, []string{"write a.txt"}, nil},
+		{"rm a.txt | echo x > a.txt", false, Unrecoverable, []string{"write a.txt"}, nil},
 		// after &&, the move did happen, and the redirect makes a new file
-		{"mv a.txt tmp/ && echo x > a.txt", false, Recoverable, nil, []string{"write a.txt"}},
+		{"mv a.txt tmp/ && echo x > a.txt", false, Unrecoverable, nil, []string{"write a.txt"}},
 		// rm runs only where cd failed, or after a cd that may have failed
 		{"cd logs || rm a.txt", false, Unrecoverable, nil, nil},
 		{"cd logs; rm *", false, Unrecoverable, nil, nil},
@@ -317,10 +320,10 @@ func TestEarlierPartMayHaveFailed(t *testing.T) {
 		{"x=a.txt; while false; do x=b.txt; done; rm $x", false, Unrecoverable, nil, nil},
 		// a path removed and made again: if the removal failed, the last write
 		// overwrites the original (found by the round 10 review)
-		{"mv a.txt b.txt && echo n > a.txt; echo x > a.txt", false, RecoverableWithCapture, []string{"write a.txt"}, nil},
-		{"rm a.txt && touch a.txt; echo x > a.txt", false, RecoverableWithCapture, []string{"write a.txt"}, nil},
-		{"rm a.txt && echo n > a.txt && echo x > a.txt", false, RecoverableWithCapture, nil, []string{"write a.txt"}},
+		{"mv a.txt b.txt && echo n > a.txt; echo x > a.txt", false, Unrecoverable, []string{"write a.txt"}, nil},
+		{"rm a.txt && touch a.txt; echo x > a.txt", false, Unrecoverable, []string{"write a.txt"}, nil},
+		{"rm a.txt && echo n > a.txt && echo x > a.txt", false, Unrecoverable, nil, []string{"write a.txt"}},
 		// a branch's removal may not have happened
-		{"if test -f q; then rm a.txt; fi && echo y > a.txt", false, RecoverableWithCapture, []string{"write a.txt"}, nil},
+		{"if test -f q; then rm a.txt; fi && echo y > a.txt", false, Unrecoverable, []string{"write a.txt"}, nil},
 	})
 }
