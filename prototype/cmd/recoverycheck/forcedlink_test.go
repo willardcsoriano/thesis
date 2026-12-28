@@ -67,7 +67,6 @@ func TestForcedLinksAndNoClobberOrderStillRestore(t *testing.T) {
 		"mv --no-clob a.txt b.txt",
 		"mv --no-clob -f a.txt notes.txt",
 		"mv -u a.txt new.txt && echo x > new.txt",
-		"mv -u --update=all a.txt b.txt && echo x > a.txt",
 		"mv -n -u a.txt b.txt && rm a.txt",
 		"mv --exchange a.txt b.txt",
 		"echo y | cp -ni a.txt b.txt",

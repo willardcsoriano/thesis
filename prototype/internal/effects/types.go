@@ -38,8 +38,11 @@ type Effect struct {
 	// output is different bytes.
 	MovedTo string
 	// Hint marks effects that are not a plain path, e.g. "git-head".
-	Hint   string
-	Source string // text of the leaf command that produced it
+	Hint string
+	// GitIndex marks git's own rewrite of its index. It is captured like any
+	// write, but is not a change to the tree the line's other parts read.
+	GitIndex bool
+	Source   string // text of the leaf command that produced it
 }
 
 // IssueKind says why a command could not be given a clean effect set.
@@ -53,16 +56,31 @@ const (
 	IssueOpaque
 	// IssueUnrecoverable: modelled, and known not to be restorable by capturing files.
 	IssueUnrecoverable
+	// IssueUnfollowed: the command is modelled and its effects are listed, but it
+	// has a shape the analysis is not trusted to follow (#552). It asks, and what
+	// was listed is still captured first.
+	IssueUnfollowed
 )
 
 func (k IssueKind) String() string {
-	return [...]string{"unresolved", "opaque", "unrecoverable"}[k]
+	return [...]string{"unresolved", "opaque", "unrecoverable", "unfollowed"}[k]
 }
 
 type Issue struct {
 	Kind   IssueKind
 	Source string
 	Reason string
+}
+
+// PlanStands reports that the plan is still what to capture before running: every
+// issue is one that asks without putting the listed effects in doubt.
+func (a *Analysis) PlanStands() bool {
+	for _, is := range a.Issues {
+		if is.Kind != IssueUnfollowed {
+			return false
+		}
+	}
+	return true
 }
 
 // Analysis is the raw result of analysing one command line.

@@ -947,10 +947,12 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		}
 		extras := detectRiskExtras(cmd)
 		extras.ownState = touchesOwnState(cmd, gd)
+		// The analysis, when on, asks about these itself.
+		extras.misread = gd == nil && precapture.Misread(cmd)
 		// Without undo, nothing that changes files may run unasked; with the
 		// analysis off there is no telling what does, so everything asks.
 		changesWithoutUndo := cfg.noUndo && (gd == nil || gd.Analysis == nil || !gd.Analysis.ReadOnly())
-		if verdict == classifier.Irreversible || (gd != nil && gd.Confirm) || extras.privileged || extras.network || extras.ownState || changesWithoutUndo || len(extras.emptiesBeforeReading) > 0 {
+		if verdict == classifier.Irreversible || (gd != nil && gd.Confirm) || extras.privileged || extras.network || extras.ownState || changesWithoutUndo || extras.misread || len(extras.emptiesBeforeReading) > 0 {
 			if verdict != classifier.Irreversible {
 				switch {
 				case gd != nil && gd.Confirm:
@@ -961,6 +963,8 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 					reason = "undo is not available"
 				case len(extras.emptiesBeforeReading) > 0 && !extras.privileged && !extras.network:
 					reason = "empties a file before reading it"
+				case extras.misread && !extras.privileged && !extras.network:
+					reason = "holds file names the shell may read differently"
 				case extras.privileged:
 					reason = "uses administrator rights"
 				default:
@@ -1057,9 +1061,9 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		var trashed []undo.TrashedItem
 		var gitReset string
 		var metadataBackups []undo.MetadataBackup
-		if journalPath != "" && wd != "" && gd != nil && gd.Confident {
-			// The analysis found nothing it could not resolve, so its effect set is
-			// complete and its plan replaces the legacy backups for this step.
+		if journalPath != "" && wd != "" && gd != nil && gd.PlanStands {
+			// The analysis listed everything the command touches, so its plan
+			// replaces the legacy backups for this step.
 			e, errs := gd.Capture(wd, cmd)
 			if len(errs) > 0 {
 				// The person was told undo could put this back, or it ran without
@@ -1073,6 +1077,13 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				cfg.problem(errOut, "I couldn't save a copy of what this command changes, so I did not run it. Nothing was changed.", detail, "error: could not save a copy first, so the command was not run: "+detail+"\n")
 				taskOutcome = outcomeCaptureFailed
 				return exitCodeFor(taskOutcome)
+			}
+			// The plan takes every removal on the line to run. One may not (rm -i
+			// answered no), and the line then writes over files that are still
+			// there, so a line in doubt also gets the copies taken without a
+			// plan (#560).
+			if !gd.Confident {
+				copyOverwritten(&e, wd, cmd, errOut)
 			}
 			gateEntry = &e
 		} else if journalPath != "" && wd != "" {
@@ -1332,6 +1343,28 @@ func shorten(s string, n int) string {
 	return string([]rune(s)[:n]) + "…"
 }
 
+// copyOverwritten adds to e a copy of each file precapture reads cmd as
+// overwriting that e does not hold yet.
+func copyOverwritten(e *undo.Entry, wd, cmd string, errOut io.Writer) {
+	held := map[string]bool{}
+	for _, cb := range e.ContentBackups {
+		held[cb.Path] = true
+	}
+	var more []string
+	for _, p := range precapture.ContentTargets(cmd, wd) {
+		if !held[p] {
+			held[p] = true
+			more = append(more, p)
+		}
+	}
+	backups, errs := undo.BackupContent(more)
+	for _, err := range errs {
+		// The line was warned about, so a copy that fails does not stop it.
+		fmt.Fprintf(errOut, "warning: could not back up a file before running: %v\n", err)
+	}
+	e.ContentBackups = append(e.ContentBackups, backups...)
+}
+
 // backupBeforeIrreversible is precapture.Backup.
 func backupBeforeIrreversible(ctx context.Context, cmd, wd string, errOut io.Writer) ([]undo.ContentBackup, []undo.TrashedItem, string, []undo.MetadataBackup) {
 	return precapture.Backup(ctx, cmd, wd, errOut, executor.RunIn)
@@ -1382,7 +1415,7 @@ func sameDecision(a, b *gate.Decision) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	if a.Confirm != b.Confirm || a.Confident != b.Confident || a.Verdict.Class != b.Verdict.Class {
+	if a.Confirm != b.Confirm || a.Confident != b.Confident || a.PlanStands != b.PlanStands || a.Verdict.Class != b.Verdict.Class {
 		return false
 	}
 	pa, _ := json.Marshal(a.Plan)

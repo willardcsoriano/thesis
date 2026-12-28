@@ -102,6 +102,9 @@ func planKeeps(e Entry) []plannedKeep {
 		add(item.OriginalPath, keepClear) // restored from the trash into this slot
 	}
 	for _, cb := range e.ContentBackups {
+		if cb.linkOnly() && cb.linkIntact() {
+			continue // nothing is written, and a moved file may be reached through it
+		}
 		add(cb.Path, keepClear) // its old content is written here
 		if cb.LinkTarget != "" {
 			add(cb.LinkTarget, keepClear) // and, through a link, here
@@ -159,7 +162,7 @@ func ApplySafely(e Entry) SafeResult {
 	// would set the current versions aside and then fail, half done
 	// (finding r2-atk6-05).
 	for _, cb := range e.ContentBackups {
-		if _, err := os.Lstat(cb.BackupPath); err != nil {
+		if _, err := os.Lstat(cb.BackupPath); err != nil && !cb.linkOnly() {
 			res.Errs = append(res.Errs, fmt.Errorf("nothing was undone: the saved copy of %s is missing (%s)", cb.Path, cb.BackupPath))
 		}
 	}

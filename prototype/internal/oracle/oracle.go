@@ -505,7 +505,7 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 		return Outcome{}, err
 	}
 	script := CapShim + SudoShim + cmd
-	var args []string
+	var build func() ([]string, error)
 	if sb.HideHost {
 		// A process cap, set inside the sandbox's user namespace so that it
 		// counts only the command's processes. The default sandbox's script
@@ -516,35 +516,26 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 			return Outcome{}, err
 		}
 		defer os.RemoveAll(identity)
-		if args, err = hiddenArgs(identity, root, sb); err != nil {
-			return Outcome{}, err
-		}
+		build = func() ([]string, error) { return hiddenArgs(identity, root, sb) }
 	} else {
-		var err error
-		if args, err = HostMounts(root, sb); err != nil {
-			return Outcome{}, err
+		build = func() ([]string, error) {
+			args, err := HostMounts(root, sb)
+			if err != nil {
+				return nil, err
+			}
+			args = append(args, "--unshare-all", "--die-with-parent")
+			args = append(args, UnsetHostEnv()...)
+			return append(args, "--chdir", root, "--setenv", "HOME", home, "--setenv", "PWD", root, "--"), nil
 		}
-		args = append(args, "--unshare-all", "--die-with-parent")
-		args = append(args, UnsetHostEnv()...)
-		args = append(args, "--chdir", root, "--setenv", "HOME", home, "--setenv", "PWD", root, "--")
 	}
-	args = append(args, sb.Wrap...)
-	args = append(args, "bash", "-c", script)
-	// bubblewrap writes an "exit-code" record to this descriptor only once the
-	// command has run, and does not pass the descriptor on to it.
-	status, err := os.CreateTemp("", "oracle-status-")
-	if err != nil {
-		return Outcome{}, err
-	}
-	defer os.Remove(status.Name())
-	defer status.Close()
-	c := exec.CommandContext(ctx, bwrap, append([]string{"--json-status-fd", "3"}, args...)...)
-	c.ExtraFiles = []*os.File{status}
 	var errBuf limited
-	c.Stderr = &errBuf
-	c.Stdout = io.Discard
-	c.Stdin = nil
-	err = c.Run()
+	ran, err := RunSandbox(ctx, bwrap, func() ([]string, error) {
+		args, err := build()
+		if err != nil {
+			return nil, err
+		}
+		return append(append(args, sb.Wrap...), "bash", "-c", script), nil
+	}, &errBuf)
 	out := Outcome{Stderr: strings.TrimSpace(errBuf.String())}
 	if ctx.Err() != nil {
 		out.TimedOut = true
@@ -558,11 +549,7 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 	default:
 		return out, fmt.Errorf("running the sandbox: %w", err)
 	}
-	recorded, err := os.ReadFile(status.Name())
-	if err != nil {
-		return out, fmt.Errorf("reading the sandbox's status: %w", err)
-	}
-	if !strings.Contains(string(recorded), `"exit-code"`) {
+	if !ran {
 		return out, fmt.Errorf("bubblewrap did not run the command: %s", out.Stderr)
 	}
 	return out, nil
@@ -695,6 +682,7 @@ func (l *limited) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 func (l *limited) String() string { return string(l.b) }
+func (l *limited) Reset()         { l.b = nil }
 
 // Setup runs a fixture's setup script in dir, on the host; an empty script does
 // nothing. Git there sees none of the caller's GIT_ variables and ignores the

@@ -15,9 +15,7 @@ const rmdirSetup = nestingSetup + " && mkdir -p emptyd dir_x/sub symd && ln -s .
 func TestRmdirOfADirectoryTheLineChangedRestoresExactly(t *testing.T) {
 	bw := workingBwrap(t)
 	for _, cmd := range []string{
-		// A directory the line made, removed again, then another thing made there.
-		"mkdir L2 && rmdir L2 && ln -s dir_a L2",
-		"mkdir L2 && rmdir L2 && touch L2",
+		// A directory the line made and removed again.
 		"mkdir -p n/m && rmdir n/m n",
 		// A directory the line emptied: rmdir then removes it.
 		"rm dir_a/item.txt && rmdir dir_a",
@@ -51,6 +49,9 @@ func TestRmdirItCannotDecideIsNotExecuted(t *testing.T) {
 	bw := workingBwrap(t)
 	for _, cmd := range []string{
 		"mkdir L2 && rmdir L2 && ln -s dir_a L2 && cp L2/* dir_c",
+		// Another thing made where the line removed a directory asks (#552).
+		"mkdir L2 && rmdir L2 && ln -s dir_a L2",
+		"mkdir L2 && rmdir L2 && touch L2",
 		"rm dir_a/item.txt ; rmdir dir_a",
 		"rm dir_a/item.txt || rmdir dir_a",
 		"cp -r dir_a dir_n && rm dir_n/item.txt && rmdir dir_n",

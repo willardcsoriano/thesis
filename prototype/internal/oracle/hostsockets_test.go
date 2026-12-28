@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -187,47 +188,82 @@ func TestSandboxCannotStartASessionOnAHostTmux(t *testing.T) {
 	}
 }
 
-// TestAHostSocketGoneBeforeTheMountIsAnError: a socket removed between being
-// listed and being covered stops bubblewrap before the command runs. Read as the
-// command's own exit 1, that labels a destructive command as losing nothing.
-func TestAHostSocketGoneBeforeTheMountIsAnError(t *testing.T) {
+// TestAHostSocketGoneBeforeTheMount: a socket and its folder removed between
+// being listed and being covered stop bubblewrap before the command runs. The
+// sandbox is built again from a new listing (#586), and one that cannot be
+// built is an error: read as the command's own exit 1, it would label a
+// destructive command as losing nothing.
+func TestAHostSocketGoneBeforeTheMount(t *testing.T) {
 	bw := Bwrap()
 	if bw == "" {
 		testenv.Unavailable(t, "bubblewrap unavailable")
 	}
-	sock := filepath.Join(shortDir(t, "/var/tmp"), "s")
-	listen(t, sock)
-	real := boundSockets
-	t.Cleanup(func() { boundSockets = real })
-	boundSockets = func() ([]string, error) { return []string{sock}, nil }
-
-	// A bubblewrap that first removes the socket, as its daemon might.
-	wrapper := filepath.Join(t.TempDir(), "bwrap")
-	script := "#!/bin/sh\nrm -f '" + sock + "'\nexec '" + bw + "' \"$@\"\n"
-	if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
+	// removing is a bubblewrap that first removes what matches gone, as its
+	// daemon might.
+	removing := func(t *testing.T, gone string) string {
+		t.Helper()
+		wrapper := filepath.Join(t.TempDir(), "bwrap")
+		script := "#!/bin/sh\nfor s in " + gone + "; do [ -S \"$s\" ] && rm -f \"$s\" && rmdir \"${s%/*}\"; done\nexec '" + bw + "' \"$@\"\n"
+		if err := os.WriteFile(wrapper, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return wrapper
+	}
+	list := func(t *testing.T, sockets func() []string) {
+		real := boundSockets
+		t.Cleanup(func() { boundSockets = real })
+		boundSockets = func() ([]string, error) { return sockets(), nil }
+	}
+	fixture := func(t *testing.T) (root, file string) {
+		t.Helper()
+		root = t.TempDir()
+		file = filepath.Join(root, "a.txt")
+		if err := os.WriteFile(file, []byte("kept\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return root, file
 	}
 
-	for name, c := range map[string]struct {
-		bwrap string
-		ran   bool
-	}{"socket stays": {bw, true}, "socket goes": {wrapper, false}} {
-		t.Run(name, func(t *testing.T) {
-			root := t.TempDir()
-			file := filepath.Join(root, "a.txt")
-			if err := os.WriteFile(file, []byte("kept\n"), 0o644); err != nil {
+	t.Run("goes once", func(t *testing.T) {
+		kept := filepath.Join(shortDir(t, "/var/tmp"), "s")
+		listen(t, kept)
+		gone := filepath.Join(shortDir(t, "/var/tmp"), "s")
+		listen(t, gone)
+		list(t, func() []string { return []string{kept, gone} })
+		root, file := fixture(t)
+		// /dev/null over a socket that still listens: a character device.
+		out, err := ExecuteIn(context.Background(), removing(t, "'"+gone+"'"), root, "[ -c '"+kept+"' ] && rm a.txt", 30*time.Second, Sandbox{})
+		if err != nil || out.ExitCode != 0 {
+			t.Fatalf("the command did not run with the socket covered: %+v %v", out, err)
+		}
+		if _, err := os.Lstat(file); err == nil {
+			t.Error("a.txt is still there")
+		}
+	})
+	t.Run("another each time", func(t *testing.T) {
+		parent := shortDir(t, "/var/tmp")
+		n := 0
+		list(t, func() []string {
+			n++
+			dir := filepath.Join(parent, strconv.Itoa(n))
+			if err := os.Mkdir(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
-			out, err := ExecuteIn(context.Background(), c.bwrap, root, "rm a.txt", 30*time.Second, Sandbox{})
-			_, statErr := os.Lstat(file)
-			if c.ran && (err != nil || out.ExitCode != 0 || statErr == nil) {
-				t.Errorf("the command did not run: %+v %v", out, err)
-			}
-			if !c.ran && (err == nil || statErr != nil) {
-				t.Errorf("want an error and the file untouched: %+v %v, stat %v", out, err, statErr)
-			}
+			listen(t, filepath.Join(dir, "s"))
+			return []string{filepath.Join(dir, "s")}
 		})
-	}
+		root, file := fixture(t)
+		out, err := ExecuteIn(context.Background(), removing(t, "'"+parent+"'/*/s"), root, "rm a.txt", 30*time.Second, Sandbox{})
+		if err == nil || !strings.Contains(err.Error(), "did not run the command") {
+			t.Errorf("want an error: %+v %v", out, err)
+		}
+		if _, err := os.Lstat(file); err != nil {
+			t.Errorf("the file was touched: %v", err)
+		}
+		if n != setupTries {
+			t.Errorf("built %d times, want %d", n, setupTries)
+		}
+	})
 }
 
 // TestSandboxStatusIsNotTheCommands: a command's own exit code 1 is its result,

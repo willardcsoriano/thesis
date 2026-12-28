@@ -671,7 +671,7 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | `chgrp` | as chown |
 | `chmod` | changes the mode of each operand, and with -R of everything under it (captured as a metadata record); an octal mode equal to the current one is no change |
 | `chown` | changes ownership of each operand, recursively with -R (metadata record) |
-| `cp` | copies each source: an existing destination is overwritten (captured), a new one created; directories only with -r/-a, walked file by file; --parents creates the intermediate directories; -b makes a backup file |
+| `cp` | copies each source: an existing destination is overwritten (captured), a new one created; directories only with -r/-a, walked file by file; --parents creates the intermediate directories; a backup option asks |
 | `curl` | -o, -O, -D, -c write their files; a request that sends data or uses a method other than GET or HEAD is unrecoverable; -K and trace options are unresolved |
 | `dd` | writes the of= file; a raw device is unrecoverable |
 | `gawk` | as awk |
@@ -682,7 +682,7 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | `ln` | creates each link; -f over an existing file removes that file (captured whole, not through the new link) |
 | `mawk` | as awk |
 | `mkdir` | creates each missing directory, and with -p each missing parent |
-| `mv` | moves each source: onto a new name, a create plus a removal that undo reverses by moving back; onto an existing name, an overwrite (captured); -n skips; -b also makes a backup file |
+| `mv` | moves each source: onto a new name, a create plus a removal that undo reverses by moving back; onto an existing name, an overwrite (captured); -n skips; a backup option asks |
 | `nawk` | as awk |
 | `prename` | as rename |
 | `rename` | resolved by rename -n (both the util-linux and the Perl tool): each rename is a move, and onto an existing name also an overwrite |
@@ -701,7 +701,7 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | `unxz` | as gzip, in reverse |
 | `unzip` | resolved by unzip -Z1: writes or creates each member and the directories above it, overwriting with -o and never with -n; -j drops directories; -L and -B rename what they write and are unresolved |
 | `unzstd` | as gzip, in reverse |
-| `wget` | creates the file named by the URL (index.html for a trailing slash), or NAME.1 when NAME exists, since wget never replaces by default; -N and -c overwrite; -O writes its file; -o, -a, --save-cookies, --rejected-log and --hsts-file write theirs; --warc-file, --config and a -e command other than robots or a proxy are unresolved; recursive and server-named downloads are unresolved |
+| `wget` | creates the file named by the URL, query included (index.html for a bare host or a trailing slash), or NAME.1 when NAME exists, since wget never replaces by default; -N and -c overwrite, unless -nc keeps the file, which -k and --convert-file-only override; -O writes its file; -o, -a, --save-cookies, --rejected-log and --hsts-file write theirs; --warc-file, --config and a -e command other than robots or a proxy are unresolved; recursive and server-named downloads, -x, -E, -K with -k, --delete-after with -nc, --backups, --default-page, --restrict-file-names, a URL with % or a shortened option that matters are unresolved |
 | `xz` | as gzip; a --format other than xz or auto, and --files, are unresolved |
 | `zip` | writes the archive (NAME.zip when the name has no suffix): an existing one is rewritten (captured), a new one created; -m deletes the inputs once archived (captured, since the archive is a copy), with -r whole directories; -d deletes entries inside the archive; any other option, and -m with a pattern zip matches itself, are unresolved |
 | `zstd` | as gzip, except that the original is kept unless --rm; -o names the output; output directories and file lists are unresolved |
@@ -806,7 +806,7 @@ Read-only only in some forms:
 | `tar` | in list (-t) or diff (-d) mode |
 | `unzip` | with -l, -Z, -t, -v, -p, -z, or -c |
 | `curl` | with no output option and nothing sent |
-| `wget` | with --spider or -O -, and no option that writes a file, such as a log |
+| `wget` | with a plain --spider or -O -, and no option that writes a file, such as a log |
 | `git` | with a read-only subcommand (status, log, diff, show, ...) or the listing form of branch, tag, remote, config, stash, reflog, worktree, submodule; never with --output, or a subcommand option that runs a program |
 | `base64, base32` | without -o |
 | `date` | without -s or --set, and with no operand but a +FORMAT |

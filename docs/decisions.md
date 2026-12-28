@@ -65,6 +65,7 @@ This file records architectural and research design decisions that have been mad
   - [D57 — The algorithm is the thesis's one contribution; the user study validates it in use, with Windows-primary participants on two machines](#d57--the-algorithm-is-the-thesiss-one-contribution-the-user-study-validates-it-in-use-with-windows-primary-participants-on-two-machines)
   - [D58 — synapse chooses its model from the machine's memory and cores at each start](#d58--synapse-chooses-its-model-from-the-machines-memory-and-cores-at-each-start)
   - [D59 — The user study observes natural use of SynapseOS on one rented server, with no interface comparison](#d59--the-user-study-observes-natural-use-of-synapseos-on-one-rented-server-with-no-interface-comparison)
+  - [D60 — Rare line shapes are asked about, not modelled spelling by spelling](#d60--rare-line-shapes-are-asked-about-not-modelled-spelling-by-spelling)
 
 ## Decisions
 
@@ -1122,3 +1123,34 @@ Matching the lag removes only its unequal part. By the same reasoning, equal lag
 **Rejected.** Keeping the Windows comparison and the usability and workload scales: they answer no research question. A scripted task list: the commands would be the ones we imagined. No participants at all: the corpus answers the research questions, but its requests are not from people watching their own goal.
 
 **What would change it.** The adviser asking for a comparison or an interface measure; a pilot that yields too few data-losing commands.
+
+---
+
+### D60 — Rare line shapes are asked about, not modelled spelling by spelling
+
+**Status:** Decided 2026-12-27 by the owner (#552). It applies D34's "unknown asks" to shapes the analysis did try to model.
+
+**Context.** Reviews kept finding the next spelling of the same shape: a shortened long option; `lnk/`, then `lnk/.`, then `lnk/sub/..`; a folder removed, made again and removed again. Each fix for one spelling added code that the next review broke. These shapes are rare in a real line, an unneeded question is a small cost, and only a file lost unasked is a defect.
+
+**Decision.** A line with one of these shapes asks.
+
+| Shape | What it costs a line that was harmless | Where the cases are |
+|---|---|---|
+| A name the line removed or moved away and then makes or writes again | `rm -rf build && mkdir build` and swaps ask | #416, #425, #549 |
+| A long option the command's rule does not know by its exact name | a shortened option asks | #491 |
+| A backup option of `cp`, `mv`, `ln` or `install` | every backup copy asks | #473 |
+| A git variable set on the line, or `xargs` feeding a command that has a writing form | `GIT_DIR=other git log`, `xargs sed -n` and `xargs sort` ask | #490 |
+| Git tracking a start point under `refs/remotes/` that it may refuse | `git checkout -t origin/x` asks, also with one remote | #535 |
+| With the analysis off, a carriage return, or a `~` after `=` or `:` | `ls a:~` asks | #550 |
+| A commit name that is both a branch and a tag, a `-` or `@{-N}` that cannot be told, or a git command other than a read run with `-C` through a name the line removed, moved or linked | those lines ask | reviews of #447 and #441 |
+
+Where the line is understood well enough, the question keeps the copies, so an approved line can still be undone. The plain cases of each family keep their real fix. The mechanics are in `defects/i552-rare-shapes-ask.md`.
+
+**Rejected.**
+- *Modelling each spelling exactly:* the work did not converge, and each fix was new code that could lose a file.
+- *A rule for hard links written through either name (#546):* the loss does not happen through `synapse undo`, so there is nothing to ask about.
+- *Reading fetch refspecs to tell which remote refs git can track:* it needs `git config` on the list of commands the resolvers may run, which is a decision of its own.
+
+**What would change it.** One of these shapes turning out to be common in real use, so that the question teaches a person to approve without reading; it would then be modelled, with its own tests.
+
+**Enforced by:** `prototype/cmd/synapse/rareshapes_test.go`, `prototype/internal/effects/rareshapes_test.go`, `gittrack_test.go` beside it, and `prototype/internal/precapture/misread_test.go`.

@@ -9,9 +9,12 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
+
+	"mvdan.cc/sh/v3/syntax"
 
 	"synapseos/internal/classifier"
 	"synapseos/internal/executor"
@@ -23,23 +26,31 @@ import (
 // folder dir. The line holds nothing else from the confirmed command.
 type Runner func(ctx context.Context, dir, line string) executor.Result
 
+// overwriters are the commands that change or replace a file that is there.
+var overwriters = regexp.MustCompile(`\b(awk|cp|dd|install|ln|mv|rsync|sed|shred|tee|truncate)\b`)
+
 // Covered reports whether Backup can save everything cmd overwrites or removes.
 // It is false, and the person is told before being asked, for a line that
-// writes a file its text does not name, that moves something and also removes,
-// or that holds a git clean next to a part whose effect cannot be told without
+// writes a file its text does not name, that moves something and also removes or
+// writes, that changes folder and also overwrites, or that holds a git clean next to a part whose effect cannot be told without
 // running it, and for a git reset --hard that may be of another repository.
 // It is false for a command that replaces files it cannot name from the line
 // (after a change of folder), and for a forced ln onto a file that is there
 // (#568). It is also false for a line this package would read differently from
-// bash (see readsDifferentlyFromBash).
+// bash (see Misread).
 func Covered(cmd, wd string) bool {
-	if readsDifferentlyFromBash(cmd) {
+	if Misread(cmd) {
 		return false
 	}
 	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) || classifier.WritesUnresolvable(cmd) {
 		return false
 	}
 	if _, replaces := classifier.ForcedLinkReplaces(cmd, wd); replaces {
+		return false
+	}
+	// Backup follows a cd for what rm and git clean remove, but reads what
+	// another command overwrites from the starting folder (#560, #568).
+	if classifier.ChangesFolder(cmd) && overwriters.MatchString(cmd) {
 		return false
 	}
 	// Backup saves the first command of each kind of overwrite, so a line with
@@ -61,14 +72,51 @@ func Covered(cmd, wd string) bool {
 	return coveredLine(cmd, wd)
 }
 
-// readsDifferentlyFromBash reports a carriage return, which the reader takes
-// for a separator and bash keeps in the word (so "rm f<CR>" removes a file named
-// f<CR>). It is rare, so the line asks and says undo may not bring files back
-// instead of the reader modelling the spelling (#550, the ask rule of #552, D34
-// "unknown asks"): a question costs one answer, a file lost unasked cannot be
-// brought back.
-func readsDifferentlyFromBash(cmd string) bool {
-	return strings.Contains(cmd, "\r")
+// Misread reports a line whose words the copy made before running may read
+// differently from bash: one holding a carriage return, which bash keeps as
+// part of a word and the parser ends the word at, or an unquoted ~ after = or :,
+// which bash may expand where the text keeps it (#550). cd and rm are followed
+// with such words as bash keeps them, and echo and printf change no file their
+// words name, so a line of those alone is not one unless a redirect targets such
+// a word.
+func Misread(cmd string) bool {
+	if strings.ContainsRune(cmd, '\r') {
+		return true
+	}
+	if !strings.Contains(cmd, "=~") && !strings.Contains(cmd, ":~") {
+		return false
+	}
+	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
+	if err != nil {
+		return true
+	}
+	tilde, other := false, false
+	syntax.Walk(f, func(n syntax.Node) bool {
+		switch n := n.(type) {
+		case *syntax.Word:
+			tilde = tilde || laterTilde(n)
+		case *syntax.Redirect:
+			other = other || n.Word != nil && laterTilde(n.Word)
+		case *syntax.CallExpr:
+			args := n.Args
+			for len(args) > 1 {
+				if v, _, ok := plainWord(args[0]); !ok || (v != "command" && v != "builtin") {
+					break
+				}
+				args = args[1:]
+			}
+			if len(args) > 0 {
+				switch v, _, ok := plainWord(args[0]); {
+				case !ok:
+					other = true
+				case v != "cd" && v != "rm" && v != "echo" && v != "printf":
+					other = true
+				}
+			}
+		}
+		return true
+	})
+	return tilde && other
 }
 
 // coveredLine is Covered for one line, without reading its substitutions.
@@ -83,8 +131,17 @@ func coveredLine(cmd, wd string) bool {
 	case plan.astray:
 		return false
 	}
+	// Undo puts a moved file back by moving it, so a later write or removal under
+	// its new name takes the file with it: "mv a b; echo n > b".
 	removes := len(plan.removes) > 0 || len(classifier.TrashTargets(cmd, wd)) > 0
-	return !(plan.moves && removes) && !classifier.IsGitCleanForce(cmd)
+	writes := len(classifier.ContentMutationTargets(cmd, wd)) > 0
+	return !(plan.moves && (removes || writes)) && !classifier.IsGitCleanForce(cmd)
+}
+
+// ContentTargets are the files Backup copies the contents of before cmd runs.
+func ContentTargets(cmd, wd string) []string {
+	targets, _, _ := backupTargets(cmd, wd, true)
+	return targets
 }
 
 // Backup runs every pre-execution backup that applies to

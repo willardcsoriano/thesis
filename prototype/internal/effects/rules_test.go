@@ -323,8 +323,8 @@ func TestMutationFoundGaps(t *testing.T) {
 		// read-only forms of pacman and sysctl
 		{"pacman -Qi bash", false, Recoverable, nil, nil},
 		{"sysctl vm.swappiness", false, Recoverable, nil, nil},
-		// -b inside a cluster still makes a backup of the file being replaced
-		{"cp -bv a.txt b.txt", false, RecoverableWithCapture, []string{"write b.txt", "create b.txt~"}, nil},
+		// -b inside a cluster is still a backup option, which asks (#552)
+		{"cp -bv a.txt b.txt", false, Unrecoverable, nil, nil},
 	})
 }
 
@@ -378,8 +378,9 @@ func TestSubstitutionNestedTooDeeplyAsks(t *testing.T) {
 // not, and what the analysis cannot decide it asks about.
 func TestRmdirByTheOverlay(t *testing.T) {
 	runRuleCases(t, []ruleCase{
-		// A directory the line made and removed is gone, so a link made there lands on it.
-		{"mkdir L2 && rmdir L2 && ln -s logs L2", false, Recoverable, nil, []string{"create L2/logs"}},
+		// A directory the line made and removed is gone, so a link made there lands on
+		// it. The line asks, since it makes that name again (#552).
+		{"mkdir L2 && rmdir L2 && ln -s logs L2", false, Unrecoverable, nil, []string{"create L2/logs"}},
 		{"mkdir -p n/m && rmdir n/m n", false, Recoverable, []string{"create n", "create n/m"}, []string{"remove n", "remove n/m"}},
 		// A directory the line emptied.
 		{"rm logs/x.log logs/y.log && rmdir logs", false, RecoverableWithCapture, []string{"remove logs", "remove logs/x.log"}, nil},
