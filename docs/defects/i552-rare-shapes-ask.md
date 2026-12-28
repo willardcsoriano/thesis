@@ -19,9 +19,9 @@ Families of defects in what runs unasked or is promised back by undo, recorded o
 
 ### A name removed and made again
 
-Replaces the separate fixes for #416, #425 and #549. Undo tells what was at a name before the line from what the line made there by the name alone.
+Replaces the separate fixes for #416 and #549. #425 was already answered by the fix for #505, and the moved-folder case it left is covered here. Undo tells what was at a name before the line from what the line made there by the name alone.
 
-**Command shape:** `rmdir d && mkdir d && rmdir d` (#416), a move onto a name an earlier move left free (#425), and in capture mode `mkdir a/n && rmdir a/n a && mv b a && rm -r a` (#549).
+**Command shape:** `rmdir d && mkdir d && rmdir d` (#416), a move onto a name an earlier move left free (the case left of #425), and in capture mode `mkdir a/n && rmdir a/n a && mv b a && rm -r a` (#549).
 
 **Cost:** undo left a file or folder missing, or put the wrong content at a name.
 
