@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -160,6 +161,47 @@ func TestIndexLinesAreUndoneNotAskedAbout(t *testing.T) {
 			}
 			if errs := undo.Apply(entry); len(errs) != 0 {
 				t.Errorf("undo errors: %v", errs)
+			}
+			if after := gitState(t, dir); after != beforeState {
+				t.Errorf("after undo git shows something else\nbefore:\n%s\nafter:\n%s", beforeState, after)
+			}
+		})
+	}
+}
+
+// Through a link from outside the repository, git changes the index of the
+// repository the link leads into, and undo puts that one back (#335, #432). In the
+// lines, L is the link.
+func TestIndexLinesThroughALinkAreUndone(t *testing.T) {
+	// A subtest's TempDir is named after the line, "&&" included, so the
+	// link a line names is kept in the parent's.
+	links := t.TempDir()
+	for i, line := range []string{"cd L && git add -A", "git -C L add -A", "git -C L rm --cached tracked.txt"} {
+		t.Run(line, func(t *testing.T) {
+			dir := rewindRepo(t)
+			link := filepath.Join(links, "L"+strconv.Itoa(i))
+			if err := os.Symlink(dir, link); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("SYNAPSE_ANALYSIS", "strict")
+			beforeState := gitState(t, dir)
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			server := scriptedOllamaServer(t, []string{strings.Replace(line, " L ", " "+link+" ", 1), "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			runLoop(context.Background(), ollama.New(server.URL), "m", "tidy up", func(string) bool { return true }, &out, &errOut, journal)
+			if strings.Contains(errOut.String(), "undo will NOT") {
+				t.Fatalf("asked, but the index copy undoes it:\n%s", errOut.String())
+			}
+			if gitState(t, dir) == beforeState {
+				t.Fatalf("the line changed nothing, so the row proves nothing:\n%s\n%s", out.String(), errOut.String())
+			}
+			entry, ok, err := undo.PeekLastJournal(journal)
+			if err != nil || !ok {
+				t.Fatalf("no journal entry: %v", err)
+			}
+			if res := undo.ApplySafely(entry); len(res.Errs) != 0 {
+				t.Errorf("undo errors: %v", res.Errs)
 			}
 			if after := gitState(t, dir); after != beforeState {
 				t.Errorf("after undo git shows something else\nbefore:\n%s\nafter:\n%s", beforeState, after)

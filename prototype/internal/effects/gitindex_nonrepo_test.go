@@ -7,9 +7,9 @@ import (
 )
 
 // The index copy is of the repository git finds around the folder it runs in. These
-// commands run in a folder with no repository around it, or reach one through a
-// link, and so change the index of a repository the copy is not of. Each must ask
-// (#432, review of 92203afb).
+// commands run in a folder with no repository around it and name one, or reach a
+// folder through a link that is not there yet, and so change the index of a
+// repository the copy would not be of. Each must ask (#432, review of 92203afb).
 func TestGitIndexOutsideTheRepositoryAround(t *testing.T) {
 	base := t.TempDir()
 	repo := filepath.Join(base, "o")
@@ -38,10 +38,8 @@ func TestGitIndexOutsideTheRepositoryAround(t *testing.T) {
 		"export GIT_DIR=o/.git GIT_WORK_TREE=o; git add f",
 		"export GIT_DIR=o/.git GIT_WORK_TREE=o; git rm --cached f",
 		"export GIT_DIR=o/.git GIT_WORK_TREE=o; git mv f g",
-		// a link that is already there
-		"cd K && git add f",
-		"git -C K add f",
-		"git -C K rm --cached f",
+		// a folder the line makes below a link: it is not there to resolve yet
+		"mkdir K/n && git -C K/n add ../f",
 		// a link made on the line itself, which does not exist when it is analysed
 		"ln -s o/sub L; cd L && git add f",
 		"ln -s o/sub L; git -C L add f",
@@ -57,6 +55,37 @@ func TestGitIndexOutsideTheRepositoryAround(t *testing.T) {
 		a := analyze(t, base, cmd, true)
 		if len(a.Issues) != 0 {
 			t.Errorf("%s: asked: %v", cmd, a.Issues)
+		}
+	}
+}
+
+// A link that is already there is followed, as git follows it, so the index that is
+// saved is the one of the repository the link leads into (#335, #432).
+func TestGitIndexThroughALinkIsSaved(t *testing.T) {
+	base := t.TempDir()
+	repo := filepath.Join(base, "o")
+	if err := os.MkdirAll(filepath.Join(repo, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(repo, "sub", "f"), []byte("f"), 0o644)
+	for _, args := range [][]string{{"init", "-q"}, {"add", "sub/f"}} {
+		if out, err := execIn(repo, "git", args...); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	if err := os.Symlink(filepath.Join("o", "sub"), filepath.Join(base, "K")); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{"cd K && git add f", "git -C K add f", "git -C K rm --cached f"} {
+		a := analyze(t, base, cmd, true)
+		saved := false
+		for _, e := range a.Effects {
+			if e.Kind == Write && resolvedPath(e.Path) == resolvedPath(filepath.Join(repo, ".git", "index")) {
+				saved = true
+			}
+		}
+		if !saved {
+			t.Errorf("%s: the index of the repository the link leads into is not saved: %v %v", cmd, rel(base, a), a.Issues)
 		}
 	}
 }

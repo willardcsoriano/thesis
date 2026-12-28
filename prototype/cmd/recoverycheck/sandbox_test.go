@@ -62,7 +62,7 @@ func TestSandboxRunUnderUnlistableTempDir(t *testing.T) {
 	if err := os.WriteFile(sibling, []byte("host\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	exit, _, err := sandboxRun(bw, wd, "echo in > inside.txt; echo out > "+filepath.Join(tmp, "escape.txt")+"; echo gone > "+sibling, "")
+	exit, _, err := sandboxRun(bw, wd, "echo in > inside.txt; echo out > "+filepath.Join(tmp, "escape.txt")+"; echo gone > "+sibling, "", "", defaultTime)
 	if err != nil {
 		t.Fatalf("sandboxRun: %v", err)
 	}
@@ -85,16 +85,16 @@ func TestSandboxRunUnderUnlistableTempDir(t *testing.T) {
 func TestSandboxRunTellsSetupFailureFromCommandFailure(t *testing.T) {
 	bw := workingBwrap(t)
 	wd := t.TempDir()
-	exit, _, err := sandboxRun(bw, wd, "exit 1", "")
+	exit, _, err := sandboxRun(bw, wd, "exit 1", "", "", defaultTime)
 	if err != nil || exit != 1 {
 		t.Fatalf("command exiting 1: exit=%d err=%v, want 1 and no error", exit, err)
 	}
-	exit, _, err = sandboxRun(bw, wd, "exit 0", "")
+	exit, _, err = sandboxRun(bw, wd, "exit 0", "", "", defaultTime)
 	if err != nil || exit != 0 {
 		t.Fatalf("command exiting 0: exit=%d err=%v", exit, err)
 	}
 	missing := filepath.Join(wd, "does-not-exist")
-	_, _, err = sandboxRun(bw, missing, "true", "")
+	_, _, err = sandboxRun(bw, missing, "true", "", "", defaultTime)
 	if err == nil || !strings.Contains(err.Error(), "bubblewrap did not run the command") {
 		t.Fatalf("binding a missing fixture: err=%v, want the setup failure reported", err)
 	}

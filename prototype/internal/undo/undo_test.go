@@ -1045,3 +1045,96 @@ func mustRename(t *testing.T, oldpath, newpath string) {
 		t.Fatalf("rename %s -> %s: %v", oldpath, newpath, err)
 	}
 }
+
+// A file trashed from a path where the line then made a folder (git checkout of a
+// path below what was a file) comes back, and the folder the line made goes.
+func TestApplyRestoresTrashedFileWhereTheLineMadeAFolder(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	file := filepath.Join(dir, "d")
+	if err := os.WriteFile(file, []byte("now a file"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	items, errs := TrashPreserve([]string{file})
+	if len(errs) != 0 || len(items) != 1 {
+		t.Fatalf("TrashPreserve: items=%+v errs=%v", items, errs)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "d", "in.txt"), []byte("made by the line"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entry := Entry{Command: "git checkout HEAD -- d/in.txt", Dir: dir, Trashed: items, Created: []string{"d/in.txt"}}
+	if errs := Apply(entry); len(errs) != 0 {
+		t.Fatalf("Apply returned errors: %v", errs)
+	}
+	if got, err := os.ReadFile(file); err != nil || string(got) != "now a file" {
+		t.Errorf("d = %q (err %v), want the file back", got, err)
+	}
+}
+
+// A folder trashed from a path where the line then made a file comes back, and the
+// file the line made goes.
+func TestApplyRestoresTrashedFolderWhereTheLineMadeAFile(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	folder := filepath.Join(dir, "clean.txt")
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, "inner.txt"), []byte("untracked"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	items, errs := TrashPreserve([]string{folder})
+	if len(errs) != 0 || len(items) != 1 {
+		t.Fatalf("TrashPreserve: items=%+v errs=%v", items, errs)
+	}
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(folder, []byte("made by the line"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entry := Entry{Command: "git checkout HEAD~1 -- clean.txt", Dir: dir, Trashed: items}
+	if errs := Apply(entry); len(errs) != 0 {
+		t.Fatalf("Apply returned errors: %v", errs)
+	}
+	if got, err := os.ReadFile(filepath.Join(folder, "inner.txt")); err != nil || string(got) != "untracked" {
+		t.Errorf("inner.txt = %q (err %v), want the folder's file back", got, err)
+	}
+}
+
+// What the line did not make stays: a folder holding a file nobody listed as created
+// is not cleared, and the restore reports it.
+func TestApplyDoesNotClearAFolderHoldingOtherFiles(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	file := filepath.Join(dir, "d")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	items, errs := TrashPreserve([]string{file})
+	if len(errs) != 0 || len(items) != 1 {
+		t.Fatalf("TrashPreserve: items=%+v errs=%v", items, errs)
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(file, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(file, "theirs.txt")
+	if err := os.WriteFile(other, []byte("not the line's"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if errs := Apply(Entry{Command: "x", Dir: dir, Trashed: items}); len(errs) == 0 {
+		t.Error("want an error for a folder that holds a file the line did not make")
+	}
+	if _, err := os.Stat(other); err != nil {
+		t.Errorf("a file the line did not make was removed: %v", err)
+	}
+}

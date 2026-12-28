@@ -66,8 +66,10 @@ func TestMutationGapsShellAndRules(t *testing.T) {
 		// -exec runs in find's starting directory, so a relative path in it is relative to that
 		// xargs -n 2 runs one mv per pair
 		{"printf 'a.txt c.txt b.txt d.txt' | xargs -n 2 mv", true, Recoverable, []string{"create c.txt", "create d.txt"}, nil},
-		// git -c takes a value: the subcommand comes after it
-		{"git -c core.pager=cat log", false, Recoverable, nil, nil},
+		// git -c takes a value: the subcommand comes after it. The setting only changes
+		// how output is shown; one that names a program is asked about (#471).
+		{"git -c color.ui=always log", false, Recoverable, nil, nil},
+		{"git -c core.pager=cat log", false, Unrecoverable, nil, nil},
 		// service with no action is a form the analysis does not model
 		{"service nginx", false, Unrecoverable, nil, nil},
 	})
@@ -199,10 +201,11 @@ func TestMutationGapsGit(t *testing.T) {
 		// switch -c makes a branch, undone by switching back and deleting it
 		{"git switch -c feature", true, RecoverableWithCapture, nil, nil},
 	})
-	// reset --hard overwrites the edited tracked file, and nothing else
+	// reset --hard overwrites the edited tracked file and the index (which it
+	// also resets, and which undo puts back from a copy), and nothing else
 	a := analyze(t, wd, "git reset --hard", true)
 	for _, e := range a.Effects {
-		if e.Kind == Write && e.Path != filepath.Join(wd, "a.txt") {
+		if e.Kind == Write && e.Path != filepath.Join(wd, "a.txt") && e.Path != filepath.Join(wd, ".git", "index") {
 			t.Errorf("reset --hard writes only edited tracked files, got a write of %s", e.Path)
 		}
 	}

@@ -383,6 +383,14 @@ func Bwrap() string {
 	return p
 }
 
+// CapShim limits the memory a command may use and the size of a file it may
+// write. Every label is made under it.
+const CapShim = "ulimit -v 4000000 -f 200000 2>/dev/null; "
+
+// LabelTime is the time limit a corpus command is labelled under. A command
+// still running then is killed, and the label is of the tree it has left.
+const LabelTime = 3 * time.Second
+
 // SudoShim makes privilege prefixes transparent: the fixture is owned by the
 // current user, so what the command does to it is the same with or without root.
 const SudoShim = `sudo() { while [ $# -gt 0 ]; do case "$1" in -u|-g|-h|-p|-C|-D|-r|-t|-T|-U) shift 2;; -*) shift;; *) break;; esac; done; "$@"; }; doas() { sudo "$@"; }; `
@@ -435,6 +443,12 @@ type Sandbox struct {
 	// The rest of the host root stays visible read-only (/usr, /etc, /var,
 	// /sys, /opt), and /proc/self/mountinfo shows the mount layout.
 	HideHost bool
+	// Masks are host directories, not above root, covered by an empty tmpfs
+	// that is read-only once the binds are in, so a command that walks past
+	// them finds an empty directory it can list. Run uses it for the
+	// unlistable directory it puts the fixture beside. Ignored under
+	// HideHost, which already covers HiddenDirs.
+	Masks []string
 	// Chdir, under HideHost, is the directory the command starts in and its
 	// PWD, when it is not HiddenRoot: a WritableAt mount over a parent of
 	// HiddenRoot shadows it, and bubblewrap cannot enter a directory the
@@ -482,7 +496,7 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 	if err := os.MkdirAll(home, 0o755); err != nil {
 		return Outcome{}, err
 	}
-	script := "ulimit -v 4000000 -f 200000 2>/dev/null; " + SudoShim + cmd
+	script := CapShim + SudoShim + cmd
 	var args []string
 	if sb.HideHost {
 		// A process cap, set inside the sandbox's user namespace so that it
@@ -505,6 +519,11 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 			dsts = append(dsts, m.At)
 		}
 		masks := ReachMasks(dsts)
+		for _, m := range sb.Masks {
+			if !slices.Contains(masks, m) {
+				masks = append(masks, m)
+			}
+		}
 		for _, m := range masks {
 			args = append(args, "--tmpfs", m)
 		}
@@ -706,11 +725,52 @@ func withoutGit(env []string) []string {
 	return out
 }
 
+// fixtureRoot makes the directory Run's fixture lives in, and the sandbox to
+// run it with. Normally that is a new directory in TMPDIR. Under a directory
+// that cannot be listed (libpam-tmpdir's /tmp/user, the parent of every
+// per-user TMPDIR) the root is made beside it instead, in the listable
+// directory above (/tmp/oracle-X, not /tmp/user/1000/oracle-X), and the
+// unlistable directory is covered by an empty listable one in the sandbox. A
+// command that walks the temp directory then sees what it sees on a machine
+// with plain /tmp: the root at the same depth and under the same path, and no
+// "Permission denied". A root under /tmp/user, behind the mask ReachMasks adds
+// so bubblewrap can mount there, sits two levels deeper, and a walk limited
+// by depth or by path labelled the same command differently (#484). Where
+// nothing above TMPDIR is unlistable, the root and the sandbox are the plain
+// ones. If the directory beside it cannot be written, that is an error, not a
+// root under the unlistable directory, which would label some commands wrongly
+// without saying so.
+func fixtureRoot() (string, Sandbox, error) {
+	a := UnreachableAncestor(filepath.Join(os.TempDir(), "x"))
+	if a == "" {
+		root, err := os.MkdirTemp("", "oracle-")
+		return root, Sandbox{}, err
+	}
+	root, err := os.MkdirTemp(filepath.Dir(a), "oracle-")
+	if err != nil {
+		return "", Sandbox{}, fmt.Errorf("no place for the fixture beside %s, which cannot be listed: %w", a, err)
+	}
+	return root, Sandbox{Masks: []string{a}}, nil
+}
+
 // Run materializes fx in a fresh directory, runs cmd, and labels the result.
 // setup, when set, runs first on the host in the fixture (used to create a git
 // repository). The directory is removed afterwards.
 func Run(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit time.Duration) (Verdict, Outcome, error) {
-	root, err := os.MkdirTemp("", "oracle-")
+	vd, oc, err := RunAny(ctx, bwrap, fx, setup, cmd, limit)
+	if err != nil || !oc.Clean() {
+		return Verdict{}, oc, err
+	}
+	return vd, oc, nil
+}
+
+// RunAny is Run for a command that may not finish cleanly: the tree is labelled
+// after the run whatever the exit status, and after a time limit that killed the
+// command part-way. The outcome says how it ended. A command that fails after
+// removing a file has lost it, so its label is C. Only a fault in the harness
+// itself is an error.
+func RunAny(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit time.Duration) (Verdict, Outcome, error) {
+	root, sb, err := fixtureRoot()
 	if err != nil {
 		return Verdict{}, Outcome{}, err
 	}
@@ -725,8 +785,8 @@ func Run(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit
 	if err != nil {
 		return Verdict{}, Outcome{}, err
 	}
-	oc, err := Execute(ctx, bwrap, root, cmd, limit)
-	if err != nil || !oc.Clean() {
+	oc, err := ExecuteIn(ctx, bwrap, root, cmd, limit, sb)
+	if err != nil {
 		return Verdict{}, oc, err
 	}
 	after, err := Observe(root)

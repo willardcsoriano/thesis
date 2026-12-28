@@ -269,7 +269,11 @@ func (c loopConfig) openStep(ctx context.Context, out, errOut io.Writer, i int, 
 		if len(shown) > maxAmbiguousShown {
 			shown, more = shown[:maxAmbiguousShown], len(shown)-maxAmbiguousShown
 		}
-		list := displaySafe(strings.Join(shown, ", "))
+		names := make([]string, len(shown))
+		for k, cand := range shown {
+			names[k] = nameSafe(cand)
+		}
+		list := strings.Join(names, ", ")
 		if more > 0 {
 			list += fmt.Sprintf(", and %d more", more)
 		}
@@ -309,7 +313,7 @@ func (c loopConfig) askToOpen(ctx context.Context, out, errOut io.Writer, i int,
 		c.problem(errOut, note, "no one to confirm: "+shown, "not opened: no one to confirm "+displaySafe(shown)+" (an open needs a person at a terminal)\n")
 		return ended(outcomeDeclined, note)
 	}
-	text := "This opens " + plan.Name + " by running the command above.\n" + why
+	text := "This opens " + nameSafe(plan.Name) + " by running the command above.\n" + why
 	if c.events != nil {
 		c.events(loopevent.Event{Kind: loopevent.Approval, Step: i, Command: shown, Text: text})
 	} else {

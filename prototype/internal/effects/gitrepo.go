@@ -45,7 +45,8 @@ func (st *state) gitRepoElsewhere(c *call, what string) bool {
 	switch {
 	case gitRedirected(c.args):
 		st.unresolved(c, "git is told which repository or working tree to use by --git-dir, --work-tree or core.worktree, which is not followed, so what "+what+" cannot be listed beforehand")
-	case len(envValues("GIT_DIR", os.Environ(), st.a.Env)) > 0, len(envValues("GIT_WORK_TREE", os.Environ(), st.a.Env)) > 0:
+	case len(envValues("GIT_DIR", os.Environ(), st.a.Env)) > 0, len(envValues("GIT_WORK_TREE", os.Environ(), st.a.Env)) > 0,
+		st.lineSetsGitRepo(c):
 		st.unresolved(c, "GIT_DIR or GIT_WORK_TREE may be set, which is not followed, so what "+what+" cannot be listed beforehand")
 	default:
 		return false
@@ -57,17 +58,13 @@ func (st *state) gitRepoElsewhere(c *call, what string) bool {
 // copy is of, is the one git uses for a command that changes the index. When it
 // is not, or cannot be told, the command asks and the copy is not made: no
 // repository around the folder where one is named by GIT_DIR or GIT_WORK_TREE
-// (set by the line or the environment), or a link in the folder's path, already
-// there or made earlier on the line, that leads into another repository or out of
-// this one. Git resolves links before it looks for the repository, as the walk up
-// from the path as written does not. With no repository found and none named, git
-// fails by itself and there is nothing to ask about.
+// (set by the line or the environment), a link in the folder's path made earlier on
+// the line, or a folder that is not there yet below a link into another repository.
+// repoRoot resolves the links of a folder that exists, as git does (#335), and walks
+// up the path as written for one that does not. With no repository found and none
+// named, git fails by itself and there is nothing to ask about.
 func (st *state) gitIndexRepo(c *call, wd, root, what string) bool {
 	if st.gitRepoElsewhere(c, what) {
-		return false
-	}
-	if st.gitDirOnLine() {
-		st.unresolved(c, "the line sets GIT_DIR or GIT_WORK_TREE, which is not followed, so what "+what+" cannot be listed beforehand")
 		return false
 	}
 	for p := wd; p != "/" && p != "."; p = filepath.Dir(p) {
@@ -87,8 +84,15 @@ func (st *state) gitIndexRepo(c *call, wd, root, what string) bool {
 	return true
 }
 
-// gitDirOnLine reports whether the line names GIT_DIR or GIT_WORK_TREE anywhere, so
-// a repository that no option or inherited variable names may still be set by it.
-func (st *state) gitDirOnLine() bool {
-	return strings.Contains(st.src, "GIT_DIR") || strings.Contains(st.src, "GIT_WORK_TREE")
+// lineSetsGitRepo reports whether the line itself may have set GIT_DIR or
+// GIT_WORK_TREE for this command: in front of it (GIT_DIR=x git ...), by an earlier
+// export, or by something the analysis cannot see through. The process and caller
+// environments are read separately, so this looks only at what the line did (#482).
+func (st *state) lineSetsGitRepo(c *call) bool {
+	for _, name := range []string{"GIT_DIR", "GIT_WORK_TREE"} {
+		if _, set, ok := c.sc.lookup(name, nil); !ok || set {
+			return true
+		}
+	}
+	return false
 }

@@ -1,0 +1,15 @@
+# Defect 48: `git reset` without `--hard`, `checkout REV -- FILE` and `restore` from a revision or `--staged` were called recoverable with an empty plan
+
+## Overview
+
+Defect 48 in the recoverability analysis (`prototype/internal/effects`, or undo where the entry says so): `git reset` without `--hard`, `checkout REV -- FILE` and `restore` from a revision or `--staged` were called recoverable with an empty plan. It was recorded on 2026-12-26. It is tracked as issue #404. The entry below says which command shapes trigger it, what it would cost a user, how it was fixed and how that was tested. The list of all defects is the files in this folder; `../analyzer-defects.md` holds the first seven and the story around them.
+
+## Details
+
+**Command shape:** `git reset --soft HEAD~1`, `git reset HEAD~1`, `git reset --mixed HEAD~2`, `git reset HEAD~1 -- FILE`, `git checkout HEAD~1 -- FILE`, `git checkout HEAD~1 FILE`, `git restore --source=HEAD~1 FILE`, `git restore -s HEAD~2 FILE`, `git restore --staged FILE`, and `git reset --keep` or `--merge`. Found by the exhaustive enumeration of #380: 14 of the 40 `git-reset` instances in its draw.
+
+**Cost:** the git-head capture was emitted only for `git reset --hard`, and the checkout adapter listed only files that differ from HEAD. A soft or mixed reset moved the branch with nothing recording where it was, and a mixed reset or a restore of the index lost the staged state. A checkout from an older revision rewrote a file that matched HEAD, which the dirty-file list never held, so its bytes were gone. Confirm and then undo left the branch, index or file different, with the analysis strict. `--keep` and `--merge` rewrite the working tree and were also silently recoverable.
+
+**Fix:** a reset that names one commit and no paths records the commit the branch was on as a state change, put back by `git reset --soft <sha>`, and skips the record when the target is that commit. Every reset except `--soft`, every restore with `--staged`, and every checkout or restore from a revision captures a copy of `<gitdir>/index`. `checkout REV -- PATHS` and `restore --source=REV PATHS` capture each file under PATHS that differs from REV, and a file REV has that the tree lacks is removed on undo. These lines take the line rule of defect 27. `--keep` and `--merge` ask. A revision git cannot resolve is left to the old behaviour, never guessed at.
+
+**Effect:** these lines are undone exactly, except that `--keep`, `--merge` and a line that fails the line rule are warned about. Tests: `prototype/cmd/synapse/git_rewind_test.go` runs each line through the loop with the analysis strict and compares the branch, the index, the diffs and the tree after undo (17 of 21 original rows failed on the unfixed code); `prototype/internal/effects/gitrewind_test.go` checks the plan. Found while testing it and raised apart (#432): `git add` and `git rm --cached` change the index with no capture. Not covered: several `-C` options, `GIT_DIR` in the environment, a directory source (see #430), and the cost of one index copy per such line.
