@@ -136,6 +136,30 @@ func TestRunSideUndoesWhatItRan(t *testing.T) {
 	}
 }
 
+// git's maintenance runs in the background, where it changes .git while the
+// folder is being read, so a probe's commits start none. The setup asks for it
+// in the repository's own config and fails if a commit starts it all the same.
+// The program itself is the sandboxed half here: this test binary would turn
+// git's maintenance off for it (testenv.HermeticGit).
+func TestAProbeStartsNoGitMaintenance(t *testing.T) {
+	requireSandbox(t)
+	work := testWork(t)
+	self, bin := filepath.Join(work, "probecheck"), filepath.Join(work, "synapse")
+	if out, err := exec.Command("go", "build", "-o", self, ".").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if err := build("../..", bin); err != nil {
+		t.Fatal(err)
+	}
+	setup := "git init -q; git config maintenance.auto true; git config gc.auto 1; " +
+		"GIT_TRACE=1 git commit -q --allow-empty -m c 2>trace; grep -q 'git commit' trace; " +
+		"if grep -E 'maintenance run|gc --auto' trace; then exit 1; fi; echo A > a"
+	r := runSide(self, work, bin, probe{Name: "git", Setup: setup, Line: "rm a"}, "strict")
+	if r.Err != "" || !r.Ran {
+		t.Errorf("ran=%t err=%q, want the setup to see no maintenance start\n%s", r.Ran, r.Err, r.Output)
+	}
+}
+
 func TestBaseIsBuiltWithoutTheCorpora(t *testing.T) {
 	t.Setenv("PROBE_BASE", "HEAD")
 	work := testWork(t)

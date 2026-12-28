@@ -315,6 +315,12 @@ func runSide(self, work, binary string, p probe, mode string) (r result) {
 		"GIT_AUTHOR_NAME=probe", "GIT_AUTHOR_EMAIL=probe@example.invalid",
 		"GIT_COMMITTER_NAME=probe", "GIT_COMMITTER_EMAIL=probe@example.invalid",
 		"GIT_AUTHOR_DATE=2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z",
+		// No maintenance after a commit: git runs it in the background, where it
+		// writes .git while the folder is being read. These outrank a repository's
+		// own config.
+		"GIT_CONFIG_COUNT=2",
+		"GIT_CONFIG_KEY_0=maintenance.auto", "GIT_CONFIG_VALUE_0=false",
+		"GIT_CONFIG_KEY_1=gc.auto", "GIT_CONFIG_VALUE_1=0",
 	}
 	out, err := c.CombinedOutput()
 	if err != nil {
