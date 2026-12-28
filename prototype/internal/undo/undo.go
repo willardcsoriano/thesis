@@ -65,6 +65,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -755,6 +756,9 @@ func Apply(e Entry) []error {
 	//  4. Content and metadata are restored last, on top of the settled tree.
 	//  5. Other created paths are removed once nothing needs them.
 	//
+	// A moved file that could not be moved back stays where it is, and no later
+	// step writes over it or removes it.
+	//
 	// A created path that a capture restores (the line removed a file and made one
 	// of the same name) is removed before the restore, not after, or removing "what
 	// the command created" would delete the restored original. A path that is still
@@ -790,6 +794,7 @@ func Apply(e Entry) []error {
 			byID[*m.ID] = m
 		}
 	}
+	var stuck stuckSet
 	for i := len(e.Moves) - 1; i >= 0; i-- {
 		m := e.Moves[i]
 		newAbs := filepath.Join(e.Dir, m.NewPath)
@@ -803,7 +808,7 @@ func Apply(e Entry) []error {
 				other, known := byID[id]
 				if !known {
 					// Its data, if an original, comes back from its own capture.
-					if !m.NewExisted {
+					if !m.NewExisted && !stuck.holds(newAbs) {
 						if err := os.Remove(newAbs); err != nil {
 							errs = append(errs, fmt.Errorf("removing %s: %w", m.NewPath, err))
 						}
@@ -813,8 +818,15 @@ func Apply(e Entry) []error {
 				back = other
 			}
 		}
-		if err := moveBack(newAbs, filepath.Join(e.Dir, back.OldPath)); err != nil {
+		to := filepath.Join(e.Dir, back.OldPath)
+		if stuck.holds(to) {
+			errs = append(errs, fmt.Errorf("%s was not moved back to %s, which holds a file that could not be moved back", m.NewPath, back.OldPath))
+			stuck.add(newAbs)
+			continue
+		}
+		if err := moveBack(newAbs, to); err != nil {
 			errs = append(errs, fmt.Errorf("moving %s back to %s: %w", m.NewPath, back.OldPath, err))
+			stuck.add(newAbs)
 		}
 	}
 
@@ -832,6 +844,10 @@ func Apply(e Entry) []error {
 		if item.TrashPath == "" {
 			continue
 		}
+		if stuck.holds(item.OriginalPath) {
+			errs = append(errs, fmt.Errorf("%s was not restored, since a file that could not be moved back is there; the saved copy is at %s", item.OriginalPath, item.TrashPath))
+			continue
+		}
 		if err := os.MkdirAll(filepath.Dir(item.OriginalPath), 0o755); err != nil {
 			errs = append(errs, fmt.Errorf("restoring %s: %w", item.OriginalPath, err))
 			continue
@@ -843,6 +859,10 @@ func Apply(e Entry) []error {
 	}
 
 	for _, g := range e.GitResets() {
+		if len(stuck.paths) > 0 {
+			errs = append(errs, fmt.Errorf("git HEAD in %s was not restored, since that could write over a file that could not be moved back; once it is safe, run git reset --hard %s", g.Dir, g.SHA))
+			continue
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		result := executor.RunIn(ctx, g.Dir, "git reset --hard "+g.SHA)
 		cancel()
@@ -867,13 +887,21 @@ func Apply(e Entry) []error {
 	// about to be restored is that same inode (an earlier part of the line moved the
 	// file there and a later part failed), writing in place would rewrite the
 	// restored original too, so that path is unlinked and written afresh.
+	// A second name of a stuck file is separated the same way.
 	restored := map[FileID]bool{}
+	for _, id := range stuck.ids {
+		restored[id] = true
+	}
 	for _, item := range e.Trashed {
 		if id, ok := IDOf(item.OriginalPath); ok && item.TrashPath != "" {
 			restored[id] = true
 		}
 	}
 	for _, cb := range e.ContentBackups {
+		if stuck.holds(cb.Path) || cb.LinkTarget != "" && (stuck.holds(cb.LinkTarget) || stuck.sameFile(cb.LinkTarget)) {
+			errs = append(errs, fmt.Errorf("%s was not restored, since that would write over a file that could not be moved back; %s", cb.Path, cb.saved()))
+			continue
+		}
 		if id, ok := IDOf(cb.Path); ok && restored[id] {
 			if err := os.Remove(cb.Path); err != nil {
 				errs = append(errs, fmt.Errorf("separating %s from a restored file: %w", cb.Path, err))
@@ -896,8 +924,8 @@ func Apply(e Entry) []error {
 
 	for _, c := range late {
 		abs := filepath.Join(e.Dir, c)
-		if targets.isOriginal(abs) || targets.contentRestored(abs) {
-			continue // what is there now is the restored original
+		if targets.isOriginal(abs) || targets.contentRestored(abs) || stuck.holds(abs) {
+			continue // what is there now is the restored original, or a stuck file
 		}
 		err := os.Remove(abs)
 		if os.IsNotExist(err) {
@@ -906,7 +934,7 @@ func Apply(e Entry) []error {
 			// Unless what is there is a file the line moved or a capture restored.
 			if old, ok := e.movedBackName(c); ok {
 				oabs := filepath.Join(e.Dir, old)
-				if targets.isOriginal(oabs) || targets.contentRestored(oabs) || movedFile(e, old) {
+				if targets.isOriginal(oabs) || targets.contentRestored(oabs) || stuck.holds(oabs) || movedFile(e, old) {
 					continue
 				}
 				err = os.Remove(oabs)
@@ -917,6 +945,48 @@ func Apply(e Entry) []error {
 		}
 	}
 	return errs
+}
+
+// stuckSet holds the places of moved files whose move back did not happen. What
+// is there may be the only copy of what the move carried.
+type stuckSet struct {
+	paths []string // each spelled by the folder it is really in
+	ids   []FileID
+}
+
+func (s *stuckSet) add(p string) {
+	if id, ok := IDOf(p); ok { // nothing there means nothing to lose
+		s.paths = append(s.paths, inRealFolder(p))
+		s.ids = append(s.ids, id)
+	}
+}
+
+// holds reports whether abs is a stuck path or lies inside a stuck folder.
+func (s stuckSet) holds(abs string) bool {
+	if len(s.paths) == 0 {
+		return false
+	}
+	abs = inRealFolder(abs)
+	for _, p := range s.paths {
+		if abs == p || strings.HasPrefix(abs, p+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// sameFile reports whether abs is a stuck file under any name.
+func (s stuckSet) sameFile(abs string) bool {
+	id, ok := IDOf(abs)
+	return ok && slices.Contains(s.ids, id)
+}
+
+// saved says where what a content capture holds can be found.
+func (cb ContentBackup) saved() string {
+	if cb.linkOnly() {
+		return "it was a link to " + cb.LinkText
+	}
+	return "the saved copy is at " + cb.BackupPath
 }
 
 // movedBackName maps a path inside a directory the line moved to the path it has
