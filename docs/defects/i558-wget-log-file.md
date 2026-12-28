@@ -25,6 +25,6 @@ A defect in the recoverability analysis (`prototype/internal/effects`): a `wget`
 
 **What now asks that ran before:** `-e`, `--config` and `--warc-file` on a line that fetches to standard output or only checks a URL, including lines that lost nothing.
 
-**Not covered:** `--backups` and a settings file named by `WGETRC` can still overwrite a file (#580). `-x`, and `-nc` with `-k`, can replace one (#583). A shortened long option such as `--refer` is not read, so a command with one asks (#552).
+**Not covered:** `--backups` and a settings file named by `WGETRC` can still overwrite a file (#580). `-x`, and `-nc` with `-k`, could replace one (#583, fixed since: see `i583-wget-saved-name-and-no-clobber.md`). A shortened long option such as `--refer` is not read, so a command with one asks (#552).
 
 **Tests:** `TestWgetWritesBesidesTheDownload` and `TestWgetValueThatLooksLikeAnOption` in `prototype/internal/effects/wget_test.go` (`go test ./internal/effects/ -run TestWget` from `prototype/`, passed 2026-12-28). The readings were also compared with `wget` 1.25.0 against a local server on 2026-12-28, on 1500 random lines the fix was not developed from: of 507 that changed an existing file, the analysis missed 8, against 57 before the second version, and each of the 8 had `-x`, `-nc` with `-k`, or a shortened long option.
