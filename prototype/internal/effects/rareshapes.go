@@ -60,7 +60,8 @@ var prefixesRead = map[string]string{
 // curlRead are the long options ruleCurl and curlSends read, and cookie, a whole
 // option that starts like one of them.
 var curlRead = strings.Fields("config cookie cookie-jar data data-ascii data-binary data-raw data-urlencode dump-header " +
-	"form form-string get json output output-dir remote-name request stderr trace trace-ascii upload-file")
+	"form form-string get json output output-dir remote-name request stderr trace trace-ascii upload-file " +
+	"alt-svc etag-save globoff hsts libcurl next remote-header-name remote-name-all ssl ssl-sessions write-out")
 
 // shortenedCurlOpt returns the first long option in args that is the start of one
 // curl's rule reads. Some curl builds take such a start as the whole option and

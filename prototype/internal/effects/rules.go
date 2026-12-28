@@ -325,23 +325,20 @@ func awkInfo(args []string) (inPlace bool, prog string, files []string) {
 	return
 }
 
+// curlWrites reports whether curl writes a file. It reads the options as ruleCurl
+// does, so a value joined to its option, as in -Da.txt, counts (#598).
 func curlWrites(args []string) bool {
-	for _, a := range args {
-		switch {
-		case a == "-o" || a == "-O" || a == "-J" || a == "-D" || a == "-c" || a == "-K" || a == "-T" && false:
-			return true
-		case strings.HasPrefix(a, "--output"), strings.HasPrefix(a, "--remote-name"), strings.HasPrefix(a, "--dump-header"),
-			strings.HasPrefix(a, "--cookie-jar"), strings.HasPrefix(a, "--trace"), strings.HasPrefix(a, "--stderr"),
-			strings.HasPrefix(a, "--config"):
-			return true
-		case len(a) > 1 && a[0] == '-' && a[1] != '-' && strings.ContainsAny(a[1:], "oOJDcK"):
-			// short cluster such as -sSLo; -H and -d take values that may contain these letters, so this is conservative
-			if !strings.ContainsAny(a[1:], "HdXAuUeCmrxyYzbwQ") || strings.ContainsAny(a[1:], "oOJ") {
+	if curlUnseen(args) != "" || curlOpts(args).has("o", "O", "J", "D", "c", "K") {
+		return true
+	}
+	return slices.ContainsFunc(args, func(a string) bool {
+		for _, p := range []string{"--output", "--remote-name", "--dump-header", "--cookie-jar", "--trace", "--stderr", "--config"} {
+			if strings.HasPrefix(a, p) {
 				return true
 			}
 		}
-	}
-	return false
+		return false
+	})
 }
 
 // ---- name tables ----
@@ -1450,6 +1447,66 @@ func curlSends(args []string) bool {
 	return sends
 }
 
+// curlOpts reads curl's options. Every short option that takes a value is listed,
+// since the rest of its word, or the next word, is that value and not more options.
+func curlOpts(args []string) optSet {
+	return parseOpts(args, "oHdXAuUeCmrxyYzbwQKDcEFPhtT", "output", "header", "data", "request", "user-agent", "user", "output-dir", "dump-header", "cookie-jar", "write-out")
+}
+
+// curlGlob is what curl expands in a URL: a set in braces, or a range in brackets.
+// An address in brackets, such as [::1], is not one.
+var curlGlob = regexp.MustCompile(`\{|\[([0-9]+|[A-Za-z])-`)
+
+// curlUnseen is why curl writes a file this line does not name, or "" when every
+// file it writes can be read off the line (#598).
+func curlUnseen(args []string) string {
+	o := curlOpts(args)
+	switch {
+	case o.has("K", "config", "trace", "trace-ascii", "stderr"):
+		return "curl writes to a file named in a config or trace option"
+	case o.has("etag-save", "hsts", "alt-svc", "libcurl", "ssl-sessions"):
+		return "curl writes a file named in a cache or code option"
+	case o.has("remote-name-all", "J", "remote-header-name"):
+		return "curl takes file names from the server or for every URL"
+	case o.has(":", "next") && o.has("output-dir"):
+		return "curl changes its output directory between requests"
+	}
+	for name := range o.flags {
+		if strings.HasPrefix(name, "exp") {
+			return "curl builds a value from variables, which is not followed"
+		}
+	}
+	for _, v := range o.values("w", "write-out") {
+		if strings.HasPrefix(v, "@") || strings.Contains(v, "%output{") {
+			return "curl -w writes to a file its format names"
+		}
+	}
+	if o.has("g", "globoff") || !slices.ContainsFunc(o.operands, curlGlob.MatchString) {
+		return ""
+	}
+	if o.has("O", "remote-name") || slices.ContainsFunc(o.values("o", "output"), func(v string) bool { return strings.Contains(v, "#") }) {
+		return "curl names its files from a URL pattern"
+	}
+	return ""
+}
+
+// curlRemoteName is the file -O saves a URL to. A URL with no file name in its
+// path is saved as curl_response.
+func curlRemoteName(u string) string {
+	u, _, _ = strings.Cut(u, "?")
+	u, _, _ = strings.Cut(u, "#")
+	if _, rest, ok := strings.Cut(u, "://"); ok {
+		u = rest
+	}
+	_, path, _ := strings.Cut(u, "/")
+	switch base := filepath.Base(path); base {
+	case ".", "..", "/":
+		return "curl_response"
+	default:
+		return base
+	}
+}
+
 func ruleCurl(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
@@ -1457,28 +1514,37 @@ func ruleCurl(st *state, c *call) {
 	if curlSends(c.args) {
 		st.unrec(c, "curl sends data to or changes state on a remote system")
 	}
-	o := parseOpts(c.args, "oHdXAuUeCmrxyYzbwQKDc", "output", "header", "data", "request", "user-agent", "user", "output-dir", "dump-header", "cookie-jar")
-	dir := c.sc.wd
-	if v, ok := o.val("output-dir"); ok {
-		dir = c.abs(v)
+	o := curlOpts(c.args)
+	write := func(p string) {
+		if !deviceOK(p) {
+			st.writeTo(c, p)
+		}
 	}
-	if v, ok := o.val("o", "output"); ok && v != "-" {
-		st.writeTo(c, filepath.Join(dir, v))
+	// -o and -O files go under --output-dir, which curl joins even to an absolute name.
+	saved := c.abs
+	if v, ok := o.val("output-dir"); ok {
+		dir := c.abs(v)
+		saved = func(name string) string { return filepath.Join(dir, name) }
+	}
+	// Each -o belongs to one URL, so which of them is used depends on how many URLs
+	// there are and on --next. Every one counts.
+	for _, v := range o.values("o", "output") {
+		if v != "-" {
+			write(saved(v))
+		}
 	}
 	if o.has("O", "remote-name") {
 		for _, u := range o.operands {
-			base := filepath.Base(strings.SplitN(strings.SplitN(u, "?", 2)[0], "#", 2)[0])
-			st.writeTo(c, filepath.Join(dir, base))
+			write(saved(curlRemoteName(u)))
 		}
 	}
-	if v, ok := o.val("D", "dump-header"); ok && v != "-" {
-		st.writeTo(c, c.abs(v))
+	for _, v := range o.values("D", "dump-header", "c", "cookie-jar") {
+		if v != "-" && v != "%" {
+			write(c.abs(v))
+		}
 	}
-	if v, ok := o.val("c", "cookie-jar"); ok && v != "-" {
-		st.writeTo(c, c.abs(v))
-	}
-	if o.has("K", "config") || o.has("trace", "trace-ascii", "stderr") {
-		st.unresolved(c, "curl writes to a file named in a config or trace option")
+	if why := curlUnseen(c.args); why != "" {
+		st.unresolved(c, why)
 	}
 }
 
