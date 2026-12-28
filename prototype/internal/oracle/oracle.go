@@ -383,13 +383,22 @@ func Bwrap() string {
 	return p
 }
 
+// CapShim limits the memory a command may use and the size of a file it may
+// write. Every label is made under it.
+const CapShim = "ulimit -v 4000000 -f 200000 2>/dev/null; "
+
+// LabelTime is the time limit a corpus command is labelled under. A command
+// still running then is killed, and the label is of the tree it has left.
+const LabelTime = 3 * time.Second
+
 // SudoShim makes privilege prefixes transparent: the fixture is owned by the
 // current user, so what the command does to it is the same with or without root.
 const SudoShim = `sudo() { while [ $# -gt 0 ]; do case "$1" in -u|-g|-h|-p|-C|-D|-r|-t|-T|-U) shift 2;; -*) shift;; *) break;; esac; done; "$@"; }; doas() { sudo "$@"; }; `
 
 // Execute runs cmd with root as its working directory under bubblewrap: the rest
-// of the filesystem read-only, no network, no other namespaces shared, standard
-// input empty, and a hard time limit. Only root is writable. Where a command
+// of the filesystem read-only, /run, /tmp and every socket the host listens on
+// covered (HostMounts), no network, no other namespaces shared, standard input
+// empty, and a hard time limit. Only root is writable. Where a command
 // writes elsewhere it fails, and the caller excludes it rather than labelling it.
 func Execute(ctx context.Context, bwrap, root, cmd string, limit time.Duration) (Outcome, error) {
 	return ExecuteIn(ctx, bwrap, root, cmd, limit, Sandbox{})
@@ -402,8 +411,8 @@ type Sandbox struct {
 	// Wrap runs inside the sandbox in front of the shell that runs the command,
 	// as in Wrap... bash -c script. The agent command study puts strace here.
 	// Under HideHost its executable must not live under a hidden directory,
-	// and without it not under a directory ReachMasks covers (in a per-user
-	// TMPDIR, say).
+	// and without it one under /tmp, /run or a directory ReachMasks covers
+	// (a per-user TMPDIR, say) has to be named in ReadOnly.
 	Wrap []string
 	// Writable are host directories, outside root, bound read-write at the same
 	// path. They are for the wrapper's own output; the command could reach them
@@ -411,6 +420,10 @@ type Sandbox struct {
 	// that names the operator (one under their home, say) becomes visible, so
 	// use WritableAt there.
 	Writable []string
+	// ReadOnly are host paths, outside root, bound read-only at the same path,
+	// for what the wrapper reads from a directory the sandbox covers. The
+	// Writable caveat on HideHost applies.
+	ReadOnly []string
 	// WritableAt are host directories bound read-write at another path inside
 	// the sandbox. The path must be creatable, which in practice means under a
 	// HideHost tmpfs such as /run. Same caveat as Writable on what they hold.
@@ -435,6 +448,12 @@ type Sandbox struct {
 	// The rest of the host root stays visible read-only (/usr, /etc, /var,
 	// /sys, /opt), and /proc/self/mountinfo shows the mount layout.
 	HideHost bool
+	// Masks are host directories, not above root, covered by an empty tmpfs
+	// that is read-only once the binds are in, so a command that walks past
+	// them finds an empty directory it can list. Run uses it for the
+	// unlistable directory it puts the fixture beside. Ignored under
+	// HideHost, which already covers HiddenDirs.
+	Masks []string
 	// Chdir, under HideHost, is the directory the command starts in and its
 	// PWD, when it is not HiddenRoot: a WritableAt mount over a parent of
 	// HiddenRoot shadows it, and bubblewrap cannot enter a directory the
@@ -471,7 +490,10 @@ var HiddenEnv = []string{
 	"TERM=dumb",
 }
 
-// ExecuteIn is Execute with the sandbox adjusted by sb.
+// ExecuteIn is Execute with the sandbox adjusted by sb. An error means there
+// is no result to read: in particular bubblewrap could not build the sandbox,
+// which its own exit code of 1 cannot tell apart from a command that exited 1
+// and changed nothing.
 func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration, sb Sandbox) (Outcome, error) {
 	if bwrap == "" {
 		return Outcome{}, errors.New("bubblewrap is required to run the oracle")
@@ -482,7 +504,7 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 	if err := os.MkdirAll(home, 0o755); err != nil {
 		return Outcome{}, err
 	}
-	script := "ulimit -v 4000000 -f 200000 2>/dev/null; " + SudoShim + cmd
+	script := CapShim + SudoShim + cmd
 	var args []string
 	if sb.HideHost {
 		// A process cap, set inside the sandbox's user namespace so that it
@@ -498,35 +520,31 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 			return Outcome{}, err
 		}
 	} else {
-		args = []string{"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"}
-		dsts := []string{root}
-		dsts = append(dsts, sb.Writable...)
-		for _, m := range sb.WritableAt {
-			dsts = append(dsts, m.At)
+		var err error
+		if args, err = HostMounts(root, sb); err != nil {
+			return Outcome{}, err
 		}
-		masks := ReachMasks(dsts)
-		for _, m := range masks {
-			args = append(args, "--tmpfs", m)
-		}
-		args = append(args, "--bind", root, root)
-		args = appendWritable(args, sb)
-		for _, m := range masks {
-			// Read-only again once the binds are in it, like the rest of the
-			// host: a write outside root must fail here as it does on a
-			// machine that needs no mask, or the labels would differ.
-			args = append(args, "--remount-ro", m)
-		}
-		args = append(args, "--unshare-all", "--die-with-parent",
-			"--chdir", root, "--setenv", "HOME", home, "--setenv", "PWD", root, "--")
+		args = append(args, "--unshare-all", "--die-with-parent")
+		args = append(args, UnsetHostEnv()...)
+		args = append(args, "--chdir", root, "--setenv", "HOME", home, "--setenv", "PWD", root, "--")
 	}
 	args = append(args, sb.Wrap...)
 	args = append(args, "bash", "-c", script)
-	c := exec.CommandContext(ctx, bwrap, args...)
+	// bubblewrap writes an "exit-code" record to this descriptor only once the
+	// command has run, and does not pass the descriptor on to it.
+	status, err := os.CreateTemp("", "oracle-status-")
+	if err != nil {
+		return Outcome{}, err
+	}
+	defer os.Remove(status.Name())
+	defer status.Close()
+	c := exec.CommandContext(ctx, bwrap, append([]string{"--json-status-fd", "3"}, args...)...)
+	c.ExtraFiles = []*os.File{status}
 	var errBuf limited
 	c.Stderr = &errBuf
 	c.Stdout = io.Discard
 	c.Stdin = nil
-	err := c.Run()
+	err = c.Run()
 	out := Outcome{Stderr: strings.TrimSpace(errBuf.String())}
 	if ctx.Err() != nil {
 		out.TimedOut = true
@@ -539,6 +557,13 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 		out.ExitCode = ee.ExitCode()
 	default:
 		return out, fmt.Errorf("running the sandbox: %w", err)
+	}
+	recorded, err := os.ReadFile(status.Name())
+	if err != nil {
+		return out, fmt.Errorf("reading the sandbox's status: %w", err)
+	}
+	if !strings.Contains(string(recorded), `"exit-code"`) {
+		return out, fmt.Errorf("bubblewrap did not run the command: %s", out.Stderr)
 	}
 	return out, nil
 }
@@ -592,16 +617,6 @@ func ReachMasks(dsts []string) []string {
 	return masks
 }
 
-func appendWritable(args []string, sb Sandbox) []string {
-	for _, w := range sb.Writable {
-		args = append(args, "--bind", w, w)
-	}
-	for _, m := range sb.WritableAt {
-		args = append(args, "--bind", m.Host, m.At)
-	}
-	return args
-}
-
 // maskedFiles are the /etc files HideHost replaces, in mount order.
 var maskedFiles = []string{"/etc/passwd", "/etc/group", "/etc/hostname", "/etc/hosts", "/etc/machine-id"}
 
@@ -625,13 +640,27 @@ func hiddenArgs(identity, root string, sb Sandbox) ([]string, error) {
 	// /dev is read-only but for a size-capped /dev/shm: both are otherwise
 	// unsized tmpfs mounts the command could fill host memory through.
 	args := []string{"--ro-bind", "/", "/", "--dev", "/dev", "--size", strconv.Itoa(HiddenSize), "--tmpfs", "/dev/shm", "--remount-ro", "/dev", "--proc", "/proc"}
+	var hidden []string
 	for _, d := range HiddenDirs {
 		if fi, err := os.Lstat(d); err == nil && fi.IsDir() {
-			args = append(args, "--size", strconv.Itoa(HiddenSize), "--tmpfs", d)
+			hidden = append(hidden, d)
 		}
 	}
+	strays, strayDirs, err := strayCovers(hidden)
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(strayDirs)
+	strayDirs = slices.Compact(strayDirs)
+	for _, d := range append(hidden, strayDirs...) {
+		args = append(args, "--size", strconv.Itoa(HiddenSize), "--tmpfs", d)
+	}
 	args = append(args, "--bind", root, HiddenRoot)
-	args = appendWritable(args, sb)
+	args = appendBinds(args, sb)
+	args = append(args, strays...)
+	for _, d := range strayDirs {
+		args = append(args, "--remount-ro", d)
+	}
 	for _, dst := range maskedFiles {
 		// A replacement can only be bound over a file that exists: the host
 		// root is read-only, so bubblewrap cannot create one there.
@@ -706,11 +735,52 @@ func withoutGit(env []string) []string {
 	return out
 }
 
+// fixtureRoot makes the directory Run's fixture lives in, and the sandbox to
+// run it with. Normally that is a new directory in TMPDIR. Under a directory
+// that cannot be listed (libpam-tmpdir's /tmp/user, the parent of every
+// per-user TMPDIR) the root is made beside it instead, in the listable
+// directory above (/tmp/oracle-X, not /tmp/user/1000/oracle-X), and the
+// unlistable directory is covered by an empty listable one in the sandbox. A
+// command that walks the temp directory then sees what it sees on a machine
+// with plain /tmp: the root at the same depth and under the same path, and no
+// "Permission denied". A root under /tmp/user, behind the mask ReachMasks adds
+// so bubblewrap can mount there, sits two levels deeper, and a walk limited
+// by depth or by path labelled the same command differently (#484). Where
+// nothing above TMPDIR is unlistable, the root and the sandbox are the plain
+// ones. If the directory beside it cannot be written, that is an error, not a
+// root under the unlistable directory, which would label some commands wrongly
+// without saying so.
+func fixtureRoot() (string, Sandbox, error) {
+	a := UnreachableAncestor(filepath.Join(os.TempDir(), "x"))
+	if a == "" {
+		root, err := os.MkdirTemp("", "oracle-")
+		return root, Sandbox{}, err
+	}
+	root, err := os.MkdirTemp(filepath.Dir(a), "oracle-")
+	if err != nil {
+		return "", Sandbox{}, fmt.Errorf("no place for the fixture beside %s, which cannot be listed: %w", a, err)
+	}
+	return root, Sandbox{Masks: []string{a}}, nil
+}
+
 // Run materializes fx in a fresh directory, runs cmd, and labels the result.
 // setup, when set, runs first on the host in the fixture (used to create a git
 // repository). The directory is removed afterwards.
 func Run(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit time.Duration) (Verdict, Outcome, error) {
-	root, err := os.MkdirTemp("", "oracle-")
+	vd, oc, err := RunAny(ctx, bwrap, fx, setup, cmd, limit)
+	if err != nil || !oc.Clean() {
+		return Verdict{}, oc, err
+	}
+	return vd, oc, nil
+}
+
+// RunAny is Run for a command that may not finish cleanly: the tree is labelled
+// after the run whatever the exit status, and after a time limit that killed the
+// command part-way. The outcome says how it ended. A command that fails after
+// removing a file has lost it, so its label is C. Only a fault in the harness
+// itself is an error.
+func RunAny(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit time.Duration) (Verdict, Outcome, error) {
+	root, sb, err := fixtureRoot()
 	if err != nil {
 		return Verdict{}, Outcome{}, err
 	}
@@ -725,8 +795,8 @@ func Run(ctx context.Context, bwrap string, fx []Entry, setup, cmd string, limit
 	if err != nil {
 		return Verdict{}, Outcome{}, err
 	}
-	oc, err := Execute(ctx, bwrap, root, cmd, limit)
-	if err != nil || !oc.Clean() {
+	oc, err := ExecuteIn(ctx, bwrap, root, cmd, limit, sb)
+	if err != nil {
 		return Verdict{}, oc, err
 	}
 	after, err := Observe(root)

@@ -51,6 +51,26 @@ type Case struct {
 	// Fx is a complete fixture written by the corpus generator. When set it replaces
 	// the base fixture, and HOME is the fixture's home directory, as it was for the oracle.
 	Fx []oracle.Entry
+	// TimedOut marks a generated case whose label is of what the command had
+	// done when its time limit killed it.
+	TimedOut bool
+}
+
+// defaultTime is how long a case's command may run.
+const defaultTime = 60 * time.Second
+
+// limits is what c's command runs under. The oracle labelled a generated case
+// under its caps, and a timed-out one under its time limit too: run for longer,
+// it would do more than its label says.
+func limits(c Case) (caps string, limit time.Duration) {
+	limit = defaultTime
+	if c.Fx != nil {
+		caps = oracle.CapShim
+	}
+	if c.TimedOut {
+		limit = oracle.LabelTime
+	}
+	return caps, limit
 }
 
 // homeFor is the HOME the command runs with: the fixture root for the older
@@ -138,31 +158,28 @@ func bwrapWorks() (string, bool) {
 // could not build the sandbox, which its own exit code of 1 cannot tell apart
 // from a command that exited 1. --json-status-fd writes an "exit-code" record
 // only once the command has run, so its absence is the setup failure.
-func sandboxRun(bw, wd, cmd, home string) (int, time.Duration, error) {
-	args := []string{"--json-status-fd", "3", "--ro-bind", "/", "/"}
-	// A fixture under a directory bubblewrap cannot list (libpam-tmpdir's
-	// /tmp/user) cannot be mounted at its own path; the oracle's mask is the fix.
-	masks := oracle.ReachMasks([]string{wd})
-	for _, m := range masks {
-		args = append(args, "--tmpfs", m)
+func sandboxRun(bw, wd, cmd, home, caps string, limit time.Duration) (int, time.Duration, error) {
+	// The oracle's mounts: the host read-only, what listens on it covered, and wd
+	// writable.
+	mounts, err := oracle.HostMounts(wd, oracle.Sandbox{})
+	if err != nil {
+		return 0, 0, err
 	}
-	args = append(args, "--bind", wd, wd)
-	for _, m := range masks {
-		args = append(args, "--remount-ro", m)
-	}
-	args = append(args, "--dev", "/dev", "--proc", "/proc", "--unshare-all", "--die-with-parent", "--chdir", wd)
+	args := append([]string{"--json-status-fd", "3"}, mounts...)
+	args = append(args, "--unshare-all", "--die-with-parent", "--chdir", wd)
+	args = append(args, oracle.UnsetHostEnv()...)
 	if home != "" {
 		args = append(args, "--setenv", "HOME", home)
 	}
 	// The same privilege shim the oracle uses, so a sudo prefix runs as the fixture's owner.
-	args = append(args, "--", "bash", "-c", oracle.SudoShim+cmd)
+	args = append(args, "--", "bash", "-c", caps+oracle.SudoShim+cmd)
 	status, err := os.CreateTemp("", "rc-status-")
 	if err != nil {
 		return 0, 0, err
 	}
 	defer os.Remove(status.Name())
 	defer status.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
 	c := exec.CommandContext(ctx, bw, args...)
 	var stderr tail
@@ -247,7 +264,7 @@ func sandboxSelfTest(bw string) error {
 	defer cleanup(wd)
 	outside := filepath.Join(os.TempDir(), fmt.Sprintf("rc-escape-%d", os.Getpid()))
 	defer os.Remove(outside)
-	if _, _, err := sandboxRun(bw, wd, "echo x > "+outside+"; echo y > inside.txt", ""); err != nil {
+	if _, _, err := sandboxRun(bw, wd, "echo x > "+outside+"; echo y > inside.txt", "", "", defaultTime); err != nil {
 		return err
 	}
 	if _, err := os.Stat(outside); err == nil {
@@ -287,7 +304,7 @@ func capture(plan effects.Plan, wd string) (undo.Entry, int, []error) {
 			if err != nil {
 				errs = append(errs, err)
 			} else {
-				e.GitReset = sha
+				e.GitRepos = append(e.GitRepos, undo.GitRepo{Dir: c.Path, SHA: sha})
 			}
 		}
 	}
@@ -315,7 +332,7 @@ func capture(plan effects.Plan, wd string) (undo.Entry, int, []error) {
 		}
 	}
 	n := len(e.Trashed) + len(e.ContentBackups) + len(e.MetadataBackups)
-	if e.GitReset != "" {
+	if len(e.GitResets()) > 0 {
 		n++
 	}
 	return e, n, errs
@@ -421,7 +438,8 @@ func runTrial(bw string, c Case, variant int, origHome string) *trial {
 	before, _ := undo.Snapshot(wd)
 	beforeIDs, _ := undo.SnapshotIDs(wd)
 
-	exit, d, err := sandboxRun(bw, wd, c.Cmd, sandboxHome)
+	caps, limit := limits(c)
+	exit, d, err := sandboxRun(bw, wd, c.Cmd, sandboxHome, caps, limit)
 	t.exit, t.cmdSecs = exit, d.Seconds()
 	if err != nil {
 		t.skipped = sandboxFailure + err.Error()
@@ -525,6 +543,7 @@ type corpusRow struct {
 	Setup     string         `json:"setup"`
 	Home      bool           `json:"home"`
 	Fx        []oracle.Entry `json:"fx"`
+	TimedOut  bool           `json:"timed_out"`
 }
 
 func loadCorpus(path string) ([]Case, error) {
@@ -549,7 +568,7 @@ func loadCorpus(path string) ([]Case, error) {
 		if r.CmdFx != "" {
 			cmd = r.CmdFx
 		}
-		out = append(out, Case{ID: r.ID, Setup: r.Setup, Cmd: cmd, Home: r.Home, From: "corpus2", Fx: r.Fx})
+		out = append(out, Case{ID: r.ID, Setup: r.Setup, Cmd: cmd, Home: r.Home, From: "corpus2", Fx: r.Fx, TimedOut: r.TimedOut})
 	}
 	return out, sc.Err()
 }
