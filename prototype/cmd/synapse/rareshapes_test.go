@@ -8,7 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"synapseos/internal/effects"
 	"synapseos/internal/ollama"
+	"synapseos/internal/testenv"
 	"synapseos/internal/treesnap"
 	"synapseos/internal/undo"
 )
@@ -28,13 +30,19 @@ const cannotTell = "I can't tell "
 // approved where it is destructive in the ordinary way, and is undone to the byte.
 func runRareRows(t *testing.T, setup func(t *testing.T, dir string), rows []rareRow) {
 	t.Helper()
+	runRareRowsAs(t, "never", setup, rows) // hermetic: no resolver process
+}
+
+// runRareRowsAs is runRareRows with SYNAPSE_RESOLVE as given.
+func runRareRowsAs(t *testing.T, resolve string, setup func(t *testing.T, dir string), rows []rareRow) {
+	t.Helper()
 	for _, mode := range []string{"strict", "capture"} {
 		for _, r := range rows {
 			t.Run(mode+"/"+strings.NewReplacer("&&", "then", " ", "_", "/", "~").Replace(r.line), func(t *testing.T) {
 				dir := t.TempDir()
 				t.Setenv("HOME", t.TempDir())
 				t.Setenv("SYNAPSE_ANALYSIS", mode)
-				t.Setenv("SYNAPSE_RESOLVE", "never") // hermetic: no resolver process
+				t.Setenv("SYNAPSE_RESOLVE", resolve)
 				setup(t, dir)
 				t.Chdir(dir)
 				before := takeTree(t, dir)
@@ -289,4 +297,49 @@ func TestGitVariablesAndXargsReadsAsk(t *testing.T) {
 		rows = append(rows, rareRow{line, false})
 	}
 	runRareRows(t, setup, rows)
+}
+
+// #535: git moves the files to a start point under refs/remotes/ and only then fails to
+// set up tracking, when no configured remote fetches that ref. The resolver is on here:
+// without it the analysis cannot tell what the start point is and asks either way.
+func TestTrackingARemoteRefAsks(t *testing.T) {
+	if !effects.SandboxAvailable() {
+		testenv.Unavailable(t, "no read-only sandbox: the start point cannot be resolved")
+	}
+	setup := func(t *testing.T, dir string) {
+		runGit(t, dir, "init", "-q", "-b", "main")
+		put(t, filepath.Join(dir, "f"), "main\n")
+		runGit(t, dir, "add", "f")
+		runGit(t, dir, "commit", "-qm", "one")
+		runGit(t, dir, "checkout", "-qb", "side")
+		put(t, filepath.Join(dir, "f"), "side\n")
+		runGit(t, dir, "commit", "-qam", "two")
+		runGit(t, dir, "checkout", "-q", "main")
+		runGit(t, dir, "update-ref", "refs/remotes/origin/rside", "side")
+	}
+	var rows []rareRow
+	for _, line := range []string{
+		"git checkout -t origin/rside",
+		"git checkout --track origin/rside",
+		"git switch -t origin/rside",
+		"git checkout -t -b nb origin/rside",
+		"git switch -t -c nb origin/rside",
+	} {
+		rows = append(rows, rareRow{line, true})
+	}
+	runRareRowsAs(t, "auto", setup, rows)
+
+	// Two remotes fetching into one namespace: git tracks without being told to,
+	// and fails on the ambiguity after moving the files.
+	twoRemotes := func(t *testing.T, dir string) {
+		setup(t, dir)
+		for _, n := range []string{"a", "b"} {
+			runGit(t, dir, "config", "remote."+n+".url", "../x")
+			runGit(t, dir, "config", "remote."+n+".fetch", "+refs/heads/*:refs/remotes/origin/*")
+		}
+	}
+	runRareRowsAs(t, "auto", twoRemotes, []rareRow{
+		{"git checkout -b nb origin/rside", true},
+		{"git switch -c nb origin/rside", true},
+	})
 }

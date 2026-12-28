@@ -1506,6 +1506,18 @@ func ruleGit(st *state, c *call) {
 			st.unrec(c, "git switch --orphan removes the tracked files from the tree and the index")
 			return
 		}
+		// The tree is moved to the start point before tracking is set up. git tracks
+		// when told to, and by itself for a new branch at a ref under refs/remotes/,
+		// and fails there when the remotes do not say which of them fetches the ref.
+		// The remotes are not read, so only a local branch is taken as trackable (#535).
+		if sub != "restore" && root != "" {
+			if nb := parseNewBranch(sub, rest); nb.start != "" && (nb.track || nb.name != "" && !o.has("no-track")) {
+				full := st.fullRefName(c, root, nb.start)
+				if strings.HasPrefix(full, "refs/remotes/") || nb.track && !strings.HasPrefix(full, "refs/heads/") {
+					st.issue(IssueUnfollowed, c.src, "git may rewrite the files and then fail to set up tracking for this start point")
+				}
+			}
+		}
 		staged, worktree := o.has("staged"), o.has("worktree", "W")
 		if sub == "restore" {
 			staged = o.has("staged", "S")
@@ -2534,18 +2546,24 @@ func parseNewBranch(sub string, rest []string) newBranch {
 
 // isBranchName reports whether start names a local or remote-tracking branch the way
 // git's tracking setup reads it: the full name it expands to has to be under
-// refs/heads/ or refs/remotes/. A revision expression (side~1, side^{commit},
+// refs/heads/ or refs/remotes/.
+func (st *state) isBranchName(c *call, root, start string) bool {
+	full := st.fullRefName(c, root, start)
+	return strings.HasPrefix(full, "refs/heads/") || strings.HasPrefix(full, "refs/remotes/")
+}
+
+// fullRefName is the full name of the ref that name expands to, and "" when it is
+// not a ref or cannot be asked. A revision expression (side~1, side^{commit},
 // origin/side@{0}) names a commit and expands to nothing, so git refuses tracking
 // there after it has rewritten the tree. rev-parse --symbolic-full-name prints the
 // expansion only for a name that is a ref. A command that exits non-zero is not an
-// error to the runner, so the answer is whether it printed a full name.
-func (st *state) isBranchName(c *call, root, start string) bool {
-	out, err := st.readOnly(c, []string{"git", "-C", root, "rev-parse", "--verify", "-q", "--symbolic-full-name", start})
+// error to the runner, so the answer is what it printed.
+func (st *state) fullRefName(c *call, root, name string) string {
+	out, err := st.readOnly(c, []string{"git", "-C", root, "rev-parse", "--verify", "-q", "--symbolic-full-name", name})
 	if err != nil {
-		return false
+		return ""
 	}
-	full := strings.TrimSpace(string(out))
-	return strings.HasPrefix(full, "refs/heads/") || strings.HasPrefix(full, "refs/remotes/")
+	return strings.TrimSpace(string(out))
 }
 
 // stashSub is the subcommand of git stash: the first argument when it does not
