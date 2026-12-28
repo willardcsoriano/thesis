@@ -2137,7 +2137,7 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 		}
 	}
 	for _, e := range st.an.Effects {
-		if (e.Kind == Write || e.Kind == Meta) && under(e.Path) {
+		if (e.Kind == Write || e.Kind == Meta) && !e.GitIndex && under(e.Path) {
 			changed = true
 		}
 	}
