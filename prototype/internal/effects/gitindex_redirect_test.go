@@ -47,3 +47,45 @@ func TestGitIndexCommandsNamingARepositoryAsk(t *testing.T) {
 		}
 	}
 }
+
+// A link on the way to git's folder that the line leaves alone leads where it
+// leads now, so it asks nothing; one the line re-points, or one that leads nowhere
+// until the line makes its target, asks (#432).
+func TestGitIndexCommandsThroughALinkAskOnlyWhenTheLineChangesIt(t *testing.T) {
+	work := t.TempDir()
+	repo := filepath.Join(work, "repo")
+	if out, err := execIn(work, "git", "init", "-q", repo); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	os.WriteFile(filepath.Join(repo, "a.txt"), []byte("a"), 0o644)
+	os.Mkdir(filepath.Join(work, "plain"), 0o755)
+	for name, to := range map[string]string{"l": "repo", "d": "plain", "q": "later", "chain": "d"} {
+		if err := os.Symlink(to, filepath.Join(work, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, cmd := range []string{
+		"git -C l add a.txt",
+		"git -C l/. add a.txt",
+		"cd l && git add a.txt",
+		"ls && git -C l add a.txt",
+		"git -C d add a.txt",
+		"git -C chain add a.txt",
+		"git -C q add a.txt",
+	} {
+		if a := analyze(t, work, cmd, true); len(a.Issues) != 0 {
+			t.Errorf("%s: asked: %v", cmd, a.Issues)
+		}
+	}
+	for _, cmd := range []string{
+		"ln -sfn repo d && git -C d add a.txt",
+		"ln -sfn repo d && git -C chain add a.txt",
+		"ln -s repo later && git -C q add a.txt",
+		"mv repo later && git -C q add a.txt",
+		"rm l && git -C l add a.txt",
+	} {
+		if a := analyze(t, work, cmd, true); len(a.Issues) == 0 {
+			t.Errorf("%s: no issue, so it reads as safe: %v", cmd, rel(work, a))
+		}
+	}
+}

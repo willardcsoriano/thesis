@@ -58,13 +58,26 @@ func (st *state) gitRepoElsewhere(c *call, what string) bool {
 // copy is of, is the one git uses for a command that changes the index. When it
 // is not, or cannot be told, the command asks and the copy is not made: no
 // repository around the folder where one is named by GIT_DIR or GIT_WORK_TREE
-// (set by the line or the environment), a link in the folder's path made earlier on
-// the line, or a folder that is not there yet below a link into another repository.
+// (set by the line or the environment), a link in the folder's path made, replaced
+// or left leading nowhere by an earlier part of the line, or a folder that is not there yet below a link into another repository.
 // repoRoot resolves the links of a folder that exists, as git does (#335), and walks
 // up the path as written for one that does not. With no repository found and none
 // named, git fails by itself and there is nothing to ask about.
-func (st *state) gitIndexRepo(c *call, wd, root, what string) bool {
+func (st *state) gitIndexRepo(c *call, dirOpt, wd, root, what string) bool {
 	if st.gitRepoElsewhere(c, what) {
+		return false
+	}
+	// wd has its links followed as the disk has them now, so the path git is given
+	// is walked too: the line may re-point a link in it, or make what it leads to.
+	written := c.sc.wd
+	if filepath.IsAbs(dirOpt) {
+		written = dirOpt
+	} else if dirOpt != "" {
+		// Not filepath.Join, which folds `..` before the link ahead of it is followed.
+		written += "/" + dirOpt
+	}
+	if st.staleWalk(written, true, true) {
+		st.unresolved(c, "the folder is reached through a link this line changes, or one that leads nowhere yet, so what "+what+" cannot be listed beforehand")
 		return false
 	}
 	// The folder is checked as written and with its links resolved: the line's

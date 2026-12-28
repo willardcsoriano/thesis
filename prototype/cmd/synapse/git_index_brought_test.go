@@ -78,6 +78,30 @@ func TestIndexLinesOnARepositoryTheLineBringsAreUndoneOrSaidNotToBe(t *testing.T
 		"mkdir w && ln -s ../o w/p && git -C w/p add f",
 		// d is a link to y that was there before the line.
 		"mv y gone && ln -s o y && git -C d add f",
+		// The line re-points d, or a link on the way to it, so git goes where d
+		// led to nowhere when the line was read.
+		"ln -sfn o d && git -C d add f",
+		"ln -sfn o d && git -C d add -A",
+		"ln -sfn o d && git -C d mv g h",
+		"ln -sfn o d && git -C d stage f",
+		"ln -sfn o d; git -C d stage -A",
+		"ln -sfn o d && git -C d rm -qf --cached f",
+		"ln -sfn o d && git -C d/. add f",
+		"ln -sfn o d && git -C d/sub add ../f",
+		"ln -sfn o d && git -C e add f",
+		"ln -sfn o d && cd d && git add f",
+		"rm d && ln -s o d && git -C d add f",
+		"rm d && ln -s o d && git -C d stage f",
+		"ln -s o x && mv -T x d && git -C d add f",
+		"rm d && mv o d && git -C d add f",
+		// q leads to p, which is not there until the line makes it.
+		"ln -s o p && git -C q add f",
+		"ln -s o p && git -C q/. add f",
+		"ln -s o p; git -C q add -A",
+		"ln -s o p && git -C q mv g h",
+		"ln -s o p && git -C q stage f",
+		"ln -s o p && git -C q rm -qf --cached f",
+		"mv o p && git -C q add f",
 	}
 	// The folder the line runs in is a repository of its own, which holds the
 	// repository n; o is beside it.
@@ -108,8 +132,10 @@ func TestIndexLinesOnARepositoryTheLineBringsAreUndoneOrSaidNotToBe(t *testing.T
 		if err := os.Mkdir(filepath.Join(work, "y"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink("y", filepath.Join(work, "d")); err != nil {
-			t.Fatal(err)
+		for name, to := range map[string]string{"d": "y", "e": "d", "q": "p"} {
+			if err := os.Symlink(to, filepath.Join(work, name)); err != nil {
+				t.Fatal(err)
+			}
 		}
 		from := work
 		if linked {

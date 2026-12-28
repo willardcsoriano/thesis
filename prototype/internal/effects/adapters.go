@@ -1662,7 +1662,7 @@ func ruleGit(st *state, c *call) {
 		if gitDryRun(rest) {
 			return
 		}
-		if !st.gitIndexRepo(c, wd, root, "git add changes the index") {
+		if !st.gitIndexRepo(c, dirOpt, wd, root, "git add changes the index") {
 			return
 		}
 		st.requireTrustedLine(c, "git add changes the index")
@@ -1672,7 +1672,7 @@ func ruleGit(st *state, c *call) {
 			if gitDryRun(rest) {
 				return
 			}
-			if !st.gitIndexRepo(c, wd, root, "git rm --cached changes the index") {
+			if !st.gitIndexRepo(c, dirOpt, wd, root, "git rm --cached changes the index") {
 				return
 			}
 			st.requireTrustedLine(c, "git rm --cached changes the index")
@@ -1696,7 +1696,7 @@ func ruleGit(st *state, c *call) {
 		if gitDryRun(rest) {
 			return
 		}
-		if !st.gitIndexRepo(c, wd, root, "git mv changes the index") {
+		if !st.gitIndexRepo(c, dirOpt, wd, root, "git mv changes the index") {
 			return
 		}
 		st.requireTrustedLine(c, "git mv changes the index")

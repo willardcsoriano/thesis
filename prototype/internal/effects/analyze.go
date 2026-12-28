@@ -1444,7 +1444,7 @@ func (st *state) add(c *call, e Effect) {
 		st.askGoneLink()
 		return
 	}
-	if st.staleWalk(e.Path, e.Kind != Remove) {
+	if st.staleWalk(e.Path, e.Kind != Remove, false) {
 		st.askStaleWalk()
 		// The effect is still recorded, so that a confirmed line captures what the
 		// disk shows there now.
@@ -2269,7 +2269,10 @@ func (st *state) askGoneLink() {
 // that name leads to when the line runs. It reports the same for a link that leads
 // nowhere on disk once the line changes anything: the line may have made its target
 // by then. With followLast a link at the last name is followed too, as a write does.
-func (st *state) staleWalk(p string, followLast bool) bool {
+// With anyLink a link the line replaces or takes away counts wherever it stands, not
+// only past another link: a process that goes to p later goes where the line's link
+// leads (git -C, #432).
+func (st *state) staleWalk(p string, followLast, anyLink bool) bool {
 	if len(st.virt.removed) == 0 && len(st.virt.links) == 0 && len(st.virt.created) == 0 || !filepath.IsAbs(p) {
 		return false
 	}
@@ -2289,6 +2292,9 @@ func (st *state) staleWalk(p string, followLast bool) bool {
 		last := len(parts) == 0
 		fi, err := os.Lstat(name)
 		link := err == nil && fi.Mode()&os.ModeSymlink != 0
+		if anyLink && link && (st.virt.wasRemoved(name) || st.virt.links[name]) {
+			return true
+		}
 		if followed {
 			// The file at the end of the walk may itself be gone: what is lost
 			// with it is the moved-file bookkeeping's to tell.
@@ -2411,7 +2417,7 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	if st.throughLink(p) {
 		st.askLink()
 	}
-	if st.staleWalk(p, false) {
+	if st.staleWalk(p, false, false) {
 		// What the disk shows is what gets captured if the line is confirmed.
 		st.askStaleWalk()
 		fi, err := os.Lstat(p)
@@ -2797,7 +2803,7 @@ func (st *state) cd(c *call) {
 			raw = sc.wd + "/" + raw
 		}
 		// The disk is followed here, so it must still say what the line will find.
-		if st.goneLink(p) || st.underGoneLink(p) || st.staleWalk(raw, true) {
+		if st.goneLink(p) || st.underGoneLink(p) || st.staleWalk(raw, true, false) {
 			lost()
 			return
 		}
@@ -2820,7 +2826,7 @@ func (st *state) cd(c *call) {
 		return
 	}
 	// A link that leads nowhere yet may lead to a folder by the time cd runs.
-	if st.staleWalk(p, true) {
+	if st.staleWalk(p, true, false) {
 		lost()
 		return
 	}
