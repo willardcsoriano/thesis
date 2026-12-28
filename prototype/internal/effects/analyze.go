@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -155,6 +156,12 @@ type overlay struct {
 
 func newOverlay() *overlay {
 	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}, through: map[string]bool{}}
+}
+
+// sameNames reports whether o and n agree on what each name stands for.
+func (o *overlay) sameNames(n *overlay) bool {
+	return maps.Equal(o.movedFrom, n.movedFrom) && maps.Equal(o.origin, n.origin) && maps.Equal(o.shares, n.shares) &&
+		maps.Equal(o.links, n.links) && maps.Equal(o.madeEmpty, n.madeEmpty)
 }
 
 func (o *overlay) clone() *overlay {
@@ -707,8 +714,14 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			// Only what it would do is wanted. The condition may be skipped or fail, so
 			// the names stay as the body left them: taking a move in it for done would
 			// hide the loss of the file still under the old name.
-			kept := st.virt.clone()
-			st.stmts(x.Cond, sc.clone())
+			kept, inner := st.virt.clone(), sc.clone()
+			st.stmts(x.Cond, inner)
+			// A variable or folder it would change may or may not have changed. What
+			// a file name would then stand for cannot be carried either way, so ask.
+			sc.join(sc.clone(), inner)
+			if !kept.sameNames(st.virt) {
+				st.askOnce("reads a loop condition again that changes what a name stands for, so what it reaches is not known beforehand")
+			}
 			kept.pending, kept.madeThenRemoved, kept.movedUnseen = st.virt.pending, st.virt.madeThenRemoved, st.virt.movedUnseen
 			*st.virt = *kept
 		}

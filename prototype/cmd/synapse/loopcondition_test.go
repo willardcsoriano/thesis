@@ -83,6 +83,34 @@ func TestAMoveInALoopConditionIsNotTakenForDone(t *testing.T) {
 	})
 }
 
+// The second reading of a condition sees a different tree from the first. A move it
+// ends still needs the file's bytes kept, and a name it would make stand for
+// something else is not known after the loop.
+func TestASecondReadingThatChangesANameLosesNothing(t *testing.T) {
+	setup := func(t *testing.T, dir string) {
+		put(t, filepath.Join(dir, "s"), "source\n")
+		put(t, filepath.Join(dir, "keep"), "the user's\n")
+		put(t, filepath.Join(dir, "k2"), "two\n")
+		put(t, filepath.Join(dir, "o", "f"), "the user's too\n")
+	}
+	askedOrUndone(t, setup, []string{
+		"until test -e new || unlink new; do mv keep new; done; cp s new",
+		"until test -e new || unlink new; do mv keep new; done; echo x >> new",
+		"while test -e go && rm new; test -z \"$q\"; do mv keep new; q=1; done; echo x > new",
+		"until test -e z || unlink z; do mv k2 z; done; cp s z",
+		"until test -e z || rm z; do mv keep z; done; echo x > z",
+		"until test -e z/k2 || unlink z/k2; do mkdir z; mv k2 z/; done; cp s z/k2",
+		"until mv z n; do mv keep z; done; echo x > n",
+		"until mv z n; do mv keep z; done; cp s n",
+		"until mv z n; do mv keep z; done; unlink n",
+		"until mv l n; do ln -s o l; done; cp s n/f",
+		"while cd n; test -z \"$q\"; do ln -s o n; q=1; done; echo x > f",
+		"b=new; while a=$b; test -z \"$q\"; do b=keep; q=1; done; echo x > $a",
+		// A folder only the second try makes: the move after the loop goes into it.
+		"until mkdir n; do rmdir n; done; mv keep n; echo x > n/keep",
+	})
+}
+
 // askedOrUndone runs each line in both modes, refusing whatever is asked, and fails
 // unless every file is then as it was: the line did not run, or undo brought it back.
 func askedOrUndone(t *testing.T, setup func(*testing.T, string), lines []string) {
