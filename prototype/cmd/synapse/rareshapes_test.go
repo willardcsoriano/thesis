@@ -198,6 +198,14 @@ func TestApprovedRemadeNamesAreStillUndone(t *testing.T) {
 		put(t, filepath.Join(dir, "c.txt"), "c\n")
 		put(t, filepath.Join(dir, "sub", "f"), "f\n")
 		put(t, filepath.Join(dir, "dir_a", "item.txt"), "i\n")
+		if err := os.Mkdir(filepath.Join(dir, "emptyd"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		// Not the mode a line's mkdir gives under a usual umask, so that remaking the
+		// folder shows as the line having run.
+		if err := os.Chmod(filepath.Join(dir, "emptyd"), 0o751); err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, mode := range []string{"strict", "capture"} {
 		for _, line := range []string{
@@ -208,6 +216,7 @@ func TestApprovedRemadeNamesAreStillUndone(t *testing.T) {
 			"mv a.txt a.bak && cp b.txt a.txt",
 			"rm a.txt && touch a.txt",
 			"rm -rf sub && mkdir sub",
+			"rm -rf emptyd && mkdir emptyd",
 			"mkdir L2 && rmdir L2 && touch L2",
 			"mkdir L2 && rmdir L2 && ln -s dir_a L2",
 		} {
