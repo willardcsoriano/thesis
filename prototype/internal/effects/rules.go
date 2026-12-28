@@ -1673,12 +1673,13 @@ func wgetSpiders(o optSet) bool {
 }
 
 // wgetHidesName reports whether the name saved to cannot be read from the URL: wget
-// decodes %XX, and over FTP it expands patterns into the server's names and drops a
-// ;type= suffix.
+// decodes %XX, writes a control character and some bytes of other non-ASCII ones as
+// %XX, and over FTP it expands patterns into the server's names and drops everything
+// from a ;.
 func wgetHidesName(u string) bool {
-	lower := strings.ToLower(u)
 	return strings.Contains(u, "%") ||
-		strings.HasPrefix(lower, "ftp") && (strings.ContainsAny(u, "*?[") || strings.Contains(lower, ";type="))
+		strings.ContainsFunc(u, func(r rune) bool { return r < ' ' || r > '~' }) ||
+		strings.HasPrefix(strings.ToLower(u), "ftp") && strings.ContainsAny(u, "*?[;")
 }
 
 // wgetCutsName reports whether wget may shorten the name it saves to. wget 1.25.0
