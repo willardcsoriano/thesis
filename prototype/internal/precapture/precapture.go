@@ -200,9 +200,7 @@ func contentTargets(cmd, wd string) []string {
 	if dst, ok := classifier.RawWriteOverwriteTarget(cmd, wd); ok {
 		targets = append(targets, dst)
 	}
-	if dst, ok := classifier.MvOverwriteTarget(cmd, wd); ok {
-		targets = append(targets, dst)
-	}
+	targets = append(targets, classifier.MvOverwriteTargets(cmd, wd)...)
 	return targets
 }
 

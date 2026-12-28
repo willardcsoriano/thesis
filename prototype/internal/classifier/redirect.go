@@ -387,20 +387,26 @@ func replacesByOperands(args []*syntax.Word) (writes, aimed bool) {
 		v, _ := literalWord(w)
 		words = append(words, v)
 	}
+	wrapped := false
 	for i, v := range words {
 		name := path.Base(v)
 		switch {
 		case i > 0 && (strings.HasPrefix(v, "-") || strings.Contains(v, "=")):
 			continue // an option or a NAME=value of the wrapper before it
 		case wrapperCommands[name], i > 0 && strings.Trim(v, "0123456789.") == "":
+			wrapped = wrapped || wrapperCommands[name]
 			continue // timeout and nice take a number before the command
+		case wrapped && !writerCommands[name]:
+			// Behind a wrapper this may be the value of one of its options
+			// (sudo -u root, env -C sub): look on for the command itself.
+			continue
 		}
 		rest := words[i+1:]
 		switch name {
 		case "cp", "mv", "ln", "install":
 			for _, f := range rest {
 				short := strings.HasPrefix(f, "-") && !strings.HasPrefix(f, "--")
-				if f == "-t" || strings.HasPrefix(f, "--target-directory") || short && strings.Contains(f, "t") {
+				if f == "-t" || longOption(f, "--target-directory") || short && strings.Contains(f, "t") {
 					aimed = true
 				}
 			}
@@ -418,6 +424,19 @@ func replacesByOperands(args []*syntax.Word) (writes, aimed bool) {
 		return false, false
 	}
 	return false, false
+}
+
+// writerCommands are the commands replacesByOperands reads.
+var writerCommands = map[string]bool{
+	"cp": true, "mv": true, "ln": true, "install": true,
+	"truncate": true, "tee": true, "dd": true, "rsync": true, "sed": true,
+}
+
+// longOption reports f as the long option name, or an abbreviation of it that
+// getopt_long accepts (at least "--ta"), with or without "=value".
+func longOption(f, name string) bool {
+	f, _, _ = strings.Cut(f, "=")
+	return len(f) >= 4 && strings.HasPrefix(name, f)
 }
 
 // wrapperCommands run the command that follows them.

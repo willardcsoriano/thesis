@@ -337,8 +337,8 @@ func ClassifyForDir(cmd, wd string) (Verdict, string) {
 	if dst, overwrites := cpOverwritesExisting(cmd, wd); overwrites {
 		return Irreversible, fmt.Sprintf("cp overwrites an existing file (%s already exists and would be replaced with no built-in undo)", dst)
 	}
-	if dst, overwrites := overwritesExisting(cmd, wd, mvInvocation); overwrites {
-		return Irreversible, fmt.Sprintf("mv replaces an existing file (%s already exists and would be replaced with no built-in undo)", dst)
+	if replaced := MvOverwriteTargets(cmd, wd); len(replaced) > 0 {
+		return Irreversible, fmt.Sprintf("mv replaces an existing file (%s already exists and would be replaced with no built-in undo)", replaced[0])
 	}
 	if dst, replaces := ForcedLinkReplaces(cmd, wd); replaces {
 		return Irreversible, fmt.Sprintf("ln -f replaces an existing file (%s already exists and would be replaced with no built-in undo)", dst)
@@ -383,10 +383,15 @@ func cpOverwritesExisting(cmd, wd string) (string, bool) {
 // overwritesExisting is cpOverwritesExisting for any command whose last operand
 // is the file it replaces: seg's pattern finds the command.
 func overwritesExisting(cmd, wd string, invocation *regexp.Regexp) (string, bool) {
-	seg := invocation.FindString(readRedirects(cmd).args)
-	if seg == "" {
-		return "", false
+	for _, seg := range invocation.FindAllString(readRedirects(cmd).args, -1) {
+		if dst, ok := overwritesExistingIn(seg, wd); ok {
+			return dst, true
+		}
 	}
+	return "", false
+}
+
+func overwritesExistingIn(seg, wd string) (string, bool) {
 	fields := tokenizeShellWords(seg)
 	var args []string
 	for _, f := range fields[1:] { // fields[0] is "cp" itself

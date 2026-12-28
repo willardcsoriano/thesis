@@ -10,18 +10,61 @@ import (
 // An mv onto a file that is there replaces it, and a forced ln does the same
 // (#568). The pre-run copy of a replaced file is what undo puts back.
 
-// MvOverwriteTarget returns the absolute path of the file an mv would replace,
-// if its last operand is a file that exists, for the copy to be taken before it
-// runs. Like CpOverwriteTarget, it reads the line's text against wd.
-func MvOverwriteTarget(cmd, wd string) (string, bool) {
-	dst, overwrites := overwritesExisting(cmd, wd, mvInvocation)
-	if !overwrites {
-		return "", false
+// mvPlan reads every mv in the line against wd: the files each one replaces
+// (the last operand when it is a file that is there, or a source's name inside
+// a folder it moves into) and the sources of those that replace something.
+func mvPlan(cmd, wd string) (replaced, sources []string) {
+	abs := func(p string) string {
+		if filepath.IsAbs(p) {
+			return p
+		}
+		return filepath.Join(wd, p)
 	}
-	if filepath.IsAbs(dst) {
-		return dst, true
+	for _, seg := range mvInvocation.FindAllString(readRedirects(cmd).args, -1) {
+		var args []string
+		for _, f := range tokenizeShellWords(seg)[1:] {
+			if !strings.HasPrefix(f, "-") {
+				args = append(args, f)
+			}
+		}
+		if len(args) < 2 {
+			continue
+		}
+		dst, srcs := abs(args[len(args)-1]), args[:len(args)-1]
+		fi, err := os.Stat(dst)
+		if err != nil {
+			continue
+		}
+		var hit []string
+		if fi.IsDir() {
+			for _, s := range srcs {
+				at := filepath.Join(dst, filepath.Base(s))
+				if _, err := os.Lstat(at); err == nil {
+					hit = append(hit, at)
+				}
+			}
+		} else {
+			hit = []string{dst}
+		}
+		if len(hit) == 0 {
+			continue
+		}
+		replaced = append(replaced, hit...)
+		for _, s := range srcs {
+			if _, err := os.Lstat(abs(s)); err == nil {
+				sources = append(sources, abs(s))
+			}
+		}
 	}
-	return filepath.Join(wd, dst), true
+	return replaced, sources
+}
+
+// MvOverwriteTargets returns the absolute paths the mvs of a line would
+// replace, for the copy to be taken before they run. Like CpOverwriteTarget, it
+// reads the line's text against wd.
+func MvOverwriteTargets(cmd, wd string) []string {
+	replaced, _ := mvPlan(cmd, wd)
+	return replaced
 }
 
 var lnInvocation = regexp.MustCompile(`\bln\b[^|;&]*`)
@@ -30,10 +73,15 @@ var lnInvocation = regexp.MustCompile(`\bln\b[^|;&]*`)
 // and the name. The replaced file cannot be saved by a copy: undo would write
 // the copy through the new link, so the line asks and says so instead.
 func ForcedLinkReplaces(cmd, wd string) (string, bool) {
-	seg := lnInvocation.FindString(readRedirects(cmd).args)
-	if seg == "" {
-		return "", false
+	for _, seg := range lnInvocation.FindAllString(readRedirects(cmd).args, -1) {
+		if dst, ok := forcedLinkReplaces(seg, wd); ok {
+			return dst, true
+		}
 	}
+	return "", false
+}
+
+func forcedLinkReplaces(seg, wd string) (string, bool) {
 	force := false
 	var args []string
 	for _, f := range tokenizeShellWords(seg)[1:] {
@@ -57,9 +105,14 @@ func ForcedLinkReplaces(cmd, wd string) (string, bool) {
 	if !filepath.IsAbs(at) {
 		at = filepath.Join(wd, at)
 	}
-	// A link into a folder is named after what it points at.
+	// Links into a folder are named after what they point at.
 	if fi, err := os.Stat(at); err == nil && fi.IsDir() && len(args) > 1 {
-		at = filepath.Join(at, filepath.Base(args[0]))
+		for _, src := range args[:len(args)-1] {
+			if _, err := os.Lstat(filepath.Join(at, filepath.Base(src))); err == nil {
+				return dst, true
+			}
+		}
+		return "", false
 	}
 	if _, err := os.Lstat(at); err != nil {
 		return "", false
@@ -72,23 +125,6 @@ func ForcedLinkReplaces(cmd, wd string) (string, bool) {
 // removal, since the snapshot undo takes sees them vanish and cannot tell where
 // they went: the file they replaced is saved by MvOverwriteTarget.
 func MvSources(cmd, wd string) []string {
-	if _, ok := MvOverwriteTarget(cmd, wd); !ok {
-		return nil
-	}
-	var args []string
-	for _, f := range tokenizeShellWords(mvInvocation.FindString(readRedirects(cmd).args))[1:] {
-		if !strings.HasPrefix(f, "-") {
-			args = append(args, f)
-		}
-	}
-	var srcs []string
-	for _, a := range args[:len(args)-1] {
-		if !filepath.IsAbs(a) {
-			a = filepath.Join(wd, a)
-		}
-		if _, err := os.Lstat(a); err == nil {
-			srcs = append(srcs, a)
-		}
-	}
-	return srcs
+	_, sources := mvPlan(cmd, wd)
+	return sources
 }

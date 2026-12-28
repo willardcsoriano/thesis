@@ -11,7 +11,7 @@ import (
 // unasked cannot be brought back.
 func TestClassifyForDirAsksAboutWhatItCannotResolve(t *testing.T) {
 	dir := t.TempDir()
-	for _, f := range []string{"keep", "a", "sub/a"} {
+	for _, f := range []string{"keep", "a", "sub/a", "sub2/keep"} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -25,7 +25,7 @@ func TestClassifyForDirAsksAboutWhatItCannotResolve(t *testing.T) {
 	cases := map[string]Verdict{
 		"mv keep a":                      Irreversible, // a is there
 		"mv keep fresh":                  Reversible,
-		"mv keep sub":                    Reversible, // into a folder
+		"mv keep sub":                    Reversible, // into a folder that holds no keep
 		"ln -sf keep a":                  Irreversible,
 		"ln -sf keep lnk":                Irreversible,
 		"ln -sf keep fresh":              Reversible,
@@ -38,6 +38,13 @@ func TestClassifyForDirAsksAboutWhatItCannotResolve(t *testing.T) {
 		"cd sub && echo x | tee a":       Irreversible,
 		"sudo -n sh -c 'cd sub; cp k a'": Irreversible,
 		"cp -t sub keep":                 Irreversible, // the folder is named by an option
+		"env -C sub cp ../keep a":        Irreversible, // a wrapper's option value is not the command
+		"sudo -u root cp keep sub/a":     Irreversible,
+		"cp --target-dir=sub keep":       Irreversible, // an abbreviated long option
+		"mv new fresh && mv keep a":      Irreversible, // the second one replaces a file
+		"ln -s x y; ln -sf keep a":       Irreversible,
+		"mv keep sub2":                   Irreversible, // sub2 holds a keep
+		"ln -sf k1 keep sub2":            Irreversible, // sub2/keep is replaced
 		"cd sub && ls":                   Reversible,
 		"cd sub && cat a":                Reversible,
 		"sed s/x/y/ a":                   Reversible,
@@ -56,13 +63,13 @@ func TestMvOverwriteTargetAndSources(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if dst, ok := MvOverwriteTarget("mv keep a", dir); !ok || dst != filepath.Join(dir, "a") {
-		t.Errorf("MvOverwriteTarget = %q, %v", dst, ok)
+	if got := MvOverwriteTargets("mv keep a", dir); len(got) != 1 || got[0] != filepath.Join(dir, "a") {
+		t.Errorf("MvOverwriteTargets = %v", got)
 	}
 	if srcs := MvSources("mv keep a", dir); len(srcs) != 1 || srcs[0] != filepath.Join(dir, "keep") {
 		t.Errorf("MvSources = %v", srcs)
 	}
-	if _, ok := MvOverwriteTarget("mv keep fresh", dir); ok {
+	if got := MvOverwriteTargets("mv keep fresh", dir); got != nil {
 		t.Error("an mv to a new name replaces nothing")
 	}
 	if srcs := MvSources("mv keep fresh", dir); srcs != nil {
