@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -700,7 +701,9 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			break
 		}
 		st.stmts(x.Cond, sc)
-		st.loopBody(x.Do, sc, nil)
+		// The condition runs again after every pass, in what the body left behind: a
+		// link it made, a folder it moved, a variable it changed (#569).
+		st.loopBody(append(slices.Clip(x.Do), x.Cond...), sc, nil)
 	case *syntax.ForClause:
 		if !st.a.Compose {
 			st.issue(IssueOpaque, st.text(s), "composition disabled (ablation): loop body not expanded")
