@@ -49,8 +49,8 @@ func TestWgetWritesBesidesTheDownload(t *testing.T) {
 
 // An option's value may look like another option. wget takes the next word as the
 // value of --referer, -R and the rest, so it is not the -O or -P it looks like
-// (#558). The last line spells an option short, which is not read, so every value of
-// -O and -P counts as a file written.
+// (#558). The last two lines spell an option short, which this analysis does not read,
+// so they ask (#552).
 func TestWgetValueThatLooksLikeAnOption(t *testing.T) {
 	const u = " https://example.com/x"
 	log := []string{"write a.txt"}
@@ -65,8 +65,8 @@ func TestWgetValueThatLooksLikeAnOption(t *testing.T) {
 		{"wget -q -c -P logs --referer --directory-prefix=d2" + u + ".log", false, RecoverableWithCapture, []string{"write logs/x.log"}, []string{"create d2/x.log"}},
 		{"wget -q -c -P logs --referer --spider" + u + ".log", false, RecoverableWithCapture, []string{"write logs/x.log"}, nil},
 		{"wget -qO- -A --spider -o a.txt" + u, false, RecoverableWithCapture, log, nil},
-		{"wget -q -O a.txt --refer --output-document=-" + u, false, RecoverableWithCapture, log, nil},
-		{"wget -q -c -P logs --refer --directory-prefix=d2" + u + ".log", false, RecoverableWithCapture, []string{"write logs/x.log", "create d2/x.log"}, nil},
+		{"wget -q -O a.txt --refer --output-document=-" + u, false, Unrecoverable, nil, nil},
+		{"wget -q -c -P logs --refer --directory-prefix=d2" + u + ".log", false, Unrecoverable, nil, nil},
 	})
 }
 

@@ -114,10 +114,10 @@ func TestMovedIntoRenamedFolderIsUndone(t *testing.T) {
 					t.Fatalf("the line did nothing:\n%s", errOut.String())
 				}
 				asked := strings.Contains(errOut.String(), "undo will NOT")
-				if asked != movedIntoAskedLines[line] {
-					t.Fatalf("asked with the warning: %v, want %v:\n%s", asked, movedIntoAskedLines[line], errOut.String())
+				if want := movedIntoAskedLines[line] || movedIntoRemadeLines[line]; asked != want {
+					t.Fatalf("asked with the warning: %v, want %v:\n%s", asked, want, errOut.String())
 				}
-				if asked {
+				if asked && !movedIntoRemadeLines[line] {
 					return
 				}
 				entry, ok, err := undo.PeekLastJournal(journal)
@@ -141,4 +141,23 @@ func TestMovedIntoRenamedFolderIsUndone(t *testing.T) {
 			})
 		}
 	}
+}
+
+// movedIntoRemadeLines ask because they make again a name they removed or moved
+// away (#552). The plan is still captured, so an approved one is undone exactly.
+var movedIntoRemadeLines = map[string]bool{
+	"mv dist dist.old && mv a.txt dist.old/notes && mkdir dist && cp keep.txt dist.old/notes": true,
+	"mv other m && mv a.txt m/d && mkdir other && cp keep.txt m/d":                            true,
+	"mv other m && mv a.txt m/d && mv b.txt other && echo y >> m/d":                           true,
+	"mv dist dist.old && mv a.txt dist.old/notes && mkdir dist && rm dist.old/notes":          true,
+	"mv sub m && mv m/d/g m/ && mkdir sub && rm m/g":                                          true,
+	"mv other m && mv a.txt m/d && mkdir other && rm m/d":                                     true,
+	"mv other m && mv a.txt m/d && mv b.txt other && rm m/d":                                  true,
+	"mv other m && mv a.txt m/d ; rm -rf m ; mkdir m ; echo y > m/d":                          true,
+	"mv other m && mv a.txt m/d ; mv m/d a.txt ; echo y >> a.txt":                             true,
+	"false && mv sub m ; mv a.txt sub/x ; rm sub/x":                                           true,
+	"mv other m && mv sub m/s && mkdir other ; mv a.txt m/s":                                  true,
+	"mv other m && mv sub m/s && mkdir other ; mv a.txt m/s && rm m/s/a.txt":                  true,
+	"mv other m && mv sub m/s && mkdir other && mv a.txt m/s && echo y > m/s/a.txt":           true,
+	"mv other m && mv sub m/s && mkdir other ; cp keep.txt m/s/":                              true,
 }

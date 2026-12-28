@@ -1495,6 +1495,10 @@ type call struct {
 	// targets as the current user could miss what root can reach and read as "nothing
 	// found", so such commands are never resolved.
 	priv bool
+	// removes holds the names this command itself removes or moves away while they
+	// stand. A command that replaces a name (ln -sfn, mv -T) removes and makes it
+	// at once.
+	removes map[string]bool
 }
 
 func (c *call) abs(p string) string {
@@ -1504,7 +1508,45 @@ func (c *call) abs(p string) string {
 	return absIn(c.sc, p)
 }
 
+// askRemade asks when an earlier part of the line removed or moved away p, or a
+// folder above it, and this part makes or writes that name. Undo tells what was
+// there before the line from what the line made there by the name alone, and the
+// two have overwritten or buried each other (#416, #425, #549).
+func (st *state) askRemade(c *call, p string) {
+	if strings.HasPrefix(p, unknownWD) || !st.virt.wasRemoved(p) {
+		return
+	}
+	for q := canonSpelling(p); q != "/" && q != "."; q = filepath.Dir(q) {
+		if c.removes[q] {
+			return
+		}
+	}
+	st.issue(IssueUnfollowed, c.src, "makes or writes a name that the line removed or moved away earlier, which this analysis does not follow")
+}
+
+// add records an effect of the command c.
 func (st *state) add(c *call, e Effect) {
+	if e.Kind == Remove {
+		// A name an earlier part removed and nothing made since is not this command's
+		// to remove: the removal may not have run, so this one is recorded in case it
+		// did not, and what the command makes there is still made again.
+		p := canonSpelling(e.Path)
+		if _, made := st.virt.created[p]; made || !st.virt.wasRemoved(p) {
+			if c.removes == nil {
+				c.removes = map[string]bool{}
+			}
+			c.removes[p] = true
+		}
+	} else {
+		// The effect is still recorded, so that a confirmed line is captured.
+		st.askRemade(c, e.Path)
+	}
+	st.record(c, e)
+}
+
+// record is add without the question about a name the line removed: it also takes
+// an effect on data a move carried away, recorded at the path it had before.
+func (st *state) record(c *call, e Effect) {
 	if strings.HasPrefix(e.Path, unknownWD) {
 		st.issue(IssueUnresolved, c.src, errUnknownWD.Error())
 		return
@@ -1520,7 +1562,7 @@ func (st *state) add(c *call, e Effect) {
 		st.askGoneLink()
 		return
 	}
-	if st.staleWalk(e.Path, e.Kind != Remove) {
+	if st.staleWalk(e.Path, e.Kind != Remove, false) {
 		st.askStaleWalk()
 		// The effect is still recorded, so that a confirmed line captures what the
 		// disk shows there now.
@@ -1563,7 +1605,7 @@ func (st *state) add(c *call, e Effect) {
 			// The same command line created this path, so there is no earlier
 			// content to lose and nothing to capture.
 			if e.Kind == Remove {
-				st.unmake(e.Path)
+				st.unmake(e.Path, e.MovedTo)
 				// Recorded, so that if this part may not have run (false && rm new;
 				// ...), the path is known to be possibly still there.
 				st.virt.vacate(e.Path)
@@ -1581,7 +1623,7 @@ func (st *state) add(c *call, e Effect) {
 		}
 		st.virt.created[ep] = e.Dir
 	case Remove:
-		st.unmake(e.Path)
+		st.unmake(e.Path, e.MovedTo)
 		st.virt.vacate(e.Path)
 		if e.MovedTo != "" {
 			st.virt.recordMove(e.Path, e.MovedTo)
@@ -1614,7 +1656,7 @@ func (st *state) carryMove(e *Effect) bool {
 	// removal of this chain's data when the move did not run, so it stays in movedFrom.
 	// The name is no longer one the line made: left in created, its folder would
 	// still read as filled, and an rmdir of it as failing (#258).
-	st.unmake(e.Path)
+	st.unmake(e.Path, e.MovedTo)
 	st.virt.vacate(e.Path)
 	st.virt.recordMove(e.Path, e.MovedTo)
 	st.virt.moveShares(e.Path, e.MovedTo)
@@ -1946,7 +1988,7 @@ func (st *state) addOriginal(c *call, root string, orig Effect) bool {
 		st.an.Effects = append(st.an.Effects, orig)
 		return true
 	}
-	st.add(c, orig)
+	st.record(c, orig)
 	return true
 }
 
@@ -2095,7 +2137,7 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 		}
 	}
 	for _, e := range st.an.Effects {
-		if (e.Kind == Write || e.Kind == Meta) && under(e.Path) {
+		if (e.Kind == Write || e.Kind == Meta) && !e.GitIndex && under(e.Path) {
 			changed = true
 		}
 	}
@@ -2345,7 +2387,10 @@ func (st *state) askGoneLink() {
 // that name leads to when the line runs. It reports the same for a link that leads
 // nowhere on disk once the line changes anything: the line may have made its target
 // by then. With followLast a link at the last name is followed too, as a write does.
-func (st *state) staleWalk(p string, followLast bool) bool {
+// With anyLink a link the line replaces or takes away counts wherever it stands, not
+// only past another link: a process that goes to p later goes where the line's link
+// leads (git -C, #432).
+func (st *state) staleWalk(p string, followLast, anyLink bool) bool {
 	if len(st.virt.removed) == 0 && len(st.virt.links) == 0 && len(st.virt.created) == 0 || !filepath.IsAbs(p) {
 		return false
 	}
@@ -2365,6 +2410,9 @@ func (st *state) staleWalk(p string, followLast bool) bool {
 		last := len(parts) == 0
 		fi, err := os.Lstat(name)
 		link := err == nil && fi.Mode()&os.ModeSymlink != 0
+		if anyLink && link && (st.virt.wasRemoved(name) || st.virt.links[name]) {
+			return true
+		}
 		if followed {
 			// The file at the end of the walk may itself be gone: what is lost
 			// with it is the moved-file bookkeeping's to tell.
@@ -2408,18 +2456,42 @@ func (st *state) askOnce(why string) {
 	st.issue(IssueUnresolved, st.src, why)
 }
 
-func (st *state) unmake(p string) {
+// unmake forgets that the line made p or anything under it. When p was moved, to
+// movedTo, what the line made under it is under movedTo now: forgotten, a file moved
+// into a folder that was then renamed read as missing, so moving it on went unseen
+// and a later write to it was not saved (#552). Nothing is carried to a name the disk
+// already holds: the move may fail there, and the file is the person's, to be saved.
+func (st *state) unmake(p, movedTo string) {
 	p = canonSpelling(p)
 	delete(st.virt.created, p)
 	delete(st.virt.madeEmpty, p)
 	delete(st.virt.maybeMade, p)
+	carried := map[string]bool{}
 	for q := range st.virt.created {
 		if strings.HasPrefix(q, p+"/") {
-			delete(st.virt.created, q)
-			delete(st.virt.madeEmpty, q)
-			delete(st.virt.maybeMade, q)
+			carried[q] = true
 		}
 	}
+	for q := range carried {
+		if n := canonSpelling(movedTo) + strings.TrimPrefix(q, p); movedTo != "" && !onDisk(n) {
+			st.virt.created[n] = st.virt.created[q]
+			if st.virt.madeEmpty[q] {
+				st.virt.madeEmpty[n] = true
+			}
+			if st.virt.maybeMade[q] {
+				st.virt.maybeMade[n] = true
+			}
+		}
+		delete(st.virt.created, q)
+		delete(st.virt.madeEmpty, q)
+		delete(st.virt.maybeMade, q)
+	}
+}
+
+// onDisk reports that something is at p now, a link included.
+func onDisk(p string) bool {
+	_, err := os.Lstat(p)
+	return err == nil
 }
 
 // emptyByNow reports whether dir will be an empty directory when the command at hand
@@ -2487,7 +2559,7 @@ func (st *state) lstat(p string) (fs.FileInfo, bool) {
 	if st.throughLink(p) {
 		st.askLink()
 	}
-	if st.staleWalk(p, false) {
+	if st.staleWalk(p, false, false) {
 		// What the disk shows is what gets captured if the line is confirmed.
 		st.askStaleWalk()
 		fi, err := os.Lstat(p)
@@ -2699,6 +2771,11 @@ func (st *state) dispatch(c *call) {
 		st.opaque(c, name+" takes the input fed to it as editing commands")
 		return
 	}
+	// Ahead of the reads: a variable can turn any of them into a program git runs.
+	if name == "git" && gitVarSet(c.sc) {
+		// The analysis goes on, so an approved line still has its copies taken.
+		st.issue(IssueUnfollowed, c.src, "git runs with a variable the line set, which can name a program it runs or a file it writes")
+	}
 	if readOnlyForm(name, c.args, c.aerr == nil) {
 		return
 	}
@@ -2726,6 +2803,7 @@ func (st *state) dispatch(c *call) {
 		}
 	}
 	if r, ok := rules[name]; ok {
+		st.knownLongOptions(c, name)
 		r(st, c)
 		return
 	}
@@ -2873,7 +2951,7 @@ func (st *state) cd(c *call) {
 			raw = sc.wd + "/" + raw
 		}
 		// The disk is followed here, so it must still say what the line will find.
-		if st.goneLink(p) || st.underGoneLink(p) || st.staleWalk(raw, true) {
+		if st.goneLink(p) || st.underGoneLink(p) || st.staleWalk(raw, true, false) {
 			lost()
 			return
 		}
@@ -2896,7 +2974,7 @@ func (st *state) cd(c *call) {
 		return
 	}
 	// A link that leads nowhere yet may lead to a folder by the time cd runs.
-	if st.staleWalk(p, true) {
+	if st.staleWalk(p, true, false) {
 		lost()
 		return
 	}

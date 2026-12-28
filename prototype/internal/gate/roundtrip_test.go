@@ -28,9 +28,8 @@ func TestRealCommandsRoundTrip(t *testing.T) {
 		{"symlink over a file", "ln -sf a.txt b.txt", ""},
 		{"sed backup suffix", "sed -i.bak 's/alpha/x/' a.txt", ""},
 		{"sed long backup suffix", "sed --in-place=.orig 's/alpha/x/' a.txt", ""},
-		{"mv backup", "mv -b a.txt b.txt", ""},
-		{"mv numbered backup", "mv --backup=numbered a.txt b.txt", ""},
-		{"cp backup", "cp -b a.txt b.txt", ""},
+		// Backup options are not here: every one of them is asked about since #552
+		// (effects.TestEveryBackupOptionAsks).
 		{"cp parents into a directory the line makes", "mkdir out && cp -P --parents d/sub/f out/", ""},
 		{"perl rename", "rename 's/txt/md/' *.txt", "rename"},
 	}

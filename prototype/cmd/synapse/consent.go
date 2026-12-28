@@ -57,6 +57,9 @@ type riskExtras struct {
 	emptiesBeforeReading []string
 	// appends: files written with >>, which keep what is there (r3-atk9-01).
 	appends map[string]bool
+	// misread: with the analysis off, the line holds words the copy made
+	// before running may read differently from bash (precapture.Misread).
+	misread bool
 }
 
 var (
@@ -435,6 +438,9 @@ func buildConsent(listIrreversible bool, listReason string, gd *gate.Decision, e
 		case gd != nil && !gd.Confident:
 			c.does = []string{"I can't tell for certain what this would change, so I'm checking with you first."}
 		}
+	}
+	if extras.misread {
+		c.does = append(c.does, "It holds a carriage return, or a ~ after = or :, so I may not read its file names the way the shell does.")
 	}
 	// Whether any file change was described, counted before the network and
 	// administrator sentences: "still copied first" is about files, and

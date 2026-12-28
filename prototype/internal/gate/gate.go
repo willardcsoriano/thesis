@@ -39,6 +39,10 @@ type Decision struct {
 	// Confident is true when the analysis found nothing it could not resolve, so
 	// the effect set is complete and the plan can stand in for the legacy backups.
 	Confident bool
+	// PlanStands is true when Capture is what to run before the command: always
+	// when Confident, and also for a shape that only asks (effects.IssueUnfollowed),
+	// so that saying yes does not give up the copies.
+	PlanStands bool
 }
 
 // Decide analyses cmd in dir. The analyzer decides how resolution runs: a nil Run
@@ -46,7 +50,7 @@ type Decision struct {
 func Decide(ctx context.Context, an *effects.Analyzer, cmd string, p Policy) Decision {
 	res := an.Analyze(ctx, cmd)
 	v := res.Verdict()
-	d := Decision{Analysis: res, Verdict: v, Plan: res.Plan(), Confident: len(res.Issues) == 0}
+	d := Decision{Analysis: res, Verdict: v, Plan: res.Plan(), Confident: len(res.Issues) == 0, PlanStands: res.PlanStands()}
 	switch p {
 	case Capture:
 		d.Confirm = v.Class == effects.Unrecoverable
