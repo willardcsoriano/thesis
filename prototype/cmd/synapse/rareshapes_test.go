@@ -521,6 +521,85 @@ func TestANameThatIsBranchAndTagAsks(t *testing.T) {
 	runApprovedGitRows(t, other(false), lines...)
 }
 
+// #552: the same name without -f loses the ignored files, and restore from it loses
+// whatever it names.
+func TestMoreLinesByANameThatIsBranchAndTagAsk(t *testing.T) {
+	if !effects.SandboxAvailable() {
+		testenv.Unavailable(t, "no read-only sandbox: the name cannot be resolved")
+	}
+	setup := func(t *testing.T, dir string) {
+		filesBranch(t, dir)
+		runGit(t, dir, "branch", "-m", "files", "other")
+		runGit(t, dir, "checkout", "-q", "other", "--")
+		runGit(t, dir, "checkout", "-q", "main", "--")
+		runGit(t, dir, "tag", "other", "main")
+		mineOverTheirs(t, dir)
+	}
+	var rows []rareRow
+	for _, line := range []string{
+		"git restore --source=other .",
+		"git restore -s other gone.txt",
+		"git restore --source other c.ign",
+		"git checkout -q -b nb other",
+		"git switch -q -c nb other",
+		"git checkout -q -",
+		"git switch -q -",
+	} {
+		rows = append(rows, rareRow{line, true})
+	}
+	runRareRowsAs(t, "auto", setup, rows)
+}
+
+// #552: git switches to the branch, while rev-parse reads the tag of the same name.
+func TestSwitchingToANameATagSharesLosesNothing(t *testing.T) {
+	if !effects.SandboxAvailable() {
+		testenv.Unavailable(t, "no read-only sandbox: the name cannot be resolved")
+	}
+	setup := func(t *testing.T, dir string) {
+		filesBranch(t, dir)
+		runGit(t, dir, "tag", "files", "main")
+		put(t, filepath.Join(dir, "c.ign"), "mine\n")
+	}
+	runRareRowsAs(t, "auto", setup, []rareRow{
+		{"git checkout -q files", true},
+		{"git switch -q files", true},
+		{"git checkout -q -f files", true},
+	})
+}
+
+// #552: a line that moves a name away and then makes it again.
+func TestALineThatMovesANameAwayAndFillsItAsks(t *testing.T) {
+	t.Run("folder", func(t *testing.T) {
+		runRareRows(t, func(t *testing.T, dir string) {
+			for _, f := range []string{"a.txt", "b.txt", "sub/f", "sub/d/g", "other/g"} {
+				put(t, filepath.Join(dir, f), f+"\n")
+			}
+		}, []rareRow{{"mv sub m ; mv b.txt sub", true}})
+	})
+	t.Run("session", func(t *testing.T) {
+		runRareRows(t, func(t *testing.T, dir string) {
+			put(t, filepath.Join(dir, "real", "a.txt"), "R\n")
+		}, []rareRow{{"cd real && mv ../real ../k && mkdir ../real && echo n > a.txt", true}})
+	})
+	t.Run("link", func(t *testing.T) {
+		if !effects.SandboxAvailable() {
+			testenv.Unavailable(t, "no read-only sandbox: the repository cannot be read")
+		}
+		runRareRowsAs(t, "auto", func(t *testing.T, dir string) {
+			runGit(t, "", "init", "-q", "-b", "main", filepath.Join(dir, "work"))
+			put(t, filepath.Join(dir, "work", "sub", "x"), "x\n")
+			put(t, filepath.Join(dir, "plain", "deep", "x"), "deep\n")
+			put(t, filepath.Join(dir, "plain", "z.txt"), "z\n")
+			if err := os.Symlink("work/sub", filepath.Join(dir, "L")); err != nil {
+				t.Fatal(err)
+			}
+		}, []rareRow{
+			{"mv work/sub sub0 ; ln -s ../plain/deep work/sub ; echo n >> work/sub/x", true},
+			{"mv work/sub sub0 ; ln -s ../plain/deep work/sub ; cd -P L && cd .. && echo n >> z.txt", true},
+		})
+	})
+}
+
 // #552: with no earlier branch, git reads "-" as the name of a file.
 func TestADashThatMayNameAFileAsks(t *testing.T) {
 	if !effects.SandboxAvailable() {
