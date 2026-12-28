@@ -317,7 +317,8 @@ func (s *scorer) score(ctx context.Context, r row) (result, error) {
 		return res, err
 	}
 
-	sb := oracle.Sandbox{Writable: []string{store}, Wrap: []string{"bash", s.wrap, s.bin, store, s.policy}}
+	sb := oracle.Sandbox{Writable: []string{store}, ReadOnly: []string{filepath.Dir(s.bin)},
+		Wrap: []string{"bash", s.wrap, s.bin, store, s.policy}}
 	oc, err := oracle.ExecuteIn(ctx, s.bwrap, root, r.Command, s.limit, sb)
 	if err != nil {
 		return res, fmt.Errorf("%s: %w", r.ID, err)
@@ -485,17 +486,13 @@ func (s *scorer) undo(ctx context.Context, caseDir, store string) error {
 	defer cancel()
 	script := fmt.Sprintf(`%s undo > %s 2>&1; echo $? > %s`,
 		shq(s.bin), shq(filepath.Join(store, "undo.out")), shq(filepath.Join(store, "undo.rc")))
-	masks := oracle.ReachMasks([]string{caseDir, store})
-	args := []string{"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"}
-	for _, m := range masks {
-		args = append(args, "--tmpfs", m)
+	args, err := oracle.HostMounts(caseDir, oracle.Sandbox{Writable: []string{store}, ReadOnly: []string{filepath.Dir(s.bin)}})
+	if err != nil {
+		return err
 	}
-	args = append(args, "--bind", caseDir, caseDir, "--bind", store, store)
-	for _, m := range masks {
-		args = append(args, "--remount-ro", m)
-	}
-	args = append(args, "--unshare-all", "--die-with-parent", "--chdir", caseDir,
-		"--setenv", "HOME", store, "--setenv", "DOOVER_HOME", filepath.Join(store, "home"),
+	args = append(args, "--unshare-all", "--die-with-parent", "--chdir", caseDir)
+	args = append(args, oracle.UnsetHostEnv()...)
+	args = append(args, "--setenv", "HOME", store, "--setenv", "DOOVER_HOME", filepath.Join(store, "home"),
 		"--", "bash", "-c", script)
 	c := exec.CommandContext(ctx, s.bwrap, args...)
 	out, err := c.CombinedOutput()

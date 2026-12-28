@@ -83,7 +83,7 @@ func TestReachMaskComesBeforeTheBinds(t *testing.T) {
 	var masks, remounts []int
 	for i := 0; i+1 < len(argv); i++ {
 		switch {
-		case argv[i] == "--tmpfs":
+		case argv[i] == "--tmpfs" && !slices.Contains(socketDirs, argv[i+1]):
 			masks = append(masks, i)
 		case argv[i] == "--remount-ro" && argv[i+1] == top:
 			remounts = append(remounts, i)
