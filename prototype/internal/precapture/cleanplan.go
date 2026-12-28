@@ -299,6 +299,13 @@ func (p *cleanPlan) call(c *syntax.CallExpr, dir *string) {
 			p.lose(dir)
 			return
 		}
+		// bash expands a tilde after = or : in a word that starts like an
+		// assignment (cd y=~ goes to the home folder), so the folder this
+		// reads is not the one the line runs in (#550).
+		if slices.ContainsFunc(args, assignmentTilde) {
+			p.lose(dir)
+			return
+		}
 		*dir = p.cd(args, *dir)
 	case ok && name == "rm":
 		p.rm(args, *dir)
@@ -728,6 +735,29 @@ func laterTilde(w *syntax.Word) bool {
 		l, ok := part.(*syntax.Lit)
 		return ok && (strings.Contains(l.Value, "=~") || strings.Contains(l.Value, ":~"))
 	})
+}
+
+// assignmentTilde reports a word that starts like an assignment (a name, then
+// =) and holds an unquoted tilde after = or :, which bash expands: cd y=~ goes
+// to the home folder, while cd ./y=~ and cd x:~ name a folder as written.
+func assignmentTilde(w *syntax.Word) bool {
+	if len(w.Parts) == 0 || !laterTilde(w) {
+		return false
+	}
+	l, ok := w.Parts[0].(*syntax.Lit)
+	if !ok {
+		return false
+	}
+	name, _, found := strings.Cut(l.Value, "=")
+	if !found || name == "" {
+		return false
+	}
+	for i, r := range name {
+		if !(r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || i > 0 && r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
 }
 
 func isSafeRune(r rune) bool {
