@@ -202,6 +202,7 @@ func TestApprovedRemadeNamesAreStillUndone(t *testing.T) {
 		for _, line := range []string{
 			"mv a.txt b.txt && mv b.txt a.txt",
 			"mv a.txt b.txt ; mv b.txt c.txt ; mv c.txt a.txt",
+			"mv a.txt b.txt; mv c.txt a.txt",
 			"mv -u --update=all a.txt b.txt && echo x > a.txt",
 			"mv a.txt a.bak && cp b.txt a.txt",
 			"rm a.txt && touch a.txt",

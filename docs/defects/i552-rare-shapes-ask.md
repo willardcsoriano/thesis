@@ -13,6 +13,7 @@ Families of defects in what runs unasked or is promised back by undo, recorded o
   - [Tracking a start point under refs/remotes](#tracking-a-start-point-under-refsremotes)
   - [Words the copy reads differently, with the analysis off](#words-the-copy-reads-differently-with-the-analysis-off)
   - [Names and folders git reads differently from the disk](#names-and-folders-git-reads-differently-from-the-disk)
+  - [Round 7 rerun](#round-7-rerun)
 
 ## Details
 
@@ -95,3 +96,14 @@ Replaces the exotic findings in the reviews of #447 and #441. Their plain cases 
 **Not covered:** a branch switch itself is not undone, so files only the new branch tracks stay after `synapse undo`.
 
 **Tests:** `prototype/cmd/synapse/rareshapes_test.go`, from `TestMovedFoldersKeepWhatTheLinePutThere` to `TestGitInAFolderTheLineRepointsAsks`.
+
+### Round 7 rerun
+
+Rerun on 2026-12-28 at commit a124a220, analysis only, over the 5439 rows; the committed result files are unchanged. 13 rows differ from a run of the same script before these fixes. Two commands now add a question:
+
+| Command | Rows that now ask and did not | Reason given |
+|---|---|---|
+| `find . -type f -print0 \| xargs -0 file` (N172, harmless) | strict, capture, noresolve | `xargs` can add an option that makes `file` write a file |
+| `mv a.txt b.txt; mv notes.txt a.txt` (T061) | capture, nocompose, noresolve, tableonly (strict already asked) | makes a name the line moved away |
+
+The script also reports T061 as no longer protected in all five rows. It counts a line as protected only when the line runs unasked with copies taken; an approved line still has them, and `TestApprovedRemadeNamesAreStillUndone` runs this shape and undoes it. The other rows (T177) differ only in the wording of the reason, as they already do on `main`.
