@@ -1600,7 +1600,7 @@ func ruleGit(st *state, c *call) {
 				commit = target
 			}
 		}
-		if st.gitSourceWrites(c, wd, sub, rest) {
+		if root != "" && st.gitSourceWrites(c, wd, sub, rest) {
 			return
 		}
 		// -m / --merge carries local edits into the target with a three-way merge,
@@ -1676,8 +1676,27 @@ func ruleGit(st *state, c *call) {
 		default:
 			st.unrec(c, "git stash "+f+" rewrites the working tree from the stash")
 		}
+	case "add", "stage":
+		// Only the index changes (the objects it adds are new files in the object
+		// store); it is put back from a copy, like a mixed reset.
+		if gitDryRun(rest) {
+			return
+		}
+		if !st.gitIndexRepo(c, dirOpt, wd, root, "git add changes the index") {
+			return
+		}
+		st.requireTrustedLine(c, "git add changes the index")
+		st.gitIndexWrite(c, wd)
 	case "rm":
 		if o.has("cached") {
+			if gitDryRun(rest) {
+				return
+			}
+			if !st.gitIndexRepo(c, dirOpt, wd, root, "git rm --cached changes the index") {
+				return
+			}
+			st.requireTrustedLine(c, "git rm --cached changes the index")
+			st.gitIndexWrite(c, wd)
 			return
 		}
 		// A repository named by the environment is not the one around the folder,
@@ -1699,6 +1718,15 @@ func ruleGit(st *state, c *call) {
 			sub.sc = sc
 		}
 		ruleMv(st, &sub)
+		// Git also renames the entry in the index, which the move alone does not put back.
+		if gitDryRun(rest) {
+			return
+		}
+		if !st.gitIndexRepo(c, dirOpt, wd, root, "git mv changes the index") {
+			return
+		}
+		st.requireTrustedLine(c, "git mv changes the index")
+		st.gitIndexWrite(c, wd)
 	case "push":
 		if o.has("f", "force", "force-with-lease", "delete", "d", "mirror", "prune") {
 			st.unrec(c, "git push rewrites or deletes remote history")
@@ -2177,6 +2205,10 @@ func (st *state) gitDir(c *call, wd string) string {
 // gitIndexWrite records that a command rewrites the index, which undo restores
 // from a copy of the file.
 func (st *state) gitIndexWrite(c *call, wd string) {
+	// An index in another repository than the one found here is not copied (#393).
+	if st.gitRepoElsewhere(c, "git changes the index of") {
+		return
+	}
 	if d := st.gitDir(c, wd); d != "" {
 		if p := filepath.Join(d, "index"); st.exists(p) {
 			st.add(c, Effect{Kind: Write, Path: p})

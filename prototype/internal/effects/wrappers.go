@@ -181,7 +181,7 @@ scan:
 			p := st.rawAbs(isc, dir)
 			// isDir and not the disk alone, as for cd: the line may have made or
 			// moved the folder into place (#474).
-			if st.staleWalk(p, true) {
+			if st.staleWalk(p, true, false) {
 				st.askStaleWalk()
 				return
 			}
@@ -395,7 +395,7 @@ func (st *state) find(c *call) {
 		absRoots[i] = c.abs(r)
 		// A root reached through a link the line's changes lead to is not on disk
 		// to be compared with them.
-		if st.staleWalk(absRoots[i], true) {
+		if st.staleWalk(absRoots[i], true, false) {
 			st.askStaleWalk()
 			return
 		}
