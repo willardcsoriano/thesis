@@ -198,8 +198,7 @@ func readOnlyForm(name string, args []string, argsKnown bool) bool {
 	case "curl":
 		return !curlWrites(args) && !curlSends(args)
 	case "wget":
-		v, _ := o.val("O", "output-document")
-		return o.has("spider") || v == "-"
+		return wgetReadOnly(args)
 	case "git":
 		return gitReadOnly(args)
 	case "base64", "base32":
@@ -1515,21 +1514,28 @@ func ruleWget(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
-	o := parseOpts(c.args, "OPoaeUTtwlQ", "output-document", "directory-prefix", "output-file", "append-output", "quota")
+	o := wgetOpts(c.args)
+	files, unseen := wgetFiles(o)
+	for _, f := range files {
+		if p := c.abs(f); !deviceOK(p) {
+			st.writeTo(c, p)
+		}
+	}
+	if unseen != "" {
+		st.unresolved(c, unseen)
+	}
 	dir := c.sc.wd
-	if v, ok := o.val("P", "directory-prefix"); ok {
+	if v, ok := o.lastValue("P", "directory-prefix"); ok {
 		dir = c.abs(v)
 	}
-	if v, ok := o.val("O", "output-document"); ok {
+	if v, ok := o.lastValue("O", "output-document"); ok {
 		if v != "-" {
 			st.writeTo(c, c.abs(v)) // -O is relative to the working directory, not -P
 		}
 		return
 	}
-	for _, f := range []string{"o", "output-file", "a", "append-output"} {
-		if v, ok := o.val(f); ok && v != "" {
-			st.writeTo(c, c.abs(v)) // wget's own log
-		}
+	if o.has("spider") {
+		return // saves none of what it fetches
 	}
 	if o.has("r", "recursive", "m", "mirror", "p", "page-requisites", "i", "input-file") || hasAny(c.args, "--content-disposition", "--trust-server-names") {
 		st.unresolved(c, "wget takes its file names from the server or another file")
@@ -1559,6 +1565,55 @@ func ruleWget(st *state, c *call) {
 			}
 		}
 	}
+}
+
+// wgetOpts reads wget's options.
+func wgetOpts(args []string) optSet {
+	return parseOpts(args, "OPoaeUTtwlQ", "output-document", "directory-prefix", "output-file", "append-output", "quota",
+		"execute", "config", "save-cookies", "rejected-log", "hsts-file", "warc-file")
+}
+
+// wgetReadOnly reports whether wget saves nothing it fetches and writes no file of
+// its own either (#558). --spider does not stop -O: wget empties that file first.
+func wgetReadOnly(args []string) bool {
+	o := wgetOpts(args)
+	v, hasOutput := o.lastValue("O", "output-document") // wget obeys the last
+	if hasOutput && v != "-" || !hasOutput && !o.has("spider") {
+		return false
+	}
+	files, unseen := wgetFiles(o)
+	return unseen == "" && !slices.ContainsFunc(files, func(f string) bool { return !deviceOK(f) })
+}
+
+// wgetFiles lists the files wget writes besides what it downloads: the log, the
+// cookie jar, the list of rejected URLs and the HSTS database. unseen says why when
+// an option can name a file that cannot be read from the line.
+func wgetFiles(o optSet) (files []string, unseen string) {
+	for _, g := range o.given {
+		switch g.name {
+		case "o", "output-file", "a", "append-output":
+			if g.val != "" && g.val != "-" { // - is standard output
+				files = append(files, g.val)
+			}
+		case "save-cookies", "rejected-log", "hsts-file":
+			if g.val != "" { // here - is a file of that name
+				files = append(files, g.val)
+			}
+		case "warc-file":
+			unseen = "wget --warc-file writes archives named from its value"
+		case "config":
+			unseen = "a wget config file can name a file to write"
+		case "e", "execute":
+			// wget ignores case, - and _ in the name of a .wgetrc command.
+			name, _, _ := strings.Cut(g.val, "=")
+			switch strings.ToLower(strings.NewReplacer("-", "", "_", "", " ", "").Replace(name)) {
+			case "robots", "useproxy", "httpproxy", "httpsproxy", "ftpproxy", "noproxy":
+			default:
+				unseen = "a wget -e command can name a file to write"
+			}
+		}
+	}
+	return files, unseen
 }
 
 // wgetName is the file name wget saves a URL to: the last path segment, or index.html
