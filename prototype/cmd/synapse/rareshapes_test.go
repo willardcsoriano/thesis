@@ -609,5 +609,13 @@ func TestGitInAFolderTheLineRepointsAsks(t *testing.T) {
 		rows = append(rows, rareRow{line, true})
 	}
 	runRareRowsAs(t, "auto", setup, rows)
-	runApprovedGitRows(t, setup, "git -C o rm -qf f")
+	// A folder the line has only moved is followed: the file is saved and comes back.
+	runApprovedGitRows(t, setup, "git -C o rm -qf f",
+		"mv o p && git -C p rm -qf f",
+		"mv o p && cd p && git rm -qf f",
+		"mv o p; mv p q; git -C q rm -qf f",
+		"mkdir h && mv o h && git -C h/o rm -qf f",
+		"mv o y && git -C y/o rm -qf f",
+		"mv o y && git -C d/o rm -qf f",
+		"git -C o rm -qf f && mv o p")
 }
