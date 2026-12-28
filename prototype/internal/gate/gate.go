@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"synapseos/internal/effects"
@@ -60,6 +61,38 @@ func Decide(ctx context.Context, an *effects.Analyzer, cmd string, p Policy) Dec
 	return d
 }
 
+// rewritten lists the files that are under a removed path and written again, apart
+// from those in have. The removal may not run (rm -i answered no), and the write
+// then lands in the original, which the hardlink kept for the removal shares, so
+// these need a copy of their own (#560).
+func rewritten(efs []effects.Effect, have []string) []string {
+	var removed, out []string
+	seen := map[string]bool{}
+	for _, p := range have {
+		seen[p] = true
+	}
+	for _, ef := range efs {
+		if ef.Kind == effects.Remove && ef.MovedTo == "" {
+			removed = append(removed, ef.Path)
+			continue
+		}
+		if (ef.Kind != effects.Create && ef.Kind != effects.Write) || seen[ef.Path] {
+			continue
+		}
+		for _, r := range removed {
+			if ef.Path != r && !strings.HasPrefix(ef.Path, r+"/") {
+				continue
+			}
+			if fi, err := os.Lstat(ef.Path); err == nil && fi.Mode().IsRegular() {
+				seen[ef.Path] = true
+				out = append(out, ef.Path)
+			}
+			break
+		}
+	}
+	return out
+}
+
 // Capture takes every capture in the plan and returns a journal entry that undoes
 // the command: renames and compressions move back, what the command created is
 // removed, and what it overwrote, removed, or re-moded is restored from capture.
@@ -92,6 +125,9 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 			// none of them need be the folder it runs in.
 			e.GitRepos = append(e.GitRepos, undo.GitRepo{Dir: c.Path, SHA: sha})
 		}
+	}
+	if !d.Confident {
+		content = append(content, rewritten(d.Analysis.Effects, content)...)
 	}
 	var cerrs []error
 	if len(content) > 0 {

@@ -62,9 +62,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -118,7 +120,7 @@ func IDOf(p string) (FileID, bool) {
 // accurately blocked one.
 type ContentBackup struct {
 	Path       string      `json:"path"`        // absolute path to the file that was backed up
-	BackupPath string      `json:"backup_path"` // absolute path to the saved copy
+	BackupPath string      `json:"backup_path"` // absolute path to the saved copy, empty for a link with no file behind it
 	Mode       os.FileMode `json:"mode"`        // the original file's permissions, restored alongside its content
 	// LinkText and LinkTarget are set when Path was a symlink: its own text,
 	// and the file it resolved to, whose content BackupPath holds. A write
@@ -426,6 +428,9 @@ func writtenBackups(backups []ContentBackup, movedOver map[string]bool) []Conten
 // the same bytes under the same permissions. A path that was a link must still
 // be that link, and the file it reaches must match.
 func leftAsBacked(cb ContentBackup) bool {
+	if cb.linkOnly() {
+		return cb.linkIntact()
+	}
 	target := cb.Path
 	if cb.LinkText != "" {
 		if text, err := os.Readlink(cb.Path); err != nil || text != cb.LinkText {
@@ -752,6 +757,9 @@ func Apply(e Entry) []error {
 	//  4. Content and metadata are restored last, on top of the settled tree.
 	//  5. Other created paths are removed once nothing needs them.
 	//
+	// A moved file that could not be moved back stays where it is, and no later
+	// step writes over it or removes it.
+	//
 	// A created path that a capture restores (the line removed a file and made one
 	// of the same name) is removed before the restore, not after, or removing "what
 	// the command created" would delete the restored original. A path that is still
@@ -787,6 +795,7 @@ func Apply(e Entry) []error {
 			byID[*m.ID] = m
 		}
 	}
+	var stuck stuckSet
 	for i := len(e.Moves) - 1; i >= 0; i-- {
 		m := e.Moves[i]
 		newAbs := filepath.Join(e.Dir, m.NewPath)
@@ -800,7 +809,7 @@ func Apply(e Entry) []error {
 				other, known := byID[id]
 				if !known {
 					// Its data, if an original, comes back from its own capture.
-					if !m.NewExisted {
+					if !m.NewExisted && !stuck.holds(newAbs) {
 						if err := os.Remove(newAbs); err != nil {
 							errs = append(errs, fmt.Errorf("removing %s: %w", m.NewPath, err))
 						}
@@ -810,8 +819,19 @@ func Apply(e Entry) []error {
 				back = other
 			}
 		}
-		if err := moveBack(newAbs, filepath.Join(e.Dir, back.OldPath)); err != nil {
+		to := filepath.Join(e.Dir, back.OldPath)
+		if stuck.holds(to) {
+			errs = append(errs, fmt.Errorf("%s was not moved back to %s, which holds a file that could not be moved back", m.NewPath, back.OldPath))
+			stuck.add(newAbs)
+			continue
+		}
+		from := inRealFolder(newAbs)
+		err := moveBack(newAbs, to)
+		// A folder moved back, whole or in part, takes its stuck files with it.
+		stuck.carry(from, inRealFolder(to))
+		if err != nil {
 			errs = append(errs, fmt.Errorf("moving %s back to %s: %w", m.NewPath, back.OldPath, err))
+			stuck.add(newAbs)
 		}
 	}
 
@@ -829,6 +849,10 @@ func Apply(e Entry) []error {
 		if item.TrashPath == "" {
 			continue
 		}
+		if stuck.holds(item.OriginalPath) {
+			errs = append(errs, fmt.Errorf("%s was not restored, since a file that could not be moved back is there; the saved copy is at %s", item.OriginalPath, item.TrashPath))
+			continue
+		}
 		if err := os.MkdirAll(filepath.Dir(item.OriginalPath), 0o755); err != nil {
 			errs = append(errs, fmt.Errorf("restoring %s: %w", item.OriginalPath, err))
 			continue
@@ -840,6 +864,10 @@ func Apply(e Entry) []error {
 	}
 
 	for _, g := range e.GitResets() {
+		if len(stuck.paths) > 0 {
+			errs = append(errs, fmt.Errorf("git HEAD in %s was not restored, since that could write over a file that could not be moved back; once it is safe, run git reset --hard %s", g.Dir, g.SHA))
+			continue
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		result := executor.RunIn(ctx, g.Dir, "git reset --hard "+g.SHA)
 		cancel()
@@ -864,18 +892,32 @@ func Apply(e Entry) []error {
 	// about to be restored is that same inode (an earlier part of the line moved the
 	// file there and a later part failed), writing in place would rewrite the
 	// restored original too, so that path is unlinked and written afresh.
-	restored := map[FileID]bool{}
+	// A second name of a stuck file is separated the same way. So is a name of a
+	// saved copy left in the trash by a restore that failed, the only kind a link
+	// is not written through to (#560): writing through a link to a restored file
+	// keeps that file's other names.
+	restored, left := map[FileID]bool{}, map[FileID]bool{}
+	for _, id := range stuck.ids {
+		restored[id] = true
+	}
 	for _, item := range e.Trashed {
-		if id, ok := IDOf(item.OriginalPath); ok && item.TrashPath != "" {
+		if item.TrashPath == "" {
+			continue
+		}
+		if id, ok := IDOf(item.OriginalPath); ok {
 			restored[id] = true
 		}
+		noteLeft(item.TrashPath, item.OriginalPath, left)
 	}
+	maps.Copy(restored, left)
 	for _, cb := range e.ContentBackups {
-		if id, ok := IDOf(cb.Path); ok && restored[id] {
-			if err := os.Remove(cb.Path); err != nil {
-				errs = append(errs, fmt.Errorf("separating %s from a restored file: %w", cb.Path, err))
-				continue
-			}
+		if stuck.holds(cb.Path) || cb.LinkTarget != "" && (stuck.holds(cb.LinkTarget) || stuck.sameFile(cb.LinkTarget)) {
+			errs = append(errs, fmt.Errorf("%s was not restored, since that would write over a file that could not be moved back; %s", cb.Path, cb.saved()))
+			continue
+		}
+		if err := cb.separate(restored, left); err != nil {
+			errs = append(errs, err)
+			continue
 		}
 		if err := restoreContent(cb); err != nil {
 			errs = append(errs, fmt.Errorf("restoring content of %s: %w", cb.Path, err))
@@ -893,8 +935,8 @@ func Apply(e Entry) []error {
 
 	for _, c := range late {
 		abs := filepath.Join(e.Dir, c)
-		if targets.isOriginal(abs) || targets.contentRestored(abs) {
-			continue // what is there now is the restored original
+		if targets.isOriginal(abs) || targets.contentRestored(abs) || stuck.holds(abs) {
+			continue // what is there now is the restored original, or a stuck file
 		}
 		err := os.Remove(abs)
 		if os.IsNotExist(err) {
@@ -903,7 +945,7 @@ func Apply(e Entry) []error {
 			// Unless what is there is a file the line moved or a capture restored.
 			if old, ok := e.movedBackName(c); ok {
 				oabs := filepath.Join(e.Dir, old)
-				if targets.isOriginal(oabs) || targets.contentRestored(oabs) || movedFile(e, old) {
+				if targets.isOriginal(oabs) || targets.contentRestored(oabs) || stuck.holds(oabs) || movedFile(e, old) {
 					continue
 				}
 				err = os.Remove(oabs)
@@ -914,6 +956,99 @@ func Apply(e Entry) []error {
 		}
 	}
 	return errs
+}
+
+// stuckSet holds the places of moved files whose move back did not happen. What
+// is there may be the only copy of what the move carried.
+type stuckSet struct {
+	paths []string // each spelled by the folder it is really in
+	ids   []FileID
+}
+
+func (s *stuckSet) add(p string) {
+	if id, ok := IDOf(p); ok { // nothing there means nothing to lose
+		s.paths = append(s.paths, inRealFolder(p))
+		s.ids = append(s.ids, id)
+	}
+}
+
+// carry renames the stuck paths under from that are now under to.
+func (s *stuckSet) carry(from, to string) {
+	for i, p := range s.paths {
+		if rel, ok := strings.CutPrefix(p, from+"/"); ok {
+			moved := filepath.Join(to, rel)
+			if id, ok := IDOf(moved); ok && id == s.ids[i] {
+				s.paths[i] = moved
+			}
+		}
+	}
+}
+
+// holds reports whether abs is a stuck path or lies inside a stuck folder.
+func (s stuckSet) holds(abs string) bool {
+	if len(s.paths) == 0 {
+		return false
+	}
+	abs = inRealFolder(abs)
+	for _, p := range s.paths {
+		if abs == p || strings.HasPrefix(abs, p+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+// sameFile reports whether abs is a stuck file under any name.
+func (s stuckSet) sameFile(abs string) bool {
+	id, ok := IDOf(abs)
+	return ok && slices.Contains(s.ids, id)
+}
+
+// noteLeft adds the identity of every file at or under saved, in the trash, that
+// is not also at its own name under original.
+func noteLeft(saved, original string, ids map[FileID]bool) {
+	// What cannot be read is skipped, and a saved copy that is gone adds nothing.
+	_ = filepath.WalkDir(saved, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		id, ok := IDOf(path)
+		own, there := IDOf(original + strings.TrimPrefix(path, saved))
+		if ok && (!there || own != id) {
+			ids[id] = true
+		}
+		return nil
+	})
+}
+
+// separate removes each name the restore of cb would write that is another name of
+// a file it must leave alone, so the restore makes a new file there: cb.Path when
+// it is one of the files in named, the target of its link when one of those in
+// linked.
+func (cb ContentBackup) separate(named, linked map[FileID]bool) error {
+	remove := func(p string, ids map[FileID]bool) error {
+		if id, ok := IDOf(p); ok && ids[id] {
+			if err := os.Remove(p); err != nil {
+				return fmt.Errorf("separating %s from a restored file: %w", p, err)
+			}
+		}
+		return nil
+	}
+	if err := remove(cb.Path, named); err != nil {
+		return err
+	}
+	if cb.LinkTarget == "" || cb.linkOnly() {
+		return nil
+	}
+	return remove(cb.LinkTarget, linked)
+}
+
+// saved says where what a content capture holds can be found.
+func (cb ContentBackup) saved() string {
+	if cb.linkOnly() {
+		return "it was a link to " + cb.LinkText
+	}
+	return "the saved copy is at " + cb.BackupPath
 }
 
 // movedBackName maps a path inside a directory the line moved to the path it has
@@ -1183,6 +1318,12 @@ var inverseRunner = runInverse
 // explicitly afterwards, because a command that recreated the file (git checkout,
 // install) gave it a mode of its own and opening an existing file keeps that mode.
 func restoreContent(cb ContentBackup) error {
+	if cb.linkOnly() {
+		if err := os.MkdirAll(filepath.Dir(cb.Path), 0o755); err != nil {
+			return fmt.Errorf("making the folder of %s again: %w", cb.Path, err)
+		}
+		return restoreLink(cb)
+	}
 	if cb.LinkText != "" {
 		return restoreThroughLink(cb)
 	}
@@ -1224,7 +1365,22 @@ func restoreThroughLink(cb ContentBackup) error {
 	if err := os.Chmod(cb.LinkTarget, cb.Mode); err != nil {
 		return fmt.Errorf("restoring mode of %s: %w", cb.LinkTarget, err)
 	}
-	if text, err := os.Readlink(cb.Path); err == nil && text == cb.LinkText {
+	return restoreLink(cb)
+}
+
+// linkOnly reports a record of a link that had no file to copy behind it: it
+// led to a pipe, a device, a folder or nothing.
+func (cb ContentBackup) linkOnly() bool { return cb.BackupPath == "" && cb.LinkText != "" }
+
+// linkIntact reports that Path is still the link it was.
+func (cb ContentBackup) linkIntact() bool {
+	text, err := os.Readlink(cb.Path)
+	return err == nil && text == cb.LinkText
+}
+
+// restoreLink makes Path the link it was, and writes nothing through it.
+func restoreLink(cb ContentBackup) error {
+	if cb.linkIntact() {
 		return nil // the link is still there
 	}
 	if err := os.Remove(cb.Path); err != nil && !os.IsNotExist(err) {
@@ -1284,8 +1440,9 @@ func DefaultContentBackupDir() (string, error) {
 
 // BackupContent copies each existing regular file in paths into
 // DefaultContentBackupDir, returning one ContentBackup per file that
-// existed and was copied successfully. A path that doesn't exist as a
-// regular file (classifier.ContentMutationTargets's own heuristic can
+// existed and was copied successfully. A link to anything but a regular file
+// is recorded with its text and no copy. A path that doesn't exist as a
+// regular file or a link (classifier.ContentMutationTargets's own heuristic can
 // return a false positive — a script argument mistaken for a filename, or
 // a genuinely nonexistent target) is skipped, not an error: there's simply
 // nothing to protect. A real copy failure (permission denied, disk full)
@@ -1306,12 +1463,25 @@ func BackupContent(paths []string) ([]ContentBackup, []error) {
 	var backups []ContentBackup
 	var errs []error
 	for i, path := range paths {
+		li, lerr := os.Lstat(path)
+		link := lerr == nil && li.Mode()&os.ModeSymlink != 0
 		info, err := os.Stat(path)
-		if err != nil || info.IsDir() {
-			continue // nothing to protect: not a real file (or not there at all)
+		if err != nil || !info.Mode().IsRegular() {
+			// Nothing to read: reading a terminal or a pipe would wait for input
+			// that may never come, before the line has run. A link to such a
+			// thing, or to nothing, can still be replaced, so its text is kept.
+			if link {
+				text, err := os.Readlink(path)
+				if err != nil {
+					errs = append(errs, fmt.Errorf("backing up %s: reading the link: %w", path, err))
+					continue
+				}
+				backups = append(backups, ContentBackup{Path: path, Mode: li.Mode(), LinkText: text})
+			}
+			continue
 		}
 		cb := ContentBackup{Path: path, Mode: info.Mode()}
-		if li, err := os.Lstat(path); err == nil && li.Mode()&os.ModeSymlink != 0 {
+		if link {
 			text, terr := os.Readlink(path)
 			target, rerr := filepath.EvalSymlinks(path)
 			if terr != nil || rerr != nil {

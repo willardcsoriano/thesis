@@ -99,7 +99,11 @@ func runUndo(confirmFn func(string) bool, interactive bool, out, errOut io.Write
 		fmt.Fprintf(out, "  remove: %s\n", n(c))
 	}
 	for _, cb := range entry.ContentBackups {
-		fmt.Fprintf(out, "  restore content: %s\n", n(cb.Path))
+		what := "restore content"
+		if cb.BackupPath == "" {
+			what = "restore link"
+		}
+		fmt.Fprintf(out, "  %s: %s\n", what, n(cb.Path))
 	}
 	for _, item := range entry.Trashed {
 		switch {
