@@ -12,17 +12,18 @@ Repository-specific instructions for the SynapseOS thesis: a Go prototype under 
 
 ## Sessions
 
-The work is split between one main session, one builder and one permanent paper session (the owner's decision, 2026-12-19). The main session never builds.
+The work is split between one main session, one builder, one reviewer and one permanent paper session (the owner's decision, 2026-12-19; the reviewer since 2026-12-28). The main session never builds.
 
 | Session | Role | Takes |
 |---|---|---|
-| `thesis` | The main session: talks to the owner, writes and triages issues, reviews pull requests, merges a held one on the owner's "ship", and starts and ends the builder and temporary sessions | Nothing to build |
+| `thesis` | The main session: talks to the owner, writes and triages issues, merges a held pull request on the owner's "ship", and keeps the builder and the reviewer running. It reviews nothing | Nothing to build |
 | `thesis-builder` | The builder: builds every issue, independent ones in parallel, each in its own worktree | Everything but the paper and a running temporary session's job |
+| `thesis-review` | The reviewer: posts the verdict on every pull request, and starts and ends its overflow, `thesis-review2`, when the queue is long | Nothing to build |
 | `thesis-paper` | Permanent: the owner writes the paper and its documentation in it directly | `thesis 2/`, `thesis 3/` |
 | `thesis-<job>` | Temporary: one long job, such as a rented live run, ended when it lands | That job's issues only |
 
 - **`thesis-paper` is permanent.** Never end it, delete its conversation or remove its locked worktree (`file-safety-study`), whatever cleanup or restructure is under way. `.github/permanent-sessions` names it. A stop and resume the owner asks for keeps all three.
-- The main session runs `/loop 30m /mydeliver` (the owner's decision, 2026-12-27). The loop does not survive a restart or resume, so start it again after one.
+- `thesis` runs `/loop /supervise` and `thesis-review` runs `/loop /mydeliver` (the owner's decision, 2026-12-28). A loop does not survive a restart or resume, so start it again after one.
 - Rentals (`tools/rent/`) need the owner's yes on the cost before a machine is created.
 - Issues here are public: anyone other than the owner appears as initials or a role, never a name.
 
