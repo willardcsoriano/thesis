@@ -1188,9 +1188,14 @@ func ruleMkdir(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "m", "mode")
+	mayFail := mkdirMayFail(o)
 	for _, op := range o.operands {
 		p := c.abs(op)
-		if o.has("p", "parents") {
+		// A mkdir that fails makes nothing, and a later move onto the name then
+		// takes it, as after a mkdir that never ran (#604).
+		_, parent := st.lstat(filepath.Dir(p))
+		fails := mayFail || !parent && !o.has("p", "parents")
+		if o.has("p", "parents") && !mayFail {
 			// `mkdir -p` leaves the folder there whether or not an earlier one ran.
 			for q := canonSpelling(p); q != "/" && q != "."; q = filepath.Dir(q) {
 				if st.virt.unrun[q] {
@@ -1214,11 +1219,29 @@ func ruleMkdir(st *state, c *call) {
 		}
 		for i := len(missing) - 1; i >= 0; i-- {
 			st.add(c, Effect{Kind: Create, Path: missing[i], Dir: true})
+			if fails {
+				st.virt.unrun[canonSpelling(missing[i])] = true
+			}
 			if _, made := st.virt.madeAt(missing[i]); made {
 				st.virt.madeEmpty[canonSpelling(missing[i])] = true
 			}
 		}
 	}
+}
+
+// mkdirMode is a mode mkdir -m takes: octal, or symbolic clauses.
+var mkdirMode = regexp.MustCompile(`^([0-7]{1,4}|[ugoa]*([-+=]([rwxXst]*|[ugo]))+(,[ugoa]*([-+=]([rwxXst]*|[ugo]))+)*)$`)
+
+// mkdirMayFail reports whether a mkdir with these options may make nothing: it stops
+// at an option or a mode it does not take, and --help and --version only print.
+func mkdirMayFail(o optSet) bool {
+	for _, n := range o.order {
+		if !slices.Contains([]string{"p", "parents", "v", "verbose", "Z", "context", "m", "mode"}, n) {
+			return true
+		}
+	}
+	k := o.lastOf("m", "mode")
+	return k != "" && !mkdirMode.MatchString(o.flags[k])
 }
 
 func ruleTouch(st *state, c *call) {

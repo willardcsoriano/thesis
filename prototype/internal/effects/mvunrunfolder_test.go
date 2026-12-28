@@ -30,6 +30,17 @@ func TestMoveOntoFolderMadeOnlyOnAConditionAsks(t *testing.T) {
 		"false && mkdir new; ln e/keep new",
 		"false && mkdir new; ln -s ../e new",
 		"false && mkdir new; cp -s $PWD/e/keep new",
+		// The mkdir runs and fails, or only prints.
+		"mkdir -q new; mv e/keep new",
+		"mkdir -m zzz new; mv e/keep new",
+		"mkdir -m 999 new; mv e new",
+		"mkdir -m 755 -m '' new; mv e new",
+		"mkdir --mode=rwx new; mv e new",
+		"mkdir -p -m zzz new; mv e new",
+		"false && mkdir new; mkdir -p -m zzz new; mv e new",
+		"mkdir --help new; mv e new",
+		"mkdir --version new; mv e new",
+		"mkdir a/new; mkdir a; mv e a/new",
 	}
 	// The folder is made whenever the move runs, or was there before the line, or the
 	// move goes inside it either way.
@@ -45,6 +56,13 @@ func TestMoveOntoFolderMadeOnlyOnAConditionAsks(t *testing.T) {
 		"[ -d there ] || mkdir there; mv e there",
 		"false && mkdir new; mv e/keep e/more there",
 		"false && mkdir other; mv e new",
+		"mkdir -m 755 new; mv e new",
+		"mkdir -m u=rwx,go= new; mv e new",
+		"mkdir --mode 0700 -v new; mv e new",
+		"mkdir -pv new && mv e new",
+		"mkdir a && mkdir a/new && mv e a/new",
+		"mkdir -p a/b; mkdir a/b/new; mv e a/b/new",
+		"mkdir there/new; mv e there/new",
 	}
 	for _, policy := range []string{"strict", "capture"} {
 		for _, rows := range []struct {
