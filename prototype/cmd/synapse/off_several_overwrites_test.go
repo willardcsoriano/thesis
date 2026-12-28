@@ -33,6 +33,15 @@ func TestOffSeveralOverwritesAreUndoneOrSaidNotToBe(t *testing.T) {
 		{"sed -n p a; sed -i d a", true},
 		{"truncate -s0 a\ntruncate -s0 important", false},
 		{"echo $(truncate -s0 a) $(truncate -s0 important)", true}, // Backup reads each substitution
+		// A backslash continuation keeps the command whole, so it is still read
+		// and saved.
+		{"sed -i s/a/z/ \\\n a", true},
+		{"sed -i -e s/a/z/ \\\n -e s/z/y/ \\\n a", true},
+		{"truncate -s 0 \\\n a", true},
+		{"cp important \\\n a", true},
+		// An escaped quote opens no string, so two commands stay two.
+		{"sed -i s/a/\\\"/ a ; sed -i s/important/\\\"/ important", false},
+		{"sed -i s/a/\\'/ a && sed -i s/sub/\\'/ sub/a", false},
 		// One overwrite, or one of each kind, is saved whole.
 		{"truncate -s0 important", true},
 		{"cp important a && echo x | tee sub/a", true},

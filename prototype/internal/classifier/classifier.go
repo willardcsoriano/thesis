@@ -362,9 +362,11 @@ func ClassifyForDir(cmd, wd string) (Verdict, string) {
 // of this package uses to avoid crossing into an unrelated pipeline stage.
 // segmentBody is the rest of one command: it ends at a pipe, a semicolon, an
 // ampersand or a newline, except that a quoted string is taken whole, since a
-// file name in quotes may hold a newline. An unbalanced quote falls back to the
-// single character, so the segment still ends where the command does.
-const segmentBody = `(?:'[^']*'|"[^"]*"|[^|;&\n])*`
+// file name in quotes may hold a newline, and a backslash takes the character
+// after it, so a continuation line stays in the command and an escaped quote
+// opens no string. An unbalanced quote falls back to the single character, so
+// the segment still ends where the command does.
+const segmentBody = `(?:\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|[^|;&\n\\])*`
 
 var cpInvocation = regexp.MustCompile(`\bcp\b` + segmentBody)
 
