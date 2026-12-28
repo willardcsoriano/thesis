@@ -114,7 +114,26 @@ func TestIndexLinesOnARepositoryTheLineBringsAreUndoneOrSaidNotToBe(t *testing.T
 		"ln -s n p && git -C p add f",
 		"ln -s ../o p && git -C p add -A",
 	}
-	run := func(t *testing.T, line string, inRepo, linked bool) {
+	// A loop's condition runs again in what the body left behind (#569), so the second
+	// time git changes the index of a repository it did not reach the first time. A
+	// capture run can keep these, so they run in that mode too.
+	loops := []string{
+		"until git add f; do cd o; done",
+		"while ! git add f; do cd o; done",
+		"until git add f; do pushd o; done",
+		"d=y; until git -C $d add f; do d=o; done",
+		"until git -C p add -A; do ln -s o p; done",
+		"until git -C p mv g h; do ln -s o p; done",
+		"until git -C p add f; do ln -s o p; done",
+		"while ! git -C p add f; do ln -s o p; done",
+		"test -e p && echo there; until git -C p add f; do ln -s o p; done",
+		"until git -C p add f; do mv o p; done",
+		"until git -C p stage f; do ln -s o p; done",
+		"until git -C p rm -qf --cached f; do ln -s o p; done",
+		"until git -C d add f; do ln -sfn o d; done",
+		"while ! git -C d add f; do ln -sfn o d; done",
+	}
+	run := func(t *testing.T, mode, line string, inRepo, linked bool) {
 		base := filepath.Join(t.TempDir(), "base")
 		t.Setenv("HOME", t.TempDir())
 		work := filepath.Join(base, "work")
@@ -152,7 +171,7 @@ func TestIndexLinesOnARepositoryTheLineBringsAreUndoneOrSaidNotToBe(t *testing.T
 			}
 			return b.String()
 		}
-		t.Setenv("SYNAPSE_ANALYSIS", "strict")
+		t.Setenv("SYNAPSE_ANALYSIS", mode)
 		before := staged()
 		journal := filepath.Join(t.TempDir(), "undo.log")
 		server := scriptedOllamaServer(t, []string{line, "DONE"})
@@ -182,10 +201,15 @@ func TestIndexLinesOnARepositoryTheLineBringsAreUndoneOrSaidNotToBe(t *testing.T
 		name := map[bool]string{false: "direct", true: "linked"}[linked]
 		t.Run(name, func(t *testing.T) {
 			for _, line := range plain {
-				t.Run(line, func(t *testing.T) { run(t, line, false, linked) })
+				t.Run(line, func(t *testing.T) { run(t, "strict", line, false, linked) })
 			}
 			for _, line := range outer {
-				t.Run(line, func(t *testing.T) { run(t, line, true, linked) })
+				t.Run(line, func(t *testing.T) { run(t, "strict", line, true, linked) })
+			}
+			for _, mode := range []string{"strict", "capture"} {
+				for _, line := range loops {
+					t.Run(mode+" "+line, func(t *testing.T) { run(t, mode, line, false, linked) })
+				}
 			}
 		})
 	}
