@@ -34,7 +34,8 @@ func stagedRepo(t *testing.T, dir string) {
 // A line can put a repository where git will look before git changes its index,
 // or take away the one that is there. The index copy is taken before the line
 // runs, so it is not of that repository: each line is asked about, or undo gives
-// every repository its index back (#432).
+// every repository its index back (#432). Every line runs twice, from the folder
+// itself and from a link to it: the two spell the same paths differently.
 func TestIndexLinesOnARepositoryTheLineBringsAreUndoneOrSaidNotToBe(t *testing.T) {
 	// The folder the line runs in is no repository and holds the repository o.
 	plain := []string{
@@ -64,6 +65,19 @@ func TestIndexLinesOnARepositoryTheLineBringsAreUndoneOrSaidNotToBe(t *testing.T
 		"mkdir -p p/.git && mv o/.git/HEAD o/.git/config o/.git/index o/.git/objects o/.git/refs p/.git/ && git -C p add -A",
 		"mkdir -p p/.git && ln -s ../../o/.git/HEAD ../../o/.git/config ../../o/.git/index ../../o/.git/objects ../../o/.git/refs p/.git/ && echo more > p/f && git -C p add f",
 		"git init -q p && ln -sf ../../o/.git/index p/.git/index && ln -s ../../o/.git/objects/* p/.git/objects/ && echo more > p/f && git -C p add f",
+		"ln -s o p && git -C p add f",
+		"ln -s o p; git -C p add -A",
+		"ln -sfn o p && git -C p add -u",
+		"ln -s \"$PWD/o\" p && git -C p add f",
+		"ln -s \"$(pwd -P)/o\" p && git -C p add f",
+		"ln -s o p && git -C p stage f",
+		"ln -s o p && git -C p mv g h",
+		"ln -s o p && git -C p rm -qf --cached f",
+		"ln -s o p && cd p && git add f",
+		"ln -s o p && git -C p/sub add ../f",
+		"mkdir w && ln -s ../o w/p && git -C w/p add f",
+		// d is a link to y that was there before the line.
+		"mv y gone && ln -s o y && git -C d add f",
 	}
 	// The folder the line runs in is a repository of its own, which holds the
 	// repository n; o is beside it.
@@ -73,8 +87,10 @@ func TestIndexLinesOnARepositoryTheLineBringsAreUndoneOrSaidNotToBe(t *testing.T
 		"mv .git ../kept && mv ../o/.git . && git add -A",
 		"mv n/.git ../kept && git -C n add f",
 		"mv n/.git ../kept && git -C n stage -A",
+		"ln -s n p && git -C p add f",
+		"ln -s ../o p && git -C p add -A",
 	}
-	run := func(t *testing.T, line string, inRepo bool) {
+	run := func(t *testing.T, line string, inRepo, linked bool) {
 		base := filepath.Join(t.TempDir(), "base")
 		t.Setenv("HOME", t.TempDir())
 		work := filepath.Join(base, "work")
@@ -89,7 +105,20 @@ func TestIndexLinesOnARepositoryTheLineBringsAreUndoneOrSaidNotToBe(t *testing.T
 		}
 		stagedRepo(t, o)
 		repos = append(repos, o)
-		t.Chdir(work)
+		if err := os.Mkdir(filepath.Join(work, "y"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("y", filepath.Join(work, "d")); err != nil {
+			t.Fatal(err)
+		}
+		from := work
+		if linked {
+			from = filepath.Join(t.TempDir(), "session")
+			if err := os.Symlink(work, from); err != nil {
+				t.Fatal(err)
+			}
+		}
+		t.Chdir(from)
 		staged := func() string {
 			var b strings.Builder
 			for _, r := range repos {
@@ -123,10 +152,15 @@ func TestIndexLinesOnARepositoryTheLineBringsAreUndoneOrSaidNotToBe(t *testing.T
 			t.Errorf("not warned, and after undo git shows something else\nbefore:\n%s\nafter:\n%s", before, after)
 		}
 	}
-	for _, line := range plain {
-		t.Run(line, func(t *testing.T) { run(t, line, false) })
-	}
-	for _, line := range outer {
-		t.Run(line, func(t *testing.T) { run(t, line, true) })
+	for _, linked := range []bool{false, true} {
+		name := map[bool]string{false: "direct", true: "linked"}[linked]
+		t.Run(name, func(t *testing.T) {
+			for _, line := range plain {
+				t.Run(line, func(t *testing.T) { run(t, line, false, linked) })
+			}
+			for _, line := range outer {
+				t.Run(line, func(t *testing.T) { run(t, line, true, linked) })
+			}
+		})
 	}
 }

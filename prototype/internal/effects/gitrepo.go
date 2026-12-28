@@ -67,10 +67,15 @@ func (st *state) gitIndexRepo(c *call, wd, root, what string) bool {
 	if st.gitRepoElsewhere(c, what) {
 		return false
 	}
-	for p := wd; p != "/" && p != "."; p = filepath.Dir(p) {
-		if dir, made := st.virt.created[p]; made && !dir {
-			st.unresolved(c, "the folder is reached through a link made on this line, which is not followed, so what "+what+" cannot be listed beforehand")
-			return false
+	// The folder is checked as written and with its links resolved: the line's
+	// links are recorded under the resolved folder, so a session folder reached
+	// through a link would miss them as written.
+	for _, from := range []string{wd, resolvedPath(wd)} {
+		for p := from; p != "/" && p != "."; p = filepath.Dir(p) {
+			if dir, made := st.virt.madeAt(p); made && !dir || st.isLink(p) {
+				st.unresolved(c, "the folder is reached through a link made on this line, which is not followed, so what "+what+" cannot be listed beforehand")
+				return false
+			}
 		}
 	}
 	real := repoRoot(resolvedPath(wd))
