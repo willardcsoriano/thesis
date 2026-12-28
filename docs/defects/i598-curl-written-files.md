@@ -15,7 +15,7 @@ Found while fixing #552 (issue #598).
 
 What is read off the line:
 
-- Every `-o`, `-D` and `-c` value. Which `-o` curl uses depends on how many URLs there are and on `--next`; with one URL, `-o a -o b` writes `a` and leaves `b`.
+- Every `-o`, `-D` and `-c` value, except `-` (standard output) and, for `-D` only, `%` (standard error; `-c %` writes a file named `%`). Which `-o` curl uses depends on how many URLs there are and on `--next`; with one URL, `-o a -o b` writes `a` and leaves `b`.
 - An absolute path as itself. Under `--output-dir`, `-o` and `-O` names are joined to that directory even when absolute, as curl does.
 - A URL with no file name in its path, which `-O` saves as `curl_response`.
 
@@ -25,6 +25,7 @@ What asks, because the name comes from somewhere else:
 - `--etag-save`, `--hsts`, `--alt-svc`, `--libcurl`, `--ssl-sessions`
 - `--remote-name-all`, `-J`
 - any `--expand-*` option
+- `-O` with a URL path that curl rewrites before naming the file: a `.` or `..` segment, plain or as `%2e`, or a backslash, which curl takes for a slash
 - a `-w` format holding `%output{` or read from a file with `@`
 - a URL pattern that names files (`-O`, or `#1` in `-o`), unless `-g`
 - `--next` together with `--output-dir`

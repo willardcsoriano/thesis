@@ -1559,7 +1559,8 @@ func curlUnseen(args []string) string {
 		return "curl changes its output directory between requests"
 	}
 	for name := range o.flags {
-		if strings.HasPrefix(name, "exp") {
+		// --expand-* builds a value; --expect100-timeout only shares its first letters.
+		if strings.HasPrefix(name, "exp") && name != "expect100-timeout" {
 			return "curl builds a value from variables, which is not followed"
 		}
 	}
@@ -1568,6 +1569,9 @@ func curlUnseen(args []string) string {
 			return "curl -w writes to a file its format names"
 		}
 	}
+	if o.has("O", "remote-name") && slices.ContainsFunc(o.operands, curlRewrittenPath) {
+		return "curl rewrites this URL path before naming the file"
+	}
 	if o.has("g", "globoff") || !slices.ContainsFunc(o.operands, curlGlob.MatchString) {
 		return ""
 	}
@@ -1575,6 +1579,22 @@ func curlUnseen(args []string) string {
 		return "curl names its files from a URL pattern"
 	}
 	return ""
+}
+
+// curlRewrittenPath reports whether the last segment written in a URL may not be the
+// name -O saves to (#598): curl first removes . and .. segments, plain or written as
+// %2e, and takes a backslash for a slash.
+func curlRewrittenPath(u string) bool {
+	u, _, _ = strings.Cut(u, "?")
+	u, _, _ = strings.Cut(u, "#")
+	if _, rest, ok := strings.Cut(u, "://"); ok {
+		u = rest
+	}
+	segments := strings.Split(strings.ReplaceAll(strings.ToLower(u), "%2e", "."), "/")
+	if strings.Contains(u, `\`) {
+		return true
+	}
+	return slices.ContainsFunc(segments[1:], func(s string) bool { return s == "." || s == ".." })
 }
 
 // curlRemoteName is the file -O saves a URL to. A URL with no file name in its
@@ -1625,8 +1645,14 @@ func ruleCurl(st *state, c *call) {
 			write(saved(curlRemoteName(u)))
 		}
 	}
-	for _, v := range o.values("D", "dump-header", "c", "cookie-jar") {
+	// % means stderr to -D. To -c it is the name of a file, and only - is stdout.
+	for _, v := range o.values("D", "dump-header") {
 		if v != "-" && v != "%" {
+			write(c.abs(v))
+		}
+	}
+	for _, v := range o.values("c", "cookie-jar") {
+		if v != "-" {
 			write(c.abs(v))
 		}
 	}

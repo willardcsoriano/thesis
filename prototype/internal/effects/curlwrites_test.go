@@ -32,8 +32,32 @@ func TestCurlWrittenFiles(t *testing.T) {
 		// A URL with no file name is saved as curl_response.
 		{"curl -s -O http://example.com/", false, Recoverable, []string{"create curl_response"}, nil},
 		{"curl -s -O http://example.com?q=/y", false, Recoverable, []string{"create curl_response"}, nil},
-		{"curl -s -O http://example.com/dir/..", false, Recoverable, []string{"create curl_response"}, nil},
 		{"curl -s -O http://example.com/a.txt#part", false, RecoverableWithCapture, []string{"write a.txt"}, nil},
+
+		// curl removes . and .. from a URL before naming the file, so these ask.
+		{"curl -s -O http://example.com/a.txt/.", false, Unrecoverable, nil, nil},
+		{"curl -s -O http://example.com/a.txt/b/..", false, Unrecoverable, nil, nil},
+		{"curl -s -O http://example.com/dir/sub/..", false, Unrecoverable, nil, nil},
+		{"curl -s -O http://example.com/dir/..", false, Unrecoverable, nil, nil},
+		{"curl -s -O http://example.com/a.txt/%2e", false, Unrecoverable, nil, nil},
+		{"curl -s -O http://example.com/a.txt/b/%2E%2e", false, Unrecoverable, nil, nil},
+		{"curl -s -O example.com/a.txt/./?q=1", false, Unrecoverable, nil, nil},
+		{"curl -s -O --output-dir logs http://example.com/a.txt/.", false, Unrecoverable, nil, nil},
+		// curl takes a backslash for a slash.
+		{`curl -s -O 'http://example.com/b/a\a.txt'`, false, Unrecoverable, nil, nil},
+		// Dots inside a name, in the query or after -o change nothing.
+		{"curl -s -O http://example.com/..a.txt", false, Recoverable, []string{"create ..a.txt"}, nil},
+		{"curl -s -O http://example.com/new.txt?p=/../x", false, Recoverable, []string{"create new.txt"}, nil},
+		{"curl -s -o new.txt http://example.com/dir/..", false, Recoverable, []string{"create new.txt"}, nil},
+
+		// To -c, % is a file name; to -D it is stderr.
+		{"curl -s -c %" + u, false, Recoverable, []string{"create %"}, nil},
+		{"curl -s -sc%" + u, false, Recoverable, []string{"create %"}, nil},
+		{"curl -s --cookie-jar %" + u, false, Recoverable, []string{"create %"}, nil},
+		{"curl -s -D %" + u, false, Recoverable, nil, nil},
+		{"curl -s --dump-header %" + u, false, Recoverable, nil, nil},
+		// Not --expand-*.
+		{"curl -s --expect100-timeout 5" + u, false, Recoverable, nil, nil},
 
 		// A value joined to its option.
 		{"curl -s -Da.txt" + u, false, RecoverableWithCapture, []string{"write a.txt"}, nil},
