@@ -154,14 +154,23 @@ func (a *Analysis) Plan() Plan {
 	sort.Strings(paths)
 
 	var plan Plan
-	var trashedDirs []string
-	covered := func(p string) bool {
-		for _, d := range trashedDirs {
+	// A directory saved by Trash covers what is really inside it. A link inside
+	// it is saved as the link alone, so what is named through that link is not
+	// covered, and is saved under its real name (#542).
+	var trashedDirs, realDirs []string
+	under := func(p string, dirs []string) bool {
+		for _, d := range dirs {
 			if strings.HasPrefix(p, d+string(filepath.Separator)) {
 				return true
 			}
 		}
 		return false
+	}
+	inRealFolder := func(p string) string {
+		if dir, err := filepath.EvalSymlinks(filepath.Dir(p)); err == nil {
+			return filepath.Join(dir, filepath.Base(p))
+		}
+		return p
 	}
 	for _, p := range paths { // sorted, so ancestors precede descendants
 		n := byPath[p]
@@ -175,10 +184,19 @@ func (a *Analysis) Plan() Plan {
 			}
 			plan.Captures = append(plan.Captures, Capture{Mechanism: Content, Path: p, Bytes: b})
 			plan.TotalBytes += b
-		case n.remove && !covered(p):
-			plan.Captures = append(plan.Captures, Capture{Mechanism: Trash, Path: p})
+		case n.remove:
+			real := inRealFolder(p)
+			if under(real, realDirs) {
+				break
+			}
+			at := p
+			if under(p, trashedDirs) {
+				at = real
+			}
+			plan.Captures = append(plan.Captures, Capture{Mechanism: Trash, Path: at})
 			if isDir {
 				trashedDirs = append(trashedDirs, p)
+				realDirs = append(realDirs, real)
 			}
 		}
 		// A hardlink shares the inode a mode change would alter, so metadata is
