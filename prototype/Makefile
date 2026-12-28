@@ -150,6 +150,9 @@ bench-sandbox-check: gitsentinel
 # throwaway repository's worktree: a test whose git used them instead of its
 # own throwaway repository changes that one, and the run fails (#270). So do
 # the selftests in tools-check and bench-sandbox-check.
+# -timeout: go test stops a package after 10 minutes by default, and
+# cmd/synapse under the race detector takes about that long (597s alone and
+# past 600s in a full run, 2026-12-28, #573). 20m still stops a hung test.
 SENTINEL := bin/gitsentinel
 .PHONY: gitsentinel
 gitsentinel:
@@ -158,7 +161,7 @@ gitsentinel:
 
 .PHONY: test-gated
 test-gated: gitsentinel
-	@$(SENTINEL) $(GO) test -race -json ./... > bin/test.json; s=$$?; \
+	@$(SENTINEL) $(GO) test -race -timeout 20m -json ./... > bin/test.json; s=$$?; \
 	$(GO) run ./cmd/skipgate -allow ci-allowed-skips.txt < bin/test.json || s=1; exit $$s
 
 # The analysis's statement coverage (by the effects and gate tests) may not fall
