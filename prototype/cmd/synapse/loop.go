@@ -1069,6 +1069,13 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 				taskOutcome = outcomeCaptureFailed
 				return exitCodeFor(taskOutcome)
 			}
+			// The plan takes every removal on the line to run. One may not (rm -i
+			// answered no), and the line then writes over files that are still
+			// there, so a line in doubt also gets the copies taken without a
+			// plan (#560).
+			if !gd.Confident {
+				copyOverwritten(&e, wd, cmd, errOut)
+			}
 			gateEntry = &e
 		} else if journalPath != "" && wd != "" {
 			switch verdict {
@@ -1310,6 +1317,28 @@ func shorten(s string, n int) string {
 		return s
 	}
 	return string([]rune(s)[:n]) + "…"
+}
+
+// copyOverwritten adds to e a copy of each file precapture reads cmd as
+// overwriting that e does not hold yet.
+func copyOverwritten(e *undo.Entry, wd, cmd string, errOut io.Writer) {
+	held := map[string]bool{}
+	for _, cb := range e.ContentBackups {
+		held[cb.Path] = true
+	}
+	var more []string
+	for _, p := range precapture.ContentTargets(cmd, wd) {
+		if !held[p] {
+			held[p] = true
+			more = append(more, p)
+		}
+	}
+	backups, errs := undo.BackupContent(more)
+	for _, err := range errs {
+		// The line was warned about, so a copy that fails does not stop it.
+		fmt.Fprintf(errOut, "warning: could not back up a file before running: %v\n", err)
+	}
+	e.ContentBackups = append(e.ContentBackups, backups...)
 }
 
 // backupBeforeIrreversible is precapture.Backup.

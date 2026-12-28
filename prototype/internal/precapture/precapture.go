@@ -94,16 +94,8 @@ func coveredLine(cmd, wd string) bool {
 	return !(plan.moves && (removes || writes)) && !classifier.IsGitCleanForce(cmd)
 }
 
-// Backup runs every pre-execution backup that applies to
-// a confirmed Irreversible cmd, matching each shape the classifier
-// recognizes to the mechanism that actually protects it: a content copy
-// for something that mutates a file's existing bytes in place, a hardlink
-// into trash for something that only removes a directory entry, a
-// captured commit SHA for a git reset, and a metadata record for a
-// recursive permission change. Every piece is independent and
-// best-effort — errOut gets a warning on failure, but nothing here ever
-// blocks the execution the user already confirmed.
-func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (contentBackups []undo.ContentBackup, trashed []undo.TrashedItem, gitReset string, metadataBackups []undo.MetadataBackup) {
+// ContentTargets are the files Backup copies the contents of before cmd runs.
+func ContentTargets(cmd, wd string) []string {
 	targets := contentTargets(cmd, wd)
 	// Each command inside a substitution is read on its own. A line that
 	// changes folder or names a file only at run time is not read this way:
@@ -118,10 +110,25 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 			}
 		}
 	}
-	plan := planClean(cmd, wd)
-	if plan.found {
+	if plan := planClean(cmd, wd); plan.found {
 		targets = outermost(append(targets, plan.writes...))
 	}
+	return targets
+}
+
+// Backup runs every pre-execution backup that applies to
+// a confirmed Irreversible cmd, matching each shape the classifier
+// recognizes to the mechanism that actually protects it: a content copy
+// for something that mutates a file's existing bytes in place, a hardlink
+// into trash for something that only removes a directory entry, a
+// captured commit SHA for a git reset, and a metadata record for a
+// recursive permission change. Every piece is independent and
+// best-effort — errOut gets a warning on failure, but nothing here ever
+// blocks the execution the user already confirmed.
+func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (contentBackups []undo.ContentBackup, trashed []undo.TrashedItem, gitReset string, metadataBackups []undo.MetadataBackup) {
+	targets := ContentTargets(cmd, wd)
+	inner, _ := classifier.SubstitutionCommands(cmd)
+	plan := planClean(cmd, wd)
 	if len(targets) > 0 {
 		var errs []error
 		contentBackups, errs = undo.BackupContent(targets)

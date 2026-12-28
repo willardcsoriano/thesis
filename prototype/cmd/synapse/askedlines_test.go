@@ -107,6 +107,9 @@ func TestWarnedLinesKeepTheirCopies(t *testing.T) {
 		lines = append(lines, answer+"rm -i a ; cp c a", answer+"rm -ri d ; echo x > d/e")
 	}
 	lines = append(lines, "rm -fi a ; mv c a", "rm --interactive=once a ; mv c a")
+	// Nothing on stdin, so rm removes nothing and the line goes on over the files
+	// the plan took to be gone. l links to a.
+	lines = append(lines, "rm -i a && mv a b", "rm -i l && echo n > l")
 	for _, mode := range []string{"strict", "capture"} {
 		for _, line := range lines {
 			t.Run(mode+" "+line, func(t *testing.T) {
@@ -115,6 +118,9 @@ func TestWarnedLinesKeepTheirCopies(t *testing.T) {
 				dir := filepath.Join(t.TempDir(), "work")
 				for p, b := range files {
 					put(t, filepath.Join(dir, p), b)
+				}
+				if err := os.Symlink("a", filepath.Join(dir, "l")); err != nil {
+					t.Fatal(err)
 				}
 				t.Chdir(dir)
 				before := fileContents(t, dir)
