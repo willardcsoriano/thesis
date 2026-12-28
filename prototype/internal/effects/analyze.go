@@ -846,10 +846,11 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			// Reading it again would analyse it three times over at every depth.
 			st.issue(IssueUnfollowed, st.text(s), whyLoopInCondition)
 		} else {
-			// The condition is read again however the body may leave: a continue comes
-			// back to it with what the body changed (#576). Only what it would do is wanted. The condition may be skipped or fail, so
-			// the names stay as the body left them: taking a move in it for done would
-			// hide the loss of the file still under the old name.
+			// The condition is read again however the body may leave: a continue comes back to
+			// it with what the body changed (#576). Only what it would do is wanted. The
+			// condition may be skipped or fail, so the names stay as the body left them:
+			// taking a move in it for done would hide the loss of the file still under the old
+			// name.
 			kept, inner := st.virt.clone(), sc.clone()
 			st.stmts(x.Cond, inner)
 			// A variable or folder it would change may or may not have changed. What

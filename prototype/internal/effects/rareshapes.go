@@ -340,14 +340,11 @@ func jumpLevels(c *syntax.CallExpr) int {
 	return 0
 }
 
-// askLoopLeft asks when a loop's body may be left with some of it still to run, and
-// reports whether it may be left at all.
-func (st *state) askLoopLeft(src string, body []*syntax.Stmt) bool {
-	leaves, skips := leftEarly(body)
-	if skips {
+// askLoopLeft asks when a loop's body may be left with some of it still to run.
+func (st *state) askLoopLeft(src string, body []*syntax.Stmt) {
+	if _, skips := leftEarly(body); skips {
 		st.issue(IssueUnfollowed, src, whyLoopLeft)
 	}
-	return leaves
 }
 
 // passes runs the n passes of a loop whose items are known. When a pass may be the
