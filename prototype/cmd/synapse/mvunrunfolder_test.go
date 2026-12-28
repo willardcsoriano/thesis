@@ -1,0 +1,84 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"synapseos/internal/ollama"
+	"synapseos/internal/undo"
+)
+
+// #604: a move onto a name whose mkdir is behind a condition that did not hold takes
+// that name, and undo removed the moved data. A real shell runs each line.
+func TestMoveOntoFolderNeverMadeIsUndoneOrSaidNotToBe(t *testing.T) {
+	lines := []string{
+		"false && mkdir new; mv e new",
+		"test -e nope && mkdir new; mv e new",
+		"false && mkdir new; mv e/keep new",
+		"true || mkdir new; mv e new",
+		"if false; then mkdir new; fi; mv e new",
+		"while false; do mkdir new; done; mv e new",
+		"case x in y) mkdir new;; esac; mv e new",
+		"false && mkdir new; ln e/keep new",
+		"mkdir -q new; mv e/keep new",
+		"mkdir -m zzz new; mv e/keep new",
+		"mkdir --help new; mv e new",
+		"mkdir a/new; mkdir a; mv e a/new",
+		"mkdir -m 755 new; mv e/keep new",
+		"false && touch new; mv e new",
+		"mkdir new && mv e new",
+		"false && mkdir new; mkdir -p new && mv e new",
+		"[ -d out ] || mkdir out; mv e/keep out/",
+		"(false || exit 1; mkdir new); mv e new",
+		"(cd nope || exit; mkdir new); mv e/keep new",
+		"x=$(false || exit 1; mkdir new); mv e new",
+		"(set -e; false; mkdir new); mv e new",
+		"false && mkdir new; mkdir -p new < nope; mv e new",
+		"false && mkdir new; (false || exit; mkdir -p new); mv e new",
+	}
+	// Restored whatever the run said: these warn about the rm, and undo still has to
+	// bring back what the move took into the remade folder.
+	restored := []string{
+		"rm -r there && mkdir there; mv e there",
+		"rm -r there && mkdir -p there; mv e there",
+	}
+	for _, policy := range []string{"strict", "capture"} {
+		for _, line := range append(lines, restored...) {
+			t.Run(policy+"/"+line, func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", policy)
+				dir := filepath.Join(t.TempDir(), "work")
+				put(t, filepath.Join(dir, "e", "keep"), "MINE\n")
+				put(t, filepath.Join(dir, "there", "x"), "MINE\n")
+				t.Chdir(dir)
+				before := treeShape(t, dir)
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut bytes.Buffer
+				runLoop(context.Background(), ollama.New(server.URL), "m", "tidy", func(string) bool { return true }, &out, &errOut, journal)
+
+				if strings.Contains(errOut.String(), "undo will NOT") && !slices.Contains(restored, line) {
+					return // asked about, with the warning: nothing is promised
+				}
+				changed := strings.Join(treeShape(t, dir), "\n") != strings.Join(before, "\n")
+				entry, ok, err := undo.PeekLastJournal(journal)
+				if err != nil || (!ok && changed) {
+					t.Fatalf("the line changed the tree and left no journal entry: %v\n%s", err, errOut.String())
+				}
+				if ok {
+					if errs := undo.Apply(entry); len(errs) != 0 {
+						t.Errorf("undo errors: %v", errs)
+					}
+				}
+				if got, want := strings.Join(treeShape(t, dir), "\n"), strings.Join(before, "\n"); got != want {
+					t.Errorf("tree after undo differs\nwant:\n%s\ngot:\n%s", want, got)
+				}
+			})
+		}
+	}
+}
