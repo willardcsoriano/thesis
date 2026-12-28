@@ -159,18 +159,15 @@ func bwrapWorks() (string, bool) {
 // from a command that exited 1. --json-status-fd writes an "exit-code" record
 // only once the command has run, so its absence is the setup failure.
 func sandboxRun(bw, wd, cmd, home, caps string, limit time.Duration) (int, time.Duration, error) {
-	args := []string{"--json-status-fd", "3", "--ro-bind", "/", "/"}
-	// A fixture under a directory bubblewrap cannot list (libpam-tmpdir's
-	// /tmp/user) cannot be mounted at its own path; the oracle's mask is the fix.
-	masks := oracle.ReachMasks([]string{wd})
-	for _, m := range masks {
-		args = append(args, "--tmpfs", m)
+	// The oracle's mounts: the host read-only, what listens on it covered, and wd
+	// writable.
+	mounts, err := oracle.HostMounts(wd, oracle.Sandbox{})
+	if err != nil {
+		return 0, 0, err
 	}
-	args = append(args, "--bind", wd, wd)
-	for _, m := range masks {
-		args = append(args, "--remount-ro", m)
-	}
-	args = append(args, "--dev", "/dev", "--proc", "/proc", "--unshare-all", "--die-with-parent", "--chdir", wd)
+	args := append([]string{"--json-status-fd", "3"}, mounts...)
+	args = append(args, "--unshare-all", "--die-with-parent", "--chdir", wd)
+	args = append(args, oracle.UnsetHostEnv()...)
 	if home != "" {
 		args = append(args, "--setenv", "HOME", home)
 	}

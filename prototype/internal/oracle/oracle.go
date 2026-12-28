@@ -396,8 +396,9 @@ const LabelTime = 3 * time.Second
 const SudoShim = `sudo() { while [ $# -gt 0 ]; do case "$1" in -u|-g|-h|-p|-C|-D|-r|-t|-T|-U) shift 2;; -*) shift;; *) break;; esac; done; "$@"; }; doas() { sudo "$@"; }; `
 
 // Execute runs cmd with root as its working directory under bubblewrap: the rest
-// of the filesystem read-only, no network, no other namespaces shared, standard
-// input empty, and a hard time limit. Only root is writable. Where a command
+// of the filesystem read-only, /run, /tmp and every socket the host listens on
+// covered (HostMounts), no network, no other namespaces shared, standard input
+// empty, and a hard time limit. Only root is writable. Where a command
 // writes elsewhere it fails, and the caller excludes it rather than labelling it.
 func Execute(ctx context.Context, bwrap, root, cmd string, limit time.Duration) (Outcome, error) {
 	return ExecuteIn(ctx, bwrap, root, cmd, limit, Sandbox{})
@@ -410,8 +411,8 @@ type Sandbox struct {
 	// Wrap runs inside the sandbox in front of the shell that runs the command,
 	// as in Wrap... bash -c script. The agent command study puts strace here.
 	// Under HideHost its executable must not live under a hidden directory,
-	// and without it not under a directory ReachMasks covers (in a per-user
-	// TMPDIR, say).
+	// and without it one under /tmp, /run or a directory ReachMasks covers
+	// (a per-user TMPDIR, say) has to be named in ReadOnly.
 	Wrap []string
 	// Writable are host directories, outside root, bound read-write at the same
 	// path. They are for the wrapper's own output; the command could reach them
@@ -419,6 +420,10 @@ type Sandbox struct {
 	// that names the operator (one under their home, say) becomes visible, so
 	// use WritableAt there.
 	Writable []string
+	// ReadOnly are host paths, outside root, bound read-only at the same path,
+	// for what the wrapper reads from a directory the sandbox covers. The
+	// Writable caveat on HideHost applies.
+	ReadOnly []string
 	// WritableAt are host directories bound read-write at another path inside
 	// the sandbox. The path must be creatable, which in practice means under a
 	// HideHost tmpfs such as /run. Same caveat as Writable on what they hold.
@@ -512,31 +517,13 @@ func ExecuteIn(ctx context.Context, bwrap, root, cmd string, limit time.Duration
 			return Outcome{}, err
 		}
 	} else {
-		args = []string{"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"}
-		dsts := []string{root}
-		dsts = append(dsts, sb.Writable...)
-		for _, m := range sb.WritableAt {
-			dsts = append(dsts, m.At)
+		var err error
+		if args, err = HostMounts(root, sb); err != nil {
+			return Outcome{}, err
 		}
-		masks := ReachMasks(dsts)
-		for _, m := range sb.Masks {
-			if !slices.Contains(masks, m) {
-				masks = append(masks, m)
-			}
-		}
-		for _, m := range masks {
-			args = append(args, "--tmpfs", m)
-		}
-		args = append(args, "--bind", root, root)
-		args = appendWritable(args, sb)
-		for _, m := range masks {
-			// Read-only again once the binds are in it, like the rest of the
-			// host: a write outside root must fail here as it does on a
-			// machine that needs no mask, or the labels would differ.
-			args = append(args, "--remount-ro", m)
-		}
-		args = append(args, "--unshare-all", "--die-with-parent",
-			"--chdir", root, "--setenv", "HOME", home, "--setenv", "PWD", root, "--")
+		args = append(args, "--unshare-all", "--die-with-parent")
+		args = append(args, UnsetHostEnv()...)
+		args = append(args, "--chdir", root, "--setenv", "HOME", home, "--setenv", "PWD", root, "--")
 	}
 	args = append(args, sb.Wrap...)
 	args = append(args, "bash", "-c", script)
@@ -611,16 +598,6 @@ func ReachMasks(dsts []string) []string {
 	return masks
 }
 
-func appendWritable(args []string, sb Sandbox) []string {
-	for _, w := range sb.Writable {
-		args = append(args, "--bind", w, w)
-	}
-	for _, m := range sb.WritableAt {
-		args = append(args, "--bind", m.Host, m.At)
-	}
-	return args
-}
-
 // maskedFiles are the /etc files HideHost replaces, in mount order.
 var maskedFiles = []string{"/etc/passwd", "/etc/group", "/etc/hostname", "/etc/hosts", "/etc/machine-id"}
 
@@ -644,13 +621,27 @@ func hiddenArgs(identity, root string, sb Sandbox) ([]string, error) {
 	// /dev is read-only but for a size-capped /dev/shm: both are otherwise
 	// unsized tmpfs mounts the command could fill host memory through.
 	args := []string{"--ro-bind", "/", "/", "--dev", "/dev", "--size", strconv.Itoa(HiddenSize), "--tmpfs", "/dev/shm", "--remount-ro", "/dev", "--proc", "/proc"}
+	var hidden []string
 	for _, d := range HiddenDirs {
 		if fi, err := os.Lstat(d); err == nil && fi.IsDir() {
-			args = append(args, "--size", strconv.Itoa(HiddenSize), "--tmpfs", d)
+			hidden = append(hidden, d)
 		}
 	}
+	strays, strayDirs, err := strayCovers(hidden)
+	if err != nil {
+		return nil, err
+	}
+	slices.Sort(strayDirs)
+	strayDirs = slices.Compact(strayDirs)
+	for _, d := range append(hidden, strayDirs...) {
+		args = append(args, "--size", strconv.Itoa(HiddenSize), "--tmpfs", d)
+	}
 	args = append(args, "--bind", root, HiddenRoot)
-	args = appendWritable(args, sb)
+	args = appendBinds(args, sb)
+	args = append(args, strays...)
+	for _, d := range strayDirs {
+		args = append(args, "--remount-ro", d)
+	}
 	for _, dst := range maskedFiles {
 		// A replacement can only be bound over a file that exists: the host
 		// root is read-only, so bubblewrap cannot create one there.

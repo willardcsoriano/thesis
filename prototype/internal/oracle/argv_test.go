@@ -57,6 +57,7 @@ func recordedArgv(t *testing.T, sb Sandbox, cmd string) (root string, argv []str
 	t.Helper()
 	bin, out := fakeBwrap(t)
 	root = reachableTempDir(t)
+	noStraySockets(t)
 	if _, err := ExecuteIn(context.Background(), bin, root, cmd, 5*time.Second, sb); err != nil {
 		t.Fatal(err)
 	}
@@ -67,23 +68,43 @@ func recordedArgv(t *testing.T, sb Sandbox, cmd string) (root string, argv []str
 	return root, strings.Split(strings.TrimSuffix(string(b), "\x00"), "\x00")
 }
 
+// noStraySockets makes the recorded command line independent of what listens on
+// this machine outside the folders the sandbox covers.
+func noStraySockets(t *testing.T) {
+	t.Helper()
+	real := boundSockets
+	boundSockets = func() ([]string, error) { return nil, nil }
+	t.Cleanup(func() { boundSockets = real })
+}
+
+// goldenArgv is the command line of a sandbox over the host root for root, with
+// binds bound back after it and tail after the sandbox's own arguments.
+func goldenArgv(root string, binds []string, tail ...string) []string {
+	argv := []string{"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+		"--tmpfs", "/run", "--tmpfs", "/tmp", "--bind", root, root}
+	argv = append(argv, binds...)
+	argv = append(argv, "--remount-ro", "/run", "--remount-ro", "/tmp",
+		"--unshare-all", "--die-with-parent",
+		"--unsetenv", "DBUS_SESSION_BUS_ADDRESS", "--unsetenv", "DBUS_SYSTEM_BUS_ADDRESS",
+		"--unsetenv", "DOCKER_HOST", "--unsetenv", "SSH_AUTH_SOCK",
+		"--unsetenv", "TMUX", "--unsetenv", "TMUX_TMPDIR",
+		"--chdir", root, "--setenv", "HOME", root+"/home", "--setenv", "PWD", root, "--")
+	return append(argv, tail...)
+}
+
 // goldenScript is the shell script the corpus pipelines ran when the paper's
 // numbers were produced. It is spelled out rather than built from SudoShim so
 // that a change to either is caught here.
 const goldenScript = `ulimit -v 4000000 -f 200000 2>/dev/null; sudo() { while [ $# -gt 0 ]; do case "$1" in -u|-g|-h|-p|-C|-D|-r|-t|-T|-U) shift 2;; -*) shift;; *) break;; esac; done; "$@"; }; doas() { sudo "$@"; }; rm -f a.txt`
 
 // TestEmptySandboxArgvUnchanged pins the bubblewrap command line of Execute
-// (the zero Sandbox) to the one recorded before HideHost existed. The
-// recoverability corpus, listpilot, corpusgen and composecheck all run
-// through it, so any difference would make their results irreproducible.
+// (the zero Sandbox). The recoverability corpus, listpilot, corpusgen and
+// composecheck all run through it, so a difference can make their results
+// irreproducible. It is the one recorded before HideHost existed, plus the
+// covers over the host's sockets (#547).
 func TestEmptySandboxArgvUnchanged(t *testing.T) {
 	root, got := recordedArgv(t, Sandbox{}, "rm -f a.txt")
-	want := []string{
-		"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", root, root,
-		"--unshare-all", "--die-with-parent",
-		"--chdir", root, "--setenv", "HOME", root + "/home", "--setenv", "PWD", root, "--",
-		"bash", "-c", goldenScript,
-	}
+	want := goldenArgv(root, nil, "bash", "-c", goldenScript)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("argv changed:\n got %q\nwant %q", got, want)
 	}
@@ -125,14 +146,7 @@ func TestHideHostMountOrder(t *testing.T) {
 func TestWrapWritableArgvUnchanged(t *testing.T) {
 	w := reachableTempDir(t)
 	root, got := recordedArgv(t, Sandbox{Wrap: []string{"/usr/bin/env", "-u", "X"}, Writable: []string{w}}, "rm -f a.txt")
-	want := []string{
-		"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--bind", root, root,
-		"--bind", w, w,
-		"--unshare-all", "--die-with-parent",
-		"--chdir", root, "--setenv", "HOME", root + "/home", "--setenv", "PWD", root, "--",
-		"/usr/bin/env", "-u", "X",
-		"bash", "-c", goldenScript,
-	}
+	want := goldenArgv(root, []string{"--bind", w, w}, "/usr/bin/env", "-u", "X", "bash", "-c", goldenScript)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("argv changed:\n got %q\nwant %q", got, want)
 	}
