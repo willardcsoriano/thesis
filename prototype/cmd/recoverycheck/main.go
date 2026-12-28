@@ -298,7 +298,11 @@ func capture(plan effects.Plan, wd string) (undo.Entry, int, []error) {
 	}
 	if len(trash) > 0 {
 		var es []error
-		e.Trashed, es = undo.TrashPreserve(trash)
+		keep := undo.TrashPreserve
+		if plan.CopyTrash {
+			keep = undo.TrashCopy
+		}
+		e.Trashed, es = keep(trash)
 		errs = append(errs, es...)
 	}
 	if len(content) > 0 {

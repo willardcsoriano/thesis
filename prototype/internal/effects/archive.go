@@ -214,6 +214,7 @@ func ruleCompress(st *state, c *call) {
 			// Not a move: the bytes at the destination are a transformation of the
 			// original, so moving it back would return compressed data. The original
 			// has to be captured like any other deletion.
+			st.an.CopyRemoved = true
 			st.add(c, Effect{Kind: Remove, Path: p})
 		}
 	}
