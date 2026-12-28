@@ -166,6 +166,12 @@ func (a *Analysis) Plan() Plan {
 		}
 		return false
 	}
+	inRealFolder := func(p string) string {
+		if dir, err := filepath.EvalSymlinks(filepath.Dir(p)); err == nil {
+			return filepath.Join(dir, filepath.Base(p))
+		}
+		return p
+	}
 	for _, p := range paths { // sorted, so ancestors precede descendants
 		n := byPath[p]
 		fi, err := os.Lstat(p)
@@ -179,7 +185,7 @@ func (a *Analysis) Plan() Plan {
 			plan.Captures = append(plan.Captures, Capture{Mechanism: Content, Path: p, Bytes: b})
 			plan.TotalBytes += b
 		case n.remove:
-			real := InRealFolder(p)
+			real := inRealFolder(p)
 			if under(real, realDirs) {
 				break
 			}
@@ -206,15 +212,4 @@ func (a *Analysis) Plan() Plan {
 		}
 	}
 	return plan
-}
-
-// InRealFolder spells p by the folder it is really in: one name reached through a
-// symlinked folder and by the folder itself reads the same. The last element is
-// kept as it is, so a link and what it points to stay two names, and so do two
-// hard links.
-func InRealFolder(p string) string {
-	if dir, err := filepath.EvalSymlinks(filepath.Dir(p)); err == nil {
-		return filepath.Join(dir, filepath.Base(p))
-	}
-	return p
 }

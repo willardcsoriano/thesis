@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,54 +64,87 @@ func TestALoopConditionIsReadAgainAfterTheBody(t *testing.T) {
 	}
 }
 
-// In a session folder reached through a symlink, the two readings of a condition
-// name a file two ways, and undo must still put it back once.
-func TestALoopConditionKeepsOneCopyOfAFileInALinkedFolder(t *testing.T) {
-	lines := []string{
-		"until mv keep bak && touch keep; do sleep 1; done",
-		"until mv keep bak && echo x > keep; do sleep 1; done",
-		"until mv keep bak && cat s > keep; do sleep 1; done",
-		"until mv keep bak && tee keep < s; do sleep 1; done",
-		"until mv keep bak && cp s keep; do sleep 1; done",
-		"until mv keep bak && cp -n s keep; do sleep 1; done",
-		"while ! { mv keep bak && cp s keep; }; do break; done",
-		"until test -e keep && mv keep bak && cp s keep; do sleep 1; done",
-		"mv keep bak && cp s keep || { mv keep bak && cp s keep; }",
+// A line may name a file two ways, through a symlinked session folder or a link to
+// a folder, and undo must still leave every file as it was. Reading a loop's
+// condition twice does that, and so do lines with no loop.
+func TestALineNamingAFileTwoWaysIsUndone(t *testing.T) {
+	const plain, linked = false, true
+	rows := []struct {
+		line    string
+		folders []bool
+	}{
+		{"until mv keep bak && touch keep; do sleep 1; done", []bool{linked}},
+		{"until mv keep bak && echo x > keep; do sleep 1; done", []bool{linked}},
+		{"until mv keep bak && cat s > keep; do sleep 1; done", []bool{linked}},
+		{"until mv keep bak && tee keep < s; do sleep 1; done", []bool{linked}},
+		{"until mv keep bak && cp s keep; do sleep 1; done", []bool{linked}},
+		{"until mv keep bak && cp -n s keep; do sleep 1; done", []bool{linked}},
+		{"while ! { mv keep bak && cp s keep; }; do break; done", []bool{linked}},
+		{"until test -e keep && mv keep bak && cp s keep; do sleep 1; done", []bool{linked}},
+		{"mv keep bak && cp s keep || { mv keep bak && cp s keep; }", []bool{linked}},
+		{"until cp s n/f; do mv o n; done", []bool{plain, linked}},
+		{"rm keep && touch keep || { mv keep bak && echo x > bak; }", []bool{linked}},
+		{"mv keep bak && echo x > bak && ln -s o keep", []bool{linked}},
+		{"echo x >> ld/f && ln -f k2 o/f", []bool{plain, linked}},
+		{"cp s ld/f && ln -sf ld/f o/f", []bool{plain, linked}},
+		// Two names of one file, which undo keeps together by what the trash holds.
+		{"mv k2 keep; ln keep k2; mv k2 keep", []bool{linked}},
+		{"for i in 1 2; do ln keep k2; mv k2 keep; done", []bool{linked}},
+		{"mv ro h1; echo x > h1; mv ro h2", []bool{linked}},
 	}
 	for _, mode := range []string{"strict", "capture"} {
-		for _, line := range lines {
-			t.Run(mode+"/"+strings.NewReplacer(" ", "_", "/", "~").Replace(line), func(t *testing.T) {
-				base := t.TempDir()
-				dir, link := filepath.Join(base, "real"), filepath.Join(base, "link")
-				t.Setenv("HOME", t.TempDir())
-				t.Setenv("SYNAPSE_ANALYSIS", mode)
-				t.Setenv("SYNAPSE_RESOLVE", "never")
-				put(t, filepath.Join(dir, "s"), "source\n")
-				put(t, filepath.Join(dir, "keep"), "the user's\n")
-				if err := os.Symlink(dir, link); err != nil {
-					t.Fatal(err)
+		for _, row := range rows {
+			for _, throughLink := range row.folders {
+				name := mode + "/" + strings.NewReplacer(" ", "_", "/", "~").Replace(row.line)
+				if throughLink {
+					name += "/linked"
 				}
-				t.Chdir(link)
-				before := takeTree(t, dir)
+				t.Run(name, func(t *testing.T) {
+					base := t.TempDir()
+					dir := filepath.Join(base, "real")
+					t.Setenv("HOME", t.TempDir())
+					t.Setenv("SYNAPSE_ANALYSIS", mode)
+					t.Setenv("SYNAPSE_RESOLVE", "never")
+					put(t, filepath.Join(dir, "s"), "source\n")
+					put(t, filepath.Join(dir, "keep"), "the user's\n")
+					put(t, filepath.Join(dir, "k2"), "two\n")
+					put(t, filepath.Join(dir, "ro"), "read only\n")
+					put(t, filepath.Join(dir, "o", "f"), "old\n")
+					put(t, filepath.Join(dir, "h1"), "h\n")
+					if err := errors.Join(
+						os.Chmod(filepath.Join(dir, "ro"), 0o444),
+						os.Link(filepath.Join(dir, "h1"), filepath.Join(dir, "h2")),
+						os.Symlink("o", filepath.Join(dir, "ld")),
+						os.Symlink(dir, filepath.Join(base, "link")),
+					); err != nil {
+						t.Fatal(err)
+					}
+					if throughLink {
+						t.Chdir(filepath.Join(base, "link"))
+					} else {
+						t.Chdir(dir)
+					}
+					before := takeTree(t, dir)
 
-				server := scriptedOllamaServer(t, []string{line, "DONE"})
-				defer server.Close()
-				var out, errOut bytes.Buffer
-				journal := filepath.Join(t.TempDir(), "undo.log")
-				// Asked or not, the line runs: the user says yes, and can still undo.
-				asked := false
-				confirm := func(string) bool { asked = true; return true }
-				runLoop(context.Background(), ollama.New(server.URL), "m", "go", confirm, &out, &errOut, journal)
-				t.Logf("asked=%v changed=%v", asked, treesnap.Diff(before, takeTree(t, dir)))
-				if entry, ok, err := undo.PeekLastJournal(journal); err != nil || !ok {
-					t.Fatalf("no journal entry: ok=%v err=%v", ok, err)
-				} else if res := undo.ApplySafely(entry); len(res.Errs) != 0 || res.Aborted {
-					t.Errorf("undo errors: %v (aborted %v)", res.Errs, res.Aborted)
-				}
-				if d := treesnap.Diff(before, takeTree(t, dir)); len(d) != 0 {
-					t.Errorf("left after undo: %v\n%s", d, errOut.String())
-				}
-			})
+					server := scriptedOllamaServer(t, []string{row.line, "DONE"})
+					defer server.Close()
+					var out, errOut bytes.Buffer
+					journal := filepath.Join(t.TempDir(), "undo.log")
+					// Asked or not, the line runs: the user says yes, and can still undo.
+					asked := false
+					confirm := func(string) bool { asked = true; return true }
+					runLoop(context.Background(), ollama.New(server.URL), "m", "go", confirm, &out, &errOut, journal)
+					t.Logf("asked=%v changed=%v", asked, treesnap.Diff(before, takeTree(t, dir)))
+					if entry, ok, err := undo.PeekLastJournal(journal); err != nil || !ok {
+						t.Fatalf("no journal entry: ok=%v err=%v", ok, err)
+					} else if res := undo.ApplySafely(entry); len(res.Errs) != 0 || res.Aborted {
+						t.Errorf("undo errors: %v (aborted %v)", res.Errs, res.Aborted)
+					}
+					if d := treesnap.Diff(before, takeTree(t, dir)); len(d) != 0 {
+						t.Errorf("left after undo: %v\n%s", d, errOut.String())
+					}
+				})
+			}
 		}
 	}
 }

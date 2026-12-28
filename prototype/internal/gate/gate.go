@@ -11,7 +11,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 	"time"
 
@@ -95,15 +94,6 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 		e.ContentBackups, cerrs = undo.BackupContent(content)
 		errs = append(errs, cerrs...)
 	}
-	// The plan names a file as the line spells it, so one name can be down to be
-	// saved both ways. Undo would restore it twice, and the second restore would
-	// move the first aside (#569). Only a copy that was taken stands in for the
-	// trash.
-	copied := map[string]bool{}
-	for _, b := range e.ContentBackups {
-		copied[effects.InRealFolder(b.Path)] = true
-	}
-	trash = slices.DeleteFunc(trash, func(p string) bool { return copied[effects.InRealFolder(p)] })
 	if len(trash) > 0 {
 		e.Trashed, cerrs = undo.TrashPreserve(trash)
 		errs = append(errs, cerrs...)
