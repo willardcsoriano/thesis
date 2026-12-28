@@ -652,7 +652,7 @@ scan:
 	// here is git config, whose words already hold the stand-in operand.
 	if !gitReads && len(ro) > 0 && readOnlyForm(ro[0], ro[1:], true) {
 		if !roAlways[ro[0]] && ro[0] != "git" {
-			st.unresolved(c, "xargs can add an option that makes "+ro[0]+" write a file or run a program")
+			st.issue(IssueUnfollowed, c.src, "xargs can add an option that makes "+ro[0]+" write a file or run a program")
 			return
 		}
 		// Behind env with an assignment or an option the command is analysed: what

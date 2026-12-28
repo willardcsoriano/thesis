@@ -99,6 +99,18 @@ func (o optSet) val(keys ...string) (string, bool) {
 	return "", false
 }
 
+// lastValue is the value given last to any of the options, for spellings of one
+// option that override each other. An option given bare, such as --backup, gives no
+// value and so does not take back one given before it, as in GNU cp and mv.
+func (o optSet) lastValue(keys ...string) (string, bool) {
+	for i := len(o.given) - 1; i >= 0; i-- {
+		if slices.Contains(keys, o.given[i].name) {
+			return o.given[i].val, true
+		}
+	}
+	return "", false
+}
+
 // values is every value given to any of the options, for a rule that does not rely
 // on which of them wins.
 func (o optSet) values(keys ...string) []string {
@@ -651,9 +663,7 @@ func ruleMv(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
-	if st.asksBackup(c, o) {
-		return
-	}
+	st.asksBackup(c, o)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -710,6 +720,9 @@ func ruleMv(st *state, c *call) {
 				st.add(c, Effect{Kind: Create, Path: target, Dir: true})
 			} else {
 				st.add(c, Effect{Kind: Write, Path: target})
+			}
+			if bp, ok := backupPath(o, target); ok {
+				st.createOrOverwrite(c, bp)
 			}
 		} else {
 			st.add(c, Effect{Kind: Create, Path: target, Dir: sfi.IsDir()})
@@ -967,9 +980,7 @@ func ruleCp(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
-	if st.asksBackup(c, o) {
-		return
-	}
+	st.asksBackup(c, o)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -996,6 +1007,11 @@ func ruleCp(st *state, c *call) {
 				st.add(c, Effect{Kind: Create, Path: d, Dir: true})
 			}
 		}
+		if bp, ok := backupPath(o, target); ok {
+			if _, exists := st.lstat(target); exists {
+				st.createOrOverwrite(c, bp)
+			}
+		}
 		// cp follows a symlink source named with a trailing "/" or as "dir/.".
 		named := strings.HasSuffix(s, "/") || filepath.Base(s) == "."
 		if (named || o.has("H", "L", "dereference")) && (st.isLink(sp) || st.throughLink(sp)) {
@@ -1014,9 +1030,7 @@ func ruleInstall(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "mgotS", "mode", "owner", "group", "target-directory", "suffix")
-	if st.asksBackup(c, o) {
-		return
-	}
+	st.asksBackup(c, o)
 	if o.has("d", "directory") {
 		for _, op := range o.operands {
 			if _, ok := st.lstat(c.abs(op)); !ok {
@@ -1035,6 +1049,11 @@ func ruleInstall(st *state, c *call) {
 		if destIsDir || len(srcs) > 1 {
 			target = filepath.Join(dest, filepath.Base(sp))
 		}
+		if bp, ok := backupPath(o, target); ok {
+			if _, exists := st.lstat(target); exists {
+				st.createOrOverwrite(c, bp)
+			}
+		}
 		st.copyInto(c, sp, target, o, false)
 	}
 }
@@ -1047,9 +1066,7 @@ func ruleLn(st *state, c *call) {
 		return
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
-	if st.asksBackup(c, o) {
-		return
-	}
+	st.asksBackup(c, o)
 	ops := o.operands
 	if len(ops) == 0 {
 		return
@@ -1086,8 +1103,13 @@ func ruleLn(st *state, c *call) {
 	}
 	for _, l := range links {
 		if fi, exists := st.lstat(l); exists {
-			// -f replaces the name, and so does -i when the answer is yes.
-			if o.has("f", "force", "i", "interactive") {
+			// -f replaces the name, and so does -i when the answer is yes, and a backup
+			// option, which moves the old file to the backup's name first.
+			bp, backs := backupPath(o, l)
+			if backs && !fi.IsDir() {
+				st.createOrOverwrite(c, bp)
+			}
+			if backs || o.has("f", "force", "i", "interactive") {
 				// The link replaces the file with a different inode. Writing the old bytes
 				// back through the new link would corrupt what it points at, so the old
 				// file is captured whole (a hardlink to its inode) and put back by rename.
@@ -1316,6 +1338,50 @@ func (st *state) createOrOverwrite(c *call, p string) {
 	} else {
 		st.add(c, Effect{Kind: Create, Path: p})
 	}
+}
+
+// backupPath is where mv -b, cp -b and their kin put the copy of a destination they are about
+// to replace, and whether they make one. GNU semantics: a simple suffix (~ unless -S), or
+// numbered .~N~ names when asked for or when numbered backups already exist.
+func backupPath(o optSet, dest string) (string, bool) {
+	// -S and --suffix turn backups on by themselves (GNU cp and mv, checked).
+	on := o.has("b", "backup", "S", "suffix")
+	control, _ := o.lastValue("backup")
+	suffix := "~"
+	// cp and mv fall back to ~ for a suffix that is empty or holds a slash.
+	if v, has := o.lastValue("S", "suffix"); has && v != "" && !strings.Contains(v, "/") {
+		suffix = v
+	}
+	if !on {
+		return "", false
+	}
+	numbered := func() string {
+		max := 0
+		entries, _ := os.ReadDir(filepath.Dir(dest))
+		for _, e := range entries {
+			var n int
+			if _, err := fmt.Sscanf(e.Name(), filepath.Base(dest)+".~%d~", &n); err == nil && n > max {
+				max = n
+			}
+		}
+		return fmt.Sprintf("%s.~%d~", dest, max+1)
+	}
+	switch control {
+	case "none", "off":
+		return "", false
+	case "numbered", "t":
+		return numbered(), true
+	case "simple", "never":
+		return dest + suffix, true
+	}
+	// "existing" (the default): numbered if numbered backups are already there.
+	entries, _ := os.ReadDir(filepath.Dir(dest))
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), filepath.Base(dest)+".~") {
+			return numbered(), true
+		}
+	}
+	return dest + suffix, true
 }
 
 func ruleAwk(st *state, c *call) {
