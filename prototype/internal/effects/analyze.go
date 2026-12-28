@@ -146,10 +146,15 @@ type overlay struct {
 	// is not asked about, so the pair asks, whichever comes first (#258).
 	madeThenRemoved bool
 	movedUnseen     bool
+	// through holds the symlinks an earlier part of the line wrote through (a copy or
+	// an rsync into a link to a directory). Its effects are recorded under the
+	// directory the link leads to, so a later part naming the same files by the link's
+	// name would look for them where they are not.
+	through map[string]bool
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}, through: map[string]bool{}}
 }
 
 func (o *overlay) clone() *overlay {
@@ -190,6 +195,9 @@ func (o *overlay) clone() *overlay {
 	n.pending = append(n.pending, o.pending...)
 	for k, v := range o.touched {
 		n.touched[k] = v
+	}
+	for k, v := range o.through {
+		n.through[k] = v
 	}
 	n.madeThenRemoved, n.movedUnseen = o.madeThenRemoved, o.movedUnseen
 	return n
@@ -2016,6 +2024,38 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 	return false, changed
 }
 
+// removesAround reports whether an earlier part of the line removed or moved away p,
+// something inside it, or a directory above it. The disk still shows what was there
+// before the line, so a tool that reads p from the disk reads what the line took
+// away. p is compared as written and with its symlinks resolved; a removed path is
+// compared with the links above it resolved, not the link it may itself be.
+func (st *state) removesAround(p string) bool {
+	forms := []string{filepath.Clean(p), resolvedPath(p)}
+	for k := range st.virt.removed {
+		rk := filepath.Join(resolvedPath(filepath.Dir(k)), filepath.Base(k))
+		for _, f := range forms {
+			if rk == f || strings.HasPrefix(f, rk+"/") || strings.HasPrefix(rk, f+"/") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// namesThroughLink reports whether p is at or under a link an earlier part of the
+// line wrote through.
+func (st *state) namesThroughLink(p string) bool {
+	if len(st.virt.through) == 0 {
+		return false
+	}
+	for a := filepath.Clean(p); a != "/" && a != "." && a != ""; a = filepath.Dir(a) {
+		if st.virt.through[a] {
+			return true
+		}
+	}
+	return false
+}
+
 // timesChangedUnder reports whether an earlier part of the line changed the times
 // of anything at or under root (touch, an rsync that sets only times). A tool
 // comparing size and time compares against times that are not on disk now, and
@@ -2586,6 +2626,21 @@ func (st *state) dispatch(c *call) {
 		// even for an absolute path the rule could have placed: that costs a question.
 		st.unresolved(c, errUnknownWD.Error())
 		return
+	}
+	if len(st.virt.through) > 0 {
+		through := st.namesThroughLink(c.sc.wd)
+		for _, a := range c.args {
+			if _, v, has := strings.Cut(a, "="); has && st.namesThroughLink(c.abs(v)) {
+				through = true
+			}
+			if st.namesThroughLink(c.abs(a)) {
+				through = true
+			}
+		}
+		if through {
+			st.unresolved(c, "names a path under a symlink that an earlier part of the line copied through, where the copied files are recorded under what the link leads to")
+			return
+		}
 	}
 	if r, ok := rules[name]; ok {
 		r(st, c)
