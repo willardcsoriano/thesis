@@ -1171,14 +1171,55 @@ func TestBackupContentReadsOnlyRegularFiles(t *testing.T) {
 	}()
 	select {
 	case r := <-done:
-		var saved []string
+		var copied, linked []string
 		for _, b := range r.backups {
-			saved = append(saved, b.Path)
+			if b.BackupPath == "" {
+				linked = append(linked, b.Path)
+				continue
+			}
+			copied = append(copied, b.Path)
 		}
-		if len(r.errs) != 0 || !slices.Equal(saved, []string{file, toFile}) {
-			t.Fatalf("saved %v with errors %v, want only %s and %s", saved, r.errs, file, toFile)
+		if len(r.errs) != 0 || !slices.Equal(copied, []string{file, toFile}) {
+			t.Fatalf("copied %v with errors %v, want only %s and %s", copied, r.errs, file, toFile)
+		}
+		if !slices.Equal(linked, []string{toFifo}) {
+			t.Fatalf("recorded the links %v, want only %s", linked, toFifo)
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("BackupContent is still waiting on a pipe")
+	}
+}
+
+// A record of a link with no file behind it has nothing to write while the link
+// stands: it is dropped from the entry, and undo leaves the link where it is.
+func TestAnIntactLinkRecordChangesNothing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	link := filepath.Join(dir, "l")
+	if err := os.Symlink(os.DevNull, link); err != nil {
+		t.Fatal(err)
+	}
+	backups, errs := BackupContent([]string{link})
+	if len(errs) != 0 || len(backups) != 1 {
+		t.Fatalf("backups %v, errors %v", backups, errs)
+	}
+	if kept := writtenBackups(backups, nil); len(kept) != 0 {
+		t.Errorf("an untouched link keeps its record: %v", kept)
+	}
+	entry := Entry{Dir: dir, ContentBackups: backups}
+	if aside := WillSetAside(entry); len(aside) != 0 {
+		t.Errorf("undo would set aside %v", aside)
+	}
+	if res := ApplySafely(entry); len(res.Errs) != 0 || len(res.Kept) != 0 {
+		t.Errorf("undo kept %v, errors %v", res.Kept, res.Errs)
+	}
+	if text, err := os.Readlink(link); err != nil || text != os.DevNull {
+		t.Errorf("after undo the link is %q %v", text, err)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if kept := writtenBackups(backups, nil); len(kept) != 1 {
+		t.Errorf("a removed link lost its record: %v", kept)
 	}
 }

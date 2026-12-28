@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"synapseos/internal/ollama"
@@ -144,6 +145,66 @@ func TestWarnedLinesKeepTheirCopies(t *testing.T) {
 					}
 				}
 			})
+		}
+	}
+}
+
+// A link to a pipe, a device, a folder or nothing has no content to copy. Undo
+// still makes the link again after a line replaced it, and writes nothing
+// through it.
+func TestUndoMakesAReplacedLinkAgain(t *testing.T) {
+	for _, mode := range []string{"strict", "capture", "off"} {
+		for _, target := range []string{"pipe", os.DevNull, "d", "missing"} {
+			for _, line := range []string{"mv b l", "ln -sfn b l", "rm l && echo n > l"} {
+				// Off mode, as before, records no dangling link that mv
+				// replaces and runs ln -sfn over a folder link unasked. No
+				// file content is behind either (#553).
+				if mode == "off" && (target == "missing" && line == "mv b l" || target == "d" && line == "ln -sfn b l") {
+					continue
+				}
+				t.Run(mode+" "+target+" "+line, func(t *testing.T) {
+					t.Setenv("HOME", t.TempDir())
+					t.Setenv("SYNAPSE_ANALYSIS", mode)
+					dir := filepath.Join(t.TempDir(), "work")
+					put(t, filepath.Join(dir, "b"), "B\n")
+					put(t, filepath.Join(dir, "d", "e"), "E\n")
+					if err := syscall.Mkfifo(filepath.Join(dir, "pipe"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					l := filepath.Join(dir, "l")
+					if err := os.Symlink(target, l); err != nil {
+						t.Fatal(err)
+					}
+					t.Chdir(dir)
+					journal := filepath.Join(t.TempDir(), "undo.log")
+					server := scriptedOllamaServer(t, []string{line, "DONE"})
+					defer server.Close()
+					var out, errOut bytes.Buffer
+					runLoop(context.Background(), ollama.New(server.URL), "m", "tidy", func(string) bool { return true }, &out, &errOut, journal)
+					entry, ok, _ := undo.PeekLastJournal(journal)
+					if !ok {
+						// Losing the link is accepted only where the question said so.
+						text, err := os.Readlink(l)
+						if (err != nil || text != target) && !strings.Contains(errOut.String(), "undo will NOT") {
+							t.Fatalf("nothing journaled, and the link is gone without warning: %q %v\n%s", text, err, errOut.String())
+						}
+						return
+					}
+					res := undo.ApplySafely(entry)
+					if res.Aborted || len(res.Errs) > 0 {
+						t.Fatalf("undo: aborted %v, errors %v", res.Aborted, res.Errs)
+					}
+					if text, err := os.Readlink(l); err != nil || text != target {
+						t.Errorf("l = %q %v, want a link to %q\n%s", text, err, target, errOut.String())
+					}
+					// Read by name: reading the whole folder would wait on the pipe.
+					for name, want := range map[string]string{"b": "B\n", "d/e": "E\n"} {
+						if got, err := os.ReadFile(filepath.Join(dir, name)); err != nil || string(got) != want {
+							t.Errorf("after undo %s = %q %v, want %q", name, got, err, want)
+						}
+					}
+				})
+			}
 		}
 	}
 }

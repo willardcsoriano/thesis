@@ -118,7 +118,7 @@ func IDOf(p string) (FileID, bool) {
 // accurately blocked one.
 type ContentBackup struct {
 	Path       string      `json:"path"`        // absolute path to the file that was backed up
-	BackupPath string      `json:"backup_path"` // absolute path to the saved copy
+	BackupPath string      `json:"backup_path"` // absolute path to the saved copy, empty for a link with no file behind it
 	Mode       os.FileMode `json:"mode"`        // the original file's permissions, restored alongside its content
 	// LinkText and LinkTarget are set when Path was a symlink: its own text,
 	// and the file it resolved to, whose content BackupPath holds. A write
@@ -426,6 +426,9 @@ func writtenBackups(backups []ContentBackup, movedOver map[string]bool) []Conten
 // the same bytes under the same permissions. A path that was a link must still
 // be that link, and the file it reaches must match.
 func leftAsBacked(cb ContentBackup) bool {
+	if cb.linkOnly() {
+		return cb.linkIntact()
+	}
 	target := cb.Path
 	if cb.LinkText != "" {
 		if text, err := os.Readlink(cb.Path); err != nil || text != cb.LinkText {
@@ -1183,6 +1186,12 @@ var inverseRunner = runInverse
 // explicitly afterwards, because a command that recreated the file (git checkout,
 // install) gave it a mode of its own and opening an existing file keeps that mode.
 func restoreContent(cb ContentBackup) error {
+	if cb.linkOnly() {
+		if err := os.MkdirAll(filepath.Dir(cb.Path), 0o755); err != nil {
+			return fmt.Errorf("making the folder of %s again: %w", cb.Path, err)
+		}
+		return restoreLink(cb)
+	}
 	if cb.LinkText != "" {
 		return restoreThroughLink(cb)
 	}
@@ -1224,7 +1233,22 @@ func restoreThroughLink(cb ContentBackup) error {
 	if err := os.Chmod(cb.LinkTarget, cb.Mode); err != nil {
 		return fmt.Errorf("restoring mode of %s: %w", cb.LinkTarget, err)
 	}
-	if text, err := os.Readlink(cb.Path); err == nil && text == cb.LinkText {
+	return restoreLink(cb)
+}
+
+// linkOnly reports a record of a link that had no file to copy behind it: it
+// led to a pipe, a device, a folder or nothing.
+func (cb ContentBackup) linkOnly() bool { return cb.BackupPath == "" && cb.LinkText != "" }
+
+// linkIntact reports that Path is still the link it was.
+func (cb ContentBackup) linkIntact() bool {
+	text, err := os.Readlink(cb.Path)
+	return err == nil && text == cb.LinkText
+}
+
+// restoreLink makes Path the link it was, and writes nothing through it.
+func restoreLink(cb ContentBackup) error {
+	if cb.linkIntact() {
 		return nil // the link is still there
 	}
 	if err := os.Remove(cb.Path); err != nil && !os.IsNotExist(err) {
@@ -1284,8 +1308,9 @@ func DefaultContentBackupDir() (string, error) {
 
 // BackupContent copies each existing regular file in paths into
 // DefaultContentBackupDir, returning one ContentBackup per file that
-// existed and was copied successfully. A path that doesn't exist as a
-// regular file (classifier.ContentMutationTargets's own heuristic can
+// existed and was copied successfully. A link to anything but a regular file
+// is recorded with its text and no copy. A path that doesn't exist as a
+// regular file or a link (classifier.ContentMutationTargets's own heuristic can
 // return a false positive — a script argument mistaken for a filename, or
 // a genuinely nonexistent target) is skipped, not an error: there's simply
 // nothing to protect. A real copy failure (permission denied, disk full)
@@ -1306,14 +1331,25 @@ func BackupContent(paths []string) ([]ContentBackup, []error) {
 	var backups []ContentBackup
 	var errs []error
 	for i, path := range paths {
+		li, lerr := os.Lstat(path)
+		link := lerr == nil && li.Mode()&os.ModeSymlink != 0
 		info, err := os.Stat(path)
 		if err != nil || !info.Mode().IsRegular() {
-			// Not a file, or not there. Reading a terminal or a pipe would
-			// wait for input that may never come, before the line has run.
+			// Nothing to read: reading a terminal or a pipe would wait for input
+			// that may never come, before the line has run. A link to such a
+			// thing, or to nothing, can still be replaced, so its text is kept.
+			if link {
+				text, err := os.Readlink(path)
+				if err != nil {
+					errs = append(errs, fmt.Errorf("backing up %s: reading the link: %w", path, err))
+					continue
+				}
+				backups = append(backups, ContentBackup{Path: path, Mode: li.Mode(), LinkText: text})
+			}
 			continue
 		}
 		cb := ContentBackup{Path: path, Mode: info.Mode()}
-		if li, err := os.Lstat(path); err == nil && li.Mode()&os.ModeSymlink != 0 {
+		if link {
 			text, terr := os.Readlink(path)
 			target, rerr := filepath.EvalSymlinks(path)
 			if terr != nil || rerr != nil {
