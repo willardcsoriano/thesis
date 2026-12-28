@@ -19,6 +19,13 @@ func TestCurlSendOptions(t *testing.T) {
 		"-s -H -G -d a=b", "-s -A -G -d a=b", "-s --referer -G -d a=b",
 		// And -o written as a value does not take the option after it.
 		"-s --referer -o -d a=b",
+		// --krb4 is not in curl's help, and takes a value all the same.
+		"--krb4 -sG -d a=b", "--krb4 -Gs -d a=b", "-s --krb4 -sG --json {}", "--krb4 -o -d a=b",
+		"--krb4 -- -d a=b", "--krb4 -o -XDELETE", "--krb4 -H -XDELETE", "--krb4 -H -T a.txt",
+		"--krb4 -G -d a=b",
+		// --expand- forms take a value too.
+		"--referer -H --expand-referer -sG -d a=b", "--cookie -o --expand-referer -sG -d a=b",
+		"--referer -- --expand-referer -sG -d a=b", "--referer -H --expand-data a=b",
 	} {
 		cases = append(cases, ruleCase{"curl " + opts + u, false, Unrecoverable, nil, nil})
 	}
