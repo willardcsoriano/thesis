@@ -30,38 +30,7 @@ func TestALoopConditionIsReadAgainAfterTheBody(t *testing.T) {
 		"until cp s n/f; do mv o n; done",
 		"d=n; until cp s $d/f; do d=o; done",
 	}
-	for _, mode := range []string{"strict", "capture"} {
-		for _, line := range lines {
-			t.Run(mode+"/"+strings.NewReplacer(" ", "_", "/", "~").Replace(line), func(t *testing.T) {
-				dir := t.TempDir()
-				t.Setenv("HOME", t.TempDir())
-				t.Setenv("SYNAPSE_ANALYSIS", mode)
-				t.Setenv("SYNAPSE_RESOLVE", "never")
-				setup(t, dir)
-				t.Chdir(dir)
-				before := takeTree(t, dir)
-
-				server := scriptedOllamaServer(t, []string{line, "DONE"})
-				defer server.Close()
-				var out, errOut bytes.Buffer
-				journal := filepath.Join(t.TempDir(), "undo.log")
-				asked := false
-				confirm := func(string) bool { asked = true; return false }
-				runLoop(context.Background(), ollama.New(server.URL), "m", "go", confirm, &out, &errOut, journal)
-				t.Logf("asked=%v changed=%v", asked, treesnap.Diff(before, takeTree(t, dir)))
-				if !asked {
-					if entry, ok, err := undo.PeekLastJournal(journal); err != nil || !ok {
-						t.Fatalf("no journal entry: ok=%v err=%v", ok, err)
-					} else if res := undo.ApplySafely(entry); len(res.Errs) != 0 || res.Aborted {
-						t.Errorf("undo errors: %v (aborted %v)", res.Errs, res.Aborted)
-					}
-				}
-				if d := treesnap.Diff(before, takeTree(t, dir)); len(d) != 0 {
-					t.Errorf("left after asking or undo: %v\n%s", d, errOut.String())
-				}
-			})
-		}
-	}
+	askedOrUndone(t, setup, lines)
 }
 
 // A loop left by break, continue or return does not run its condition again, so what
@@ -89,6 +58,34 @@ func TestALoopLeftEarlyKeepsWhatItsBodyDid(t *testing.T) {
 		"while a=new; do a=keep; b=break; $b; done; echo x > $a",
 		"f() { while a=new; do a=keep; return; done; }; f; echo x > $a",
 	}
+	askedOrUndone(t, setup, lines)
+}
+
+// The condition read after the body may be skipped or fail. A move in it must not be
+// taken for done, or removing the old name afterwards looks harmless while it still
+// holds the file the body put there.
+func TestAMoveInALoopConditionIsNotTakenForDone(t *testing.T) {
+	setup := func(t *testing.T, dir string) {
+		put(t, filepath.Join(dir, "s"), "source\n")
+		put(t, filepath.Join(dir, "keep"), "the user's\n")
+		put(t, filepath.Join(dir, "o", "f"), "the user's too\n")
+	}
+	askedOrUndone(t, setup, []string{
+		"until test -e new || mv new z; do mv keep new; done; unlink new",
+		"until test -e new || mv new z; do mv keep new; done; rm new",
+		"while mv new nodir/x; test -z \"$q\"; do mv keep new; q=1; done; unlink new",
+		"while test -z \"$q\" && { mv new z || true; }; do mv keep new; q=1; done; unlink new",
+		"(while mv new z || true; do mv keep new; exit; done); unlink new",
+		"(set -e; while mv new z || true; do mv keep new; false; done); unlink new",
+		"while test -e go && mv m z; test -z \"$q\"; do mv o m; q=1; done; rm -rf m",
+		// What the second reading finds still counts: here the second try moves.
+		"d=zz/y; until mv keep $d; do d=o; done; echo x > o/keep",
+	})
+}
+
+// askedOrUndone runs each line in both modes, refusing whatever is asked, and fails
+// unless every file is then as it was: the line did not run, or undo brought it back.
+func askedOrUndone(t *testing.T, setup func(*testing.T, string), lines []string) {
 	for _, mode := range []string{"strict", "capture"} {
 		for _, line := range lines {
 			t.Run(mode+"/"+strings.NewReplacer(" ", "_", "/", "~").Replace(line), func(t *testing.T) {

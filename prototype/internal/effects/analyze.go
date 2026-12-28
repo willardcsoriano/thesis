@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -703,11 +702,16 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		st.stmts(x.Cond, sc)
 		// The condition runs again after every pass, in what the body left behind: a
 		// link it made, a folder it moved, a variable it changed (#569).
-		body := x.Do
+		st.loopBody(x.Do, sc, nil)
 		if rereadsCondition(x) {
-			body = append(slices.Clip(body), x.Cond...)
+			// Only what it would do is wanted. The condition may be skipped or fail, so
+			// the names stay as the body left them: taking a move in it for done would
+			// hide the loss of the file still under the old name.
+			kept := st.virt.clone()
+			st.stmts(x.Cond, sc.clone())
+			kept.pending, kept.madeThenRemoved, kept.movedUnseen = st.virt.pending, st.virt.madeThenRemoved, st.virt.movedUnseen
+			*st.virt = *kept
 		}
-		st.loopBody(body, sc, nil)
 	case *syntax.ForClause:
 		if !st.a.Compose {
 			st.issue(IssueOpaque, st.text(s), "composition disabled (ablation): loop body not expanded")
@@ -961,9 +965,9 @@ var mayLeaveLoop = map[string]bool{
 	"command": true, "builtin": true, "trap": true, "mapfile": true, "readarray": true,
 }
 
-// rereadsCondition reports whether the loop's condition can be read as the end of its
-// body. Not where the loop may be left between the two, or what the body left behind
-// would be forgotten: a command named break and the like, or one not named in plain
+// rereadsCondition reports whether the loop's condition is read again after the body.
+// Not where the loop may be left between the two, a shape that keeps the single
+// reading: a command named break and the like, or one not named in plain
 // text, which may be any of them. Nor where the condition holds a loop of its own,
 // which would be analysed three times over at every depth.
 func rereadsCondition(x *syntax.WhileClause) bool {
