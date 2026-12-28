@@ -322,7 +322,13 @@ func (a *Analyzer) analyzeText(ctx context.Context, text string, sc *scope, dept
 		virt = newOverlay()
 	}
 	st := &state{a: a, ctx: ctx, src: text, an: an, depth: depth, substs: map[*syntax.CmdSubst]*Analysis{}, virt: virt}
+	// A script inside another is a child shell, or an eval taken for one: see
+	// onCondition.
+	n := len(virt.made)
 	st.stmts(f.Stmts, sc)
+	if depth > 0 {
+		st.unsureSince(n)
+	}
 	if depth == 0 && virt.madeThenRemoved && virt.movedUnseen {
 		st.issue(IssueUnresolved, text, "removes a folder the line made and moves a folder that is not on disk yet; a folder moved twice shows nothing under its new name, so what a later move takes out of it is not recorded")
 	}
@@ -638,12 +644,81 @@ func (st *state) stmts(list []*syntax.Stmt, sc *scope) {
 // onCondition runs f, which analyses a part of the line that may not run, and marks
 // what that part created, so that a later command does not take it for certain
 // (#604). Inside the part itself it is certain.
+//
+// A child shell is such a part as well, to what is outside it: an exit, or a failure
+// under set -e, ends only the child, and the line carries on without what it did
+// not get to make.
 func (st *state) onCondition(f func()) {
-	n := len(st.virt.made)
+	defer st.unsureSince(len(st.virt.made))
 	f()
+}
+
+// unsureSince marks what was created since virt.made had n entries as possibly never
+// created.
+func (st *state) unsureSince(n int) {
 	for _, p := range st.virt.made[n:] {
 		st.virt.unrun[p] = true
 	}
+}
+
+// sure takes back the marks on dirs made since virt.made had n entries, also from any
+// onCondition around this one.
+func (st *state) sure(dirs []string, n int) {
+	for _, d := range dirs {
+		delete(st.virt.unrun, d)
+		st.virt.made = append(st.virt.made[:n], slices.DeleteFunc(st.virt.made[n:], func(p string) bool { return p == d })...)
+	}
+}
+
+// remadeFolder returns d when the two parts of an && chain are `rm d && mkdir d` and d
+// is a folder before the line: however far the chain gets, a folder is at d, the old
+// one or the new one.
+func (st *state) remadeFolder(rm, mkdir *syntax.Stmt, sc *scope) string {
+	name := soleOperand(rm, "rm", nil)
+	plain := func(o string) bool {
+		return o == "--parents" || o == "--verbose" || strings.Trim(o[1:], "pv") == ""
+	}
+	if name == "" || soleOperand(mkdir, "mkdir", plain) != name {
+		return ""
+	}
+	d := canonSpelling(absIn(sc, name))
+	if st.virt.wasRemoved(d) || st.virt.unrun[d] { // sure must clear no earlier mark
+		return ""
+	}
+	if fi, err := os.Lstat(d); err != nil || !fi.IsDir() {
+		return ""
+	}
+	return d
+}
+
+// soleOperand returns the one operand of the plain command s, run by the name cmd, or
+// "" when s is anything more or an operand is not literal. With a nil plain any option
+// and redirect is taken; otherwise each option must pass plain and s may redirect
+// nothing.
+func soleOperand(s *syntax.Stmt, cmd string, plain func(string) bool) string {
+	x, ok := s.Cmd.(*syntax.CallExpr)
+	if !ok || s.Negated || s.Background || len(x.Assigns) > 0 || len(x.Args) < 2 || x.Args[0].Lit() != cmd {
+		return ""
+	}
+	if plain != nil && len(s.Redirs) > 0 {
+		return ""
+	}
+	operand := ""
+	for _, w := range x.Args[1:] {
+		switch v := w.Lit(); {
+		case v == "" || strings.ContainsAny(v, `*?[{~\`):
+			return ""
+		case strings.HasPrefix(v, "-"):
+			if plain != nil && !plain(v) {
+				return ""
+			}
+		case operand != "":
+			return ""
+		default:
+			operand = v
+		}
+	}
+	return operand
 }
 
 // guarded reports whether what follows s runs only if s succeeded, as after
@@ -679,6 +754,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 	if s.Background {
 		m := st.mark()
 		defer st.job(m)
+		defer st.unsureSince(len(st.virt.made))
 	}
 	st.preAssign(s, sc)
 	for _, r := range s.Redirs {
@@ -702,7 +778,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 				}
 				marks[i] = st.mark()
 				starts[i] = marks[i].effects
-				st.stmt(stage, sc.clone(), &pipeCtx{stages: stages, idx: i})
+				st.onCondition(func() { st.stmt(stage, sc.clone(), &pipeCtx{stages: stages, idx: i}) })
 			}
 			marks[len(stages)] = st.mark()
 			starts[len(stages)] = marks[len(stages)].effects
@@ -727,18 +803,29 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			// of them stopped it, so it gets the join of the states after each part.
 			parts := append(andChain(x.X), andChain(x.Y)...)
 			run := sc.clone()
-			st.stmt(parts[0], run, nil)
+			var remade []string
+			part := func(i int) {
+				if !s.Background && i+1 < len(parts) {
+					if d := st.remadeFolder(parts[i], parts[i+1], run); d != "" {
+						remade = append(remade, d)
+					}
+				}
+				st.stmt(parts[i], run, nil)
+			}
+			n := len(st.virt.made)
+			part(0)
 			alts := []*scope{run.clone()}
 			st.onCondition(func() {
-				for _, p := range parts[1:] {
-					st.stmt(p, run, nil)
+				for i := 1; i < len(parts); i++ {
+					part(i)
 					alts = append(alts, run.clone())
 				}
 			})
+			st.sure(remade, n)
 			sc.join(alts...)
 		}
 	case *syntax.Subshell:
-		st.stmts(x.Stmts, sc.clone())
+		st.onCondition(func() { st.stmts(x.Stmts, sc.clone()) })
 	case *syntax.Block:
 		st.stmts(x.Stmts, sc)
 	case *syntax.IfClause:
@@ -801,7 +888,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		}
 	case *syntax.CoprocClause:
 		m := st.mark()
-		st.stmt(x.Stmt, sc.clone(), nil)
+		st.onCondition(func() { st.stmt(x.Stmt, sc.clone(), nil) })
 		st.job(m) // it runs on while what follows does
 		name := "COPROC"
 		if x.Name != nil {
@@ -1155,14 +1242,14 @@ func (st *state) collectNode(n syntax.Node, sc *scope) {
 				st.issue(IssueOpaque, st.text(s), "substitution nested too deeply")
 				return false
 			}
-			c.stmts(s.Stmts, sc.clone())
+			st.onCondition(func() { c.stmts(s.Stmts, sc.clone()) })
 			st.substs[s] = c.an
 			st.an.merge(c.an)
 			st.settle()
 			return false
 		case *syntax.ProcSubst:
 			c := st.child(st.depth + 1)
-			c.stmts(s.Stmts, sc.clone())
+			st.onCondition(func() { c.stmts(s.Stmts, sc.clone()) })
 			m := st.mark()
 			st.an.merge(c.an)
 			st.settle()

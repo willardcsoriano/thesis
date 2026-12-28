@@ -1,8 +1,10 @@
 package effects
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -41,6 +43,25 @@ func TestMoveOntoFolderMadeOnlyOnAConditionAsks(t *testing.T) {
 		"mkdir --help new; mv e new",
 		"mkdir --version new; mv e new",
 		"mkdir a/new; mkdir a; mv e a/new",
+		// An exit, or a failure under set -e, ends only the child shell.
+		"(false || exit 1; mkdir new); mv e new",
+		"(cd nope || exit; mkdir new); mv e new",
+		"(cd nope || exit; mkdir new); mv e/keep new",
+		"x=$(false || exit 1; mkdir new); mv e new",
+		"cat <(exit; mkdir new); mv e new",
+		"(exit; mkdir new); mv e new",
+		"(set -e; false; mkdir new); mv e new",
+		"{ exit; mkdir new; } | cat; mv e new",
+		"{ exit; mkdir new; } & wait; mv e new",
+		"coproc { exit; mkdir new; }; mv e new",
+		"bash -c 'exit; mkdir new'; mv e new",
+		// The later `mkdir -p` may not run either.
+		"false && mkdir new; mkdir -p new < nope; mv e new",
+		"false && mkdir new; (false || exit; mkdir -p new); mv e new",
+		"false && mkdir new; (exit; mkdir -p new); mv e new",
+		"false && mkdir new; for i in 1; do continue; mkdir -p new; done; mv e new",
+		"false && mkdir new; timeout abc mkdir -p new; mv e new",
+		"false && mkdir new; mkdir -p new && mv e new",
 	}
 	// The folder is made whenever the move runs, or was there before the line, or the
 	// move goes inside it either way.
@@ -49,8 +70,6 @@ func TestMoveOntoFolderMadeOnlyOnAConditionAsks(t *testing.T) {
 		"mkdir new && mv e new",
 		"mkdir -p new && mv e new",
 		"false && touch new; mv e new",
-		"false && mkdir new; mkdir -p new && mv e new",
-		"false && mkdir -p new/sub; mkdir -p new/other && mv e new",
 		"test -d e && mkdir new && mv e new",
 		"[ -d out ] || mkdir out; mv e/keep out/",
 		"[ -d there ] || mkdir there; mv e there",
@@ -89,6 +108,55 @@ func TestMoveOntoFolderMadeOnlyOnAConditionAsks(t *testing.T) {
 					}
 				})
 			}
+		}
+	}
+}
+
+// #604: `rm -r d && mkdir d` leaves a folder at d however far it gets, so a later move
+// goes into it. Any other way of making it again may leave nothing there.
+func TestFolderRemadeInTheSameChainTakesTheMove(t *testing.T) {
+	const why = "created only if an earlier condition holds"
+	into := []string{
+		"rm -r there && mkdir there; mv e there",
+		"rm -rf there && mkdir -p there; mv e there",
+		"true && rm -r there && mkdir there; mv e there",
+		"(rm -r there && mkdir there); mv e there",
+		"rm -r there && mkdir -pv there && touch there/y; mv e there",
+	}
+	unknown := []string{
+		"rm -r there && mkdir there < nope; mv e there",
+		"rm -r there && mkdir -m zzz there; mv e there",
+		"rm -r there && true && mkdir there; mv e there",
+		"rm -r there list && mkdir there; mv e there",
+		"rm -r list there && mkdir there; mv e there",
+		"rm -r there && mkdir -mzzz there; mv e there",
+		"false && rm -r new && mkdir new; mv e new",
+		"rm -r there; false && rm -r there && mkdir there; mv e there",
+		"(rm -r there && mkdir new); mv e new",
+		"rm -r there && mkdir there &\nmv e there",
+		"(exit; rm -r there && mkdir new); mv e new",
+	}
+	for _, rows := range []struct {
+		lines []string
+		warns bool
+	}{{into, false}, {unknown, true}} {
+		for _, line := range rows.lines {
+			t.Run(line, func(t *testing.T) {
+				wd := t.TempDir()
+				for _, f := range []string{"e/keep", "there/x", "list"} {
+					p := filepath.Join(wd, f)
+					if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.WriteFile(p, []byte("MINE\n"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				got := fmt.Sprintf("%+v", analyze(t, wd, line, false).Verdict())
+				if strings.Contains(got, why) != rows.warns {
+					t.Errorf("warns of an unsure folder = %v, want %v: %s", !rows.warns, rows.warns, got)
+				}
+			})
 		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -32,14 +33,27 @@ func TestMoveOntoFolderNeverMadeIsUndoneOrSaidNotToBe(t *testing.T) {
 		"mkdir new && mv e new",
 		"false && mkdir new; mkdir -p new && mv e new",
 		"[ -d out ] || mkdir out; mv e/keep out/",
+		"(false || exit 1; mkdir new); mv e new",
+		"(cd nope || exit; mkdir new); mv e/keep new",
+		"x=$(false || exit 1; mkdir new); mv e new",
+		"(set -e; false; mkdir new); mv e new",
+		"false && mkdir new; mkdir -p new < nope; mv e new",
+		"false && mkdir new; (false || exit; mkdir -p new); mv e new",
+	}
+	// Restored whatever the run said: these warn about the rm, and undo still has to
+	// bring back what the move took into the remade folder.
+	restored := []string{
+		"rm -r there && mkdir there; mv e there",
+		"rm -r there && mkdir -p there; mv e there",
 	}
 	for _, policy := range []string{"strict", "capture"} {
-		for _, line := range lines {
+		for _, line := range append(lines, restored...) {
 			t.Run(policy+"/"+line, func(t *testing.T) {
 				t.Setenv("HOME", t.TempDir())
 				t.Setenv("SYNAPSE_ANALYSIS", policy)
 				dir := filepath.Join(t.TempDir(), "work")
 				put(t, filepath.Join(dir, "e", "keep"), "MINE\n")
+				put(t, filepath.Join(dir, "there", "x"), "MINE\n")
 				t.Chdir(dir)
 				before := treeShape(t, dir)
 				journal := filepath.Join(t.TempDir(), "undo.log")
@@ -48,7 +62,7 @@ func TestMoveOntoFolderNeverMadeIsUndoneOrSaidNotToBe(t *testing.T) {
 				var out, errOut bytes.Buffer
 				runLoop(context.Background(), ollama.New(server.URL), "m", "tidy", func(string) bool { return true }, &out, &errOut, journal)
 
-				if strings.Contains(errOut.String(), "undo will NOT") {
+				if strings.Contains(errOut.String(), "undo will NOT") && !slices.Contains(restored, line) {
 					return // asked about, with the warning: nothing is promised
 				}
 				changed := strings.Join(treeShape(t, dir), "\n") != strings.Join(before, "\n")

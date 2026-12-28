@@ -1195,15 +1195,6 @@ func ruleMkdir(st *state, c *call) {
 		// takes it, as after a mkdir that never ran (#604).
 		_, parent := st.lstat(filepath.Dir(p))
 		fails := mayFail || !parent && !o.has("p", "parents")
-		if o.has("p", "parents") && !mayFail {
-			// `mkdir -p` leaves the folder there whether or not an earlier one ran.
-			for q := canonSpelling(p); q != "/" && q != "."; q = filepath.Dir(q) {
-				if st.virt.unrun[q] {
-					delete(st.virt.unrun, q)
-					st.virt.made = append(st.virt.made, q)
-				}
-			}
-		}
 		var missing []string
 		for q := p; ; q = filepath.Dir(q) {
 			if _, ok := st.lstat(q); ok || q == "/" || q == "." {
