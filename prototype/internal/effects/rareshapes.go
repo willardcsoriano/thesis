@@ -1,6 +1,7 @@
 package effects
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -100,4 +101,114 @@ func (st *state) asksBackup(c *call, o optSet) bool {
 	}
 	st.unresolved(c, c.name+" with a backup option can overwrite an older backup, which this analysis does not follow")
 	return true
+}
+
+// gitDirThroughLine asks where -C walks a name that an earlier part of the line
+// removed, moved or made into a link: git then works in another folder than the one
+// on disk now, which everything here is read from.
+func (st *state) gitDirThroughLine(c *call, dir string) {
+	cur := c.sc.wd
+	if filepath.IsAbs(dir) {
+		cur = "/"
+	}
+	for _, part := range strings.Split(dir, "/") {
+		switch part {
+		case "", ".":
+			continue
+		case "..":
+			cur = filepath.Dir(cur)
+			continue
+		}
+		cur = filepath.Join(cur, part)
+		if st.isLink(cur) || st.virt.wasRemoved(cur) {
+			st.issue(IssueUnfollowed, c.src, "runs git in a folder that an earlier part of the line removes, moves or links, so what it reaches is not known beforehand")
+			return
+		}
+	}
+}
+
+// gitOddNames asks where the commit checkout, switch or restore takes by a name may
+// not be the one read here: a name that is both a branch and a tag, where git takes
+// the branch and rev-parse the tag, and "-" or @{-N} where no earlier branch can be
+// told, so that git may read "-" as the name of a file.
+func (st *state) gitOddNames(c *call, wd, root, sub string, rest []string) {
+	po, names, _, _ := gitCheckoutOperands(sub, rest)
+	if sub == "restore" {
+		names = nil
+		for _, k := range []string{"s", "source"} {
+			if v, ok := po.flags[k]; ok {
+				names = append(names, v)
+			}
+		}
+	}
+	for _, name := range names {
+		if name == "-" {
+			name = "@{-1}"
+		}
+		if strings.HasPrefix(name, "@{-") {
+			// rev-parse finds a branch's name ambiguous where a tag shares it, so the
+			// name is asked for in the one form that does not look it up.
+			sc := c.sc.clone()
+			sc.wd = root
+			cc := *c
+			cc.sc = sc
+			out, ok := st.dryChecked(&cc, append(append([]string{}, gitSafe...), "check-ref-format", "--branch", name), false, "128")
+			if !ok {
+				return
+			}
+			if branch := strings.TrimSpace(string(out)); branch != "" {
+				name = branch
+			} else if id, answered := st.gitResolve(c, wd, name, "tree"); answered && id == "" {
+				st.unresolved(c, "the earlier branch that "+name+" stands for cannot be told")
+				continue
+			}
+		}
+		if st.gitBranchAndTag(c, root, name) {
+			st.unresolved(c, "the name "+name+" is both a branch and a tag")
+		}
+	}
+}
+
+// gitRemoteBranches lists the remote branches git may make the branch name from: those
+// under refs/remotes/<remote>/, and wherever else a remote's fetch refspec files it,
+// which a remote with a "/" in its name or a refspec of its own does. c is the call
+// in the repository's root.
+func (st *state) gitRemoteBranches(c, cc *call, name string) []string {
+	listed, ok := st.dry(cc, append(append([]string{}, gitSafe...), "for-each-ref", "--format=%(refname)", "refs/remotes/*/"+name))
+	if !ok {
+		return nil
+	}
+	refs := strings.Fields(string(listed))
+	specs, ok := st.dryChecked(cc, append(append([]string{}, gitSafe...), "config", "-z", "--get-regexp", `^remote\..*\.fetch$`), false, "1")
+	if !ok {
+		return refs
+	}
+	for _, rec := range strings.Split(string(specs), "\x00") {
+		_, spec, ok := strings.Cut(rec, "\n")
+		if !ok {
+			continue
+		}
+		src, dst, ok := strings.Cut(strings.TrimPrefix(spec, "+"), ":")
+		if !ok || dst == "" {
+			continue
+		}
+		branch := "refs/heads/" + name
+		if pre, post, glob := strings.Cut(src, "*"); glob {
+			if len(branch) < len(pre)+len(post) || !strings.HasPrefix(branch, pre) || !strings.HasSuffix(branch, post) {
+				continue
+			}
+			dst = strings.Replace(dst, "*", branch[len(pre):len(branch)-len(post)], 1)
+		} else if src != branch {
+			continue
+		}
+		if slices.Contains(refs, dst) {
+			continue
+		}
+		// Only a ref that is there is read on: a name that is none would be looked
+		// for again as a branch of a remote.
+		if id, answered := st.gitResolve(c, cc.sc.wd, dst, "tree"); answered && id != "" {
+			refs = append(refs, dst)
+		}
+	}
+	return refs
 }

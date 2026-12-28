@@ -2,7 +2,7 @@
 
 ## Overview
 
-Families of defects in what runs unasked or is promised back by undo, recorded on 2026-12-28 under issue #552, each a rare line shape that could run without asking and cost a file or leave the work tree changed. Modelling each new spelling exactly had not ended, so these shapes now ask instead. One family is a name the line removed or moved away and then made again, which undo could not tell apart. Another is a command read as read-only by its words while a git variable or an `xargs` argument made it write a file or run a program. A third is git moving the work tree to a start point it then cannot track. A fourth is found with the analysis off: a line whose file names the copy made before running reads differently from bash.
+Families of defects in what runs unasked or is promised back by undo, recorded on 2026-12-28 under issue #552, each a rare line shape that could run without asking and cost a file or leave the work tree changed. Modelling each new spelling exactly had not ended, so these shapes now ask instead. One family is a name the line removed or moved away and then made again, which undo could not tell apart. Another is a command read as read-only by its words while a git variable or an `xargs` argument made it write a file or run a program. A third is git moving the work tree to a start point it then cannot track. A fourth is found with the analysis off: a line whose file names the copy made before running reads differently from bash. A fifth is the exotic git spelling found in the reviews of #447 and #441: a name that is a branch and a tag, or a folder the line itself re-points.
 
 ## Table of Contents
 
@@ -12,6 +12,7 @@ Families of defects in what runs unasked or is promised back by undo, recorded o
   - [Git variables and xargs options](#git-variables-and-xargs-options)
   - [Tracking a start point under refs/remotes](#tracking-a-start-point-under-refsremotes)
   - [Words the copy reads differently, with the analysis off](#words-the-copy-reads-differently-with-the-analysis-off)
+  - [Names and folders git reads differently from the disk](#names-and-folders-git-reads-differently-from-the-disk)
 
 ## Details
 
@@ -78,3 +79,19 @@ Answers #550. With `SYNAPSE_ANALYSIS=off` nothing but the pattern list and the c
 **Not covered:** the writes after a `cd` that the copy does not follow without any of these characters (`cd sub && truncate -s0 a`), and `mv` onto an existing file, which the pattern list does not flag.
 
 **Tests:** `TestWithTheAnalysisOffALineBashReadsDifferentlyAsks` in `prototype/cmd/synapse/rareshapes_test.go` declines each line and requires the warning and unchanged files; `prototype/internal/precapture/misread_test.go` covers what is and is not read as such a line.
+
+### Names and folders git reads differently from the disk
+
+Replaces the exotic findings in the reviews of #447 and #441. Their plain cases keep the real fix.
+
+**Command shape:** `git restore -s other .`, `git checkout -f -` and `git switch -c nb other` where `other` is both a branch and a tag; `git checkout -` with no earlier branch and a file named `-`; `ln -sfn o d && git -C d rm -rf f`; `git checkout dev` where `dev` comes from a remote whose name holds a `/` or whose fetch refspec files it elsewhere; `git -C sub mv -f a b`; and a move of a folder that holds what an earlier part of the line moved there.
+
+**Cost:** the line ran unasked and a file was lost, because what was read before the line ran was another commit, another folder or another name than the line used.
+
+**Fix:** three of these are now followed. What a line made under a moved folder is known by its new name, `git mv` is read in the folder `-C` names, and a remote's branch is found through every remote-tracking layout. The other three ask: a commit name that is both a branch and a tag, a `-` or `@{-N}` that cannot be told, and a git command that is not a read, run with `-C` through a name an earlier part of the line removed, moved or linked.
+
+**What now asks that ran before:** `git checkout`, `switch` or `restore -s` of a name that is both a branch and a tag, and `git -C d` writes where the line re-pointed `d`.
+
+**Not covered:** a branch switch itself is not undone, so files only the new branch tracks stay after `synapse undo`.
+
+**Tests:** `prototype/cmd/synapse/rareshapes_test.go`, from `TestMovedFoldersKeepWhatTheLinePutThere` to `TestGitInAFolderTheLineRepointsAsks`.

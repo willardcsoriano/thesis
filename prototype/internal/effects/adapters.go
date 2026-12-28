@@ -1426,6 +1426,9 @@ func ruleGit(st *state, c *call) {
 	}
 	wd := c.sc.wd
 	if dirOpt != "" {
+		if sub != "" && !gitReadSubs[sub] {
+			st.gitDirThroughLine(c, dirOpt)
+		}
 		wd = gitChdir(c, wd, dirOpt)
 	}
 	root := repoRoot(wd)
@@ -1529,6 +1532,9 @@ func ruleGit(st *state, c *call) {
 				st.gitIndexWrite(c, wd)
 			}
 			return
+		}
+		if root != "" {
+			st.gitOddNames(c, wd, root, sub, rest)
 		}
 		if (sub == "checkout" && o.has("b", "B")) || (sub == "switch" && o.has("c", "C", "create", "force-create")) {
 			forced := o.has("f", "force", "discard-changes")
@@ -1686,6 +1692,12 @@ func ruleGit(st *state, c *call) {
 		}
 		sub := *c
 		sub.args = rest
+		if dirOpt != "" {
+			// git moves in the folder -C names, not in the one the line is in.
+			sc := c.sc.clone()
+			sc.wd = wd
+			sub.sc = sc
+		}
 		ruleMv(st, &sub)
 	case "push":
 		if o.has("f", "force", "force-with-lease", "delete", "d", "mirror", "prune") {
@@ -1833,12 +1845,6 @@ func (st *state) gitCheckoutTarget(c *call, root, sub string, rest []string, wd 
 	if first == "." {
 		return "", nil, false // a path of the index, not another commit
 	}
-	if first != "@{-1}" && st.gitBranchAndTag(c, root, first) {
-		// checkout and switch take the branch, rev-parse takes the tag: which one
-		// puts its files in the tree is not guessed.
-		st.unresolved(c, "the name "+first+" is both a branch and a tag")
-		return "", nil, false
-	}
 	// switch takes no path, and neither does checkout before "--". A checkout
 	// without one reads a name that a file or folder also has as the commit when
 	// git resolves it to one (#392).
@@ -1941,11 +1947,7 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 		}
 		// Which remote git takes depends on its configuration, so every branch of
 		// the name is read: more is saved, never less.
-		refs, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "for-each-ref", "--format=%(refname)", "refs/remotes/*/"+target))
-		if !ok {
-			return
-		}
-		for _, ref := range strings.Fields(string(refs)) {
+		for _, ref := range st.gitRemoteBranches(c, &cc, target) {
 			st.gitTargetWrites(c, wd, root, ref, paths, ignoredOnly)
 		}
 		return

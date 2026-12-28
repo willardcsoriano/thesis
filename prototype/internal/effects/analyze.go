@@ -1529,7 +1529,7 @@ func (st *state) record(c *call, e Effect) {
 			// The same command line created this path, so there is no earlier
 			// content to lose and nothing to capture.
 			if e.Kind == Remove {
-				st.unmake(e.Path)
+				st.unmake(e.Path, e.MovedTo)
 				// Recorded, so that if this part may not have run (false && rm new;
 				// ...), the path is known to be possibly still there.
 				st.virt.vacate(e.Path)
@@ -1547,7 +1547,7 @@ func (st *state) record(c *call, e Effect) {
 		}
 		st.virt.created[ep] = e.Dir
 	case Remove:
-		st.unmake(e.Path)
+		st.unmake(e.Path, e.MovedTo)
 		st.virt.vacate(e.Path)
 		if e.MovedTo != "" {
 			st.virt.recordMove(e.Path, e.MovedTo)
@@ -1580,7 +1580,7 @@ func (st *state) carryMove(e *Effect) bool {
 	// removal of this chain's data when the move did not run, so it stays in movedFrom.
 	// The name is no longer one the line made: left in created, its folder would
 	// still read as filled, and an rmdir of it as failing (#258).
-	st.unmake(e.Path)
+	st.unmake(e.Path, e.MovedTo)
 	st.virt.vacate(e.Path)
 	st.virt.recordMove(e.Path, e.MovedTo)
 	st.virt.moveShares(e.Path, e.MovedTo)
@@ -2374,17 +2374,35 @@ func (st *state) askOnce(why string) {
 	st.issue(IssueUnresolved, st.src, why)
 }
 
-func (st *state) unmake(p string) {
+// unmake forgets that the line made p or anything under it. When p was moved, to
+// movedTo, what the line made under it is under movedTo now: forgotten, a file moved
+// into a folder that was then renamed read as missing, so moving it on went unseen
+// and a later write to it was not saved (#552).
+func (st *state) unmake(p, movedTo string) {
 	p = canonSpelling(p)
 	delete(st.virt.created, p)
 	delete(st.virt.madeEmpty, p)
 	delete(st.virt.maybeMade, p)
+	carried := map[string]bool{}
 	for q := range st.virt.created {
 		if strings.HasPrefix(q, p+"/") {
-			delete(st.virt.created, q)
-			delete(st.virt.madeEmpty, q)
-			delete(st.virt.maybeMade, q)
+			carried[q] = true
 		}
+	}
+	for q := range carried {
+		if movedTo != "" {
+			n := canonSpelling(movedTo) + strings.TrimPrefix(q, p)
+			st.virt.created[n] = st.virt.created[q]
+			if st.virt.madeEmpty[q] {
+				st.virt.madeEmpty[n] = true
+			}
+			if st.virt.maybeMade[q] {
+				st.virt.maybeMade[n] = true
+			}
+		}
+		delete(st.virt.created, q)
+		delete(st.virt.madeEmpty, q)
+		delete(st.virt.maybeMade, q)
 	}
 }
 

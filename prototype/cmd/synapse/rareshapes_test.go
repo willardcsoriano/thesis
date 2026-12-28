@@ -387,3 +387,227 @@ func TestWithTheAnalysisOffALineBashReadsDifferentlyAsks(t *testing.T) {
 		})
 	}
 }
+
+// #552: a line moves a folder that holds what an earlier part of it moved there. The
+// later overwrite is of the user's file, under its new name.
+func TestMovedFoldersKeepWhatTheLinePutThere(t *testing.T) {
+	setup := func(t *testing.T, dir string) {
+		put(t, filepath.Join(dir, "a.txt"), "a\n")
+		put(t, filepath.Join(dir, "keep.txt"), "k\n")
+		put(t, filepath.Join(dir, "sub", "f"), "f\n")
+	}
+	runRareRows(t, setup, []rareRow{
+		{"mv a.txt sub/x && mv sub m && mv m/x z && echo y >> z", false},
+		{"mv a.txt sub/x && mv sub m && mv m/x z && cp keep.txt z", false},
+	})
+}
+
+// workFiles is fileContents without what git keeps for itself, which undo leaves as
+// git wrote it.
+func workFiles(t *testing.T, root string) map[string]string {
+	t.Helper()
+	got := fileContents(t, root)
+	maps.DeleteFunc(got, func(p, _ string) bool { return strings.Contains("/"+filepath.ToSlash(p), "/.git/") })
+	return got
+}
+
+// runApprovedGitRows runs each line, approving it, and undoes it: the analysis reads
+// it, so it is not asked about as one it cannot, and no file there before is lost.
+func runApprovedGitRows(t *testing.T, setup func(t *testing.T, dir string), lines ...string) {
+	t.Helper()
+	for _, mode := range []string{"strict", "capture"} {
+		for _, line := range lines {
+			t.Run(mode+"/"+strings.NewReplacer("&&", "then", " ", "_", "/", "~").Replace(line), func(t *testing.T) {
+				dir := t.TempDir()
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				t.Setenv("SYNAPSE_RESOLVE", "auto")
+				setup(t, dir)
+				t.Chdir(dir)
+				before := workFiles(t, dir)
+
+				server := scriptedOllamaServer(t, []string{line, "DONE"})
+				defer server.Close()
+				var out, errOut, questions bytes.Buffer
+				journal := filepath.Join(t.TempDir(), "undo.log")
+				confirm := func(q string) bool { questions.WriteString(q + "\n"); return true }
+				runLoop(context.Background(), ollama.New(server.URL), "m", "go", confirm, &out, &errOut, journal)
+				said := questions.String() + errOut.String()
+
+				if strings.Contains(said, cannotTell) {
+					t.Fatalf("asked as one the analysis cannot read:\n%s", said)
+				}
+				if maps.Equal(workFiles(t, dir), before) {
+					t.Fatalf("the line did not run:\n%s", said)
+				}
+				entry, ok, err := undo.PeekLastJournal(journal)
+				if err != nil || !ok {
+					t.Fatalf("no journal entry: ok=%v err=%v\n%s", ok, err, said)
+				}
+				if res := undo.ApplySafely(entry); len(res.Errs) != 0 || res.Aborted {
+					t.Errorf("undo errors: %v (aborted %v)", res.Errs, res.Aborted)
+				}
+				// A branch switch is not undone, so what the branch alone tracks stays.
+				after := workFiles(t, dir)
+				for p, content := range before {
+					if now, there := after[p]; !there || now != content {
+						t.Errorf("after undo %s is %q (there: %v), was %q\n%s", p, now, there, content, said)
+					}
+				}
+			})
+		}
+	}
+}
+
+// filesBranch makes a repository on main, ignoring *.ign, and a branch "files" whose
+// commit tracks gone.txt and c.ign, both of which main holds with other content.
+func filesBranch(t *testing.T, dir string) {
+	t.Helper()
+	runGit(t, dir, "init", "-q", "-b", "main")
+	put(t, filepath.Join(dir, "keep"), "keep\n")
+	put(t, filepath.Join(dir, ".gitignore"), "*.ign\n")
+	runGit(t, dir, "add", "keep", ".gitignore")
+	runGit(t, dir, "commit", "-qm", "one")
+	runGit(t, dir, "checkout", "-qb", "files")
+	put(t, filepath.Join(dir, "gone.txt"), "theirs\n")
+	put(t, filepath.Join(dir, "c.ign"), "theirs\n")
+	runGit(t, dir, "add", "-f", "gone.txt", "c.ign")
+	runGit(t, dir, "commit", "-qm", "files")
+	runGit(t, dir, "checkout", "-q", "main")
+}
+
+func mineOverTheirs(t *testing.T, dir string) {
+	t.Helper()
+	put(t, filepath.Join(dir, "gone.txt"), "mine\n")
+	put(t, filepath.Join(dir, "c.ign"), "mine\n")
+}
+
+// #552: the name checkout, switch or restore takes a commit by is both a branch and a
+// tag, so that git reads another commit than rev-parse does. The previous branch is
+// "other" too.
+func TestANameThatIsBranchAndTagAsks(t *testing.T) {
+	if !effects.SandboxAvailable() {
+		testenv.Unavailable(t, "no read-only sandbox: the name cannot be resolved")
+	}
+	other := func(tag bool) func(t *testing.T, dir string) {
+		return func(t *testing.T, dir string) {
+			filesBranch(t, dir)
+			runGit(t, dir, "branch", "-m", "files", "other")
+			runGit(t, dir, "checkout", "-q", "other", "--")
+			runGit(t, dir, "checkout", "-q", "main", "--")
+			if tag {
+				runGit(t, dir, "tag", "other", "main")
+			}
+			mineOverTheirs(t, dir)
+		}
+	}
+	lines := []string{
+		"git restore -s other .",
+		"git restore -sother .",
+		"git restore --source=other gone.txt",
+		"git checkout -f -b nb other",
+		"git switch -f -c nb other",
+		"git checkout -f -",
+		"git switch -f -",
+		"git checkout -f @{-1}",
+	}
+	var rows []rareRow
+	for _, line := range lines {
+		rows = append(rows, rareRow{line, true})
+	}
+	runRareRowsAs(t, "auto", other(true), rows)
+	// With the branch alone, every one of them is read.
+	runApprovedGitRows(t, other(false), lines...)
+}
+
+// #552: with no earlier branch, git reads "-" as the name of a file.
+func TestADashThatMayNameAFileAsks(t *testing.T) {
+	if !effects.SandboxAvailable() {
+		testenv.Unavailable(t, "no read-only sandbox: the name cannot be resolved")
+	}
+	setup := func(t *testing.T, dir string) {
+		runGit(t, dir, "init", "-q", "-b", "main")
+		put(t, filepath.Join(dir, "-"), "committed\n")
+		runGit(t, dir, "add", "--", "-")
+		runGit(t, dir, "commit", "-qm", "one")
+		put(t, filepath.Join(dir, "-"), "edited\n")
+	}
+	runRareRowsAs(t, "auto", setup, []rareRow{{"git checkout -q -", true}})
+}
+
+// #552: git makes the branch from a remote's even where the remote's name holds a "/"
+// or its fetch refspec files the branches elsewhere, and overwrites ignored files.
+func TestRemoteBranchesFiledElsewhereAreSaved(t *testing.T) {
+	if !effects.SandboxAvailable() {
+		testenv.Unavailable(t, "no read-only sandbox: the branch cannot be resolved")
+	}
+	for name, remote := range map[string]struct{ name, spec, ref string }{
+		"slash":  {"a/b", "+refs/heads/*:refs/remotes/a/b/*", "refs/remotes/a/b/dev"},
+		"nested": {"origin", "+refs/heads/*:refs/remotes/origin/nested/*", "refs/remotes/origin/nested/dev"},
+		"single": {"origin", "+refs/heads/dev:refs/kept/elsewhere", "refs/kept/elsewhere"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runApprovedGitRows(t, func(t *testing.T, dir string) {
+				filesBranch(t, dir)
+				runGit(t, dir, "remote", "add", remote.name, "/nowhere")
+				runGit(t, dir, "config", "remote."+remote.name+".fetch", remote.spec)
+				runGit(t, dir, "update-ref", remote.ref, "files")
+				runGit(t, dir, "branch", "-q", "-D", "files")
+				put(t, filepath.Join(dir, "c.ign"), "mine\n")
+			}, "git checkout dev", "git switch dev")
+		})
+	}
+}
+
+// #552: git -C mv overwrites under the folder -C names.
+func TestGitMvInAnotherFolderIsUndone(t *testing.T) {
+	if !effects.SandboxAvailable() {
+		testenv.Unavailable(t, "no read-only sandbox: the repository cannot be read")
+	}
+	setup := func(t *testing.T, dir string) {
+		runGit(t, dir, "init", "-q", "-b", "main")
+		put(t, filepath.Join(dir, "sub", "a"), "a\n")
+		put(t, filepath.Join(dir, "sub", "b"), "b\n")
+		runGit(t, dir, "add", "sub")
+		runGit(t, dir, "commit", "-qm", "one")
+		put(t, filepath.Join(dir, "sub", "b"), "edited\n")
+		if err := os.Symlink("sub", filepath.Join(dir, "L")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runApprovedGitRows(t, setup, "git -C sub mv -f a b", "git -C L -C .. mv -f sub/a sub/b")
+}
+
+// #552: git -C through a name an earlier part of the line points elsewhere works in
+// another folder than the one on disk, which the analysis reads.
+func TestGitInAFolderTheLineRepointsAsks(t *testing.T) {
+	if !effects.SandboxAvailable() {
+		testenv.Unavailable(t, "no read-only sandbox: the repository cannot be read")
+	}
+	setup := func(t *testing.T, dir string) {
+		repo := filepath.Join(dir, "o")
+		runGit(t, "", "init", "-q", "-b", "main", repo)
+		put(t, filepath.Join(repo, "f"), "committed\n")
+		runGit(t, repo, "add", "f")
+		runGit(t, repo, "commit", "-qm", "one")
+		put(t, filepath.Join(repo, "f"), "edited\n")
+		put(t, filepath.Join(dir, "y", "keep"), "k\n")
+		if err := os.Symlink("y", filepath.Join(dir, "d")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var rows []rareRow
+	for _, line := range []string{
+		"ln -sfn o d && git -C d rm -rf f",
+		"ln -sfn o d ; git -C d/. rm -qf f",
+		"rm d && ln -s o d && git -C d rm -qf f",
+		"rm d && mv o d && git -C d rm -qf f",
+		"ln -sfn o d && git -C d rm -r .",
+		"ln -sfn o d && cd d && git rm -rf f",
+		"ln -sfn o d; cd d; git rm -qf f",
+	} {
+		rows = append(rows, rareRow{line, true})
+	}
+	runRareRowsAs(t, "auto", setup, rows)
+	runApprovedGitRows(t, setup, "git -C o rm -qf f")
+}
