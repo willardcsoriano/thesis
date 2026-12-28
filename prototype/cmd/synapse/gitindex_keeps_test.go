@@ -39,6 +39,8 @@ func TestAnIndexCommandKeepsTheOtherCopies(t *testing.T) {
 		put(t, filepath.Join(p, "f"), "dirtied\n")
 		put(t, filepath.Join(dir, "mirror", "f"), "older copy\n")
 		put(t, filepath.Join(dir, "mirror", "extra"), "extra\n")
+		put(t, filepath.Join(dir, "index.txt"), "c.txt\n")
+		put(t, filepath.Join(dir, "..", "bak", "extra"), "extra\n")
 	}
 	staged := func(t *testing.T, dir string) {
 		setup(t, dir)
@@ -69,9 +71,18 @@ func TestAnIndexCommandKeepsTheOtherCopies(t *testing.T) {
 		line   string
 		staged bool // important holds a staged change before the line
 		index  bool // the index is copied, so undo puts its entries back
-		leaves bool // the line's git init leaves a folder that undo cannot empty
+		leaves bool // the line leaves a folder that undo cannot empty
+		backup bool // the line copies the folder onto ../bak
 	}{
 		{line: "git add important && find . -name c.txt -delete", index: true},
+		// A file whose name holds "index", and a copy that runs beside git's
+		// write of its index, are not changed by that write (#606).
+		{line: "git add important && rm $(cat index.txt)", index: true},
+		{line: "git add important && cat index.txt | xargs rm", index: true},
+		{line: "git add important && truncate -s 0 $(cat index.txt)", index: true},
+		{line: "git add important | rsync -a --delete ./ ../bak/", backup: true, leaves: true},
+		{line: "rsync -a --delete ./ ../bak/ & git add important; wait", backup: true, leaves: true},
+		{line: "git -C p add f | rsync -a --delete p/ mirror/", leaves: true},
 		{line: "git add -A && git commit -qm two && find . -name c.txt -delete"},
 		{line: "git rm -q --cached important && find . -name c.txt -delete", index: true},
 		{line: "git -C p add f && rsync -a --delete p/ mirror/", leaves: true},
@@ -101,6 +112,7 @@ func TestAnIndexCommandKeepsTheOtherCopies(t *testing.T) {
 				}
 				t.Chdir(dir)
 				before, index := work(t, dir), entries(t, dir)
+				backup := filepath.Join(dir, "..", "bak", "extra")
 
 				server := scriptedOllamaServer(t, []string{r.line, "DONE"})
 				defer server.Close()
@@ -132,6 +144,9 @@ func TestAnIndexCommandKeepsTheOtherCopies(t *testing.T) {
 				}
 				if got := entries(t, dir); r.index && got != index {
 					t.Errorf("after undo the index holds\n%sand held\n%s%s", got, index, said)
+				}
+				if data, err := os.ReadFile(backup); r.backup && string(data) != "extra\n" {
+					t.Errorf("after undo ../bak/extra holds %q (%v)\n%s", data, err, said)
 				}
 				// The staged change must outlive the line, even where the index
 				// keeps an entry the line added.
