@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -135,6 +136,13 @@ type overlay struct {
 	// maybeMade holds the created paths whose creation may not have run, because a part
 	// that may have failed came after it: a directory they sit in may still be empty.
 	maybeMade map[string]bool
+	// made lists the paths the line created, in order, so that the ones a part that
+	// may not run created can be told afterwards (see onCondition).
+	made []string
+	// unrun holds the created paths whose creation may not have run: behind && or ||,
+	// in a branch, in a loop body. Such a name may be a directory when a later command
+	// reaches it, or nothing at all (#604).
+	unrun map[string]bool
 	// vacated holds the names a move put data at that the line has since moved
 	// away or removed. movedFrom keeps them, for walking the chain and in case the
 	// removal did not run, so what a later change under such a name reaches cannot
@@ -158,7 +166,7 @@ type overlay struct {
 }
 
 func newOverlay() *overlay {
-	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}, through: map[string]bool{}, declinable: map[string]bool{}}
+	return &overlay{created: map[string]bool{}, removed: map[string]bool{}, recreated: map[string]bool{}, movedFrom: map[string]string{}, origin: map[string]string{}, shares: map[string]string{}, lost: map[string]string{}, touched: map[string]bool{}, links: map[string]bool{}, vacated: map[string]bool{}, madeEmpty: map[string]bool{}, maybeMade: map[string]bool{}, unrun: map[string]bool{}, through: map[string]bool{}, declinable: map[string]bool{}}
 }
 
 // unmade reports whether a name o holds as made by the line is gone in n. A
@@ -202,6 +210,10 @@ func (o *overlay) clone() *overlay {
 	}
 	for k, v := range o.maybeMade {
 		n.maybeMade[k] = v
+	}
+	n.made = slices.Clone(o.made)
+	for k, v := range o.unrun {
+		n.unrun[k] = v
 	}
 	for k, v := range o.movedFrom {
 		n.movedFrom[k] = v
@@ -623,6 +635,17 @@ func (st *state) stmts(list []*syntax.Stmt, sc *scope) {
 	})
 }
 
+// onCondition runs f, which analyses a part of the line that may not run, and marks
+// what that part created, so that a later command does not take it for certain
+// (#604). Inside the part itself it is certain.
+func (st *state) onCondition(f func()) {
+	n := len(st.virt.made)
+	f()
+	for _, p := range st.virt.made[n:] {
+		st.virt.unrun[p] = true
+	}
+}
+
 // guarded reports whether what follows s runs only if s succeeded, as after
 // `cd dir || exit`.
 func guarded(s *syntax.Stmt) bool {
@@ -694,7 +717,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 				}
 				y := sc.clone()
 				st.mayHaveFailed(y) // Y runs only if X failed
-				st.stmt(x.Y, y, nil)
+				st.onCondition(func() { st.stmt(x.Y, y, nil) })
 				sc.join(sc.clone(), y)
 				st.virt.doubt() // Y's removals happened only if X failed
 			})
@@ -706,10 +729,12 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			run := sc.clone()
 			st.stmt(parts[0], run, nil)
 			alts := []*scope{run.clone()}
-			for _, p := range parts[1:] {
-				st.stmt(p, run, nil)
-				alts = append(alts, run.clone())
-			}
+			st.onCondition(func() {
+				for _, p := range parts[1:] {
+					st.stmt(p, run, nil)
+					alts = append(alts, run.clone())
+				}
+			})
 			sc.join(alts...)
 		}
 	case *syntax.Subshell:
@@ -762,7 +787,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 				st.collectNode(p, in)
 			}
 			b := in.clone()
-			st.stmts(it.Stmts, b)
+			st.onCondition(func() { st.stmts(it.Stmts, b) })
 			alts = append(alts, b)
 			if it.Op != syntax.Break {
 				in.join(in.clone(), b)
@@ -955,11 +980,11 @@ func (st *state) ifClause(x *syntax.IfClause, sc *scope) {
 	sc.fresh(func() {
 		st.stmts(x.Cond, sc)
 		then := sc.clone()
-		st.stmts(x.Then, then)
+		st.onCondition(func() { st.stmts(x.Then, then) })
 		other := sc.clone()
 		st.mayHaveFailed(other) // the condition failed
 		if x.Else != nil {
-			st.ifClause(x.Else, other)
+			st.onCondition(func() { st.ifClause(x.Else, other) })
 		}
 		sc.join(then, other)
 	})
@@ -985,7 +1010,7 @@ func (st *state) loopBody(body []*syntax.Stmt, sc *scope, prep func(*scope)) {
 	pass.cded = once.cded
 	prep(pass)
 	st.mayHaveFailed(pass) // an earlier pass may have failed part-way
-	st.stmts(body, pass)
+	st.onCondition(func() { st.stmts(body, pass) })
 	sc.join(sc.clone(), pass)
 	st.virt.doubt()
 }
@@ -1628,6 +1653,8 @@ func (st *state) record(c *call, e Effect) {
 		ep := canonSpelling(e.Path)
 		delete(st.virt.madeEmpty, ep)
 		delete(st.virt.maybeMade, ep) // ruleMkdir marks its own after adding
+		delete(st.virt.unrun, ep)     // onCondition marks it again if this part may not run
+		st.virt.made = append(st.virt.made, ep)
 		if st.virt.wasRemoved(ep) {
 			st.virt.recreated[ep] = true
 		}
@@ -2507,6 +2534,17 @@ func (st *state) unmake(p, movedTo string) {
 	delete(st.virt.created, p)
 	delete(st.virt.madeEmpty, p)
 	delete(st.virt.maybeMade, p)
+	if movedTo != "" {
+		var moved []string
+		for q := range st.virt.unrun {
+			if q == p || strings.HasPrefix(q, p+"/") {
+				moved = append(moved, canonSpelling(movedTo)+strings.TrimPrefix(q, p))
+			}
+		}
+		for _, q := range moved {
+			st.virt.unrun[q] = true
+		}
+	}
 	carried := map[string]bool{}
 	for q := range st.virt.created {
 		if strings.HasPrefix(q, p+"/") {

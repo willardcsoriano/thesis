@@ -660,6 +660,27 @@ func (st *state) removeEmptyDir(c *call, op, p string) {
 	st.add(c, Effect{Kind: Remove, Path: p})
 }
 
+// intoAnUnrunFolder asks about a command whose last operand names a folder that an
+// earlier part of the line creates only on a condition. With the folder there, the
+// command puts its source inside it; without, its source takes the name, and undo,
+// removing the folder it thinks the line made, would take the person's files (#604).
+// With two or more sources, or -t, the command fails instead where the folder is
+// missing. So does a destination ending in "/", unless dirCanTakeIt: mv renames a
+// folder onto such a name.
+func (st *state) intoAnUnrunFolder(c *call, o optSet, dest string, dirCanTakeIt bool) bool {
+	if len(o.operands) != 2 || !st.virt.unrun[canonSpelling(dest)] {
+		return false
+	}
+	if _, has := o.val("t", "target-directory"); has {
+		return false
+	}
+	if strings.HasSuffix(o.operands[1], "/") && !dirCanTakeIt {
+		return false
+	}
+	st.unresolved(c, "the folder it names is created only if an earlier condition holds, so whether the source goes inside it or takes its name is not known beforehand")
+	return true
+}
+
 // destFor works out, for mv, cp, and ln, where each source lands.
 func (st *state) destFor(c *call, ops []string, o optSet) (srcs []string, dest string, destIsDir bool, ok bool) {
 	if t, has := o.val("t", "target-directory"); has {
@@ -702,6 +723,9 @@ func ruleMv(st *state, c *call) {
 			if _, err := os.Lstat(sp); err != nil {
 				st.virt.movedUnseen = true
 			}
+		}
+		if destIsDir && st.intoAnUnrunFolder(c, o, dest, sfi.IsDir()) {
+			return
 		}
 		target := dest
 		if destIsDir || len(srcs) > 1 {
@@ -1008,6 +1032,12 @@ func ruleCp(st *state, c *call) {
 	}
 	for _, s := range srcs {
 		sp := c.abs(s)
+		// A link made at the folder's own name is written through later.
+		if fi, ok := st.lstat(sp); destIsDir && ok &&
+			(o.has("s", "symbolic-link", "l", "link") || fi.Mode()&fs.ModeSymlink != 0 && !o.has("L", "dereference")) &&
+			st.intoAnUnrunFolder(c, o, dest, false) {
+			return
+		}
 		target := dest
 		// A source naming a directory's contents (dir/. or .) is copied into the
 		// destination itself, not into a subdirectory named after it.
@@ -1115,6 +1145,9 @@ func ruleLn(st *state, c *call) {
 			}
 		}
 		if !named && st.isDir(last) {
+			if st.intoAnUnrunFolder(c, o, last, false) {
+				return
+			}
 			for _, op := range ops[:len(ops)-1] {
 				links = append(links, filepath.Join(last, filepath.Base(op)))
 			}
@@ -1160,6 +1193,15 @@ func ruleMkdir(st *state, c *call) {
 	o := parseOpts(c.args, "m", "mode")
 	for _, op := range o.operands {
 		p := c.abs(op)
+		if o.has("p", "parents") {
+			// `mkdir -p` leaves the folder there whether or not an earlier one ran.
+			for q := canonSpelling(p); q != "/" && q != "."; q = filepath.Dir(q) {
+				if st.virt.unrun[q] {
+					delete(st.virt.unrun, q)
+					st.virt.made = append(st.virt.made, q)
+				}
+			}
+		}
 		var missing []string
 		for q := p; ; q = filepath.Dir(q) {
 			if _, ok := st.lstat(q); ok || q == "/" || q == "." {
