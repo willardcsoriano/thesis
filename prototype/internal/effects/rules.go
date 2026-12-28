@@ -1571,7 +1571,8 @@ func ruleWget(st *state, c *call) {
 		return
 	}
 	// These change the name too, or keep numbered copies over ones already there.
-	if o.has("default-page", "restrict-file-names", "backups") || slices.ContainsFunc(o.operands, wgetHidesName) {
+	if o.has("default-page", "restrict-file-names", "backups") || slices.ContainsFunc(o.operands, wgetHidesName) ||
+		slices.ContainsFunc(o.operands, wgetCutsName) {
 		st.unresolved(c, "wget saves under a name the line does not show")
 		return
 	}
@@ -1672,10 +1673,19 @@ func wgetSpiders(o optSet) bool {
 }
 
 // wgetHidesName reports whether the name saved to cannot be read from the URL: wget
-// decodes %XX, and over FTP it expands patterns into the server's names.
+// decodes %XX, and over FTP it expands patterns into the server's names and drops a
+// ;type= suffix.
 func wgetHidesName(u string) bool {
+	lower := strings.ToLower(u)
 	return strings.Contains(u, "%") ||
-		strings.HasPrefix(strings.ToLower(u), "ftp") && strings.ContainsAny(u, "*?[")
+		strings.HasPrefix(lower, "ftp") && (strings.ContainsAny(u, "*?[") || strings.Contains(lower, ";type="))
+}
+
+// wgetCutsName reports whether wget may shorten the name it saves to. wget 1.25.0
+// cuts a name over 236 bytes; the bound is lower because a file system may allow
+// less.
+func wgetCutsName(u string) bool {
+	return len(wgetName(u)) > 100
 }
 
 // wgetReadOnly reports whether wget saves nothing it fetches and writes no file of

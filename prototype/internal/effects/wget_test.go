@@ -1,6 +1,9 @@
 package effects
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // wget writes more than what it downloads, and --spider or -O - says nothing about
 // those files (#558). The forms were checked against wget 1.25.0.
@@ -110,6 +113,11 @@ func TestWgetNamesAndNoClobber(t *testing.T) {
 		{"wget -np -c --default-page=keep https://example.com/", false, Unrecoverable, nil, nil},
 		{"wget -np -c --restrict-file-names=lowercase" + u, false, Unrecoverable, nil, nil},
 		{"wget -np -c 'ftp://example.com/*.txt'", false, Unrecoverable, nil, nil},
+		// wget drops an FTP ;type= suffix and cuts a long name
+		{"wget -np -N 'ftp://example.com/a.txt;type=a'", false, Unrecoverable, nil, nil},
+		{"wget -np -c 'ftp://example.com/a.txt;TYPE=i'", false, Unrecoverable, nil, nil},
+		{"wget -np -c 'https://example.com/a.txt?sig=" + strings.Repeat("x", 300) + "'", false, Unrecoverable, nil, nil},
+		{"wget -np -N https://example.com/" + strings.Repeat("n", 101), false, Unrecoverable, nil, nil},
 		{"wget -np --recurs" + u, false, Unrecoverable, nil, nil},
 		{"wget -np --page-req" + u, false, Unrecoverable, nil, nil},
 		{"wget -np -c --force-dir" + u, false, Unrecoverable, nil, nil},
