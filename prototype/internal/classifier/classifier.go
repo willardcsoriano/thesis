@@ -360,15 +360,7 @@ func ClassifyForDir(cmd, wd string) (Verdict, string) {
 // cpInvocation isolates a cp command's own segment of the line, stopping at
 // the next shell operator — the same [^|;&]* boundary convention the rest
 // of this package uses to avoid crossing into an unrelated pipeline stage.
-// segmentBody is the rest of one command: it ends at a pipe, a semicolon, an
-// ampersand or a newline, except that a quoted string is taken whole, since a
-// file name in quotes may hold a newline, and a backslash takes the character
-// after it, so a continuation line stays in the command and an escaped quote
-// opens no string. An unbalanced quote falls back to the single character, so
-// the segment still ends where the command does.
-const segmentBody = `(?:\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|[^|;&\n\\])*`
-
-var cpInvocation = regexp.MustCompile(`\bcp\b` + segmentBody)
+var cpInvocation = regexp.MustCompile(`\bcp\b[^|;&]*`)
 
 // mvInvocation is cpInvocation for mv.
 var mvInvocation = regexp.MustCompile(`\bmv\b[^|;&]*`)
@@ -450,10 +442,10 @@ func CpOverwriteTarget(cmd, wd string) (string, bool) {
 // segment of the line, the same [^|;&]* boundary convention cpInvocation
 // uses, so ContentMutationTargets doesn't reach into an unrelated pipeline
 // stage when picking out that command's own arguments.
-var sedSegment = regexp.MustCompile(`\bsed\b` + segmentBody)
-var awkSegment = regexp.MustCompile(`\bawk\b` + segmentBody)
-var truncateSegment = regexp.MustCompile(`\btruncate\b` + segmentBody)
-var teeSegment = regexp.MustCompile(`\btee\b` + segmentBody)
+var sedSegment = regexp.MustCompile(`\bsed\b[^|;&]*`)
+var awkSegment = regexp.MustCompile(`\bawk\b[^|;&]*`)
+var truncateSegment = regexp.MustCompile(`\btruncate\b[^|;&]*`)
+var teeSegment = regexp.MustCompile(`\btee\b[^|;&]*`)
 
 // sedInPlaceFlag and awkInPlaceFlag are the same flag patterns the "sed
 // in-place edit"/"awk in-place edit" rules above match, factored out so
@@ -783,8 +775,8 @@ func RecursivePermissionTargets(cmd, wd string) []string {
 }
 
 // ddSegment and mkfsSegment isolate a dd/mkfs invocation's own segment.
-var ddSegment = regexp.MustCompile(`\bdd\b` + segmentBody)
-var mkfsSegment = regexp.MustCompile(`\bmkfs(\.\w+)?\b` + segmentBody)
+var ddSegment = regexp.MustCompile(`\bdd\b[^|;&]*`)
+var mkfsSegment = regexp.MustCompile(`\bmkfs(\.\w+)?\b[^|;&]*`)
 
 // RawWriteOverwriteTarget returns the absolute path of an existing regular
 // file a dd or mkfs invocation would overwrite, if any. dd and mkfs write

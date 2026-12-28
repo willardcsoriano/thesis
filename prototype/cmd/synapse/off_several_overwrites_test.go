@@ -42,6 +42,12 @@ func TestOffSeveralOverwritesAreUndoneOrSaidNotToBe(t *testing.T) {
 		// An escaped quote opens no string, so two commands stay two.
 		{"sed -i s/a/\\\"/ a ; sed -i s/important/\\\"/ important", false},
 		{"sed -i s/a/\\'/ a && sed -i s/sub/\\'/ sub/a", false},
+		// A second line that writes a file the copy of the first line's command
+		// does not name: the readers run on over the newline, so the later line's
+		// file is the one saved, as on main.
+		{"cp a new\ngzip important", false},
+		{"truncate -s0 new\ngzip important", false},
+		{"tee a < sub/a\nperl -pi -e s/important/gone/ important", false},
 		// One overwrite, or one of each kind, is saved whole.
 		{"truncate -s0 important", true},
 		{"cp important a && echo x | tee sub/a", true},
