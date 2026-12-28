@@ -337,6 +337,15 @@ func ClassifyForDir(cmd, wd string) (Verdict, string) {
 	if dst, overwrites := cpOverwritesExisting(cmd, wd); overwrites {
 		return Irreversible, fmt.Sprintf("cp overwrites an existing file (%s already exists and would be replaced with no built-in undo)", dst)
 	}
+	if replaced := MvOverwriteTargets(cmd, wd); len(replaced) > 0 {
+		return Irreversible, fmt.Sprintf("mv replaces an existing file (%s already exists and would be replaced with no built-in undo)", replaced[0])
+	}
+	if dst, replaces := ForcedLinkReplaces(cmd, wd); replaces {
+		return Irreversible, fmt.Sprintf("ln -f replaces an existing file (%s already exists and would be replaced with no built-in undo)", dst)
+	}
+	if WritesUnresolvable(cmd) {
+		return Irreversible, "a command that replaces files runs after a change of folder (or names its folder by an option), so which files it replaces cannot be checked"
+	}
 	// A cp inside a substitution is read on its own: cut out of the line, it
 	// no longer ends in the ")" that closes it (#462).
 	inner, _ := SubstitutionCommands(cmd)
@@ -353,6 +362,9 @@ func ClassifyForDir(cmd, wd string) (Verdict, string) {
 // of this package uses to avoid crossing into an unrelated pipeline stage.
 var cpInvocation = regexp.MustCompile(`\bcp\b[^|;&]*`)
 
+// mvInvocation is cpInvocation for mv.
+var mvInvocation = regexp.MustCompile(`\bmv\b[^|;&]*`)
+
 // cpOverwritesExisting reports whether cmd is a cp invocation whose
 // destination already exists as a file in wd. Copying into an existing
 // *directory* is normal, expected cp behavior (the source lands inside it,
@@ -365,10 +377,21 @@ var cpInvocation = regexp.MustCompile(`\bcp\b[^|;&]*`)
 // than guessed at, consistent with this package's stated trade of
 // precision for auditability.
 func cpOverwritesExisting(cmd, wd string) (string, bool) {
-	seg := cpInvocation.FindString(readRedirects(cmd).args)
-	if seg == "" {
-		return "", false
+	return overwritesExisting(cmd, wd, cpInvocation)
+}
+
+// overwritesExisting is cpOverwritesExisting for any command whose last operand
+// is the file it replaces: seg's pattern finds the command.
+func overwritesExisting(cmd, wd string, invocation *regexp.Regexp) (string, bool) {
+	for _, seg := range invocation.FindAllString(readRedirects(cmd).args, -1) {
+		if dst, ok := overwritesExistingIn(seg, wd); ok {
+			return dst, true
+		}
 	}
+	return "", false
+}
+
+func overwritesExistingIn(seg, wd string) (string, bool) {
 	fields := tokenizeShellWords(seg)
 	var args []string
 	for _, f := range fields[1:] { // fields[0] is "cp" itself

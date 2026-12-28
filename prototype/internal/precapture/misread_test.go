@@ -21,6 +21,9 @@ func TestMisread(t *testing.T) {
 		"cp keep b":                     false,
 		`[[ $a =~ x ]] && echo matched`: false,
 		"cp ~/a b && ls ~":              false,
+		"echo a=~ > /dev/null":          false,
+		"printf %s a:~ > out":           false,
+		"echo a:~ | xargs rm":           true,
 	} {
 		if got := Misread(cmd); got != want {
 			t.Errorf("Misread(%q) = %v, want %v", cmd, got, want)

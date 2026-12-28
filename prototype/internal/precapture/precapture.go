@@ -30,11 +30,18 @@ type Runner func(ctx context.Context, dir, line string) executor.Result
 // writes a file its text does not name, that moves something and also removes,
 // or that holds a git clean next to a part whose effect cannot be told without
 // running it, and for a git reset --hard that may be of another repository.
+// It is false for a command that replaces files it cannot name from the line
+// (after a change of folder), and for a forced ln onto a file that is there
+// (#568). It is also false for a line this package would read differently from
+// bash (see Misread).
 func Covered(cmd, wd string) bool {
 	if Misread(cmd) {
 		return false
 	}
-	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) {
+	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) || classifier.WritesUnresolvable(cmd) {
+		return false
+	}
+	if _, replaces := classifier.ForcedLinkReplaces(cmd, wd); replaces {
 		return false
 	}
 	// A command inside a substitution is checked as a line of its own, so a
@@ -55,7 +62,9 @@ func Covered(cmd, wd string) bool {
 // differently from bash: one holding a carriage return, which bash keeps as
 // part of a word and the parser ends the word at, or an unquoted ~ after = or :,
 // which bash may expand where the text keeps it (#550). cd and rm are followed
-// with such words as bash keeps them, so a line of those alone is not one.
+// with such words as bash keeps them, and echo and printf change no file their
+// words name, so a line of those alone is not one unless a redirect targets such
+// a word.
 func Misread(cmd string) bool {
 	if strings.ContainsRune(cmd, '\r') {
 		return true
@@ -84,7 +93,7 @@ func Misread(cmd string) bool {
 			}
 			if len(args) > 0 {
 				v, _, ok := plainWord(args[0])
-				other = other || !ok || (v != "cd" && v != "rm")
+				other = other || !ok || !slices.Contains([]string{"cd", "rm", "echo", "printf"}, v)
 			}
 		}
 		return true
@@ -154,6 +163,9 @@ func Backup(ctx context.Context, cmd, wd string, errOut io.Writer, run Runner) (
 			trashCandidates = append(trashCandidates, classifier.TrashTargets(c, wd)...)
 		}
 	}
+	// An mv onto a file that is there: what it moves away is gone from the
+	// folder afterwards, and the file it replaced is saved with the content.
+	trashCandidates = append(trashCandidates, classifier.MvSources(cmd, wd)...)
 	// The plan follows cd, which the classifier does not.
 	trashCandidates = append(trashCandidates, plan.removes...)
 	for _, p := range plan.previews {
@@ -223,6 +235,7 @@ func contentTargets(cmd, wd string) []string {
 	if dst, ok := classifier.RawWriteOverwriteTarget(cmd, wd); ok {
 		targets = append(targets, dst)
 	}
+	targets = append(targets, classifier.MvOverwriteTargets(cmd, wd)...)
 	return targets
 }
 
