@@ -994,8 +994,16 @@ func (r restoreSet) contentRestored(abs string) bool {
 	if r.content[abs] {
 		return true
 	}
-	name := inRealFolder(abs)
+	// Resolving a folder reads the disk, and a line can restore thousands of
+	// files, so only a path with the same last name is resolved.
+	base, name := filepath.Base(abs), ""
 	for p := range r.content {
+		if filepath.Base(p) != base {
+			continue
+		}
+		if name == "" {
+			name = inRealFolder(abs)
+		}
 		if inRealFolder(p) == name {
 			return true
 		}
