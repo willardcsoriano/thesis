@@ -37,10 +37,15 @@ type cleanPlan struct {
 	moves  bool            // some part is mv or git mv
 	unsure bool            // a cd may not get where the plan followed it
 	astray bool            // something is removed or written after such a cd
+	piped  bool            // lastpipe may keep a cd made in a pipe
+
+	been  []string         // every folder the plan has followed the line into
+	named [][]*syntax.Word // what each rm call names
 }
 
 func planClean(cmd, wd string) cleanPlan {
-	p := &cleanPlan{complete: true, cr: strings.ContainsRune(cmd, '\r'), funcs: map[string]bool{}}
+	p := &cleanPlan{complete: true, cr: strings.ContainsRune(cmd, '\r'), funcs: map[string]bool{},
+		piped: strings.Contains(cmd, "lastpipe")}
 	// bash takes a carriage return as an ordinary character of a word, and the
 	// parser ends the word there, so what is read from such a line may not be
 	// what bash runs (#485). gitClean gives it no preview. found is set on any
@@ -62,6 +67,7 @@ func planClean(cmd, wd string) cleanPlan {
 		dir, p.complete = "", false
 	}
 	p.linked = err == nil && dir != filepath.Clean(wd)
+	p.enter(dir)
 	// Inside backquotes the shell takes \" and \\ off before it parses, so the
 	// source text of a word there is not what runs: a preview built from it
 	// can turn a quoted pathspec into a command.
@@ -83,7 +89,24 @@ func planClean(cmd, wd string) cleanPlan {
 	for _, st := range f.Stmts {
 		p.stmt(st, &dir)
 	}
+	// Where a folder change may or may not have happened, an rm can be in any
+	// folder the line reaches, so what it names is saved from all of them. A copy
+	// of a file the line leaves alone changes nothing at undo (#542).
+	if p.unsure {
+		for _, at := range p.been {
+			for _, args := range p.named {
+				p.removes = append(p.removes, present(args, at)...)
+			}
+		}
+	}
 	return *p
+}
+
+// enter notes a folder the line was followed into.
+func (p *cleanPlan) enter(dir string) {
+	if dir != "" && !slices.Contains(p.been, dir) {
+		p.been = append(p.been, dir)
+	}
 }
 
 // stmt adds st to the plan. dir is the folder it runs in, "" once that can no
@@ -127,6 +150,9 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 			x, y := *dir, *dir
 			p.stmt(c.X, &x)
 			p.stmt(c.Y, &y)
+			if p.piped && p.shifts(c.Y) {
+				p.lose(dir)
+			}
 		}
 	case *syntax.Block:
 		p.complete = false
@@ -142,38 +168,71 @@ func (p *cleanPlan) stmt(st *syntax.Stmt, dir *string) {
 	default:
 		p.complete = false
 		if st.Cmd != nil {
-			// Branches and loops may or may not run a cd in them, so after one
-			// that changes the folder it cannot be told, and what is removed
-			// next is asked about (#361). Inside, the folder is followed in
-			// the order written, so that a removal after the cd is read there.
-			// A loop repeats, so what it removes before its cd runs again after
-			// it, in the folder the cd reached: nothing in it has a folder.
-			if p.loopShifts(st.Cmd) {
+			p.compound(st.Cmd, *dir)
+			// A folder change inside if, for, while or case may happen, repeat
+			// or cancel out, and what runs after it is in a folder this plan
+			// cannot name (#361, #461).
+			if p.shifts(st.Cmd) {
 				p.lose(dir)
 			}
-			here := *dir
-			syntax.Walk(st.Cmd, func(n syntax.Node) bool {
-				if call, ok := n.(*syntax.CallExpr); ok {
-					from := here
-					p.call(call, &here)
-					// A cd inside may sit in a subshell, a pipe, a substitution,
-					// a background job or a branch not taken, so the call is
-					// also planned from the folder the compound started in.
-					if from != *dir {
-						at := *dir
-						p.call(call, &at)
-					}
-				}
-				return true
-			})
-			// A folder change inside if, for, while or case may happen, repeat
-			// or cancel out, and what runs in it or after it is in a folder this
-			// plan cannot name (#461).
-			if here != *dir || p.shifts(st.Cmd) {
-				*dir = ""
-				p.complete, p.unsure = false, true
-			}
 		}
+	}
+}
+
+// compound plans what runs inside if, while, for, case and the rest. Each part
+// starts from a copy of the folder bash gives it, so a cd moves only what bash
+// moves with it: nothing outside its subshell, pipe, background job or branch
+// (#542).
+func (p *cleanPlan) compound(cmd syntax.Command, dir string) {
+	all := func(stmts []*syntax.Stmt, dir *string) {
+		for _, s := range stmts {
+			p.stmt(s, dir)
+		}
+	}
+	// A loop repeats, so what it removes before its cd runs again after it, in
+	// the folder the cd reached.
+	repeats := func() { p.unsure = p.unsure || p.shifts(cmd) }
+	switch c := cmd.(type) {
+	case *syntax.IfClause:
+		// The conditions run in turn in this shell; each branch starts from
+		// where they left it. An else is a branch with no condition.
+		for ; c != nil; c = c.Else {
+			all(c.Cond, &dir)
+			branch := dir
+			all(c.Then, &branch)
+		}
+	case *syntax.WhileClause:
+		repeats()
+		all(c.Cond, &dir)
+		all(c.Do, &dir)
+	case *syntax.ForClause:
+		repeats()
+		p.substitutions(c.Loop, dir)
+		all(c.Do, &dir)
+	case *syntax.CaseClause:
+		p.substitutions(c.Word, dir)
+		carried := false // an earlier item may have moved before running this one
+		for _, it := range c.Items {
+			at := dir
+			if carried {
+				p.lose(&at)
+			}
+			for _, pattern := range it.Patterns {
+				p.substitutions(pattern, at)
+			}
+			all(it.Stmts, &at)
+			carried = carried || it.Op != syntax.Break && p.shifts(it)
+		}
+	case *syntax.TimeClause:
+		if c.Stmt != nil {
+			p.stmt(c.Stmt, &dir)
+		}
+	case *syntax.CoprocClause:
+		p.stmt(c.Stmt, &dir)
+	case *syntax.FuncDecl:
+		p.stmt(c.Body, &dir)
+	default: // [[ ]], (( )), declare, let: only a substitution runs anything
+		p.substitutions(c, dir)
 	}
 }
 
@@ -292,6 +351,10 @@ func (p *cleanPlan) substitutions(n syntax.Node, dir string) {
 // content.
 func (p *cleanPlan) redirects(redirs []*syntax.Redirect, dir string) {
 	for _, r := range redirs {
+		p.substitutions(r.Word, dir)
+		if r.Hdoc != nil {
+			p.substitutions(r.Hdoc, dir)
+		}
 		switch r.Op {
 		case syntax.RdrOut, syntax.AppOut, syntax.RdrClob, syntax.RdrAll, syntax.AppAll, syntax.RdrInOut:
 		default:
@@ -335,6 +398,13 @@ func behindOptions(args []*syntax.Word) string {
 // starting folder too: bash takes ".." from the name it was started under. An
 // unsure folder is still followed, so that what it holds is saved.
 func (p *cleanPlan) cd(args []*syntax.Word, dir string) string {
+	if dir == "" {
+		// Followed from each folder the line has been in, so that what it holds
+		// there is saved.
+		for _, at := range p.been {
+			p.cd(args, at)
+		}
+	}
 	// -L and -P differ only where a symlink is on the way, which is not sure.
 	for len(args) > 0 {
 		v, _, ok := plainWord(args[0])
@@ -367,8 +437,9 @@ func (p *cleanPlan) cd(args []*syntax.Word, dir string) string {
 					p.complete, p.unsure = false, true
 				}
 				if err == nil {
-					return real
+					to = real
 				}
+				p.enter(to)
 				return to
 			}
 		}
@@ -389,6 +460,7 @@ func (p *cleanPlan) gone(dir string) bool {
 
 func (p *cleanPlan) rm(args []*syntax.Word, dir string) {
 	p.astray = p.astray || p.unsure
+	p.named = append(p.named, args)
 	if dir == "" {
 		p.complete, p.astray = false, true
 		return
@@ -417,20 +489,9 @@ func (p *cleanPlan) rm(args []*syntax.Word, dir string) {
 		if glob && (strings.Contains(v, "[") || strings.ContainsAny(dir, `*?[\`)) {
 			p.complete = false
 		}
-		if !filepath.IsAbs(v) {
-			v = filepath.Join(dir, v)
-		}
-		targets := []string{v}
-		if glob {
-			matches, err := filepath.Glob(v)
-			if err != nil {
-				p.complete = false
-			}
-			// The shell's * leaves dot files alone; Go's does not.
-			dots := strings.HasPrefix(filepath.Base(v), ".")
-			targets = slices.DeleteFunc(matches, func(m string) bool {
-				return !dots && strings.HasPrefix(filepath.Base(m), ".")
-			})
+		targets, err := expand(v, glob, dir)
+		if err != nil {
+			p.complete = false
 		}
 		for _, t := range targets {
 			// Removing what tells git clean what to leave alone changes what
@@ -443,6 +504,45 @@ func (p *cleanPlan) rm(args []*syntax.Word, dir string) {
 			p.removes = append(p.removes, t)
 		}
 	}
+}
+
+// expand returns the paths the rm operand v names in dir.
+func expand(v string, glob bool, dir string) ([]string, error) {
+	if !filepath.IsAbs(v) {
+		v = filepath.Join(dir, v)
+	}
+	if !glob {
+		return []string{v}, nil
+	}
+	matches, err := filepath.Glob(v)
+	// The shell's * leaves dot files alone; Go's does not.
+	dots := strings.HasPrefix(filepath.Base(v), ".")
+	return slices.DeleteFunc(matches, func(m string) bool {
+		return !dots && strings.HasPrefix(filepath.Base(m), ".")
+	}), err
+}
+
+// present returns what the rm arguments args name that exists in dir.
+func present(args []*syntax.Word, dir string) []string {
+	var paths []string
+	operandsOnly := false
+	for _, w := range args {
+		v, glob, ok := plainWord(w)
+		switch {
+		case !ok:
+		case !operandsOnly && v == "--":
+			operandsOnly = true
+		case !operandsOnly && strings.HasPrefix(v, "-"):
+		default:
+			targets, _ := expand(v, glob, dir) // a bad pattern names nothing
+			for _, t := range targets {
+				if _, err := os.Lstat(t); err == nil {
+					paths = append(paths, t)
+				}
+			}
+		}
+	}
+	return paths
 }
 
 func isSymlink(dir, v string) bool {
@@ -520,13 +620,20 @@ func (p *cleanPlan) gitClean(args []*syntax.Word, dir string) {
 	// The parser drops a carriage return before a newline and splits a word at
 	// any other, where bash keeps it in the word, so the dry run would read a
 	// different pattern than the line does.
-	if dir == "" || pattern || p.cr {
+	if pattern || p.cr {
 		p.complete = false
 		return
 	}
 	line := "LC_ALL=C git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.quotePath=false clean -n " +
 		strings.Join(flags, " ") + " -- " + strings.Join(paths, " ")
-	p.previews = append(p.previews, preview{dir, line})
+	if dir != "" {
+		p.previews = append(p.previews, preview{dir, line})
+		return
+	}
+	p.complete = false
+	for _, at := range p.been {
+		p.previews = append(p.previews, preview{at, line})
+	}
 }
 
 // plainWord returns a word the shell takes as written, apart from filename
@@ -642,7 +749,13 @@ func unquotePath(p string) (string, bool) {
 
 // outermost drops repeats and paths inside another listed directory, which is
 // saved, and put back, with everything in it.
+//
+// A link is saved as the link alone, whether it is listed or sits inside a
+// listed directory, so a path named through one is not covered by either: every
+// path goes under the real name of its folder first, and the link and the file
+// are saved apart (#542).
 func outermost(paths []string) []string {
+	paths = inRealFolders(paths)
 	listed := map[string]bool{}
 	for _, p := range paths {
 		listed[filepath.Clean(p)] = true
@@ -659,6 +772,21 @@ func outermost(paths []string) []string {
 		if !skip {
 			out = append(out, p)
 		}
+	}
+	return out
+}
+
+// inRealFolders returns each path with every link on the way to it followed,
+// but not the path itself: rm takes the entry it names. A folder that cannot be
+// followed keeps the name it was given.
+func inRealFolders(paths []string) []string {
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
+		p = filepath.Clean(p)
+		if dir, err := filepath.EvalSymlinks(filepath.Dir(p)); err == nil {
+			p = filepath.Join(dir, filepath.Base(p))
+		}
+		out = append(out, p)
 	}
 	return out
 }
@@ -693,22 +821,6 @@ func (p *cleanPlan) shifts(n syntax.Node) bool {
 				name, _, ok := plainWord(x.Args[0])
 				found = found || !ok || p.funcs[name] || movers(name)
 			}
-		}
-		return !found
-	})
-	return found
-}
-
-// loopShifts reports whether n holds a loop that may change the folder, which
-// the loop's next round then runs in.
-func (p *cleanPlan) loopShifts(n syntax.Node) bool {
-	found := false
-	syntax.Walk(n, func(n syntax.Node) bool {
-		switch n.(type) {
-		case *syntax.ForClause, *syntax.WhileClause:
-			found = found || p.shifts(n)
-		case *syntax.CmdSubst, *syntax.ProcSubst, *syntax.Subshell:
-			return false
 		}
 		return !found
 	})

@@ -1213,6 +1213,168 @@ func TestRsyncCreatedDestinationIsListedOnce(t *testing.T) {
 // the files that differ from HEAD. The files the target has that the index does
 // not must be captured when they exist, and the line must ask when the target
 // cannot be listed or a folder is where it has a file.
+// #467: git overwrites an ignored file that the other branch tracks, with no
+// refusal and with no force. Git refuses only for an untracked file that is not
+// ignored, so only the ignored ones are read from the target for an unforced line.
+func TestGitUnforcedSwitchOverIgnoredFiles(t *testing.T) {
+	git := func(t *testing.T, wd string, args ...string) {
+		t.Helper()
+		if out, err := execIn(wd, "git", append([]string{"-c", "user.email=t@t", "-c", "user.name=t"}, args...)...); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	put := func(t *testing.T, wd, name, body string) {
+		t.Helper()
+		os.MkdirAll(filepath.Dir(filepath.Join(wd, name)), 0o755)
+		if err := os.WriteFile(filepath.Join(wd, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// other tracks cfg.local, cache/x and plain.txt; the first two are ignored here.
+	setup := func(t *testing.T) string {
+		wd := fixture(t)
+		put(t, wd, ".gitignore", "cfg.local\ncache/\n")
+		git(t, wd, "init", "-q")
+		git(t, wd, "add", "-A")
+		git(t, wd, "commit", "-qm", "i")
+		git(t, wd, "checkout", "-q", "-b", "other")
+		put(t, wd, "cfg.local", "theirs\n")
+		put(t, wd, "cache/x", "theirs\n")
+		put(t, wd, "plain.txt", "theirs\n")
+		git(t, wd, "add", "-f", "cfg.local", "cache/x", "plain.txt")
+		git(t, wd, "commit", "-qm", "o")
+		git(t, wd, "checkout", "-q", "-")
+		return wd
+	}
+	captured := func(wd string, a *Analysis) string {
+		var out []string
+		for _, c := range a.Plan().Captures {
+			if !strings.HasPrefix(c.Path, "git:") { // a branch the line makes, not a file
+				out = append(out, strings.TrimPrefix(c.Path, wd+"/"))
+			}
+		}
+		return strings.Join(out, ",")
+	}
+	lines := []string{"git checkout other", "git switch other", "git switch --detach other", "git checkout -b nb other",
+		"git switch -c nb other", "git checkout other~0", "git switch -c nb --track other"}
+	t.Run("an ignored file the target tracks is captured", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "cfg.local", "mine\n")
+		for _, cmd := range lines {
+			a := analyze(t, wd, cmd, true)
+			if got := captured(wd, a); !strings.Contains(got, "cfg.local") {
+				t.Errorf("%s: cfg.local not captured: %s (%v %+v)", cmd, got, a.Verdict().Class, a.Issues)
+			}
+		}
+	})
+	t.Run("a file in an ignored folder is captured", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "cache/x", "mine\n")
+		for _, cmd := range lines {
+			if got := captured(wd, analyze(t, wd, cmd, true)); !strings.Contains(got, "cache/x") {
+				t.Errorf("%s: cache/x not captured: %s", cmd, got)
+			}
+		}
+	})
+	t.Run("an untracked file that is not ignored is left to git, which refuses", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "plain.txt", "mine\n")
+		for _, cmd := range lines {
+			a := analyze(t, wd, cmd, true)
+			if got := captured(wd, a); got != "" {
+				t.Errorf("%s: captured %s though git refuses and writes nothing", cmd, got)
+			}
+			if a.Verdict().Class == Unrecoverable {
+				t.Errorf("%s asks though git refuses: %+v", cmd, a.Issues)
+			}
+		}
+	})
+	t.Run("a folder where the target has an ignored file asks", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "cfg.local/inner", "mine\n")
+		os.MkdirAll(filepath.Join(wd, "cfg.local"), 0o755)
+		for _, cmd := range lines {
+			if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+				t.Errorf("%s: an ignored folder in the way: %v", cmd, v.Class)
+			}
+		}
+	})
+	// filed has a file d where this branch tracks d/a, and d also holds an ignored
+	// folder. Git removes all of d to put the file there.
+	t.Run("a folder holding an ignored folder, where the target has a file, asks", func(t *testing.T) {
+		for _, inside := range []string{"d/cache/data", "d/s/cache/data"} {
+			wd := setup(t)
+			put(t, wd, "d/a", "tracked\n")
+			git(t, wd, "add", "d/a")
+			git(t, wd, "commit", "-qm", "folder")
+			git(t, wd, "checkout", "-q", "-b", "filed")
+			git(t, wd, "rm", "-q", "-r", "d")
+			put(t, wd, "d", "theirs\n")
+			git(t, wd, "add", "d")
+			git(t, wd, "commit", "-qm", "file")
+			git(t, wd, "checkout", "-q", "-")
+			put(t, wd, inside, "mine\n")
+			for _, cmd := range []string{"git checkout filed", "git switch filed", "git switch -c nb filed", "git checkout -b nb filed"} {
+				if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+					t.Errorf("%s: %s in the way: %v", cmd, inside, v.Class)
+				}
+			}
+		}
+	})
+	// other has cache/x, so a file named cache is in the way of its folder. The
+	// "cache/" pattern matches folders only, so the file is not ignored by it.
+	t.Run("a file in the way of a folder is captured only when ignored", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "cache", "mine\n")
+		for _, cmd := range lines {
+			if got := captured(wd, analyze(t, wd, cmd, true)); got != "" {
+				t.Errorf("%s: captured %s though git refuses and writes nothing", cmd, got)
+			}
+		}
+		if _, err := execIn(wd, "git", "switch", "other"); err == nil {
+			t.Fatal("git switched over a file that is not ignored")
+		}
+		put(t, wd, ".git/info/exclude", "/cache\n")
+		for _, cmd := range lines {
+			if got := captured(wd, analyze(t, wd, cmd, true)); got != "cache" {
+				t.Errorf("%s: the ignored file in the way not captured: %q", cmd, got)
+			}
+		}
+	})
+	t.Run("a name only a remote has is read from there", func(t *testing.T) {
+		wd := setup(t)
+		git(t, wd, "update-ref", "refs/remotes/origin/faraway", "other")
+		put(t, wd, "cfg.local", "mine\n")
+		for _, cmd := range []string{"git checkout faraway", "git switch faraway", "git checkout -m faraway"} {
+			if got := captured(wd, analyze(t, wd, cmd, true)); !strings.Contains(got, "cfg.local") {
+				t.Errorf("%s: cfg.local not captured: %s", cmd, got)
+			}
+		}
+		// A pathspec is not a branch name, and reads no remote branch.
+		if got := captured(wd, analyze(t, wd, "git checkout '*'", true)); strings.Contains(got, "cfg.local") {
+			t.Errorf("git checkout '*' captured %s", got)
+		}
+		for _, cmd := range []string{"git checkout -f faraway", "git switch -f faraway"} {
+			if v := analyze(t, wd, cmd, true).Verdict(); v.Class != Unrecoverable {
+				t.Errorf("%s: forced over a commit that cannot be named: %v", cmd, v.Class)
+			}
+		}
+	})
+	t.Run("a switch to a name that is no commit writes nothing and does not ask", func(t *testing.T) {
+		wd := setup(t)
+		put(t, wd, "cfg.local", "mine\n")
+		for _, cmd := range []string{"git checkout no-such-branch", "git switch no-such-branch", "git checkout cfg.local"} {
+			a := analyze(t, wd, cmd, true)
+			if got := captured(wd, a); got != "" {
+				t.Errorf("%s captured %s", cmd, got)
+			}
+			if a.Verdict().Class == Unrecoverable {
+				t.Errorf("%s asks: %+v", cmd, a.Issues)
+			}
+		}
+	})
+}
+
 func TestGitTargetOverUntrackedFiles(t *testing.T) {
 	setup := func(t *testing.T) string {
 		wd := fixture(t)
@@ -1252,12 +1414,41 @@ func TestGitTargetOverUntrackedFiles(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a file under a path that is a file is captured through the file", func(t *testing.T) {
+	t.Run("a file where the commit has a folder is kept, and what is made under it is undone", func(t *testing.T) {
 		wd := setup(t)
 		os.WriteFile(filepath.Join(wd, "deep"), []byte("mine\n"), 0o644)
-		got := strings.Join(captured(wd, analyze(t, wd, "git checkout -f other", true)), ",")
-		if !strings.Contains(got, "deep") {
-			t.Errorf("the file in the way of the folder deep is not captured: %s", got)
+		for _, cmd := range []string{"git checkout -f other", "git switch -f other", "git checkout other -- .", "git checkout other -- deep",
+			"git restore --source=other .", "git restore -s other deep"} {
+			a := analyze(t, wd, cmd, true)
+			if v := a.Verdict(); v.Class != RecoverableWithCapture {
+				t.Errorf("%s: a file in the way of a folder: %v %+v", cmd, v.Class, a.Issues)
+			}
+			var removed, created bool
+			for _, e := range a.Effects {
+				removed = removed || (e.Kind == Remove && e.Path == filepath.Join(wd, "deep"))
+				created = created || (e.Kind == Create && e.Path == filepath.Join(wd, "deep", "x"))
+			}
+			if !removed || !created {
+				t.Errorf("%s: deep removed=%v, deep/x created=%v: %+v", cmd, removed, created, a.Effects)
+			}
+		}
+	})
+	t.Run("a branch named like a file or folder is still the commit", func(t *testing.T) {
+		for _, kind := range []string{"folder", "file"} {
+			wd := setup(t)
+			os.WriteFile(filepath.Join(wd, "gone.txt"), []byte("mine\n"), 0o644)
+			if kind == "folder" {
+				os.MkdirAll(filepath.Join(wd, "other"), 0o755)
+				os.WriteFile(filepath.Join(wd, "other", "f"), []byte("n\n"), 0o644)
+			} else {
+				os.WriteFile(filepath.Join(wd, "other"), []byte("n\n"), 0o644)
+			}
+			for _, cmd := range []string{"git checkout -f other", "git checkout -f other --", "git checkout other -- .", "git checkout other -- gone.txt", "git switch -f other"} {
+				got := strings.Join(captured(wd, analyze(t, wd, cmd, true)), ",")
+				if !strings.Contains(got, "gone.txt") {
+					t.Errorf("%s with a %s named other: gone.txt not captured: %s", cmd, kind, got)
+				}
+			}
 		}
 	})
 	t.Run("a path scopes the capture", func(t *testing.T) {

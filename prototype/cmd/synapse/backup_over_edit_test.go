@@ -118,7 +118,8 @@ func TestUndoRestoresAFileAMoveOverwroteWithIdenticalBytes(t *testing.T) {
 		"mv -f b a",
 		"mv important a",
 		"mv a important; mv b a",
-		"mv a important; mv b a; mv important b",
+		// A rotation (mv a important; mv b a; mv important b) is not here: since #496 the
+		// line asks, because names cannot tell its files apart (movetwice_test.go).
 		"mv a important; rm b",
 		"rm important; mv a important",
 		"rm u; mv a important",

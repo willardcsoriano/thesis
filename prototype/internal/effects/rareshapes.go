@@ -17,7 +17,6 @@ import (
 var exactLongOpts = map[string]string{
 	"rm":       "dir force interactive no-preserve-root one-file-system preserve-root recursive verbose",
 	"rmdir":    "ignore-fail-on-non-empty parents verbose",
-	"mv":       "backup context debug exchange force interactive no-clobber no-copy no-target-directory strip-trailing-slashes suffix target-directory update verbose",
 	"mkdir":    "context mode parents verbose",
 	"touch":    "date no-create no-dereference reference time",
 	"chmod":    "changes dereference no-dereference no-preserve-root preserve-root quiet recursive reference silent verbose",
@@ -42,11 +41,11 @@ var exactLongOpts = map[string]string{
 	"prename":  "filename force fullpath man nofullpath nono nopath null path unicode verbose",
 }
 
-// ownLongOpts names the commands whose rules read their own long options: cp, ln,
+// ownLongOpts names the commands whose rules read their own long options: cp, mv, ln,
 // install, git and tar expand an abbreviation or ask about it, zip asks about any
 // option it does not model, and curl and rsync take no abbreviation
 // (TestCommandsThatTakeNoAbbreviation).
-var ownLongOpts = setOf("cp ln install git tar zip curl rsync")
+var ownLongOpts = setOf("cp mv ln install git tar zip curl rsync")
 
 // prefixesRead names the long options a rule already reads in every shortened form, so
 // shortening one of them changes nothing about how the line is read.

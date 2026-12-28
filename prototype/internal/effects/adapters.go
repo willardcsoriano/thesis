@@ -262,7 +262,7 @@ func ruleTar(st *state, c *call) {
 		if o.dir == "" {
 			return c.abs(o.name)
 		}
-		return absIn(&scope{wd: c.abs(o.dir)}, o.name)
+		return st.rawAbs(&scope{wd: c.abs(o.dir)}, o.name)
 	}
 	switch t.mode {
 	case 'c', 'r', 'u', 'A', 'D':
@@ -327,7 +327,7 @@ func ruleTar(st *state, c *call) {
 					return
 				}
 			}
-			base = absIn(&scope{wd: base}, top)
+			base = st.rawAbs(&scope{wd: base}, top)
 		}
 		keep := t.has('k', "keep-old-files", "skip-old-files")
 		st.extractInto(c, base, lines(out), extractOpts{strip: t.strip, noClobber: keep, replaces: true, recursiveUnlink: t.has(0, "recursive-unlink")})
@@ -451,7 +451,7 @@ func ruleUnzip(st *state, c *call) {
 // line creates or replaces, fails with no output, which would read as "extracts
 // nothing" and let the extraction overwrite files unprotected.
 func (st *state) archiveReadable(c *call, p string) bool {
-	if _, made := st.virt.created[p]; made || !st.exists(p) {
+	if _, made := st.virt.madeAt(p); made || !st.exists(p) {
 		st.unresolved(c, "the archive does not exist yet, so what it would extract cannot be listed")
 		return false
 	}
@@ -620,6 +620,13 @@ func ruleRsync(st *state, c *call) {
 		st.unresolved(c, "an earlier part of the line changes the times of a file in rsync's destination, so what it overwrites cannot be listed beforehand")
 		return
 	}
+	if st.removesAround(c.abs(ops[len(ops)-1])) {
+		// The dry run lists what is on the disk now. A destination, or a file in it,
+		// that an earlier part of the line removed or moved is still there for it, so
+		// it lists nothing to put back, and the run puts it back unlisted.
+		st.unresolved(c, "an earlier part of the line removes or moves the destination rsync fills, or something in it, so what rsync writes there cannot be listed beforehand")
+		return
+	}
 	if hasPrefixAny(c.args, "--del") {
 		// --delete prunes the destination by what the dry run sees in it, which is
 		// the disk before the line: whatever an earlier part added there would be
@@ -649,6 +656,21 @@ func ruleRsync(st *state, c *call) {
 		return
 	}
 	dest := c.abs(ops[len(ops)-1])
+	if st.isLink(dest) || st.throughLink(dest) {
+		st.unresolved(c, "rsync's destination is, or is under, a symlink an earlier part of the line made, so where it writes cannot be listed beforehand")
+		return
+	}
+	if fi, err := os.Lstat(dest); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		// rsync works in the directory a destination link leads to, so what changes
+		// is that directory, not the link.
+		real, rfi, why := st.followLink(dest)
+		if why != "" || !rfi.IsDir() {
+			st.unresolved(c, "rsync's destination is a symlink that does not lead to a directory it can be listed in")
+			return
+		}
+		st.virt.through[filepath.Clean(dest)] = true
+		dest = real
+	}
 	// A destination that is a file (or, for a single file source, a name that does not
 	// exist yet) is the file itself, not a directory to copy into.
 	if fi, err := os.Lstat(dest); err == nil && !fi.IsDir() {
@@ -1099,6 +1121,10 @@ func ruleRename(st *state, c *call) {
 			a, b = m[3], m[4]
 		}
 		from, to := c.abs(a), c.abs(b)
+		if st.moveOntoALinePath(from, to) {
+			st.unresolved(c, "renames onto a path that an earlier move of the line wrote or vacated, so what undo must put back cannot be told apart by name")
+			return
+		}
 		if st.exists(to) {
 			st.add(c, Effect{Kind: Write, Path: to})
 		} else {
@@ -1334,15 +1360,12 @@ func repoRoot(from string) string {
 // gitChdir is the folder git moves to for "-C to" when it starts in dir. The system
 // follows a link before the `..` after it, and Clean does not: `-C L/..` with L a
 // link into a repository names the repository's root (#335). Resolve the path as
-// written; when it does not exist yet, keep the lexical one. ruleGit and cleanDir
-// share it, so no git subcommand reads the folder differently.
+// written; when it does not exist yet, keep the lexical one. ruleGit, cleanDir and
+// cd -P share it, so no git subcommand reads the folder differently from cd.
 func gitChdir(c *call, dir, to string) string {
-	var lexical string
-	switch {
-	case filepath.IsAbs(to) || dir == c.sc.wd:
-		lexical = c.abs(to)
-	default:
-		lexical = filepath.Join(dir, to)
+	if c.st != nil {
+		// A link the line made or took away is not on disk to resolve.
+		c.st.checkDotDot(dir, to, false)
 	}
 	if c.sc.wd != unknownWD {
 		raw := to
@@ -1352,8 +1375,14 @@ func gitChdir(c *call, dir, to string) string {
 		if real, err := filepath.EvalSymlinks(raw); err == nil {
 			return real
 		}
+		if c.st != nil {
+			c.st.checkDotDot(dir, to, true) // the text is kept below
+		}
 	}
-	return lexical
+	if filepath.IsAbs(to) || dir == c.sc.wd {
+		return absIn(c.sc, to)
+	}
+	return filepath.Join(dir, to)
 }
 
 // gitSafe names the -c options that keep a read-only git query from running
@@ -1399,6 +1428,10 @@ func ruleGit(st *state, c *call) {
 		wd = gitChdir(c, wd, dirOpt)
 	}
 	root := repoRoot(wd)
+	// git's operands are joined to the folder as text below and in the previews.
+	for _, a := range rest {
+		st.checkDotDot(wd, a, true)
+	}
 	// git takes any unique prefix of a long option, so write each in full before
 	// the rules below match names; one that cannot be resolved is asked about.
 	rest, unknown := gitLongOptions(sub, rest)
@@ -1463,7 +1496,7 @@ func ruleGit(st *state, c *call) {
 		// Reset to another commit also writes what that commit holds over a file
 		// git does not track.
 		if t := gitFirstTreeish(rest); t != "" {
-			st.gitTargetWrites(c, wd, root, t, nil)
+			st.gitTargetWrites(c, wd, root, t, nil, false)
 		}
 	case "clean":
 		st.gitClean(c, rest)
@@ -1513,52 +1546,68 @@ func ruleGit(st *state, c *call) {
 			if start == "" {
 				start = "HEAD"
 			}
-			// ... over files git does not track and over changes it does.
-			if forced {
-				st.gitTargetWrites(c, wd, root, start, nil)
+			// ... over files git does not track and over changes it does. An unforced
+			// one refuses over an untracked file, but not over an ignored one.
+			if forced || nb.start != "" {
+				st.gitTargetWrites(c, wd, root, start, nil, !forced)
 			}
 			st.gitNewBranch(c, root, nb.name, nb.start, nb.track, o.has("B", "C", "force-create"))
 			// A create moves the tree as well when it is merged, or starts from a
 			// commit other than the one checked out. Preview it as the switch it
 			// also is. A forced one was previewed above.
-			if !forced && (o.has("m", "merge") || nb.start != "") {
+			merged := o.has("m", "merge", "conflict")
+			if !forced && (merged || nb.start != "") {
 				st.gitDirtyWrites(c, wd, nil)
+			}
+			// A merge that conflicts leaves an index that git will not switch
+			// back from, so the undo of the create would fail (#470).
+			if !forced && merged && nb.start != "" {
+				st.unrec(c, "git merges local edits into the new branch, and after a conflict undo cannot switch back")
 			}
 			return
 		}
 		// What the target commit writes over a file git does not track is not in
 		// the list of what differs from HEAD, so it is read from the target.
-		if target, scope, ok := st.gitCheckoutTarget(sub, rest, wd, o); ok {
-			st.gitTargetWrites(c, wd, root, target, scope)
+		// The operand checkout reads as the commit is not also a path, even when a
+		// file or folder has its name: counting it as one would narrow what is
+		// saved to that name (#392).
+		commit := ""
+		if target, scope, ok := st.gitCheckoutTarget(c, root, sub, rest, wd, o); ok {
+			ignoredOnly := len(scope) == 0 && !o.has("f", "force", "discard-changes")
+			st.gitTargetWrites(c, wd, root, target, scope, ignoredOnly)
+			// A lone operand of an unforced line may as well name paths (":/", "*"),
+			// so it stays in the list below.
+			if sub == "checkout" && !ignoredOnly {
+				commit = target
+			}
 		}
 		if st.gitSourceWrites(c, wd, sub, rest) {
 			return
 		}
 		// -m / --merge carries local edits into the target with a three-way merge,
-		// so it rewrites a dirty file the switch changes just as -f does.
-		forced := o.has("f", "force", "discard-changes", "m", "merge")
+		// so it rewrites a dirty file the switch changes just as -f does. git reads
+		// --conflict=<style> as --merge (#470).
+		forced := o.has("f", "force", "discard-changes", "m", "merge", "conflict")
 		var paths []string
-		afterDash := false
+		_, operands, afterDash, _ := gitCheckoutOperands(sub, rest)
 		// magicOnly is a name kept only because it looks like a pathspec: it is
 		// not on disk, so what it matches is not known here, and it may name a
 		// revision (":/c1", "HEAD^{/c}") that a forced checkout moves to (#402).
 		magicOnly := false
-		for _, a := range rest {
-			if a == "--" {
-				afterDash = true
+		for _, a := range operands {
+			if a == commit {
+				commit = "" // once: a second operand of that name is a path
 				continue
 			}
-			if strings.HasPrefix(a, "-") && !afterDash {
-				continue
-			}
-			onDisk := st.exists(filepath.Join(wd, a))
-			if afterDash || sub == "restore" || a == "." || onDisk {
+			onDisk := st.exists(gitJoin(wd, a))
+			if sub == "restore" || a == "." || onDisk {
 				paths = append(paths, a)
 			} else if gitPathspecMagic(a) {
 				paths = append(paths, a)
 				magicOnly = true
 			}
 		}
+		paths = append(paths, afterDash...)
 		if magicOnly && forced && sub == "checkout" {
 			// It may be a revision rather than a pathspec, and then the forced
 			// checkout rewrites the whole tree: preview all of it.
@@ -1742,48 +1791,100 @@ func gitFirstTreeish(rest []string) string {
 // gitCheckoutTarget reads which commit a checkout, switch or restore line puts in
 // the working tree, and which paths of it. A switch or checkout that forces, and
 // any form that names paths, writes over what is in its way with no refusal. An
-// unforced switch is left alone: git refuses when an untracked file is in the way.
-// ok is false when the line takes nothing from another commit.
-func (st *state) gitCheckoutTarget(sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
-	forced := o.has("f", "force", "discard-changes")
-	var before, after []string
-	dashed := false
-	for i := 0; i < len(rest); i++ {
-		a := rest[i]
-		switch {
-		case a == "--" && !dashed:
-			dashed = true
-		case dashed:
-			after = append(after, a)
-		case sub == "restore" && (a == "-s" || a == "--source") && i+1 < len(rest):
-			i++
-			target = rest[i]
-		case sub == "restore" && strings.HasPrefix(a, "--source="):
-			target = strings.TrimPrefix(a, "--source=")
-		case sub == "restore" && strings.HasPrefix(a, "-s") && !strings.HasPrefix(a, "--") && len(a) > 2:
-			target = a[2:]
-		case a == "-":
-			before = append(before, "@{-1}")
-		case strings.HasPrefix(a, "-"):
-		default:
-			before = append(before, a)
-		}
-	}
+// unforced switch refuses when an untracked file is in the way, unless git ignores
+// that file: it is overwritten (--overwrite-ignore is the default), so the caller
+// reads the ignored files for it. ok is false when the line takes nothing from another commit.
+func (st *state) gitCheckoutTarget(c *call, root, sub string, rest []string, wd string, o optSet) (target string, paths []string, ok bool) {
+	po, before, after, dashed := gitCheckoutOperands(sub, rest)
 	if sub == "restore" {
+		// git takes the source named last, and the parsed options no longer say
+		// which that was when both spellings are given.
+		s, short := po.flags["s"]
+		long, spelled := po.flags["source"]
+		if short && spelled && s != long {
+			st.unresolved(c, "git restore is given two sources, "+s+" and "+long)
+			return "", nil, false
+		}
+		target, _ = po.val("s", "source")
+		if po.has("pathspec-from-file") {
+			// The paths are in a file: none can be named, which is the whole tree.
+			return target, nil, target != ""
+		}
 		return target, append(before, after...), target != ""
 	}
 	if len(before) == 0 {
 		return "", nil, false
 	}
 	first := before[0]
-	if first != "@{-1}" && (first == "." || st.exists(filepath.Join(wd, first))) {
+	scope := append(before[1:], after...)
+	if first == "." {
 		return "", nil, false // a path of the index, not another commit
 	}
-	scope := append(before[1:], after...)
-	if len(scope) == 0 && !forced {
+	if first != "@{-1}" && st.gitBranchAndTag(c, root, first) {
+		// checkout and switch take the branch, rev-parse takes the tag: which one
+		// puts its files in the tree is not guessed.
+		st.unresolved(c, "the name "+first+" is both a branch and a tag")
 		return "", nil, false
 	}
+	// switch takes no path, and neither does checkout before "--". A checkout
+	// without one reads a name that a file or folder also has as the commit when
+	// git resolves it to one (#392).
+	if sub == "checkout" && !dashed && first != "@{-1}" && st.exists(filepath.Join(wd, first)) {
+		st.requireTrustedLine(c, "git puts back")
+		if isCommit, answered := st.gitRevOK(c, wd, first, "tree"); answered && !isCommit {
+			return "", nil, false
+		}
+	}
 	return first, scope, true
+}
+
+// gitCheckoutOperands splits the arguments of a checkout, switch or restore line
+// the way git reads them: options, including the flags of a cluster such as
+// "-qs other" and the value an option takes, come out of the operands before the
+// "--"; what follows the "--" is only paths. To checkout and switch, a "-" that
+// is the first operand names the previous branch; any other "-", and every one to
+// restore, is a file of that name.
+func gitCheckoutOperands(sub string, rest []string) (po optSet, before, after []string, dashed bool) {
+	head := rest
+	if i := slices.Index(rest, "--"); i >= 0 {
+		head, after, dashed = rest[:i], rest[i+1:], true
+	}
+	short, long := "", []string{"conflict", "pathspec-from-file"}
+	if sub == "restore" {
+		short, long = "s", append(long, "source")
+	}
+	po = parseOpts(head, short, long...)
+	before = slices.Clone(po.operands)
+	if sub != "restore" && len(before) > 0 && before[0] == "-" {
+		before[0] = "@{-1}"
+	}
+	return po, before, after, dashed
+}
+
+// gitBranchAndTag reports whether name is both a branch and a tag of the repository.
+// A resolver that exits non-zero is not an error (runner.go), so a name that is
+// not a ref answers with nothing.
+func (st *state) gitBranchAndTag(c *call, root, name string) bool {
+	if name == "" || strings.HasPrefix(name, "-") {
+		return false
+	}
+	sc := c.sc.clone()
+	sc.wd = root
+	cc := *c
+	cc.sc = sc
+	has := func(ref string) bool {
+		out, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "rev-parse", "--verify", "--quiet", ref+"^{tree}"))
+		return ok && len(bytes.TrimSpace(out)) != 0
+	}
+	return has("refs/heads/"+name) && has("refs/tags/"+name)
+}
+
+// gitJoin is p as an absolute path: p itself when it is one, else under wd.
+func gitJoin(wd, p string) string {
+	if filepath.IsAbs(p) {
+		return filepath.Clean(p)
+	}
+	return filepath.Join(wd, p)
 }
 
 // gitTargetWrites adds a write for each file the target commit holds, within
@@ -1792,7 +1893,13 @@ func (st *state) gitCheckoutTarget(sub string, rest []string, wd string, o optSe
 // the commit needs a folder. A directory where the commit has a file cannot be
 // saved, so the line is not resolved. A target that cannot be listed is not
 // resolved either, so the line asks.
-func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []string) {
+//
+// ignoredOnly is for a switch or checkout that does not force: git refuses over
+// an untracked file that is not ignored and changes nothing, so only the files
+// git ignores are in the way. A target that is no commit is a path, which writes
+// nothing from another commit, or a name git makes a branch of from the remote
+// branch of that name, which is then the commit read.
+func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []string, ignoredOnly bool) {
 	sc := c.sc.clone()
 	sc.wd = root
 	cc := *c
@@ -1807,7 +1914,27 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 		return
 	}
 	if id == "" {
-		st.unresolved(c, "the commit being put back, "+target+", cannot be read")
+		// A...B is the merge base of the two: git reads it, rev-parse does not
+		// answer with one name for it, and no branch holds its files. So it asks
+		// for an unforced line too, which overwrites an ignored file (#470).
+		if !ignoredOnly || strings.Contains(target, "...") {
+			st.unresolved(c, "the commit being put back, "+target+", cannot be read")
+			return
+		}
+		// No branch name holds these, and for-each-ref would read them as a
+		// pattern over every branch.
+		if strings.ContainsAny(target, `*?[\`) {
+			return
+		}
+		// Which remote git takes depends on its configuration, so every branch of
+		// the name is read: more is saved, never less.
+		refs, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "for-each-ref", "--format=%(refname)", "refs/remotes/*/"+target))
+		if !ok {
+			return
+		}
+		for _, ref := range strings.Fields(string(refs)) {
+			st.gitTargetWrites(c, wd, root, ref, paths, ignoredOnly)
+		}
 		return
 	}
 	tree, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-tree", "-r", "-z", "--name-only", "--full-tree", id))
@@ -1821,6 +1948,44 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 	tracked := map[string]bool{}
 	for _, f := range bytes.Split(idx, []byte{0}) {
 		tracked[string(f)] = true
+	}
+	// The files git ignores. A folder that is all ignored is listed once, with a
+	// slash, instead of file by file.
+	var ignored map[string]bool
+	var ignoredDirs []string
+	if ignoredOnly {
+		out, ok := st.dry(&cc, append(append([]string{}, gitSafe...), "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"))
+		if !ok {
+			return
+		}
+		ignored = map[string]bool{}
+		for _, name := range bytes.Split(out, []byte{0}) {
+			f := string(name)
+			if f == "" {
+				continue
+			}
+			if strings.HasSuffix(f, "/") {
+				ignoredDirs = append(ignoredDirs, f)
+				f = strings.TrimSuffix(f, "/")
+			}
+			// The folders that hold it are in the way too: git removes one of
+			// them whole to put a file of its name there.
+			ignored[f] = true
+			for d := filepath.Dir(f); d != "." && d != "/"; d = filepath.Dir(d) {
+				ignored[d] = true
+			}
+		}
+	}
+	isIgnored := func(f string) bool {
+		if ignored[f] {
+			return true
+		}
+		for _, d := range ignoredDirs {
+			if strings.HasPrefix(f, d) || f+"/" == d {
+				return true
+			}
+		}
+		return false
 	}
 	var scope []string // names relative to the top of the tree
 	for _, p := range paths {
@@ -1842,60 +2007,120 @@ func (st *state) gitTargetWrites(c *call, wd, root, target string, paths []strin
 		}
 		return false
 	}
+	cleared := map[string]bool{} // what git takes away to make a folder
+	linked := false
 	for _, name := range bytes.Split(tree, []byte{0}) {
 		f := string(name)
 		if f == "" || tracked[f] || !inScope(f) {
 			continue
 		}
 		p := filepath.Join(root, f)
+		if st.linkAbove(root, p) {
+			// git puts a folder where the link is, and everything at p is read
+			// through the link, so the link would be lost unseen (#533).
+			if !linked {
+				st.unresolved(c, "a link is where the commit being checked out has a folder")
+				linked = true
+			}
+			continue
+		}
 		if fi, there := st.lstat(p); there {
+			if ignoredOnly && !isIgnored(f) {
+				continue
+			}
 			if fi.IsDir() {
 				st.unresolved(c, "a folder is where the commit being checked out has a file")
 				continue
+			}
+			if fi.Mode()&os.ModeSymlink != 0 {
+				// Undo saves a link to a file with the file it points at; a link to a
+				// folder or to nothing it cannot save, and the commit's file replaces it.
+				if ti, err := os.Stat(p); err != nil || !ti.Mode().IsRegular() {
+					st.unresolved(c, "a link that is not to a file is where the commit being checked out has a file")
+					continue
+				}
 			}
 			st.add(c, Effect{Kind: Write, Path: p})
 			continue
 		}
 		for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
-			if fi, there := st.lstat(d); there && !fi.IsDir() {
-				st.add(c, Effect{Kind: Write, Path: d})
+			// git removes the file to make the folder, so undo has to take the
+			// folder away again as well as put the file back (#392). Every file
+			// the commit has under it is listed: one left out keeps the folder
+			// there (#533). The first removes the file from view, so the rest
+			// know it by cleared.
+			if cleared[d] {
+				st.add(c, Effect{Kind: Create, Path: p})
+				break
+			}
+			if fi, there := st.lstat(d); there && !fi.IsDir() && (!ignoredOnly || isIgnored(strings.TrimPrefix(d, root+"/"))) {
+				st.gitWriteOver(c, root, p, true)
+				cleared[d] = true
 				break
 			}
 		}
 	}
 }
 
+// linkAbove reports whether a folder between root and p is a link.
+func (st *state) linkAbove(root, p string) bool {
+	for d := filepath.Dir(p); d != root && strings.HasPrefix(d, root); d = filepath.Dir(d) {
+		if fi, there := st.lstat(d); there && fi.Mode()&os.ModeSymlink != 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // gitNewBranchOperands reads the new branch's name and its starting point from the
-// arguments of a checkout -b or switch -c line. The starting point is the operand
-// after the name, or HEAD. ok is false when the name is not a separate operand:
+// arguments of a checkout -b or switch -c line. The name is the argument that
+// follows the option that creates (-b, -B, -c, -C, --create, --force-create),
+// wherever that option stands among the others; the starting point is the one
+// operand left, or HEAD. ok is false when the name is not a separate argument:
 // git reads "-bnb" and "--create=nb" as a name given in the option itself, which
 // leaves the operands shifted by one, so the line is not resolved.
 func gitNewBranchOperands(rest []string) (name, start string, ok bool) {
 	var ops []string
-	for _, a := range rest {
+	named := false
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
 		switch {
 		case a == "--":
 			return "", "", false // paths after a creation: not a form this reads
 		case strings.HasPrefix(a, "--"):
-			if n, _, has := strings.Cut(a[2:], "="); has && (n == "create" || n == "force-create") {
+			n, _, has := strings.Cut(a[2:], "=")
+			if n != "create" && n != "force-create" {
+				continue
+			}
+			if has || named || i+1 >= len(rest) {
 				return "", "", false
 			}
+			i++
+			name, named = rest[i], true
 		case strings.HasPrefix(a, "-") && len(a) > 1:
-			// Short options. b, B, c and C take the name: it follows as an operand
+			// Short options. b, B, c and C take the name: it follows as an argument
 			// only when the first such letter ends the cluster; otherwise the rest of
 			// the cluster is the name (-bnb names the branch "nb").
-			if i := strings.IndexAny(a, "bBcC"); i >= 0 && i != len(a)-1 {
+			j := strings.IndexAny(a, "bBcC")
+			if j < 0 {
+				continue
+			}
+			if j != len(a)-1 || named || i+1 >= len(rest) {
 				return "", "", false
 			}
+			i++
+			name, named = rest[i], true
 		default:
 			ops = append(ops, a)
 		}
 	}
-	switch len(ops) {
-	case 1:
-		return ops[0], "HEAD", true
-	case 2:
-		return ops[0], ops[1], true
+	switch {
+	case !named || strings.HasPrefix(name, "-"):
+		return "", "", false
+	case len(ops) == 0:
+		return name, "HEAD", true
+	case len(ops) == 1:
+		return name, ops[0], true
 	}
 	return "", "", false
 }
@@ -2094,12 +2319,10 @@ func (st *state) gitSourceWrites(c *call, wd, sub string, rest []string) bool {
 		}
 		paths = po.operands
 	case "checkout":
-		before, after, dash := rest, []string(nil), false
-		if i := slices.Index(rest, "--"); i >= 0 {
-			before, after, dash = rest[:i], rest[i+1:], true
-		}
-		ops := parseOpts(before, "").operands
-		if parseOpts(before, "").has("patch", "p") || len(ops) == 0 {
+		// The value of --conflict is not an operand: read as one, it made the
+		// commit before it look like the source of a path (#470).
+		po, ops, after, dash := gitCheckoutOperands(sub, rest)
+		if po.has("patch", "p") || len(ops) == 0 {
 			return false
 		}
 		rev = ops[0]

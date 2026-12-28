@@ -83,8 +83,8 @@ func TestShortenedLongOptionsAskOrUndo(t *testing.T) {
 		put(t, filepath.Join(dir, "d", "x"), "x\n")
 	}
 	runRareRows(t, setup, []rareRow{
-		{"mv --target-dir=d a.txt", true},
-		{"mv --no-t a.txt b.txt", true},
+		{"mv --target-dir=d a.txt", false},
+		{"mv --no-t a.txt b.txt", false},
 		{"sort --outp=b.txt a.txt", true},
 		{"sed --in-pl s/a/b/ a.txt", true},
 		{"echo a.txt | xargs sed --in-pl s/a/b/", true},
@@ -124,8 +124,7 @@ func TestBackupOptionsAsk(t *testing.T) {
 	} {
 		rows = append(rows, rareRow{line, true})
 	}
-	// A shortened backup option is asked about as a shortened one by mv, whose rule reads
-	// full names only, and as a backup by cp, which expands it.
+	// cp and mv both expand a shortened backup option, and it asks like the full one.
 	rows = append(rows, rareRow{"cp --back a.txt b.txt", true}, rareRow{"mv --suff=.bak a.txt b.txt", true})
 	runRareRows(t, setup, rows)
 }

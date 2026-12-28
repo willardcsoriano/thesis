@@ -357,7 +357,7 @@ func (e Entry) KeepObserved() Entry {
 			seen[at] = true
 			next := -1
 			for j := from; j < len(e.Moves); j++ {
-				if e.Moves[j].OldPath == at {
+				if o := e.Moves[j].OldPath; at == o || strings.HasPrefix(at, o+"/") {
 					next = j
 					break
 				}
@@ -365,7 +365,8 @@ func (e Entry) KeepObserved() Entry {
 			if next < 0 {
 				return false
 			}
-			at, from = e.Moves[next].NewPath, next+1
+			// A path inside a directory that moved goes where the directory went.
+			at, from = e.Moves[next].NewPath+strings.TrimPrefix(at, e.Moves[next].OldPath), next+1
 		}
 		return true
 	}
@@ -1043,8 +1044,9 @@ func moveBack(from, to string) error {
 // the item was a file and the line made a folder there (git checkout of a file whose
 // parent had been a file), or it was a folder and the line made a file. What stands
 // there cannot be the original, which is safe in the trash, so it was made by the line
-// and goes. A folder goes only as far as the paths the line is known to have created
-// and what is left empty; anything else in it stays, and the restore then reports it.
+// and goes. A folder goes only as far as the paths the line is known to have created,
+// the folders on the way to them, and what is left empty; anything else in it stays,
+// and the restore then reports it.
 func clearOtherShape(e Entry, item TrashedItem) {
 	if item.TrashPath == "" {
 		return
@@ -1060,10 +1062,20 @@ func clearOtherShape(e Entry, item TrashedItem) {
 	}
 	created := append([]string(nil), e.Created...)
 	sort.Sort(sort.Reverse(sort.StringSlice(created)))
+	below := item.OriginalPath + string(filepath.Separator)
 	for _, c := range created {
 		abs := filepath.Join(e.Dir, c)
-		if abs != item.OriginalPath && strings.HasPrefix(abs, item.OriginalPath+string(filepath.Separator)) {
-			_ = os.Remove(abs)
+		if !strings.HasPrefix(abs, below) {
+			continue
+		}
+		_ = os.Remove(abs)
+		// git makes the folders on the way to a file, and the line names none of
+		// them (#533): each goes once nothing is left in it. Rmdir takes only an
+		// empty folder, never a file or a link.
+		for d := filepath.Dir(abs); strings.HasPrefix(d, below); d = filepath.Dir(d) {
+			if syscall.Rmdir(d) != nil {
+				break
+			}
 		}
 	}
 	_ = os.Remove(item.OriginalPath)

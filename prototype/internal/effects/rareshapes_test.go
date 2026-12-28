@@ -10,8 +10,9 @@ import (
 func TestShortenedLongOptions(t *testing.T) {
 	runRuleCases(t, []ruleCase{
 		{"mv --target-directory=logs a.txt", false, Recoverable, []string{"create logs/a.txt"}, nil},
-		{"mv --target-dir=logs a.txt", false, Unrecoverable, nil, nil},
-		{"mv --no-t a.txt b.txt", false, Unrecoverable, nil, nil},
+		// cp, mv, ln and install expand a shortened option themselves (#565).
+		{"mv --target-dir=logs a.txt", false, Recoverable, []string{"create logs/a.txt"}, nil},
+		{"mv --no-clob a.txt b.txt", false, Recoverable, nil, nil},
 		{"sort --outp=b.txt a.txt", false, Unrecoverable, nil, nil},
 		{"sed --in-pl s/a/b/ a.txt", false, Unrecoverable, nil, nil},
 		// Judged read-only before, as sed was with the option it did not know.
