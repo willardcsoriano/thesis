@@ -1538,6 +1538,12 @@ func ruleWget(st *state, c *call) {
 	}
 	// wget obeys the last -O and -P. Which one is last depends on reading every option
 	// as wget does, so each value given counts (#558).
+	// -k and --convert-file-only rewrite what was saved; with -K the file as fetched is
+	// first kept under a .orig name, replacing what is there, under -O too.
+	converts := o.has("k", "convert-links", "convert-file-only")
+	if converts && o.has("K", "backup-converted") {
+		st.unresolved(c, "wget -K keeps its copy under a .orig name and replaces a file there")
+	}
 	if outputs := o.values("O", "output-document"); len(outputs) > 0 {
 		for _, v := range outputs {
 			if v != "-" {
@@ -1553,6 +1559,20 @@ func ruleWget(st *state, c *call) {
 		st.unresolved(c, "wget takes its file names from the server or another file")
 		return
 	}
+	// Under these the URL does not give the name saved to (#583): -x puts the file under
+	// folders named from the URL, and -E adds a suffix for the type the server sends.
+	// Both replace a file already there in forms that would otherwise save NAME.1.
+	if o.has("x", "force-directories", "E", "adjust-extension", "html-extension") {
+		st.unresolved(c, "wget -x and -E save under names other than the URL's")
+		return
+	}
+	noClobber := o.has("nc", "no-clobber")
+	if noClobber && o.has("delete-after") {
+		st.unresolved(c, "wget --delete-after with -nc removes the file already there")
+		return
+	}
+	// wget ignores -nc when it converts, and --no-clobber=off and --no-no-clobber take it back.
+	noClobber = noClobber && !converts && o.flags["no-clobber"] == "" && !o.has("no-no-clobber")
 	var dirs []string
 	for _, v := range o.values("P", "directory-prefix") {
 		dirs = append(dirs, c.abs(v))
@@ -1560,7 +1580,6 @@ func ruleWget(st *state, c *call) {
 	if len(dirs) == 0 {
 		dirs = []string{c.sc.wd}
 	}
-	noClobber := hasAny(c.args, "-nc", "--no-clobber")
 	overwrites := o.has("N", "timestamping", "c", "continue") && !noClobber
 	for _, dir := range dirs {
 		for _, u := range o.operands {
@@ -1594,9 +1613,8 @@ func wgetSave(st *state, c *call, target string, noClobber, overwrites bool) {
 
 // wget's options that take the next word as their value, as wget 1.25.0 itself
 // reports each ("requires an argument"). Leaving one out reads its value as an option:
-// in --referer -O the -O is the referrer. -n is left out so that -nc and -nv read as
-// their own letters.
-const wgetShortValued = "aeilotwABDIOPQRTUXY"
+// in --referer -O the -O is the referrer.
+const wgetShortValued = "aeilnotwABDIOPQRTUXY"
 
 var wgetLongValued = strings.Fields(`accept accept-regex append-output base bind-address body-data body-file
 ca-certificate ca-directory certificate certificate-type ciphers compression config connect-timeout crl-file
@@ -1608,9 +1626,16 @@ random-file read-timeout referer regex-type reject reject-regex rejected-log rem
 save-cookies secure-protocol start-pos timeout tries use-askpass user user-agent wait waitretry warc-dedup warc-file
 warc-header warc-max-size warc-tempdir`)
 
-// wgetOpts reads wget's options.
+// wgetOpts reads wget's options. -n takes the rest of its word, or the next one, as
+// letters that are each an option: -ndp is -nd and -np, not -n -d -p.
 func wgetOpts(args []string) optSet {
-	return parseOpts(args, wgetShortValued, wgetLongValued...)
+	o := parseOpts(args, wgetShortValued, wgetLongValued...)
+	for _, letters := range o.values("n") {
+		for _, l := range letters {
+			o.flags["n"+string(l)] = ""
+		}
+	}
+	return o
 }
 
 // wgetReadOnly reports whether wget saves nothing it fetches and writes no file of

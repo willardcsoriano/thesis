@@ -66,3 +66,43 @@ func TestWgetValueThatLooksLikeAnOption(t *testing.T) {
 		{"wget -q -c -P logs --refer --directory-prefix=d2" + u + ".log", false, RecoverableWithCapture, []string{"write logs/x.log", "create d2/x.log"}, nil},
 	})
 }
+
+// Under -x and -E wget saves to a name the URL does not give, -K keeps a copy under a
+// name it replaces, --delete-after removes the file -nc would keep, and -k makes wget
+// ignore -nc (#583). The forms were checked against wget 1.25.0.
+func TestWgetNamesAndNoClobber(t *testing.T) {
+	const u = " https://example.com/a.txt"
+	write := []string{"write a.txt"}
+	beside := []string{"create a.txt.1"}
+	runRuleCases(t, []ruleCase{
+		{"wget -x" + u, false, Unrecoverable, nil, nil},
+		{"wget --force-directories -c" + u, false, Unrecoverable, nil, nil},
+		{"wget -nH -x" + u, false, Unrecoverable, nil, nil},
+		{"wget -nc -E" + u, false, Unrecoverable, nil, nil},
+		{"wget -c --adjust-extension" + u, false, Unrecoverable, nil, nil},
+		{"wget -nc --html-extension" + u, false, Unrecoverable, nil, nil},
+		{"wget -k -K" + u, false, Unrecoverable, nil, nil},
+		{"wget -nc --convert-file-only --backup-converted" + u, false, Unrecoverable, nil, nil},
+		{"wget -kK -O out.txt" + u, false, Unrecoverable, nil, nil},
+		{"wget --delete-after -nc" + u, false, Unrecoverable, nil, nil},
+		{"wget --delete-after --no-clobber -c" + u, false, Unrecoverable, nil, nil},
+		// wget ignores -nc when it converts
+		{"wget -nc -c -k" + u, false, RecoverableWithCapture, write, nil},
+		{"wget -nc -c --convert-links" + u, false, RecoverableWithCapture, write, nil},
+		{"wget -nc -c --convert-file-only" + u, false, RecoverableWithCapture, write, nil},
+		{"wget -nc -k" + u, false, Recoverable, beside, write},
+		// -nc taken back, or only a value of another option
+		{"wget -c --no-clobber=off" + u, false, RecoverableWithCapture, write, nil},
+		{"wget -c -nc --no-no-clobber" + u, false, RecoverableWithCapture, write, nil},
+		{"wget -q -c --referer -nc" + u, false, RecoverableWithCapture, write, nil},
+		// -n takes the rest of its word, or the next one, as letters
+		{"wget -q -nd -np -c" + u, false, RecoverableWithCapture, write, nil},
+		{"wget -np" + u, false, Recoverable, beside, write},
+		{"wget -c -ndc" + u, false, Recoverable, nil, write},
+		{"wget -c -n c" + u, false, Recoverable, nil, write},
+		{"wget -qnc -c" + u, false, Recoverable, nil, write},
+		// neither removes nor copies anything on its own
+		{"wget --delete-after" + u, false, Recoverable, beside, write},
+		{"wget -K" + u, false, Recoverable, beside, write},
+	})
+}
