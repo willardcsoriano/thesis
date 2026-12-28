@@ -65,3 +65,12 @@ func (st *state) lineSetsGitRepo(c *call) bool {
 	}
 	return false
 }
+
+// gitProgramVars are the variables outside GIT_* that git reads to find a program to
+// run, or the configuration that names one.
+var gitProgramVars = []string{"PAGER", "EDITOR", "VISUAL", "SSH_ASKPASS", "HOME", "XDG_CONFIG_HOME"}
+
+// gitVarSet reports whether git run in sc may see such a variable, or any GIT_*
+// one, as the line rather than the user left it. Which of them name a program or a
+// file to write is git's to change, so none is allowed by name (#552).
+func gitVarSet(sc *scope) bool { return sc.envDiffers(gitProgramVars, "GIT_") }

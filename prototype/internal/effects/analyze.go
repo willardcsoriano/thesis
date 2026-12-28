@@ -2665,6 +2665,11 @@ func (st *state) dispatch(c *call) {
 		st.opaque(c, name+" takes the input fed to it as editing commands")
 		return
 	}
+	// Ahead of the reads: a variable can turn any of them into a program git runs.
+	if name == "git" && gitVarSet(c.sc) {
+		// The analysis goes on, so an approved line still has its copies taken.
+		st.issue(IssueUnfollowed, c.src, "git runs with a variable the line set, which can name a program it runs or a file it writes")
+	}
 	if readOnlyForm(name, c.args, c.aerr == nil) {
 		return
 	}

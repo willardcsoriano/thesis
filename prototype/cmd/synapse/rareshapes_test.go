@@ -237,3 +237,56 @@ func TestApprovedRemadeNamesAreStillUndone(t *testing.T) {
 		}
 	}
 }
+
+// #490: git takes programs to run from variables, and xargs adds options to a command
+// that reads by its words.
+func TestGitVariablesAndXargsReadsAsk(t *testing.T) {
+	setup := func(t *testing.T, dir string) {
+		put(t, filepath.Join(dir, "a.txt"), "a\n")
+		put(t, filepath.Join(dir, "b.txt"), "b\n")
+		put(t, filepath.Join(dir, "f.sh"), "#!/bin/sh\nrm -f untracked.txt\n")
+		runGit(t, dir, "init", "-q", ".")
+		runGit(t, dir, "add", "a.txt", "b.txt", "f.sh")
+		runGit(t, dir, "commit", "-qm", "one")
+		put(t, filepath.Join(dir, "untracked.txt"), "keep\n")
+	}
+	var rows []rareRow
+	for _, line := range []string{
+		"GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0=./f.sh git status",
+		"GIT_EXTERNAL_DIFF=./f.sh git diff",
+		"GIT_PAGER=./f.sh git log",
+		"PAGER=./f.sh git log",
+		"GIT_SSH_COMMAND=./f.sh git ls-remote origin",
+		"GIT_TRACE=./trace.out git status",
+		"env GIT_PAGER=./f.sh git log",
+		"export GIT_PAGER=./f.sh; git log",
+		"sh -c 'GIT_PAGER=./f.sh git log'",
+		"read v; GIT_PAGER=$v git log",
+		"GIT_PAGER=$(echo ./f.sh) git log",
+		"GIT_PAGER=./f.sh find . -maxdepth 0 -exec git log \\;",
+		"find . -maxdepth 0 -exec env GIT_PAGER=./f.sh git log \\;",
+		"echo . | GIT_PAGER=./f.sh xargs git log",
+		"echo . | xargs env GIT_PAGER=./f.sh git log",
+		"echo --output=x | xargs sort",
+		"echo -ox | xargs sort",
+		"echo --compress-program=./f.sh | xargs sort",
+		"echo -o=x | xargs tree",
+		"echo -i | xargs sed s/a/b/ a.txt",
+		"echo -o | xargs base64 a.txt",
+		"echo x | xargs uniq a.txt",
+		"echo --output=x | xargs -I{} sort {} b.txt",
+		"echo x | xargs git config user.name",
+		"find . -maxdepth 0 -exec env rm -f untracked.txt \\;",
+	} {
+		rows = append(rows, rareRow{line, true})
+	}
+	for _, line := range []string{
+		"echo a.txt | xargs cat > out.txt",
+		"echo a.txt | xargs env cat > out.txt",
+		"echo a.txt | xargs wc -l > out.txt",
+		"git log --oneline > out.txt",
+	} {
+		rows = append(rows, rareRow{line, false})
+	}
+	runRareRows(t, setup, rows)
+}
