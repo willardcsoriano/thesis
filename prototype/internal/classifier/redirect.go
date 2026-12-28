@@ -36,6 +36,10 @@ type redirectReading struct {
 	unknown bool
 	// moved is set when some command of the line changes folder.
 	moved bool
+	// blind is set when a command replaces files whose names the reading cannot
+	// resolve: its operands follow a change of folder, or an option names the
+	// folder they go to.
+	blind bool
 }
 
 // RedirectTargetsUnknown reports a redirect whose file cannot be told from the
@@ -52,6 +56,10 @@ type redirectFindings struct {
 	// unknown and moved: a target that could not be told, and a change of
 	// folder, which leaves relative names unresolvable.
 	unknown, moved bool
+	// writer and aimed: a command that replaces files by its operands (cp, mv,
+	// ln, install, truncate, tee, sed -i, dd, rsync), and one of them that names
+	// its destination folder by an option, which no operand then shows.
+	writer, aimed bool
 }
 
 type redirectWrite struct {
@@ -77,7 +85,7 @@ func readRedirects(cmd string) redirectReading {
 		return found.moved && !filepath.IsAbs(target) || setsHome && strings.HasPrefix(target, "~/")
 	}
 	sort.SliceStable(writes, func(i, j int) bool { return writes[i].offset < writes[j].offset })
-	r := redirectReading{args: string(blanked), unknown: found.unknown, moved: found.moved}
+	r := redirectReading{args: string(blanked), unknown: found.unknown, moved: found.moved, blind: found.moved && found.writer || found.aimed}
 	for _, w := range writes {
 		if elsewhere(w.target) {
 			r.unknown = true
@@ -201,6 +209,10 @@ func scanRedirects(src string, base, depth int, blanked []byte, seen []bool, fou
 		case *syntax.CallExpr:
 			if changesFolder(x.Args) {
 				found.moved = true
+			}
+			if w, a := replacesByOperands(x.Args); w {
+				found.writer = true
+				found.aimed = found.aimed || a
 			}
 			for _, w := range shellScripts(x.Args) {
 				nested(w)
@@ -360,4 +372,81 @@ func literalWord(w *syntax.Word) (string, bool) {
 		}
 	}
 	return b.String(), true
+}
+
+// WritesUnresolvable reports a line whose cp, mv, ln, install, truncate, tee,
+// sed -i, dd or rsync replaces files that cannot be named from its text: the
+// line changes folder, so the operands are not relative to the folder the
+// reading starts in, or an option (-t) names the folder they go to. Such a file
+// is neither found to be there nor saved, so the line asks and says undo may
+// not bring it back (#550, #568: the ask rule of #552, D34 "unknown asks"). A
+// line that changes folder and copies something to a new name asks too, which
+// costs one question; a file lost unasked cannot be brought back.
+func WritesUnresolvable(cmd string) bool { return readRedirects(cmd).blind }
+
+// replacesByOperands reports a command that writes over the files its operands
+// name, and whether it takes the folder they go to from an option. It looks
+// behind the wrappers that run what follows them.
+func replacesByOperands(args []*syntax.Word) (writes, aimed bool) {
+	var words []string
+	for _, w := range args {
+		v, _ := literalWord(w)
+		words = append(words, v)
+	}
+	wrapped := false
+	for i, v := range words {
+		name := path.Base(v)
+		switch {
+		case i > 0 && (strings.HasPrefix(v, "-") || strings.Contains(v, "=")):
+			continue // an option or a NAME=value of the wrapper before it
+		case wrapperCommands[name], i > 0 && strings.Trim(v, "0123456789.") == "":
+			wrapped = wrapped || wrapperCommands[name]
+			continue // timeout and nice take a number before the command
+		case wrapped && !writerCommands[name]:
+			// Behind a wrapper this may be the value of one of its options
+			// (sudo -u root, env -C sub): look on for the command itself.
+			continue
+		}
+		rest := words[i+1:]
+		switch name {
+		case "cp", "mv", "ln", "install":
+			for _, f := range rest {
+				short := strings.HasPrefix(f, "-") && !strings.HasPrefix(f, "--")
+				if f == "-t" || longOption(f, "--target-directory") || short && strings.Contains(f, "t") {
+					aimed = true
+				}
+			}
+			return true, aimed
+		case "truncate", "tee", "dd", "rsync":
+			return true, false
+		case "sed":
+			for _, f := range rest {
+				short := strings.HasPrefix(f, "-") && !strings.HasPrefix(f, "--")
+				if strings.HasPrefix(f, "--in-place") || short && strings.Contains(f, "i") {
+					return true, false
+				}
+			}
+		}
+		return false, false
+	}
+	return false, false
+}
+
+// writerCommands are the commands replacesByOperands reads.
+var writerCommands = map[string]bool{
+	"cp": true, "mv": true, "ln": true, "install": true,
+	"truncate": true, "tee": true, "dd": true, "rsync": true, "sed": true,
+}
+
+// longOption reports f as the long option name, or an abbreviation of it that
+// getopt_long accepts (at least "--ta"), with or without "=value".
+func longOption(f, name string) bool {
+	f, _, _ = strings.Cut(f, "=")
+	return len(f) >= 4 && strings.HasPrefix(name, f)
+}
+
+// wrapperCommands run the command that follows them.
+var wrapperCommands = map[string]bool{
+	"sudo": true, "doas": true, "env": true, "command": true, "builtin": true, "nohup": true,
+	"time": true, "xargs": true, "exec": true, "nice": true, "ionice": true, "stdbuf": true, "timeout": true,
 }
