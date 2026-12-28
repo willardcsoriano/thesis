@@ -2,7 +2,7 @@
 
 ## Overview
 
-A defect in the recoverability analysis (`prototype/internal/effects`): some `wget` lines replace, extend or remove a file that is already there, but were read as creating a new one or as keeping the old one, so they ran without asking and nothing saved the file. It was recorded on 2026-12-28 and is tracked as issue #583. The causes are options that change the name saved to (`-x`, `-E`, `-K` with `-k`), forms where `-nc` does not keep the file or is not there at all, and names or options the analysis misread (query strings, percent escapes, shortened long options, `--spider`). The entry below says which command shapes trigger it, what it cost, how it was fixed and how that was tested.
+A defect in the recoverability analysis (`prototype/internal/effects`): some `wget` lines replace, extend or remove a file that is already there, but were read as creating a new one or as keeping the old one, so nothing saved the file. `synapse` still asked, as for any line that uses the network, but the prompt did not warn of the loss and said changes to your own files are copied first. It was recorded on 2026-12-28 and is tracked as issue #583. The causes are options that change the name saved to (`-x`, `-E`, `-K` with `-k`), forms where `-nc` does not keep the file or is not there at all, and names or options the analysis misread (query strings, percent escapes, shortened long options, `--spider`). The entry below says which command shapes trigger it, what it cost, how it was fixed and how that was tested.
 
 ## Table of Contents
 
@@ -27,7 +27,7 @@ A defect in the recoverability analysis (`prototype/internal/effects`): some `wg
 - `--spider` saves nothing only when it has no `=off`-style value, `--no-spider` does not follow it, and it is not paired with `-nc` and `--delete-after`, which still remove the file.
 - The saved name keeps the query string, with `/` written as `%2F`, and a bare host, a trailing slash, `.` or `..` gives `index.html`.
 
-**What now asks that ran before:** every `-x` and `-E` download without `-O`, including the plain `wget -E URL`, which replaced nothing in the form tried. Also a URL holding `%` even when nothing is there, `--default-page`, `--restrict-file-names`, and any of the shortened options.
+**What the analysis now calls unrecoverable that it did not before:** every `-x` and `-E` download without `-O`, including the plain `wget -E URL`, which replaced nothing in the form tried. Also a URL holding `%` even when nothing is there, `--default-page`, `--restrict-file-names`, and any of the shortened options.
 
 **Not covered:** a settings file named by `WGETRC` or `~/.wgetrc` can still change what is written (#580).
 
