@@ -1307,8 +1307,10 @@ func BackupContent(paths []string) ([]ContentBackup, []error) {
 	var errs []error
 	for i, path := range paths {
 		info, err := os.Stat(path)
-		if err != nil || info.IsDir() {
-			continue // nothing to protect: not a real file (or not there at all)
+		if err != nil || !info.Mode().IsRegular() {
+			// Not a file, or not there. Reading a terminal or a pipe would
+			// wait for input that may never come, before the line has run.
+			continue
 		}
 		cb := ContentBackup{Path: path, Mode: info.Mode()}
 		if li, err := os.Lstat(path); err == nil && li.Mode()&os.ModeSymlink != 0 {

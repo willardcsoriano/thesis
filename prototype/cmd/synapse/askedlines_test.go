@@ -109,7 +109,7 @@ func TestWarnedLinesKeepTheirCopies(t *testing.T) {
 	lines = append(lines, "rm -fi a ; mv c a", "rm --interactive=once a ; mv c a")
 	// Nothing on stdin, so rm removes nothing and the line goes on over the files
 	// the plan took to be gone. l links to a.
-	lines = append(lines, "rm -i a && mv a b", "rm -i l && echo n > l")
+	lines = append(lines, "rm -i a && mv a b", "rm -i l && echo n > l", "rm -i a && mv a b ; ls | tee /dev/tty")
 	for _, mode := range []string{"strict", "capture"} {
 		for _, line := range lines {
 			t.Run(mode+" "+line, func(t *testing.T) {

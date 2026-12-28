@@ -4,9 +4,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 func TestBuildEntrySimpleMove(t *testing.T) {
@@ -1136,5 +1138,47 @@ func TestApplyDoesNotClearAFolderHoldingOtherFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(other); err != nil {
 		t.Errorf("a file the line did not make was removed: %v", err)
+	}
+}
+
+// A line can name a pipe or a terminal as a file it writes to. Opening one to
+// copy it waits for input, so the line never runs (#560).
+func TestBackupContentReadsOnlyRegularFiles(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	file, fifo := filepath.Join(dir, "file"), filepath.Join(dir, "fifo")
+	if err := os.WriteFile(file, []byte("kept\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(fifo, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	toFile, toFifo := filepath.Join(dir, "to-file"), filepath.Join(dir, "to-fifo")
+	for link, target := range map[string]string{toFile: file, toFifo: fifo} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	type result struct {
+		backups []ContentBackup
+		errs    []error
+	}
+	done := make(chan result, 1)
+	go func() {
+		backups, errs := BackupContent([]string{fifo, toFifo, os.DevNull, dir, file, toFile})
+		done <- result{backups, errs}
+	}()
+	select {
+	case r := <-done:
+		var saved []string
+		for _, b := range r.backups {
+			saved = append(saved, b.Path)
+		}
+		if len(r.errs) != 0 || !slices.Equal(saved, []string{file, toFile}) {
+			t.Fatalf("saved %v with errors %v, want only %s and %s", saved, r.errs, file, toFile)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("BackupContent is still waiting on a pipe")
 	}
 }
