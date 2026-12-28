@@ -977,6 +977,9 @@ func (st *state) racingCopies(marks []mark) {
 // r, adds under the tree r copies, or for a copy that chooses by content (rsync)
 // changes it in any way (see copyReadsChangedTree). touches are the existing paths
 // whose times those parts change: no effect, but rsync's quick check compares times.
+// Git's write of its index is left out, as in copyReadsChangedTree: every command
+// that makes one asks on a line with another part, and keeping its copies from being
+// listed would only leave more unrestored (#606).
 func (st *state) racesWith(r copyRead, effects []Effect, touches []string) bool {
 	under := underAny(r.roots)
 	if r.byContent {
@@ -987,6 +990,9 @@ func (st *state) racesWith(r copyRead, effects []Effect, touches []string) bool 
 		}
 	}
 	for _, e := range effects {
+		if e.GitIndex {
+			continue
+		}
 		switch e.Kind {
 		case Create:
 			if under(e.Path) {
@@ -1479,9 +1485,11 @@ var listsNoDirectory = map[string]bool{
 
 // readsWhatTheLineWrites reports whether text mentions a file an earlier part of the
 // same line writes or creates: what it would read now is not what it will read then.
+// Git's write of its index is left out: matched by name, "index" would be any
+// index.txt (#606).
 func (st *state) readsWhatTheLineWrites(text string) bool {
 	for _, e := range st.an.Effects {
-		if e.Kind == Write || e.Kind == Create {
+		if (e.Kind == Write || e.Kind == Create) && !e.GitIndex {
 			if b := filepath.Base(e.Path); b != "" && b != "." && strings.Contains(text, b) {
 				return true
 			}
