@@ -189,6 +189,31 @@ func (st *state) requireTrustedLine(c *call, what string) {
 	}
 }
 
+// gitIndexChange lists the index write of git add, rm --cached or mv. Where the
+// index cannot be copied, the command asks without giving up the line's other
+// copies: it changes nothing else in the tree (review of #591).
+func (st *state) gitIndexChange(c *call, dirOpt, wd, root, what string) {
+	n := len(st.an.Issues)
+	if st.gitIndexRepo(c, dirOpt, wd, root, what+" changes the index") {
+		st.askUntrustedIndex(c, what+" changes")
+		st.gitIndexWrite(c, wd)
+	}
+	for i := n; i < len(st.an.Issues); i++ {
+		if st.an.Issues[i].Kind == IssueUnresolved {
+			st.an.Issues[i].Kind = IssueUnfollowed
+		}
+	}
+}
+
+// askUntrustedIndex asks about a change to the index on a line requireTrustedLine
+// would not trust. What the command changes is still listed, so the ask keeps the
+// line's copies (review of #591).
+func (st *state) askUntrustedIndex(c *call, what string) {
+	if !st.lineTrustsClean() {
+		st.issue(IssueUnfollowed, c.src, what+" the index on a line that holds more than this one git command, cd and read-only commands")
+	}
+}
+
 // shellState are the builtins of the read-only set that can change what a later
 // command on the line does, or run one, and the editors, which can write.
 var shellState = setOf(`trap set shopt unset read mapfile readarray getopts alias unalias hash let shift

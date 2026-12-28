@@ -1682,21 +1682,13 @@ func ruleGit(st *state, c *call) {
 		if gitDryRun(rest) {
 			return
 		}
-		if !st.gitIndexRepo(c, dirOpt, wd, root, "git add changes the index") {
-			return
-		}
-		st.requireTrustedLine(c, "git add changes the index")
-		st.gitIndexWrite(c, wd)
+		st.gitIndexChange(c, dirOpt, wd, root, "git add")
 	case "rm":
 		if o.has("cached") {
 			if gitDryRun(rest) {
 				return
 			}
-			if !st.gitIndexRepo(c, dirOpt, wd, root, "git rm --cached changes the index") {
-				return
-			}
-			st.requireTrustedLine(c, "git rm --cached changes the index")
-			st.gitIndexWrite(c, wd)
+			st.gitIndexChange(c, dirOpt, wd, root, "git rm --cached")
 			return
 		}
 		// A repository named by the environment is not the one around the folder,
@@ -1722,11 +1714,7 @@ func ruleGit(st *state, c *call) {
 		if gitDryRun(rest) {
 			return
 		}
-		if !st.gitIndexRepo(c, dirOpt, wd, root, "git mv changes the index") {
-			return
-		}
-		st.requireTrustedLine(c, "git mv changes the index")
-		st.gitIndexWrite(c, wd)
+		st.gitIndexChange(c, dirOpt, wd, root, "git mv")
 	case "push":
 		if o.has("f", "force", "force-with-lease", "delete", "d", "mirror", "prune") {
 			st.unrec(c, "git push rewrites or deletes remote history")
@@ -2211,7 +2199,7 @@ func (st *state) gitIndexWrite(c *call, wd string) {
 	}
 	if d := st.gitDir(c, wd); d != "" {
 		if p := filepath.Join(d, "index"); st.exists(p) {
-			st.add(c, Effect{Kind: Write, Path: p})
+			st.add(c, Effect{Kind: Write, Path: p, GitIndex: true})
 		}
 	}
 }

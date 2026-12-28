@@ -5,6 +5,7 @@ import (
 	"context"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -807,4 +808,98 @@ func TestGitInAFolderTheLineRepointsAsks(t *testing.T) {
 		"mv o y && git -C y/o rm -qf f",
 		"mv o y && git -C d/o rm -qf f",
 		"git -C o rm -qf f && mv o p")
+}
+
+// approveAndUndo runs a line, saying yes to every question, then undoes it.
+func approveAndUndo(t *testing.T, mode, line string) {
+	t.Helper()
+	server := scriptedOllamaServer(t, []string{line, "DONE"})
+	defer server.Close()
+	var out, errOut, questions bytes.Buffer
+	journal := filepath.Join(t.TempDir(), "undo.log")
+	confirm := func(q string) bool { questions.WriteString(q + "\n"); return true }
+	runLoop(context.Background(), ollama.New(server.URL), "m", "tidy", confirm, &out, &errOut, journal)
+	said := questions.String() + errOut.String()
+	entry, ok, err := undo.PeekLastJournal(journal)
+	if err != nil || !ok {
+		t.Fatalf("no journal entry: ok=%v err=%v\n%s", ok, err, said)
+	}
+	if res := undo.ApplySafely(entry); len(res.Errs) != 0 || res.Aborted {
+		t.Errorf("undo errors: %v (aborted %v)\n%s", res.Errs, res.Aborted, said)
+	}
+}
+
+// A move that fails, because the destination already holds that name, moves nothing:
+// your own file there is not one the line made, so a later write to it is saved
+// (review of #591).
+func TestAFailedMoveDoesNotMarkYourFileAsMadeByTheLine(t *testing.T) {
+	for _, mode := range []string{"strict", "capture"} {
+		for _, line := range []string{
+			"mkdir t && echo x > t/keep; mv t dst; echo z > dst/t/keep",
+			"mkdir t && echo x > t/keep; false && mv t dst; echo z > dst/t/keep",
+		} {
+			t.Run(mode+"/"+strings.NewReplacer("&&", "then", " ", "_", "/", "~").Replace(line), func(t *testing.T) {
+				dir := t.TempDir()
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				t.Setenv("SYNAPSE_RESOLVE", "never")
+				keep := filepath.Join(dir, "dst", "t", "keep")
+				put(t, keep, "MINE\n")
+				t.Chdir(dir)
+				approveAndUndo(t, mode, line)
+				if got, err := os.ReadFile(keep); err != nil || string(got) != "MINE\n" {
+					t.Errorf("after undo dst/t/keep = %q %v, want MINE", got, err)
+				}
+			})
+		}
+	}
+}
+
+// Asking about git add, git mv or git rm --cached on a line with more on it must not
+// give up the plan: the files and the index still come back (review of #591).
+func TestAnAskedIndexChangeKeepsTheLinesCopies(t *testing.T) {
+	if !effects.SandboxAvailable() {
+		testenv.Unavailable(t, "no read-only sandbox: the repository cannot be read")
+	}
+	for _, mode := range []string{"strict", "capture"} {
+		for _, line := range []string{
+			"git mv sub s2 && echo n > s2/f",
+			"git add c.txt && git mv c.txt important2 && git rm -q -f important2",
+			"git add important && git rm -q -f important",
+		} {
+			t.Run(mode+"/"+strings.NewReplacer("&&", "then", " ", "_", "/", "~").Replace(line), func(t *testing.T) {
+				dir := t.TempDir()
+				t.Setenv("HOME", t.TempDir())
+				t.Setenv("SYNAPSE_ANALYSIS", mode)
+				t.Setenv("SYNAPSE_RESOLVE", "auto")
+				runGit(t, dir, "init", "-q", "-b", "main")
+				put(t, filepath.Join(dir, "important"), "i\n")
+				put(t, filepath.Join(dir, "c.txt"), "c\n")
+				put(t, filepath.Join(dir, "sub", "f"), "f\n")
+				runGit(t, dir, "add", "-A")
+				runGit(t, dir, "commit", "-qm", "one")
+				put(t, filepath.Join(dir, "important"), "i\ndirty\n")
+				t.Chdir(dir)
+				before := workFiles(t, dir)
+				index := indexOf(t, dir)
+				approveAndUndo(t, mode, line)
+				if after := workFiles(t, dir); !maps.Equal(after, before) {
+					t.Errorf("after undo the files are %q, were %q", after, before)
+				}
+				if after := indexOf(t, dir); after != index {
+					t.Errorf("after undo the index is:\n%s\nwas:\n%s", after, index)
+				}
+			})
+		}
+	}
+}
+
+// indexOf lists what a repository's index holds.
+func indexOf(t *testing.T, dir string) string {
+	t.Helper()
+	out, err := exec.Command("git", "-C", dir, "ls-files", "-s").Output()
+	if err != nil {
+		t.Fatalf("git ls-files: %v", err)
+	}
+	return string(out)
 }

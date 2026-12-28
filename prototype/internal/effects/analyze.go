@@ -2137,7 +2137,7 @@ func (st *state) changesUnder(roots []string) (added, changed bool) {
 		}
 	}
 	for _, e := range st.an.Effects {
-		if (e.Kind == Write || e.Kind == Meta) && under(e.Path) {
+		if (e.Kind == Write || e.Kind == Meta) && !e.GitIndex && under(e.Path) {
 			changed = true
 		}
 	}
@@ -2459,7 +2459,8 @@ func (st *state) askOnce(why string) {
 // unmake forgets that the line made p or anything under it. When p was moved, to
 // movedTo, what the line made under it is under movedTo now: forgotten, a file moved
 // into a folder that was then renamed read as missing, so moving it on went unseen
-// and a later write to it was not saved (#552).
+// and a later write to it was not saved (#552). Nothing is carried to a name the disk
+// already holds: the move may fail there, and the file is the person's, to be saved.
 func (st *state) unmake(p, movedTo string) {
 	p = canonSpelling(p)
 	delete(st.virt.created, p)
@@ -2472,8 +2473,7 @@ func (st *state) unmake(p, movedTo string) {
 		}
 	}
 	for q := range carried {
-		if movedTo != "" {
-			n := canonSpelling(movedTo) + strings.TrimPrefix(q, p)
+		if n := canonSpelling(movedTo) + strings.TrimPrefix(q, p); movedTo != "" && !onDisk(n) {
 			st.virt.created[n] = st.virt.created[q]
 			if st.virt.madeEmpty[q] {
 				st.virt.madeEmpty[n] = true
@@ -2486,6 +2486,12 @@ func (st *state) unmake(p, movedTo string) {
 		delete(st.virt.madeEmpty, q)
 		delete(st.virt.maybeMade, q)
 	}
+}
+
+// onDisk reports that something is at p now, a link included.
+func onDisk(p string) bool {
+	_, err := os.Lstat(p)
+	return err == nil
 }
 
 // emptyByNow reports whether dir will be an empty directory when the command at hand
