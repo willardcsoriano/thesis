@@ -947,10 +947,12 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		}
 		extras := detectRiskExtras(cmd)
 		extras.ownState = touchesOwnState(cmd, gd)
+		// The analysis, when on, asks about these itself.
+		extras.misread = gd == nil && precapture.Misread(cmd)
 		// Without undo, nothing that changes files may run unasked; with the
 		// analysis off there is no telling what does, so everything asks.
 		changesWithoutUndo := cfg.noUndo && (gd == nil || gd.Analysis == nil || !gd.Analysis.ReadOnly())
-		if verdict == classifier.Irreversible || (gd != nil && gd.Confirm) || extras.privileged || extras.network || extras.ownState || changesWithoutUndo || len(extras.emptiesBeforeReading) > 0 {
+		if verdict == classifier.Irreversible || (gd != nil && gd.Confirm) || extras.privileged || extras.network || extras.ownState || changesWithoutUndo || extras.misread || len(extras.emptiesBeforeReading) > 0 {
 			if verdict != classifier.Irreversible {
 				switch {
 				case gd != nil && gd.Confirm:
@@ -961,6 +963,8 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 					reason = "undo is not available"
 				case len(extras.emptiesBeforeReading) > 0 && !extras.privileged && !extras.network:
 					reason = "empties a file before reading it"
+				case extras.misread && !extras.privileged && !extras.network:
+					reason = "holds file names the shell may read differently"
 				case extras.privileged:
 					reason = "uses administrator rights"
 				default:

@@ -2,7 +2,7 @@
 
 ## Overview
 
-Families of defects in the recoverability analysis (`prototype/internal/effects`), recorded on 2026-12-28 under issue #552, each a rare line shape that could run without asking and cost a file or leave the work tree changed. Modelling each new spelling exactly had not ended, so these shapes now ask instead. One family is a name the line removed or moved away and then made again, which undo could not tell apart. Another is a command read as read-only by its words while a git variable or an `xargs` argument made it write a file or run a program. A third is git moving the work tree to a start point it then cannot track.
+Families of defects in what runs unasked or is promised back by undo, recorded on 2026-12-28 under issue #552, each a rare line shape that could run without asking and cost a file or leave the work tree changed. Modelling each new spelling exactly had not ended, so these shapes now ask instead. One family is a name the line removed or moved away and then made again, which undo could not tell apart. Another is a command read as read-only by its words while a git variable or an `xargs` argument made it write a file or run a program. A third is git moving the work tree to a start point it then cannot track. A fourth is found with the analysis off: a line whose file names the copy made before running reads differently from bash.
 
 ## Table of Contents
 
@@ -11,6 +11,7 @@ Families of defects in the recoverability analysis (`prototype/internal/effects`
   - [A name removed and made again](#a-name-removed-and-made-again)
   - [Git variables and xargs options](#git-variables-and-xargs-options)
   - [Tracking a start point under refs/remotes](#tracking-a-start-point-under-refsremotes)
+  - [Words the copy reads differently, with the analysis off](#words-the-copy-reads-differently-with-the-analysis-off)
 
 ## Details
 
@@ -61,3 +62,19 @@ Answers #535, which follows #466 and #523.
 **Not covered:** `branch.autoSetupMerge=always` or `inherit`, which track from other start points.
 
 **Tests:** `TestTrackingARemoteRefAsks` in `prototype/cmd/synapse/rareshapes_test.go` declines each asked line with the resolver on, with no remote and with two, and `prototype/internal/effects/gittrack_test.go` covers the asked and unasked spellings.
+
+### Words the copy reads differently, with the analysis off
+
+Answers #550. With `SYNAPSE_ANALYSIS=off` nothing but the pattern list and the copy made before running stands between a line and a loss, and both read the line's text.
+
+**Command shape:** `cd sub && truncate -s0 a:~` (also `cp` and `mv`), `cd y=~; git clean -fdx`, and `rm f<CR><LF>echo done`, where `<CR>` is a carriage return.
+
+**Cost:** bash keeps a carriage return as part of a word and may expand a `~` after `=` or `:` differently from the text, so the copy missed the file. The line either ran unasked or was approved on the promise that undo could put things back.
+
+**Fix:** a line holding a carriage return, or an unquoted `~` after `=` or `:`, asks and says that undo will not be able to bring things back (`precapture.Misread`). A line whose only commands are `cd` and `rm` is left alone for the `~`, since those two are followed with the words as bash keeps them.
+
+**What now asks that ran before:** with the analysis off, reads such as `ls a:~`.
+
+**Not covered:** the writes after a `cd` that the copy does not follow without any of these characters (`cd sub && truncate -s0 a`), and `mv` onto an existing file, which the pattern list does not flag.
+
+**Tests:** `TestWithTheAnalysisOffALineBashReadsDifferentlyAsks` in `prototype/cmd/synapse/rareshapes_test.go` declines each line and requires the warning and unchanged files; `prototype/internal/precapture/misread_test.go` covers what is and is not read as such a line.

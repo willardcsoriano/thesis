@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"mvdan.cc/sh/v3/syntax"
+
 	"synapseos/internal/classifier"
 	"synapseos/internal/executor"
 	"synapseos/internal/termsafe"
@@ -29,6 +31,9 @@ type Runner func(ctx context.Context, dir, line string) executor.Result
 // or that holds a git clean next to a part whose effect cannot be told without
 // running it, and for a git reset --hard that may be of another repository.
 func Covered(cmd, wd string) bool {
+	if Misread(cmd) {
+		return false
+	}
 	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) {
 		return false
 	}
@@ -44,6 +49,47 @@ func Covered(cmd, wd string) bool {
 		}
 	}
 	return coveredLine(cmd, wd)
+}
+
+// Misread reports a line whose words the copy made before running may read
+// differently from bash: one holding a carriage return, which bash keeps as
+// part of a word and the parser ends the word at, or an unquoted ~ after = or :,
+// which bash may expand where the text keeps it (#550). cd and rm are followed
+// with such words as bash keeps them, so a line of those alone is not one.
+func Misread(cmd string) bool {
+	if strings.ContainsRune(cmd, '\r') {
+		return true
+	}
+	if !strings.Contains(cmd, "=~") && !strings.Contains(cmd, ":~") {
+		return false
+	}
+	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
+	if err != nil {
+		return true
+	}
+	tilde, other := false, false
+	syntax.Walk(f, func(n syntax.Node) bool {
+		switch n := n.(type) {
+		case *syntax.Word:
+			tilde = tilde || laterTilde(n)
+		case *syntax.Redirect:
+			other = other || n.Word != nil && laterTilde(n.Word)
+		case *syntax.CallExpr:
+			args := n.Args
+			for len(args) > 1 {
+				if v, _, ok := plainWord(args[0]); !ok || (v != "command" && v != "builtin") {
+					break
+				}
+				args = args[1:]
+			}
+			if len(args) > 0 {
+				v, _, ok := plainWord(args[0])
+				other = other || !ok || (v != "cd" && v != "rm")
+			}
+		}
+		return true
+	})
+	return tilde && other
 }
 
 // coveredLine is Covered for one line, without reading its substitutions.

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -342,4 +343,47 @@ func TestTrackingARemoteRefAsks(t *testing.T) {
 		{"git checkout -b nb origin/rside", true},
 		{"git switch -c nb origin/rside", true},
 	})
+}
+
+// With the analysis off, a line whose words the copy made before running may
+// read differently from bash asks, and says undo will not bring files back.
+// Each of these lost a file after undo, unasked or with that promise (#550).
+func TestWithTheAnalysisOffALineBashReadsDifferentlyAsks(t *testing.T) {
+	for _, line := range []string{
+		"cd sub && truncate -s0 a:~",
+		"cd sub && cp ../keep a:~",
+		"cd sub && mv ../keep a:~",
+		"rm f\r\necho done",
+		"cd y=~; git clean -fdx",
+		"cp keep a\r && echo done",
+		"command cd sub && mv ../keep a:~",
+		"cd sub && echo x > a:~",
+	} {
+		t.Run(line, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", "off")
+			dir := filepath.Join(t.TempDir(), "work")
+			runGit(t, "", "init", "-q", dir)
+			for _, name := range []string{"f\r", "keep", "a\r", "sub/a:~", "y=~/g"} {
+				put(t, filepath.Join(dir, name), "content of "+name+"\n")
+			}
+			t.Chdir(dir)
+			before := fileContents(t, dir)
+			server := scriptedOllamaServer(t, []string{line, "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			asked := false
+			decline := func(string) bool { asked = true; return false }
+			runLoop(context.Background(), ollama.New(server.URL), "m", "clean up", decline, &out, &errOut, filepath.Join(t.TempDir(), "undo.log"))
+			if !asked {
+				t.Fatalf("ran without asking:\n%s", errOut.String())
+			}
+			if !strings.Contains(errOut.String(), "undo will NOT") {
+				t.Errorf("did not warn that undo will not restore:\n%s", errOut.String())
+			}
+			if after := fileContents(t, dir); !maps.Equal(after, before) {
+				t.Errorf("files changed after the answer no: %q, were %q", after, before)
+			}
+		})
+	}
 }
