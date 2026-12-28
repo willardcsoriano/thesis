@@ -4,9 +4,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 func TestBuildEntrySimpleMove(t *testing.T) {
@@ -1136,5 +1138,88 @@ func TestApplyDoesNotClearAFolderHoldingOtherFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(other); err != nil {
 		t.Errorf("a file the line did not make was removed: %v", err)
+	}
+}
+
+// A line can name a pipe or a terminal as a file it writes to. Opening one to
+// copy it waits for input, so the line never runs (#560).
+func TestBackupContentReadsOnlyRegularFiles(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	file, fifo := filepath.Join(dir, "file"), filepath.Join(dir, "fifo")
+	if err := os.WriteFile(file, []byte("kept\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mkfifo(fifo, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	toFile, toFifo := filepath.Join(dir, "to-file"), filepath.Join(dir, "to-fifo")
+	for link, target := range map[string]string{toFile: file, toFifo: fifo} {
+		if err := os.Symlink(target, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	type result struct {
+		backups []ContentBackup
+		errs    []error
+	}
+	done := make(chan result, 1)
+	go func() {
+		backups, errs := BackupContent([]string{fifo, toFifo, os.DevNull, dir, file, toFile})
+		done <- result{backups, errs}
+	}()
+	select {
+	case r := <-done:
+		var copied, linked []string
+		for _, b := range r.backups {
+			if b.BackupPath == "" {
+				linked = append(linked, b.Path)
+				continue
+			}
+			copied = append(copied, b.Path)
+		}
+		if len(r.errs) != 0 || !slices.Equal(copied, []string{file, toFile}) {
+			t.Fatalf("copied %v with errors %v, want only %s and %s", copied, r.errs, file, toFile)
+		}
+		if !slices.Equal(linked, []string{toFifo}) {
+			t.Fatalf("recorded the links %v, want only %s", linked, toFifo)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("BackupContent is still waiting on a pipe")
+	}
+}
+
+// A record of a link with no file behind it has nothing to write while the link
+// stands: it is dropped from the entry, and undo leaves the link where it is.
+func TestAnIntactLinkRecordChangesNothing(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	link := filepath.Join(dir, "l")
+	if err := os.Symlink(os.DevNull, link); err != nil {
+		t.Fatal(err)
+	}
+	backups, errs := BackupContent([]string{link})
+	if len(errs) != 0 || len(backups) != 1 {
+		t.Fatalf("backups %v, errors %v", backups, errs)
+	}
+	if kept := writtenBackups(backups, nil); len(kept) != 0 {
+		t.Errorf("an untouched link keeps its record: %v", kept)
+	}
+	entry := Entry{Dir: dir, ContentBackups: backups}
+	if aside := WillSetAside(entry); len(aside) != 0 {
+		t.Errorf("undo would set aside %v", aside)
+	}
+	if res := ApplySafely(entry); len(res.Errs) != 0 || len(res.Kept) != 0 {
+		t.Errorf("undo kept %v, errors %v", res.Kept, res.Errs)
+	}
+	if text, err := os.Readlink(link); err != nil || text != os.DevNull {
+		t.Errorf("after undo the link is %q %v", text, err)
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if kept := writtenBackups(backups, nil); len(kept) != 1 {
+		t.Errorf("a removed link lost its record: %v", kept)
 	}
 }

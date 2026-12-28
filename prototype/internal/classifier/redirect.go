@@ -34,6 +34,8 @@ type redirectReading struct {
 	// unknown is set when the command truncates a file that cannot be told
 	// from its text, so the person cannot be promised a copy of it.
 	unknown bool
+	// moved is set when some command of the line changes folder.
+	moved bool
 	// blind is set when a command replaces files whose names the reading cannot
 	// resolve: its operands follow a change of folder, or an option names the
 	// folder they go to.
@@ -44,6 +46,10 @@ type redirectReading struct {
 // command: a name known only at run time, a relative name in a line that
 // changes folder, or a script holding a '>' that could not be read.
 func RedirectTargetsUnknown(cmd string) bool { return readRedirects(cmd).unknown }
+
+// ChangesFolder reports a line holding a command that runs in another folder, in
+// a substitution or a script it runs too.
+func ChangesFolder(cmd string) bool { return readRedirects(cmd).moved }
 
 type redirectFindings struct {
 	writes []redirectWrite
@@ -79,7 +85,7 @@ func readRedirects(cmd string) redirectReading {
 		return found.moved && !filepath.IsAbs(target) || setsHome && strings.HasPrefix(target, "~/")
 	}
 	sort.SliceStable(writes, func(i, j int) bool { return writes[i].offset < writes[j].offset })
-	r := redirectReading{args: string(blanked), unknown: found.unknown, blind: found.moved && found.writer || found.aimed}
+	r := redirectReading{args: string(blanked), unknown: found.unknown, moved: found.moved, blind: found.moved && found.writer || found.aimed}
 	for _, w := range writes {
 		if elsewhere(w.target) {
 			r.unknown = true
