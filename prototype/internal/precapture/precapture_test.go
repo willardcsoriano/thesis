@@ -246,3 +246,44 @@ func TestSubstitutionCommandsAreBackedUpAndCovered(t *testing.T) {
 		})
 	}
 }
+
+// #589: Backup saves the first command of each overwriting shape, so a line
+// with two overwrites is not covered and the question says undo will not bring
+// the files back. A line with one overwrite stays covered.
+func TestCoveredSeveralOverwrites(t *testing.T) {
+	wd := t.TempDir()
+	for _, name := range []string{"a", "important", "sub/a", "dev.img"} {
+		p := filepath.Join(wd, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(name+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for cmd, want := range map[string]bool{
+		"truncate -s0 a": true,
+		"sed -i d a":     true,
+		"cp important a": true,
+		"echo x | tee a": true,
+		"truncate -s0 a && truncate -s0 important":       false,
+		"sed -i d a; sed -i d important":                 false,
+		"cp important a; cp a sub/a":                     false,
+		"truncate -s0 sub/a && x=$(sed -i d a)":          false,
+		"sed -i d a && truncate -s0 important":           false,
+		"truncate -s0 a\ntruncate -s0 important":         false, // a newline separates them
+		"dd if=/dev/zero of=dev.img; dd if=a of=dev.img": false,
+		// One of each kind: each reader saves its own file.
+		"cp important a && echo x | tee sub/a":                    true,
+		"dd if=/dev/zero of=dev.img; truncate -s0 a":              true,
+		"cp important new1; cp a new2":                            true,  // neither replaces a file
+		"sed -n p a; sed -i d a":                                  true,  // one in-place edit
+		"sed -i s/a/z/ \\\n a":                                    true,  // a continuation line is one command
+		"sed -i s/a/\\\"/ a ; sed -i s/important/\\\"/ important": false, // an escaped quote opens no string
+		"echo $(truncate -s0 a) $(truncate -s0 sub/a)":            true,  // Backup reads each substitution
+	} {
+		if got := Covered(cmd, wd); got != want {
+			t.Errorf("Covered(%q) = %v, want %v", cmd, got, want)
+		}
+	}
+}

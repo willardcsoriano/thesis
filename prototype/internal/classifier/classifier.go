@@ -487,6 +487,19 @@ var awkInPlaceFlag = regexp.MustCompile(`-i\s+inplace\b`)
 // last. Fixing this properly needs each command's actual flag arity, which
 // is real getopt-parsing knowledge this package trades away by design.
 func ContentMutationTargets(cmd, wd string) []string {
+	return contentMutationTargets(cmd, wd, true)
+}
+
+// FirstSegmentContentTargets is ContentMutationTargets as it was before a
+// later in-place edit on the line was read too (#589): what the line's first
+// sed or awk, truncate, tee and redirects name, and nothing a later part adds.
+// The undo journal uses it to tell the lines the directory diff covered
+// (nothing was saved) from the lines that are now saved by content.
+func FirstSegmentContentTargets(cmd, wd string) []string {
+	return contentMutationTargets(cmd, wd, false)
+}
+
+func contentMutationTargets(cmd, wd string, laterEdits bool) []string {
 	resolve := func(p string) string {
 		if filepath.IsAbs(p) {
 			return p
@@ -534,6 +547,27 @@ func ContentMutationTargets(cmd, wd string) []string {
 	if seg := awkSegment.FindString(cmd); seg != "" && awkInPlaceFlag.MatchString(seg) {
 		return withRedirected(lastNonFlagToken(seg))
 	}
+	// A read-only "sed -n p a" before "sed -i d a" leaves the first segment
+	// without the flag, so the edit that follows is saved too. It is added to
+	// the redirected files, not returned, so the truncate and tee below still
+	// run and what main saved on such a line is still saved.
+	for _, found := range []struct{ segments, flag *regexp.Regexp }{
+		{sedSegment, sedInPlaceFlag}, {awkSegment, awkInPlaceFlag},
+	} {
+		if !laterEdits {
+			break
+		}
+		seg := firstMatching(found.segments, found.flag, cmd)
+		if seg == "" {
+			continue
+		}
+		for _, t := range lastNonFlagToken(seg) {
+			// A pipe or device has no content to save and can block the open.
+			if !slices.Contains(redirected, t) && !special(t) {
+				redirected = append(redirected, t)
+			}
+		}
+	}
 	if seg := truncateSegment.FindString(cmd); seg != "" {
 		return withRedirected(lastNonFlagToken(seg))
 	}
@@ -549,6 +583,17 @@ func ContentMutationTargets(cmd, wd string) []string {
 		return withRedirected(targets)
 	}
 	return redirected
+}
+
+// firstMatching is the first segment of cmd that segments finds and flag
+// matches, or "".
+func firstMatching(segments, flag *regexp.Regexp, cmd string) string {
+	for _, seg := range segments.FindAllString(cmd, -1) {
+		if flag.MatchString(seg) {
+			return seg
+		}
+	}
+	return ""
 }
 
 // rmSegment isolates an rm command's own segment of the line, the same

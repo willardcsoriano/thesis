@@ -12,11 +12,12 @@ import (
 // read is listed and captured before the approved line runs, so an asked line keeps the
 // copies it would have had.
 
-// exactLongOpts holds every long option of the commands whose rules look options up by
-// their full names. getopt_long takes any unambiguous prefix of one, so such a rule
-// read a shortened option as no option at all: rm --recurs d was analysed as a plain
-// rm of a folder, which removes nothing (#491). A command with a rule, no entry here
-// and no reader of its own (ownLongOpts) has every long option asked about.
+// exactLongOpts lists, for the commands whose rules look options up by their full
+// names, the long options a line may spell out without being asked about. getopt_long
+// takes any unambiguous prefix of one, so such a rule read a shortened option as no
+// option at all: rm --recurs d was analysed as a plain rm of a folder, which removes
+// nothing (#491). A command with a rule, no entry here and no reader of its own
+// (ownLongOpts) has every long option asked about.
 var exactLongOpts = map[string]string{
 	"rm":       "dir force interactive no-preserve-root one-file-system preserve-root recursive verbose",
 	"rmdir":    "ignore-fail-on-non-empty parents verbose",
@@ -62,7 +63,8 @@ var prefixesRead = map[string]string{
 // curlRead are the long options ruleCurl and curlSends read, and cookie, a whole
 // option that starts like one of them.
 var curlRead = strings.Fields("config cookie cookie-jar data data-ascii data-binary data-raw data-urlencode dump-header " +
-	"form form-string get json output output-dir remote-name request stderr trace trace-ascii upload-file")
+	"form form-string get json output output-dir remote-name request stderr trace trace-ascii upload-file " +
+	"alt-svc etag-save globoff hsts libcurl next remote-header-name remote-name-all ssl ssl-sessions write-out")
 
 // shortenedCurlOpt returns the first long option in args that is the start of one
 // curl's rule reads. Some curl builds take such a start as the whole option and
