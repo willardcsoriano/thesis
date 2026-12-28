@@ -29,4 +29,6 @@ Defect #542 in the pre-run save (`prototype/internal/precapture`): inside `if`, 
 
 **Cause:** the save listed `ln` and `ln/f`, and dropped `ln/f` as covered by a listed path. Saving a link saves nothing under it.
 
-**Fix:** where a link is among the paths to save, each path is saved under the real name of its folder, so the link and the file are saved apart. `prototype/cmd/synapse/cdlink_test.go` runs 16 lines in the three modes; 15 of them failed with the analysis off before the fix.
+**Fix:** each path is saved under the real name of its folder, so the link and the file are saved apart. `prototype/cmd/synapse/cdlink_test.go` runs these lines in the three modes.
+
+**Second finding (review of that fix):** a link inside a listed folder had the same effect: in `rm dd/ln2/f; cd sub; rm -r dd; cd -`, where `dd/ln2` links to a folder, saving `dd` saved the link and nothing behind it, and `dd/ln2/f` was dropped as covered. With the analysis on, `rm dd/ln2/f; rm -r dd` lost the file the same way, with no warning, through the analysis's own save plan. Both save steps now judge what a folder covers by where the file really is.

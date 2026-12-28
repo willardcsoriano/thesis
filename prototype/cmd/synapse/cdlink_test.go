@@ -16,7 +16,8 @@ import (
 // be left out of the pre-run save: it was listed under the link's name, and a
 // listed path is taken to cover what is under it, but saving a link saves
 // nothing under it. Saving from every folder the line reaches (#542) lists the
-// link on lines where its rm runs elsewhere or not at all. Each line is run
+// link on lines where its rm runs elsewhere or not at all. The same held for a
+// link inside a listed folder. Each line is run
 // through the loop and approved, then undone: every file and link must be back
 // as it was, unless the person was told undo would not work.
 func TestFileRemovedThroughALinkTheLineAlsoRemoves(t *testing.T) {
@@ -39,6 +40,13 @@ func TestFileRemovedThroughALinkTheLineAlsoRemoves(t *testing.T) {
 		// A link to the link.
 		"rm two/f; rm ln",
 		"rm two/f; rm two ln",
+		// The link is inside a listed folder, which is saved with the link
+		// and nothing behind it.
+		"rm dd/ln2/f; cd sub; rm -r dd; cd -",
+		"rm dd/ln2/f; cd sub; rm -rf dd; cd nothere",
+		"rm dd/ln2/f; cd sub; rm -r dd; false && cd ..",
+		"rm dd/ln2/f; rm -r dd",
+		"rm dd/ln2/*; rm -rf dd/",
 	} {
 		for _, mode := range []string{"strict", "capture", "off"} {
 			t.Run(mode+"/"+line, func(t *testing.T) {
@@ -47,10 +55,11 @@ func TestFileRemovedThroughALinkTheLineAlsoRemoves(t *testing.T) {
 				dir := filepath.Join(t.TempDir(), "work")
 				put(t, filepath.Join(dir, "d", "f"), "content of d/f\n")
 				put(t, filepath.Join(dir, "d", "g"), "content of d/g\n")
+				put(t, filepath.Join(dir, "dd", "h"), "content of dd/h\n")
 				if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
 					t.Fatal(err)
 				}
-				links := map[string]string{"ln": "d", "two": "ln"}
+				links := map[string]string{"ln": "d", "two": "ln", "dd/ln2": "../d"}
 				for name, to := range links {
 					if err := os.Symlink(to, filepath.Join(dir, name)); err != nil {
 						t.Fatal(err)

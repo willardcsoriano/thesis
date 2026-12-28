@@ -750,13 +750,12 @@ func unquotePath(p string) (string, bool) {
 // outermost drops repeats and paths inside another listed directory, which is
 // saved, and put back, with everything in it.
 //
-// A link is saved as the link alone, so a path named through one is not covered
-// by it: where a link is listed, every path goes under the real name of its
-// folder first, and the link and the file are saved apart (#542).
+// A link is saved as the link alone, whether it is listed or sits inside a
+// listed directory, so a path named through one is not covered by either: every
+// path goes under the real name of its folder first, and the link and the file
+// are saved apart (#542).
 func outermost(paths []string) []string {
-	if slices.ContainsFunc(paths, func(p string) bool { return isSymlink("", filepath.Clean(p)) }) {
-		paths = inRealFolders(paths)
-	}
+	paths = inRealFolders(paths)
 	listed := map[string]bool{}
 	for _, p := range paths {
 		listed[filepath.Clean(p)] = true
