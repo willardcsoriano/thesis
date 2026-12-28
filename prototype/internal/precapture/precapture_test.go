@@ -53,6 +53,12 @@ func TestCovered(t *testing.T) {
 		"git clean -fd -e a=~":                  false, // bash expands the tilde after = (#485)
 		"git clean -fd -e keep:~":               false,
 		"git clean -fd -e 'a'":                  true,
+		// #550: the ask rule for what the reader takes differently from bash.
+		"rm f\r\necho done":    false,
+		"rm f\necho done":      true,
+		"cd y=~; rm a":         false,
+		"echo a=~ > /dev/null": true,
+		"cd sub; rm ~a":        true,
 	} {
 		if got := Covered(cmd, wd); got != want {
 			t.Errorf("Covered(%q) = %v, want %v", cmd, got, want)

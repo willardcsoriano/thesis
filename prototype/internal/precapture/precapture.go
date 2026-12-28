@@ -28,7 +28,12 @@ type Runner func(ctx context.Context, dir, line string) executor.Result
 // writes a file its text does not name, that moves something and also removes,
 // or that holds a git clean next to a part whose effect cannot be told without
 // running it, and for a git reset --hard that may be of another repository.
+// It is false for a line this package would read differently from bash (see
+// readsDifferentlyFromBash).
 func Covered(cmd, wd string) bool {
+	if readsDifferentlyFromBash(cmd) {
+		return false
+	}
 	if classifier.IsOptionedGitResetHard(cmd) || classifier.RedirectTargetsUnknown(cmd) {
 		return false
 	}
@@ -44,6 +49,16 @@ func Covered(cmd, wd string) bool {
 		}
 	}
 	return coveredLine(cmd, wd)
+}
+
+// readsDifferentlyFromBash reports a carriage return, which the reader takes
+// for a separator and bash keeps in the word (so "rm f<CR>" removes a file named
+// f<CR>). It is rare, so the line asks and says undo may not bring files back
+// instead of the reader modelling the spelling (#550, the ask rule of #552, D34
+// "unknown asks"): a question costs one answer, a file lost unasked cannot be
+// brought back.
+func readsDifferentlyFromBash(cmd string) bool {
+	return strings.Contains(cmd, "\r")
 }
 
 // coveredLine is Covered for one line, without reading its substitutions.
