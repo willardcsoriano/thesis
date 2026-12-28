@@ -487,6 +487,19 @@ var awkInPlaceFlag = regexp.MustCompile(`-i\s+inplace\b`)
 // last. Fixing this properly needs each command's actual flag arity, which
 // is real getopt-parsing knowledge this package trades away by design.
 func ContentMutationTargets(cmd, wd string) []string {
+	return contentMutationTargets(cmd, wd, true)
+}
+
+// FirstSegmentContentTargets is ContentMutationTargets as it was before a
+// later in-place edit on the line was read too (#589): what the line's first
+// sed or awk, truncate, tee and redirects name, and nothing a later part adds.
+// The undo journal uses it to tell the lines the directory diff covered
+// (nothing was saved) from the lines that are now saved by content.
+func FirstSegmentContentTargets(cmd, wd string) []string {
+	return contentMutationTargets(cmd, wd, false)
+}
+
+func contentMutationTargets(cmd, wd string, laterEdits bool) []string {
 	resolve := func(p string) string {
 		if filepath.IsAbs(p) {
 			return p
@@ -541,6 +554,9 @@ func ContentMutationTargets(cmd, wd string) []string {
 	for _, found := range []struct{ segments, flag *regexp.Regexp }{
 		{sedSegment, sedInPlaceFlag}, {awkSegment, awkInPlaceFlag},
 	} {
+		if !laterEdits {
+			break
+		}
 		seg := firstMatching(found.segments, found.flag, cmd)
 		if seg == "" {
 			continue
