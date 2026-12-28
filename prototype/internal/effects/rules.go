@@ -1536,6 +1536,10 @@ func ruleWget(st *state, c *call) {
 	if unseen != "" {
 		st.unresolved(c, unseen)
 	}
+	if wgetShortened(o) {
+		st.unresolved(c, "wget reads a shortened option that is not read here")
+		return
+	}
 	// wget obeys the last -O and -P. Which one is last depends on reading every option
 	// as wget does, so each value given counts (#558).
 	// -k and --convert-file-only rewrite what was saved; with -K the file as fetched is
@@ -1552,10 +1556,10 @@ func ruleWget(st *state, c *call) {
 		}
 		return
 	}
-	if o.has("spider") {
+	if wgetSpiders(o) {
 		return // saves none of what it fetches
 	}
-	if o.has("r", "recursive", "m", "mirror", "p", "page-requisites", "i", "input-file") || hasAny(c.args, "--content-disposition", "--trust-server-names") {
+	if o.has("r", "recursive", "m", "mirror", "p", "page-requisites", "i", "input-file", "content-disposition", "trust-server-names") {
 		st.unresolved(c, "wget takes its file names from the server or another file")
 		return
 	}
@@ -1564,6 +1568,11 @@ func ruleWget(st *state, c *call) {
 	// Both replace a file already there in forms that would otherwise save NAME.1.
 	if o.has("x", "force-directories", "E", "adjust-extension", "html-extension") {
 		st.unresolved(c, "wget -x and -E save under names other than the URL's")
+		return
+	}
+	// These change the name too, or keep numbered copies over ones already there.
+	if o.has("default-page", "restrict-file-names", "backups") || slices.ContainsFunc(o.operands, wgetHidesName) {
+		st.unresolved(c, "wget saves under a name the line does not show")
 		return
 	}
 	noClobber := o.has("nc", "no-clobber")
@@ -1638,12 +1647,43 @@ func wgetOpts(args []string) optSet {
 	return o
 }
 
+// wgetLongRead are the long options whose presence decides what the rule records.
+var wgetLongRead = strings.Fields(`adjust-extension append-output backup-converted backups config
+content-disposition continue convert-file-only convert-links default-page delete-after directory-prefix
+execute force-directories hsts-file html-extension input-file mirror no-clobber no-no-clobber no-spider output-document
+output-file page-requisites recursive restrict-file-names save-cookies timestamping trust-server-names
+warc-file`)
+
+// wgetShortened reports whether one of them may be given shortened, which wget reads
+// and the rule does not (#552).
+func wgetShortened(o optSet) bool {
+	// --rejected-log is apart: --reject, another option, is a prefix of it.
+	return o.has("rejected", "rejected-", "rejected-l", "rejected-lo") || slices.ContainsFunc(wgetLongRead, func(name string) bool {
+		return longOptionAbbreviates(o, name) && !o.has(name)
+	})
+}
+
+// wgetSpiders reports whether the line saves nothing because of --spider. --no-spider
+// and a value such as =off take it back, and --delete-after with -nc still removes the
+// file already there.
+func wgetSpiders(o optSet) bool {
+	return o.has("spider") && o.flags["spider"] == "" && !o.has("no-spider") &&
+		!(o.has("nc", "no-clobber") && o.has("delete-after"))
+}
+
+// wgetHidesName reports whether the name saved to cannot be read from the URL: wget
+// decodes %XX, and over FTP it expands patterns into the server's names.
+func wgetHidesName(u string) bool {
+	return strings.Contains(u, "%") ||
+		strings.HasPrefix(strings.ToLower(u), "ftp") && strings.ContainsAny(u, "*?[")
+}
+
 // wgetReadOnly reports whether wget saves nothing it fetches and writes no file of
 // its own either (#558). --spider does not stop -O: wget empties that file first.
 func wgetReadOnly(args []string) bool {
 	o := wgetOpts(args)
 	outputs := o.values("O", "output-document") // any of them may be the one wget obeys
-	if slices.ContainsFunc(outputs, func(v string) bool { return v != "-" }) || len(outputs) == 0 && !o.has("spider") {
+	if wgetShortened(o) || slices.ContainsFunc(outputs, func(v string) bool { return v != "-" }) || len(outputs) == 0 && !wgetSpiders(o) {
 		return false
 	}
 	files, unseen := wgetFiles(o)
@@ -1682,19 +1722,21 @@ func wgetFiles(o optSet) (files []string, unseen string) {
 }
 
 // wgetName is the file name wget saves a URL to: the last path segment, or index.html
-// when the path is empty or ends in a slash.
+// when the path is empty or names a folder, with the query kept and its slashes written
+// as %2F.
 func wgetName(u string) string {
-	p := strings.SplitN(strings.SplitN(u, "?", 2)[0], "#", 2)[0]
-	if i := strings.Index(p, "://"); i >= 0 {
-		p = p[i+3:]
-		if j := strings.IndexByte(p, '/'); j >= 0 {
-			p = p[j:]
-		} else {
-			p = ""
-		}
+	u, _, _ = strings.Cut(u, "#")
+	p, query, hasQuery := strings.Cut(u, "?")
+	if _, rest, ok := strings.Cut(p, "://"); ok {
+		p = rest
 	}
-	if p == "" || strings.HasSuffix(p, "/") {
-		return "index.html"
+	_, p, _ = strings.Cut(p, "/") // the host is never the name
+	name := p[strings.LastIndexByte(p, '/')+1:]
+	if name == "" || name == "." || name == ".." {
+		name = "index.html"
 	}
-	return filepath.Base(p)
+	if hasQuery {
+		name += "?" + strings.ReplaceAll(query, "/", "%2F")
+	}
+	return name
 }

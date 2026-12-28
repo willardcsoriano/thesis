@@ -2,7 +2,7 @@
 
 ## Overview
 
-A defect in the recoverability analysis (`prototype/internal/effects`): some `wget` lines replace, extend or remove a file that is already there, but were read as creating a new one or as keeping the old one, so they ran without asking and nothing saved the file. It was recorded on 2026-12-28 and is tracked as issue #583. The causes are options that change the name saved to (`-x`, `-E`, `-K` with `-k`), and forms where `-nc` does not keep the file or is not there at all. The entry below says which command shapes trigger it, what it cost, how it was fixed and how that was tested.
+A defect in the recoverability analysis (`prototype/internal/effects`): some `wget` lines replace, extend or remove a file that is already there, but were read as creating a new one or as keeping the old one, so they ran without asking and nothing saved the file. It was recorded on 2026-12-28 and is tracked as issue #583. The causes are options that change the name saved to (`-x`, `-E`, `-K` with `-k`), forms where `-nc` does not keep the file or is not there at all, and names or options the analysis misread (query strings, percent escapes, shortened long options, `--spider`). The entry below says which command shapes trigger it, what it cost, how it was fixed and how that was tested.
 
 ## Table of Contents
 
@@ -11,7 +11,7 @@ A defect in the recoverability analysis (`prototype/internal/effects`): some `wg
 
 ## Details
 
-**Command shape:** `wget -x URL`, `wget -nc -E URL`, `wget -k -K URL`, `wget --delete-after -nc URL`, `wget -nc -c -k URL`, `wget -c --no-clobber=off URL`, `wget -q -c --referer -nc URL`, `wget -nd -np -c URL`.
+**Command shape:** `wget -x URL`, `wget -nc -E URL`, `wget -k -K URL`, `wget --delete-after -nc URL`, `wget -nc -c -k URL`, `wget -c --no-clobber=off URL`, `wget -q -c --referer -nc URL`, `wget -nd -np -c URL`, `wget -np -c URL/%61.txt`, `wget -np --backups=1 URL`, `wget -np --recurs URL`, `wget -c --spider=off URL`, `wget -c 'URL/a.txt?x=1'`.
 
 **Cost:** a file already there was replaced, appended to or removed, and undo had nothing to restore.
 
@@ -23,9 +23,12 @@ A defect in the recoverability analysis (`prototype/internal/effects`): some `wg
 - `-nc` does not keep the file when `wget` converts links (`-k`, `--convert-links`, `--convert-file-only`), or when `--no-clobber=off` or `--no-no-clobber` follows it, so `-c` and `-N` then count as overwriting.
 - `-nc` is read from the parsed options, not from the words of the line, so a `-nc` that is the value of another option is not no-clobber.
 - The letters after `-n` are read as `wget` reads them, each an option: `-np` is no-parent and not `-n -p`, and `-ndc` does not continue a download.
+- Reading `-np` correctly sent lines that had asked to the rest of the rule, which had gaps that the second round closed. A URL holding `%`, a wildcard FTP URL, `--backups`, `--default-page` and `--restrict-file-names` save under a name the line does not show, so they ask. A shortened long option that would change what the rule records asks.
+- `--spider` saves nothing only when it has no `=off`-style value, `--no-spider` does not follow it, and it is not paired with `-nc` and `--delete-after`, which still remove the file.
+- The saved name keeps the query string, with `/` written as `%2F`, and a bare host, a trailing slash, `.` or `..` gives `index.html`.
 
-**What now asks that ran before:** every `-x` and `-E` download without `-O`, including the plain `wget -E URL`, which replaced nothing in the form tried.
+**What now asks that ran before:** every `-x` and `-E` download without `-O`, including the plain `wget -E URL`, which replaced nothing in the form tried. Also a URL holding `%` even when nothing is there, `--default-page`, `--restrict-file-names`, and any of the shortened options.
 
-**Not covered:** `--backups` and a settings file named by `WGETRC` can still overwrite a file (#580). A shortened long option is not read (#552 will ask about one).
+**Not covered:** a settings file named by `WGETRC` or `~/.wgetrc` can still change what is written (#580).
 
-**Tests:** `TestWgetNamesAndNoClobber` in `prototype/internal/effects/wget_test.go` (`go test ./internal/effects/ -run TestWget` from `prototype/`, passed 2026-12-28). The readings were also compared with `wget` 1.25.0 against a local server on 2026-12-28, on 3000 random lines the fix was not developed from, with whole option names only: of 426 that changed an existing file, the analysis missed none, against 88 before the fix.
+**Tests:** `TestWgetNamesAndNoClobber` in `prototype/internal/effects/wget_test.go` (`go test ./internal/effects/ -run TestWget` from `prototype/`, passed 2026-12-28). The readings were also compared with `wget` 1.25.0 against a local server on 2026-12-28, on 3000 random lines the fix was not developed from, with whole option names only: of 426 that changed an existing file, the analysis missed none, against 88 before the fix. After the second round, on 3000 new lines that also held percent escapes, query strings, shortened options and `--spider` forms, 401 changed a file and the analysis missed none, against 203 missed on `main`.

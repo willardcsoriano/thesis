@@ -104,5 +104,31 @@ func TestWgetNamesAndNoClobber(t *testing.T) {
 		// neither removes nor copies anything on its own
 		{"wget --delete-after" + u, false, Recoverable, beside, write},
 		{"wget -K" + u, false, Recoverable, beside, write},
+		// -np lines that asked while it was read as -n -p, and still have to
+		{"wget -np -c https://example.com/%61.txt", false, Unrecoverable, nil, nil},
+		{"wget -np --backups=1" + u, false, Unrecoverable, nil, nil},
+		{"wget -np -c --default-page=keep https://example.com/", false, Unrecoverable, nil, nil},
+		{"wget -np -c --restrict-file-names=lowercase" + u, false, Unrecoverable, nil, nil},
+		{"wget -np -c 'ftp://example.com/*.txt'", false, Unrecoverable, nil, nil},
+		{"wget -np --recurs" + u, false, Unrecoverable, nil, nil},
+		{"wget -np --page-req" + u, false, Unrecoverable, nil, nil},
+		{"wget -np -c --force-dir" + u, false, Unrecoverable, nil, nil},
+		{"wget -np --cont" + u, false, Unrecoverable, nil, nil},
+		{"wget -np --timestamp" + u, false, Unrecoverable, nil, nil},
+		{"wget -np --output-doc=a.txt" + u, false, Unrecoverable, nil, nil},
+		{"wget -np --rejected-l=a.txt" + u, false, Unrecoverable, nil, nil},
+		// --reject is its own option, not a short form
+		{"wget -c --reject=gif" + u, false, RecoverableWithCapture, write, nil},
+		// --spider saves nothing, unless it is taken back or removes under -nc
+		{"wget --spider" + u, false, Recoverable, nil, append(write, beside...)},
+		{"wget -c --spider=off" + u, false, RecoverableWithCapture, write, nil},
+		{"wget -c --spider --no-spider" + u, false, RecoverableWithCapture, write, nil},
+		{"wget -nc --spider --delete-after" + u, false, Unrecoverable, nil, nil},
+		// the query is part of the name, and a host alone or a folder gives index.html
+		{"wget -c 'https://example.com/a.txt?x=1'", false, Recoverable, []string{"create a.txt?x=1"}, write},
+		{"wget -c 'https://example.com/a.txt?x=b/c'", false, Recoverable, []string{"create a.txt?x=b%2Fc"}, write},
+		{"wget -c https://example.com", false, Recoverable, []string{"create index.html"}, nil},
+		{"wget -c https://example.com/d/..", false, Recoverable, []string{"create index.html"}, nil},
+		{"wget -c 'https://example.com/a.txt#part?x'", false, RecoverableWithCapture, write, nil},
 	})
 }
