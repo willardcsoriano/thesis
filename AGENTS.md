@@ -29,7 +29,7 @@ The work is split between one main session, one builder and one permanent paper 
 ## Evidence in this repository
 
 - Every corpus is frozen by hash before it is measured on. Earlier corpora were drawn after the analyzer was frozen (`pilot/analyser_frozen*.sha256`). Round 8 (#376) was drawn before the #367 fixes, by design, so that they are measured on commands they never saw.
-- **Fixers never read the held-out corpus.** A session fixing a defect never opens, runs or greps `prototype/pilot/corpus8*` or `oracle_report8*`, and never derives a test case from them. Round 8 is run once, after the fixes land (step 3 of #376). Reproduce a defect from its issue or from development data.
+- **Fixers never read the held-out corpus.** A session fixing a defect never opens, runs or greps `prototype/pilot/corpus8*` or `oracle_report8*`, and never derives a test case from them. Round 8 is run once, after the fixes land (step 3 of #376). Reproduce a defect from its issue or from development data. For anyone fixing the analyzer from now on, the same holds for `prototype/cmd/corpusgen/failing.go`, whose templates are partition X (#379).
 - A study batch that exposed a gap becomes development data once that gap is fixed.
 - The committed round-7 result files are the paper's numbers and are never regenerated over. A rerun is reported beside them.
 
