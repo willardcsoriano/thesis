@@ -3,6 +3,7 @@ package effects
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -268,6 +269,52 @@ type findAct struct {
 	kind  string // delete | exec | execdir
 	inner []string
 	plus  bool
+	// guarded reports that whether this action runs on a file depends on the result
+	// of a command find runs first, in a way the rewritten expression cannot show.
+	guarded bool
+}
+
+// findArgTests are find's tests and options that take one argument. The argument is
+// find's to read, whatever it looks like: in `-name -delete` nothing is deleted.
+var findArgTests = setOf("-amin -anewer -atime -cmin -cnewer -context -ctime -files0-from -fstype -gid -group " +
+	"-ilname -iname -inum -ipath -iregex -iwholename -links -lname -maxdepth -mindepth -mmin -mtime -name -newer " +
+	"-path -perm -regex -regextype -samefile -size -type -uid -used -user -wholename -xtype")
+
+func findTakesArg(t string) bool {
+	// -newerXY compares two of a file's times, named by its last two letters.
+	return findArgTests[t] || len(t) == len("-newerXY") && strings.HasPrefix(t, "-newer")
+}
+
+// findExecEnd returns the index of the word that ends the command of an -exec that
+// starts at expr[from], read as GNU find reads it: at the first `;`, or at a `+`
+// that comes straight after a word holding `{}`, which -ok and -okdir do not take.
+// A `+` anywhere else is an argument of the command (round 8's N372: `-exec echo
+// '+' \;` was ended at the `+`, the `;` left over made find refuse the rewritten
+// expression, and the empty answer read as nothing to change).
+func findExecEnd(expr []string, from int, plusAllowed bool) (end int, plus bool, err error) {
+	braces, last := 0, false
+	for k := from; k < len(expr); k++ {
+		switch {
+		case expr[k] == ";":
+			if k == from {
+				return 0, false, fmt.Errorf("no command")
+			}
+			return k, false, nil
+		case expr[k] == "+" && last && plusAllowed:
+			// find refuses these two forms, so nothing would run.
+			if expr[k-1] != "{}" {
+				return 0, false, fmt.Errorf("{} must stand alone before +")
+			}
+			if braces > 1 {
+				return 0, false, fmt.Errorf("more than one {} before +")
+			}
+			return k, true, nil
+		}
+		if last = strings.Contains(expr[k], "{}"); last {
+			braces++
+		}
+	}
+	return 0, false, fmt.Errorf("no ; or {} + ends it")
 }
 
 func splitFind(args []string) (pre, paths, expr []string) {
@@ -291,53 +338,106 @@ func isFindExprStart(a string) bool {
 // prints which action fired and on what, so the same expression resolves its own
 // targets. Actions that only print become -true. It returns the argv tail, the
 // actions in order, and files that -fprint-style actions would write.
+//
+// The printf that stands for an action is always true, and the command of an -exec
+// ended by `;` is not: find goes on only if it succeeds. Under plain "and" that lists
+// more than will run, which is safe. It lists less where the command's failure is
+// what lets a later action run (`! -exec grep -q x {} \; -exec rm {} \;`, or an -o
+// after it), and where a -prune or -quit after it stops find from reaching files it
+// would otherwise act on. Those actions are marked guarded, for the caller to ask
+// about.
 func rewriteFind(expr []string) (out []string, acts []findAct, files []string, err error) {
+	var (
+		groups    []bool // for each open parenthesis, whether a ! stands before it
+		neg       bool   // a ! stands before the next test or group
+		decides   bool   // a command whose failure lets later actions run has been read
+		cond      bool   // a command whose result is not known has been read
+		cutsShort bool   // a -prune or -quit follows such a command
+	)
+	negated := func() bool { return neg || slices.Contains(groups, true) }
 	for j := 0; j < len(expr); j++ {
 		t := expr[j]
+		wasNeg := negated()
 		switch t {
-		case "-delete":
-			out = append(out, "-printf", fmt.Sprintf("%d\\t%%p\\0", len(acts)))
-			acts = append(acts, findAct{kind: "delete"})
-		case "-exec", "-execdir", "-ok", "-okdir":
-			k := j + 1
-			for k < len(expr) && expr[k] != ";" && expr[k] != "+" {
-				k++
+		case "!", "-not":
+			neg = true
+			out = append(out, t)
+			continue
+		case "(":
+			groups = append(groups, neg)
+		case ")":
+			if len(groups) > 0 {
+				groups = groups[:len(groups)-1]
 			}
-			if k >= len(expr) || k == j+1 {
-				return nil, nil, nil, fmt.Errorf("unterminated %s", t)
+		}
+		neg = false
+		switch {
+		case findTakesArg(t):
+			out = append(out, t)
+			if j+1 < len(expr) {
+				j++
+				out = append(out, expr[j])
+			}
+		case t == "-o" || t == "-or":
+			decides = decides || cond
+			out = append(out, t)
+		case t == "-prune" || t == "-quit":
+			cutsShort = cutsShort || cond
+			out = append(out, t)
+		case t == "-delete":
+			out = append(out, "-printf", fmt.Sprintf("%d\\t%%p\\0", len(acts)))
+			acts = append(acts, findAct{kind: "delete", guarded: decides})
+		case t == "-exec" || t == "-execdir" || t == "-ok" || t == "-okdir":
+			k, plus, e := findExecEnd(expr, j+1, t == "-exec" || t == "-execdir")
+			if e != nil {
+				return nil, nil, nil, fmt.Errorf("%s: %v", t, e)
 			}
 			kind := "exec"
 			if t == "-execdir" || t == "-okdir" {
 				kind = "execdir"
 			}
 			out = append(out, "-printf", fmt.Sprintf("%d\\t%%p\\0", len(acts)))
-			acts = append(acts, findAct{kind: kind, inner: expr[j+1 : k], plus: expr[k] == "+"})
+			acts = append(acts, findAct{kind: kind, inner: expr[j+1 : k], plus: plus, guarded: decides})
+			// With + the command runs once for many files and find always goes on.
+			if !plus {
+				cond = true
+				decides = decides || wasNeg
+			}
 			j = k
-		case "-fprint", "-fprint0", "-fls":
+		case t == "-fprint" || t == "-fprint0" || t == "-fls":
 			if j+1 >= len(expr) {
 				return nil, nil, nil, fmt.Errorf("%s needs a file", t)
 			}
 			files = append(files, expr[j+1])
 			out = append(out, "-true")
 			j++
-		case "-fprintf":
+		case t == "-fprintf":
 			if j+2 >= len(expr) {
 				return nil, nil, nil, fmt.Errorf("-fprintf needs a file and a format")
 			}
 			files = append(files, expr[j+1])
 			out = append(out, "-true")
 			j += 2
-		case "-print", "-print0", "-ls":
+		case t == "-print" || t == "-print0" || t == "-ls":
 			out = append(out, "-true")
-		case "-printf":
+		case t == "-printf":
 			out = append(out, "-true")
 			j++
 		default:
 			out = append(out, t)
 		}
 	}
+	if cutsShort {
+		for i := range acts {
+			acts[i].guarded = true
+		}
+	}
 	return out, acts, files, nil
 }
+
+// findGuardedWhy is the reason given when an action's run depends on a command's
+// result.
+const findGuardedWhy = "whether find acts on a file depends on the result of a command it runs first, so what it changes cannot be listed beforehand"
 
 func (st *state) findLiterallyReadOnly(c *call) bool {
 	for _, w := range c.words {
@@ -364,10 +464,10 @@ func (st *state) find(c *call) {
 	for _, f := range files {
 		st.writeTo(c, c.abs(f))
 	}
-	needRun, sends := false, false
+	needRun, sends, guarded := false, false, false
 	for _, a := range acts {
 		if a.kind == "delete" || len(a.inner) == 0 || !readOnlyForm(a.inner[0], a.inner[1:], true) {
-			needRun = true
+			needRun, guarded = true, guarded || a.guarded
 			continue
 		}
 		sends = sends || a.inner[0] == "wget" && wgetSends(wgetOpts(a.inner[1:]))
@@ -376,8 +476,12 @@ func (st *state) find(c *call) {
 		// analysed as commands (#552, #580).
 		if a.inner[0] == "env" && len(a.inner) > 1 || a.inner[0] == "git" && gitVarSet(c.sc) ||
 			a.inner[0] == "wget" && wgetSettingsChosen(c.sc, st.a.Env) {
-			needRun = true
+			needRun, guarded = true, guarded || a.guarded
 		}
+	}
+	if guarded {
+		st.unresolved(c, findGuardedWhy)
+		return
 	}
 	if !needRun {
 		// The inner command is not analysed, so its send is asked about here (#581).
@@ -431,9 +535,25 @@ func (st *state) find(c *call) {
 		st.unresolved(c, "an earlier part of the line changes the tree it searches, so its matches cannot be listed beforehand")
 		return
 	}
-	out, err := st.a.Run(st.ctx, c.sc.wd, argv)
-	if err != nil {
-		st.unresolved(c, "could not resolve find's targets: "+err.Error())
+	// A start folder that is not there makes find fail and act on nothing under it,
+	// when it lists as when it runs. It is left out of the listing, so that the
+	// failure find reports for it does not read as a listing that stopped part way.
+	if len(paths) > 0 {
+		var there []string
+		for i, r := range paths {
+			if _, err := os.Lstat(absRoots[i]); !os.IsNotExist(err) {
+				there = append(there, r)
+			}
+		}
+		if len(there) == 0 {
+			return
+		}
+		argv = append(append(append([]string{"find"}, pre...), there...), rewritten...)
+	}
+	// A find that fails has not listed everything: one that refuses the expression
+	// prints nothing, which would read as "nothing matches".
+	out, ok := st.dryChecked(c, argv, false)
+	if !ok {
 		return
 	}
 	matches := make([][]string, len(acts))
@@ -486,15 +606,39 @@ func (st *state) findExec(c *call, act findAct, ms []string) {
 		return
 	}
 	if act.plus {
-		var argv []string
-		for _, tok := range act.inner {
-			if tok == "{}" {
-				argv = append(argv, ms...)
-			} else {
-				argv = append(argv, tok)
+		// -execdir runs the command in each file's folder, on the files of that folder.
+		batches, dirs := [][]string{ms}, []string{""}
+		if act.kind == "execdir" {
+			batches, dirs = nil, nil
+			at := map[string]int{}
+			for _, m := range ms {
+				abs := c.abs(m)
+				dir := filepath.Dir(abs)
+				i, seen := at[dir]
+				if !seen {
+					i = len(batches)
+					at[dir] = i
+					batches, dirs = append(batches, nil), append(dirs, dir)
+				}
+				batches[i] = append(batches[i], "./"+filepath.Base(abs))
 			}
 		}
-		st.dispatch(c.sub(argv))
+		for i, batch := range batches {
+			var argv []string
+			for _, tok := range act.inner {
+				if tok == "{}" {
+					argv = append(argv, batch...)
+				} else {
+					argv = append(argv, tok)
+				}
+			}
+			sub := c.sub(argv)
+			if dirs[i] != "" {
+				sub.sc = c.sc.clone()
+				sub.sc.wd = dirs[i]
+			}
+			st.dispatch(sub)
+		}
 		return
 	}
 	for _, m := range ms {
