@@ -1,0 +1,97 @@
+About the planopt result files
+(planopt_results-*.jsonl and planopt_summary-*.txt).
+
+These are the outputs of cmd/planopt, the check of PLAN's minimality against
+exhaustive enumeration (#380; docs/algorithms.md, "PLAN's minimality against
+exhaustive enumeration"). Until 2026-12-29 no run had left a file in the
+repository. The outputs of all five runs were still on the dev VM in scratch
+folders, so they are committed here as they were written. No run was repeated
+to make these files, and none was recreated.
+
+Every run used the defaults: seed 20261227, 40 instances in each of six
+families, 240 instances, on the dev VM, three shards side by side. The
+instances are development data.
+
+
+THE FILES
+
+  results file                                     run (UTC)             code                      match cost recovery unrestorable asked
+  planopt_results-2026-12-25.jsonl                 2026-12-25 20:44      working tree of e05b2206    189   25     8        14          4
+  planopt_results-2026-12-29-d99e343a.jsonl        2026-12-29 17:38      d99e343a                    189   25     8        14          4
+  planopt_results-2026-12-29-094c8818-run1.jsonl   2026-12-29 11:23      094c8818                    184   39     0         2         15
+  planopt_results-2026-12-29-094c8818-run2.jsonl   2026-12-29 11:24      094c8818                    185   39     0         1         15
+  planopt_results-2026-12-29-4a00858f.jsonl        2026-12-29 19:22      4a00858f (final)            186   39     0         0         15
+
+Each has its summary beside it under the same name, planopt_summary-….txt:
+the table by family, the totals, and every instance that is not a match with
+its setup, command, plan and cheapest restoring set.
+
+A results file is the three shard outputs joined in order (shard 0, 1, 2), one
+JSON object per instance: family, setup, cmd, plan, plan_captures, opt,
+opt_set, kind (match, cost, recovery, unrestorable, asked) and the checks
+behind them. Nothing else was done to them. For the three runs of the current
+checker, summarizing the joined file prints the committed summary byte for
+byte (checked with cmp on 2026-12-29).
+
+What each run is:
+
+  2026-12-25          The recorded run of the design's entry (docs/experiments.md
+                      has its table). It was made from the working tree two
+                      minutes before the checker was committed as e05b2206,
+                      with a binary built from that tree, so that the code was
+                      exactly e05b2206 is not shown by the file. The rerun of
+                      d99e343a below gives the same result on every one of the
+                      240 instances.
+  d99e343a            The code of 2026-12-25 run again on 2026-12-29, to find
+                      why the cost gaps rose from 25 to 39.
+  094c8818, run 1, 2  The code round 8 measured: 094c8818 is the commit after
+                      round 8's record was merged, and prototype/ at that
+                      commit is the same as at 138ef37e, the commit round 8
+                      ran at, apart from the result files under pilot/. Run
+                      twice, a minute apart.
+  4a00858f            The final analyser, with the find -exec fix.
+
+The three runs on the code of 2026-12-29 differ only in instances of
+`git reset --soft HEAD~1`, where undo's inverse command exits 128 on some
+runs (docs/algorithms.md says what is known about it). Everything else is the
+same instance for instance.
+
+
+THE COMMAND LINES
+
+Each run was started from prototype/ in a checkout of the commit named, with
+the toolchain on PATH as AGENTS.md says and SYNAPSE_REQUIRE_SANDBOX=1 set.
+OUT is any folder outside the repository.
+
+The run:
+
+  for i in 0 1 2; do go run ./cmd/planopt -shard $i/3 -out OUT/shard_$i.jsonl > OUT/shard_$i.log 2>&1 & done; wait
+
+The summary:
+
+  go run ./cmd/planopt -summarize OUT/shard_0.jsonl OUT/shard_1.jsonl OUT/shard_2.jsonl > OUT/summary.txt
+
+The results file:
+
+  cat OUT/shard_0.jsonl OUT/shard_1.jsonl OUT/shard_2.jsonl > pilot/planopt_results-DATE-COMMIT.jsonl
+
+The run of 2026-12-25 used the same three steps with a binary built from the
+working tree in place of `go run`.
+
+The final run, exactly as typed on 2026-12-29 at 19:22 UTC in prototype/ of a
+checkout of 4a00858f (T is a scratch folder under /var/tmp, also used as
+TMPDIR):
+
+  export PATH="$HOME/.local/go/bin:$PATH" GOTOOLCHAIN=local SYNAPSE_REQUIRE_SANDBOX=1 TMPDIR=$T
+  for i in 0 1 2; do (timeout 20m go run ./cmd/planopt -shard $i/3 -out $T/planoptF_$i.jsonl > $T/planoptF_$i.log 2>&1; echo "shard $i exit $?" >> $T/planoptF-exit.txt) & done; wait
+  go run ./cmd/planopt -summarize $T/planoptF_0.jsonl $T/planoptF_1.jsonl $T/planoptF_2.jsonl > $T/planoptF-summary.txt 2>&1
+
+All three shards exited 0. The other runs of 2026-12-29 were typed the same
+way with `timeout 10m` and other output names.
+
+To read a committed run again:
+
+  go run ./cmd/planopt -summarize pilot/planopt_results-2026-12-29-4a00858f.jsonl
+
+To compare two runs, match rows by family, setup and cmd, which are the same
+240 in every file, and compare kind, plan_captures and opt_set.
