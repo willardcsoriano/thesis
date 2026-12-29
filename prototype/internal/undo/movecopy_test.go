@@ -137,13 +137,15 @@ func TestCopiedFolderGivesBackTheEmptyFolderItReplaced(t *testing.T) {
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
-	if err := os.RemoveAll(from); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.Remove(there); err != nil {
 		t.Fatal(err)
 	}
+	// mv copies before it removes, so what arrives never has the number of
+	// the folder it was copied from.
 	write(t, filepath.Join(there, "f"), "F", 0o644)
+	if err := os.RemoveAll(from); err != nil {
+		t.Fatal(err)
+	}
 
 	if errs := Apply(Entry{Dir: dir, Moves: []Move{m}, Trashed: items}); len(errs) > 0 {
 		t.Fatal(errs)
@@ -160,6 +162,81 @@ func TestCopiedFolderGivesBackTheEmptyFolderItReplaced(t *testing.T) {
 	}
 	if names, err := os.ReadDir(there); err != nil || len(names) != 0 {
 		t.Errorf("out/d holds %v after undo (%v), was empty", names, err)
+	}
+}
+
+// ext4 gives a removed folder's number to the next file made, so a line that
+// moves a folder away and writes a file of its name can leave that file with
+// the number the entry knows the folder by. Only the birth time tells them
+// apart. Here the entry is given the number outright, so that this holds on a
+// filesystem that does not reuse one.
+func TestAFileMadeSinceUnderARecordedNumberIsKept(t *testing.T) {
+	claims := map[string]func(e *Entry, id FileID, born int64){
+		"of a renamed folder": func(e *Entry, id FileID, born int64) {
+			e.Moves = []Move{{OldPath: "d", NewPath: "e", ID: &id, Born: born}}
+		},
+		"of a copied folder": func(e *Entry, id FileID, born int64) {
+			e.Moves = []Move{{OldPath: "d", NewPath: "out/d", ID: &id, Born: born,
+				Copy: &MoveCopy{Saved: []string{filepath.Join(e.Dir, "d")}}}}
+		},
+		"of a folder at a path the line makes": func(e *Entry, id FileID, born int64) {
+			e.Created = []string{"d"}
+			e.Preexisting = map[string]FileID{"d": id}
+			e.PreexistingBorn = map[string]int64{"d": born}
+		},
+	}
+	for name, claim := range claims {
+		for _, since := range []bool{true, false} {
+			which := name + ", the folder itself"
+			if since {
+				which = name + ", a file made since"
+			}
+			t.Run(which, func(t *testing.T) {
+				t.Setenv("HOME", t.TempDir())
+				e := Entry{Dir: t.TempDir()}
+				d := filepath.Join(e.Dir, "d")
+				write(t, filepath.Join(d, "f"), "F", 0o644)
+				items, errs := TrashPreserve([]string{d})
+				if len(errs) > 0 {
+					t.Fatal(errs)
+				}
+				e.Trashed = items
+				if since {
+					if err := os.RemoveAll(d); err != nil {
+						t.Fatal(err)
+					}
+					write(t, d, "made since", 0o644)
+				}
+				born := birthTime(d)
+				if born == 0 {
+					t.Skip("the filesystem records no birth time")
+				}
+				if since {
+					born--
+				}
+				claim(&e, *mustID(t, d), born)
+
+				res := ApplySafely(e)
+				if res.Aborted || len(res.Errs) > 0 {
+					t.Fatalf("aborted=%v errs=%v", res.Aborted, res.Errs)
+				}
+				if got := read(t, filepath.Join(d, "f")); got != "F" {
+					t.Errorf("d/f = %q after undo", got)
+				}
+				if !since {
+					if len(res.Kept) > 0 {
+						t.Errorf("the folder was not left where it is: %+v", res.Kept)
+					}
+					return
+				}
+				for _, k := range res.Kept {
+					if k.Path == d && read(t, k.TrashPath) == "made since" {
+						return
+					}
+				}
+				t.Errorf("what was written at d was not kept: %+v", res.Kept)
+			})
+		}
 	}
 }
 

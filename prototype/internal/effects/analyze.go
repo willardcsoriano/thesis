@@ -910,7 +910,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 	case *syntax.WhileClause:
 		// `producer | while read v; do ...; done` binds v to each record the producer
 		// gives, when the producer can be resolved (whileread.go).
-		st.askLoopLeft(st.text(s), x.Do)
+		st.askLoopLeft(st.text(s), x.Cond, x.Do)
 		if !x.Until && st.a.Compose && pc != nil && pc.idx > 0 && !readsStdinElsewhere(s) && st.whileRead(x, sc, pc, st.text(s)) {
 			break
 		}
@@ -943,7 +943,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			st.issue(IssueOpaque, st.text(s), "composition disabled (ablation): loop body not expanded")
 			return
 		}
-		st.askLoopLeft(st.text(s), x.Do)
+		st.askLoopLeft(st.text(s), nil, x.Do)
 		st.forLoop(x, sc)
 	case *syntax.CaseClause:
 		st.collectNode(x.Word, sc)

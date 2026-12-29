@@ -76,6 +76,10 @@ func TestMoveToAnotherFilesystemRoundTrip(t *testing.T) {
 		{"moved, then made again", "mv a.txt OTHER/ && echo new > a.txt", false},
 		{"moved, then a folder of its name", "mv a.txt OTHER/ && mkdir a.txt", false},
 		{"folder moved, then a file of its name", "mv d OTHER/ && echo new > d", false},
+		{"folder moved and removed, then a file of its name", "mv d OTHER/ && rm -r OTHER/d && echo new > d", false},
+		// The analysis sees no file made here, only the move, as when the person
+		// writes d by hand after the line.
+		{"folder moved, then a file of its name unforeseen", `mv d OTHER/ && awk 'BEGIN { print "new" > "d" }'`, false},
 		{"moved, then edited there", "mv a.txt OTHER/x && echo more >> OTHER/x", false},
 		{"branch not run", "false && mv a.txt OTHER/x", true},
 		{"branch not run, over a file", "false && mv a.txt OTHER/kept", true},

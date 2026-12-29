@@ -87,6 +87,11 @@ type Move struct {
 	// that did not run, or after a part that failed, never happened, and moving
 	// whatever sits at NewPath onto OldPath would destroy OldPath.
 	ID *FileID `json:"id,omitempty"`
+	// Born is when that file was made, 0 where the filesystem does not say. A
+	// move onto another filesystem removes the original, as a later rm does,
+	// and the next file made may be given its number: ID alone then names
+	// whatever that is, and undo would not set it aside before writing over it.
+	Born int64 `json:"born,omitempty"`
 	// NewExisted records whether NewPath existed before the command ran. When the
 	// file at NewPath is not the moved one and NewPath is new, what sits there was
 	// made by the line (an earlier part replaced the file before moving it, as
@@ -284,6 +289,9 @@ type Entry struct {
 	// an earlier part of the line to have moved or removed the path, and if that part
 	// did not happen, what stands there after undo is the original and is kept.
 	Preexisting map[string]FileID `json:"preexisting,omitempty"`
+	// PreexistingBorn is when each of those was made, where the filesystem says:
+	// a line may remove one and then make the path again under the same number.
+	PreexistingBorn map[string]int64 `json:"preexisting_born,omitempty"`
 	// Pending marks the entry written before its command ran and not yet
 	// replaced by what the command was seen to do: synapse was stopped in the
 	// middle, or the command is still running (#312).
@@ -1147,17 +1155,19 @@ func restoreTargets(e Entry) restoreSet {
 	for _, m := range e.Moves {
 		abs := filepath.Join(e.Dir, m.OldPath)
 		r.paths = append(r.paths, abs)
-		if m.ID != nil && m.Copy == nil {
+		if m.ID != nil && m.Copy == nil && !madeSince(abs, *m.ID, m.Born) {
 			r.originals[abs] = *m.ID
 		}
 	}
 	for _, m := range e.Moves {
-		if m.ID != nil {
-			r.held[*m.ID] = filepath.Join(e.Dir, m.OldPath)
+		if abs := filepath.Join(e.Dir, m.OldPath); m.ID != nil && !madeSince(abs, *m.ID, m.Born) {
+			r.held[*m.ID] = abs
 		}
 	}
 	for rel, id := range e.Preexisting {
-		r.originals[filepath.Join(e.Dir, rel)] = id
+		if abs := filepath.Join(e.Dir, rel); !madeSince(abs, id, e.PreexistingBorn[rel]) {
+			r.originals[abs] = id
+		}
 	}
 	for _, t := range e.Trashed {
 		real := inRealFolder(t.OriginalPath)
@@ -1260,6 +1270,14 @@ func (r restoreSet) isOriginal(abs string) bool {
 		return true
 	}
 	return r.held[id] == abs
+}
+
+// madeSince reports that the file at p has the number id but was not made when
+// born says: a later file given the number of one the line removed, and so not
+// an original. With born 0, none recorded, the number has to do.
+func madeSince(p string, id FileID, born int64) bool {
+	got, ok := IDOf(p)
+	return ok && got == id && born != 0 && birthTime(p) != born
 }
 
 // moveBack moves a moved file or directory from where it is to where it was. A

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"synapseos/internal/birthtime"
 	"synapseos/internal/effects"
 	"synapseos/internal/undo"
 )
@@ -64,6 +65,9 @@ func moves(dir string, efs []effects.Effect) (out []undo.Move, save []string) {
 		m.NewExisted = derr == nil
 
 		root, under := take(at, src)
+		if m.ID != nil {
+			m.Born = birthtime.Of(root.origin)
+		}
 		if root.copied || undo.MayCopy(root.origin, dst) || below(maybeLinks, filepath.Dir(dst)) {
 			if !root.copied {
 				switch {

@@ -64,11 +64,11 @@ type plannedKeep struct {
 // it). A path met twice is set aside once, with the stronger action.
 func planKeeps(e Entry) []plannedKeep {
 	targets := restoreTargets(e)
-	moved := map[FileID]bool{}
+	moved := map[FileID]int64{} // to the file's birth time
 	moveDest := map[string]bool{}
 	for _, m := range e.Moves {
 		if m.ID != nil && m.Copy == nil {
-			moved[*m.ID] = true
+			moved[*m.ID] = m.Born
 		}
 		// Where a move put a file is where Apply looks for it, whether or
 		// not the journal recorded its identity.
@@ -79,7 +79,8 @@ func planKeeps(e Entry) []plannedKeep {
 			return true
 		}
 		id, ok := IDOf(abs)
-		return ok && moved[id]
+		born, carried := moved[id]
+		return ok && carried && !madeSince(abs, id, born)
 	}
 	order := []string{}
 	action := map[string]keptAction{}
