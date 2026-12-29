@@ -35,6 +35,8 @@ cd prototype && go test ./cmd/synapse ./internal/effects -run 'Unopened|OpenedRe
 
 Last passed 2026-12-29.
 
+**Landed:** 2026-12-29, `f6dc6666`, `96e0aad6`, `9478063b`; the section below, `6bdd572d`.
+
 ### The consequence, whatever the cause (2026-12-29)
 
 A review listed more causes the rules above do not model: a value `cp` refuses for an option (`--sparse=zzz`), a wrapper refusing its own argument (`env -u A=B`, `timeout '5 '`, a size `stdbuf` cannot hold), a redirect reading a file that a refused command was to make, and a parent that only reads as there (`mkdir -p /proc/zz/../..$PWD/new`). Each lost a file with no question in the probe sandbox (9 of 9), and the list has no end. So the consequence is covered instead of each cause: a file moved below a folder the same line makes is saved first, by a hard link, and undo restores it from there when the folder was not made (`internal/gate/moves.go`; `TestMovesIntoAFolderThatWasNotMadeAreUndone` runs each cause and an ordinary line). The line asks nothing more than before. Where the line also copies a new file into that folder, the save is a real copy, because `cp b new` writes into the renamed file and a link would follow it. Where the folder was made, undo moves the files back as before and sets none of them aside. Not covered: a line whose later command writes into the misplaced file by a redirect (`…; mv a new; echo z > new`), which asks with the warning as it did.
