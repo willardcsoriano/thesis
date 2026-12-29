@@ -479,6 +479,7 @@
 {"name": "632-m10", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv -f a ../../mount2/a", "modes": ["strict", "capture", "off"]}
 {"name": "632-m11", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "ln -s ../../mount2 l; mv a l/", "modes": ["strict", "capture", "off"]}
 {"name": "632-m12", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/ & wait", "modes": ["strict", "capture", "off"]}
+{"name": "632-m13", "setup": "mkdir d ../../mount2/x; echo E > d/e; echo X > ../../mount2/x/e", "line": "mv d ../../mount2/ && mv ../../mount2/x .", "modes": ["strict", "capture", "off"]}
 {"name": "632-01", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/"}
 {"name": "632-02", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/x"}
 {"name": "632-03", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/"}
