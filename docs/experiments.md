@@ -115,6 +115,18 @@ On the 213 instances small enough to enumerate (at most 10 pairs in `M`), the fu
 
 Since this run, #403 and #404 were fixed (`defects/i403-a-moved-file-written-at-its-new.md`, `defects/048-git-reset-without-hard-checkout-rev-file.md`, `defects/i464-six-git-rewind-shapes-still-lost-after.md`). The table above is the recorded run of 2026-12-25 and is not rewritten; a rerun on 2026-12-29 (184 or 185 of 225 match, 39 cost gaps, no recovery failure) is in `algorithms.md`, "PLAN's minimality", which owns the later amendments.
 
+The runs and their files, all in `prototype/pilot/` (`notes_planopt-2026-12-29.txt` has the command lines and what each run is):
+
+| Run (UTC) | Code | match / cost gap / PLAN does not restore / no set restores / asked | Files |
+|---|---|---|---|
+| 2026-12-25 20:44 | the working tree committed as `e05b2206` | 189 / 25 / 8 / 14 / 4 | `planopt_results-2026-12-25.jsonl`, `planopt_summary-2026-12-25.txt` |
+| 2026-12-29 17:38 | `d99e343a`, the code of 2026-12-25 | 189 / 25 / 8 / 14 / 4 | `planopt_results-2026-12-29-d99e343a.jsonl`, `planopt_summary-…` |
+| 2026-12-29 11:23 | `094c8818`, the code round 8 measured | 184 / 39 / 0 / 2 / 15 | `planopt_results-2026-12-29-094c8818-run1.jsonl`, `planopt_summary-…` |
+| 2026-12-29 11:24 | the same, again | 185 / 39 / 0 / 1 / 15 | `planopt_results-2026-12-29-094c8818-run2.jsonl`, `planopt_summary-…` |
+| 2026-12-29 19:22 | `4a00858f`, the final analyser | 186 / 39 / 0 / 0 / 15 | `planopt_results-2026-12-29-4a00858f.jsonl`, `planopt_summary-…` |
+
+Each was run from `prototype/` in a checkout of that commit, on the dev VM, as `go run ./cmd/planopt -shard I/3 -out OUT/shard_I.jsonl` for I in 0, 1 and 2 side by side, then `go run ./cmd/planopt -summarize` on the three outputs; a results file is the three joined in order.
+
 ### Round 8 and round 8x (#376, #379, run 2026-12-29)
 
 Designed in `algorithms.md` before the draws, where the results now stand as amendments to the "Round 8" and "Round 8x" entries; this section records the run and where its files are.
