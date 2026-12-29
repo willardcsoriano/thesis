@@ -584,16 +584,16 @@ the corpus, so no reported result changed (Chapter 4, Section 4.1, reports the f
 
 the defects). Still later testing found lines, among them git clean and git reset --hard, that
 lost files without a warning or that undo did not restore; behind them were eleven defects
-in which a file could be lost with no question asked (for one of the eleven no loss was
-shown on a real run), and fixes for all eleven were merged before the confirmatory
-evaluation. That evaluation then measured the corrected analysis on commands it had
-never met, and found one silent loss in 398 losing commands and three undos, of 1,285,
+in which the system was confident and wrong, seven of which could lose a file or its
+content with no question asked (Chapter 4, Section 4.1), and fixes for all eleven were
+merged before the confirmatory evaluation. That evaluation then measured the corrected
+analysis on commands it had never met, and found one silent loss in 398 losing
 
-that did not return the tree exactly (Chapter 4, Section 4.3). The cause of the silent loss
-was found and fixed after that run; the figure stands, because a fix made after reading a
-corpus cannot be measured on it. What the approach does not model is stated by kind in
-Section 5.4; the first kind is that a line the analysis cannot follow is asked about and,
-once approved, is mostly not backed up.
+commands and three undos, of 1,285, that did not return the tree exactly (Chapter 4,
+Section 4.3). The cause of the silent loss was found and fixed after that run; the figure
+stands, because a fix made after reading a corpus cannot be measured on it. What the
+approach does not model is stated by kind in Section 5.4; the first kind is that a line the
+analysis cannot follow is asked about and, once approved, is mostly not backed up.
          Third, the corpus bounds what the evaluation shows. It combines human-
 written commands from NL2Bash with templates written by the same team that wrote the
 analysis’s rule table and the pattern-list baseline. Each label describes what a command

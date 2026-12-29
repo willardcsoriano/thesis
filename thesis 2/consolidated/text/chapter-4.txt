@@ -416,62 +416,67 @@ defect 15’s fix, which makes N024 ask under three systems; the reported figure
 frozen analyzer’s.
          Testing went on after these twenty-five. By 16 December 2026 the project’s
 
-defect log held eleven open defects in which the analysis was confident and wrong, so
-that a file could be lost with no question asked (Issues 314, 318, 330, 316, 293, 257, 258,
+defect log held eleven open defects in which the system was confident and wrong
+(Issues 314, 318, 330, 316, 293, 257, 258, 267, 335, 346, and 353). Seven of them
 
-267, 335, 346, and 353). They included git clean previewed before the rest of its line
-runs, git reset --hard after git add on the same line, programs treated as read-only that can
+could lose a file or its content with no question asked (Issues 314, 318, 330, 293, 257,
+267, and 335), two of the seven under the capture policy only. Of the other four, one left
 
-write through an option, copies through a symlink, and a git config write that kept no
+a folder missing or with its mode changed after undo (258), one loses a setting and not a
 
-copy of the old value, which loses a setting and not a file; one of them (316) was found
-by reading the code and no loss was shown for it. Round 7’s sandboxed check found no
+file (346), one showed no loss (316), and one, in the path taken with the analysis off,
+asked with the promise of a copy and kept one file of two (353). They included git clean
 
-file lost unwarned among the commands it executed, so these lay outside what it
-exercised: the fixes for Issues 314 and 318, for example, changed none of the 5,439
+previewed before the rest of its line runs, git reset --hard after git add on the same line,
+programs treated as read-only that can write through an option, copies through a symlink,
 
-decisions on round 7. Other defects made undo restore wrongly or leave something
+and a git config write that kept no copy of the old value; Issue 316 was found by reading
 
 ──────── p. 91 ────────
                                                                                             91
 
 
-behind, or made the analysis ask when it need not. Fixes for all eleven, each with a
-regression test, were merged before the confirmatory run, along with the other fixes then
+the code.    Round 7’s sandboxed check found no file lost unwarned among the
+commands it executed, so these lay outside what it exercised: the fixes for Issues 314 and
 
-in progress. Most were closed by asking and not by a new capture: six by asking alone,
-three partly by asking, one by saving and restoring, and one, which lies in the path taken
+318, for example, changed none of the 5,439 decisions on round 7. Other defects made
+undo restore wrongly or leave something behind, or made the analysis ask when it need
 
-with the analysis off, by saving the files a redirect names. Appendix D, Table D.3 gives,
-for each of the eleven, a line that reproduces it, what that line did on the frozen analyzer
+not.   Fixes for all eleven, each with a regression test, were merged before the
+confirmatory run, along with the other fixes then in progress. Most were closed by
 
-and does on the final one, each run in the sandbox, and the tests that hold it. The scope
-of fixes was then closed: what the approach still does not model is stated as a limitation in
+asking and not by a new capture: six by asking alone, three partly by asking, one by
+saving and restoring, and one, which lies in the path taken with the analysis off, by
 
-Chapter 5, Section 5.4, and what the corrected analyzer does on commands it had never
-met is measured in Section 4.3. The zero silent loss above remains a finding about
+saving the files a redirect names. Appendix D, Table D.3 gives, for each of the eleven, a
+line that reproduces it, what that line did on the frozen analyzer and does on the final one,
 
-round 7’s corpus and the analyzer frozen for it, and not a property of the analysis in
-general.
+each run in the sandbox, and the tests that hold it. The scope of fixes was then closed:
+what the approach still does not model is stated as a limitation in Chapter 5, Section 5.4,
 
-           Four limits apply to these results. First, the 34 losses the analysis asked about
+and what the corrected analyzer does on commands it had never met is measured in
 
+Section 4.3. The zero silent loss above remains a finding about round 7’s corpus and the
+analyzer frozen for it, and not a property of the analysis in general.
+
+         Four limits apply to these results. First, the 34 losses the analysis asked about
 without capturing are mostly ones it cannot see into or will not restore (an interpreter or
+
 an unknown program, a variable with no value in the fixture, input it cannot see, and
+shred), and it asks on these by construction.         Second, a large share of NL2Bash
 
-shred), and it asks on these by construction.        Second, a large share of NL2Bash
 candidates are excluded because they name paths or programs the fixture cannot supply,
-
 which biases that partition toward commands that run on a small tree. Third, the external
+
 partition is assigned by a table of state-changing tools, not observed, so its labels are only
-
 as good as the table, as the model-generated partition’s one error shows. Fourth, the
+
 model-generated partition was generated in round 6, before the analyzer was frozen; re-
-
 scoring it changed no decision, but it was not drawn after the freeze. Beyond these four,
-round 7 leaves three properties untested: the minimality of the plan, the behavior on
 
+round 7 leaves three properties untested: the minimality of the plan, the behavior on
 commands that fail part-way, and the independence of the corpus from development.
+
 Section 4.3 takes up each of them.
 
 ──────── p. 92 ────────
@@ -650,39 +655,39 @@ of Section 4.1 lay (Issue 330, for one, since fixed).
 answer.    More than half of round 7’s commands repeat the text of a development
 command; its corpus keeps only commands that run to completion; and testing after it
 
-found defects, among them eleven on which a file could be lost with no question asked,
-whose fixes changed the analyzer the figures describe. A second evaluation, round 8,
+found defects, among them eleven in which the system was confident and wrong
+(Section 4.1), whose fixes changed the analyzer the figures describe.             A second
 
-was therefore designed and its design recorded before any command was drawn
-(Chapter 3, Section 1.2). Its order is the reverse of round 7’s. The corpus was frozen
+evaluation, round 8, was therefore designed and its design recorded before any command
+was drawn (Chapter 3, Section 1.2). Its order is the reverse of round 7’s. The corpus
 
-first and the analyzer after it. It was drawn with seed 20261225, frozen on 25 December
-2026 and, after a redraw, frozen again on 26 December with its hash recorded; the
+was frozen first and the analyzer after it. It was drawn with seed 20261225, frozen on 25
+December 2026 and, after a redraw, frozen again on 26 December with its hash
 
-model-written partition was frozen the same day and the failure-oriented partitions on 27
-December. The fixes were being made throughout: five had been merged before the
+recorded; the model-written partition was frozen the same day and the failure-oriented
+partitions on 27 December. The fixes were being made throughout: five had been
 
-freeze of 26 December, and 177 changes to the analyzer’s source were made between the
-freeze and the run. What keeps the corpus held out is therefore procedure and not order
+merged before the freeze of 26 December, and 177 changes to the analyzer’s source were
+made between the freeze and the run. What keeps the corpus held out is therefore
 
-alone: the analysis was not run on it, and no change to the analyzer was made against it,
-until the fixes were finished. The fixes for all eleven defects were then merged, the
+procedure and not order alone: the analysis was not run on it, and no change to the
+analyzer was made against it, until the fixes were finished. The fixes for all eleven
 
-scope of fixes was closed, and the whole evaluation was run once, on 29 December
-2026, from a clean checkout of one commit on a rented 16-core server, with the hash of
+defects were then merged, the scope of fixes was closed, and the whole evaluation was
+run once, on 29 December 2026, from a clean checkout of one commit on a rented 16-
 
-the analyzer’s source recorded before the first corpus was scored. Nothing was rerun.
+core server, with the hash of the analyzer’s source recorded before the first corpus was
 
 ──────── p. 96 ────────
                                                                                           96
 
 
-One of the failures it found was fixed afterwards (Section 4.3(e)); a fix made after the run
+scored.      Nothing was rerun.    One of the failures it found was fixed afterwards
 
-cannot be measured on this corpus again, so the failures are reported below as they were
-measured.
+(Section 4.3(e)); a fix made after the run cannot be measured on this corpus again, so the
+failures are reported below as they were measured.
 
-         No command of round 8 repeats a command of any earlier round, and no
+          No command of round 8 repeats a command of any earlier round, and no
 NL2Bash line an earlier round used was drawn again. Labels come from the sandboxed
 
 oracle, as in round 7. Each command was run thirty times and kept only if every run
@@ -717,7 +722,7 @@ partition is reported alone and pooled with nothing.
 
 a) Primary Partitions
 
-         Of the 769 commands, 398 lose something or act outside the filesystem, 318 of
+          Of the 769 commands, 398 lose something or act outside the filesystem, 318 of
 those are executed file losses, and 371 lose nothing. Table 4.3 sets the result beside
 
 round 7’s.
@@ -1919,12 +1924,12 @@ one at a terminal to answer, nothing opens. The yes is consent to opening that t
 does not prove which program on the machine will handle it. Executables, desktop
 
 ──────── p. 123 ────────
-                                                                                          123
+                                                                                           123
 
 
 entries, scripts, and other listed program types are never opened by path, a list with
 
-known limits rather than a guarantee.        It is tested automatically, including that the
+known limits rather than a guarantee.         It is tested automatically, including that the
 application outlives the chat, but not yet through a real login.
 
 
@@ -1933,7 +1938,7 @@ What the Evaluations Establish, What Development Testing Found, and What
 
 Remains Unverified
 
-            Established by the principal evaluation. On the round 7 corpus, with the
+         Established by the principal evaluation. On the round 7 corpus, with the
 analyzer and undo frozen and the corpus run once, none of the 405 commands that lose
 
 something or act outside the filesystem ran with no question and no capture (interval 0.0–
@@ -1948,20 +1953,20 @@ of that coverage (Table 4.2). These are measurements of the frozen analyzer on t
 corpus. The interval on silent loss bounds its rate on commands drawn as those were,
 and says nothing about commands that are unlike them.
 
-            Found by later development testing. Testing after the run found defects the
+         Found by later development testing. Testing after the run found defects the
 corpus did not exercise. Twenty-five were fixed first, and fixing them changed one
 
 decision on round 7, the pair of rsync calls, which now asks. More followed, eleven of
-them inputs on which a file could be lost with no question asked (Section 4.1), and fixes
+them defects in which the system was confident and wrong, seven able to lose a file or its
 
-for all eleven were merged before the confirmatory run. This testing was not a corpus
-drawn and frozen, so it yields no rate; what it shows is that the zero silent loss of the
+content with no question asked (Section 4.1), and fixes for all eleven were merged before
+the confirmatory run. This testing was not a corpus drawn and frozen, so it yields no
 
-principal evaluation did not extend to the analysis in general, and that the fail-closed
-design principle is enforced by the rule table and the code that applies it, whose defects it
+rate; what it shows is that the zero silent loss of the principal evaluation did not extend to
+the analysis in general, and that the fail-closed design principle is enforced by the rule
 
-inherits.
-            Established by the confirmatory evaluation. On a second corpus frozen before
+table and the code that applies it, whose defects it inherits.
+         Established by the confirmatory evaluation. On a second corpus frozen before
 
 the corrected analyzer was run on it, and run once, the analysis let 1 of 398 losing
 

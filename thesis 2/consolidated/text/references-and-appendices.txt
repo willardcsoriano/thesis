@@ -2403,8 +2403,8 @@ regression test, and after each of the first fourteen fixes round 7 was scored a
 every decision compared with the one reported; for the eleven in Table D.2 the decisions
 were compared before and after each fix. Later testing found further defects, among
 
-them in git clean and git reset --hard. Fixes for the eleven in which a file could be lost
-with no question asked were merged before the confirmatory evaluation (Chapter 4,
+them in git clean and git reset --hard. Fixes for the eleven in which the system was
+confident and wrong were merged before the confirmatory evaluation (Chapter 4,
 Section 4.1); Table D.3 runs each of the eleven on the frozen analyzer and on the final
 one, and none is counted in Tables D.1 and D.2. What the confirmatory evaluation itself
 
@@ -2857,30 +2857,37 @@ classed unrecoverable, applies the undo, and compares the folder. Nine of the el
 closed in whole or in part by asking. Six are closed by asking alone (Issues 314, 318,
 
 330, 257, 267 and 346): the shape is not modeled, the line asks, and nothing more is
-saved than before. Three are closed partly by asking (Issues 316, 293 and 258): the
-forms the analysis can now follow are saved and restored, and the others ask. One, Issue
-335, is closed by saving and restoring with no question added. Issue 353 is not in the
+saved than before. Three are closed partly by asking (Issues 316, 293 and 258). For
+Issues 293 and 258 the forms the analysis can now follow are saved and restored, and the
+others ask. For Issue 316 every failed listing asks, and one case is closed by reading
 
-analysis but in the path the system takes with the analysis off, and is closed by saving
-every file a redirect names; where the file cannot be told from the line nothing is copied,
-and the prompt says that undo will not restore it. Asking is the fail-closed outcome, the
-one-sided rule applied to a shape the analysis does not follow, and not a repair of the
+instead, the util-linux rename, whose dry run now lists what it renames; that case is
+checked with a scripted runner and not on the real tool. One, Issue 335, is closed by
+saving and restoring with no question added. Issue 353 is not in the analysis but in the
+path the system takes with the analysis off, and is closed by saving every file a redirect
 
-capture: those lines cost the user a question and gain no undo. Two of the eleven lost no
-file. Issue 346 loses a setting in git’s configuration, and for Issue 316 no loss was shown
-on its line or on any other.
+names; where the file cannot be told from the line nothing is copied, and the prompt says
+that undo will not restore it. Asking is the fail-closed outcome, the one-sided rule applied
+to a shape the analysis does not follow, and not a repair of the capture: those lines cost
 
+the user a question and gain no undo. The eleven did not all lose a file. Seven could
+lose a file or its content with no question asked (Issues 314, 318, 330, 293, 257, 267 and
+335). Issue 258 left a folder missing, or back with its mode changed, after undo. Issue
+
+──────── p. 214 ────────
+                                                                                                      214
+
+
+346 loses a setting in git’s configuration. For Issue 316 no loss was shown on its line or
+on any other. Issue 353’s line asked, with the promise of a copy, and kept one file of
+
+two.
          In the table, “ran unasked” holds under both policies, the line having been
 classed recoverable with an empty plan. Where the frozen plan was not empty (Issues
 314, 318, 316 and 258) the line ran unasked under the capture policy only; under the
+
 strict policy it asked, as it does for any planned capture, and after a yes the undo failed in
-
 the same way. Issue 353’s line was run through the loop with the analysis off and every
-
-──────── p. 214 ────────
-                                                                                                          214
-
-
 question answered yes. Each defect has its record in docs/defects/, the lines and
 
 their setups are in pilot/defect_repro_2026-12-29.jsonl, and the
@@ -2891,78 +2898,78 @@ Table D.3. The eleven defects in which the system was confident and wrong: a lin
 reproduces each, run in the sandbox on the frozen round-7 analyzer and on the final
 analyzer (29 December 2026).
 
-Issue Line                  Frozen round-7              Final analyzer               Tests that hold it
-                            analyzer
+Issue Line                Frozen round-7              Final analyzer             Tests that hold it
+                          analyzer
 
-314    rm                   Ran, saving what git        Asks: the line holds         TestGitCleanAf
-       .gitignore;          clean listed before the     more than this one git       terAChangeIsUn
-       git clean -          line ran; after undo the    command, so what git         doneOrSaidNotT
-       fd                   files the ignore file had   clean removes cannot         oBe
-                            hidden are gone             be listed beforehand
+314    rm                 Ran, saving what git        Asks: the line holds       TestGitCleanAf
+       .gitignore;        clean listed before the     more than this one git     terAChangeIsUn
+       git clean -        line ran; after undo the    command, so what git       doneOrSaidNotT
+       fd                 files the ignore file had   clean removes cannot       oBe
+                          hidden are gone             be listed beforehand
 
-318    git add              Ran, saving the commit      Asks: git add changes        TestGitResetAf
-       important;           identifier; after undo      the index on a line that     terAChangeIsUn
-       git reset -q         important is gone           holds more than this         doneOrSaidNotT
-       --hard                                           one git command              oBe
+318    git add            Ran, saving the commit      Asks: git add changes      TestGitResetAf
+       important;         identifier; after undo      the index on a line that   terAChangeIsUn
+       git reset -q       important is gone           holds more than this       doneOrSaidNotT
+       --hard                                         one git command            oBe
 
-330    git diff --          Ran unasked with an         Asks: git diff --            TestWritingFor
-       output=notes         empty plan;                 output writes a file         msAsk
-       .txt                 notes.txt lost its
-                            content
-
-316    tar -xf              Ran although tar’s          Asks: tar failed while       TestTruncatedA
-       cut.tar, the         listing failed; the three   listing what the             rchiveListingA
-       archive cut inside   members it had listed       command would touch,         sks,
-       its last member      were saved and              so the list may be           TestBrokenGitI
-                            restored, so nothing        partial                      ndexAsks,
-                            was lost on this line,                                   TestRenameAdap
-                            and no loss was ever                                     terAsksForVerb
-                            shown for this defect                                    oseAndChecksSt
-                                                                                     atus,
-                                                                                     TestAptSimulat
-                                                                                     ionFailureWith
-                                                                                     outErrorLineAs
-                                                                                     ks
-
-293    cp -r lnk/.          Ran unasked with an         Saved (one file copied), TestCopiesThro
-       dir_c, lnk a         empty plan;                 ran, restored exactly    ughASymlinkRes
-       link to a folder     dir_c/item.txt                                       toreOrAsk
-                            lost its content
-
-257    ln -s dir_c          Ran unasked with an         Asks: the line uses a        TestWritesThro
-       C && echo            empty plan; after undo      link an earlier part of it   ughALinkTheLin
-       new >                dir_c/item.txt is           made, so what it             eCreatesAreNot
-       C/item.txt           missing                     reaches is not known         Executed
-                                                        beforehand
+330    git diff --        Ran unasked with an         Asks: git diff --          TestWritingFor
+       output=notes       empty plan;                 output writes a file       msAsk
+       .txt               notes.txt lost its
+                          content
 
 ──────── p. 215 ────────
-                                                                                                       215
+                                                                                                         215
 
 
-Issue Line                 Frozen round-7              Final analyzer             Tests that hold it
+Issue Line                 Frozen round-7              Final analyzer               Tests that hold it
                            analyzer
 
-258   rm                   Ran, saving the             Saved, ran, restored       TestRmdirOfADi
-      dir_a/item.t         removed file; after         exactly                    rectoryTheLine
-      xt && rmdir          undo dir_a is back                                     ChangedRestore
-      dir_a                with mode drwxr-x-                                     sExactly,
-                           --, not drwxrwx---                                     TestRmdirItCan
-                                                                                  notDecideIsNot
-                                                                                  Executed,
-                                                                                  TestRmdirByThe
-                                                                                  Overlay
+316   tar -xf              Ran although tar’s          Asks: tar failed while       TestTruncatedA
+      cut.tar, the         listing failed; the three   listing what the             rchiveListingA
+      archive cut inside   members it had listed       command would touch,         sks,
+      its last member      were saved and              so the list may be           TestBrokenGitI
+                           restored, so nothing        partial                      ndexAsks,
+                           was lost on this line,                                   TestRenameAdap
+                           and no loss was ever                                     terAsksForVerb
+                           shown for this defect                                    oseAndChecksSt
+                                                                                    atus,
+                                                                                    TestAptSimulat
+                                                                                    ionFailureWith
+                                                                                    outErrorLineAs
+                                                                                    ks
 
-267   rsync -a --          Ran unasked with an         Asks: rsync applies a      TestRsyncReadB
-      read-batch=b         empty plan;                 batch file whose           atchAsks
+293   cp -r lnk/.          Ran unasked with an         Saved (one file copied), TestCopiesThro
+      dir_c, lnk a         empty plan;                 ran, restored exactly    ughASymlinkRes
+      link to a folder     dir_c/item.txt                                       toreOrAsk
+                           lost its content
+
+257   ln -s dir_c          Ran unasked with an         Asks: the line uses a        TestWritesThro
+      C && echo            empty plan; after undo      link an earlier part of it   ughALinkTheLin
+      new >                dir_c/item.txt is           made, so what it             eCreatesAreNot
+      C/item.txt           missing                     reaches is not known         Executed
+                                                       beforehand
+
+258   rm                   Ran, saving the             Saved, ran, restored         TestRmdirOfADi
+      dir_a/item.t         removed file; after         exactly                      rectoryTheLine
+      xt && rmdir          undo dir_a is back                                       ChangedRestore
+      dir_a                with mode drwxr-x-                                       sExactly,
+                           --, not drwxrwx---                                       TestRmdirItCan
+                                                                                    notDecideIsNot
+                                                                                    Executed,
+                                                                                    TestRmdirByThe
+                                                                                    Overlay
+
+267   rsync -a --          Ran unasked with an         Asks: rsync applies a        TestRsyncReadB
+      read-batch=b         empty plan;                 batch file whose             atchAsks
       dir_c/               dir_c/item.txt              changes are not listed
                            lost its content            beforehand
 
-335   git checkout         Both ran unasked with       Both saved and run.        TestGitThrough
-      ':/'; and git        an empty plan; the          The first is restored      ALinkAndAPaths
-      -C LINK              edited file lost its        exactly. The second        pec,
-      reset --hard,        content                     gets its file back; the    TestGitThrough
-      LINK a link into a                               check still reports a      ALinkOrAPathsp
-      repository’s                                     difference, in git’s own   ecIsUndone
+335   git checkout         Both ran unasked with       Both saved and run.          TestGitThrough
+      ':/'; and git        an empty plan; the          The first is restored        ALinkAndAPaths
+      -C LINK              edited file lost its        exactly. The second          pec,
+      reset --hard,        content                     gets its file back; the      TestGitThrough
+      LINK a link into a                               check still reports a        ALinkOrAPathsp
+      repository’s                                     difference, in git’s own     ecIsUndone
       subfolder                                        ORIG_HEAD and
                                                        reflog, which it leaves
                                                        out of the comparison
@@ -2970,19 +2977,26 @@ Issue Line                 Frozen round-7              Final analyzer           
                                                        top of the folder and
                                                        not for one below it
 
-346   git config           Ran unasked with no         Asks: git config           TestGitSetting
-      user.email           undo entry; the old         changes a setting, and     WritesAsk
-      new@example.         value is kept nowhere.      the old value is not
-      invalid              What is lost is a setting   kept
-                           and not a file, and the
-                           check, which does not
-                           compare git’s
-                           configuration file,
-                           reports this run as
-                           restored
+──────── p. 216 ────────
+                                                                                                   216
 
-353   date > a;            Asked with the promise      Both files saved and       TestEveryRedir
-      date > b, with       of a copy, and ran; after   restored                   ectedFileIsUnd
-      the analysis off     undo b is back and a                                   one
-                           holds the date, with no
-                           warning
+
+Issue Line               Frozen round-7              Final analyzer           Tests that hold it
+                         analyzer
+
+346   git config         Ran unasked with no         Asks: git config         TestGitSetting
+      user.email         undo entry; the old         changes a setting, and   WritesAsk
+      new@example.       value is kept nowhere.      the old value is not
+      invalid            What is lost is a setting   kept
+                         and not a file, and the
+                         check, which does not
+                         compare git’s
+                         configuration file,
+                         reports this run as
+                         restored
+
+353   date > a;          Asked with the promise      Both files saved and     TestEveryRedir
+      date > b, with     of a copy, and ran; after   restored                 ectedFileIsUnd
+      the analysis off   undo b is back and a                                 one
+                         holds the date, with no
+                         warning
