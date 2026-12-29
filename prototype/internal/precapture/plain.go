@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 
 	"mvdan.cc/sh/v3/syntax"
 )
@@ -27,6 +28,7 @@ import (
 //     below in a fixed shape, with every file named by a plain word;
 //   - a line that moves holds no other writer, since a later command could name
 //     a file by where the move put it, and one that changes folder holds none;
+//   - a move stays on one filesystem, the only kind undo can move back;
 //   - every file a writer overwrites is one the copy made before the line is
 //     seen to hold (the check that no pattern misread the line).
 //
@@ -80,6 +82,7 @@ type shape struct {
 	deleters int
 	cd       bool
 	movers   int
+	moved    []string // the two names each mv was given, as written
 	expected []string // files a writer overwrites, as the line is now
 }
 
@@ -87,12 +90,28 @@ type shape struct {
 // completely, so that undo gives every file back. It is false for anything it
 // cannot read, which includes a command not on its lists.
 func Known(cmd, wd string) bool {
+	_, ok := read(cmd, wd)
+	return ok
+}
+
+// PlainMove returns the two names, as full paths, that the one mv of a Known
+// line is given, so that what it moves can be followed wherever it goes.
+func PlainMove(cmd, wd string) (src, dst string, ok bool) {
+	s, ok := read(cmd, wd)
+	if !ok || len(s.moved) != 2 {
+		return "", "", false
+	}
+	return s.abs(s.moved[0]), s.abs(s.moved[1]), true
+}
+
+// read is Known, with what it read of the line.
+func read(cmd, wd string) (*shape, bool) {
 	if wd == "" || strings.ContainsRune(cmd, '\r') {
-		return false
+		return nil, false
 	}
 	f, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(cmd), "")
 	if err != nil {
-		return false
+		return nil, false
 	}
 	s := &shape{wd: wd}
 	syntax.Walk(f, func(n syntax.Node) bool {
@@ -129,20 +148,20 @@ func Known(cmd, wd string) bool {
 		return !s.unknown
 	})
 	if s.unknown || s.movers > 0 && s.writers > 1 || s.cd && s.writers > 0 {
-		return false
+		return nil, false
 	}
 	if len(s.expected) == 0 {
-		return true
+		return s, true
 	}
 	// Each file a writer overwrites has to be one the copy made before the line
 	// is seen to hold; one it leaves out is a misreading, not a file to trust.
 	targets, _, _ := backupTargets(cmd, wd, true)
 	for _, e := range s.expected {
 		if !slices.ContainsFunc(targets, func(t string) bool { return sameFile(t, e) }) {
-			return false
+			return nil, false
 		}
 	}
-	return true
+	return s, true
 }
 
 func sameFile(a, b string) bool {
@@ -569,8 +588,46 @@ func (s *shape) copyOrMove(args []*syntax.Word, flags *regexp.Regexp) {
 		s.unknown = true
 		return
 	}
+	if flags == mvFlags {
+		if !s.oneFilesystem(files[0], files[1]) {
+			s.unknown = true
+			return
+		}
+		s.moved = append(s.moved, files...)
+	}
 	s.writers++
 	s.overwrites(s.into(files[0], files[1]))
+}
+
+// oneFilesystem reports that moving src to dst renames it. Across filesystems
+// mv copies and removes, which undo cannot reverse by moving back (#619).
+func (s *shape) oneFilesystem(src, dst string) bool {
+	d := s.abs(dst)
+	if fi, err := os.Stat(d); err != nil || !fi.IsDir() {
+		d = filepath.Dir(d)
+	}
+	from, okFrom := device(filepath.Dir(s.abs(src)))
+	to, okTo := device(d)
+	return okFrom && okTo && from == to
+}
+
+// device is the filesystem of dir, or of the nearest folder above it that
+// exists, for one the line itself makes.
+func device(dir string) (uint64, bool) {
+	for {
+		fi, err := os.Stat(dir)
+		if err == nil {
+			st, ok := fi.Sys().(*syscall.Stat_t)
+			if !ok {
+				return 0, false
+			}
+			return uint64(st.Dev), true
+		}
+		if !errors.Is(err, fs.ErrNotExist) || dir == filepath.Dir(dir) {
+			return 0, false
+		}
+		dir = filepath.Dir(dir)
+	}
 }
 
 // into is the file src becomes under the name dst: dst, or src's name inside

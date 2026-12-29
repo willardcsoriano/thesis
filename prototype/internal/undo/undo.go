@@ -545,6 +545,22 @@ func (s Seen) sameShape(o Seen) bool {
 	return s.ID == o.ID && s.Type == o.Type && s.Size == o.Size && s.ModTime == o.ModTime
 }
 
+// seenAt is what is at abs, without following a symlink.
+func seenAt(abs string) (Seen, bool) {
+	fi, err := os.Lstat(abs)
+	if err != nil {
+		return Seen{}, false
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return Seen{}, false
+	}
+	return Seen{
+		ID:   FileID{Dev: uint64(st.Dev), Ino: uint64(st.Ino)},
+		Born: birthtime.Of(abs), Type: fi.Mode().Type(), Size: fi.Size(), ModTime: fi.ModTime().UnixNano(),
+	}, true
+}
+
 // SnapshotIDs is Snapshot's companion: the FileID of each path Snapshot would
 // list, from lstat so a symlink is identified as itself. Take both before the
 // command runs and both after, and pass them to BuildEntryIDs.
@@ -555,13 +571,8 @@ func SnapshotIDs(dir string) (map[string]Seen, error) {
 		return nil, fmt.Errorf("snapshot %s: %w", dir, err)
 	}
 	record := func(rel, abs string) {
-		if fi, err := os.Lstat(abs); err == nil {
-			if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-				ids[rel] = Seen{
-					ID:   FileID{Dev: uint64(st.Dev), Ino: uint64(st.Ino)},
-					Born: birthtime.Of(abs), Type: fi.Mode().Type(), Size: fi.Size(), ModTime: fi.ModTime().UnixNano(),
-				}
-			}
+		if seen, ok := seenAt(abs); ok {
+			ids[rel] = seen
 		}
 	}
 	for _, e := range entries {
