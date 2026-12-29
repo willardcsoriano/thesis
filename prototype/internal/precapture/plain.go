@@ -8,9 +8,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"syscall"
 
 	"mvdan.cc/sh/v3/syntax"
+
+	"synapseos/internal/undo"
 )
 
 // With the analysis off, what a line changes was read from its text by patterns,
@@ -639,35 +640,16 @@ func (s *shape) copyOrMove(args []*syntax.Word, flags *regexp.Regexp) {
 	s.overwrites(s.into(files[0], files[1]))
 }
 
-// oneFilesystem reports that moving src to dst renames it. Across filesystems
-// mv copies and removes, which undo cannot reverse by moving back (#619).
+// oneFilesystem reports that moving src to dst renames it. Where mv copies and
+// removes instead, undo cannot reverse it by moving back (#619): across
+// filesystems, and across two mounts of one, which share a device number, so
+// the mounts are compared as the gate compares them (undo.MayCopy).
 func (s *shape) oneFilesystem(src, dst string) bool {
 	d := s.abs(dst)
-	if fi, err := os.Stat(d); err != nil || !fi.IsDir() {
-		d = filepath.Dir(d)
+	if fi, err := os.Stat(d); err == nil && fi.IsDir() {
+		d = filepath.Join(d, filepath.Base(src))
 	}
-	from, okFrom := device(filepath.Dir(s.abs(src)))
-	to, okTo := device(d)
-	return okFrom && okTo && from == to
-}
-
-// device is the filesystem of dir, or of the nearest folder above it that
-// exists, for one the line itself makes.
-func device(dir string) (uint64, bool) {
-	for {
-		fi, err := os.Stat(dir)
-		if err == nil {
-			st, ok := fi.Sys().(*syscall.Stat_t)
-			if !ok {
-				return 0, false
-			}
-			return uint64(st.Dev), true
-		}
-		if !errors.Is(err, fs.ErrNotExist) || dir == filepath.Dir(dir) {
-			return 0, false
-		}
-		dir = filepath.Dir(dir)
-	}
+	return !undo.MayCopy(s.abs(src), d)
 }
 
 // into is the file src becomes under the name dst: dst, or src's name inside
