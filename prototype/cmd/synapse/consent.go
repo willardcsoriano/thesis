@@ -460,8 +460,16 @@ func buildConsent(listIrreversible bool, listReason string, gd *gate.Decision, e
 		c.undo = "Undo cannot take this back: it removes the copies undo would use."
 	case extras.network || extras.privileged:
 		c.undo = "Undo cannot take this back: synapse can't recall what is sent over the network or undo changes made with administrator rights."
-		if !unprotected && fileChanges {
-			c.undo += " Changes to your own files are still copied first."
+		// The send does not take the place of the warning about files (#640).
+		switch {
+		case !recording:
+			c.undo += " Undo is not available right now either (synapse is not keeping an undo history), so changes to your files cannot be taken back."
+		case !unprotected:
+			if fileChanges {
+				c.undo += " Changes to your own files are still copied first."
+			}
+		case gd == nil || gd.Analysis == nil || !gd.Analysis.FilesCopiedFirst():
+			c.undo += " If it goes wrong, undo will NOT be able to bring your files back either."
 		}
 	case !recording:
 		c.undo = "Undo is not available right now (synapse is not keeping an undo history), so this cannot be taken back."
