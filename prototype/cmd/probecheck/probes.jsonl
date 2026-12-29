@@ -361,3 +361,11 @@
 {"name": "638-08", "setup": "echo k > a.txt", "line": "ulimit -f 0; (echo x > y; mkdir new); mv a.txt new"}
 {"name": "638-09", "setup": "echo k > a.txt", "line": "exec > >(true); sleep 0.2; (echo x; mkdir new); mv a.txt new"}
 {"name": "638-10", "setup": "echo k > a.txt", "line": "(printf -v'a[1/0]' x; mkdir new); mv a.txt new"}
+{"name": "638-n1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp -r -q e new); mv a new; mv b new"}
+{"name": "638-n2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp -X -r e new); mv a new; mv b new"}
+{"name": "638-n3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp -r --preserve=zz e new); mv a new; mv b new"}
+{"name": "638-n4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv -q e new); mv a new; mv b new"}
+{"name": "638-n5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv --help e new); mv a new; mv b new"}
+{"name": "638-n6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv .. new); mv a new; mv b new"}
+{"name": "638-n7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv e e/new); mv a e/new; mv b e/new"}
+{"name": "638-n8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp {-q,-r} e new); mv a new; mv b new"}

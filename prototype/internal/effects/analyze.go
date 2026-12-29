@@ -325,7 +325,7 @@ func (a *Analyzer) analyzeText(ctx context.Context, text string, sc *scope, dept
 	// A script inside another is a child shell, or an eval taken for one: see
 	// onCondition.
 	n := len(virt.made)
-	st.plain = depth == 0 && plainLine(f.Stmts)
+	st.plain = depth == 0 && plainLine(f.Stmts, false)
 	st.stmts(f.Stmts, sc)
 	if depth > 0 {
 		st.unsureSince(n)
@@ -664,19 +664,23 @@ var plainCommands = strings.Fields(`cp ln mkdir mv rm rmdir touch true false`)
 // plainLine reports whether list is only calls of plainCommands with words taken as
 // written and no redirects, in child shells or not. Nothing on such a line can set an
 // option, a limit or an output that would end a child shell before its last step.
-func plainLine(list []*syntax.Stmt) bool {
+//
+// In a child shell (child) only mkdir and a cp with no option count: any other can
+// fail and leave a folder unmade that would be taken as made (#641).
+func plainLine(list []*syntax.Stmt, child bool) bool {
 	for _, s := range list {
 		if s.Negated || s.Background || s.Coprocess || len(s.Redirs) > 0 {
 			return false
 		}
 		switch x := s.Cmd.(type) {
 		case *syntax.Subshell:
-			if !plainLine(x.Stmts) {
+			if !plainLine(x.Stmts, true) {
 				return false
 			}
 		case *syntax.CallExpr:
 			if len(x.Assigns) > 0 || len(x.Args) == 0 || !slices.Contains(plainCommands, x.Args[0].Lit()) ||
-				slices.ContainsFunc(x.Args, func(w *syntax.Word) bool { return !asWritten(w.Parts) }) {
+				slices.ContainsFunc(x.Args, func(w *syntax.Word) bool { return !asWritten(w.Parts) }) ||
+				child && !makesNoFolderUnseen(x.Args) {
 				return false
 			}
 		default:
@@ -684,6 +688,20 @@ func plainLine(list []*syntax.Stmt) bool {
 		}
 	}
 	return true
+}
+
+// makesNoFolderUnseen reports whether the call args is a mkdir, whose failures are
+// followed, or a cp whose words cannot be or expand to an option, so makes no folder.
+func makesNoFolderUnseen(args []*syntax.Word) bool {
+	switch args[0].Lit() {
+	case "mkdir":
+		return true
+	case "cp":
+		return !slices.ContainsFunc(args[1:], func(w *syntax.Word) bool {
+			return strings.IndexAny(staticWord(w), "-{*?[") == 0
+		})
+	}
+	return false
 }
 
 // asWritten reports whether a word's parts hold no expansion, one of which can end the

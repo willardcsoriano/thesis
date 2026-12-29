@@ -72,6 +72,18 @@ func TestMoveOntoFolderNeverMadeIsUndoneOrSaidNotToBe(t *testing.T) {
 		"(x=${nope?} cp a.txt b; mkdir new); mv e new",
 		"(true ${nope?}; mkdir new); mv e new",
 		"(true \"${nope?}\"; mkdir new); mv e new",
+		// #620 review: a cp or mv that refuses or fails never makes the folder.
+		"(mv .. new); mv a.txt new; mv b new",
+		"(mv e e/new); mv a.txt e/new; mv b e/new",
+		"(cp {-q,-r} e new); mv a.txt new; mv b new",
+		"(cp e new); mv a.txt new; mv b new",
+		"(cp -r -q e new); mv a.txt new; mv b new",
+		"(cp -X -r e new); mv a.txt new; mv b new",
+		"(cp -r --preserve=zz e new); mv a.txt new; mv b new",
+		"(cp -r '-q' e new); mv a.txt new; mv b new",
+		"(mv -q e new); mv a.txt new; mv b new",
+		"(mv --help e new); mv a.txt new; mv b new",
+		"( (mv \"--version\" e new) ); mv a.txt new; mv b new",
 	}
 	// Restored whatever the run said: these warn about the rm, and undo still has to
 	// bring back what the move took into the remade folder.
