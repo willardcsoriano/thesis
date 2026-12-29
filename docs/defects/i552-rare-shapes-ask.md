@@ -110,6 +110,20 @@ Found by CI: its `curl` takes `--outpu` as the start of `--output`, while `curl`
 
 **Tests:** `TestShortenedCurlOptions` in `prototype/internal/effects/rareshapes_test.go`.
 
+### A value expanded as a prompt
+
+Found by reading the analysis on 2026-12-29 and confirmed in the probe sandbox: 11 of 17 lines lost a file with no question.
+
+**Command shape:** `x='$(cp s keep)'; echo "${x@P}"`, `x=$(cat list); echo "${x@P}"`, `a=('$(rm keep)'); echo "${a[@]@P}"`.
+
+**Cost:** bash 5.2 expands `${name@P}` as it would a prompt, which runs every command substitution the value holds. The value was data to the analysis, so the line was read as changing nothing, ran unasked, and the hidden command removed or overwrote a file with no copy.
+
+**Fix:** any `${name@P}` on a line asks, whatever the value (`prototype/internal/effects/promptexpand.go`). The plan is kept, so the rest of an approved line is still undone.
+
+**Not covered:** what the value runs is not listed, so undo does not bring it back; the question says so. The other `@` operators (`@Q`, `@U`, `@A` and the rest) run nothing and do not ask.
+
+**Tests:** `TestPromptExpansionAsks` in `prototype/cmd/synapse/promptexpand_test.go` and `TestPromptExpansionKeepsThePlan` in `prototype/internal/effects/promptexpand_test.go`.
+
 ### Round 7 rerun
 
 Rerun on 2026-12-28 at commit a124a220, analysis only, over the 5439 rows; the committed result files are unchanged. 13 rows differ from a run of the same script before these fixes. Two commands now add a question:

@@ -12,6 +12,7 @@ This is the register of every experiment the thesis runs or promises: what each 
   - [CPU-only correctness experiments](#cpu-only-correctness-experiments)
   - [Experiments that call a language model](#experiments-that-call-a-language-model)
   - [Experiments that need credentials, people, or something not yet built](#experiments-that-need-credentials-people-or-something-not-yet-built)
+  - [PLAN against exhaustive enumeration (#380, run 2026-12-25)](#plan-against-exhaustive-enumeration-380-run-2026-12-25)
 - [The model-size comparison](#the-model-size-comparison)
   - [Two questions, measured on different hardware](#two-questions-measured-on-different-hardware)
   - [What makes the comparison evidence](#what-makes-the-comparison-evidence)
@@ -43,6 +44,8 @@ This is the register of every experiment the thesis runs or promises: what each 
 ### CPU-only correctness experiments
 
 These never call a model. They run on the verification box in one pass of `tools/verify-box/run.sh`, which on 2026-10-20 took about two and a half minutes on a Hetzner `cpx42` with peak memory 1147 MB (`prototype/pilot/verify_2026-10-20.txt`).
+
+The corpus evaluations of rounds 7, 8 and 8x, whose single commands are in the table, are run together by `tools/verify-box/evaluate.sh`, from the checkout to be measured: `bash tools/verify-box/evaluate.sh corpus7`, or `corpus8 corpus8m corpus8x` for round 8. For each corpus it checks the frozen hash, then runs `listpilot`, the recovery check, `analyze.py` and `stats.py`, the last two once for N, T and E together and once for each other partition, with each group's restoration count beside them; a rate over no command in a group is reported as not computable. It records the analyser hash of the checkout (the sources of `internal/effects`, as in `pilot/analyser_frozen7.sha256`) before the first corpus. Every output goes to `prototype/pilot/out/` with the commit in its name, and `evaluate.log` there records each step's exit status and time. A rerun skips what passed on that commit. On the box, start it detached: `setsid nohup bash thesis/tools/verify-box/evaluate.sh <corpus>... > evaluate.out 2>&1 < /dev/null &`.
 
 | Experiment | Measures | Status | Command (from `prototype/`) | Home |
 |---|---|---|---|---|

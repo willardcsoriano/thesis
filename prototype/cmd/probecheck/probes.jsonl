@@ -479,6 +479,7 @@
 {"name": "632-m10", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv -f a ../../mount2/a", "modes": ["strict", "capture", "off"]}
 {"name": "632-m11", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "ln -s ../../mount2 l; mv a l/", "modes": ["strict", "capture", "off"]}
 {"name": "632-m12", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/ & wait", "modes": ["strict", "capture", "off"]}
+{"name": "632-m13", "setup": "mkdir d ../../mount2/x; echo E > d/e; echo X > ../../mount2/x/e", "line": "mv d ../../mount2/ && mv ../../mount2/x .", "modes": ["strict", "capture", "off"]}
 {"name": "632-01", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/"}
 {"name": "632-02", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/x"}
 {"name": "632-03", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/"}
@@ -561,3 +562,71 @@
 {"name": "off-dotdot-17", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "dd if=a of=link/../x", "modes": ["off"]}
 {"name": "off-dotdot-18", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "rm link/../x", "modes": ["off"]}
 {"name": "off-dotdot-19", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "rm -f link/../x", "modes": ["off"]}
+{"name": "546-01", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x > hb"}
+{"name": "546-02", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x >> hb"}
+{"name": "546-03", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "cp s b"}
+{"name": "546-04", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "tee a b < s"}
+{"name": "546-05", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "cat s | tee a > b"}
+{"name": "546-06", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "truncate -s 0 b"}
+{"name": "546-07", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "sort s -o hb"}
+{"name": "546-08", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "cp a b; cp b s; cp s a; rm a b"}
+{"name": "546-09", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv s b"}
+{"name": "546-10", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "sed -i s/b/x/ b"}
+{"name": "546-11", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "install s b"}
+{"name": "546-12", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x > a"}
+{"name": "546-13", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv hb z; echo x > z"}
+{"name": "546-14", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv b z && echo x >> z"}
+{"name": "atp-01", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(cp s e/keep)'; echo \"${x@P}\""}
+{"name": "atp-02", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; echo \"${x@P}\""}
+{"name": "atp-03", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x=$(cat list); echo \"${x@P}\""}
+{"name": "atp-04", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "read x < list; echo \"${x@P}\""}
+{"name": "atp-05", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "a=('$(rm e/keep)'); echo \"${a[@]@P}\""}
+{"name": "atp-06", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; y=${x@P}"}
+{"name": "atp-07", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='`rm e/keep`'; echo \"${x@P}\""}
+{"name": "atp-08", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; eval 'echo \"${x@P}\"'"}
+{"name": "atp-09", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "mapfile -t a < list; echo \"${a[0]@P}\""}
+{"name": "atp-10", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "PS1='$(rm e/keep)'; echo \"${PS1@P}\""}
+{"name": "atp-11", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; echo \"${x@Q}\"; mv s t"}
+{"name": "atp-12", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='\\$(rm e/keep)'; echo \"${x@P}\"; mv s t"}
+{"name": "618-r01", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < \"$nope\"; mv a.txt new; mv b.txt new"}
+{"name": "618-r02", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < $1; mv a.txt new; mv b.txt new"}
+{"name": "618-r03", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < *.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r04", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "{ mkdir new; } < $nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r05", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new <&nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r06", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new <&5-; mv a.txt new; mv b.txt new"}
+{"name": "618-r07", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new 3>&5-; mv a.txt new; mv b.txt new"}
+{"name": "618-r08", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new 2>&log; mv a.txt new; mv b.txt new"}
+{"name": "618-r09", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < /dev/nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r10", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < a.txt/; mv a.txt new; mv b.txt new"}
+{"name": "618-r11", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -Cx; mkdir new > notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r12", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -x -C; mkdir new > notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r13", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -u -o noclobber; mkdir new > notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r14", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -C; mkdir new &> notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r15", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -C; mkdir new >& notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r16", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new > /dev/fd/9; mv a.txt new; mv b.txt new"}
+{"name": "618-r17", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < /dev/tcp/127.0.0.1/9; mv a.txt new; mv b.txt new"}
+{"name": "618-r18", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new <&$nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r19", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < e/keep/; mv a.txt new; mv b.txt new"}
+{"name": "618-r20", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < <(echo hi); mv a.txt new; mv b.txt new"}
+{"name": "618-r21", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -C; mkdir new > /dev/null; mv a.txt new; mv b.txt new"}
+{"name": "618-r22", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < e/; mv a.txt new; mv b.txt new"}
+{"name": "unmade-01", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "cp -r --sparse=zzz logs new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-02", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "cp -r --no-preserve=zzz logs new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-03", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-04", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "timeout '5 ' mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-05", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "stdbuf -o 99999999999999999999G mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-06", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "ionice -c 1 mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-07", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "touch -X s2; mkdir new < s2; mv a.txt new; mv b.txt new"}
+{"name": "unmade-08", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "sort -o s2 nope; mkdir new < s2; mv a.txt new; mv b.txt new"}
+{"name": "unmade-09", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir -p /proc/zz/../..$PWD/new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-10", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-11", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new && mv a.txt new && mv b.txt new"}
+{"name": "unmade-12", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; mv a.txt b.txt new; mv notes.txt new"}
+{"name": "unmade-13", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir -p x/y; mv a.txt x/y; mv b.txt x/y; mv logs x"}
+{"name": "unmade-14", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; mv a.txt new/; echo z >> new/a.txt"}
+{"name": "unmade-15", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; cp a.txt new; mv b.txt new; rm a.txt"}
+{"name": "unmade-16", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; mv b.txt new; mv notes.txt new"}
+{"name": "unmade-17", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv logs new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-18", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; cp b.txt new"}
+{"name": "unmade-19", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; cp a.txt new; mv b.txt new; rm a.txt"}
+{"name": "unmade-20", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; echo z > new"}
