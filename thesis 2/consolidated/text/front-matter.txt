@@ -142,25 +142,25 @@ Chapter 1: INTRODUCTION                                           1
 
      1.7 Scope and Limitations of the Study                      13
 
-Chapter 2: REVIEW OF RELATED LITERATURE                          18
+Chapter 2: REVIEW OF RELATED LITERATURE                          19
 
-     2.1 Introduction to the Review                              18
+     2.1 Introduction to the Review                              19
 
-     2.2 Theoretical Framework                                   20
+     2.2 Theoretical Framework                                   21
 
-     2.3 Historical Foundations of Natural-Language Interfaces   22
-     2.4 Natural-Language-to-Shell Translation                   23
+     2.3 Historical Foundations of Natural-Language Interfaces   23
+     2.4 Natural-Language-to-Shell Translation                   24
 
-     2.5 Command Safety, Static Analysis, and Recovery           24
+     2.5 Command Safety, Static Analysis, and Recovery           25
 
-     2.6 Graphical and Computer-Using Agents                     34
+     2.6 Graphical and Computer-Using Agents                     35
 
-     2.7 Accessibility and Speech-Driven Interaction             34
-     2.8 Evaluation Environments and Benchmarks                  35
+     2.7 Accessibility and Speech-Driven Interaction             35
+     2.8 Evaluation Environments and Benchmarks                  36
 
-     2.9 Synthesis: Comparative Analysis and Research Gap        35
+     2.9 Synthesis: Comparative Analysis and Research Gap        36
 
-     2.10 Review of the Methodological Literature                38
+     2.10 Review of the Methodological Literature                39
 
 
 
@@ -171,88 +171,88 @@ Chapter 2: REVIEW OF RELATED LITERATURE                          18
                                                                  vi
 
 
-     2.11 Summary                                               39
+     2.11 Summary                                               40
 
-Chapter 3: METHODOLOGY                                          42
+Chapter 3: METHODOLOGY                                          43
 
-     Research Design                                            43
+     Research Design                                            44
 
-     Conceptual Framework                                       43
+     Conceptual Framework                                       44
 
-     System Environment Specifications                          45
-     Section 1: Dataset                                         47
+     System Environment Specifications                          46
+     Section 1: Dataset                                         48
 
-     Section 2: Procedure / Experiment                          53
+     Section 2: Procedure / Experiment                          54
 
-     Section 3: System Testing                                  70
+     Section 3: System Testing                                  71
 
-Chapter 4: RESULTS AND DISCUSSION                               80
+Chapter 4: RESULTS AND DISCUSSION                               81
 
-     4.1 Evaluation Against Baselines                           81
+     4.1 Evaluation Against Baselines                           82
 
-     4.2 Ablation Studies                                       90
+     4.2 Ablation Studies                                       92
 
-     4.3 Confirmatory Evaluation on a Second Held-Out Corpus    94
-     4.4 Model-Size Comparison                                 111
+     4.3 Confirmatory Evaluation on a Second Held-Out Corpus    95
+     4.4 Model-Size Comparison                                 112
 
-     4.5 Discussion                                            119
+     4.5 Discussion                                            120
 
-Chapter 5: CONCLUSIONS AND RECOMMENDATIONS                     125
+Chapter 5: CONCLUSIONS AND RECOMMENDATIONS                     126
 
-     5.1 Summary of Findings                                   125
+     5.1 Summary of Findings                                   126
 
-     5.2 Conclusions                                           132
+     5.2 Conclusions                                           133
 
-     5.3 Applications of the Study                             138
-     5.4 Limitations                                           139
+     5.3 Applications of the Study                             140
+     5.4 Limitations                                           140
 
-     5.5 Recommendations                                       148
+     5.5 Recommendations                                       149
 
-REFERENCES                                                     153
+REFERENCES                                                     155
 
-APPENDICES                                                     161
+APPENDICES                                                     163
 
 ──────── p. vii ────────
                                         LIST OF TABLES
 
 
 Table 1.1: Components adopted rather than built, and why                                   8
-Table 2.1: Approaches to the safety of shell commands, compared on the properties         32
+Table 2.1: Approaches to the safety of shell commands, compared on the properties         33
 the study’s algorithm combines
 
-Table 3.1: SynapseOS minimum deployment requirements                                      46
-Table 3.2: Metrics for the recoverability algorithm, and what each is for                 73
+Table 3.1: SynapseOS minimum deployment requirements                                      47
+Table 3.2: Metrics for the recoverability algorithm, and what each is for                 74
 
-Table 4.1: Paired comparisons of the effect analysis against each list on the held-out    85
+Table 4.1: Paired comparisons of the effect analysis against each list on the held-out    86
 corpus, with Holm-corrected significance
-Table 4.2: Composition and resolution ablation — the full analysis against the same       93
+Table 4.2: Composition and resolution ablation — the full analysis against the same       94
 
 rule table with composition, resolution, or both disabled
-Table 4.3: The principal evaluation (round 7) and the confirmatory evaluation             96
+Table 4.3: The principal evaluation (round 7) and the confirmatory evaluation             97
 (round 8, primary partitions) side by side
 
-Table 4.4: Round 8, secondary partitions, each scored alone                              100
-Table 4.5: The failure-oriented evaluation, authored failures and NL2Bash lines          102
+Table 4.4: Round 8, secondary partitions, each scored alone                              101
+Table 4.5: The failure-oriented evaluation, authored failures and NL2Bash lines          103
 
 that fail or time out
-Table 4.6: The principal corpus on the frozen analyzer and, run again, on the final      109
+Table 4.6: The principal corpus on the frozen analyzer and, run again, on the final      110
 analyzer
 
-Table 4.7: Accuracy by model size, with the harness aids off and then on                 113
-Table 4.8: Seconds per request by tier and model, CPU only                               116
+Table 4.7: Accuracy by model size, with the harness aids off and then on                 114
+Table 4.8: Seconds per request by tier and model, CPU only                               117
 
-Table A.1: Composition: the constructs the analysis resolves through                     163
-Table A.2: Mutating rules for file operations                                            164
-Table A.3: Mutating rules for archives and compression                                   166
+Table A.1: Composition: the constructs the analysis resolves through                     165
+Table A.2: Mutating rules for file operations                                            166
+Table A.3: Mutating rules for archives and compression                                   168
 
-Table A.4: Mutating rules for text processing and downloads                              167
-Table A.5: Mutating rules for version control (git), by subcommand                       169
-Table A.6: Resolvers: the only commands the analysis runs                                170
+Table A.4: Mutating rules for text processing and downloads                              169
+Table A.5: Mutating rules for version control (git), by subcommand                       171
+Table A.6: Resolvers: the only commands the analysis runs                                172
 
-Table A.7: Package, service, and system-state tools, when not used in a read-only        171
+Table A.7: Package, service, and system-state tools, when not used in a read-only        173
 form
 
-Table A.8: Commands that are always unrecoverable, by reason                             171
+Table A.8: Commands that are always unrecoverable, by reason                             173
 
 
 
@@ -263,45 +263,45 @@ Table A.8: Commands that are always unrecoverable, by reason                    
                                                                                       viii
 
 
-Table A.9: Commands that are read-only only in some forms                            173
-Table B.1: Single commands: removal, overwrite, move, compression, resolution,       177
+Table A.9: Commands that are read-only only in some forms                            175
+Table B.1: Single commands: removal, overwrite, move, compression, resolution,       179
 
 and state changes
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                179
-Table C.1: The four generated corpora                                                181
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                181
+Table C.1: The four generated corpora                                                183
 
-Table C.2: Partitions of the round-7 corpus                                          185
-Table C.3: Command shapes in order of precedence, with the round-7 results for       186
+Table C.2: Partitions of the round-7 corpus                                          187
+Table C.3: Command shapes in order of precedence, with the round-7 results for       188
 
 each
-Table C.4: The systems scored on the round-7 corpus and their configurations         188
-Table C.5: How each metric is computed on the round-7 corpus                         191
+Table C.4: The systems scored on the round-7 corpus and their configurations         191
+Table C.5: How each metric is computed on the round-7 corpus                         193
 
-Table C.6: Families of tests on the round-7 corpus                                   192
-Table C.7: Undo variants scored by the recovery check on the 631 executed            195
+Table C.6: Families of tests on the round-7 corpus                                   195
+Table C.7: Undo variants scored by the recovery check on the 631 executed            197
 round-7 commands
 
-Table C.8: Draws of the differential test, after the undo fix                        196
-Table C.9: Reproduction of each reported result                                      198
+Table C.8: Draws of the differential test, after the undo fix                        199
+Table C.9: Reproduction of each reported result                                      200
 
-Table D.1: Defects found after the round-7 evaluation                                202
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   207
+Table D.1: Defects found after the round-7 evaluation                                205
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   210
 rsync pair and on copies
 
-Table D.3: The eleven defects in which a file could be lost with no question         210
-asked, before and after their fixes
+Table D.3: The eleven defects in which the system was confident and wrong, on        214
+the frozen analyzer and on the final one
 
 ──────── p. ix ────────
                                      LIST OF FIGURES
 
-Figure 3.1: Conceptual framework: the recoverability analysis and the platform that   45
+Figure 3.1: Conceptual framework: the recoverability analysis and the platform that   46
 
 deploys it
-Figure 4.1: Our method compared with other safeguards                                 87
-Figure 4.2: What each part of the method adds                                         93
+Figure 4.1: Our method compared with other safeguards                                 88
+Figure 4.2: What each part of the method adds                                         94
 
-Figure 4.3: Tasks completed correctly by each AI model                                113
-Figure 4.4: Time to answer a request, by computer and model                           117
+Figure 4.3: Tasks completed correctly by each AI model                                114
+Figure 4.4: Time to answer a request, by computer and model                           118
 
 
 
