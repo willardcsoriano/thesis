@@ -13,7 +13,7 @@ import (
 type MoveWatch struct {
 	dir, cmd, src string
 	was           Seen
-	cands         [2]string // the source's name inside the destination, then the destination
+	cands         []string // the source's name inside the destination, then the destination
 }
 
 // WatchMove is taken before the command: src and dst are the two names a move
@@ -23,7 +23,15 @@ func WatchMove(dir, cmd, src, dst string) *MoveWatch {
 	if !ok {
 		return nil
 	}
-	return &MoveWatch{dir: dir, cmd: cmd, src: src, was: was, cands: [2]string{filepath.Join(dst, filepath.Base(src)), dst}}
+	w := &MoveWatch{dir: dir, cmd: cmd, src: src, was: was}
+	// A name the file already has there (a hard link) would read as a move that
+	// never ran, and undo would rename that name away.
+	for _, c := range []string{filepath.Join(dst, filepath.Base(src)), dst} {
+		if now, ok := seenAt(c); !ok || !now.sameBirth(was) {
+			w.cands = append(w.cands, c)
+		}
+	}
+	return w
 }
 
 // moved is the move seen to have happened, read after the command. It is only
@@ -52,8 +60,12 @@ func (w *MoveWatch) moved() (Move, bool) {
 // made of the same files. Where the listings recorded this move and nothing else
 // about those files, e is returned as it is. e may be nil; it stays so when
 // nothing moved.
+//
+// An entry that resets a repository is returned as it is: undo runs the reset
+// after the moves, so a file moved back first would be written over, along with
+// any edit it holds.
 func (w *MoveWatch) Record(e *Entry) *Entry {
-	if w == nil {
+	if w == nil || e != nil && len(e.GitResets()) > 0 {
 		return e
 	}
 	m, ok := w.moved()

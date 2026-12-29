@@ -30,6 +30,11 @@ func TestMoveWatch(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, "link/a"},
+		{"over a file that was there", "a", "old", func(t *testing.T, dir string) {
+			if err := os.Rename(filepath.Join(dir, "a"), filepath.Join(dir, "old")); err != nil {
+				t.Fatal(err)
+			}
+		}, "old"},
 		{"removed, and another file made there", "a", "new", func(t *testing.T, dir string) {
 			if err := os.Remove(filepath.Join(dir, "a")); err != nil {
 				t.Fatal(err)
@@ -42,6 +47,11 @@ func TestMoveWatch(t *testing.T) {
 			}
 		}, ""},
 		{"not moved", "a", "real", func(*testing.T, string) {}, ""},
+		{"not moved, then removed, with a second name at the destination", "a", "twin", func(t *testing.T, dir string) {
+			if err := os.Remove(filepath.Join(dir, "a")); err != nil {
+				t.Fatal(err)
+			}
+		}, ""},
 		// mv refuses to move a file onto another of its own names.
 		{"not moved, a second name of the same file", "a", "twin", func(*testing.T, string) {}, ""},
 	} {
@@ -98,6 +108,25 @@ func TestMoveWatchReplacesWhatTheListingsMadeOfTheMove(t *testing.T) {
 	if !slices.Equal(moves, []string{"other elsewhere", "sub new"}) ||
 		!slices.Equal(got.Created, []string{"newer"}) || !slices.Equal(got.Unhandled, []string{"subway"}) {
 		t.Errorf("moves %v, created %v, unhandled %v", moves, got.Created, got.Unhandled)
+	}
+}
+
+// Undo resets the repository after it moves files back, which would write over
+// the file moved.
+func TestMoveWatchRecordsNothingBesideAGitReset(t *testing.T) {
+	for _, e := range []*Entry{
+		{GitReset: "0123456"},
+		{GitRepos: []GitRepo{{Dir: "/elsewhere", SHA: "0123456"}}},
+	} {
+		dir := t.TempDir()
+		writeAt(t, filepath.Join(dir, "a"), "a\n")
+		w := WatchMove(dir, "mv a b", filepath.Join(dir, "a"), filepath.Join(dir, "b"))
+		if err := os.Rename(filepath.Join(dir, "a"), filepath.Join(dir, "b")); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.Record(e); got != e || len(got.Moves) != 0 {
+			t.Errorf("recorded %+v beside a git reset", got.Moves)
+		}
 	}
 }
 
