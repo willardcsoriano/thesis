@@ -568,3 +568,25 @@
 {"name": "atp-10", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "PS1='$(rm e/keep)'; echo \"${PS1@P}\""}
 {"name": "atp-11", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; echo \"${x@Q}\"; mv s t"}
 {"name": "atp-12", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='\\$(rm e/keep)'; echo \"${x@P}\"; mv s t"}
+{"name": "618-r01", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < \"$nope\"; mv a.txt new; mv b.txt new"}
+{"name": "618-r02", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < $1; mv a.txt new; mv b.txt new"}
+{"name": "618-r03", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < *.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r04", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "{ mkdir new; } < $nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r05", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new <&nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r06", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new <&5-; mv a.txt new; mv b.txt new"}
+{"name": "618-r07", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new 3>&5-; mv a.txt new; mv b.txt new"}
+{"name": "618-r08", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new 2>&log; mv a.txt new; mv b.txt new"}
+{"name": "618-r09", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < /dev/nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r10", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < a.txt/; mv a.txt new; mv b.txt new"}
+{"name": "618-r11", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -Cx; mkdir new > notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r12", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -x -C; mkdir new > notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r13", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -u -o noclobber; mkdir new > notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r14", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -C; mkdir new &> notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r15", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -C; mkdir new >& notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r16", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new > /dev/fd/9; mv a.txt new; mv b.txt new"}
+{"name": "618-r17", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < /dev/tcp/127.0.0.1/9; mv a.txt new; mv b.txt new"}
+{"name": "618-r18", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new <&$nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r19", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < e/keep/; mv a.txt new; mv b.txt new"}
+{"name": "618-r20", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < <(echo hi); mv a.txt new; mv b.txt new"}
+{"name": "618-r21", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -C; mkdir new > /dev/null; mv a.txt new; mv b.txt new"}
+{"name": "618-r22", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < e/; mv a.txt new; mv b.txt new"}
