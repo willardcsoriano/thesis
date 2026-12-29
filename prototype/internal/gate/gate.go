@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"synapseos/internal/birthtime"
 	"synapseos/internal/effects"
 	"synapseos/internal/undo"
 )
@@ -181,6 +182,12 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 					e.Preexisting = map[string]undo.FileID{}
 				}
 				e.Preexisting[rel(dir, ef.Path)] = id
+				if born := birthtime.Of(ef.Path); born != 0 {
+					if e.PreexistingBorn == nil {
+						e.PreexistingBorn = map[string]int64{}
+					}
+					e.PreexistingBorn[rel(dir, ef.Path)] = born
+				}
 			}
 		}
 	}
