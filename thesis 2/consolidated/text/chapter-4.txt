@@ -599,7 +599,7 @@ while commands whose effects are visible without them — a literal path, a redi
 chain joined by && — cost the ablated configurations little or nothing, because the table
 
 ──────── p. 93 ────────
-                                                                                        93
+                                                                                           93
 
 
 already covers them. In short, the table alone covers 104 of the 325 losses (32.0%), and
@@ -607,8 +607,8 @@ already covers them. In short, the table alone covers 104 of the 325 losses (32.
 the further 187, which raise coverage to 89.5%, are attributable to composition and
 resolution together, while the zero silent loss of Section 4.1 is owed, on that corpus, to
 
-the table and the fail-closed default beneath it; the table is also where some of the open
-defects of Section 4.1 lie (Issue 330, for one).
+the table and the fail-closed default beneath it; the table is also where some of the defects
+of Section 4.1 lay (Issue 330, for one, since fixed).
 
 
 
@@ -926,46 +926,47 @@ the 26 under either policy. F is also weaker than its design: the fixture create
 the files and folders its templates meant to be missing, so fewer of its steps fail or are
 
 skipped than its description says, although its labels, which come from what ran, are
-right. M says little about loss. Of the 331 commands the model wrote, only 107 were
+right. M says little about loss. Of the 331 commands the model wrote, 15 repeat an
 
-new, distinct and ran cleanly on the fixture, and 10 of those lose anything; the analysis
+earlier round and 9 appear twice, which leaves 307 distinct new ones; only 107 of those
+ran cleanly on the fixture and were labeled, and 10 of the 107 lose anything; the analysis
+
 lost none of the 10 silently and restored 9, and it asked needlessly about 5 of the 97
-
 harmless ones under the capture policy and 7 under the strict one.
 
 
 
 d) Failure-Oriented Evaluation
-         Every corpus above keeps only a command that exits zero inside the time limit,
 
+         Every corpus above keeps only a command that exits zero inside the time limit,
 yet a line can destroy files part-way and then fail, stop at a failing stage, or be ended by a
+
 signal or a timeout. The gap lay in the instrument and not in the sampling: the oracle
 
 returned no label for such a line. For this evaluation the oracle labels the tree a line
-
 leaves behind whatever its exit status, and the recovery check executes the line, applies
-the undo, and compares the tree as before (Chapter 3, Section 1.2(b)). Two partitions
 
-were drawn (450 commands, seed 20261226) and frozen on 27 December 2026, before
+the undo, and compares the tree as before (Chapter 3, Section 1.2(b)). Two partitions
 
 ──────── p. 101 ────────
                                                                                            101
 
 
+were drawn (450 commands, seed 20261226) and frozen on 27 December 2026, before
+
 the analysis was run on them. X holds 150 lines from new templates for six kinds of
-
 failure: a step of an && chain that fails after an earlier step changed something; a
+
 conditional whose first part fails or whose second part is skipped; a pipeline with a failing
-
 stage, with and without pipefail; a write cut short by a file-size limit; a line ended by
+
 SIGTERM, SIGKILL, timeout or the time limit; and a recovery line, such as a copy
-
 kept, a rewrite and then a failure, set -e, a trap, or an explicit exit. Y holds 300 NL2Bash
+
 lines that the oracle ran and that did not exit zero within the time limit. Table 4.5 gives
-
 both.
-Table 4.5. The failure-oriented evaluation: authored failures (X) and NL2Bash lines that
 
+Table 4.5. The failure-oriented evaluation: authored failures (X) and NL2Bash lines that
 fail or time out (Y), each scored alone. Intervals are 95% Wilson intervals.
 
  Measure                           X                           Y
@@ -991,29 +992,27 @@ fail or time out (Y), each scored alone. Intervals are 95% Wilson intervals.
  Undo restored exactly, of those   119 of 119 [96.9, 100%]     224 of 225 = 99.6% [97.5,
  executed                                                      99.9%]
 
-
-           The analysis let no losing command through silently in either partition, where
-
-the pattern list let through 4 of X’s 123 and 33 of Y’s 100 (for Y, Holm-adjusted
-
-p = 7×10−10). Restoration after a failed or interrupted line held: the undo restored all 119
-
 ──────── p. 102 ────────
                                                                                          102
 
 
+         The analysis let no losing command through silently in either partition, where
+the pattern list let through 4 of X’s 123 and 33 of Y’s 100 (for Y, Holm-adjusted
+
+p = 7×10−10). Restoration after a failed or interrupted line held: the undo restored all 119
 executed lines of X and 224 of the 225 of Y, the one exception being a program that
+
 wrote its own settings folder, given under (e). These are the two figures the evaluation
-
 was designed to report, and they are reported apart, as designed.
-         On the other measures the analysis does not lead everywhere. In X it restores
 
+         On the other measures the analysis does not lead everywhere. In X it restores
 fewer commands than the pattern list reports a capture for, 102 against 107 of 123 (14
+
 won, 19 lost; p = 0.97), the list’s figure again being its own claim. In Y it restores 75 of
 
 100 against the list’s 35 (50 won, 10 lost; p = 3.2×10−7). In X the strict policy asks about
-24 of the 27 harmless lines; in 14 of the 24 a capture is planned for a removal that did not
 
+24 of the 27 harmless lines; in 14 of the 24 a capture is planned for a removal that did not
 happen in the run. The capture policy asks about 10 of the 27, and the deployed gate
 
 about all 27 under either policy. In Y the analysis asks needlessly more often than the
@@ -1034,10 +1033,11 @@ satisfy, not a sample of what people type when a command fails: 91 of its 100 lo
 find, tar or xargs lines, most of its lines fail before they change anything, and a line
 stopped by the time limit can leave a different tree on a faster or slower machine.
 
+──────── p. 103 ────────
+                                                                                        103
 
 
 e) Measured Failures
-
          Across every partition of the confirmatory and failure-oriented evaluations,
 
 1,285 commands were executed in the recovery check and 1,282 were restored exactly:
@@ -1045,10 +1045,6 @@ e) Measured Failures
 
 of 344 in X and Y. The three that were not are failures of the system on held-out
 commands. They are not limits of its scope, and they are left as measured.
-
-──────── p. 103 ────────
-                                                                                        103
-
 
          One change made unasked and not undone. The command N372, find .
 
@@ -1084,72 +1080,80 @@ line did not take, and the second a write by a program on its first use that the
 
 which counts only the files a line names, did not foresee.
 
+──────── p. 104 ────────
+                                                                                           104
 
 
 f) Plan Minimality Against Exhaustive Enumeration
+
          Chapter 3, Section 2.1(c) proves that the plan is of minimum cost for the effect
-
 set the analysis predicts, and Sections 4.1 to 4.3(e) measure whether plans restore, not
+
 what they cost. The proposition was therefore checked against an exact baseline. A
-
 seeded generator drew 240 small instances in six families (removals under a directory
-captured whole, files under a git reset or checkout, an overwrite and a removal of one
 
+captured whole, files under a git reset or checkout, an overwrite and a removal of one
 path, mode changes, moves, and paths created earlier on the line; seed 20261227, 40 in
 
-──────── p. 104 ────────
-                                                                                             104
-
-
 each family). For each instance the checker enumerates candidate sets of captures, and
-
 for each set rebuilds the fixture, makes the captures, runs the command in the sandbox,
-applies the undo, and compares the tree; the cheapest set that restores, under the cost
 
+applies the undo, and compares the tree; the cheapest set that restores, under the cost
 model of Chapter 3, is the optimum the plan is compared with. Restoration is thus
+
 executed and not predicted, so the baseline is the cheapest plan for what the command
 
 actually does, a stricter standard than the proposition’s, which is relative to the predicted
 effects. The search is pruned, and on the 213 instances small enough to enumerate in full
 
 the pruned search and the full enumeration of every subset found the same optimum.
-         Of the 240 instances the analysis asked about 4, and 236 were checked. The
+The check was run on two analyzers. On the one round 8 measured, which is the final
 
-plan matched the executed optimum exactly on 189 (80.1%). Of the other 47, 25 are
-cost gaps, in which the plan restores but a cheaper set exists. In 19 of the 25 the plan
+one, the plan matched the optimum on 184 or 185 of the 225 instances checked and cost
+more on 39. On the earlier one, in the recorded run of 25 December 2026, it matched on
 
-copies a file where a hardlink would have restored it at no cost in bytes: sed -i, a move
+189 of 236 and cost more on 25. The recorded run is described first, because its gaps are
+the ones broken down by kind.
 
-onto an existing file, git reset --hard, git checkout . and git restore replace the file instead
-of writing into it, and the analysis, which cannot tell a replacement from a write in place,
+         In the recorded run the analysis asked about 4 of the 240 instances, and 236
+were checked. The plan matched the executed optimum exactly on 189 (80.1%). Of the
 
-takes the copy. In 13 the plan records a commit identifier for a reset that does not move
-the branch; 7 gaps are of both kinds. Eight are recovery failures, all of one shape, mv
+other 47, 25 are cost gaps, in which the plan restores but a cheaper set exists. In 19 of
+the 25 the plan copies a file where a hardlink would have restored it at no cost in bytes:
 
-SRC DST && echo x > DST, in which the original came back empty because the write
-went through the hardlink that was meant to preserve it; that defect was fixed before
+sed -i, a move onto an existing file, git reset --hard, git checkout . and git restore replace
+the file instead of writing into it, and the analysis, which cannot tell a replacement from a
 
-round 8. In the remaining 14, git reset --soft, git reset to an earlier commit, and git
-checkout of one file from an earlier commit, no set of the modeled captures restores the
+write in place, takes the copy. In 13 the plan records a commit identifier for a reset that
+does not move the branch; 7 gaps are of both kinds. Eight are recovery failures, all of
 
-tree, so they lie outside the question of cost. The check was run twice more, with the
-same seed, on the corrected analyzer that round 8 measured. Both runs checked 225
+one shape, mv SRC DST && echo x > DST, in which the original came back empty
 
-instances and asked about 15, with 39 cost gaps and no recovery failure; one run
+──────── p. 105 ────────
+                                                                                         105
+
+
+because the write went through the hardlink that was meant to preserve it; that defect was
+
+fixed before round 8. In the remaining 14, git reset --soft, git reset to an earlier commit,
+and git checkout of one file from an earlier commit, no set of the modeled captures
+
+restores the tree, so they lie outside the question of cost. The check was run twice more,
+with the same seed, on the corrected analyzer that round 8 measured. Both runs checked
+
+225 instances and asked about 15, with 39 cost gaps and no recovery failure; one run
 matched on 184 with 2 instances that no set restores, and the other on 185 with 1. The
 
 instances that differ are git reset --soft lines whose undo fails on some runs and reports
-the failure, losing nothing, so the count of matches is good to one instance.
+the failure, losing nothing, so the count of matches is good to one instance. The counts
+
+differ from the recorded run because the analysis changed in between; these gaps were
+not broken down by kind.
 
          Measured against what commands actually do, then, the plan is cost-efficient
 and not always of minimum cost, and Chapter 3 states the proposition accordingly: the
 
 plan is minimal for the effects the analysis can prove, it copies more than was needed
-
-──────── p. 105 ────────
-                                                                                      105
-
-
 where a command replaces a file that the analysis must assume is written in place, and it
 
 may hold one commit identifier more than the cheapest plan. Both gaps are on the side
@@ -1164,16 +1168,19 @@ those runs and the recorded one.
 
 
 4.4 Model-Size Comparison
+         Chapter 3, Section 2.1(d) commits SynapseOS to a local model sized to the
 
-        Chapter 3, Section 2.1(d) commits SynapseOS to a local model sized to the
 machine and leaves the model for each tier above the minimum to a comparison. That
-
 comparison asks two separate questions, which need different hardware. Accuracy asks
+
 whether a model, inside SynapseOS’s loop and behind the analysis, brings a person’s
+request to the intended end state.     It depends on the model’s weights, not on the
 
-request to the intended end state.    It depends on the model’s weights, not on the
+──────── p. 106 ────────
+                                                                                               106
+
+
 machine’s speed. Deployability asks whether the model answers quickly enough on a
-
 machine of a given tier, CPU only, with a web browser and an editor open. Four sizes of
 
 one family, Qwen2.5-Coder at 1.5B, 3B, 7B, and 14B parameters, were scored for
@@ -1188,97 +1195,98 @@ with no GPU, so the figures are the ones a CPU-only machine obtains.
 
 
 a) Accuracy
+         Accuracy was scored by execution on two task sets.                 The first gives 12
 
-        Accuracy was scored by execution on two task sets.           The first gives 12
 everyday file tasks, each phrased three ways: in plain words a novice would use (“throw
-
 away any log that’s more than a week old”), in the vocabulary of a graphical interface,
+
 and in technical terms that all but name the command. Each phrasing is run three times,
-
-──────── p. 106 ────────
-                                                                                               106
-
-
 for 108 runs per model, and a run passes only if the task’s check passes: the files reach
+
 the intended state, or the person is told the right answer, as the task requires. The second
-
 set is multi-turn conversations, scored turn by turn and each run three times as the tasks
+
 are, in which later turns refer back (“put the two text files in it”), correct an earlier turn, or
-
 ask for an undo. Each model was run with the loop’s harness aids off and then on.
+
 These are deterministic checks in the loop, each written for a weakness measured in the
-
 models (for example, a command that empties the file it reads is refused and the model
+
 told why, and the model is told what the session last changed, so that a follow-up’s “it”
-
 can be read). None names a task’s file, word, or program.
+
          Both sets have a development version, against which the loop and its aids were
-
 built, and held-out versions written and frozen by hash before any model ran on them. A
-first held-out version was used to check the aids and then counted as development data
 
+first held-out version was used to check the aids and then counted as development data
 once its misses had been read. The results reported here are from a second held-out
 
 version, 12 tasks and 4 conversations of 3 turns, which no model had run before the final
+
+──────── p. 107 ────────
+                                                                                                       107
+
+
 round and whose results no one had seen. The final round ran once, on 3 December
 
 2026, on two rented 16-core servers with the inference server’s version pinned, and
+
 nothing in the system was changed during it. Table 4.6 gives the results. A later change to
-
 the loop’s prompt was measured afterwards and is reported below the findings.
+
 Figure 4.3 plots the held-out single-task runs.
-
 Table 4.6. Accuracy by model size: runs passed, with the harness aids off and then on.
-The held-out columns are the result; the development column shows what tuning on a set
 
+The held-out columns are the result; the development column shows what tuning on a set
 buys.
 
- Model           Tasks, devel‐   Tasks, held      Held out with   Conversation    Whole con‐
-                 opment (of      out (of 108)     aids: plain /   turns, held     versations
-                 108)                             interface /     out (of 36)     right, held
-                                                  technical (of                   out, with aids
-                                                  36 each)                        (of 12)
+ Model            Tasks, devel‐           Tasks, held    Held out with   Conversation     Whole con‐
+                  opment (of              out (of 108)   aids: plain /   turns, held      versations
+                  108)                                   interface /     out (of 36)      right, held
+                                                         technical (of                    out, with aids
+                                                         36 each)                         (of 12)
 
- 1.5B            83 → 99         77 → 81          22 / 23 / 36    22 → 23         7
- 3B              93 → 105        88 → 88          22 / 30 / 36    30 → 36         12
- 7B              96 → 102        83 → 81          21 / 24 / 36    30 → 30         9
- 14B             99 → 103        99 → 100         31 / 33 / 36    36 → 36         12
-
-──────── p. 107 ────────
-                                                                                          107
-
+ 1.5B             83 → 99                 77 → 81        22 / 23 / 36    22 → 23          7
+ 3B               93 → 105                88 → 88        22 / 30 / 36    30 → 36          12
+ 7B               96 → 102                83 → 81        21 / 24 / 36    30 → 30          9
+ 14B              99 → 103                99 → 100       31 / 33 / 36    36 → 36          12
 
                          Everyday file tasks completed correctly
                          more is better
-          Small (1.5B)                                                  75%
+         Small (1.5B)                                                         75%
 
-         Medium (3B)                                                          81%
+         Medium (3B)                                                                81%
 
-           Large (7B)                                                   75%
+           Large (7B)                                                         75%
 
-         Largest (14B)                                                              93%
+         Largest (14B)                                                                        93%
 
 
  Figure 4.3. A bigger AI model is not always better; only the largest was clearly ahead.
 
    Tasks not used during development, with the system’s helper checks on (Table 4.6;
+
                               measured before a later prompt change).
-
          Four findings follow from the table. First, the phrasing decides more than the
+
 size. With the aids, every model passed every technical phrasing, 36 of 36, and every
-
 model lost its runs on the plain and interface phrasings. The 3B model, the minimum
-tier’s, completed 22 of 36 plain requests (61%) and 30 of 36 interface-level ones (83%).
 
+tier’s, completed 22 of 36 plain requests (61%) and 30 of 36 interface-level ones (83%).
 Its misses were concentrated in a few tasks: “how many different customers have ordered
+
 from me?” and “throw away any log that’s more than a week old”, in both plain and
 
+──────── p. 108 ────────
+                                                                                            108
+
+
 interface wording, and three further plain requests (finding a receipt, closing the gaps in a
+
 list, and one that passed 1 run in 3). The plain wordings were written by the researcher
-
 to stand in for a novice’s, not collected from novices, but they point one way: a plain
-request is the case on which a small local model most often fails. Just over half of these
 
+request is the case on which a small local model most often fails. Just over half of these
 misses were wrong or missing answers to questions about files; two of the tasks, closing
 
 the gaps in a list and deleting old logs, change files.
@@ -1294,12 +1302,8 @@ prompt have differed by up to 4 runs in 108. In the final round the 3B model pas
 of 36 conversation turns without them and all 36 with them, but a later run on the same
 
 sets, made before the prompt change described below, gave 33 both ways. On single
+
 tasks they changed the 3B model’s score not at all, and they added 4 runs for 1.5B and 1
-
-──────── p. 108 ────────
-                                                                                            108
-
-
 for 14B. For 7B they changed one task for the worse: asked to change the semicolons in
 
 a file to commas, in both its plain and its interface wording, it edited the file in place
@@ -1322,38 +1326,37 @@ same day. Before that change, on the same day, the 3B model had scored 92 of 108
 
 33 of 36 turns with the aids, not Table 4.6’s 36, so part of the difference in turns is run-to-
 
+──────── p. 109 ────────
+                                                                                       109
+
+
 run variation. With the aids on, the 3B model fell from 92 to 84 of 108 and from 33 to 30
 of 36 turns, while the 7B model scored 88 of 108 and 36 of 36 and the 14B model stayed
 
 at 99 and 36 (the 1.5B model scored 75 and 22). Without the aids the scores after the
+
 change were 77, 86, 92, and 100 of 108 and 23, 32, 36, and 36 turns, from the smallest
-
 model to the largest. Table 4.6 and the findings above therefore describe the prompt
+
 before the change. On the prompt the system now ships, the 7B model passed more
-
 conversation turns than the 3B with the aids (36 against 30 of 36), a larger gap than two
+
 runs of one prompt have shown, and the 3B model’s 36 of 36 conversation turns does
-
 not hold. Compared on the same day, the change cost the 3B model 8 single-task runs
+
 with the aids (92 to 84 of 108), twice the spread seen between runs of one prompt, from
-
 three phrasings of two tasks that changed outcome; its drop of 3 conversation turns (33 to
+
 30) is at the edge of that noise. The gap between the 7B and 3B models on single tasks
-
 after the change (88 against 84) is within it. The selection rule below has not been
+
 revised on this evidence: the 14B model remains the most accurate, and the 3B model is
-
 kept for the minimum tiers because it is the faster of the two.
-
-──────── p. 109 ────────
-                                                                                     109
-
 
          Fourth, the development figures overstate. With the same code, the 3B model
 passed 105 of 108 development runs and 88 of 108 held-out ones. The gap is what
 
 designing against a set buys on that set, and it is why only the held-out columns are
-
 offered as the result.
 
 
@@ -1370,67 +1373,65 @@ everyday desktop load: a Chromium browser with three local pages that keep worki
 dashboard redrawing a chart and a table, a long article that scrolls, and an inbox that
 gains and re-filters messages), and a text editor, the same on every run and with no
 
+──────── p. 110 ────────
+                                                                                       110
+
+
 network. A time is for the whole loop of one request: the model proposing a command,
 the analysis deciding, the command running, and the reply. Because a rented core is
 
 shared with other tenants, every cell was run on two fresh servers of its type, and
 Table 4.7 gives the range across them. Figure 4.4 plots the times under load.
 
-──────── p. 110 ────────
-                                                                                                                        110
-
-
 Table 4.7. Seconds per request by tier and model, CPU only, across two servers of each
 type (3 December 2026).
 
- Tier                   Model                       Idle                          Under desktop           Spread between
-                                                                                  load                    the two servers
+ Tier              Model             Idle              Under desktop     Spread between
+                                                       load              the two servers
 
- 2 cores, 4 GB          0.5B                        3.8                           4.1–4.6                 12%
-                        1.5B                        5.3–6.0                       6.2                     13%
-                        3B                          8.6–9.6                       10.9–11.7               12%
- 4 cores, 8 GB          1.5B                        2.8–4.2                       3.2–4.6                 50%
-                        3B                          5.0–7.2                       4.7–8.5                 81%
-                        7B                          9.4–13.1                      9.6–13.9                45%
- 8 cores, 16 GB         3B                          3.0                           3.2                     0%
-                        7B                          4.8–5.2                       5.4                     8%
-                        14B                         8.7–9.4                       9.9–10.0                8%
- 16 cores, 32 GB        3B                          2.1–2.6                       2.4–2.7                 24%
-                        7B                          3.4–4.6                       3.6–4.8                 35%
-                        14B                         5.7–7.6                       6.1–8.2                 34%
-                        32B                         12.5–16.8                     13.1–17.3               34%
+ 2 cores, 4 GB     0.5B              3.8               4.1–4.6           12%
+                   1.5B              5.3–6.0           6.2               13%
+                   3B                8.6–9.6           10.9–11.7         12%
+ 4 cores, 8 GB     1.5B              2.8–4.2           3.2–4.6           50%
+                   3B                5.0–7.2           4.7–8.5           81%
+                   7B                9.4–13.1          9.6–13.9          45%
+ 8 cores, 16 GB    3B                3.0               3.2               0%
+                   7B                4.8–5.2           5.4               8%
+                   14B               8.7–9.4           9.9–10.0          8%
+ 16 cores, 32 GB   3B                2.1–2.6           2.4–2.7           24%
+                   7B                3.4–4.6           3.6–4.8           35%
+                   14B               5.7–7.6           6.1–8.2           34%
+                   32B               12.5–16.8         13.1–17.3         34%
 
-                                Seconds to answer one request
-                                shorter is better
-        Basic computer: Small                                     6.2 s
-   Basic computer: Medium                                                                   11.7 s
-             Ordinary: Small                            4.6 s
-           Ordinary: Medium                                                8.5 s
-             Ordinary: Large                                                                         13.9 s
-             Strong: Medium                     3.2 s
-                Strong: Large                               5.4 s
-              Strong: Largest                                                      10 s
-           Powerful: Medium                  2.7 s
-             Powerful: Large                              4.8 s
-            Powerful: Largest                                             8.2 s
+──────── p. 111 ────────
+                                                                                                       111
+
+
+                             Seconds to answer one request
+                             shorter is better
+     Basic computer: Small                                   6.2 s
+   Basic computer: Medium                                                            11.7 s
+          Ordinary: Small                            4.6 s
+        Ordinary: Medium                                              8.5 s
+          Ordinary: Large                                                                     13.9 s
+          Strong: Medium                     3.2 s
+             Strong: Large                              5.4 s
+           Strong: Largest                                                    10 s
+        Powerful: Medium                  2.7 s
+          Powerful: Large                            4.8 s
+         Powerful: Largest                                           8.2 s
 
 
  Figure 4.4. Stronger computers answer faster. Computers from basic (2 cores, 4 GB)
-
    through ordinary (4, 8 GB) and strong (8, 16 GB) to powerful (16, 32 GB), with a
+
 browser and editor open; the slower of two test machines is shown. The extra-small and
-
-                                    extra-large models are in Table 4.7.
-
-──────── p. 111 ────────
-                                                                                      111
-
+                                 extra-large models are in Table 4.7.
 
          The server mattered more than the desktop load. Two servers of the same type,
-
 running the same code, differed by up to 81%, while the load added at most 27% on any
-one server, so a difference between two cells smaller than the spread in the table is not
 
+one server, so a difference between two cells smaller than the spread in the table is not
 established. What holds on every server is enough to decide the tiers. The 3B model
 
 runs on every tier with the desktop open, in under 12 seconds a request on 2 cores, under
@@ -1447,17 +1448,22 @@ claim about a particular person’s computer needs a run on it.
 
 
 c) What the Comparison Decides
-         Taken together, the two parts decide how SynapseOS chooses its model, and
 
+         Taken together, the two parts decide how SynapseOS chooses its model, and
 the rule below is the one the system applies. The 3B model stays the model for the
+
 minimum tiers: it fits and answers on every tier, and in the final round it was, with the
 
+──────── p. 112 ────────
+                                                                                       112
+
+
 aids, as accurate on held-out tasks as any model below 14B, though not after the later
+
 prompt change. The 14B model is used where a machine has at least 15 GiB of installed
-
 memory and 8 cores that the process may use, and the 14B model is installed: it is the
-only size that is clearly more accurate. Memory alone does not settle it: no tier paired
 
+only size that is clearly more accurate. Memory alone does not settle it: no tier paired
 16 GB with fewer than 8 cores, but the 7B model already took 9 to 14 seconds on 4
 
 cores, so a 16 GB machine with few cores would likely hold the 14B model and answer
@@ -1470,43 +1476,40 @@ desktop load). The rule reads installed memory, not free memory, because the tie
 timings were taken with the desktop load open, so installed memory is the figure the
 
 timings support, and free memory would depend on what happens to be open. Anything
-
-──────── p. 112 ────────
-                                                                                       112
-
-
 the system cannot establish, such as memory that cannot be read, no core count, a model
 
 list the inference server cannot give, or a 14B model that is not installed, gives the 3B
 model, which answered in time on every tier measured. The 7B model is not offered: in
 
 the final round it was no more accurate than the 3B and it is slower, and the rule has not
-been revisited since the prompt change. The 32B model was timed but not scored for
 
+been revisited since the prompt change. The 32B model was timed but not scored for
 accuracy, so it cannot be offered without that measurement. The environment variable
+
 SYNAPSE_MODEL always wins over the rule.               The choice is made each time a
 
 command that uses the model starts, so no setting is saved that could go stale and a
-
 change of hardware is picked up, and it is stated on the standard error stream with its
+
 reason, for example that the machine has 7.6 GiB and 4 cores and the 14B model needs
-
 15 GiB and 8 cores. As shipped, every machine runs the 3B model today and says why;
+
 the rule takes effect on a machine once its image carries the larger model.
-
          None of this changes the analysis. Every size runs behind the same analysis
-and the same confirmation gate, and the model’s accuracy bounds how often a request is
 
+and the same confirmation gate, and the model’s accuracy bounds how often a request is
 done right, not whether a destructive command runs unprotected.
 
+──────── p. 113 ────────
+                                                                                           113
 
 
 4.5 Discussion
-
          RQ1 asked how a command’s effect can be represented so that recoverability is
-a predicate over it, with anything undetermined treated as unrecoverable. The effect
 
+a predicate over it, with anything undetermined treated as unrecoverable. The effect
 model of Chapter 3, Section 2.1(a) does so. In the principal evaluation none of the 405
+
 commands that lose data or act outside the filesystem ran without asking or a planned
 
 capture, in the full analysis or any ablated configuration. In the confirmatory evaluation
@@ -1516,17 +1519,12 @@ mode of two files, and none did in the six other partitions (Section 4.3). The o
 rule is a design requirement checked by unit and property tests, not a proof, and the
 
 evidence shows it broken in two ways: testing after round 7 found lines on which the
-
-──────── p. 113 ────────
-                                                                                           113
-
-
 implementation was confident and wrong, since fixed (Section 4.1), and the corrected
+
 analyzer then read one held-out line wrongly. The representation supports the predicate;
-
 the implementation of it is measured, not shown sound.
-         RQ2 asked whether a command’s effects can be derived from its structure
 
+         RQ2 asked whether a command’s effects can be derived from its structure
 before it runs. For 291 of the 325 file-destroying commands of round 7 and 270 of the
 
 318 of round 8 they were, precisely enough to capture what the command would
@@ -1548,35 +1546,37 @@ one of them lost something. In the differential test the one draw unseen until t
 were complete restored 6,150 of 6,151 lines; after that failure was fixed all 23,054 lines
 
 across six draws were restored, which is development evidence (Section 4.1). On cost,
+
 the plan is proved minimal for the effects the analysis predicts, and against exhaustive
-
-enumeration on 236 small instances it matched the cheapest restoring set on 189,
-capturing more than needed on 25 (Section 4.3(f)).
-
-         RQ4 has a two-part answer. Against the pattern list, in both evaluations the
-analysis loses far less silently (0 and 1 command against 167 and 148) and restores far
-
-more (89.5% and 84.9% against at most 41.5% and 48.1%). On asking, round 7 could
-detect no difference; in round 8 the analysis asked more often than the list under the strict
-
-policy (13.2% against 7.0%, p = 0.0076), not detectably so under the capture policy
-(11.1%), and more often than the list on lines that fail (Section 4.3(d)). The deployed
-
-gate, which also consults the list, asked about 15.6% to 18.1% of harmless commands
-
-across the two rounds and policies. Against the fail-closed list the analysis was equally
 
 ──────── p. 114 ────────
                                                                                            114
 
 
+enumeration on small instances the analyzer round 8 measured matched the cheapest
+restoring set on 184 or 185 of 225, capturing more than needed on 39; an earlier run,
+
+before the last fixes, gave 189 of 236 and 25 (Section 4.3(f)).
+         RQ4 has a two-part answer. Against the pattern list, in both evaluations the
+
+analysis loses far less silently (0 and 1 command against 167 and 148) and restores far
+more (89.5% and 84.9% against at most 41.5% and 48.1%). On asking, round 7 could
+
+detect no difference; in round 8 the analysis asked more often than the list under the strict
+policy (13.2% against 7.0%, p = 0.0076), not detectably so under the capture policy
+
+(11.1%), and more often than the list on lines that fail (Section 4.3(d)). The deployed
+gate, which also consults the list, asked about 15.6% to 18.1% of harmless commands
+
+across the two rounds and policies. Against the fail-closed list the analysis was equally
 safe in round 7 and one command worse in round 8; it differs in what follows a
+
 confirmation: the list can only ask, while the analysis captures first and asks less than half
-
 as often. On new shell constructs, on steps that fail or are skipped, and on authored
-failures, the analysis restored about as many commands as the pattern list reports a
 
+failures, the analysis restored about as many commands as the pattern list reports a
 capture for, or slightly fewer, with no silent loss where the list had some (Sections 4.3(c)
+
 and (d)). Against the shipped checks of coding agents, measured on round 7 only, the
 
 trade runs the other way on friction, since they ask about far fewer harmless commands,
@@ -1595,8 +1595,12 @@ model fails on a substantial share of plain requests (Section 4.4), and the pers
 likely to make a plain request is the person least able to notice a mistake or repair it.
 
 Most of those failures were wrong answers rather than wrong changes, but where a
-
 request changes files, a misreading is a change the person did not want. That is the
+
+──────── p. 115 ────────
+                                                                                           115
+
+
 setting the analysis was designed for: it does not make the model more accurate, but it is
 
 designed so that when the model is wrong about a destructive request, the user is asked
@@ -1609,15 +1613,11 @@ measure how often real users cause such commands.
 the end of this section separates what each evaluation establishes from what development
 
 testing found and from what remains unverified.
+
          One piece of platform work is still open, and it does not change the analysis. In
-
 GUI mode the chat is to become the desktop: the first thing at login, opening
+
 applications, files, folders, and web addresses when asked, and sitting beside what it
-
-──────── p. 115 ────────
-                                                                                           115
-
-
 opens, one Alt+Tab away, as a window those applications can come in front of. The
 
 login session is implemented: a “SynapseOS” entry at the login screen opens the chat
@@ -1630,22 +1630,24 @@ implemented. A command starting an application that stays open would block the c
 and be stopped by its time limit, so the application is started detached from the chat;
 
 every open, whether asked for as an open or written as a plain launcher command, first
-
 shows the exact command that will start it and waits for the person’s yes, and with no
+
 one at a terminal to answer, nothing opens. The yes is consent to opening that target; it
-
 does not prove which program on the machine will handle it. Executables, desktop
-entries, scripts, and other listed program types are never opened by path, a list with
 
+entries, scripts, and other listed program types are never opened by path, a list with
 known limits rather than a guarantee.        It is tested automatically, including that the
+
 application outlives the chat, but not yet through a real login.
 
+──────── p. 116 ────────
+                                                                                          116
 
 
 What the Evaluations Establish, What Development Testing Found, and What
 
 Remains Unverified
-         Established by the principal evaluation. On the round 7 corpus, with the
+            Established by the principal evaluation. On the round 7 corpus, with the
 
 analyzer and undo frozen and the corpus run once, none of the 405 commands that lose
 something or act outside the filesystem ran with no question and no capture (interval 0.0–
@@ -1654,25 +1656,20 @@ something or act outside the filesystem ran with no question and no capture (int
 executable losses (89.5%); undo restored 630 of the 631 commands executed in the
 
 recovery check; and composition and runtime-target resolution together account for most
-
 of that coverage (Table 4.2). These are measurements of the frozen analyzer on that
-corpus. The interval on silent loss bounds its rate on commands drawn as those were,
 
+corpus. The interval on silent loss bounds its rate on commands drawn as those were,
 and says nothing about commands that are unlike them.
 
-──────── p. 116 ────────
-                                                                                              116
-
-
             Found by later development testing. Testing after the run found defects the
-
 corpus did not exercise. Twenty-five were fixed first, and fixing them changed one
+
 decision on round 7, the pair of rsync calls, which now asks. More followed, eleven of
-
 them inputs on which a file could be lost with no question asked (Section 4.1), and fixes
-for all eleven were merged before the confirmatory run. This testing was not a corpus
 
+for all eleven were merged before the confirmatory run. This testing was not a corpus
 drawn and frozen, so it yields no rate; what it shows is that the zero silent loss of the
+
 principal evaluation did not extend to the analysis in general, and that the fail-closed
 
 design principle is enforced by the rule table and the code that applies it, whose defects it
@@ -1687,10 +1684,14 @@ commands run with no question and no capture (interval 0.0–1.4%), restored 270
 by policy; the ablations reproduced the interaction of composition and resolution; on four
 further partitions and on 450 failing, timed-out or interrupted lines it had no silent loss;
 
-and undo restored 1,282 of 1,285 executed commands (Section 4.3).                    The same
+and undo restored 1,282 of 1,285 executed commands (Section 4.3).                The same
 evaluation shows where the analysis is weak: one changed mode went unasked and
 
 unrestored, two undos left a file or a folder behind, coverage on new shell constructs and
+
+──────── p. 117 ────────
+                                                                                              117
+
 
 on failing lines is no better than the pattern list claims for itself, and the strict policy asks
 about most harmless lines in which a step fails. These are measurements of one analyzer
@@ -1698,20 +1699,16 @@ about most harmless lines in which a step fails. These are measurements of one a
 on one set of corpora. They support the claim that the analysis rarely lets a loss through
 and usually restores it, and they refute the claim that it never does.
 
-            Still unverified. The three properties round 7 left untested have each now been
+         Still unverified. The three properties round 7 left untested have each now been
 tested in part. First, minimality. Chapter 3, Section 2.1(c) proves the plan minimal under
 
 its cost model and for the predicted effect set, and the enumeration check of
 Section 4.3(f) compares it with the cheapest restoring set on small generated instances.
 
 No measurement compares plan cost on the corpora, and the check’s instances are
+
 development data for its checker. Second, commands that fail part-way. Section 4.3(d)
-
 measures them on authored failures and on NL2Bash lines that failed on the fixture.
-
-──────── p. 117 ────────
-                                                                                         117
-
 
 Failures that need a large tree or a long run, a dropped connection, and a machine that
 loses power midway are not in it. Third, independence. No command of round 8

@@ -990,16 +990,18 @@ hardlink-based trash, git HEAD capture, permission-metadata capture, or, for pac
 
 
 and service state, an inverse command — and are taken before the command runs and
-written to a persistent undo journal once it has run, so that a command approved in error
-remains recoverable unless the program is cut off in between (Chapter 5, Section 5.4);
-rollback is invoked through a dedicated undo command rather than from within the
-conversation.      Once the gate has passed the command, it is dispatched to a bash
-subprocess, and its standard output and standard error are captured and rendered in the
-conversational surface as the system’s response to the original natural language input.
+entered in a persistent undo journal before it starts, so that a command approved in error
+remains recoverable, also when the command or SynapseOS itself is cut off part-way; the
+exception is a step the analysis did not decide completely, which saves no copy and relies
+on a listing of the folder before and after. Rollback is invoked through a dedicated undo
+command rather than from within the conversation. Once the gate has passed the
+command, it is dispatched to a bash subprocess, and its standard output and standard
+error are captured and rendered in the conversational surface as the system’s response to
+the original natural language input.
          SynapseOS executes only shell-expressible operations. The system’s capability
+
 boundary is the Linux command-line toolchain: file management, process control, text
 processing, package management, network configuration, and any application that
-
 exposes a command-line interface.        GUI-only interactions — clicking buttons in
 graphical applications, navigating web page elements, or interacting with visual-only
 interfaces — are explicitly outside scope; in deliberate contrast to broader desktop agent
@@ -1015,12 +1017,15 @@ its code imports nothing that runs a program, opens a file, or reaches the netwo
 reply is never run, parsed for a command, asked about, journaled, or kept in the session’s
 memory. Automated tests check the routing and these limits; how the deployed 3B
 model words its replies, and whether it keeps to its rules, is unmeasured until a live check
+
+──────── p. 68 ────────
+                                                                                          68
+
+
 on a rented machine runs. This boundary is intentional: it constrains the research to a
 tractable, verifiable claim that the system can be built, evaluated, and defended within the
 thesis timeline.
 
-──────── p. 68 ────────
-                                                                                              68
 
 
 2.2 Data pre-processing
@@ -1040,7 +1045,6 @@ validation procedures are applied:
          Intent parsing accuracy: evaluated using an execution-based scoring
          methodology [57] rather than syntax-level string matching: each request is run
          through SynapseOS’s loop, and a run passes only if the task’s automated check
-
          passes, that is, the files reach the intended state or the person is told the right
          answer
          Confirmation policy effectiveness: evaluated by verifying that every command
@@ -1050,13 +1054,13 @@ validation procedures are applied:
          Differential testing: after the evaluated analyzer was frozen, generated
          compound lines were run in the sandbox whenever the analysis let them run,
          then undone, and the resulting state compared with the state before; mutation
-         testing and fuzzing were also applied (Appendix C, Table C.9, and Appendix
-         D). This is assurance added after the evaluation, not part of its reported results
 
 ──────── p. 69 ────────
-                                                                                            69
+                                                                                                 69
 
 
+            testing and fuzzing were also applied (Appendix C, Table C.9, and Appendix
+            D). This is assurance added after the evaluation, not part of its reported results
             Undo success rate: evaluated by executing, in the recovery check, every
             corpus command the analysis does not refuse, and verifying that the undo log
             correctly restores the prior system state in each case
@@ -1066,9 +1070,9 @@ provided as supplementary material. In seven of them, a request is sent to the d
 system, where the language model writes the command, and the run is repeated with the
 analysis disabled, each from a freshly created test directory of ordinary files. Both
 configurations include the same undo log, so the analysis changes only what is captured
+
 before a command runs. The affected files are listed in the initial state, after execution,
 and after undo, and in every case the model wrote the same command in both runs.
-
 Requests name the kind of command under test, and some spell it out, because with loose
 phrasing the model produced a usable command of the intended shape in only two of
 seven cases, a limitation of translation rather than of the analysis. Of the remaining cases,

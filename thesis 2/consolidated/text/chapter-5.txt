@@ -174,219 +174,222 @@ existing file, git reset --hard, git checkout .), a hardlink would have restored
 plan’s copy is more than the command needed. Measured, by enumeration: on 240 small
 generated instances the plan was compared with the cheapest set of captures that restores
 
-when the command is executed and undone (Section 4.3(f)). Of the 236 instances
-checked, the plan matched that optimum on 189 (80.1%) and cost more on 25, by
+when the command is executed and undone (Section 4.3(f)). On the analyzer the
+confirmatory evaluation measured, 225 instances were checked and 15 asked about: the
 
-copying where a hardlink would have restored or by recording a commit identifier a reset
-did not need; 8 were recovery failures of one shape, since fixed, and in 14 no set of the
+plan matched that optimum on 184 or 185, depending on the run, cost more on 39, and
+never failed to restore. The earlier recorded run, of 25 December 2026 and before the
 
-modeled captures restores. Measured against what commands actually do, then, the plan
-is cost-efficient and not minimum; proved, it is minimal for the effect set the analysis
+last fixes, checked 236: 189 matched (80.1%) and 25 cost more, by copying where a
+hardlink would have restored or by recording a commit identifier a reset did not need; 8
 
-predicts. The plan is costed in Chapter 3, Section 3.1 (a median capture of 0% of a full
-copy of the fixture over the 304 commands that captured anything, and, on small fixtures,
+were recovery failures of one shape, since fixed, and in 14 no set of the modeled captures
+restores. Measured against what commands actually do, then, the plan is cost-efficient
 
-a median under 1 ms to plan and capture a single entry, against 63–82 ms for a snapshot
-of a large tree), but the experiments of Chapter 4 verify that the plans restore, not that no
+and not minimum; proved, it is minimal for the effect set the analysis predicts. The plan
+is costed in Chapter 3, Section 3.1 (a median capture of 0% of a full copy of the fixture
 
-cheaper way of restoring exists.
+over the 304 commands that captured anything, and, on small fixtures, a median under
 
 ──────── p. 122 ────────
                                                                                          122
 
 
+1 ms to plan and capture a single entry, against 63–82 ms for a snapshot of a large tree),
+but the experiments of Chapter 4 verify that the plans restore, not that no cheaper way of
+
+restoring exists.
          RQ4 asked whether, against a pattern list, a fail-closed list, and the command-
+
 safety checks of open-source coding agents, the analysis loses less data silently, restores
-
 more, and asks less often. Principal evaluation: the answer differs by baseline. The
+
 pattern list let 167 of the 405 through silently (41.2%, interval 36.5–46.1%) and covered
-
 135 of the 325 file losses (41.5%), against the analysis’s 291 (89.5%); the analysis did
+
 not ask significantly more often than the pattern list (Holm-adjusted p = 0.89 under the
-
 capture policy, 0.13 under the strict one). The fail-closed list tied the analysis at zero
+
 silent loss and captured nothing, and it asked on 101 of the 372 harmless commands
-
 (27%), against 32 (9%) under the capture policy and 45 (12%) under the strict one for the
+
 analysis. Codex CLI’s check [40] let 314 of the 325 file-destroying commands run
-
 without asking (96.6%) and cc-safety-net [22] 236 to 262 (72.6% to 80.6%, depending
-on its preset), and both captured nothing; they asked about 1 to 15 of the 372 harmless
 
+on its preset), and both captured nothing; they asked about 1 to 15 of the 372 harmless
 commands. On asking less often, then, the answer is yes against the fail-closed list
 
 (Holm-adjusted p = 2.3×10−18 under the capture policy and 9.5×10−15 under the strict
 one), no difference the test can detect against the pattern list, and no against the coding-
-agent checks, which ask less. Against doover [7], a snapshot tool that never asks, the
 
+agent checks, which ask less. Against doover [7], a snapshot tool that never asks, the
 analysis lost less silently (none against 34 of the 325 file-destroying commands), restored
+
 as many (291), and asked more.
 
          Confirmatory evaluation: the pattern list let 148 of the 398 through silently
 (37.2%, interval 32.6–42.0%), against the analysis’s 1, and planned a copy for 153 of the
 
 318 file losses (48.1%; the list’s own claim, not verified by an undo), against the 270 the
-
 analysis restored (84.9%). The fail-closed list again lost nothing silently and restored
+
 nothing, and asked on 103 of the 371 harmless commands (27.8%). The analysis asked
-
 needlessly on 41 of the 371 under the capture policy (11.1%) and 49 under the strict one
-(13.2%), the pattern list on 26 (7.0%). The reading is less favorable than the principal
 
+(13.2%), the pattern list on 26 (7.0%). The reading is less favorable than the principal
 evaluation’s in two respects. Under the strict policy the analysis asked significantly more
+
+──────── p. 123 ────────
+                                                                                         123
+
+
 often than the pattern list (41 commands only the analysis asked about against 18 only
 
 the list asked about, Holm-adjusted p = 0.0076), and under the capture policy not
 significantly (37 against 22, p = 0.067). Against the fail-closed list the analysis is one
 
-──────── p. 123 ────────
-                                                                                           123
-
-
 silent loss worse, the one discordant command going against it, while it restores 270
-
 commands where that list restores none, and it asks significantly less often than that list
 
 under both policies (p below 10−13). The pattern list of the confirmatory evaluation is
 today’s list, not the one the principal evaluation measured: fixes since changed it, and on
-the principal corpus today’s list lets 156 of the 405 through silently where the principal
 
+the principal corpus today’s list lets 156 of the 405 through silently where the principal
 evaluation measured 167 (a development figure), so the two rounds’ list figures are not
+
 the same system side by side. The coding-agent checks and doover were measured on
 
 the principal evaluation only.
          RQ5 asked how much of that result composition and runtime-target resolution
 
 each contribute. Principal evaluation: capture coverage fell from 291 of 325 (89.5%) to
-
 115 (35.4%) without composition, to 148 (45.5%) without resolution, and to 104 (32.0%)
 
 without both, each drop significant (every exact p below 10−42 after correction) and not
 
 one discordant command favoring an ablated configuration. Confirmatory evaluation:
-
 coverage fell from 270 of 318 (84.9%) to 114 (35.8%) without composition, to 162
-(50.9%) without resolution, and to 108 (34.0%) without both; the full analysis restored
 
+(50.9%) without resolution, and to 108 (34.0%) without both; the full analysis restored
 156, 108 and 162 commands that the ablated configuration did not and none the other
 
 way (every p below 10−32). Zero silent loss is owed to the rule table and the fail-closed
 default beneath it, and the capture that makes the analysis useful is owed to the two parts
+
 together (Sections 4.2 and 4.3(b)). In the confirmatory evaluation silent loss was 0 of
-
 398 in all three ablated configurations: the one silent loss of the full analysis, N372, is
+
 asked about when either part is off, so on that corpus the full analysis was one silent loss
-
 worse than its own ablations, at the price of the coverage they lose.
-         Secondary partitions and failure-oriented evaluation.            The partitions of
 
+         Secondary partitions and failure-oriented evaluation.          The partitions of
 Sections 4.3(c) and 4.3(d) are read each alone and by count, since O, S, F and X hold
+
 only 7, 17, 26 and 27 harmless commands. The analysis lost nothing silently in any of
 
-them (O, S, F, M, X and Y), where the pattern list lost 4 in O, 13 in S, 2 in M, 4 of 123
-in X and 33 of 100 in Y, and the fail-closed list 1 in S. In Y, the lines that did not exit 0,
+──────── p. 124 ────────
+                                                                                           124
 
+
+them (O, S, F, M, X and Y), where the pattern list lost 4 in O, 13 in S, 2 in M, 4 of 123
+
+in X and 33 of 100 in Y, and the fail-closed list 1 in S. In Y, the lines that did not exit 0,
 the analysis restored 75 of the 100 that lose something against 35 for the list. It did less
 
-──────── p. 124 ────────
-                                                                                         124
-
-
 well elsewhere. In S, F and X it restored about as many as the list reports a copy for, or
-
 fewer (51 against 54, 63 against 64 and 102 against 107, none significantly different),
+
 and in S it asked about 32 of the 83 losing commands with no backup. The strict policy
-
 asked about most harmless commands in F (22 of 26) and in X (24 of 27), in F 20 of the
+
 22 being a save planned for a removal or overwrite that did not happen in the run. In Y
-
 the analysis asked needlessly more often than the list, on 58 of 200 under the strict policy
+
 (29.0%) and 51 under capture (25.5%), against 33 (16.5%), significantly so under both (p
-
 = 0.0061 and 0.036). M, the 107 commands the 3B model wrote, holds 10 that lose
+
 something and says little about loss.
-
          The model-size comparison of Section 4.4, a separate round, is evidence about
+
 the platform rather than the analysis. On held-out tasks the 3B model passed 88 of 108
-
 runs, the 7B model 83 without the loop’s aids and 81 with them, and the 14B model 99
+
 and 100; the 3B model completed 22 of 36 plain-wording requests (61%) and 30 of 36
-
 interface-level ones (83%). Development testing: a later prompt change lowered the 3B
-model’s held-out scores and raised the 7B model’s above them in conversation turns,
 
+model’s held-out scores and raised the 7B model’s above them in conversation turns,
 while on single tasks the two are within run-to-run variation (Section 4.4).
 
 
 
 5.2 Conclusions
-
          The general objective was to design and evaluate a recoverability analysis for
+
 shell commands generated by a language model. One conclusion follows for each of the
-
 five objectives, in order, and each states only what Chapter 4 supports. Three kinds of
+
 statement are kept apart: a result was measured, in the principal evaluation (the frozen
-
 analyzer on the 777-command held-out corpus), in the confirmatory evaluation (the
+
 corrected analyzer, run once on a second held-out corpus of 769 commands) or in later
-
 development testing; a proved property holds under stated assumptions; and a property
-that is designed or argued, not tested has been neither measured nor proved. This paper
-
-does not conclude that the analysis has fully achieved its recoverability and safety
-properties. Zero silent loss is a result of the principal evaluation, and it did not carry
 
 ──────── p. 125 ────────
                                                                                        125
 
 
+that is designed or argued, not tested has been neither measured nor proved. This paper
+does not conclude that the analysis has fully achieved its recoverability and safety
+
+properties. Zero silent loss is a result of the principal evaluation, and it did not carry
 over: on commands the corrected analyzer had not seen, the confirmatory evaluation let 1
+
 of 398 commands that lose something run without a question, a change to the
-
 permissions of two files that undo did not restore (Section 5.4). One in 398 is a
+
 measured rate, with an interval of 0.0–1.4%, and not a bound on what remains; the kinds
-
 of line the approach does not model are stated in Section 5.4, and the failure was left as
+
 found because a fix could not be measured on the corpus that exposed it.
-
          In everyday words: an AI that runs commands on a computer can destroy files.
-This study built a check that reads each command before it runs, saves a copy of what
 
+This study built a check that reads each command before it runs, saves a copy of what
 the command would destroy, and asks the person when it cannot. On the first set of test
+
 commands, no file was lost without a warning, and 9 of every 10 commands that destroy
 
 files could be undone. On a second set, which the corrected check had never seen and
 was run on once, 1 command in 398 changed the permissions of two files without a
 
 warning, and about 85 of every 100 commands that destroy files could be undone.
-
 Those are results on those commands and not a guarantee: the check does not follow
+
 every kind of command, it asks about the ones it cannot, and an approved command of
-
 that kind is mostly not backed up (Section 5.4).
+
          Objective 1, the effect-semantics model.           The model of Chapter 3,
-
 Section 2.1(a) can represent what a command does to the system and whether it can be
+
 undone, under a one-sided rule that treats anything undetermined as unrecoverable. It is
-
 judged by silent loss, a command that destroys data or acts outside the filesystem and
+
 runs with neither a question nor a capture. In the principal evaluation the analysis let
-
 none of the 405 such commands run silently (0.0%, 95% Wilson interval 0.0–0.9%), in
+
 the full configuration and in every ablated one (Sections 4.1 and 4.2).            In the
-
 confirmatory evaluation it let 1 of 398 run silently (0.3%, interval 0.0–1.4%): N372, a
+
 find with -exec chmod, which the analysis classed as recoverable with an empty plan and
-
 which changed the permission bits of two files that undo did not restore (Section 4.3(e)).
-The ablated configurations ask about that line, so the loss comes through the analysis’s
-
-reading of find -exec and not through the fail-closed default beneath it. Silent loss was
-zero in each secondary and failure-oriented partition. These are measured results on
 
 ──────── p. 126 ────────
                                                                                         126
 
+
+The ablated configurations ask about that line, so the loss comes through the analysis’s
+
+reading of find -exec and not through the fail-closed default beneath it. Silent loss was
+zero in each secondary and failure-oriented partition. These are measured results on
 
 finite corpora. The rule itself is a design requirement checked by unit and property tests,
 
@@ -394,32 +397,32 @@ not proved; development testing found eleven defects on which the implementation
 breaks it and a file can be lost with no question asked, fixes for all of which were merged
 
 before the confirmatory run (Section 5.4), and the confirmatory run then found a further
-
 failure. The model is concluded to be able to express the effects and the verdict of most
+
 commands of both corpora, and not to be sound for every command: N372 is one it did
-
 not.
+
          Objective 2, the effect-composition algorithm. Deriving a command’s effects
-
 from its structure, through the commands that run other commands and through dry runs
+
 it first proves read-only, gave effects precise enough to plan a capture for 291 of the 325
-
 commands that destroy files (89.5%, interval 85.7–92.4%) in the principal evaluation,
+
 and for 61 of the 72 (84.7%) among the 361 commands that repeat none of the
-
 development rounds’ commands; the other 34 were asked about without a capture. In the
+
 confirmatory evaluation they were precise enough for 270 of 318 (84.9%, interval 80.6–
-
 88.4%), and 47 were asked about with no backup. On new shell constructs (S) the
+
 analysis restored 51 of 83 losing commands (61.4%) and asked about 32 without a
-
 backup; on lines that did not exit 0 (Y) it restored 75 of 100, against 35 for the pattern
+
 list. These are results. That the dry runs change nothing is a property of the design,
-
 enforced by proving each one read-only before it runs, and no result in Chapter 4 tests it
-separately. The principal corpus holds few lines in which one part of a command line
 
+separately. The principal corpus holds few lines in which one part of a command line
 changes what a later part sees, and several of the defects found afterwards lie there
+
 (Section 5.4); the confirmatory corpus samples that region with S, F, X and Y
 
 (Sections 4.3(c) and 4.3(d)). The algorithm is concluded to derive capturable effects for
@@ -427,16 +430,16 @@ most of the file-destroying commands of both corpora, and for fewer of those wit
 
 shell constructs, not for compound or failing lines in general.
 
-         Objective 3, the minimum-cost recovery plan. Two claims are kept apart.
-That the plan restores is a result: of the 631 commands executed that the analysis did not
-
-refuse, undo restored 630 exactly (99.8%) in the principal evaluation, the one failure
-being a pair of rsync calls that the analysis now asks about; in the confirmatory
-
 ──────── p. 127 ────────
-                                                                                          127
+                                                                                       127
 
 
+         Objective 3, the minimum-cost recovery plan. Two claims are kept apart.
+
+That the plan restores is a result: of the 631 commands executed that the analysis did not
+refuse, undo restored 630 exactly (99.8%) in the principal evaluation, the one failure
+
+being a pair of rsync calls that the analysis now asks about; in the confirmatory
 evaluation it restored 600 of 601 on the primary partitions and 1,282 of 1,285 across
 
 everything executed, the three exceptions being N372, S060 and Y281 (Section 4.3(e)),
@@ -445,46 +448,47 @@ of which only N372 lost anything; and in development testing the 23,054 compound
 lines it let run across six draws were restored exactly, once the one undo defect the test
 found was fixed (Section 4.5). That the plan is minimal is proved for what the analysis
 
-predicts and measured only in part.       Chapter 3, Section 2.1(c) states the problem
+predicts and measured only in part.      Chapter 3, Section 2.1(c) states the problem
 formally, as the minimum over sets of captures P within the available mechanisms M of
 
 the cost C(P), subject to P restoring the state before the command (Restore(P, E) =
 Sbefore), and proves that, for the predicted effect set E and under the cost model
 
 (assumptions A1 to A3), the plan copies the fewest bytes of any sufficient plan and takes
-
 at most one constant-cost commit identifier per reset repository beyond the cheapest
-plan. The minimum is thus relative to that cost model and to E, not over every way of
 
+plan. The minimum is thus relative to that cost model and to E, not over every way of
 restoring a system, and not to the effects a command really has if E misses some. E treats
 
 every write as made in place, so where a command replaces a file’s inode a hardlink
 would have restored it and the plan’s copy costs more than the command needed. The
 
-enumeration check of Section 4.3(f) measured this on small generated instances: the plan
-matched the cheapest restoring set found by execution in 189 of 236 (80.1%) and cost
+enumeration check of Section 4.3(f) measured this on small generated instances: on the
+analyzer the confirmatory evaluation measured, the plan matched the cheapest restoring
 
-more in 25. Against what commands actually do, then, the plan is cost-efficient and not
-minimum. Behavior on commands that fail part-way or are interrupted, which the
+set found by execution in 184 or 185 of 225 and cost more in 39 (189 of 236 and 25 in
+the earlier run, before the last fixes). Against what commands actually do, then, the plan
 
-principal oracle excluded, was evaluated in the failure-oriented evaluation, where undo
-restored 119 of 119 in X and 224 of 225 in Y, within the limits of those partitions
+is cost-efficient and not minimum. Behavior on commands that fail part-way or are
+interrupted, which the principal oracle excluded, was evaluated in the failure-oriented
 
-(Section 5.4). The plan is concluded to restore on the corpora, with the exceptions
-above, to be minimal for E as proved, and to be cost-efficient and not minimum against
+evaluation, where undo restored 119 of 119 in X and 224 of 225 in Y, within the limits of
+those partitions (Section 5.4). The plan is concluded to restore on the corpora, with the
 
-what commands do, as measured on small generated instances only.
-         Objective 4, the comparative evaluation. In the principal evaluation the
-
-analysis lost no data silently where the baselines did, and it captured what they did not, at
-a price in confirmations. The pattern list let 167 of the 405 through silently (41.2%) and
-
-planned a capture for 135 of the 325 file losses (41.5%), against the analysis’s 291
-(89.5%); Codex CLI’s check [40] let 314 of the 325 file-destroying commands run
+exceptions above, to be minimal for E as proved, and to be cost-efficient and not
+minimum against what commands do, as measured on small generated instances only.
 
 ──────── p. 128 ────────
                                                                                           128
 
+
+         Objective 4, the comparative evaluation. In the principal evaluation the
+analysis lost no data silently where the baselines did, and it captured what they did not, at
+
+a price in confirmations. The pattern list let 167 of the 405 through silently (41.2%) and
+planned a capture for 135 of the 325 file losses (41.5%), against the analysis’s 291
+
+(89.5%); Codex CLI’s check [40] let 314 of the 325 file-destroying commands run
 
 without asking (96.6%) and cc-safety-net [22] 236 to 262 (72.6% to 80.6%); and the
 snapshot tool doover [7] restored as many (291) but lost 34 without a warning. The fail-
@@ -493,61 +497,61 @@ closed list tied the analysis at zero silent loss and captured nothing, so the v
 the contribution; the capture is. The price is in confirmations: the analysis alone asked
 
 about 9% to 12% of the 372 harmless commands, against 27% for the fail-closed list, and
-
 the deployed gate, which also consults the pattern list, about 15.6% to 18.0% (58 to 67 of
+
 372); it asked no less often than the pattern list, though not significantly more, and more
-
 often than the coding-agent checks, which asked about 0.3% to 4.0% and let most file-
+
 destroying commands run unasked (Section 4.1). The confirmatory evaluation kept the
-
 order of the principal one and qualified it. The pattern list let 148 of 398 through silently
+
 (37.2%) against the analysis’s 1, and planned a copy for 153 of the 318 file losses
-
 (48.1%, its own claim) against the analysis’s 270 (84.9%). The fail-closed list lost
+
 nothing silently and restored nothing, so against it the analysis is one silent loss worse
-
 and restores 270 commands where it restores none. The analysis asked needlessly on
+
 11.1% of the 371 harmless commands under the capture policy and 13.2% under the
-
 strict one, against 7.0% for the pattern list and 27.8% for the fail-closed list: more often
+
 than the pattern list significantly under the strict policy (p = 0.0076) and not under
-
 capture (p = 0.067). These conclusions hold for the commands of these two corpora.
-The confirmatory pattern list is today’s list and not the one the principal evaluation
 
+The confirmatory pattern list is today’s list and not the one the principal evaluation
 measured, the coding-agent checks and doover were scored on the principal evaluation
+
 only, and the confirmatory templates are one author’s (Section 5.4).
 
          Objective 5, the ablation studies. In the principal evaluation capture coverage
 fell from 291 of 325 (89.5%) to 115 (35.4%) without composition, to 148 (45.5%)
 
 without resolution, and to 104 (32.0%) without both, each drop significant after
-correction and not one discordant command favoring an ablated configuration
 
+──────── p. 129 ────────
+                                                                                          129
+
+
+correction and not one discordant command favoring an ablated configuration
 (Section 4.2). On the second corpus it fell from 270 of 318 (84.9%) to 114 (35.8%), 162
 
 (50.9%) and 108 (34.0%), the full analysis restoring 156, 108 and 162 commands an
 ablated configuration did not and none the other way (Section 4.3(b)). Because either
 
 part alone leaves coverage far below the full algorithm’s, the capture is owed to
-
-──────── p. 129 ────────
-                                                                                          129
-
-
 composition and runtime-target resolution together, and neither supplies much alone; zero
+
 silent loss in the principal evaluation is owed to the rule table and the fail-closed default
-
 beneath them, which the ablations leave unchanged. The confirmatory ablations add that
+
 the full analysis’s one silent loss is asked about when either part is off, so the parts that
-
 make the capture possible are also where that failure arose. The first set of ablations
+
 shares the principal corpus’s overlap with development; the second was frozen before the
-
 corrected analyzer was run on it, and both inherit the limits of their corpora (Section 5.4).
-         Beyond the objectives, the model-size comparison of Section 4.4 concerns the
 
+         Beyond the objectives, the model-size comparison of Section 4.4 concerns the
 platform and not the analysis: the choice of language model bounds how often a request
+
 is done right, and by design it does not change whether a destructive command runs
 
 unprotected, since every size runs behind the same analysis and gate, a property of the
@@ -557,37 +561,38 @@ design that no result here tested separately.
 participants, so this paper makes no claim about real users: not about whether their files
 
 stay safe in natural use, whether they accept the confirmations, how often they are asked,
-
 or whether the commands they cause resemble the corpora (Section 5.5(b)). The claims
+
 above are tested, not proved, except the minimality of Objective 3, which is proved for
-
 the effect set the analysis predicts. The undo was checked by execution in a sandbox on
+
 the corpora and on generated compound lines, and a result on a finite corpus bounds
-
 what was tested, not every command. Twenty-five defects found after the principal run
+
 are recorded in Appendix D, only one of them changing a decision on the corpus, the
-
 one that turned the failed rsync pair into a question (Section 4.1), and the later fixed
+
 defects are in the records named in Section 5.4. The study supports this reading: on the
-
 principal corpus the analysis recovered most file losses and let none run silently; on a
-second held-out corpus, run once on the corrected analyzer, it restored 84.9% of file
-
-losses and let one command of 398 run silently, a failure left as found; and it is not shown
-to prevent silent loss in use.
 
 ──────── p. 130 ────────
                                                                                          130
 
 
+second held-out corpus, run once on the corrected analyzer, it restored 84.9% of file
+
+losses and let one command of 398 run silently, a failure left as found; and it is not shown
+to prevent silent loss in use.
+
+
+
 5.3 Applications of the Study
-
          The analysis can be applied wherever an AI writes commands that change a
+
 person’s files. It was tested only on Bash commands on Debian, with no users, and with
-
 one measured silent loss and the kinds of line it does not model (Section 5.4), so the three
-uses below are what it can be applied to and not results this study has shown.
 
+uses below are what it can be applied to and not results this study has shown.
          AI coding assistants. These assistants run commands inside a developer’s
 
 project. Placed before the command runs, the analysis can save what the command
@@ -603,15 +608,17 @@ working example.
 command as text, whichever model wrote it, a builder of such a tool can use it to decide
 
 when to save a copy and when to ask.
-         Portability.     The algorithm is not tied to SynapseOS.                Its code,
+         Portability.      The algorithm is not tied to SynapseOS.               Its code,
 
 internal/effects, depends only on the Go standard library and a shell parser, so
 
 SynapseOS is one host for it and not a requirement. A guard that puts the analysis in
-front of existing coding agents, and a study with frontier models, are future work
 
+front of existing coding agents, and a study with frontier models, are future work
 (Section 5.5(b)).
 
+──────── p. 131 ────────
+                                                                                       131
 
 
 5.4 Limitations
@@ -622,12 +629,7 @@ which are failures of the system and not limits of its scope, and then the limit
 paper has established, gathered in one place and each stated once. Section 1.7 gives the
 scope within which the limitations hold.
 
-──────── p. 131 ────────
-                                                                                       131
-
-
          Measured failures in the confirmatory evaluation.        One change was lost
-
 unasked. N372, find . -name '*.php' -exec chmod 755 {} \; -
 
 exec echo '+' \;, was classed recoverable with an empty plan under both
@@ -637,13 +639,14 @@ policies, ran without a question, and changed the mode of two files from -rw-r--
 to -rwxr-xr-x; undo restored neither. Only permission bits were lost and no file
 
 content changed, but the oracle counts a changed mode as a loss, and the command is 1
-of 398 losing commands (0.3%, interval 0.0–1.4%). The pattern list does not ask about it
 
+of 398 losing commands (0.3%, interval 0.0–1.4%). The pattern list does not ask about it
 either, so the deployed gate let it through too. With composition or resolution switched
+
 off the line asks, so the loss comes through the analysis’s reading of find -exec and not
 
 through the fail-closed default. Two further undos did not return the tree, though nothing
-that existed was lost in either.     In S060, case users.tsv in *.md) rm
+that existed was lost in either.   In S060, case users.tsv in *.md) rm
 
 users.tsv;; *) mv users.tsv users.tsv.other;; esac, the plan
 
@@ -651,174 +654,174 @@ saved the file for the rm branch, the line took the mv branch, and undo put user
 
 back and left users.tsv.other beside it. In Y281, top -b -d 1 | grep
 
-myprocess.exe           |      tee   output.log, top wrote its own settings folder
+myprocess.exe          |   tee     output.log, top wrote its own settings folder
 
 home/.config/procps, which no plan listed, and undo left it. These are the 3 of
 
 1,285 executed commands that were not restored exactly. All three were left unfixed on
+
 purpose: a fix made after the run could not be measured on that corpus again, so each
-
 would be fixed and measured on a fresh corpus (Section 5.5(a)).
+
          The fixes that followed the principal evaluation were finished, and the fix scope
+was then frozen before the confirmatory run. Fixes for all eleven defects found by 16
 
-was then frozen before the confirmatory run. Fixes for all eleven silent-loss defects
-found by 16 December 2026 were merged before it (Issues 314, 318, 316, 267, 346,
-
-353, 330, 293, 257, 258 and 335). What remains is therefore stated as kinds of line the
-approach does not model and not as a list of open defects. Each of the seven below
-
-gives the kind, what the system does on meeting one, and the figure of the confirmatory
-evaluation that measures it.
+December 2026 in which a file could be lost with no question asked were merged before
+it (Issues 314, 318, 316, 267, 346, 353, 330, 293, 257, 258 and 335). What remains is
 
 ──────── p. 132 ────────
-                                                                                   132
+                                                                                          132
 
 
-1. A line the analysis cannot follow is asked about, and an asked line is mostly not
-  backed up. Unknown programs, interpreters, variables with no known value,
+therefore stated as kinds of line the approach does not model and not as a list of open
+defects. Each of the seven below gives the kind, what the system does on meeting one,
 
-  input the analysis cannot see, and the rare shapes of the third kind all ask, and
-  the question says that undo will not be able to bring the files back. Where the
+and the figure of the confirmatory evaluation that measures it.
+      1. A line the analysis cannot follow is asked about, and an asked line is mostly not
 
-  line is understood well enough the copies already planned are kept; otherwise
-  an approved line runs with no backup, not even of the writes the analysis did
+         backed up. Unknown programs, interpreters, variables with no known value,
+         input the analysis cannot see, and the rare shapes of the third kind all ask, and
 
-  see, so undo covers only lines the analysis follows fully. In the confirmatory
+         the question says that undo will not be able to bring the files back. Where the
 
-  evaluation 47 of the 318 losing commands on N, T and E were asked about
-  with no backup (15%), 32 of 83 on new shell constructs (S, 39%), and 21 of
+         line is understood well enough the copies already planned are kept; otherwise
+         an approved line runs with no backup, not even of the writes the analysis did
 
-  123 and 24 of 100 on failing lines (X and Y).
-2. Undo restores content, not every attribute of the tree. It brings back the bytes of
+         see, so undo covers only lines the analysis follows fully. In the confirmatory
+         evaluation 47 of the 318 losing commands on N, T and E were asked about
 
-  what was removed or overwritten and the modes the plan recorded. It does not
-  promise a folder’s permissions, a link repointed by ln -sfn, an empty .git that
+         with no backup (15%), 32 of 83 on new shell constructs (S, 39%), and 21 of
+         123 and 24 of 100 on failing lines (X and Y).
 
-  git init leaves, or the absence of a stray copy or folder beside a restored file;
+      2. Undo restores content, not every attribute of the tree. It brings back the bytes of
+         what was removed or overwritten and the modes the plan recorded. It does not
 
-  nothing is lost in these, but the tree differs. In the confirmatory evaluation 3 of
-  1,285 executed commands were not restored exactly, the three listed above.
+         promise a folder’s permissions, a link repointed by ln -sfn, an empty .git that
 
-3. Needless questions on rare shapes. A shape that is rare in real lines asks instead
-  of being modeled spelling by spelling: a name removed and made again, an
+         git init leaves, or the absence of a stray copy or folder beside a restored file;
+         nothing is lost in these, but the tree differs. In the confirmatory evaluation 3 of
 
-  option the rule does not know by its exact name, backup options, a redirect that
-  names a missing input or folder, a read of a file made only on a condition earlier
+         1,285 executed commands were not restored exactly, the three listed above.
+      3. Needless questions on rare shapes. A shape that is rare in real lines asks instead
 
-  in the line, a descriptor above 2, an in-place write to a file with a second hard
-  link, a sed -i script that writes a second file, a prompt expansion (@P), and a step
+         of being modeled spelling by spelling: a name removed and made again, an
+         option the rule does not know by its exact name, backup options, a redirect that
 
-  that may refuse and so leaves unknown what the rest of the line finds. Under
+         names a missing input or folder, a read of a file made only on a condition earlier
+         in the line, a descriptor above 2, an in-place write to a file with a second hard
 
-  the strict policy any line with a planned save also asks, whether or not the losing
-  step runs. In the confirmatory evaluation 41 of the 371 harmless commands
+         link, a sed -i script that writes a second file, a prompt expansion (@P), and a step
 
-  asked under capture (11.1%) and 49 under strict (13.2%), and 63 and 67 once
+         that may refuse and so leaves unknown what the rest of the line finds. Under
 
-  the pattern list is consulted too; under strict, 22 of 26 in F and 24 of 27 in X
-  asked, and in Y 58 of 200 against the list’s 33.
+         the strict policy any line with a planned save also asks, whether or not the losing
+         step runs. In the confirmatory evaluation 41 of the 371 harmless commands
 
 ──────── p. 133 ────────
                                                                                      133
 
 
+  asked under capture (11.1%) and 49 under strict (13.2%), and 63 and 67 once
+  the pattern list is consulted too; under strict, 22 of 26 in F and 24 of 27 in X
+
+  asked, and in Y 58 of 200 against the list’s 33.
 4. Moves across filesystems, and inode numbers used again. A line that moves a
+
   file to another filesystem and then writes into it, or moves it over a file there in a
-
   second step, asks with a warning; if approved, undo can lose the original’s
+
   bytes. Undo tells an original from a later file by device, inode number and birth
-
   time, and where a filesystem records no birth time, for journal entries written
+
   before that check existed, and for two files made within one clock tick, the
-
   inode number alone decides; overlayfs is otherwise untested. The confirmatory
-  fixture is one filesystem, so its numbers do not measure this kind; the evidence
 
+  fixture is one filesystem, so its numbers do not measure this kind; the evidence
   is a set of probes in prototype/cmd/probecheck/probes.jsonl.
 
 5. The analysis switched off. With SYNAPSE_ANALYSIS=off the system
 
   saves completely only one plain overwriting command with plain-word targets,
-  and any other line that could write, move or delete asks with a warning. Its
 
+  and any other line that could write, move or delete asks with a warning. Its
   undo entry is built from two snapshots of the folder with no file identities, so a
+
   new file can be paired with a removed one by its inode number, and a warned
 
   line that is approved can still lose the file. The confirmatory evaluation was run
   with the analysis on and did not measure the off mode.
 
 6. The question brake. When a whole task is a question about what happened,
-
   only commands that look are run. It lets through changes the analysis does not
+
   list as changes (touch on an existing file, git checkout, commit, tag, branch,
-
   clone, worktree add), none of which loses anything, and it refuses every
+
   changing command for a task that still reads as a question; it reads English only.
-
   The confirmatory evaluation measures commands and not requests, so it does
+
   not measure the brake.
-
 7. The 3B model’s routing of chat. The 3B model sends most chat lines to the
-  command loop (1 of 20 live chat cases passed). That is a property of the model,
 
+  command loop (1 of 20 live chat cases passed). That is a property of the model,
   outside the algorithm, and the gate still decides on whatever command results.
-  The nearest measure in the confirmatory evaluation is M, the 107 commands
 
 ──────── p. 134 ────────
                                                                                            134
 
 
+         The nearest measure in the confirmatory evaluation is M, the 107 commands
+
          that model wrote: none of the 10 that lose something was lost silently, all 101
-
          executed were restored exactly, and 5 of the 97 harmless commands asked
+
          under capture (7 under strict).
-
          Round 7’s sandboxed check found no file lost unwarned among the commands
-it executed, and its figures stand as measured. Its one restore failure, the failed rsync pair
 
+it executed, and its figures stand as measured. Its one restore failure, the failed rsync pair
 of Section 4.1, left extra files behind rather than losing any (Issue 208); the analysis asks
+
 about that command and keeps asking, because the repair that would let it run without a
 
 question was dropped. The per-defect history is kept in the project’s repository: each
-
 defect has its own record, with its issue and state, in the docs/defects/ folder, and
 
 docs/analyzer-defects.md holds a dated snapshot of 16 December 2026.
 
 They are the history of what was found and fixed, not the list of what is open, and they
+
 are not exhaustive.
-
          Appendix D lists the limits of the copy rules as they stood on 16 December
+
 2026, and which of them were fixed before the confirmatory evaluation.
-
          What the comparisons cover. The coding-agent comparison scores only those
+
 tools’ command checks, Codex CLI’s as a port of its source, not their other safeguards or
-
 the version control they assume. Of the snapshot hooks of Chapter 2, Section 2.5, only
+
 doover has been scored, on fixtures of at most 25 entries that lie wholly inside the
-
 working directory, which favors its copy of that directory; airbag and SafeShell have not
+
 been. The coding-agent checks and doover were scored on the principal evaluation
-
 only. The pattern list of the confirmatory evaluation is the list as it stood at the commit
+
 that was run, and fixes since the principal evaluation changed it: on the principal corpus
-
 today’s list lets 156 of 405 through silently where the principal evaluation measured 167,
-a development figure. The two rounds’ list figures are therefore not the same system side
 
+a development figure. The two rounds’ list figures are therefore not the same system side
 by side, and a comparison over time needs the list frozen with the corpus
+
 (Section 5.5(a)).
+
+──────── p. 135 ────────
+                                                                                            135
+
 
          What the corpora do not cover.           The principal corpus is mostly single
 
 commands and && chains, and its templates omit ||, which only two of its commands
 
 use. Its oracle excludes commands that exit non-zero, time out, write outside the fixture,
-
-──────── p. 135 ────────
-                                                                                            135
-
-
 or need programs or privilege the fixture lacks. A command that destroys files and then
 
 fails, a line in which a later part runs after an earlier one failed, a pipeline with a failing
@@ -843,11 +846,11 @@ partial changes was 119 of 119 in X and 224 of 225 in Y, a measurement on those 
 partitions and no more.
 
          What the analysis cannot see.           What it cannot determine, it treats as
+
 unrecoverable and protects only by asking, which is the cause of the 34 commands listed
-
 by cause in Section 4.1 (10.5% of the 325 file-destroying commands, Section 1.7) and of
-47 of the 318 in the confirmatory evaluation (15%). Its model of package and service
 
+47 of the 318 in the confirmatory evaluation (15%). Its model of package and service
 changes is checked by unit tests rather than by execution, since no command in the
 
 corpora changes installed packages or running services under observation, and its per-
@@ -856,31 +859,32 @@ command rules are a hand-written enumeration on which composition builds. It res
 targets shortly before a command runs, so a file another process changes in the interval is
 captured as it was when resolved. It covers Bash on Debian.
 
+──────── p. 136 ────────
+                                                                                            136
+
+
          What the minimality claim rests on. Minimality is proved for the effect set the
 analysis predicts, not measured over every conceivable way of restoring a system, and it
 
 does not cover effects the analysis misses. The experiments of Chapter 4 measure
 sufficiency, not cost. The enumeration check of Section 4.3(f) found the plan cost-
 
-efficient and not minimum against what commands do: 189 of the 236 instances checked
+efficient and not minimum against what commands do. Run twice on 29 December
+2026 on the analyzer the confirmatory evaluation measured, it checked 225 instances and
 
-──────── p. 136 ────────
-                                                                                            136
+asked about 15 both times, 39 cost more and none failed to restore; 184 matched in one
+run and 185 in the other, with 2 and 1 that no set of the mechanisms restores. The earlier
 
+recorded run, of 25 December and before the last fixes, checked 236, of which 189
 
-matched and 25 cost more. Rerun twice on the corrected analyzer on 29 December
-2026, 225 instances were checked and 15 asked about both times, 39 cost more and none
+matched and 25 cost more; the counts differ because the analysis changed in between.
+The two runs of 29 December differ by a git reset --soft line whose undo fails on some
 
-failed to restore; 184 matched in one run and 185 in the other, with 2 and 1 that no set of
-the mechanisms restores. The difference is a git reset --soft line whose undo fails on
+runs and says so, with nothing lost, so the check is good to one instance and is not fully
+deterministic. The instances were also run while the checker was developed, so they are
 
-some runs and says so, with nothing lost, so the check is good to one instance and is not
-fully deterministic. The instances were also run while the checker was developed, so
-
-they are development data for the checker, and they are generated, not drawn from
-commands people write; the check says nothing about how often these cost gaps arise in
-
-use.
+development data for the checker, and they are generated, not drawn from commands
+people write; the check says nothing about how often these cost gaps arise in use.
 
          What the corpus shows. The labels describe what a command did on its fixture,
 not on every filesystem; the 80 external commands of the principal corpus, a fifth of the
@@ -901,20 +905,20 @@ the pattern list is not significant. On that partition the analysis let one comm
 silently (1 of 34, 2.9%), a listing that the partition’s own external-partition rule mislabeled
 
 as device access (Section 4.1). One compound rsync line was not restored. In the
-confirmatory corpus the model-written partition M is small, because only 107 of the
-
-model’s 307 distinct new commands ran cleanly; it holds 10 losing commands and says
-little about loss. O, S, F and X hold only 7, 17, 26 and 27 harmless commands, so their
-
-needless questions are reported as counts and not rates.
-         The principal corpus is not independent of development. Of its 777 commands,
-
-416 (53.5%) repeat a command of the development rounds, and the analyzer was frozen
-before the run but developed on those commands, so the overall figures may be
+confirmatory corpus the model-written partition M is small, because only 107 of the 307
 
 ──────── p. 137 ────────
                                                                                            137
 
+
+distinct new commands among the 331 the model wrote ran cleanly; it holds 10 losing
+commands and says little about loss. O, S, F and X hold only 7, 17, 26 and 27 harmless
+
+commands, so their needless questions are reported as counts and not rates.
+         The principal corpus is not independent of development. Of its 777 commands,
+
+416 (53.5%) repeat a command of the development rounds, and the analyzer was frozen
+before the run but developed on those commands, so the overall figures may be
 
 optimistic. On the 361 commands that do not repeat, coverage is 84.7% against 89.5%
 overall, and silent loss is zero. The confirmatory evaluation answers this in part. Its
@@ -938,46 +942,46 @@ unused NL2Bash lines that run cleanly and lose something.
 coding-agent checks and no less often than the pattern list, though not significantly
 
 more. In the confirmatory evaluation it asked needlessly more often than the pattern list,
+
 significantly under the strict policy (49 of 371 against 26, p = 0.0076) and not under
-
 capture (41 against 26, p = 0.067), and in Y significantly under both; the deployed gate
+
 asks more often than the analysis alone, 63 and 67 of 371. The figures are in the fourth
-
 conclusion of Section 5.2. How often the user is asked also depends on the policy, strict
-or capture; which serves users better has not been measured.
 
+or capture; which serves users better has not been measured.
          The model and the machines. A small local model fails on a substantial share of
 
 plain requests: the 3B model completed 22 of 36 (61%) and so failed 14 (39%), and
 failed 6 of 36 interface-level requests (17%) (Section 4.4). The platform commits to a
 
-locally hosted, open-weights model sized to the machine, which prioritizes privacy and
-offline operation over the capability of larger hosted models and may limit how often a
-
-request is translated correctly; this bounds how useful the platform is and not the
-analysis. The plain wordings were written by the researcher to stand in for a novice’s
-
-and were not collected from novices. The development figures overstate the result, 105
-of 108 against 88 for the 3B model, which is why only held-out figures are offered.
-
 ──────── p. 138 ────────
-                                                                                        138
+                                                                                       138
 
 
+locally hosted, open-weights model sized to the machine, which prioritizes privacy and
+
+offline operation over the capability of larger hosted models and may limit how often a
+request is translated correctly; this bounds how useful the platform is and not the
+
+analysis. The plain wordings were written by the researcher to stand in for a novice’s
+and were not collected from novices. The development figures overstate the result, 105
+
+of 108 against 88 for the 3B model, which is why only held-out figures are offered.
 These are the final round’s figures, on the prompt before a later change (Section 4.4); on
 
 the prompt the system now ships, the 3B model passed 84 of 108 runs and 30 of 36 turns
 with the aids, against 88 and 36 for the 7B model, and the selection rule has not been
 
 revised on this evidence. In the final round the 7B model was no more accurate than the
+
 3B on held-out tasks, and the aids that were adopted so that none would hurt any size
-
 hurt it on one task (6 runs). The 32B model was timed but not scored for accuracy. All
+
 timings were taken on rented CPU-only servers with shared cores, where two servers of
-
 one type differed by up to 81%, so they compare tiers and models with one another and
-do not describe a particular person’s computer. The rule for choosing a model by
 
+do not describe a particular person’s computer. The rule for choosing a model by
 machine is decided (Section 4.4): the 14B model on a machine with at least 15 GiB of
 
 installed memory and 8 cores when it is installed, the 3B model otherwise or when
@@ -993,33 +997,34 @@ here shows how people use the system, or whether its confirmations serve them
 
 (Section 1.7).
 
-
-
-5.5 Recommendations
-         The recommendations follow from the findings and limitations above. Part (a)
-
-reports the work done since the first evaluation to complete this study, what it found, and
-what it leaves for a next round; the conclusions of Section 5.2 are qualified by what it
-
-found. Part (b) is future research. Part (c) is for those who build systems that run
-generated commands.
-
 ──────── p. 139 ────────
                                                                                          139
 
 
+5.5 Recommendations
+
+         The recommendations follow from the findings and limitations above. Part (a)
+reports the work done since the first evaluation to complete this study, what it found, and
+
+what it leaves for a next round; the conclusions of Section 5.2 are qualified by what it
+found. Part (b) is future research. Part (c) is for those who build systems that run
+
+generated commands.
+
+
+
 a) Work completed since the first evaluation, and what it leaves
-
          Four pieces of work were done, each answering a limitation of the principal
+
 evaluation.
-
       1. Fix the silent-loss defects (Issue 367). The eleven defects on which a file could
+
          be lost with no question asked were fixed before the confirmatory run, and the
-
          fix scope was then frozen, so that the run could be read as confirmatory. The
-         confirmatory run found one further failure, N372, which the fixes had not
 
+         confirmatory run found one further failure, N372, which the fixes had not
          reached.
+
       2. Measure on a second held-out corpus (Issue 376). Beside 769 commands in the
 
          principal evaluation’s mix, the corpus adds partitions for new combinations of
@@ -1040,30 +1045,33 @@ evaluation.
          and 224 of 225, and showed that the analysis asks needlessly more often than
          the pattern list on the failing lines of Y.
 
-      4. Check minimality by enumeration (Issue 380). On small generated instances
-
-         the plan’s cost was compared with the cheapest restoring set found by executing
-         and undoing candidate sets. The plan matched in 189 of 236, cost more in 25
-
-         and failed to restore in 8, all of one shape and since fixed, and the minimality
-         claim of Chapter 3, Section 2.1(c) was narrowed to the effect set the analysis
-
-         predicts (Section 4.3(f)).
-
 ──────── p. 140 ────────
-                                                                                      140
+                                                                                         140
 
+
+      4. Check minimality by enumeration (Issue 380). On small generated instances
+         the plan’s cost was compared with the cheapest restoring set found by executing
+
+         and undoing candidate sets.        On the analyzer the confirmatory evaluation
+         measured, the plan matched in 184 or 185 of 225, cost more in 39 and never
+
+         failed to restore. The first recorded run, before the last fixes, matched in 189 of
+         236, cost more in 25 and failed to restore in 8, all of one shape and since fixed,
+
+         and it is what narrowed the minimality claim of Chapter 3, Section 2.1(c) to the
+         effect set the analysis predicts (Section 4.3(f)).
 
          What these leave is for a next round and is not work this study requires. The
 three measured failures of Section 5.4 would be fixed: the mode change under find -exec
 
 (N372), the plan for a branch the line did not take (S060), and programs that write their
+
 own settings (Y281). Each fix would then be measured on a fresh corpus, never on the
-
 confirmatory one, which has been used once and could no longer be read as held out.
-The pattern list would be frozen together with that corpus, so that two rounds compare
 
+The pattern list would be frozen together with that corpus, so that two rounds compare
 the same list. The kinds of line the approach does not model are not part of this work;
+
 they are stated in Section 5.4 and some are taken up as research below.
 
 
@@ -1084,28 +1092,28 @@ people are asked too often, should be reported as they come. It should also comp
 the strict and capture policies serve users; this study compares them only by how often
 
 each asks.
-         Further capture mechanisms.        The plan is minimal only over the five
-
-mechanisms of Chapter 3, and a mechanism with a different cost profile would change
-which plan is cheapest: on a copy-on-write filesystem a snapshot of a directory could
-
-cost less than the plan’s copies (Chapter 3, Section 2.1(c)). The enumeration check
-points to a nearer gain: of its 25 cost gaps, 19 are copies where a hardlink restores,
-
-because the effect model treats every write as made in place, and 13 record a commit
-identifier although HEAD does not move. A model of which commands replace a file
-
-and which write into it would remove the first kind. For the commands the analysis
 
 ──────── p. 141 ────────
-                                                                                         141
+                                                                                          141
 
 
-cannot determine, a staging filesystem such as YoloFS [69] could hold their changes until
+         Further capture mechanisms.         The plan is minimal only over the five
 
-the user accepts them; the analysis would cover what can be predicted on an ordinary
+mechanisms of Chapter 3, and a mechanism with a different cost profile would change
 
-filesystem, and the staging filesystem what cannot.
+which plan is cheapest: on a copy-on-write filesystem a snapshot of a directory could
+cost less than the plan’s copies (Chapter 3, Section 2.1(c)). The enumeration check
+
+points to a nearer gain: of the 25 cost gaps of its first recorded run, 19 are copies where a
+hardlink restores, because the effect model treats every write as made in place, and 13
+
+record a commit identifier although HEAD does not move.                A model of which
+commands replace a file and which write into it would remove the first kind. For the
+
+commands the analysis cannot determine, a staging filesystem such as YoloFS [69] could
+hold their changes until the user accepts them; the analysis would cover what can be
+
+predicted on an ordinary filesystem, and the staging filesystem what cannot.
          A wider reach for the analysis. The 34 commands of the principal evaluation
 
 asked about without a capture name where the analysis could be extended: 9 run code in
@@ -1124,34 +1132,34 @@ maintainer scripts do, or other package managers (Chapter 3, Section 2.1(a)); th
 external commands behind the silent-loss result were labeled from a table of state-
 
 changing tools and not observed, and the package and service model is checked by unit
+
 tests and not by execution, so observed labels and an executed check would strengthen
-
 both. The same analysis could be built for other shells and distributions, and scored
-against airbag and SafeShell, and against doover on large folders and on commands that
 
+against airbag and SafeShell, and against doover on large folders and on commands that
 reach outside the working directory.
+
+──────── p. 142 ────────
+                                                                                       142
+
+
          A guard for existing coding agents. The analysis takes a command as text and
 
 its code does not depend on SynapseOS (Section 5.3), so it could run as a guard in front
 of the coding agents people already use, saving what a command would destroy and
 
 asking when it cannot. Scoring it on those agents’ own command streams, beside their
-
 built-in checks, would test it on commands this study did not write and in the setting
+
 those checks were built for.
-
          A study with frontier models. The only model that wrote commands in this
-study is a small local one, 107 of whose commands ran in the confirmatory evaluation,
 
+study is a small local one, 107 of whose commands ran in the confirmatory evaluation,
 10 of them losing something. The commands a frontier model writes may differ in
 
-──────── p. 142 ────────
-                                                                                       142
-
-
 length, in how they join steps and in the programs they call, and whether the analysis
-
 keeps its coverage and its silent-loss rate on them is not known. A study that has such
+
 models write the commands, scored by the same oracle, would answer it.
 
          From tested to proved. The one-sided rule and the soundness of composition
@@ -1167,21 +1175,23 @@ study’s scope: scoring the 32B model for accuracy before it is offered at all;
 conversation that survives a restart; a summoned overlay; a conversation that is the
 
 desktop’s background layer with other windows on top, which goes beyond the chat-as-
-
 desktop of GUI mode that this study includes (Section 1.7); a setup conversation on first
+
 run; hardening profiles chosen at install; and, once the command-line layer is proven,
-
 application interfaces and screen-driven actions. Giving the model access to the network
-would need the analysis first to represent network mutations and effects on a remote host,
 
+would need the analysis first to represent network mutations and effects on a remote host,
 which it does not. Turning SynapseOS into a distribution that people install in place of
+
 the system they use is a direction after this thesis and not a claim of it.
 
+──────── p. 143 ────────
+                                                                                       143
 
 
 c) For builders of systems that run generated commands
-
          The evaluation suggests six practices, each limited to the commands of the
+
 corpora. First, do not rely on a check that matches known-destructive names or patterns
 
 alone: the shipped checks of Codex CLI [40] and cc-safety-net [22] let 73% to 97% of
@@ -1193,31 +1203,27 @@ own files, not how well they serve that purpose), and the pattern list let 167 o
 commands that lose something or act outside the filesystem run with no confirmation and
 no capture in the principal evaluation, and 148 of 398 in the confirmatory one
 
-──────── p. 143 ────────
-                                                                                       143
-
-
 (Sections 4.1, 4.3 and 5.1). Second, treat what the check cannot determine as unsafe,
 and capture before running and not only ask: a confirmation does not restore what an
 
 approved command then destroys, whereas a capture taken beforehand can, and a
-
 capture does not replace the question, since doover, which saves state and never asks,
+
 restored as many commands as the analysis and lost the other 34 without a warning
-
 (Section 5.1). Third, read a command’s structure and not its name, since the ablations of
+
 Sections 4.2 and 4.3(b) show that composition and runtime-target resolution together
-
 supplied the capture and neither supplied much alone. Fourth, evaluate by executing the
+
 commands in a sandbox against labeled ground truth, on commands drawn after the
-
 check was frozen, and report friction as well as safety, because habituation to repeated
+
 confirmations makes people stop reading them [5]. Fifth, do not stop at a held-out
-
 corpus: generate compound and failing lines, run and undo them, and compare the trees,
-since that is where defects surfaced after the principal evaluation. Sixth, freeze the
 
+since that is where defects surfaced after the principal evaluation. Sixth, freeze the
 baseline together with the corpus, and report a failure with its command: the pattern list
+
 measured on the confirmatory corpus was no longer the list the principal evaluation
 
 measured, which leaves the two figures hard to compare, and the one silent loss is
