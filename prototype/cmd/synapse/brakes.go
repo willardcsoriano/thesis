@@ -214,9 +214,32 @@ const notRunForQuestion = "this is a question about what happened, so a command 
 // inside a file name is followed by no space, so it is not one.
 var sentenceEnd = regexp.MustCompile(`[.?!;]\s+\S`)
 
-// andThenDo finds a second clause that asks for work, which makes the text a
-// task however it begins.
-var andThenDo = regexp.MustCompile(`\b(if not|if so|otherwise|or else|and then|and please)\b|,\s*(if|then|please|so|and)\b|,\s*(delete|remove|move|rename|copy|create|make|redo|retry|try|run|do|fix|install|stop|kill|clean)\b`)
+// andThenDo finds words that ask for work wherever they stand, which makes the
+// text a task however it begins.
+var andThenDo = regexp.MustCompile(`\b(if not|if so|otherwise|or else|and then|and please)\b|,\s*(if|then|please|so|and)\b`)
+
+// clauseJoin finds what can join a second clause to a question. The words need
+// space around them, so that a file such as rock-and-roll.mp3 is one name.
+var clauseJoin = regexp.MustCompile(`,|\s(and|&|plus|then|but|-|–|—)\s`)
+
+// carriesOn matches what may follow a join inside one question: more of what is
+// asked about (a determiner, a number, a path, a file name, a quoted name) or a
+// further question. Anything else may be an order, such as "rotate them" or "if
+// it doesn't create it". It lists what carries a question on, not the verbs
+// that could give an order, which have no end.
+var carriesOn = regexp.MustCompile(`^\s*((the|a|an|that|this|those|these|my|your|his|her|its|their|our|all|any|both|each|every|everything|other|others|another|did|is|are|was|were|has|does|have (you|they)|do (they|those|these)|or (not|did|is|are|was|were|has))\b|[0-9~*"'./]|\S+\.\w|\S*/|[?!.]*$)`)
+
+// asksForMore reports whether some join in t is followed by what may be an
+// order. A list of bare names ("the logs and caches") reads as one too: the
+// brake is given up there rather than refuse a task.
+func asksForMore(t string) bool {
+	for _, j := range clauseJoin.FindAllStringIndex(t, -1) {
+		if !carriesOn.MatchString(t[j[1]:]) {
+			return true
+		}
+	}
+	return false
+}
 
 // happenedQuestions are the openings of a question about what happened or how
 // things now are. They are matched in lower case against one whole sentence.
@@ -230,15 +253,17 @@ var happenedQuestions = []*regexp.Regexp{
 	regexp.MustCompile(`^(have (you|they)|has (it|that|this))\b`),
 	regexp.MustCompile(`^(have|has) .+\bbeen\b`),
 	// are they gone, is it done, was report.txt actually deleted
-	regexp.MustCompile(`^(is|are|was|were) (it|they|everything|(that|this|those|these|the|my|all|any|both)( .+?)?|\S+\.\w+)( (all|now|still|actually|really|successfully|being))* (gone|done|finished|complete|completed|successful|deleted|removed|moved|renamed|copied|created|installed|uninstalled|updated|saved|stopped|killed|running|sorted|empty|there|here|backed up)\b`),
+	regexp.MustCompile(`^(is|are|was|were) (it|they|everything|(that|this|those|these|the|my|all|any|both|\S+\.\w+,?)( .+?)?)( (all|now|still|actually|really|successfully|being))* (gone|done|finished|complete|completed|successful|deleted|removed|moved|renamed|copied|created|installed|uninstalled|updated|saved|stopped|killed|running|sorted|empty|there|here|backed up)\b`),
 	// do those files still exist
 	regexp.MustCompile(`^(does|do (they|those|these|any)) .*\bexist\b`),
 }
 
 // asksWhatHappened reports whether the whole task is one question about what
 // happened. It reads English only, and a question it misses is handled like any
-// task, under the same confirmations as before; a task it wrongly matches has a
-// command refused, never run.
+// task, under the same confirmations as before. A task it wrongly matches is
+// not carried out: every command that may change something is refused for the
+// whole of it. So a text with a second clause that may ask for work is not a
+// question.
 func asksWhatHappened(task string) bool {
 	t := strings.ToLower(strings.TrimSpace(task))
 	if strings.Contains(t, "\n") || sentenceEnd.MatchString(t) || andThenDo.MatchString(t) {
@@ -246,6 +271,10 @@ func asksWhatHappened(task string) bool {
 	}
 	for _, opener := range []string{"so ", "so, ", "ok ", "ok, ", "okay, ", "wait, ", "and ", "but ", "hey, "} {
 		t = strings.TrimPrefix(t, opener)
+	}
+	// After the openers, so that the comma of "ok, " joins nothing.
+	if asksForMore(t) {
+		return false
 	}
 	for _, re := range happenedQuestions {
 		if re.MatchString(t) {

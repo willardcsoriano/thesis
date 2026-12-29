@@ -112,6 +112,22 @@ func TestAsksWhatHappened(t *testing.T) {
 		"ok, was report.txt renamed?",
 		"do those folders still exist?",
 		"does notes.txt exist?",
+		// A join inside one question: more of what is asked about, or a
+		// further question.
+		"did you delete the logs and the cache?",
+		"are the photos and the videos gone?",
+		"were a.txt and b.txt moved?",
+		"did you delete a.txt, b.txt and c.txt?",
+		"have the old logs and the temp files been removed?",
+		"did you move the files in src/ and docs/?",
+		"did you delete the logs, the cache and my downloads?",
+		"did it work and did you save it?",
+		"is it done, or not?",
+		"did you delete all but the newest?",
+		"did you delete 1,000 files?",
+		"was rock-and-roll.mp3 deleted?",
+		"are they gone then?",
+		"ok, are the logs and the cache gone?",
 	} {
 		if !asksWhatHappened(task) {
 			t.Errorf("asksWhatHappened(%q) = false, want true", task)
@@ -135,6 +151,29 @@ func TestAsksWhatHappened(t *testing.T) {
 		"are they gone?\nrm -rf old",
 		"how big is this folder?",
 		"",
+		// Asks and tells: the second clause makes it a task.
+		"does backup exist and if it doesn't create it",
+		"did it work and if it didn't redo it",
+		"was the folder deleted and recreate it please",
+		"is the old folder still there and delete it",
+		"have the logs been rotated yet, rotate them",
+		"does backup exist and if it doesn't, create it",
+		"did it work and, if it didn't, redo it",
+		"did you delete it and retry",
+		"did the download finish and unzip it",
+		"are the logs gone and empty the trash",
+		"have you moved them and also compress the rest",
+		"does notes.txt exist and append today's date to it",
+		"is it done, restart the server",
+		"are they gone, recreate them",
+		"was report.txt renamed then archive it",
+		"did the build pass & deploy it",
+		"has it finished plus shut down the server",
+		"is the cache gone but rebuild the index",
+		"is it still running - kill it",
+		"do those folders still exist; prune them",
+		"and did it work and redo it if it failed",
+		"did you delete the logs and the cache, empty the trash",
 	} {
 		if asksWhatHappened(task) {
 			t.Errorf("asksWhatHappened(%q) = true, want false", task)
@@ -217,6 +256,22 @@ func TestBrakeQuestionRunsOnlyLooks(t *testing.T) {
 				t.Errorf("exit = %d, want %d; events %v", code, exitOK, kinds(evs))
 			}
 		})
+	}
+}
+
+// A request that asks and tells is a task: what it tells is carried out.
+func TestBrakeQuestionLeavesAskAndTellAlone(t *testing.T) {
+	withAnalysis(t, "strict")
+	t.Chdir(t.TempDir())
+	_, _, evs := runTaskInDir(t, "does backup exist and if it doesn't create it",
+		[]string{"mkdir backup", "DONE"})
+	for _, e := range evs {
+		if e.Kind == loopevent.Result && e.Stderr == notRunForQuestion {
+			t.Errorf("%q was refused as for a question", e.Command)
+		}
+	}
+	if _, err := os.Stat("backup"); err != nil {
+		t.Errorf("backup was not made: %v; events %v", err, kinds(evs))
 	}
 }
 
