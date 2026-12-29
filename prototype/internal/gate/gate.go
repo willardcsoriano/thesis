@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -136,11 +137,16 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 	if !d.Confident {
 		content = append(content, rewritten(d.Analysis.Effects, content)...)
 	}
+	// Read before the captures: what mv may copy is saved along with them.
+	var copied []string
+	e.Moves, copied = moves(dir, d.Analysis.Effects)
 	var cerrs []error
 	if len(content) > 0 {
 		e.ContentBackups, cerrs = undo.BackupContent(content)
 		errs = append(errs, cerrs...)
 	}
+	// What mv copies is saved apart from the other removals: see keepCopied.
+	trash = slices.DeleteFunc(trash, func(p string) bool { return slices.Contains(copied, p) })
 	if len(trash) > 0 {
 		keep := undo.TrashPreserve
 		if d.Plan.CopyTrash {
@@ -149,32 +155,20 @@ func (d Decision) Capture(dir, cmd string) (undo.Entry, []error) {
 		e.Trashed, cerrs = keep(trash)
 		errs = append(errs, cerrs...)
 	}
+	if len(copied) > 0 {
+		saved, cerrs := keepCopied(d.Analysis.Effects)(copied)
+		e.Trashed = append(e.Trashed, saved...)
+		errs = append(errs, cerrs...)
+	}
 	if len(meta) > 0 {
 		e.MetadataBackups, cerrs = undo.BackupMetadataPaths(meta)
 		errs = append(errs, cerrs...)
 	}
 
-	// Each move records the identity of the file it moves, so undo moves back only
-	// what actually moved. In a chain (mv a b; mv b c) the second move carries the
-	// first one's file, so its identity is followed along the chain.
 	moveTargets := map[string]bool{}
-	carried := map[string]undo.FileID{}
 	for _, ef := range d.Analysis.Effects {
 		if ef.Kind == effects.Remove && ef.MovedTo != "" {
 			moveTargets[ef.MovedTo] = true
-			m := undo.Move{OldPath: rel(dir, ef.Path), NewPath: rel(dir, ef.MovedTo)}
-			id, ok := carried[ef.Path]
-			if !ok {
-				id, ok = undo.IDOf(ef.Path)
-			}
-			if ok {
-				m.ID = &id
-				carried[ef.MovedTo] = id
-			}
-			if _, err := os.Lstat(ef.MovedTo); err == nil {
-				m.NewExisted = true
-			}
-			e.Moves = append(e.Moves, m)
 		}
 	}
 	seen := map[string]bool{}
