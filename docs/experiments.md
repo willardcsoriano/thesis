@@ -51,7 +51,7 @@ The corpus evaluations of rounds 7, 8 and 8x, whose single commands are in the t
 | Experiment | Measures | Status | Command (from `prototype/`) | Home |
 |---|---|---|---|---|
 | Round-7 corpus evaluation, with the three ablations | Silent loss, capture coverage and needless confirmations for seven systems on 777 held-out commands (RQ4, RQ5) | run | `go run ./cmd/listpilot pilot/corpus7.jsonl > OUT.jsonl`, then `pilot/analyze.py` and `pilot/stats.py` | `recoverability-analysis.md` §10 |
-| Round-8 corpus evaluation, with the three ablations | The same measures for the corrected analyser, on 1,069 commands drawn and frozen before the fixes, and 107 model-written ones in their own file; new operator combinations, shell constructs and failing or conditional steps are reported apart | run once, 2026-12-29, at commit `138ef37e0ba6` on a rented `cpx62`; files `pilot/results_round8-*.txt`, `results_round8m-M.txt` and those beside them (below) | `go run ./cmd/listpilot pilot/corpus8.jsonl > OUT.jsonl`, and the same for `pilot/corpus8m.jsonl`; run as `bash tools/verify-box/evaluate.sh corpus8 corpus8m corpus8x` from the checkout | `algorithms.md`, "Round 8"; below |
+| Round-8 corpus evaluation, with the three ablations | The same measures for the corrected analyser, on 1,069 commands drawn and frozen while the fixes were being made, and neither run nor fixed against until they were finished (`algorithms.md`, "Round 8", has the dates), and 107 model-written ones in their own file; new operator combinations, shell constructs and failing or conditional steps are reported apart | run once, 2026-12-29, at commit `138ef37e0ba6` on a rented `cpx62`; files `pilot/results_round8-*.txt`, `results_round8m-M.txt` and those beside them (below) | `go run ./cmd/listpilot pilot/corpus8.jsonl > OUT.jsonl`, and the same for `pilot/corpus8m.jsonl`; run as `bash tools/verify-box/evaluate.sh corpus8 corpus8m corpus8x` from the checkout | `algorithms.md`, "Round 8"; below |
 | Failure-oriented evaluation (round 8x) | Silent loss and restoration success, reported apart, for 150 authored (X) and 300 NL2Bash (Y) commands that fail part-way, are interrupted or time out, labelled by the tree they left whatever the exit status | run once, 2026-12-29, with round 8 (same commit and box); files `pilot/results_round8x-X.txt`, `results_round8x-Y.txt` and those beside them (below) | `go run ./cmd/listpilot pilot/corpus8x.jsonl > OUT.jsonl`, then `RC_NO_CURATED=1 python3 pilot/parallel_rc.py pilot/corpus8x.jsonl OUT.txt`; run by the same `evaluate.sh` call | `algorithms.md`, "Round 8x"; below |
 | Recovery check | Execute in the sandbox, undo, compare the tree (RQ3) | run | `RC_NO_CURATED=1 python3 pilot/parallel_rc.py pilot/corpus7.jsonl OUT.txt` | `recoverability-analysis.md` |
 | Composition differential test | 4,000 random compound lines executed, undone and compared per seed | run | `make composecheck COMPOSE_SEED=<seed>` | `recoverability-analysis.md` §12 |
@@ -112,6 +112,8 @@ The 236 checked are the 240 less the 4 the analysis asks about. The causes:
 
 On the 213 instances small enough to enumerate (at most 10 pairs in `M`), the full `2^|M|` enumeration and the pruned search found the same optimum every time; the other 23 relied on the pruned search's monotonicity assumption. Limits: generated instances only, the 40 per family drawn once, and the instances were also run during development of the checker, so they are not held out from it (PLAN was not changed in between).
 
+Since this run, #403 and #404 were fixed (`defects/i403-a-moved-file-written-at-its-new.md`, `defects/048-git-reset-without-hard-checkout-rev-file.md`, `defects/i464-six-git-rewind-shapes-still-lost-after.md`). The table above is the recorded run of 2026-12-25 and is not rewritten; a rerun on 2026-12-29 (184 or 185 of 225 match, 39 cost gaps, no recovery failure) is in `algorithms.md`, "PLAN's minimality", which owns the later amendments.
+
 ### Round 8 and round 8x (#376, #379, run 2026-12-29)
 
 Designed in `algorithms.md` before the draws, where the results now stand as amendments to the "Round 8" and "Round 8x" entries; this section records the run and where its files are.
@@ -130,7 +132,7 @@ Designed in `algorithms.md` before the draws, where the results now stand as ame
 | `recovery_summary8.txt`, `8m`, `8x` | Its totals and each command not restored exactly |
 | `classifier_out8.jsonl`, `8m`, `8x` | Every system's decision on every command (`listpilot`) |
 
-The pattern list scored as L0 is the list at that commit, not the list round 7 measured. Round 7's committed files are untouched.
+Round 7's committed files are untouched.
 
 ## The model-size comparison
 
