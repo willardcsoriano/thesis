@@ -1062,6 +1062,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 		var layoutBeforeIDs map[string]undo.Seen
 		var layoutBackedUp []string
 		var gateEntry *undo.Entry
+		var moveWatch *undo.MoveWatch
 		var contentBackups []undo.ContentBackup
 		var trashed []undo.TrashedItem
 		var gitReset string
@@ -1092,6 +1093,11 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			}
 			gateEntry = &e
 		} else if journalPath != "" && wd != "" {
+			// The listings reach one level down; a plain move is also followed
+			// to wherever it goes (#619).
+			if src, dst, ok := precapture.PlainMove(cmd, wd); ok {
+				moveWatch = undo.WatchMove(wd, cmd, src, dst)
+			}
 			switch verdict {
 			case classifier.Reversible:
 				undoBefore, _ = undo.Snapshot(wd)
@@ -1250,6 +1256,7 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 			}
 			observed = &kept
 		}
+		observed = moveWatch.Record(observed)
 		if pending != nil {
 			final := observed
 			if final != nil {

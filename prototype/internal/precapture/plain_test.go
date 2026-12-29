@@ -19,6 +19,11 @@ func TestKnownPlainShapes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A destination folder that is a filesystem of its own is compared as
+	// itself, not as its parent. Known only looks; nothing is run.
+	if !Known("mv none /proc", "/proc") {
+		t.Error("a move within one filesystem was not read as one")
+	}
 	for line, want := range map[string]bool{
 		"truncate -s0 important":         true,
 		"sed -i d a":                     true,
@@ -33,6 +38,10 @@ func TestKnownPlainShapes(t *testing.T) {
 		"sed -E d important":             true,
 		"mv b2 new":                      true,
 		"mkdir x && mv b2 x":             true,
+		"mv b2 new/deeper/name":          true,
+		"mv b2 /proc/x":                  false, // another filesystem: undo cannot move it back (#619),
+		"mv b2 /proc":                    false,
+		"mv /proc/version copy":          false,
 		"truncate -s0 a important":       false,
 		"sed -i d a important":           false,
 		"sed -ri d important":            false,
