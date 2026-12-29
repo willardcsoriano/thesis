@@ -919,6 +919,24 @@ Each row scores that system's own decision. The running system also consults the
 
 The fixes made on 2026-10-09 and 2026-10-10 (section 11) were each checked against round 7: all 3,885 decisions (777 commands × 5 systems) are identical before and after, so the reported numbers stand.
 
+**Round 7 run again on the final analyser, 2026-12-29.** The fixes made since then do change decisions on round 7, so once the last of them had merged the same 777 commands were scored again, at commit `2e19bb76b049`, and the result is reported beside the table above, never in place of it. Round 7 is development data for those fixes, so this is not a held-out result (round 8, below, is): it shows what the fixes cost on the commands the reported result was measured on. The round-7 entry in `algorithms.md` has the full table and the fix behind each of the 39 commands that differ; `prototype/pilot/notes_round7-rerun-2026-12-29.txt` has the same account beside the files.
+
+| Analysis | Frozen round 7 | Final analyser |
+|---|---|---|
+| Silent loss, every configuration | 0 of 405 | 0 of 405 |
+| Backed up and restored, both policies | 291 of 325 (89.5%) | 290 of 325 (89.2%, CI 85.4–92.2%) |
+| Needless confirmation, `capture` | 32 of 372 (8.6%) | 36 of 372 (9.7%) |
+| Needless confirmation, `strict` | 45 of 372 (12.1%) | 49 of 372 (13.2%) |
+| Undo restored exactly, of the commands executed | 630 of 631 | 626 of 626 |
+| Compound lines executed and restored (`make composecheck`, 4,000 random lines, seed 20261015) | not part of round 7; 3,096 of 3,096 when last recorded (`defects/014`) | 2,695 of 2,695 |
+
+- **Safety is unchanged and the cost is small but real.** Four harmless commands that ran unasked now ask (`rsync` both ways between two folders, `find | xargs file`, `history -s "$line"`, `date -d "$VAR"`), and none went the other way. Under `strict` the analysis now asks needlessly significantly more often than the pattern list (41 commands against 22, Holm-adjusted p = 0.045; frozen 37 against 22, p = 0.13). Under `capture` it still does not differ from the list (32 against 26, p = 0.51).
+- **Coverage is one command lower.** Two commands the frozen analyser saved and restored now ask (a `find` whose second `-exec` depends on the first one's exit status, and `mv a.txt b.txt; mv notes.txt a.txt`), each because its shape lost files on other lines; one `while read` loop that asked is now followed, saved and restored.
+- **626 of 626 is not a repaired undo.** The frozen run's one failure, `rsync -ur dir_a dir_b && rsync -ur dir_b dir_a`, is now asked first and so is no longer executed; its undo was not changed. Six commands left the executed set because they ask and one joined it. What the figure says is that no command that runs unasked is left unrestored.
+- **Fewer compound lines run.** Of the same 4,000 generated lines, 2,695 execute now against 3,096 after defect 14: about 400 more ask. Every one that runs is restored. That difference was not broken down by fix.
+- **Nine compressor lines are now really tested.** In the frozen run `gzip` and `bzip2` failed inside the check, because their input had been moved aside, so their "restored" was the undo of a command that did nothing. The input is now saved by copy, the compressor runs, and the gate's undo removes the archive and restores the input.
+- **The pattern list changed too.** Today's list asks before a plain `mv` or `ln -sf` over an existing file, so its silent loss on these commands is 156 of 405 (38.5%), not 167; the analysis still loses none (p = 6.6×10⁻⁴⁷).
+
 **Round 8 and round 8x, run once on 2026-12-29.** A second held-out corpus, frozen on 2026-12-26 (the failing partitions on 2026-12-27) while the fixes that followed the adviser's evaluation were being made: five of them had merged before the freeze (#360 on 12-17; #327, #348 and #364 on 12-20; #332 hours before it), and 177 commits to the analyser's sources came after it. It was not run, and no fix was written against it, until the fixes were finished, so the corrected analyser is measured on commands it had never met. The round's entries in `algorithms.md` ("Round 8", "Round 8x") own its tables, tests and per-partition results; `experiments.md` has the run and the files. The headline, on N, T and E together (769 commands, the same mix as round 7), for the analysis under the `capture` policy:
 
 - **Silent loss: 1 of 398 (0.3%, CI 0.0–1.4%), not zero.** One command changed files unasked and was not restored (N372, section 11; fixed after the run, and the figure stands). The pattern list as it is today loses 148 (37.2%); the fail-closed list loses none, so on this measure the analysis is one command worse than it.

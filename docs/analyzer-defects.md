@@ -49,6 +49,8 @@ Each fix was checked by re-running the frozen round-7 corpus with the fixed anal
 
 After #88 the sandboxed recovery check on the corpus is identical, row for row, to round 7 (630 of 631 restored). The paper reports these defects as found after the evaluation, with no decision changed (Chapter 3, Section 3.1(d)).
 
+Later fixes do change round-7 decisions. On 2026-12-29, after the last of them, round 7 was run again on the final analyser and compared command by command with the frozen files: 39 of the 777 commands differ somewhere (20 in the analysis or the undo check, 21 in the pattern list). The round-7 entry in [`algorithms.md`](algorithms.md) names each and the fix behind it, and `prototype/pilot/notes_round7-rerun-2026-12-29.txt` sits beside the result files. The frozen files are unchanged.
+
 ## Why there were seven
 
 - **The testing pointed at the rules, and the rules held.** The corpus, the rule tests, the property test, and mutation testing all exercise what one command does. Four of the first five defects are single-command rule gaps, found when coverage was pushed into rules the corpus never failed.
