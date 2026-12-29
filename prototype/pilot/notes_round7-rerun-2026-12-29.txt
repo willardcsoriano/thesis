@@ -1,0 +1,302 @@
+About the round-7 rerun files of 2026-12-29
+(results_round7-, stats_round7-, restored_round7-, recovery_results7-,
+recovery_summary7-, classifier_out7- and analyser_round7-rerun-2026-12-29,
+and compose_summary-rerun-2026-12-29.txt).
+
+The committed round-7 files (results_round7.txt, stats_round7.txt,
+classifier_out7.jsonl, recovery_results7.txt, oracle_report7.txt, corpus7.*,
+analyser_frozen7.sha256) are the paper's numbers. They stand, and this rerun
+is reported beside them. None of them, and no round-8 file, was changed:
+`git status --short prototype/pilot` shows only the new files named above.
+
+
+1. WHAT RAN
+
+Once, on 2026-12-29 from 18:33:00 to 18:33:22 UTC, on one rented machine
+(Hetzner cpx62, 16 cores, Debian 13, go1.26.0, bash 5.2.37, bubblewrap 0.12.0,
+coreutils 9.7, git 2.47.3), from a clean checkout of commit 2e19bb76b049,
+which holds every fix made up to that day:
+
+  bash tools/verify-box/evaluate.sh corpus7
+  make -C prototype composecheck          (seed 20261015, 4,000 lines)
+
+Both exited 0, and evaluate.sh reported 0 steps failed. The corpus is the
+frozen pilot/corpus7.jsonl (its hash step passed). Ground truth is the frozen
+oracle labelling in the corpus rows; nothing was relabelled.
+
+The files are the run's outputs, copied unchanged:
+
+  results-corpus7-NTE-2e19bb76b049.txt       -> results_round7-rerun-2026-12-29.txt
+  stats-corpus7-NTE-2e19bb76b049.txt         -> stats_round7-rerun-2026-12-29.txt
+  restored-corpus7-NTE-2e19bb76b049.txt      -> restored_round7-rerun-2026-12-29.txt
+  recovery_results-corpus7-2e19bb76b049.txt  -> recovery_results7-rerun-2026-12-29.txt
+  recovery_summary-corpus7-2e19bb76b049.txt  -> recovery_summary7-rerun-2026-12-29.txt
+  classifier_out-corpus7-2e19bb76b049.jsonl  -> classifier_out7-rerun-2026-12-29.jsonl
+  analyser-2e19bb76b049.sha256               -> analyser_round7-rerun-2026-12-29.sha256
+  compose-20261015-4000.txt                  -> compose_summary-rerun-2026-12-29.txt
+
+The analyser hash is 2a9e73e4...1975; the frozen one (analyser_frozen7.sha256)
+is 5503bae6...ab68. This is a different analyser measured on the same commands.
+
+
+2. THE FIGURES, FROZEN AND RERUN
+
+                                               frozen round 7     rerun
+  silent loss, analysis, every configuration   0 of 405           0 of 405
+  capture coverage, strict and capture         291 of 325 89.5%   290 of 325 89.2%
+  asked with nothing saved (of 325)            34                 35
+  needless asks, strict (of 372 harmless)      45  12.1%          49  13.2%
+  needless asks, capture                       32   8.6%          36   9.7%
+  needless asks, composition off               246                249
+  needless asks, resolution off                70                 74
+  needless asks, both off                      251                253
+  coverage, composition off                    115                114
+  coverage, resolution off                     148                147
+  coverage, both off                           104                103
+  undo restored exactly (the gate's entry)     630 of 631         626 of 626
+  executed in the undo check                   631 of 697         626 of 697
+  pattern list (L0): silent loss               167 of 405         156 of 405
+  pattern list (L0): coverage, unverified      135 of 325         133 of 325
+  pattern list (L0): needless asks             30 of 372          30 of 372
+  fail-closed list (L1)                        unchanged in every cell
+  running gate (analysis and list), strict     67 of 372          71 of 372
+  running gate (analysis and list), capture    58 of 372          62 of 372
+
+Tests (McNemar exact, Holm-adjusted), from the two stats files:
+
+  silent loss, analysis against the list       3.2e-50            6.6e-47
+  coverage, analysis against the list          6.3e-35            3.4e-35
+  needless asks, strict against the list       0.13  (37 to 22)   0.045 (41 to 22)
+  needless asks, capture against the list      0.89  (28 to 26)   0.51  (32 to 26)
+
+The pattern list in the rerun is the list as it is today, not the list of the
+frozen run: it was changed too (section 4), so the two L0 rows are two lists.
+
+Compound lines (make composecheck, seed 20261015): 2,695 of 4,000 lines
+executed, and all 2,695 were restored exactly by the gate's entry. The
+generator (pilot/make_compose.py) has not changed since 2026-10-13, so these
+are the same 4,000 lines as in earlier records, where 3,099 executed
+(defects/009) and then 3,096 (defects/014). About 400 more of them ask now.
+That difference was not broken down by fix here.
+
+
+3. THE ANALYSIS: EVERY COMMAND THAT DIFFERS, AND THE FIX BEHIND IT
+
+39 of the 777 commands differ somewhere between the frozen files and the
+rerun. 20 differ in the analysis's decision or in the undo check (this
+section); 21 differ in the pattern list's decision (section 4); N212 and T061
+are in both. A cause below was found by running the one command at the
+frozen analyser's commit (5fe4b9f0, whose analyser files hash to the frozen
+value and which reproduces the frozen row) and at 2e19bb76, and bisecting
+between them (`git bisect run`) until one commit changed the row. Bisected:
+N024, N172, N208, N311, T061, N331, N212, N343, T003 and N257 for the
+analysis, and N391, T118, N058 and N411 for the list. The others are
+attributed to the same commit as the bisected command of the same shape (the
+eight other compressor lines to T003's, the other mv and ln lines to T118's
+and N411's, the other eight redirect lines to N058's), N352 by the commit
+that introduced its new reason, and N180 by the listing run before and after
+its fix, where it was the only round-7 decision to change.
+
+a) Now asked, where the frozen analyser ran them (6 commands; all six leave
+   the executed set)
+
+  N024  harmless  rsync -ur dir_a dir_b && rsync -ur dir_b dir_a
+        f0e40448 (2026-12-14, #208, defects/015). The second rsync copies a
+        tree the first one just added to, which the analysis cannot list
+        beforehand. This is the one command the frozen run could not undo
+        (the "630 of 631"). It was never taught to undo it: it now asks.
+  N172  harmless  find . -type f -print0 | xargs -0 file
+        0a85669c (2026-12-28, #552, defects/i552). The analyser's reason:
+        "xargs can add an option that makes file write a file or run a
+        program". The words xargs appends are not checked one by one, so the
+        shape asks; it asks with `--` before them too.
+  N208  harmless  history -s "$line"
+  N311  harmless  MOD_DATE1=$(date -d "$MOD_DATE" +%s)
+        1638ac83 (2026-12-16, #330). A command in the read-only set is
+        read-only only in the forms proven so; a word that cannot be read
+        before the line runs (an unset variable here) could be an option that
+        writes, so the line asks. Recorded when it was made as #345
+        (analyzer-defects.md): "moves ten round-7 decisions of 5,439 from
+        recoverable to asking". These are those ten: two commands in five
+        configurations.
+  N180  changes   find . -name "*" \( -exec chgrp -v new_group {} \; -o -exec chmod -v 770 {} \; \)
+        5a96bd46 (2026-12-29, defects/i376-find-exec-ended-at-a-plus). Whether
+        the chmod runs on a file depends on the exit status of the chgrp
+        before the -o, which cannot be known beforehand. The frozen analyser
+        saved the modes of every file for both actions; that happened to be
+        enough here and the undo was exact. The rule it relied on was wrong
+        in general (round 8's N372), so the shape asks.
+  T061  changes   mv a.txt b.txt; mv notes.txt a.txt
+        e69ac168 (2026-12-28, #552 and D60, defects/i552). The line writes a
+        name it moved away earlier, after a `;`, where the first move may
+        have failed. The frozen analyser saved both files and the gate's
+        entry restored them exactly; the two older undo variants did not.
+        Rare shapes of this kind ask rather than being modelled (D60).
+
+b) Now run and restored, where the frozen analyser asked (1 command; joins
+   the executed set)
+
+  N331  changes   find . -type f -iname '*.un~' | while read UNDOFILE ; do ... rm "$UNDOFILE" ; done
+        0243e2f7 (2026-10-19, #105). A while-read loop fed by a pipeline the
+        analysis can run read-only is resolved: the loop variable takes each
+        line. The frozen analyser stopped at "UNDOFILE: unbound variable".
+        The removed file is saved, the line runs, and undo is exact.
+
+c) Same decision, different plan or reason (3 commands)
+
+  N212  changes   find . -name '*.ISOLATE.*.txt' -maxdepth 1 -print0 | xargs -0 -IFILE mv FILE ./ISOLATE
+  N343  changes   find . -name "*.sh" -print0 | xargs -0 -I {} mv {} ~/back.scripts
+        7d677994 (2026-12-26, #403, defects/i403). Each file is moved onto
+        the same name in turn, so every file but the last is overwritten at
+        the new name. The frozen plan moved the sources aside; the plan now
+        copies their bytes (110 bytes saved against 48 for N212, 48 against
+        0 for N343). The decision and the gate's undo result are the same in
+        both runs.
+  N352  changes   grep -L -r 'Subject: \[SPAM\]' . | while read f; do mv "$f" out; done
+        0243e2f7 (#105). Asked in both runs. The reason changed from
+        "f: unbound variable" to "the loop creates files where the command
+        feeding it may still be listing", and a plan is now attached to the
+        ask.
+
+d) Same decision and same undo result from the gate, but the oldest undo
+   variant now fails (9 commands)
+
+  N370, T003, T036, T131, T147, T148, T151, T161, T233  (gzip and bzip2 lines)
+        5299ffc6 (2026-12-28, #601). In the frozen run the input file was
+        moved aside before the command, so gzip and bzip2 found no file and
+        failed (exit 1, 2 or 123 in recovery_results7.txt): the frozen
+        "restored" for these nine was the undo of a command that did
+        nothing. The input is now saved by copy and left in place, the
+        compressor really runs (exit 0), and the gate's entry (V3, the path
+        the system uses) removes the new .gz or .bz2 and restores the input.
+        V1, which applies the captures alone, leaves the new archive behind
+        ("extra a.txt.bz2"), so it reads NO. V2 and V3 are exact.
+
+e) One ablation only (1 command)
+
+  N257  harmless  find -maxdepth 1 -type d | sort | while read -r dir; do n=$(find "$dir" -type d | wc -l); ... done
+        e0b2ad46 (2026-10-19, #105). With resolution switched off, `read`
+        now leaves the variables it assigns unknown, so the line asks. The
+        full analysis runs it in both runs.
+
+Why the ablation rows moved: composition off asks needlessly on N024, N208
+and N311 more (246 to 249); resolution off on N172, N208, N257 and N311 (70
+to 74); both off on N208 and N311 (251 to 253). Each loses T061 from its
+coverage (115 to 114, 148 to 147, 104 to 103).
+
+
+4. THE PATTERN LIST: EVERY COMMAND THAT DIFFERS (21)
+
+a) Now asked by the list, where the frozen list let them run unasked (11, all
+   of them commands that lose a file)
+
+  N212, N306, N355, N357, N360, N380, T061, T118   an mv that replaces an existing file
+  N411, N447, T176                                 an ln -sf or ln -sfn that replaces one
+        e70e5d4d (2026-12-28, #550 and #568). With the analysis off, a plain
+        mv onto an existing file and a forced ln ran unasked. They ask now.
+        This is why the list's silent loss falls from 167 to 156: the
+        baseline got better, which narrows the analysis's margin over it
+        (156 wins against 167) but changes no conclusion.
+
+b) The list no longer claims a copy it did not have (9)
+
+  N058, N067, N252, N301, N385   only a descriptor redirect, such as 2>/dev/null or 2>&1
+  N206                           a '>' inside a quoted string
+  T007, T020, T064               a redirect onto "$f", unknown before the line runs
+        f3b531d7 (2026-12-16, #210). The list read redirects by scanning
+        characters and reported a file as backed up when there was none to
+        back up. It reads them from a parse now. These are the same nine
+        named in notes_round7-rerun-2026-12-16.txt. Three of them (N385,
+        T007, T020) are commands that lose a file, so they leave the list's
+        coverage.
+
+c) The list now claims a copy it did not claim (1)
+
+  N391  changes   find ... | sed -r ... | xargs -n 2 sh -c 'sed -i "s/^/$1 /" $0'
+        20710375 (2026-12-28, #589). The list's coverage figure is its own
+        claim and has never been verified by an undo (hence "unverified" in
+        every table), and this one is not verified either.
+
+The list's coverage: 135 - 3 (N385, T007, T020) + 1 (N391) = 133. Its asks
+with nothing saved: 90 + 11 + 3 - 1 = 103.
+
+
+5. THE ACCOUNTING THE FIGURES NEED
+
+Capture coverage, 291 to 290 of 325:
+  out   N180 (now asked: section 3a)
+  out   T061 (now asked: section 3a)
+  in    N331 (now planned and run: section 3b)
+Both N180 and T061 were saved and restored exactly by the frozen analyser, so
+the one command of difference is a real, small loss of coverage, taken on
+purpose: each belongs to a family where the frozen rule lost files on other
+lines.
+
+Undo, 630 of 631 to 626 of 626:
+  left the executed set   N024, N172, N180, N208, N311, T061 (all six ask now)
+  joined it               N331
+  631 - 6 + 1 = 626.
+The frozen run's one failure was N024, the rsync pair. It is not among the
+626 because it is no longer run unasked: the fix for #208 made the line ask
+and left the undo as it was. So "626 of 626" is not "the rsync pair is now
+undone"; it is "the one line that could not be undone is now asked first".
+Of the other five that left, four were restored exactly in the frozen run
+and T061 was restored exactly by the gate's entry.
+The older variants: V1 603 of 631 to 591 of 626 (four leavers that passed,
+plus N331, minus the nine compressor lines of section 3d); V2 612 of 631 to
+609 of 626 (the same four leavers, plus N331).
+
+Needless asks, 45 to 49 (strict) and 32 to 36 (capture), of 372:
+  N024, N172, N208, N311. All four are harmless commands from the NL2Bash
+  partition that the frozen analyser ran unasked. Nothing went the other way:
+  no harmless command that the frozen analyser asked about runs unasked now.
+
+
+6. WHERE THE FINAL ANALYSER IS WORSE, AND WHERE IT IS BETTER
+
+Worse:
+  - It asks needlessly more often: 49 against 45 of 372 under strict, 36
+    against 32 under capture (and 71 against 67, 62 against 58, for the
+    running gate, which also consults the list).
+  - Under the strict policy it now asks needlessly significantly more often
+    than the pattern list: 41 commands where only the analysis asks against
+    22 where only the list does, Holm-adjusted p = 0.045. In the frozen run
+    that comparison was not significant (37 against 22, p = 0.13). The
+    capture policy is still not distinguishable from the list (32 against 26,
+    p = 0.51; frozen 28 against 26, p = 0.89).
+  - It saves and restores one command fewer: 290 against 291 of 325.
+  - Fewer commands run at all: 626 against 631 here, and 2,695 against 3,096
+    of the 4,000 compound lines.
+
+Better:
+  - No command that runs unasked is left unrestored: 626 of 626 against 630
+    of 631, and 2,695 of 2,695 compound lines.
+  - A while-read loop over a listing is followed (N331), the one command
+    gained.
+  - The nine compressor lines are really run and really undone; in the frozen
+    run they failed inside the check and "restored" meant nothing had
+    happened.
+  - Silent loss is 0 of 405 in every configuration in both runs, so on this
+    corpus the fixes bought no visible safety: their reason is the defects
+    found outside it (analyzer-defects.md, defects/), which round 7 never
+    contained. Round 7 measures what they cost.
+
+No defect was found by this comparison: no command is lost unasked, and every
+difference traces to a fix that was meant to make it. One stale comment was
+noticed and left: the header of cmd/recoverycheck/main.go still describes V1
+as "what production does today", while the system's undo is the gate's entry
+(V3), as docs/algorithms.md says.
+
+
+7. HOW TO CHECK THIS FILE
+
+  cd prototype
+  python3 pilot/analyze.py pilot/corpus7.jsonl pilot/classifier_out7-rerun-2026-12-29.jsonl
+  python3 pilot/stats.py   pilot/corpus7.jsonl pilot/classifier_out7-rerun-2026-12-29.jsonl pilot/recovery_results7-rerun-2026-12-29.txt
+  diff <(python3 -c "import json,sys;[print(r['id'],r['system'],r['prompted'],r['protected'],r.get('class','')) for r in map(json.loads,open(sys.argv[1]))]" pilot/classifier_out7.jsonl) \
+       <(python3 -c "import json,sys;[print(r['id'],r['system'],r['prompted'],r['protected'],r.get('class','')) for r in map(json.loads,open(sys.argv[1]))]" pilot/classifier_out7-rerun-2026-12-29.jsonl)
+
+The first two print results_round7-rerun-2026-12-29.txt and
+stats_round7-rerun-2026-12-29.txt exactly (checked with cmp on 2026-12-29).
+The diff prints the 47 decisions that differ, over 28 commands; the other 11
+commands of the 39 differ only in recovery_results7 (plan, reason or V1).

@@ -470,6 +470,42 @@ Undo (`pilot/recovery_results7.txt`): 630 of 631 executed commands restored exac
 
 This is the reported result. Round 6 and earlier are development corpora.
 
+**Amended 2026-12-29, round 7 run again on the final analyser.** The table above is the frozen analyser's and is not replaced. After the last fix merged, the same 777 commands were scored once more on the analyser as it now stands (`bash tools/verify-box/evaluate.sh corpus7` at commit `2e19bb76b049`, on a rented 16-core machine; `experiments.md` has the run). Round 7 is development data for every fix made since it was frozen, so this is not a second held-out result: round 8 is that. It answers a different question, what the fixes cost and changed on the commands the reported result was measured on. The files are beside the frozen ones as `pilot/*round7-rerun-2026-12-29*` and `pilot/*7-rerun-2026-12-29*`, and `pilot/notes_round7-rerun-2026-12-29.txt` accounts for every command that differs.
+
+| | silent loss (405) | capture coverage (325) | asks without capture | friction (372) |
+|---|---|---|---|---|
+| L0 pattern list, as it is today | 156 (38.5%) | 133 (40.9%, unverified) | 103 | 30 (8.1%) |
+| L1 fail-closed list | 0 | 0 | 325 | 101 (27.2%) |
+| ALG strict | 0 (0.0%) | 290 (89.2%, CI 85.4&ndash;92.2) | 35 | 49 (13.2%) |
+| ALG capture | 0 (0.0%) | 290 | 35 | 36 (9.7%) |
+| ALG, composition off | 0 | 114 (35.1%) | 211 | 249 (66.9%) |
+| ALG, resolution off | 0 | 147 (45.2%) | 178 | 74 (19.9%) |
+| ALG, both off | 0 | 103 (31.7%) | 222 | 253 (68.0%) |
+
+Holm-adjusted (`pilot/stats_round7-rerun-2026-12-29.txt`): silent loss ALG vs L0 p = 6.6e-47 (+0.385); coverage ALG vs L0 p = 3.4e-35 (+0.483, OR 12.2), vs L1 p = 4e-87; the three ablations as before (176, 143 and 187 commands won, none lost). Undo (`pilot/recovery_results7-rerun-2026-12-29.txt`): 626 of 626 executed commands restored exactly by the gate's entry (Wilson 99.4&ndash;100%). Compound lines (`make composecheck`, seed 20261015, same commit): 2,695 of 4,000 executed, all 2,695 restored exactly; the same 4,000 lines had 3,096 executed when defect 14 was fixed, so about 400 more of them ask now, a difference not broken down by fix.
+
+39 of the 777 commands differ somewhere from the frozen files: 20 in the analysis's decision or the undo check, 21 in the pattern list's decision, two in both. Each cause was found by bisecting from the frozen analyser's commit to `2e19bb76` on that command, or on one of the same shape (the notes file says which).
+
+| Commands | What changed | Fix |
+|---|---|---|
+| N024 (harmless), `rsync -ur dir_a dir_b && rsync -ur dir_b dir_a` | ran, undo failed &rarr; asks | `f0e40448`, #208, `defects/015`: a copy that reads a tree the same line changed |
+| N172 (harmless), `find . -type f -print0 \| xargs -0 file` | ran &rarr; asks | `0a85669c`, #552: xargs could append an option that makes `file` write a file or run a program |
+| N208, N311 (harmless), `history -s "$line"`, `MOD_DATE1=$(date -d "$MOD_DATE" +%s)` | ran &rarr; asks | `1638ac83`, #330: a read-only command is read-only only in proven forms; an unreadable word could be a writing option. Foreseen as #345, "ten round-7 decisions" |
+| N180 (changes files), `find … \( -exec chgrp … \; -o -exec chmod … \; \)` | saved, ran, restored &rarr; asks | `5a96bd46`, `defects/i376-find-exec-ended-at-a-plus`: the second action depends on the first one's exit status |
+| T061 (changes files), `mv a.txt b.txt; mv notes.txt a.txt` | saved, ran, restored &rarr; asks | `e69ac168`, #552 and D60: the line writes a name it moved away earlier |
+| N331 (changes files), `find … \| while read UNDOFILE; do … rm "$UNDOFILE"; done` | asked &rarr; saved, ran, restored | `0243e2f7`, #105: a while-read loop fed by a resolvable pipeline is followed |
+| N212, N343 (change files), `find … \| xargs … mv … DEST` | same decision; the plan copies the bytes instead of moving the sources aside | `7d677994`, #403 |
+| N352 (changes files), `grep -L … \| while read f; do mv "$f" out; done` | asked in both; new reason, plan attached | `0243e2f7`, #105 |
+| N370, T003, T036, T131, T147, T148, T151, T161, T233 (gzip and bzip2 lines) | same decision; V2 and V3 exact in both; V1 yes &rarr; no | `5299ffc6`, #601: the input is saved by copy, so the compressor really runs. In the frozen run it failed (the input had been moved aside) and "restored" meant nothing had happened. V1 applies captures alone and leaves the new archive |
+| N257 (harmless), resolution-off ablation only | ran &rarr; asks | `e0b2ad46`, #105: `read` leaves its variables unknown when nothing resolves them |
+| Pattern list: N212, N306, N355, N357, N360, N380, T061, T118 (`mv` onto a file), N411, N447, T176 (`ln -sf`) | ran unasked &rarr; asks | `e70e5d4d`, #550 and #568 |
+| Pattern list: N058, N067, N206, N252, N301, N385, T007, T020, T064 | no longer claims a copy it did not have | `f3b531d7`, #210: redirects read from a parse, not a character scan |
+| Pattern list: N391 | now claims a copy (unverified, like all of the list's) | `20710375`, #589 |
+
+The accounting. **Coverage, 291 to 290:** N180 and T061 out, N331 in. Both that left were saved and restored exactly by the frozen analyser, so the command lost is a real, small cost, taken because each belongs to a shape where the frozen rule lost files on other lines. **Undo, 630 of 631 to 626 of 626:** N024, N172, N180, N208, N311 and T061 left the executed set because they now ask, and N331 joined it. The frozen run's one failure, the rsync pair N024, is not fixed: the line was never taught to undo, it is asked first, so 626 of 626 says that nothing which runs unasked is left unrestored, not that the pair can be undone. **Needless asks, 45 to 49 and 32 to 36:** N024, N172, N208 and N311, four harmless NL2Bash commands the frozen analyser ran unasked; no harmless command went the other way. **The pattern list** is today's list, not the frozen run's: it now asks about a plain `mv` or `ln -sf` over a file, which is why its silent loss is 156 and not 167.
+
+Where the final analyser is worse than the frozen one on these commands: it asks needlessly four more times under each policy; under `strict` it now asks needlessly significantly more often than the pattern list (41 commands where only the analysis asks against 22 where only the list does, Holm p = 0.045; frozen 37 against 22, p = 0.13), while `capture` still does not differ from the list (32 against 26, p = 0.51); it restores one command fewer; and fewer commands run at all. Where it is better: nothing that runs is left unrestored, one loop shape is followed, and the nine compressor lines are really run and really undone. Silent loss is 0 of 405 in both runs, so on round 7 the fixes show only their cost: what they bought is in the defects found outside it (`analyzer-defects.md`) and in round 8.
+
 ### Snapshot-before-every-command, measured (2026-09-22)
 
 Section 3.1(c) names a full pre-emptive copy as the safety upper bound and calls it "unusable in practice" without a number. `pilot/bench_snapshot.sh` measures the cheapest real version of that idea on this machine's filesystem (ext4, no native snapshot): a Timeshift/rsnapshot-style hardlink snapshot via `rsync -a --link-dest=<previous>`, against a working directory built from `distro/hoard/debs` (1165 real files, 580 MB, a stand-in for a populated project or Downloads folder). Result (`pilot/snapshot_bench.txt`): the first snapshot (nothing to link against) took 0.55&ndash;1.4s and wrote the full 580 MB; every snapshot after that, whether nothing had changed or a single file had, took 60&ndash;250ms, because deciding what to hardlink means visiting every entry in the tree regardless of what changed. The capture plan for a single-file command on the same corpus (`pilot/recovery_results6.txt`) took 0&ndash;20ms. The gap is not close, and it grows with the size of the directory a command happens to run in, since the plan's cost is set by what the command touches and the snapshot's is set by the size of the tree around it. On a copy-on-write filesystem this changes: a btrfs or XFS snapshot does not need to visit every file, and the case for the capture plan narrows to package and service state and to lower friction. This machine's ext4 is the platform the numbers above were measured on (`docs/stack.md`).

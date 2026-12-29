@@ -14,6 +14,7 @@ This is the register of every experiment the thesis runs or promises: what each 
   - [Experiments that need credentials, people, or something not yet built](#experiments-that-need-credentials-people-or-something-not-yet-built)
   - [PLAN against exhaustive enumeration (#380, run 2026-12-25)](#plan-against-exhaustive-enumeration-380-run-2026-12-25)
   - [Round 8 and round 8x (#376, #379, run 2026-12-29)](#round-8-and-round-8x-376-379-run-2026-12-29)
+  - [Round 7 on the final analyser (rerun 2026-12-29)](#round-7-on-the-final-analyser-rerun-2026-12-29)
 - [The model-size comparison](#the-model-size-comparison)
   - [Two questions, measured on different hardware](#two-questions-measured-on-different-hardware)
   - [What makes the comparison evidence](#what-makes-the-comparison-evidence)
@@ -133,6 +134,17 @@ Designed in `algorithms.md` before the draws, where the results now stand as ame
 | `classifier_out8.jsonl`, `8m`, `8x` | Every system's decision on every command (`listpilot`) |
 
 Round 7's committed files are untouched.
+
+### Round 7 on the final analyser (rerun 2026-12-29)
+
+Not a new round: the frozen round-7 corpus scored once more after the last fix merged, so that what the fixes changed on the reported commands is on record. The round-7 entry in `algorithms.md` owns the result and the command-by-command comparison, as an amendment; this section records the run and where its files are.
+
+- **When and what:** once, on 2026-12-29 from 18:33:00 to 18:33:22 UTC, `bash tools/verify-box/evaluate.sh corpus7`, then `make -C prototype composecheck` (seed 20261015, 4,000 lines), from a clean checkout of commit `2e19bb76b049`. The corpus hash matched, every step exited 0, and nothing was rerun.
+- **Where:** a rented Hetzner `cpx62` (16 cores of AMD EPYC-Genoa, 31 GB, Debian 13, Go 1.26.0, bubblewrap 0.12.0), the same type of machine as round 8's.
+- **The analyser:** its hash at that commit is `prototype/pilot/analyser_round7-rerun-2026-12-29.sha256`; it is not the frozen one in `analyser_frozen7.sha256`.
+- **The files,** all in `prototype/pilot/` and all named `…rerun-2026-12-29…` so that none can be taken for a frozen one: `results_round7-`, `stats_round7-` and `restored_round7-rerun-2026-12-29.txt`; `recovery_results7-` and `recovery_summary7-rerun-2026-12-29.txt`; `classifier_out7-rerun-2026-12-29.jsonl`; `compose_summary-rerun-2026-12-29.txt` for the compound lines; and `notes_round7-rerun-2026-12-29.txt`, which says what ran, maps each file to the run's output, and accounts for every command that differs from the frozen files.
+
+Round 7's and round 8's committed files are untouched: this rerun is reported beside them.
 
 ## The model-size comparison
 
