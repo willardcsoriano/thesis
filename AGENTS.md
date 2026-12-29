@@ -19,9 +19,10 @@ The work is split between one main session, one builder, one reviewer and one pe
 | `thesis` | The main session: talks to the owner, writes and triages issues, merges a held pull request on the owner's "ship", and keeps the builder and the reviewer running. It reviews nothing | Nothing to build |
 | `thesis-builder` | The builder: builds every issue, independent ones in parallel, each in its own worktree | Everything but the paper and a running temporary session's job |
 | `thesis-review` | The reviewer: posts the verdict on every pull request, and starts and ends its overflow, `thesis-review2`, when the queue is long | Nothing to build |
-| `thesis-paper` | Permanent: the owner writes the paper and its documentation in it directly | `thesis 2/`, `thesis 3/` |
+| `thesis-paper` | Permanent: writes the paper and its documentation. The owner directs it from `thesis`, and may still work in it directly | `thesis 2/`, `thesis 3/` |
 | `thesis-<job>` | Temporary: one long job, such as a rented live run, ended when it lands | That job's issues only |
 
+- **The owner directs `thesis-paper` from `thesis`** (the owner's decision, 2026-12-29), so that the paper needs no visit to a second session. `thesis` writes what the owner asked as a comment on an issue the owner's account opened, and sends `thesis-paper` a brief naming it. `thesis-paper` checks the issue as a temporary session checks a brief, makes the change in its own worktree, rebuilds the paper, and answers `thesis` with the branch, the commit and the printed pages that changed. `thesis` shows the owner the result and the rebuilt PDF, and merges on the owner's "ship". A brief carries no approval: a permission prompt in `thesis-paper` is still answered there, and nothing merges without the owner's "ship" in `thesis`.
 - **`thesis-paper` is permanent.** Never end it, delete its conversation or remove its locked worktree (`file-safety-study`), whatever cleanup or restructure is under way. `.github/permanent-sessions` names it. A stop and resume the owner asks for keeps all three.
 - `thesis` runs `/loop /supervise` and `thesis-review` runs `/loop /mydeliver` (the owner's decision, 2026-12-28). A loop does not survive a restart or resume, so start it again after one.
 - Rentals (`tools/rent/`) need the owner's yes on the cost before a machine is created.
