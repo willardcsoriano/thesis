@@ -1764,7 +1764,9 @@ func ruleWget(st *state, c *call) {
 	}
 	o := wgetOpts(c.args)
 	if wgetSends(o) {
-		st.unrec(c, "wget sends data to or changes state on a remote system")
+		// Not unrec: the send cannot be taken back, but the line's file changes
+		// can, so it asks and the plan is still copied first.
+		st.issue(IssueUnfollowed, c.src, "wget sends data to or changes state on a remote system")
 	}
 	files, unseen := wgetFiles(o)
 	for _, f := range files {

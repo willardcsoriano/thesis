@@ -78,3 +78,57 @@ func TestRealCommandsRoundTrip(t *testing.T) {
 		})
 	}
 }
+
+// A wget that sends is asked about, but the file changes beside the send are still
+// copied first and undo brings them back (#581). Port 1 refuses the connection, so
+// nothing leaves the machine.
+func TestSendingWgetKeepsTheLinesCopies(t *testing.T) {
+	for _, tool := range []string{"bash", "wget"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s not installed", tool)
+		}
+	}
+	const send = "wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x"
+	for _, line := range []string{
+		send + " -O a.txt",
+		send + " -O- -o a.txt",
+		"sort -o a.txt b.txt; " + send + " -O-",
+		"rm a.txt; " + send + " -O-",
+	} {
+		t.Run(line, func(t *testing.T) {
+			dir := fixture(t)
+			d := Decide(context.Background(), analyzer(dir, effects.DefaultRunner(10*time.Second)), line, Capture)
+			if !d.Confirm || !d.PlanStands {
+				t.Fatalf("confirm %v, plan stands %v; want both", d.Confirm, d.PlanStands)
+			}
+			want, err := recoverycheck.Snapshot(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			entry, errs := d.Capture(dir, line)
+			if len(errs) != 0 {
+				t.Fatalf("capture: %v", errs)
+			}
+			run := exec.Command("bash", "-c", line)
+			run.Dir = dir
+			_ = run.Run() // the send fails; the files are changed all the same
+			changed, err := recoverycheck.Snapshot(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(recoverycheck.Diff(want, changed)) == 0 {
+				t.Fatal("the line changed nothing")
+			}
+			if errs := undo.Apply(entry); len(errs) != 0 {
+				t.Fatalf("undo: %v", errs)
+			}
+			got, err := recoverycheck.Snapshot(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if diff := recoverycheck.Diff(want, got); len(diff) != 0 {
+				t.Fatalf("tree differs after undo: %v", diff)
+			}
+		})
+	}
+}

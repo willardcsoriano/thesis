@@ -125,3 +125,25 @@
 {"name": "627-03", "setup": "echo A > a; echo B > b", "line": "rm -i a && mv a b && echo sudo"}
 {"name": "627-04", "setup": "echo A > a; echo B > b", "line": "rm -i a && mv a b && curl --version"}
 {"name": "627-05", "setup": "git init -q; echo A > a; echo B > b; git add a; git commit -qm one", "line": "rm -i a && mv a b; git fetch -q"}
+{"name": "634-01", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O a.txt"}
+{"name": "634-02", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "wget -q -t1 --method=DELETE -O a.txt http://127.0.0.1:1/x"}
+{"name": "634-03", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "wget -q -t1 --post-file=a.txt -O a.txt http://127.0.0.1:1/x"}
+{"name": "634-04", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "echo new > a.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-05", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "> a.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-06", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "rm a.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-07", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "rm -r d; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-08", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "mv b.txt a.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-09", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "cp b.txt a.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-10", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "sed -i s/keep/x/ a.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-11", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "sort -o a.txt n.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-12", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "truncate -s 0 a.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-13", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "ln -sf b.txt a.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-14", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "echo new | tee a.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-15", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "find d -type f -delete; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-16", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O- -o a.txt"}
+{"name": "634-17", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O- -a a.txt"}
+{"name": "634-18", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "tar -cf a.txt n.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-19", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "gzip -c n.txt > a.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-20", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "shuf -o a.txt n.txt; wget -q -t1 --post-data=x=1 http://127.0.0.1:1/x -O-"}
+{"name": "634-21", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "curl -s -d x=1 http://127.0.0.1:1/x -o a.txt"}
+{"name": "634-22", "setup": "echo keep > a.txt; echo B > b.txt; printf '2\\n1\\n' > n.txt; mkdir d; echo C > d/c", "line": "sort -o a.txt n.txt; curl -s -d x=1 http://127.0.0.1:1/x"}
