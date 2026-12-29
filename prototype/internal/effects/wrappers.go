@@ -32,10 +32,10 @@ var wrappers = map[string]wrapperSpec{
 		longNames: []string{"argv0", "ignore-environment", "null", "unset", "chdir", "split-string", "block-signal",
 			"default-signal", "ignore-signal", "list-signal-handling", "debug", "help", "version"}},
 	"nohup":    {},
-	"nice":     {withArg: "n"},
-	"ionice":   {withArg: "cnp"},
-	"timeout":  {withArg: "sk", positional: 1},
-	"stdbuf":   {withArg: "ioe"},
+	"nice":     {withArg: "n", longWithArg: []string{"adjustment"}},
+	"ionice":   {withArg: "cnp", longWithArg: []string{"class", "classdata", "pid"}},
+	"timeout":  {withArg: "sk", longWithArg: []string{"signal", "kill-after"}, positional: 1},
+	"stdbuf":   {withArg: "ioe", longWithArg: []string{"input", "output", "error"}},
 	"setsid":   {},
 	"command":  {},
 	"builtin":  {},
@@ -129,8 +129,20 @@ scan:
 		}
 		i++
 	}
+	first := i
 	for k := 0; k < w.positional && i < len(args); k++ {
 		i++
+	}
+	if i < len(args) {
+		names, vals := make([]string, len(opts)), make([]string, len(opts))
+		for k, o := range opts {
+			names[k], vals[k] = o.name, o.val
+		}
+		if wrapperRefuses(c.name, names, vals, args[first:i], w.positional, args[i]) && !st.aloneOnLine(c.name) {
+			// No plan is kept: the copies taken of the files the line names put back
+			// more than a plan that read the command as run.
+			st.unresolved(c, c.name+whyMayRefuse)
+		}
 	}
 	var assigns []string
 	if w.assigns {

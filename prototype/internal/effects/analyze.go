@@ -1335,6 +1335,9 @@ func (st *state) redirect(r *syntax.Redirect, sc *scope) {
 	if r.Hdoc != nil {
 		st.collectNode(r.Hdoc, sc)
 	}
+	if st.unopened(r, sc) {
+		return
+	}
 	switch r.Op {
 	case syntax.RdrOut, syntax.AppOut, syntax.ClbOut, syntax.RdrInOut, syntax.RdrAll, syntax.AppAll, syntax.DplOut:
 	default:

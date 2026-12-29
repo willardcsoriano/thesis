@@ -1,0 +1,34 @@
+# Defect #618: a mkdir that never ran was read as having made its folder
+
+## Overview
+
+On `mkdir new < nope; mv e new`, bash cannot open `nope`, so `mkdir` does not run and no folder is made. `synapse` read the folder as made and the move as going inside it, so the line ran with no question, `e` was renamed to `new`, and undo took the moved files out of place. The same happened when the redirect was on a block, a subshell or a loop, and when a wrapper such as `timeout abc` refused its own argument and ran nothing. A redirect that bash may fail to open, and a wrapper that may refuse its arguments, now ask and say that undo will not bring things back.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Details](#details)
+
+## Details
+
+**Command shapes:** `mkdir new < nope; mv e new`, `mkdir new > nope/x; mv e new`, `{ mkdir new; } < nope; mv e new`, `for i in 1; do mkdir new; done < nope; mv e new`, `timeout abc mkdir new; mv e new` and `nice -n abc mkdir new; mv e new`.
+
+**Cost:** after undo the moved folder was not back under its name. Its files were set aside in undo's kept copy, not destroyed. With two moves after the `mkdir`, the second overwrote the first with no question.
+
+**Fix, redirects:** in `prototype/internal/effects/unopened.go`. Before a redirect is read, the analysis asks whether bash may fail to open it: a file to read that is not there, cannot be read, or that an earlier part of the line may have taken away or may not have made; a file to write in a folder that is not there, cannot be written, or is in the same doubt; a file that cannot be written; `>&N` or `<&N` for a descriptor other than 0, 1 and 2; and `>` onto a file that is there on a line that sets `noclobber`. It does not try to say what the line does after the failure: it asks.
+
+**Fix, wrappers:** in `prototype/internal/effects/wrapperrefused.go`. `timeout`, `nice`, `ionice`, `stdbuf`, `nohup`, `setsid`, `env`, `exec` and `command` are taken at their word only when their options, and the values given to them, are ones the tool accepts, as the installed tools list them (GNU coreutils 9.7, util-linux, bash 5.2). `builtin` is taken at its word only for one of bash's own commands, which `mkdir` is not. Otherwise the line asks through the rule of [defect #641](i641-refused-option-read-as-done.md). The long options of `timeout`, `nice`, `ionice` and `stdbuf` that take a value as the next word are now read that way.
+
+**What is left alone:** a command that is the whole line, such as `sort < nope` or `timeout abc mkdir new`. It does not run, it changes nothing, and there is no rest of the line to misread. So is a last command that only prints (`echo`, `printf`, `:`, `true`), as in `mv a b && mv b c; echo done >> c/log`: where its redirect does not open, only that write is left undone. A file that can be neither read nor written is left to the copy taken before the line runs, which fails, so the line is not run. Writing into a folder the line removed earlier is the question of defect #552, which keeps undo's plan; reading a file the line removed earlier keeps the plan too.
+
+**What now asks that ran before:** a line with more than one command where a redirect names a missing input or a missing folder; one that reads a file made only on a condition earlier in the line, such as `test -e cfg || echo d > cfg; sort < cfg` with no `cfg`; and one that uses a descriptor above 2, such as `exec 3> log; echo x >&3`.
+
+**Not covered:** a redirect that fails for a reason not visible beforehand, such as a full disk or a limit on open files. `sudo`, `doas` and `unbuffer` are not checked. The other two lines of the issue, `install -d -m zzz new; mv e new` and `for i in 1; do continue; mkdir new; done; mv e new`, already asked through defects #641 and #576.
+
+**Tests:** `TestUnopenedRedirectAsks`, `TestOpenedRedirectsDoNotAsk`, `TestUnopenedRedirectOnALoneCommandDoesNotAsk`, `TestRedirectOntoAFileThatCannotBeCopiedIsNotRun` and `TestRefusedWrapperAsks` in `cmd/synapse`, and `TestUnopenedRedirectInsideAWrapperAsks` and `TestRedirectIntoAFolderMadeAgainKeepsThePlan` in `internal/effects`, in the strict and capture modes.
+
+```
+cd prototype && go test ./cmd/synapse ./internal/effects -run 'Unopened|OpenedRedirects|RefusedWrapper|RedirectOnto|RedirectInto'
+```
+
+Last passed 2026-12-29.
