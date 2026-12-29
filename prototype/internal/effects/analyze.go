@@ -326,6 +326,7 @@ func (a *Analyzer) analyzeText(ctx context.Context, text string, sc *scope, dept
 	// onCondition.
 	n := len(virt.made)
 	st.plain = depth == 0 && plainLine(f.Stmts, false)
+	st.askPromptExpansions(f)
 	st.stmts(f.Stmts, sc)
 	if depth > 0 {
 		st.unsureSince(n)

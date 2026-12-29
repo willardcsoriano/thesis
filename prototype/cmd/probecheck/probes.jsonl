@@ -556,3 +556,15 @@
 {"name": "546-12", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x > a"}
 {"name": "546-13", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv hb z; echo x > z"}
 {"name": "546-14", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv b z && echo x >> z"}
+{"name": "atp-01", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(cp s e/keep)'; echo \"${x@P}\""}
+{"name": "atp-02", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; echo \"${x@P}\""}
+{"name": "atp-03", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x=$(cat list); echo \"${x@P}\""}
+{"name": "atp-04", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "read x < list; echo \"${x@P}\""}
+{"name": "atp-05", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "a=('$(rm e/keep)'); echo \"${a[@]@P}\""}
+{"name": "atp-06", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; y=${x@P}"}
+{"name": "atp-07", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='`rm e/keep`'; echo \"${x@P}\""}
+{"name": "atp-08", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; eval 'echo \"${x@P}\"'"}
+{"name": "atp-09", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "mapfile -t a < list; echo \"${a[0]@P}\""}
+{"name": "atp-10", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "PS1='$(rm e/keep)'; echo \"${PS1@P}\""}
+{"name": "atp-11", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; echo \"${x@Q}\"; mv s t"}
+{"name": "atp-12", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='\\$(rm e/keep)'; echo \"${x@P}\"; mv s t"}
