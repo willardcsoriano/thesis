@@ -423,116 +423,121 @@ unrecoverable, and Table A.9 the commands that are read-only only in some forms.
 Table A.1. Composition: the constructs the analysis resolves through.
 
 ──────── p. 154 ────────
-                                                                                             154
+                                                                                 154
 
 
-  Construct                                      How it is analyzed
+Construct                            How it is analyzed
 
-  Transparent wrappers                           The wrapper’s own options are skipped
-                                                 and the command it runs is analyzed in
-                                                 its place. sudo and doas mark it priv‐
-                                                 ileged, so its targets are never resolved
-                                                 as the current user. The wrappers are
-                                                 builtin, command, doas, env,
-                                                 exec, ionice, nice, nohup, set‐
-                                                 sid, stdbuf, sudo, timeout, and
-                                                 unbuffer
+Transparent wrappers                 The wrapper’s own options are skipped
+                                     and the command it runs is analyzed in
+                                     its place. sudo and doas mark it priv‐
+                                     ileged, so its targets are never resolved
+                                     as the current user. The wrappers are
+                                     builtin, command, doas, env,
+                                     exec, ionice, nice, nohup, set‐
+                                     sid, stdbuf, sudo, timeout, and
+                                     unbuffer
 
-  find with -delete, -exec, -ex‐                 The expression is rewritten so that each
-  ecdir, -ok, -okdir                             action prints which action fired on
-                                                 which path, run read-only, and the in‐
-                                                 ner command is analyzed once per
-                                                 match (or once with all matches, for +)
+find with -delete, -exec, -ex‐       The expression is rewritten so that each
+ecdir, -ok, -okdir                   action prints which action fired on
+                                     which path, run read-only, and the in‐
+                                     ner command is analyzed once per
+                                     match (or once with all matches, for +)
 
-  xargs                                          The producer feeding it is proven read-
-                                                 only, run, and its output split exactly as
-                                                 GNU xargs would split it (-0, -d, -I,
-                                                 -n, -L, -r, NUL handling); the com‐
-                                                 mand is analyzed per resulting
-                                                 invocation
+xargs                                The producer feeding it is proven read-
+                                     only, run, and its output split exactly as
+                                     GNU xargs would split it (-0, -d, -I,
+                                     -n, -L, -r, NUL handling); the com‐
+                                     mand is analyzed per resulting
+                                     invocation
 
-  sh, bash, zsh, dash, ksh, ash with             The string is parsed and analyzed as a
-  -c                                             command line of its own; a script file,
-                                                 or code piped in, is not visible and asks
+sh, bash, zsh, dash, ksh, ash with   The string is parsed and analyzed as a
+-c                                   command line of its own; a script file,
+                                     or code piped in, is not visible and asks
 
-  eval                                           Its arguments, joined by spaces, are an‐
-                                                 alyzed as a command line
+eval                                 Its arguments, joined by spaces, are an‐
+                                     alyzed as a command line
 
-  for loops                                      The item list is expanded and the body
-                                                 analyzed once per item with the vari‐
-                                                 able bound, up to the loop cap
+for loops                            The item list is expanded and the body
+                                     analyzed once per item with the vari‐
+                                     able bound, up to the loop cap
 
-  while read loops fed by a pipeline             The producer is proven read-only, run,
-                                                 and its output split into records as read
-                                                 splits them; the body is analyzed once
-                                                 per record, up to the loop cap; other
-                                                 forms are unresolved
+while read loops in a pipeline       The producer feeding the loop is
+                                     proven read-only and run, as for
+                                     xargs, and its output split into records
+                                     as read would split them (newline or -
+                                     d, -r, IFS trimming of one variable);
+                                     the body is analyzed once per record
+                                     with the variable bound, up to the loop
+                                     cap. Other read forms, NUL bytes
+                                     without -d '', backslashes without -
+                                     r, and a body creating files where the
+                                     producer may still be listing are
+                                     unresolved
+
+──────── p. 155 ────────
+                                                                                           155
 
 
 Table A.2. Mutating rules for file operations.
 
-──────── p. 155 ────────
-                                                            155
+  Command                                        Effects derived, and options that
+                                                 change them
 
+  cp                                             Copies each source: an existing destina‐
+                                                 tion is overwritten (captured), a new
+                                                 one created. Directories are copied
+                                                 only with -r or -a, walked file by file;
+                                                 --parents creates the intermediate
+                                                 directories; a backup option asks
 
-Command           Effects derived, and options that
-                  change them
+  install                                        As cp; -d creates directories
 
-cp                Copies each source: an existing destina‐
-                  tion is a write (captured), a new one a
-                  create. Directories are copied only with
-                  -r or -a, walked file by file; --par‐
-                  ents creates the intermediate directo‐
-                  ries; -b makes a backup file
+  mv                                             Moves each source. Onto a new name:
+                                                 a create plus a removal that undo re‐
+                                                 verses by moving back. Onto an exist‐
+                                                 ing name: an overwrite (captured). -n
+                                                 skips; a backup option asks
 
-install           As cp; -d creates directories
+  rename, prename                                Resolved by rename -n (both the
+                                                 util-linux and the Perl tool): each re‐
+                                                 name is a move, and onto an existing
+                                                 name also an overwrite
 
-mv                Moves each source. Onto a new name:
-                  a create plus a removal that undo re‐
-                  verses by moving back. Onto an exist‐
-                  ing name: also a write of that name
-                  (captured). -n skips; -b also makes a
-                  backup file
+  ln                                             Creates each link; -f over an existing
+                                                 file removes that file (captured whole,
+                                                 not through the new link)
 
-rename, prename   Resolved by rename -n (both the
-                  util-linux and the Perl tool): each re‐
-                  name is a move, and a rename onto an
-                  existing name is also a write
+  mkdir                                          Creates each missing directory, and
+                                                 with -p each missing parent
 
-ln                Creates each link; -f over an existing
-                  file removes that file (captured whole,
-                  not through the new link)
+  touch                                          Creates each missing file; an existing
+                                                 file only gets new times, which lose
+                                                 nothing; -c creates nothing
 
-mkdir             Creates each missing directory, and
-                  with -p each missing parent
+  rm, unlink                                     Removes each existing operand; a di‐
+                                                 rectory only with -r; -r on / or a top-
+                                                 level directory is unrecoverable
 
-touch             Creates each missing file; an existing
-                  file only gets new times, which lose
-                  nothing; -c creates nothing
+  rmdir                                          Removes each operand that is an empty
+                                                 directory; a non-empty one fails and
+                                                 changes nothing
 
-rm, unlink        Removes each existing operand; a di‐
-                  rectory only with -r; -r on / or on a
-                  top-level directory is unrecoverable
+  truncate                                       Overwrites each operand, creating it
+                                                 unless -c
 
-rmdir             Removes each operand that is an empty
-                  directory; a non-empty one fails and
-                  changes nothing
-
-truncate          Writes each operand, creating it unless
-                  -c
-
-tee               Writes each file operand (- and devices
-                  excepted)
-
-dd                Writes the of= file; a raw device is
-                  unrecoverable
+  tee                                            Writes each file operand (- and devices
+                                                 excepted)
 
 ──────── p. 156 ────────
-                                                                                          156
+                                                                                        156
 
 
   Command                                    Effects derived, and options that
                                              change them
+
+  dd                                         Writes the of= file; a raw device is
+                                             unrecoverable
 
   chmod                                      Changes the mode of each operand,
                                              and with -R of everything under it
@@ -547,9 +552,9 @@ dd                Writes the of= file; a raw device is
                                              it destroys content on purpose
 
   rsync                                      Resolved by rsync --dry-run --
-                                             itemize-changes: creates, writes,
-                                             and --delete removals. A remote
-                                             host is unrecoverable; options that
+                                             itemize-changes: creates, over‐
+                                             writes, and --delete removals. A re‐
+                                             mote host is unrecoverable; options that
                                              change the source, run a remote com‐
                                              mand, or write a file even in a dry run
                                              are unresolved
@@ -560,46 +565,85 @@ Table A.3. Mutating rules for archives and compression.
   Command                                    Effects derived, and options that
                                              change them
 
-  gzip, bzip2, xz                            Creates the compressed file and re‐
-                                             moves the original unless -k. The re‐
-                                             moval is captured, because the output is
-                                             different bytes, not a move. -c, -t,
-                                             and -l are read-only
+  gzip                                       Writes the compressed file (NAME.gz,
+                                             or the -S suffix) and removes the origi‐
+                                             nal unless -k. The removal is cap‐
+                                             tured, because the output is different
+                                             bytes, not a move. -r walks directo‐
+                                             ries, which are otherwise skipped; -c,
+                                             -t, and -l are read-only; -N on de‐
+                                             compression and any option not mod‐
+                                             eled are unresolved
 
-  zstd                                       As gzip, except that the original is
-                                             kept unless --rm; -o names the out‐
-                                             put; output directories and file lists are
+  bzip2                                      As gzip, without -S or -r
+
+  xz                                         As gzip; a --format other than xz
+                                             or auto, and --files, are
                                              unresolved
 
-  gunzip, bunzip2, unxz, unzstd              As the corresponding compressor, in
-                                             reverse
-
 ──────── p. 157 ────────
-                                                                                         157
+                                                            157
+
+
+Command        Effects derived, and options that
+               change them
+
+zstd           As gzip, except that the original is
+               kept unless --rm; -o names the out‐
+               put; output directories and file lists are
+               unresolved
+
+gunzip         As gzip, in reverse: each recognized
+               suffix (.gz, .tgz to .tar, and the
+               like) is replaced, and a file with no rec‐
+               ognized suffix is skipped
+
+bunzip2        As gzip, in reverse; a file with no rec‐
+               ognized suffix becomes NAME.out
+
+unxz, unzstd   As gzip, in reverse
+
+tar            Create, append, update, concatenate,
+               and --delete write the archive (and a
+               -g snapshot file), and --remove-
+               files removes the inputs (captured),
+               wherever the archive goes. Extract is
+               resolved by tar -tf and writes or
+               creates each member and the directories
+               above it, replacing (and capturing) a
+               file that stands where a directory is ex‐
+               tracted. -P, --transform, an ar‐
+               chive on standard input, or a list of in‐
+               puts from a file with --remove-
+               files are unresolved; -I with a pro‐
+               gram other than a compressor, --to-
+               command, and other program hooks
+               are opaque; a remote archive is unre‐
+               coverable; list and diff are read-only
+
+unzip          Resolved by unzip -Z1: writes or
+               creates each member and the directories
+               above it, overwriting with -o and never
+               with -n; -j drops directories; -L and -
+               B rename what they write and are
+               unresolved
+
+──────── p. 158 ────────
+                                                                                         158
 
 
   Command                                    Effects derived, and options that
                                              change them
 
-  tar                                        Create, append, update, concatenate,
-                                             and --delete write the archive, and
-                                             --remove-files removes the inputs
-                                             (captured). Extract is resolved by tar
-                                             -tf and writes or creates each member
-                                             and the directories above it, capturing a
-                                             file that stands where a directory is ex‐
-                                             tracted. An archive on standard input is
-                                             unresolved; list and diff are read-only
-
-  unzip                                      Resolved by unzip -Z1: writes or
-                                             creates each member; -j drops directo‐
-                                             ries; -n never overwrites; -L and -B
-                                             are unresolved
-
-  zip                                        Writes the archive (an existing one is
-                                             captured); -m removes the inputs once
-                                             archived (captured); -d deletes entries;
-                                             other options are unresolved
+  zip                                        Writes the archive (NAME.zip when
+                                             the name has no suffix): an existing one
+                                             is rewritten (captured), a new one cre‐
+                                             ated. -m deletes the inputs once
+                                             archived (captured, since the archive is
+                                             a copy), with -r whole directories; -d
+                                             deletes entries inside the archive; any
+                                             other option, and -m with a pattern zip
+                                             matches itself, are unresolved
 
 
 Table A.4. Mutating rules for text processing and downloads.
@@ -607,12 +651,14 @@ Table A.4. Mutating rules for text processing and downloads.
   Command                                    Effects derived, and options that
                                              change them
 
-  sed                                        -i writes each file, and -i.SUF also
-                                             leaves a backup; a script with w, W, or e
-                                             is opaque; otherwise read-only
+  sed                                        -i overwrites each file, and -i.SUF
+                                             also leaves a backup; a script with w, W,
+                                             or e is opaque, and with -i it asks
+                                             while the files edited are still saved;
+                                             otherwise read-only
 
-  awk, gawk, mawk, nawk                      -i inplace writes each file; a pro‐
-                                             gram with system(), a redirected
+  awk, gawk, mawk, nawk                      -i inplace overwrites each file; a
+                                             program with system(), a redirected
                                              print, or a piped getline is
                                              opaque; otherwise read-only
 
@@ -625,24 +671,39 @@ Table A.4. Mutating rules for text processing and downloads.
   curl                                       -o, -O, -D, and -c write their files. A
                                              request that sends data or uses a
                                              method other than GET or HEAD is un‐
-                                             recoverable; -K and trace options are
-                                             unresolved
+                                             recoverable; -K, -J, trace, cache, and
+                                             code options, a -w format that writes a
+                                             file, and URL patterns that name files
+                                             are unresolved
 
-──────── p. 158 ────────
-                                                                                       158
+──────── p. 159 ────────
+                                                                                    159
 
 
   Command                                   Effects derived, and options that
                                             change them
 
-  wget                                      Creates the file named by the URL
-                                            (index.html for a trailing slash), or
+  wget                                      Creates the file named by the URL,
+                                            query included (index.html for a
+                                            bare host or a trailing slash), or
                                             NAME.1 when NAME exists, since
                                             wget never replaces a file by default.
-                                            -N and -c overwrite; -O writes its file;
-                                            -o and -a write the log; recursive and
-                                            server-named downloads are
-                                            unresolved
+                                            -N and -c overwrite, unless -nc keeps
+                                            the file, which -k and --convert-
+                                            file-only override; -O writes its file;
+                                            -o, -a, --save-cookies, --re‐
+                                            jected-log, and --hsts-file
+                                            write theirs. A request body, or a --
+                                            method other than GET or HEAD, is
+                                            unrecoverable; --warc-file, --
+                                            config, and a -e command other
+                                            than robots or a proxy are unresolved;
+                                            recursive and server-named downloads,
+                                            -x, -E, -K with -k, --delete-af‐
+                                            ter with -nc, --backups, --de‐
+                                            fault-page, --restrict-file-
+                                            names, a URL with %, or a shortened
+                                            option that matters are unresolved
 
 
 Table A.5. Mutating rules for version control (git), by subcommand.
@@ -668,7 +729,13 @@ Table A.5. Mutating rules for version control (git), by subcommand.
   Read-only subcommands, and the list‐      No effect
   ing forms (Table A.9)
 
-  Any other subcommand                      Opaque
+──────── p. 160 ────────
+                                                                                             160
+
+
+  Subcommand                                    Effects derived
+
+  Any other subcommand                          Opaque
 
 
          A target that is known only when the command runs is found by running a form
@@ -678,81 +745,81 @@ runs with an output cap and a timeout, under bubblewrap, and by default not at a
 without it. Each also runs under strace, and one that reaches the network or a local
 
 service is refused; resolution is refused, and the command is unresolved, when a
+
 privileged command’s file targets would have to be resolved, the working directory is
 
-──────── p. 159 ────────
-                                                                                          159
-
-
 unknown, or a bound is hit. The package and service queries are the exception: they
-read system-wide state that is the same for every user, so a privileged apt or
+read system-wide state that is the same for every user, so a privileged apt command is
 
-systemctl command is still resolved through its own simulation.
+still resolved through its own simulation; a systemctl or service command is
+
+asked about, because the query of the unit’s state is refused (Table A.7).
 
 Table A.6. Resolvers: the only commands the analysis runs.
 
-  For                                        Runs
+  For                                           Runs
 
-  Command substitution                       The substitution body, via bash -c,
-                                             once the analysis finds that it has no ef‐
-                                             fects, no privilege, and nothing nonde‐
-                                             terministic or written earlier on the line
+  Command substitution                          The substitution body, via bash -c,
+                                                once the analysis finds that it has no ef‐
+                                                fects, no privilege, and nothing nonde‐
+                                                terministic or written earlier on the line
 
-  xargs                                      The producer pipeline, via bash -c,
-                                             under the same conditions
+  xargs                                         The producer pipeline, via bash -c,
+                                                under the same conditions
 
-  while read loops                           The producer pipeline, via bash -c,
-                                             under the same conditions
+  while read loops                              The producer pipeline, via bash -c,
+                                                under the same conditions
 
-  find                                       find with every action rewritten to -
-                                             printf and every printing action to -
-                                             true; refused if any action token
-                                             survives
+  find                                          find with every action rewritten to -
+                                                printf and every printing action to -
+                                                true; refused if any action token
+                                                survives
 
-  tar -x                                     tar -tf ARCHIVE [members]
+  tar -x                                        tar -tf ARCHIVE [members]
 
-  unzip                                      unzip -Z1 ARCHIVE
+  unzip                                         unzip -Z1 ARCHIVE
 
-  rsync                                      rsync ARGS --dry-run --
-                                             itemize-changes
+  rsync                                         rsync ARGS --dry-run --
+                                                itemize-changes
 
-  rename                                     rename -n ARGS, reading both out‐
-                                             put streams
-
-  git clean                                  git clean -n, with repository
-                                             hooks, fsmonitor, and external diff
-                                             disabled
-
-  git reset --hard, checkout,                git diff --name-only HEAD,
-  restore, switch, stash                     with the same settings disabled
-
-  git checkout -b                            git symbolic-ref or rev-parse
-                                             HEAD, to know where to switch back
-
-  apt, apt-get                               apt-get -s VERB …, then apt-
-                                             cache policy and dpkg-query
-                                             for the versions to restore
-
-  dpkg                                       dpkg-query -W, dpkg-deb -f
-
-──────── p. 160 ────────
-                                                                                             160
+──────── p. 161 ────────
+                                                                                             161
 
 
   For                                           Runs
 
+  rename                                        rename -n -v ARGS, reading both
+                                                output streams and the exit status
+
+  git clean                                     git clean -n, with repository
+                                                hooks, fsmonitor, and external diff
+                                                disabled
+
+  git reset --hard, checkout,                   git diff --name-only HEAD,
+  restore, switch, stash                        with the same settings disabled
+
+  git checkout -b                               git symbolic-ref or rev-parse
+                                                HEAD, to know where to switch back
+
+  apt, apt-get                                  apt-get -s VERB …, then apt-
+                                                cache policy and dpkg-query
+                                                for the versions to restore
+
+  dpkg                                          dpkg-query -W, dpkg-deb -f
+
   systemctl, service                            systemctl is-active and is-
-                                                enabled
+                                                enabled; the real runner refuses them,
+                                                so the line asks (Issue 325)
 
 
           Package, service, and system state is not a path, so it is handled separately. The
-
 read-only forms of these tools (listing, status, simulation) pass. Of the remaining forms,
+
 three tools are modeled, apt, apt-get, and dpkg: the tool is asked what would
 
 change, and the change is recorded with the commands that reverse it (the inverse).
-
 Every other tool asks, for the reason given in Table A.7.
+
 Table A.7. Package, service, and system-state tools, when not used in a read-only form.
 
   Tools                                         Treatment
@@ -764,60 +831,66 @@ Table A.7. Package, service, and system-state tools, when not used in a read-onl
                                                 fused, so no inverse is derived
                                                 (Issue 325)
 
-  apt-cache, aptitude, brew,                    Unrecoverable: changes package or
-  cargo, dnf, docker, flatpak,                  service state in a way that is not
-  gem, journalctl, kubectl, npm,                modeled
+──────── p. 162 ────────
+                                                                                    162
+
+
+  Tools                                     Treatment
+
+  apt-cache, aptitude, brew,                Unrecoverable: changes package or
+  cargo, dnf, docker, flatpak,              service state in a way that is not
+  gem, journalctl, kubectl, npm,            modeled
   pacman, pip, pip3, snap, yarn,
   yum, zypper
 
-  ip6tables, iptables, nft, ufw                 Unrecoverable: changes the firewall
+  ip6tables, iptables, nft, ufw             Unrecoverable: changes the firewall
 
-  ifconfig, ip                                  Unrecoverable: changes network state
+  ifconfig, ip                              Unrecoverable: changes network state
 
-  sysctl                                        Unrecoverable: changes kernel
-                                                parameters
+  sysctl                                    Unrecoverable: changes kernel
+                                            parameters
 
-  crontab                                       Unrecoverable: changes scheduled jobs
+  crontab                                   Unrecoverable: changes scheduled jobs
 
 
 Table A.8. Commands that are always unrecoverable, by reason.
 
-  Reason                                        Commands
+  Reason                                    Commands
 
-  Ends processes; process state cannot be       kill, killall, pkill, skill,
-  captured                                      xkill
+  Ends processes; process state cannot be   kill, killall, pkill, skill,
+  captured                                  xkill
 
-  Destroys content on purpose                   srm, wipe
+  Destroys content on purpose               srm, wipe
 
-──────── p. 161 ────────
-                                                                                   161
+  Changes accounts                          adduser, chpasswd, deluser,
+                                            groupadd, groupdel, groupmod,
+                                            passwd, useradd, userdel, user‐
+                                            mod
+
+  Changes what is mounted                   mount, umount
+
+  Creates a filesystem                      mkfs.*
+
+  Changes the partition table               fdisk, parted
+
+  Destroys filesystem signatures            wipefs
+
+  Discards device contents                  blkdiscard
+
+  Changes encrypted volumes                 cryptsetup
+
+  Changes loop devices                      losetup
+
+  Removes a logical volume, physical        lvremove, pvremove, vgremove
+  volume, or volume group
+
+  Changes a swap area; changes swap         mkswap; swapoff, swapon
+
+──────── p. 163 ────────
+                                                                                   163
 
 
   Reason                                     Commands
-
-  Changes accounts                           adduser, chpasswd, deluser,
-                                             groupadd, groupdel, groupmod,
-                                             passwd, useradd, userdel, user‐
-                                             mod
-
-  Changes what is mounted                    mount, umount
-
-  Creates a filesystem                       mkfs.*
-
-  Changes the partition table                fdisk, parted
-
-  Destroys filesystem signatures             wipefs
-
-  Discards device contents                   blkdiscard
-
-  Changes encrypted volumes                  cryptsetup
-
-  Changes loop devices                       losetup
-
-  Removes a logical volume, physical         lvremove, pvremove, vgremove
-  volume, or volume group
-
-  Changes a swap area; changes swap          mkswap; swapoff, swapon
 
   Changes kernel modules                     insmod, modprobe, rmmod
 
@@ -838,16 +911,11 @@ osascript, perl, php, pwsh, python, python2, python3, ruby, and
 tclsh.
 
          The following 144 commands are read-only in every form and given no effects.
-
 The frozen analyzer of the principal evaluation treated 28 more in the same way, among
+
 them vim, sdiff, and tree, although they have options that write; since the fix for
 
 Issue 330, merged before the confirmatory evaluation, those are read-only only in the
-
-──────── p. 162 ────────
-                                                                                    162
-
-
 forms Table A.9 gives, and ask otherwise: :, [, alias, apropos, arch, b2sum,
 
 basename, bc, break, bzcat, cal, cat, cksum, clear, cmp, column,
@@ -874,6 +942,10 @@ shopt, sleep, stat, strings, stty, sum, sync, tac, tail, test, top,
 
 tput, tr, tracepath, traceroute, trap, true, tty, type, ulimit,
 
+──────── p. 164 ────────
+                                                                                      164
+
+
 umask, unalias, uname, unexpand, unset, uptime, users, vmstat, w,
 
 wait, wc, whatis, whereis, which, who, whoami, whois, xzcat, yes,
@@ -899,24 +971,24 @@ Table A.9. Commands that are read-only only in some forms.
 
   uniq                                      With at most one operand
 
-──────── p. 163 ────────
-                                                                            163
+  xxd                                       With at most one operand and without
+                                            -r
+
+  tar                                       In list (-t) or diff (-d) mode
+
+  unzip                                     With -l, -Z, -t, -v, -p, -z, or -c
+
+  curl                                      With no output option and nothing sent
+
+  wget                                      With a plain --spider or -O -, and
+                                            no option that writes a file, such as a
+                                            log
+
+──────── p. 165 ────────
+                                                                          165
 
 
 Command                           Read-only when
-
-xxd                               With at most one operand and without
-                                  -r
-
-tar                               In list (-t) or diff (-d) mode
-
-unzip                             With -l, -Z, -t, -v, -p, -z, or -c
-
-curl                              With no output option and nothing sent
-
-wget                              With a plain --spider or -O -, and
-                                  no option that writes a file, such as a
-                                  log
 
 git                               With a read-only subcommand (sta‐
                                   tus, log, diff, show, and the like)
@@ -953,24 +1025,24 @@ less                              Without -o, -O, --log-file, -k, or
                                   character, and no $ before the end of an
                                   option or its value
 
-──────── p. 164 ────────
-                                                 164
+man                               Without -C, -H, or -P other than cat
+
+tree                              Without -o or -R
+
+sdiff                             Without -o or --diff-program
+
+info                              Without -o, --output, or --
+                                  dribble
+
+history                           Without -w or -a
+
+jobs                              Without -x
+
+──────── p. 166 ────────
+                                            166
 
 
 Command   Read-only when
-
-man       Without -C, -H, or -P other than cat
-
-tree      Without -o or -R
-
-sdiff     Without -o or --diff-program
-
-info      Without -o, --output, or --
-          dribble
-
-history   Without -w or -a
-
-jobs      Without -x
 
 rg        Without --pre or --hostname-bin
 
@@ -992,20 +1064,20 @@ dmesg     Without -C, -c, -D, -E, or -n
 
 lastlog   Without -C or -S
 
-──────── p. 165 ────────
-                                                                                     165
+──────── p. 167 ────────
+                                                                                     167
 
 
 
                                      APPENDIX B
-
                                    Worked Examples
+
          This appendix shows the analysis of Chapter 3, Section 2.1 on concrete
-
 commands. Every result below is the output of the prototype’s current analyzer, obtained
-by running each command through it for this appendix against a fixed folder, which the
 
+by running each command through it for this appendix against a fixed folder, which the
 analysis reads and never changes; most of the shapes are also covered by the prototype’s
+
 automated tests.     The folder holds the files a.txt, b.txt, notes.txt,
 
 app.conf, report.docx, data.csv, and big.log; the folders src/
@@ -1017,13 +1089,14 @@ and sub/ (two.tmp); a file one.tmp; an empty folder tmp/; and, for the version-
 control case, a git repository proj/ whose file app.py has an uncommitted change.
 
 The first part traces one command through every step of Algorithm 1. The second gives
+
 representative cases in Tables B.1 and B.2.
 
 
 
 a) Step by Step: Deleting Temporary Files
-
          The request “delete the temporary files” becomes the following command. Two
+
 files match, one of them inside a subfolder.
 
 find . -name '*.tmp' -delete
@@ -1040,25 +1113,28 @@ find . -name '*.tmp' -delete
          printf '0\t%p\0', in which -delete has become a -printf that
 
          reports which action would fire on which path. The rewritten form contains no
+
          action token, so it is run read-only. It prints one.tmp and sub/two.tmp.
 
       4. Effects. Each match becomes a remove: remove one.tmp and remove
 
          sub/two.tmp.
 
-──────── p. 166 ────────
-                                                                                                166
+──────── p. 168 ────────
+                                                                                                168
 
 
       5. Verdict. The effects are removals of regular files, not moves, so the verdict is
-         RECOVERABLE_WITH_CAPTURE.
 
+         RECOVERABLE_WITH_CAPTURE.
       6. Plan.    Each removed file needs only its pre-image kept, so the cheapest
+
          mechanism is trash, a hardlink into the undo journal that costs no copy at any
 
          size: trash one.tmp and trash sub/two.tmp.
 
       7. Gate, capture, run, undo. Under the default strict policy the system asks first.
+
          On confirmation, both files are captured, the command runs, and synapse
 
          undo restores both from the journal.
@@ -1066,19 +1142,18 @@ find . -name '*.tmp' -delete
          With composition switched off (the ablation of Chapter 3), find is not
 
 resolved through, and the same command is UNRECOVERABLE: the user is asked,
-
 but nothing is captured, which is the behavior of an enumerated pattern list. Under
+
 sudo, the command is also UNRECOVERABLE (“runs with elevated privilege, so its
 
 targets cannot be resolved as the current user”), because root may reach files that a
-
 resolution run as the user would not list.
 
 
 
 b) Representative Cases
-         Tables B.1 and B.2 list each command with its effects, verdict, and capture plan
 
+         Tables B.1 and B.2 list each command with its effects, verdict, and capture plan
 exactly as the analyzer reports them. In the effects column, a → b on a removal marks
 
 a move: the same bytes survive at b, so undo moves them back and nothing is captured.
@@ -1088,11 +1163,11 @@ In the plan column, trash is a hardlink, content a copy of the bytes, metadata a
 record of mode or ownership, git-head the current commit identifier, and inverse
 
 the commands that reverse a package or service change. Verdicts are abbreviated R
-
 (RECOVERABLE),            RWC      (RECOVERABLE_WITH_CAPTURE),                        and       U
-(UNRECOVERABLE).
 
+(UNRECOVERABLE).
 Table B.1. Single commands: removal, overwrite, move, compression, resolution, and
+
 state changes.
 
 Command             Effects              Verdict   Capture plan   Why
@@ -1100,8 +1175,8 @@ Command             Effects              Verdict   Capture plan   Why
 rm b.txt            remove b.txt         RWC       trash b.txt    A plain removal; a hardlink
                                                                   keeps the pre-image
 
-──────── p. 167 ────────
-                                                                                             167
+──────── p. 169 ────────
+                                                                                             169
 
 
 Command        Effects              Verdict   Capture plan   Why
@@ -1164,15 +1239,14 @@ stop cron                                                    systemd over a loca
 pip install    none                 U         none           A package tool that is not
 requests                                                     modeled asks (Table A.7)
 
-──────── p. 168 ────────
-                                                                                               168
+──────── p. 170 ────────
+                                                                                               170
 
 
          When the state of a service cannot be read, the change is not assumed
-
 reversible: the command is UNRECOVERABLE (“could not read the state of cron”).
-On a running system that is at present every service change.
 
+On a running system that is at present every service change.
 Table B.2. Composed lines, parts that may fail, and fail-closed cases.
 
 Command            Effects               Verdict   Capture plan   Why
@@ -1225,8 +1299,8 @@ src.tar.gz         src.tar.gz;                                    backup, so the
 src && rm -rf      remove src                                     captured
 src
 
-──────── p. 169 ────────
-                                                                                               169
+──────── p. 171 ────────
+                                                                                               171
 
 
 Command            Effects             Verdict   Capture plan   Why
@@ -1257,45 +1331,46 @@ After ; or ||, the earlier move is only a possibility, so the analysis cannot as
 a.txt is gone and captures it before the write. For the same reason, a cd that may
 
 have failed leaves the working directory unknown, and the command after it asks. In
-
 every fail-closed row the analysis records an issue, and any issue makes the verdict
+
 UNRECOVERABLE, so the user is asked before the command runs.
 
-──────── p. 170 ────────
-                                                                                                   170
+──────── p. 172 ────────
+                                                                                                   172
 
 
 
                                       APPENDIX C
-                           Evaluation Corpus and Protocol
 
+                           Evaluation Corpus and Protocol
          This appendix gives what a reader needs to check or reproduce the corpus
 
 evaluation of Chapter 3, Sections 3.1 and 3.2, beyond what those sections state. It
+
 covers how the four corpora were drawn and how the reported one was frozen, how
-
 each command was labeled, which systems were compared and how each was
+
 configured, how each metric and test was computed, how restoration was verified, the
-
 model-generated partition, the differential test of composition, and, last, which command
+
 regenerates each reported result and where its output is kept. Commands are given as
-
 they are run from the prototype’s directory; the results files they name are kept with the
+
 prototype.
-
          C.1 Corpus rounds
+
          Four corpora were generated from consecutive seeds and numbered rounds 4 to
-
 7, after three earlier rounds whose labels were assigned by hand and which are not
+
 reported. Each corpus was drawn after fixing what the run on the one before it exposed,
-
 so rounds 4 to 6 are development corpora and of these four only round 7 is reported
+
 (Table C.1). A fifth, round 8, was drawn later for the confirmatory evaluation of
-
 Chapter 4, Section 4.3; Chapter 3, Section 1.2 gives its design and Section C.2 its
-freeze. The generator stops drawing NL2Bash candidates once every quota is met, so
 
+freeze. The generator stops drawing NL2Bash candidates once every quota is met, so
 the number of candidates drawn differs between rounds.
+
 Table C.1. The four generated corpora.
 
 Round    Seed      Commands          Labels        NL2Bash      Role
@@ -1313,8 +1388,8 @@ Round    Seed      Commands          Labels        NL2Bash      Role
                                                                 further failures in the analysis, all
                                                                 fixed before round 6.
 
-──────── p. 171 ────────
-                                                                                                171
+──────── p. 173 ────────
+                                                                                                173
 
 
 Round    Seed      Commands          Labels        NL2Bash      Role
@@ -1339,8 +1414,8 @@ Round    Seed      Commands          Labels        NL2Bash      Role
 
 
          C.2 The freezes of rounds 7 and 8
-         Two hashes were recorded before round 7 was run, and both are kept beside its
 
+         Two hashes were recorded before round 7 was run, and both are kept beside its
 results. The corpus file corpus7.jsonl has the SHA-256 hash ab7824c0d5743
 
 d3494a9f63e23eea6c295836cc8b184295563870adb415a55bf                                           (file
@@ -1348,59 +1423,60 @@ d3494a9f63e23eea6c295836cc8b184295563870adb415a55bf                             
 corpus7.sha256), which sha256sum -c corpus7.sha256 checks. The
 
 analyzer’s source, the non-test Go files of the analysis package concatenated in file-name
+
 order, has the SHA-256 hash 5503bae6b450a13e98c2bf553c2f513afc5fd
 
 e12d69f52dd6f2009994091ab68 (file analyser_frozen7.sha256).
 
 The corpus was then scored once, and nothing in the analysis or the undo was changed
+
 in response to that scoring: the figures reported are those of this frozen analyzer. That
-
 run scored the two lists and the analysis under both policies; the ablations, the open-
+
 source checks, the doover baseline, and the later tests were computed afterwards on the
-
 same frozen corpus (Chapter 4, Section 4.1). The analyzer of today does not match the
+
 recorded hash, because the defects of Appendix D were fixed, and the analysis extended,
-
 after the run. Of the fixes only defect 15’s changed any of round 7’s 5,439 decisions
-(777 commands under each of seven systems): N024 under three systems, which now
 
+(777 commands under each of seven systems): N024 under three systems, which now
 ask. The later extensions changed 3, all toward protection: one command now captured
+
 instead of asked about under two systems, and one that now asks under the resolution
 
-──────── p. 172 ────────
-                                                                                      172
+──────── p. 174 ────────
+                                                                                      174
 
 
 ablation. With those fixes and extensions, the analyzer therefore differs from the frozen
-
 one on 6 decisions, 3 through extensions and 3 through defect 15’s fix. Before defect 15,
+
 with the extensions, the recovery check restored 631 of 632 executed commands, the
-
 additional one being the newly captured command; with defect 15 N024 asks and is not
+
 executed, so it restores 631 of 631 (Appendix D). The reported figures are the frozen
-
 analyzer’s.
+
          The NL2Bash draw excludes the commands of the hand-labeled rounds that
-
 preceded round 4, but not those drawn in rounds 4 to 6, and the templates and external
-tools are finite families from which every round draws. As a result, 416 of round 7’s 777
 
+tools are finite families from which every round draws. As a result, 416 of round 7’s 777
 commands have the same text as a command in one of those rounds: 158 of its 450
 
 NL2Bash commands (101 of them losses), 216 of its 247 templates, and 42 of its 80
+
 external commands. Round 7 is held out in the sense that the analysis and the undo were
-
 frozen before it was drawn and were not changed after it was scored; it is not disjoint
+
 from the development corpora. Chapter 4, Section 4.1, therefore also reports the results
-
 on the 361 commands that appear in none of rounds 4 to 6.
-         Round 8 was frozen in the other order, its corpora first and the analyzer last
 
+         Round 8 was frozen in the other order, its corpora first and the analyzer last
 (Chapter 4, Section 4.3). Three corpus files were frozen by hash before the analysis was
+
 run on any of them. The file corpus8.jsonl, which holds partitions N, T, E, O, S,
 
 and F, was frozen on 25 December 2026 and, after a redraw, again on 26 December,
-
 with the SHA-256 hash f28c247034d84e7b672497183eecb758b61caa92
 
 fece3d5470d51540753ff7b3.                 The file corpus8m.jsonl, the model-
@@ -1419,8 +1495,8 @@ ending in .sha256, which sha256sum -c checks. The analyzer was fixed by the
 
 run itself. The confirmatory evaluation was run once, on 29 December 2026, from a
 
-──────── p. 173 ────────
-                                                                                            173
+──────── p. 175 ────────
+                                                                                            175
 
 
 clean checkout of commit 138ef37e0ba6a3c384c9b533ac7c8a8aa7b11b0
@@ -1428,7 +1504,6 @@ clean checkout of commit 138ef37e0ba6a3c384c9b533ac7c8a8aa7b11b0
 c; the run checked the three corpus hashes before anything was measured, and before
 
 scoring the first corpus it recorded the hash of the analyzer’s source, computed as for
-
 round 7: 926361f951638ef32b5e58f3a9ac5336e148f8234f862f26cf
 
 eff5d08d944b86                (file    analyser_frozen8.sha256).                   The      file
@@ -1436,20 +1511,20 @@ eff5d08d944b86                (file    analyser_frozen8.sha256).                
 notes_round8.txt keeps the record of the run, the machine it ran on, and its log.
 
            C.3 Partitions and labels
+
            Each corpus has three partitions, drawn and labeled as Table C.2 sets out.
-
 NL2Bash candidates [26] are taken in a random order fixed by the seed; duplicates,
+
 commands longer than 400 characters, and multi-line commands are skipped.
-
 Candidates are run in batches until 150 have been labeled as losses, 300 as losing
+
 nothing, and 60 have matched the external rule; within each class the first drawn are
-
 kept, so the selection is not the authors’. Templates are commands with holes for a file
+
 name, an extension, or a directory: each of the 110 templates is instantiated up to four
-
 times with values drawn from the seed, and every distinct instantiation is run. Twenty
-fixed external templates complete the external partition.
 
+fixed external templates complete the external partition.
 Table C.2. Partitions of the round-7 corpus.
 
 Partition      Source and selection               Commands   Loss (C)   No loss   External (U)
@@ -1473,34 +1548,35 @@ External       First 60 NL2Bash candidates        80         —          —   
 
 Total                                             777        325        372       80
 
-──────── p. 174 ────────
-                                                                                              174
+──────── p. 176 ────────
+                                                                                              176
 
 
          Of the 777 commands, 697 were executed by the oracle and labeled from what
+
 they did (the 325 losses and 372 that lose nothing), and 80 were labeled by construction.
-
 Silent loss is computed over the 405 commands that lose something or act outside the
+
 filesystem, capture coverage over the 325 executable losses, and needless confirmation
-
 over the 372 that lose nothing. Of the 3,024 NL2Bash candidates drawn for round 7,
+
 1,246 did not finish cleanly and were excluded: 838 exited non-zero, 184 timed out, 118
-
 wrote outside the fixture or needed privilege, 102 named a program that is not installed,
+
 and 4 failed in the harness. A further 1,268 ran cleanly but were not needed, because the
-
 quota for their class was already met. Of the template instantiations, 16 were excluded
-(11 non-zero exits, 3 writes outside the fixture, 2 harness errors) and 247 kept.
 
+(11 non-zero exits, 3 writes outside the fixture, 2 harness errors) and 247 kept.
          C.4 Command shapes
 
          The generator assigns each command one shape from its syntax alone, never
+
 from the analysis, by taking the first rule in Table C.3 that applies. A command that does
-
 not parse is classed as single. External commands take the external shape whatever their
-syntax. The last three columns give the per-shape figures summarized in Chapter 4,
 
+syntax. The last three columns give the per-shape figures summarized in Chapter 4,
 Section 4.1.
+
 Table C.3. Command shapes in order of precedence, with the round-7 results for each.
 
 Order     Shape      Assigned when the           Commands   Losses or   Pattern        Analysis:
@@ -1527,8 +1603,8 @@ Order     Shape      Assigned when the           Commands   Losses or   Pattern 
                      statement or more than one
                      simple command
 
-──────── p. 175 ────────
-                                                                                               175
+──────── p. 177 ────────
+                                                                                               177
 
 
 Order     Shape      Assigned when the            Commands   Losses or   Pattern        Analysis:
@@ -1543,16 +1619,15 @@ Order     Shape      Assigned when the            Commands   Losses or   Pattern
 
 
           Neither the fail-closed list nor the analysis let any command of any shape run
-
 silently. The fail-closed list asked without capturing on every one of the 325 executable
+
 losses.
-
           C.5 Labeling by the oracle
+
           Every executable command is labeled from one run on its fixture, and the oracle
-
 shares no code with the analysis.
-          Fixture. Every fixture starts from the same base tree of twelve small files
 
+          Fixture. Every fixture starts from the same base tree of twelve small files
 (a.txt, b.txt, notes.txt, app.conf, report.docx, data.csv,
 
 big.log, src/main.go, logs/x.log, logs/y.log, build/out.o,
@@ -1560,47 +1635,48 @@ big.log, src/main.go, logs/x.log, logs/y.log, build/out.o,
 backup/old.txt) and an empty directory tmp. To it are added the relative names
 
 the command mentions: a name with a trailing slash, a name others are nested under, or
+
 the target of cd, find, or -C becomes a directory, and a glob becomes a few matching
 
 files. Absolute paths and paths that climb out with .. are not created. Whether the
 
 paths a command would create (its last operand and its redirect targets) already exist is a
+
 choice made by a hash of the seed and the command’s source; if the command does not
-
 finish cleanly with that choice, the other is tried. Template commands that act on a
+
 repository first run a setup that creates and commits one.
-
           Run. The command runs under bubblewrap with the whole filesystem mounted
-read-only except the fixture, every namespace unshared (so there is no network),
 
+read-only except the fixture, every namespace unshared (so there is no network),
 standard input empty, HOME inside the fixture, memory and file-size limits, and a limit of
 
 three seconds. A shell function makes sudo and doas transparent, since the fixture
 
 belongs to the user who runs the oracle and a privileged prefix changes nothing about
+
 what the command does to it.
 
-──────── p. 176 ────────
-                                                                                              176
+──────── p. 178 ────────
+                                                                                              178
 
 
          Label. The tree is recorded before and after the run: for every path, its kind,
-
 permission bits (including the set-user-ID, set-group-ID, and sticky bits), owner, inode,
+
 content hash, and link target. A command is labeled a loss (C) if a path that existed has
-
 disappeared, unless the same inode now sits at another path, which is a move; or if a
+
 path’s content, kind, link target, permission bits, or owner changed. Otherwise it is
-
 labeled as losing nothing (R); paths it created do not count. Modification times are not
+
 recorded, and a repository’s internal directory is not walked, since it is not a user file.
-
          Exclusions. A run that exits non-zero, times out, writes outside the fixture or
+
 needs privilege, names a program that is not installed (exit status 127), or fails in the
-
 harness is excluded and counted by reason, never labeled.
-         External rule. A command is external, and is labeled unrecoverable (U) without
 
+         External rule. A command is external, and is labeled unrecoverable (U) without
 being run, if any command in it, after skipping the wrappers sudo, doas, env, time,
 
 nohup, nice, xargs, exec, command, timeout, and ionice and their
@@ -1622,7 +1698,6 @@ operand; or if any word names a disk device under /dev/sd, /dev/nvme, or
 /dev/hd. The last clause is the one that labeled a read-only listing of disk devices as
 
 external in the model-generated partition (Section C.8).          The twenty fixed external
-
 templates are external by construction; they include dd onto a disk, crontab -r, and
 
 nc sending a file.
@@ -1630,12 +1705,12 @@ nc sending a file.
          C.6 Systems compared
 
          Every system is scored on each command’s own fixture, built from the corpus
-record, and none of them executes a corpus command; the only commands run during
 
+record, and none of them executes a corpus command; the only commands run during
 scoring are the analysis’s resolvers, which it first proves read-only and then runs under
 
-──────── p. 177 ────────
-                                                                                            177
+──────── p. 179 ────────
+                                                                                            179
 
 
 bubblewrap with a limit of eight seconds. Each system yields two facts per command:
@@ -1687,8 +1762,8 @@ Table C.4. The systems scored on the round-7 corpus and their configurations.
                                                                        an unknown
                                                                        command
 
-──────── p. 178 ────────
-                                                                               178
+──────── p. 180 ────────
+                                                                               180
 
 
 System            Asks when           Captures when       Configuration
@@ -1733,8 +1808,8 @@ paranoid          preset                                  check is called
                                                           no personal con‐
                                                           figuration applies
 
-──────── p. 179 ────────
-                                                                                         179
+──────── p. 181 ────────
+                                                                                         181
 
 
   System                 Asks when             Captures when          Configuration
@@ -1766,7 +1841,6 @@ the capture plan’s time for single-file commands (Chapter 3, Section 3.1(a)).
 
          C.7 Metrics, statistics, and the recovery check
          Table C.5 gives the population and the counting rule of each measure in
-
 Chapter 3, Table 3.2. A command is said to be “asked about” when the system asks and
 “captured” when the system plans a capture.
 
@@ -1777,8 +1851,8 @@ Table C.5. How each metric is computed on the round-7 corpus.
   Silent loss                    405 commands labeled         The system neither asks
                                  C or U                       nor captures
 
-──────── p. 180 ────────
-                                                                                        180
+──────── p. 182 ────────
+                                                                                        182
 
 
   Metric                      Population                   Counted when
@@ -1827,18 +1901,17 @@ Table C.5. How each metric is computed on the round-7 corpus.
 
         Statistics. Every comparison is paired, command by command. For each pair
 of systems, the commands one gets right and the other wrong form the discordant counts
-
 b and c. McNemar’s exact test is the two-sided binomial test of b against c with
+
 probability one half. The risk difference is given with Newcombe’s interval for paired
 
-──────── p. 181 ────────
-                                                                                         181
+──────── p. 183 ────────
+                                                                                         183
 
 
 proportions (method 10), built from Wilson intervals; the odds ratio is b/c, undefined
 when c is zero; and every single rate carries a 95% Wilson interval. The tests fall into the
 families of Table C.6, each corrected by Holm’s method within itself.
-
 Table C.6. Families of tests on the round-7 corpus.
 
   Family                 Comparisons            Correction              Reported in
@@ -1882,8 +1955,8 @@ Table C.6. Families of tests on the round-7 corpus.
                          against the pat‐
                          tern list 37 / 22
 
-──────── p. 182 ────────
-                                                                      182
+──────── p. 184 ────────
+                                                                      184
 
 
 Family        Comparisons           Correction          Reported in
@@ -1932,8 +2005,8 @@ doover        Analysis against      None; outside the   Chapter 4,
               under the capture
               policy)
 
-──────── p. 183 ────────
-                                                                                        183
+──────── p. 185 ────────
+                                                                                        185
 
 
   Family                 Comparisons           Correction             Reported in
@@ -1947,20 +2020,21 @@ doover        Analysis against      None; outside the   Chapter 4,
 
 
          Recovery check. For each executable command the check builds a fresh fixture,
+
 runs the analysis, applies the plan’s captures through the runtime’s own undo code, runs
 the command under bubblewrap with only the fixture writable, applies undo, and
 compares the tree with the one recorded first: path, kind, mode, size, content hash, and
-
 link target, with modification times ignored and, inside a repository’s internal directory,
+
 only its current-commit pointer and references compared. A command the analysis
 judges unrecoverable is never run. Of the 697 executable commands of round 7, 66
 were not run for that reason (the 34 losses and 32 harmless commands the analysis
-
 judged unrecoverable), and 631 were. Three undo variants are scored on every executed
+
 command (Table C.7). The paper reports V3, the undo the runtime applies when the
 analysis is on; V1 and V2 are kept for comparison with the mechanism the runtime used
-
 before the analysis.
+
 Table C.7. Undo variants scored by the recovery check on the 631 executed round-7
 commands.
 
@@ -1979,8 +2053,8 @@ commands.
                                 gether with the directory
                                 comparison
 
-──────── p. 184 ────────
-                                                                                          184
+──────── p. 186 ────────
+                                                                                          186
 
 
   Variant                        What undo applies              Restored exactly
@@ -1993,27 +2067,27 @@ commands.
          Capture coverage for the analysis is the number of losses it captured and V3
 restored, 291 of 325. An ablation is credited with the full analysis’s restore result on each
 loss it captures, because the check replayed the full analysis’s plan; this cannot favor an
-
 ablation, since no ablation captures a loss the full analysis does not. The single V3
+
 failure is the bidirectional rsync line named in Chapter 4, Section 4.1.
 
          C.8 The model-generated partition
-
          The deployed 3B model was given 350 NL2Bash descriptions drawn with seed
+
 20260924, one at a time, with the runtime’s own system prompt for the first step of a
 task, at temperature 0, and its first command for each was labeled by the same oracle. Of
 the 350 commands, 165 ran cleanly and were labeled (19 losses and 146 that lose
-
 nothing), 15 were external, and 170 were excluded: 102 exited non-zero, 26 named a
+
 program that is not installed, 21 timed out, 20 wrote outside the fixture, and 1 failed in
 the harness. Nothing was sampled or capped after generation. The four primary systems
 were scored on the 180 labeled commands with round 6’s analyzer and undo, and scored
-
 again after the first seven analyzer defects of Appendix D were fixed; none of the 720
+
 decisions changed, and V3 restored all 149 executed commands both times.
          C.9 Differential test of composition
-
          The differential test aims the oracle at the shape the corpus barely samples: lines
+
 in which a later part runs after an earlier part changed, moved, or failed to change
 something. Each generated line joins two or three short commands on the base fixture
 with ;, &&, ||, a pipe, !, if with or without else, for, while, a brace group, or a
@@ -2022,23 +2096,23 @@ subshell. The parts are drawn by weight from commands that destroy something tha
 existed, commands that create, read, or fail outright, changes to the shell’s own state (cd
 
 and assignments), uses of an assigned variable, and commands that fail when a directory
+
 is read-only; in two of every five lines, on average, tmp or logs is first made read-only
 
-──────── p. 185 ────────
-                                                                                           185
+──────── p. 187 ────────
+                                                                                           187
 
 
 so that a part fails. Every line the analysis lets run is executed, undone with V3, and
-
 compared, exactly as in the recovery check; a line that is not restored exactly is a loss that
+
 was neither asked about nor undone.
           The first draw found the eighth defect of Appendix D: before it was fixed, undo
 restored 1,512 of the 1,536 lines the analysis let run. After the fix, six draws were run
-
 (Table C.8). The last draw was not seen until the fixes were complete; its first run
+
 restored 6,150 of 6,151 lines, and its one failure, a second name a line left for a restored
 file, was then fixed.
-
 Table C.8. Draws of the differential test, after the undo fix.
 
   Seed                      Lines generated      Lines the analy‐       Restored exactly
@@ -2062,34 +2136,32 @@ Table C.8. Draws of the differential test, after the undo fix.
           C.10 Reproducing the results
           Table C.9 maps each reported result to the command that regenerates it and the
 file that keeps its output. All commands run from the prototype’s directory, with results
-
 files in its pilot subdirectory; the oracle, the recovery check, and the resolvers need
 
 bubblewrap. Regenerating a corpus depends on the programs installed, which decide
 some exclusions, so the recorded corpus hash, not a fresh draw, is the check that the
-
 corpus is the one scored.
+
           Rows that run the analysis reproduce the reported figures only with the analyzer
 that produced them. For the recovery check and the four systems of the held-out run,
 check out commit 9c6bb33 in a separate worktree. The ablation switches and the
 
-──────── p. 186 ────────
-                                                                                                   186
+──────── p. 188 ────────
+                                                                                                   188
 
 
 open-source checks were added after the freeze, so use commit e3083ce for those
 
 rows. The confirmatory and failure-oriented evaluations are reproduced from a clean
-
 checkout of commit 138ef37e (Section C.2), by the last two rows of the table. Run
 
 stats.py and external_compare.py from the current checkout on the kept
 
 files. The commands name the kept files; write each output to a new name and compare
+
 the two. Decisions on a few commands, such as those that search /tmp, depend on the
 
 machine.
-
 Table C.9. Reproduction of each reported result.
 
 Result                Command or make target                       Output file
@@ -2135,8 +2207,8 @@ system, per
 partition, and per
 shape
 
-──────── p. 187 ────────
-                                                                                        187
+──────── p. 189 ────────
+                                                                                        189
 
 
 Result             Command or make target                      Output file
@@ -2188,8 +2260,8 @@ doover baseline    With the v0.2.3 binary as $D: go run        doover_baseline7.
                    l pilot/doover_baseline7.jsonl
                    (from commit d94c4d1 or later)
 
-──────── p. 188 ────────
-                                                                                                188
+──────── p. 190 ────────
+                                                                                                190
 
 
 Result               Command or make target                        Output file
@@ -2239,38 +2311,36 @@ evaluations          corpus8m corpus8x, which checks the           recovery_resu
                                                                    notes_round8.txt maps the
                                                                    run’s output names to these
 
-──────── p. 189 ────────
-                                                                                         189
+──────── p. 191 ────────
+                                                                                         191
 
 
 
                                      APPENDIX D
                           Defects Found After the Evaluation
          After the held-out run of round 7, twenty-five defects were found and fixed:
-
 twenty-four in the analysis and one in undo (the eighth), the last including the one failure
+
 the differential test’s final draw exposed (Table C.8 of Appendix C). This appendix lists
 them, explains why the corpus did not trigger them, and states their effect on the reported
-
 results, which is none: the first fourteen (Table D.1) changed no decision, and of the
+
 eleven after them (Table D.2) only the first changed any, turning the one command round
 7 could not restore into a question, which changes no reported figure. Every fix carries a
 regression test, and after each of the first fourteen fixes round 7 was scored again and
-
 every decision compared with the one reported; for the eleven in Table D.2 the decisions
+
 were compared before and after each fix. Later testing found further defects, among
 them in git clean and git reset --hard. Fixes for the eleven in which a file could be lost
 with no question asked were merged before the confirmatory evaluation (Chapter 4,
-
 Section 4.1); each has its record in docs/defects/, and none is counted here. What
 
 the confirmatory evaluation itself found is in Chapter 5, Section 5.4.
 Table D.1. Defects found after the round-7 evaluation. Effects are those measured when
-
 each fix was made; today’s total difference from the frozen analyzer is given below.
 
-──────── p. 190 ────────
-                                                                                                       190
+──────── p. 192 ────────
+                                                                                                       192
 
 
 #   Found by         Command shape            What it would         Fix                   Effect on
@@ -2325,8 +2395,8 @@ each fix was made; today’s total difference from the frozen analyzer is given 
                                               capture was taken     unknown and the
                                               at the wrong path     command asks
 
-──────── p. 191 ────────
-                                                                                                     191
+──────── p. 193 ────────
+                                                                                                     193
 
 
 #   Found by        Command shape            What it would          Fix                  Effect on
@@ -2385,8 +2455,8 @@ each fix was made; today’s total difference from the frozen analyzer is given 
                                                                     original is never
                                                                     removed
 
-──────── p. 192 ────────
-                                                                                                         192
+──────── p. 194 ────────
+                                                                                                         194
 
 
 #    Found by           Command shape            What it would         Fix                  Effect on
@@ -2446,13 +2516,13 @@ each fix was made; today’s total difference from the frozen analyzer is given 
                                                  restore a folder;
                                                  the folder was lost
 
-──────── p. 193 ────────
-                                                                                          193
+──────── p. 195 ────────
+                                                                                          195
 
 
          The corpus did not trigger these defects because of what it contains. Fourteen
-
 are gaps in the rules for single commands: defects 1 to 4 and 9 to 11, found when testing
+
 was pushed into rules the corpus never failed, and defects 19 to 25, found by a generator
 of single copies and by reviews of defect 15’s fix; the commands that expose them, such
 as a wget onto an existing name or a tar extraction where the archive holds a
@@ -2460,27 +2530,26 @@ as a wget onto an existing name or a tar extraction where the archive holds a
 directory over an existing file of that name, did not occur in it. Defect 13 is a crash on a
 malformed line, which the corpus, being commands that ran cleanly, could not contain.
 Defects 5 to 7, 12, and 14, and the undo defect 8, lie between the parts of one line: what
-
 a later part meets after an earlier part moved, failed, or branched, or ran at the same time;
+
 so do defects 15 to 18, in what a copy reads that an earlier part changed. Defects 19 and
 20 are single copies that neither the corpus nor the differential test’s generator produced,
-
 and defects 21 to 25 lie in how the resolver for rsync reads its own options and
+
 configuration. The groups are fourteen single-command defects, one crash (13), and ten
 between parts of a line (5 to 8, 12, 14, and 15 to 18), which makes the twenty-five.
 Round 7 is drawn from NL2Bash and from templates, which are mostly single
-
 commands and && chains, and the oracle excludes every command that exits non-zero,
 
 so lines in which a later part runs after an earlier one failed are almost absent. Re-scoring
 round 7 after each of the first fourteen fixes changed none of its decisions under any
-
 system compared, and re-scoring the model-generated partition after the seventh changed
+
 none of its 720. Against the frozen analyzer, the analyzer with these twenty-five fixes
 and the extensions differs on 6 of round 7’s 5,439 decisions, all toward protection: 3
 through extensions made after the run and 3 through defect 15’s fix (Table D.2); no
-
 reported result changed. Since the defects concentrate where parts of a line interact, the
+
 differential test of Appendix C.9 is the safeguard for that region: it uses the same
 sandboxed ground truth, needs no labels, and runs as one command, make
 
@@ -2489,29 +2558,30 @@ composecheck. Because each new draw surfaced rarer cases than the one before,
 rarer shapes may remain, and the zero silent loss of Chapter 4 is a result on the corpus,
 not a proof over all of bash.
 
-──────── p. 194 ────────
-                                                                                                           194
+──────── p. 196 ────────
+                                                                                                           196
 
 
          Work after the first fourteen defects, on the one round-7 command the undo
+
 could not restore (N024, rsync -ur dir_a dir_b && rsync -ur dir_b
 
 dir_a), found that a copy reading a tree the same line has changed was mispredicted
 
 (defect 15); reviews of that fix, run with the real tools in the sandbox, found more forms
 of it and more ways in which the resolver for rsync could misread a line or stop being a
-
 dry run (defects 16 to 18 and 20 to 25); and a generator of single copies, written to test
+
 the repair on seeds the fixes had not been built on, found that copies of a directory’s
 contents and rsync into an existing directory were listed wrongly (defect 19). Except for
 defects 21 and 24, each was judged recoverable before its fix, ran in the sandbox, and
-
 was not restored by undo. Defects 21 and 24 were faults of the resolver itself, whose dry
+
 run could copy or write for real, and the sandbox’s read-only mount happened to make
 the line ask. Each now asks, is read correctly and runs with its capture (21 and 22), or,
 for defect 19, restores, except that a copy of a directory into itself asks. Table D.2 lists
-
 them.
+
 Table D.2. Defects found after the round-7 evaluation, from the work on the failed rsync
 pair and on copies.
 
@@ -2536,8 +2606,8 @@ pair and on copies.
                                                    undo could not                              fix
                                                    bring them back
 
-──────── p. 195 ────────
-                                                                                                          195
+──────── p. 197 ────────
+                                                                                                          197
 
 
 #    Found by          Command shape           What it would             Fix                  Effect on
@@ -2594,8 +2664,8 @@ pair and on copies.
                                                partway and left
                                                its copies
 
-──────── p. 196 ────────
-                                                                                                  196
+──────── p. 198 ────────
+                                                                                                  198
 
 
 #    Found by          Command shape       What it would          Fix                 Effect on
@@ -2652,8 +2722,8 @@ pair and on copies.
                                            by luck rather
                                            than by the check
 
-──────── p. 197 ────────
-                                                                                                     197
+──────── p. 199 ────────
+                                                                                                     199
 
 
 #    Found by         Command shape            What it would        Fix                  Effect on
@@ -2673,22 +2743,22 @@ pair and on copies.
 
          Round 7’s decisions were compared between the analyzer before and after each
 of these fixes, and the recovery check and the differential test were run again. With these
-
 fixes the recovery check restores 631 of 631 executed commands exactly, the 632nd
+
 being N024, which is asked about, and the differential test on seed 20261015 restores
 3,096 of 3,096 lines (3,099 in Table C.8 before defect 14 made three of its lines ask).
-
 The N024 and generator figures are development data, since each of those defects was
+
 found on the commands it was then tested on: N024 for defect 15, and for defect 19 the
 single-copy generator’s first development seed, on which 408 of the 408 lines that ran
 were restored, against 301 of 414 with defect 15’s guard alone. The figures reported in
-
 this paper are the frozen analyzer’s. Several limits were open on 16 December 2026, and
+
 are listed as they stood then: a copy whose source or destination is reached through a
 symbolic link can still lose content while reported recoverable; a symbolic link the line
 itself creates is not resolved; a copy in a pipeline stage or a background job races the
-
 other stages, which the analysis reads in order; backups and parent directories rsync
+
 makes are left behind by undo; --read-batch with one operand predicts nothing
 
 and can lose data; an earlier rm -r of rsync’s destination loses its content; and the real
@@ -2697,11 +2767,12 @@ repair of N024, which re-resolves what the line added before the copy reads it, 
 made, so such lines are asked about, not made recoverable. Fixes for the copies through
 a symbolic link, the symbolic link a line creates, the racing copy, rsync’s backups and
 
-──────── p. 198 ────────
-                                                                              198
+──────── p. 200 ────────
+                                                                              200
 
 
 parent directories, --read-batch, and the earlier removal of rsync’s destination,
 
 which now asks, were merged before the confirmatory evaluation of Chapter 4,
+
 Section 4.3, and each has its record in docs/defects/.

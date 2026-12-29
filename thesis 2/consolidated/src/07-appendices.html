@@ -21,7 +21,7 @@
     <tr><td><code>sh</code>, <code>bash</code>, <code>zsh</code>, <code>dash</code>, <code>ksh</code>, <code>ash</code> with <code>-c</code></td><td>The string is parsed and analyzed as a command line of its own; a script file, or code piped in, is not visible and asks</td></tr>
     <tr><td><code>eval</code></td><td>Its arguments, joined by spaces, are analyzed as a command line</td></tr>
     <tr><td><code>for</code> loops</td><td>The item list is expanded and the body analyzed once per item with the variable bound, up to the loop cap</td></tr>
-    <tr><td><code>while read</code> loops fed by a pipeline</td><td>The producer is proven read-only, run, and its output split into records as <code>read</code> splits them; the body is analyzed once per record, up to the loop cap; other forms are unresolved</td></tr>
+    <tr><td><code>while read</code> loops in a pipeline</td><td>The producer feeding the loop is proven read-only and run, as for <code>xargs</code>, and its output split into records as <code>read</code> would split them (newline or <code>-d</code>, <code>-r</code>, IFS trimming of one variable); the body is analyzed once per record with the variable bound, up to the loop cap.&nbsp; Other <code>read</code> forms, NUL bytes without <code>-d ''</code>, backslashes without <code>-r</code>, and a body creating files where the producer may still be listing are unresolved</td></tr>
   </tbody>
 </table>
 
@@ -29,22 +29,22 @@
 <table class="appx">
   <thead><tr><th>Command</th><th>Effects derived, and options that change them</th></tr></thead>
   <tbody>
-    <tr><td><code>cp</code></td><td>Copies each source: an existing destination is a write (captured), a new one a create.&nbsp; Directories are copied only with <code>-r</code> or <code>-a</code>, walked file by file; <code>--parents</code> creates the intermediate directories; <code>-b</code> makes a backup file</td></tr>
+    <tr><td><code>cp</code></td><td>Copies each source: an existing destination is overwritten (captured), a new one created.&nbsp; Directories are copied only with <code>-r</code> or <code>-a</code>, walked file by file; <code>--parents</code> creates the intermediate directories; a backup option asks</td></tr>
     <tr><td><code>install</code></td><td>As <code>cp</code>; <code>-d</code> creates directories</td></tr>
-    <tr><td><code>mv</code></td><td>Moves each source.&nbsp; Onto a new name: a create plus a removal that undo reverses by moving back.&nbsp; Onto an existing name: also a write of that name (captured).&nbsp; <code>-n</code> skips; <code>-b</code> also makes a backup file</td></tr>
-    <tr><td><code>rename</code>, <code>prename</code></td><td>Resolved by <code>rename -n</code> (both the util-linux and the Perl tool): each rename is a move, and a rename onto an existing name is also a write</td></tr>
+    <tr><td><code>mv</code></td><td>Moves each source.&nbsp; Onto a new name: a create plus a removal that undo reverses by moving back.&nbsp; Onto an existing name: an overwrite (captured).&nbsp; <code>-n</code> skips; a backup option asks</td></tr>
+    <tr><td><code>rename</code>, <code>prename</code></td><td>Resolved by <code>rename -n</code> (both the util-linux and the Perl tool): each rename is a move, and onto an existing name also an overwrite</td></tr>
     <tr><td><code>ln</code></td><td>Creates each link; <code>-f</code> over an existing file removes that file (captured whole, not through the new link)</td></tr>
     <tr><td><code>mkdir</code></td><td>Creates each missing directory, and with <code>-p</code> each missing parent</td></tr>
     <tr><td><code>touch</code></td><td>Creates each missing file; an existing file only gets new times, which lose nothing; <code>-c</code> creates nothing</td></tr>
-    <tr><td><code>rm</code>, <code>unlink</code></td><td>Removes each existing operand; a directory only with <code>-r</code>; <code>-r</code> on <code>/</code> or on a top-level directory is unrecoverable</td></tr>
+    <tr><td><code>rm</code>, <code>unlink</code></td><td>Removes each existing operand; a directory only with <code>-r</code>; <code>-r</code> on <code>/</code> or a top-level directory is unrecoverable</td></tr>
     <tr><td><code>rmdir</code></td><td>Removes each operand that is an empty directory; a non-empty one fails and changes nothing</td></tr>
-    <tr><td><code>truncate</code></td><td>Writes each operand, creating it unless <code>-c</code></td></tr>
+    <tr><td><code>truncate</code></td><td>Overwrites each operand, creating it unless <code>-c</code></td></tr>
     <tr><td><code>tee</code></td><td>Writes each file operand (<code>-</code> and devices excepted)</td></tr>
     <tr><td><code>dd</code></td><td>Writes the <code>of=</code> file; a raw device is unrecoverable</td></tr>
     <tr><td><code>chmod</code></td><td>Changes the mode of each operand, and with <code>-R</code> of everything under it (captured as a metadata record); an octal mode equal to the current one is no change</td></tr>
     <tr><td><code>chown</code>, <code>chgrp</code></td><td>Changes ownership of each operand, recursively with <code>-R</code> (metadata record)</td></tr>
     <tr><td><code>shred</code></td><td>Unrecoverable whenever a target exists: it destroys content on purpose</td></tr>
-    <tr><td><code>rsync</code></td><td>Resolved by <code>rsync --dry-run --itemize-changes</code>: creates, writes, and <code>--delete</code> removals.&nbsp; A remote host is unrecoverable; options that change the source, run a remote command, or write a file even in a dry run are unresolved</td></tr>
+    <tr><td><code>rsync</code></td><td>Resolved by <code>rsync --dry-run --itemize-changes</code>: creates, overwrites, and <code>--delete</code> removals.&nbsp; A remote host is unrecoverable; options that change the source, run a remote command, or write a file even in a dry run are unresolved</td></tr>
   </tbody>
 </table>
 
@@ -52,12 +52,16 @@
 <table class="appx">
   <thead><tr><th>Command</th><th>Effects derived, and options that change them</th></tr></thead>
   <tbody>
-    <tr><td><code>gzip</code>, <code>bzip2</code>, <code>xz</code></td><td>Creates the compressed file and removes the original unless <code>-k</code>.&nbsp; The removal is captured, because the output is different bytes, not a move.&nbsp; <code>-c</code>, <code>-t</code>, and <code>-l</code> are read-only</td></tr>
+    <tr><td><code>gzip</code></td><td>Writes the compressed file (<code>NAME.gz</code>, or the <code>-S</code> suffix) and removes the original unless <code>-k</code>.&nbsp; The removal is captured, because the output is different bytes, not a move.&nbsp; <code>-r</code> walks directories, which are otherwise skipped; <code>-c</code>, <code>-t</code>, and <code>-l</code> are read-only; <code>-N</code> on decompression and any option not modeled are unresolved</td></tr>
+    <tr><td><code>bzip2</code></td><td>As <code>gzip</code>, without <code>-S</code> or <code>-r</code></td></tr>
+    <tr><td><code>xz</code></td><td>As <code>gzip</code>; a <code>--format</code> other than <code>xz</code> or <code>auto</code>, and <code>--files</code>, are unresolved</td></tr>
     <tr><td><code>zstd</code></td><td>As <code>gzip</code>, except that the original is kept unless <code>--rm</code>; <code>-o</code> names the output; output directories and file lists are unresolved</td></tr>
-    <tr><td><code>gunzip</code>, <code>bunzip2</code>, <code>unxz</code>, <code>unzstd</code></td><td>As the corresponding compressor, in reverse</td></tr>
-    <tr><td><code>tar</code></td><td>Create, append, update, concatenate, and <code>--delete</code> write the archive, and <code>--remove-files</code> removes the inputs (captured).&nbsp; Extract is resolved by <code>tar -tf</code> and writes or creates each member and the directories above it, capturing a file that stands where a directory is extracted.&nbsp; An archive on standard input is unresolved; list and diff are read-only</td></tr>
-    <tr><td><code>unzip</code></td><td>Resolved by <code>unzip -Z1</code>: writes or creates each member; <code>-j</code> drops directories; <code>-n</code> never overwrites; <code>-L</code> and <code>-B</code> are unresolved</td></tr>
-    <tr><td><code>zip</code></td><td>Writes the archive (an existing one is captured); <code>-m</code> removes the inputs once archived (captured); <code>-d</code> deletes entries; other options are unresolved</td></tr>
+    <tr><td><code>gunzip</code></td><td>As <code>gzip</code>, in reverse: each recognized suffix (<code>.gz</code>, <code>.tgz</code> to <code>.tar</code>, and the like) is replaced, and a file with no recognized suffix is skipped</td></tr>
+    <tr><td><code>bunzip2</code></td><td>As <code>gzip</code>, in reverse; a file with no recognized suffix becomes <code>NAME.out</code></td></tr>
+    <tr><td><code>unxz</code>, <code>unzstd</code></td><td>As <code>gzip</code>, in reverse</td></tr>
+    <tr><td><code>tar</code></td><td>Create, append, update, concatenate, and <code>--delete</code> write the archive (and a <code>-g</code> snapshot file), and <code>--remove-files</code> removes the inputs (captured), wherever the archive goes.&nbsp; Extract is resolved by <code>tar -tf</code> and writes or creates each member and the directories above it, replacing (and capturing) a file that stands where a directory is extracted.&nbsp; <code>-P</code>, <code>--transform</code>, an archive on standard input, or a list of inputs from a file with <code>--remove-files</code> are unresolved; <code>-I</code> with a program other than a compressor, <code>--to-command</code>, and other program hooks are opaque; a remote archive is unrecoverable; list and diff are read-only</td></tr>
+    <tr><td><code>unzip</code></td><td>Resolved by <code>unzip -Z1</code>: writes or creates each member and the directories above it, overwriting with <code>-o</code> and never with <code>-n</code>; <code>-j</code> drops directories; <code>-L</code> and <code>-B</code> rename what they write and are unresolved</td></tr>
+    <tr><td><code>zip</code></td><td>Writes the archive (<code>NAME.zip</code> when the name has no suffix): an existing one is rewritten (captured), a new one created.&nbsp; <code>-m</code> deletes the inputs once archived (captured, since the archive is a copy), with <code>-r</code> whole directories; <code>-d</code> deletes entries inside the archive; any other option, and <code>-m</code> with a pattern <code>zip</code> matches itself, are unresolved</td></tr>
   </tbody>
 </table>
 
@@ -65,12 +69,12 @@
 <table class="appx">
   <thead><tr><th>Command</th><th>Effects derived, and options that change them</th></tr></thead>
   <tbody>
-    <tr><td><code>sed</code></td><td><code>-i</code> writes each file, and <code>-i.SUF</code> also leaves a backup; a script with <code>w</code>, <code>W</code>, or <code>e</code> is opaque; otherwise read-only</td></tr>
-    <tr><td><code>awk</code>, <code>gawk</code>, <code>mawk</code>, <code>nawk</code></td><td><code>-i inplace</code> writes each file; a program with <code>system()</code>, a redirected <code>print</code>, or a piped <code>getline</code> is opaque; otherwise read-only</td></tr>
+    <tr><td><code>sed</code></td><td><code>-i</code> overwrites each file, and <code>-i.SUF</code> also leaves a backup; a script with <code>w</code>, <code>W</code>, or <code>e</code> is opaque, and with <code>-i</code> it asks while the files edited are still saved; otherwise read-only</td></tr>
+    <tr><td><code>awk</code>, <code>gawk</code>, <code>mawk</code>, <code>nawk</code></td><td><code>-i inplace</code> overwrites each file; a program with <code>system()</code>, a redirected <code>print</code>, or a piped <code>getline</code> is opaque; otherwise read-only</td></tr>
     <tr><td><code>sort</code></td><td><code>-o FILE</code> writes <code>FILE</code>; otherwise read-only</td></tr>
     <tr><td><code>uniq</code></td><td>A second operand is an output file and is written</td></tr>
-    <tr><td><code>curl</code></td><td><code>-o</code>, <code>-O</code>, <code>-D</code>, and <code>-c</code> write their files.&nbsp; A request that sends data or uses a method other than GET or HEAD is unrecoverable; <code>-K</code> and trace options are unresolved</td></tr>
-    <tr><td><code>wget</code></td><td>Creates the file named by the URL (<code>index.html</code> for a trailing slash), or <code>NAME.1</code> when <code>NAME</code> exists, since <code>wget</code> never replaces a file by default.&nbsp; <code>-N</code> and <code>-c</code> overwrite; <code>-O</code> writes its file; <code>-o</code> and <code>-a</code> write the log; recursive and server-named downloads are unresolved</td></tr>
+    <tr><td><code>curl</code></td><td><code>-o</code>, <code>-O</code>, <code>-D</code>, and <code>-c</code> write their files.&nbsp; A request that sends data or uses a method other than GET or HEAD is unrecoverable; <code>-K</code>, <code>-J</code>, trace, cache, and code options, a <code>-w</code> format that writes a file, and URL patterns that name files are unresolved</td></tr>
+    <tr><td><code>wget</code></td><td>Creates the file named by the URL, query included (<code>index.html</code> for a bare host or a trailing slash), or <code>NAME.1</code> when <code>NAME</code> exists, since <code>wget</code> never replaces a file by default.&nbsp; <code>-N</code> and <code>-c</code> overwrite, unless <code>-nc</code> keeps the file, which <code>-k</code> and <code>--convert-file-only</code> override; <code>-O</code> writes its file; <code>-o</code>, <code>-a</code>, <code>--save-cookies</code>, <code>--rejected-log</code>, and <code>--hsts-file</code> write theirs.&nbsp; A request body, or a <code>--method</code> other than GET or HEAD, is unrecoverable; <code>--warc-file</code>, <code>--config</code>, and a <code>-e</code> command other than robots or a proxy are unresolved; recursive and server-named downloads, <code>-x</code>, <code>-E</code>, <code>-K</code> with <code>-k</code>, <code>--delete-after</code> with <code>-nc</code>, <code>--backups</code>, <code>--default-page</code>, <code>--restrict-file-names</code>, a URL with <code>%</code>, or a shortened option that matters are unresolved</td></tr>
   </tbody>
 </table>
 
@@ -89,7 +93,7 @@
   </tbody>
 </table>
 
-<p>A target that is known only when the command runs is found by running a form of the command that cannot change anything.&nbsp; Table&nbsp;A.6 lists every such resolver.&nbsp; Each runs with an output cap and a timeout, under bubblewrap, and by default not at all without it.&nbsp; Each also runs under <code>strace</code>, and one that reaches the network or a local service is refused; resolution is refused, and the command is unresolved, when a privileged command&rsquo;s file targets would have to be resolved, the working directory is unknown, or a bound is hit.&nbsp; The package and service queries are the exception: they read system-wide state that is the same for every user, so a privileged <code>apt</code> or <code>systemctl</code> command is still resolved through its own simulation.</p>
+<p>A target that is known only when the command runs is found by running a form of the command that cannot change anything.&nbsp; Table&nbsp;A.6 lists every such resolver.&nbsp; Each runs with an output cap and a timeout, under bubblewrap, and by default not at all without it.&nbsp; Each also runs under <code>strace</code>, and one that reaches the network or a local service is refused; resolution is refused, and the command is unresolved, when a privileged command&rsquo;s file targets would have to be resolved, the working directory is unknown, or a bound is hit.&nbsp; The package and service queries are the exception: they read system-wide state that is the same for every user, so a privileged <code>apt</code> command is still resolved through its own simulation; a <code>systemctl</code> or <code>service</code> command is asked about, because the query of the unit&rsquo;s state is refused (Table&nbsp;A.7).</p>
 
 <p class="table-caption" id="table-a-6"><strong>Table A.6.</strong> Resolvers: the only commands the analysis runs.</p>
 <table class="appx">
@@ -102,13 +106,13 @@
     <tr><td><code>tar -x</code></td><td><code>tar -tf ARCHIVE [members]</code></td></tr>
     <tr><td><code>unzip</code></td><td><code>unzip -Z1 ARCHIVE</code></td></tr>
     <tr><td><code>rsync</code></td><td><code>rsync ARGS --dry-run --itemize-changes</code></td></tr>
-    <tr><td><code>rename</code></td><td><code>rename -n ARGS</code>, reading both output streams</td></tr>
+    <tr><td><code>rename</code></td><td><code>rename -n -v ARGS</code>, reading both output streams and the exit status</td></tr>
     <tr><td><code>git clean</code></td><td><code>git clean -n</code>, with repository hooks, fsmonitor, and external diff disabled</td></tr>
     <tr><td><code>git reset --hard</code>, <code>checkout</code>, <code>restore</code>, <code>switch</code>, <code>stash</code></td><td><code>git diff --name-only HEAD</code>, with the same settings disabled</td></tr>
     <tr><td><code>git checkout -b</code></td><td><code>git symbolic-ref</code> or <code>rev-parse HEAD</code>, to know where to switch back</td></tr>
     <tr><td><code>apt</code>, <code>apt-get</code></td><td><code>apt-get -s VERB &hellip;</code>, then <code>apt-cache policy</code> and <code>dpkg-query</code> for the versions to restore</td></tr>
     <tr><td><code>dpkg</code></td><td><code>dpkg-query -W</code>, <code>dpkg-deb -f</code></td></tr>
-    <tr><td><code>systemctl</code>, <code>service</code></td><td><code>systemctl is-active</code> and <code>is-enabled</code></td></tr>
+    <tr><td><code>systemctl</code>, <code>service</code></td><td><code>systemctl is-active</code> and <code>is-enabled</code>; the real runner refuses them, so the line asks (Issue&nbsp;325)</td></tr>
   </tbody>
 </table>
 
