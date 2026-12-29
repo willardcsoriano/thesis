@@ -70,6 +70,8 @@ func TestMoveToAnotherFilesystemRoundTrip(t *testing.T) {
 		{"a file out of a moved folder", "mv d OTHER/x && mv OTHER/x/f f.back", false},
 		{"from the other filesystem", "mv OTHER/kept got", false},
 		{"folder from the other filesystem", "mv OTHER/sub got", false},
+		// The folder that arrives can be given the number of the one that left.
+		{"folders crossing", "mv d OTHER/ && mv OTHER/sub .", false},
 		{"written, then moved", "echo more >> a.txt && mv a.txt OTHER/", false},
 		{"rewritten, then moved", "echo new > a.txt && mv a.txt OTHER/", false},
 		{"edited by sed, then moved", "sed -i s/alpha/x/ a.txt && mv a.txt OTHER/", false},
