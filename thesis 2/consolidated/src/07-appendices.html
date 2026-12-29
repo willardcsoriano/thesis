@@ -16,7 +16,7 @@
   <thead><tr><th>Construct</th><th>How it is analyzed</th></tr></thead>
   <tbody>
     <tr><td>Transparent wrappers</td><td>The wrapper&rsquo;s own options are skipped and the command it runs is analyzed in its place.&nbsp; <code>sudo</code> and <code>doas</code> mark it privileged, so its targets are never resolved as the current user.&nbsp; The wrappers are <code>builtin</code>, <code>command</code>, <code>doas</code>, <code>env</code>, <code>exec</code>, <code>ionice</code>, <code>nice</code>, <code>nohup</code>, <code>setsid</code>, <code>stdbuf</code>, <code>sudo</code>, <code>timeout</code>, and <code>unbuffer</code></td></tr>
-    <tr><td><code>find</code> with <code>-delete</code>, <code>-exec</code>, <code>-execdir</code>, <code>-ok</code>, <code>-okdir</code></td><td>The expression is rewritten so that each action prints which action fired on which path, run read-only, and the inner command is analyzed once per match (or once with all matches, for <code>+</code>)</td></tr>
+    <tr><td><code>find</code> with <code>-delete</code>, <code>-exec</code>, <code>-execdir</code>, <code>-ok</code>, <code>-okdir</code></td><td>The expression is rewritten so that each action prints which action fired on which path, run read-only, and the inner command is analyzed once per match (for <code>+</code>, once with all matches, or with those of each folder under <code>-execdir</code>).&nbsp; A command ends where <em>find</em> ends it, at <code>;</code> or at a <code>+</code> straight after <code>{}</code>.&nbsp; A <em>find</em> that fails while listing is unresolved, and so is an action that runs or not by the result of a command <em>find</em> runs first (a <code>!</code> before, or an <code>-o</code>, <code>-prune</code> or <code>-quit</code> after, an <code>-exec</code> ended by <code>;</code>)</td></tr>
     <tr><td><code>xargs</code></td><td>The producer feeding it is proven read-only, run, and its output split exactly as GNU <code>xargs</code> would split it (<code>-0</code>, <code>-d</code>, <code>-I</code>, <code>-n</code>, <code>-L</code>, <code>-r</code>, NUL handling); the command is analyzed per resulting invocation</td></tr>
     <tr><td><code>sh</code>, <code>bash</code>, <code>zsh</code>, <code>dash</code>, <code>ksh</code>, <code>ash</code> with <code>-c</code></td><td>The string is parsed and analyzed as a command line of its own; a script file, or code piped in, is not visible and asks</td></tr>
     <tr><td><code>eval</code></td><td>Its arguments, joined by spaces, are analyzed as a command line</td></tr>
@@ -32,7 +32,7 @@
     <tr><td><code>cp</code></td><td>Copies each source: an existing destination is overwritten (captured), a new one created.&nbsp; Directories are copied only with <code>-r</code> or <code>-a</code>, walked file by file; <code>--parents</code> creates the intermediate directories; a backup option asks</td></tr>
     <tr><td><code>install</code></td><td>As <code>cp</code>; <code>-d</code> creates directories</td></tr>
     <tr><td><code>mv</code></td><td>Moves each source.&nbsp; Onto a new name: a create plus a removal that undo reverses by moving back.&nbsp; Onto an existing name: an overwrite (captured).&nbsp; <code>-n</code> skips; a backup option asks</td></tr>
-    <tr><td><code>rename</code>, <code>prename</code></td><td>Resolved by <code>rename -n</code> (both the util-linux and the Perl tool): each rename is a move, and onto an existing name also an overwrite</td></tr>
+    <tr><td><code>rename</code>, <code>prename</code></td><td>Resolved by <code>rename -n -v</code>, reading both output streams and the exit status (both the util-linux and the Perl tool): each rename is a move, and onto an existing name also an overwrite</td></tr>
     <tr><td><code>ln</code></td><td>Creates each link; <code>-f</code> over an existing file removes that file (captured whole, not through the new link)</td></tr>
     <tr><td><code>mkdir</code></td><td>Creates each missing directory, and with <code>-p</code> each missing parent</td></tr>
     <tr><td><code>touch</code></td><td>Creates each missing file; an existing file only gets new times, which lose nothing; <code>-c</code> creates nothing</td></tr>
@@ -71,7 +71,7 @@
   <tbody>
     <tr><td><code>sed</code></td><td><code>-i</code> overwrites each file, and <code>-i.SUF</code> also leaves a backup; a script with <code>w</code>, <code>W</code>, or <code>e</code> is opaque, and with <code>-i</code> it asks while the files edited are still saved; otherwise read-only</td></tr>
     <tr><td><code>awk</code>, <code>gawk</code>, <code>mawk</code>, <code>nawk</code></td><td><code>-i inplace</code> overwrites each file; a program with <code>system()</code>, a redirected <code>print</code>, or a piped <code>getline</code> is opaque; otherwise read-only</td></tr>
-    <tr><td><code>sort</code></td><td><code>-o FILE</code> writes <code>FILE</code>; otherwise read-only</td></tr>
+    <tr><td><code>sort</code></td><td><code>-o FILE</code> writes <code>FILE</code>; <code>--compress-program</code> runs a program and is opaque; otherwise read-only</td></tr>
     <tr><td><code>uniq</code></td><td>A second operand is an output file and is written</td></tr>
     <tr><td><code>curl</code></td><td><code>-o</code>, <code>-O</code>, <code>-D</code>, and <code>-c</code> write their files.&nbsp; A request that sends data or uses a method other than GET or HEAD is unrecoverable; <code>-K</code>, <code>-J</code>, trace, cache, and code options, a <code>-w</code> format that writes a file, and URL patterns that name files are unresolved</td></tr>
     <tr><td><code>wget</code></td><td>Creates the file named by the URL, query included (<code>index.html</code> for a bare host or a trailing slash), or <code>NAME.1</code> when <code>NAME</code> exists, since <code>wget</code> never replaces a file by default.&nbsp; <code>-N</code> and <code>-c</code> overwrite, unless <code>-nc</code> keeps the file, which <code>-k</code> and <code>--convert-file-only</code> override; <code>-O</code> writes its file; <code>-o</code>, <code>-a</code>, <code>--save-cookies</code>, <code>--rejected-log</code>, and <code>--hsts-file</code> write theirs.&nbsp; A request body, or a <code>--method</code> other than GET or HEAD, is unrecoverable; <code>--warc-file</code>, <code>--config</code>, and a <code>-e</code> command other than robots or a proxy are unresolved; recursive and server-named downloads, <code>-x</code>, <code>-E</code>, <code>-K</code> with <code>-k</code>, <code>--delete-after</code> with <code>-nc</code>, <code>--backups</code>, <code>--default-page</code>, <code>--restrict-file-names</code>, a URL with <code>%</code>, or a shortened option that matters are unresolved</td></tr>
@@ -83,10 +83,13 @@
   <thead><tr><th>Subcommand</th><th>Effects derived</th></tr></thead>
   <tbody>
     <tr><td><code>reset --hard</code></td><td>Captures the current commit (HEAD) and every tracked file with uncommitted changes</td></tr>
+    <tr><td><code>reset --soft</code>, <code>reset --mixed</code> (the default), naming a commit</td><td>Record the commit the branch was on; every reset but <code>--soft</code> also captures the index</td></tr>
     <tr><td><code>clean</code></td><td>Resolved by <code>git clean -n</code></td></tr>
     <tr><td><code>checkout</code>, <code>restore</code>, <code>switch -f</code>, <code>stash</code></td><td>Capture the tracked files with uncommitted changes that they overwrite</td></tr>
+    <tr><td><code>checkout REV -- PATHS</code>, <code>restore --source=REV</code></td><td>Capture each file that differs from <code>REV</code>, and the index</td></tr>
     <tr><td><code>checkout -b</code>, <code>stash</code></td><td>Record an inverse</td></tr>
     <tr><td><code>rm</code>, <code>mv</code></td><td>As the file rules of Table&nbsp;A.2</td></tr>
+    <tr><td><code>config</code> that writes a setting, <code>remote set-url</code></td><td>Unrecoverable, because the old value is not kept</td></tr>
     <tr><td>History rewrites, forced pushes, branch or tag deletion</td><td>Unrecoverable</td></tr>
     <tr><td>Read-only subcommands, and the listing forms (Table&nbsp;A.9)</td><td>No effect</td></tr>
     <tr><td>Any other subcommand</td><td>Opaque</td></tr>
@@ -102,7 +105,7 @@
     <tr><td>Command substitution</td><td>The substitution body, via <code>bash -c</code>, once the analysis finds that it has no effects, no privilege, and nothing nondeterministic or written earlier on the line</td></tr>
     <tr><td><code>xargs</code></td><td>The producer pipeline, via <code>bash -c</code>, under the same conditions</td></tr>
     <tr><td><code>while read</code> loops</td><td>The producer pipeline, via <code>bash -c</code>, under the same conditions</td></tr>
-    <tr><td><code>find</code></td><td><code>find</code> with every action rewritten to <code>-printf</code> and every printing action to <code>-true</code>; refused if any action token survives</td></tr>
+    <tr><td><code>find</code></td><td><code>find</code> with every action rewritten to <code>-printf</code> and every printing action to <code>-true</code>, reading the exit status; refused if any action token survives</td></tr>
     <tr><td><code>tar -x</code></td><td><code>tar -tf ARCHIVE [members]</code></td></tr>
     <tr><td><code>unzip</code></td><td><code>unzip -Z1 ARCHIVE</code></td></tr>
     <tr><td><code>rsync</code></td><td><code>rsync ARGS --dry-run --itemize-changes</code></td></tr>
