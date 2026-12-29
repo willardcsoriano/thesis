@@ -17,6 +17,8 @@ What none of that proves: **every one of those tests bypasses the real terminal.
 
 **Partially closed 2026-09-26:** `drive_tui.py` in this directory opens a real pty (the actual syscall path Bubble Tea needs — `openpty`, a `TIOCSWINSZ` window size, scripted writes to the master side), runs the compiled binary against it exactly as a terminal emulator would, and captures everything written back. This gets the binary rendering to a real screen under automated control — worth running after a change that touches `internal/tui` before this suite's human pass, since it catches a functional regression (wrong output, a stuck prompt, a crash) for free. It does not replace this suite: it cannot judge whether something *feels* responsive, and it found one anomaly it could not itself explain (garbled placeholder text after a task completes; see `docs/retrospective.md`, 2026-09-26) — a case for a human to look at directly, not against.
 
+**Since 2026-12-29 (#209):** the driver's output ends with a screen section, the captured bytes replayed into a grid of the window's size, so it shows what the terminal is left showing and not only every frame end to end. A line drawn twice, or a turn left behind in neat mode, is visible there. `internal/tui`'s `TestNeatModeShowsEachEchoOnce` does the same in the automated suite, on a real pty.
+
 ## Table of Contents
 
 - [Overview](#overview)
