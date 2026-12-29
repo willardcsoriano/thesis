@@ -190,24 +190,24 @@ Chapter 4: RESULTS AND DISCUSSION                               79
      4.2 Ablation Studies                                       89
 
      4.3 Confirmatory Evaluation on a Second Held-Out Corpus    93
-     4.4 Model-Size Comparison                                 105
+     4.4 Model-Size Comparison                                 106
 
-     4.5 Discussion                                            113
+     4.5 Discussion                                            114
 
-Chapter 5: CONCLUSIONS AND RECOMMENDATIONS                     118
+Chapter 5: CONCLUSIONS AND RECOMMENDATIONS                     119
 
-     5.1 Summary of Findings                                   118
+     5.1 Summary of Findings                                   119
 
-     5.2 Conclusions                                           124
+     5.2 Conclusions                                           125
 
-     5.3 Applications of the Study                             130
-     5.4 Limitations                                           131
+     5.3 Applications of the Study                             131
+     5.4 Limitations                                           132
 
-     5.5 Recommendations                                       139
+     5.5 Recommendations                                       140
 
-REFERENCES                                                     144
+REFERENCES                                                     146
 
-APPENDICES                                                     152
+APPENDICES                                                     154
 
 ──────── p. vii ────────
                                         LIST OF TABLES
@@ -232,22 +232,22 @@ Table 4.4: Round 8, secondary partitions, each scored alone                     
 Table 4.5: The failure-oriented evaluation, authored failures and NL2Bash lines          101
 
 that fail or time out
-Table 4.6: Accuracy by model size, with the harness aids off and then on                 107
-Table 4.7: Seconds per request by tier and model, CPU only                               110
+Table 4.6: Accuracy by model size, with the harness aids off and then on                 108
+Table 4.7: Seconds per request by tier and model, CPU only                               111
 
-Table A.1: Composition: the constructs the analysis resolves through                     153
-Table A.2: Mutating rules for file operations                                            155
+Table A.1: Composition: the constructs the analysis resolves through                     155
+Table A.2: Mutating rules for file operations                                            157
 
-Table A.3: Mutating rules for archives and compression                                   156
-Table A.4: Mutating rules for text processing and downloads                              158
-Table A.5: Mutating rules for version control (git), by subcommand                       159
+Table A.3: Mutating rules for archives and compression                                   158
+Table A.4: Mutating rules for text processing and downloads                              160
+Table A.5: Mutating rules for version control (git), by subcommand                       161
 
-Table A.6: Resolvers: the only commands the analysis runs                                160
-Table A.7: Package, service, and system-state tools, when not used in a read-only        161
+Table A.6: Resolvers: the only commands the analysis runs                                162
+Table A.7: Package, service, and system-state tools, when not used in a read-only        163
 form
 
-Table A.8: Commands that are always unrecoverable, by reason                             162
-Table A.9: Commands that are read-only only in some forms                                164
+Table A.8: Commands that are always unrecoverable, by reason                             164
+Table A.9: Commands that are read-only only in some forms                                166
 
 
 
@@ -258,28 +258,28 @@ Table A.9: Commands that are read-only only in some forms                       
                                                                                       viii
 
 
-Table B.1: Single commands: removal, overwrite, move, compression, resolution,       168
+Table B.1: Single commands: removal, overwrite, move, compression, resolution,       170
 and state changes
 
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                170
-Table C.1: The four generated corpora                                                172
-Table C.2: Partitions of the round-7 corpus                                          175
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                172
+Table C.1: The four generated corpora                                                174
+Table C.2: Partitions of the round-7 corpus                                          177
 
-Table C.3: Command shapes in order of precedence, with the round-7 results for       176
+Table C.3: Command shapes in order of precedence, with the round-7 results for       178
 each
 
-Table C.4: The systems scored on the round-7 corpus and their configurations         179
-Table C.5: How each metric is computed on the round-7 corpus                         181
-Table C.6: Families of tests on the round-7 corpus                                   183
+Table C.4: The systems scored on the round-7 corpus and their configurations         181
+Table C.5: How each metric is computed on the round-7 corpus                         183
+Table C.6: Families of tests on the round-7 corpus                                   185
 
-Table C.7: Undo variants scored by the recovery check on the 631 executed            185
+Table C.7: Undo variants scored by the recovery check on the 631 executed            187
 round-7 commands
-Table C.8: Draws of the differential test, after the undo fix                        187
+Table C.8: Draws of the differential test, after the undo fix                        189
 
-Table C.9: Reproduction of each reported result                                      188
-Table D.1: Defects found after the round-7 evaluation                                191
+Table C.9: Reproduction of each reported result                                      190
+Table D.1: Defects found after the round-7 evaluation                                193
 
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   196
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   198
 rsync pair and on copies
 
 ──────── p. ix ────────
@@ -291,8 +291,8 @@ deploys it
 Figure 4.1: Our method compared with other safeguards                                  86
 Figure 4.2: What each part of the method adds                                          92
 
-Figure 4.3: Tasks completed correctly by each AI model                                107
-Figure 4.4: Time to answer a request, by computer and model                           111
+Figure 4.3: Tasks completed correctly by each AI model                                108
+Figure 4.4: Time to answer a request, by computer and model                           112
 
 
 
