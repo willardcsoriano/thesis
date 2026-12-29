@@ -665,8 +665,8 @@ var plainCommands = strings.Fields(`cp ln mkdir mv rm rmdir touch true false`)
 // written and no redirects, in child shells or not. Nothing on such a line can set an
 // option, a limit or an output that would end a child shell before its last step.
 //
-// In a child shell (child) only mkdir and a cp with no option count: any other can
-// fail and leave a folder unmade that would be taken as made (#641).
+// In a child shell (child) only the calls makesNoFolderUnseen takes count: any other
+// can fail and leave a folder unmade that would be taken as made (#641, #642).
 func plainLine(list []*syntax.Stmt, child bool) bool {
 	for _, s := range list {
 		if s.Negated || s.Background || s.Coprocess || len(s.Redirs) > 0 {
@@ -690,18 +690,18 @@ func plainLine(list []*syntax.Stmt, child bool) bool {
 	return true
 }
 
-// makesNoFolderUnseen reports whether the call args is a mkdir, whose failures are
-// followed, or a cp whose words cannot be or expand to an option, so makes no folder.
+// makesNoFolderUnseen reports whether the call args is a mkdir or a cp that cannot be
+// refused as a whole, so what it leaves unmade is followed: no word is or can expand to
+// an option, and every path is written in its clean form, since new/. or x/../new read
+// as new where mkdir refuses them.
 func makesNoFolderUnseen(args []*syntax.Word) bool {
-	switch args[0].Lit() {
-	case "mkdir":
-		return true
-	case "cp":
-		return !slices.ContainsFunc(args[1:], func(w *syntax.Word) bool {
-			return strings.IndexAny(staticWord(w), "-{*?[") == 0
-		})
+	if name := args[0].Lit(); name != "mkdir" && name != "cp" {
+		return false
 	}
-	return false
+	return !slices.ContainsFunc(args[1:], func(w *syntax.Word) bool {
+		s := staticWord(w)
+		return strings.IndexAny(s, "-{*?[") == 0 || s != filepath.Clean(s)
+	})
 }
 
 // asWritten reports whether a word's parts hold no expansion, one of which can end the

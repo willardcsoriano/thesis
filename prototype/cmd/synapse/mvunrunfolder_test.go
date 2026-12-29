@@ -84,6 +84,21 @@ func TestMoveOntoFolderNeverMadeIsUndoneOrSaidNotToBe(t *testing.T) {
 		"(mv -q e new); mv a.txt new; mv b new",
 		"(mv --help e new); mv a.txt new; mv b new",
 		"( (mv \"--version\" e new) ); mv a.txt new; mv b new",
+		// #620 review: a mkdir refused as a whole, or through a "..", makes nothing.
+		"(mkdir --parents=x new); mv a.txt new; mv b new",
+		"(mkdir --verbose=1 new); mv a.txt new; mv b new",
+		"(mkdir --parents= new); mv a.txt new; mv b new",
+		"(mkdir new --verbose=x); mv a.txt new; mv b new",
+		"(mkdir x/../new); mv a.txt new; mv b new",
+		"(mkdir a.txt/../new); mv a.txt new; mv b new",
+		"(mkdir -v x/y/../../new); mv a.txt new; mv b new",
+		"(mkdir -p a.txt/../new); mv a.txt new; mv b new",
+		"(mkdir new/.); mv a.txt new; mv b new",
+		"(mkdir ./new/./); mv a.txt new; mv b new",
+		"(mv e x/y); mkdir x; mv a.txt x/y; mv b x/y",
+		"(mv nope e new); mv a.txt new; mv b new",
+		"(mv a.txt b new); mv a.txt new; mv b new",
+		"(mv nope new); mv a.txt new; mv b new",
 	}
 	// Restored whatever the run said: these warn about the rm, and undo still has to
 	// bring back what the move took into the remade folder.
