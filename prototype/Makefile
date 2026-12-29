@@ -130,6 +130,7 @@ tools-check: gitsentinel
 	$(SENTINEL) python3 ../tools/layer-box/compare_aids.py --selftest
 	$(SENTINEL) python3 ../tools/rent/keep.py --selftest
 	$(SENTINEL) python3 pilot/parallel_rc.py --selftest
+	$(SENTINEL) python3 ../tools/verify-box/groups.py --selftest
 	$(SENTINEL) python3 manual-tests/drive_tui.py --selftest
 	$(SENTINEL) python3 -I ../tools/strip_metadata.py --selftest
 	cd .. && python3 -I tools/strip_metadata.py --check
