@@ -1931,6 +1931,9 @@ func wgetCutsName(u string) bool {
 
 const wgetSendsWhy = "wget sends data to or changes state on a remote system"
 
+// wgetBodyOptions are the long options that give wget a request body to send.
+var wgetBodyOptions = strings.Fields(`post-data post-file body-data body-file`)
+
 // wgetSends reports whether wget would send data or change state on the remote end:
 // a request body, or a method other than GET or HEAD (#581). wget upper-cases the
 // method it is given.
@@ -1946,7 +1949,7 @@ func wgetSends(o optSet) bool {
 		if len(name) < 2 { // a letter, not a long option
 			continue
 		}
-		body := slices.ContainsFunc([]string{"post-data", "post-file", "body-data", "body-file"},
+		body := slices.ContainsFunc(wgetBodyOptions,
 			func(long string) bool { return strings.HasPrefix(long, name) })
 		if body || strings.HasPrefix("method", name) && !reads(val) {
 			return true
