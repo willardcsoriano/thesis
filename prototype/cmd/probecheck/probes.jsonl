@@ -504,7 +504,6 @@
 {"name": "618-05", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "for i in 1; do mkdir new; done < nope; mv e new"}
 {"name": "618-06", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new > ro/x; mv a new; mv b new"}
 {"name": "618-07", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new < locked; mv a new; mv b new"}
-{"name": "618-08", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new > locked; mv a new; mv b new"}
 {"name": "618-09", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new >& nope/x; mv a new; mv b new"}
 {"name": "618-10", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new <&9; mv a new; mv b new"}
 {"name": "618-11", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new >&9; mv a new; mv b new"}

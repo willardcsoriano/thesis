@@ -19,7 +19,9 @@ func TestUnopenedRedirectInsideAWrapperAsks(t *testing.T) {
 		{"sh -c 'mv a x < nope'; mv b x; mv s x", true},
 		{"eval 'mv a x < nope'; mv b x; mv s x", true},
 		{"bash -c 'touch x > nope/f' && mv b x && mv s x", true},
+		{"sh -c 'mv a x; echo y > nope/log'; mv b x; mv s x", true},
 		{"mv a x < nope", false},
+		{"mv a x; echo y > nope/log", false},
 	} {
 		for _, policy := range []string{"strict", "capture"} {
 			t.Run(policy+"/"+row.line, func(t *testing.T) {
@@ -40,6 +42,32 @@ func TestUnopenedRedirectInsideAWrapperAsks(t *testing.T) {
 					t.Errorf("asked = %v, want %v: %+v", asked, row.asks, v)
 				}
 			})
+		}
+	}
+}
+
+// A folder or file the line removes and then makes again is there when a later
+// redirect opens it. The line asks for making the name again, and its plan must still
+// stand: a question that dropped the plan would take undo with it.
+func TestRedirectIntoAFolderMadeAgainKeepsThePlan(t *testing.T) {
+	wd := t.TempDir()
+	for _, f := range []string{"d/keep", "s", "a"} {
+		p := filepath.Join(wd, f)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("MINE\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, line := range []string{
+		"rm -r d; mkdir d; sort s > d/out; mv a d",
+		"rm -r d; mkdir d; sort < s > d/out; mv a d",
+		"rm s; sort a > s; sort < s > t; mv a d",
+	} {
+		an := analyze(t, wd, line, false)
+		if !an.PlanStands() {
+			t.Errorf("%s: the plan does not stand: %+v", line, an.Issues)
 		}
 	}
 }

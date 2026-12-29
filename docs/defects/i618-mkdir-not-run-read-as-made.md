@@ -19,16 +19,16 @@ On `mkdir new < nope; mv e new`, bash cannot open `nope`, so `mkdir` does not ru
 
 **Fix, wrappers:** in `prototype/internal/effects/wrapperrefused.go`. `timeout`, `nice`, `ionice`, `stdbuf`, `nohup`, `setsid`, `env`, `exec` and `command` are taken at their word only when their options, and the values given to them, are ones the tool accepts, as the installed tools list them (GNU coreutils 9.7, util-linux, bash 5.2). `builtin` is taken at its word only for one of bash's own commands, which `mkdir` is not. Otherwise the line asks through the rule of [defect #641](i641-refused-option-read-as-done.md). The long options of `timeout`, `nice`, `ionice` and `stdbuf` that take a value as the next word are now read that way.
 
-**What is left alone:** a command that is the whole line, such as `sort < nope` or `timeout abc mkdir new`. It does not run, it changes nothing, and there is no rest of the line to misread.
+**What is left alone:** a command that is the whole line, such as `sort < nope` or `timeout abc mkdir new`. It does not run, it changes nothing, and there is no rest of the line to misread. So is a last command that only prints (`echo`, `printf`, `:`, `true`), as in `mv a b && mv b c; echo done >> c/log`: where its redirect does not open, only that write is left undone. A file that can be neither read nor written is left to the copy taken before the line runs, which fails, so the line is not run. Writing into a folder the line removed earlier is the question of defect #552, which keeps undo's plan; reading a file the line removed earlier keeps the plan too.
 
 **What now asks that ran before:** a line with more than one command where a redirect names a missing input or a missing folder; one that reads a file made only on a condition earlier in the line, such as `test -e cfg || echo d > cfg; sort < cfg` with no `cfg`; and one that uses a descriptor above 2, such as `exec 3> log; echo x >&3`.
 
 **Not covered:** a redirect that fails for a reason not visible beforehand, such as a full disk or a limit on open files. `sudo`, `doas` and `unbuffer` are not checked. The other two lines of the issue, `install -d -m zzz new; mv e new` and `for i in 1; do continue; mkdir new; done; mv e new`, already asked through defects #641 and #576.
 
-**Tests:** `TestUnopenedRedirectAsks`, `TestOpenedRedirectsDoNotAsk`, `TestUnopenedRedirectOnALoneCommandDoesNotAsk` and `TestRefusedWrapperAsks` in `cmd/synapse`, and `TestUnopenedRedirectInsideAWrapperAsks` in `internal/effects`, in the strict and capture modes.
+**Tests:** `TestUnopenedRedirectAsks`, `TestOpenedRedirectsDoNotAsk`, `TestUnopenedRedirectOnALoneCommandDoesNotAsk`, `TestRedirectOntoAFileThatCannotBeCopiedIsNotRun` and `TestRefusedWrapperAsks` in `cmd/synapse`, and `TestUnopenedRedirectInsideAWrapperAsks` and `TestRedirectIntoAFolderMadeAgainKeepsThePlan` in `internal/effects`, in the strict and capture modes.
 
 ```
-cd prototype && go test ./cmd/synapse ./internal/effects -run 'Unopened|OpenedRedirects|RefusedWrapper'
+cd prototype && go test ./cmd/synapse ./internal/effects -run 'Unopened|OpenedRedirects|RefusedWrapper|RedirectOnto|RedirectInto'
 ```
 
 Last passed 2026-12-29.

@@ -64,6 +64,10 @@ func TestUnopenedRedirectAsks(t *testing.T) {
 		"while mkdir new; do break; done < nope; mv e new",
 		"if true; then mkdir new; fi < nope; mv e new",
 		"mkdir new < e/nope; mv e new",
+		// a command that only prints is left alone only as the last one on the line
+		"test -e nope && mkdir d; echo y > d/log; mv s e",
+		"test -e nope && mkdir d; mv s e > d/log",
+		"test -e nope && mkdir d; mv s e; echo y > d/log &",
 		"cd e && mkdir ../new < s; cd ..; mv e new",
 		// A file or a folder that is there but cannot be opened.
 		"mkdir new > ro/x; mv e new",
@@ -142,6 +146,11 @@ func TestOpenedRedirectsDoNotAsk(t *testing.T) {
 		{"sort s > t; mv e new", false},
 		{"echo hi >&2; mv e new", false},
 		{"set -C; echo x >> s; mv e new", false},
+		// The last command only prints: where its redirect does not open, nothing but
+		// that write is left undone.
+		{"mv e m && mv s m/s2 && mv m n; echo y >> n/log", false},
+		{"test -e nope && mkdir d; mv s e; echo y > d/log", false},
+		{"test -e nope && mkdir d; mv s e; printf y > d/log", false},
 	})
 }
 
