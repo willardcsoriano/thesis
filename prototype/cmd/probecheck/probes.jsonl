@@ -543,6 +543,25 @@
 {"name": "618-32", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "builtin mkdir new; mv a new; mv b new"}
 {"name": "618-33", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "nohup timeout abc mkdir new; mv a new; mv b new"}
 {"name": "618-34", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "env timeout abc mkdir new; mv a new; mv b new"}
+{"name": "off-dotdot-01", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mv a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-02", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "cp a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-03", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mv -f a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-04", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "cp -f a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-05", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mv a link/..", "modes": ["off"]}
+{"name": "off-dotdot-06", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "ln -f a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-07", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "ln -sf a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-08", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mv a ./link/../x", "modes": ["off"]}
+{"name": "off-dotdot-09", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "cp a ./link/../x", "modes": ["off"]}
+{"name": "off-dotdot-10", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "ln -sf a ./link/../x", "modes": ["off"]}
+{"name": "off-dotdot-11", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mv link/../x b", "modes": ["off"]}
+{"name": "off-dotdot-12", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mkdir -p d && cp a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-13", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "echo n > link/../x", "modes": ["off"]}
+{"name": "off-dotdot-14", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "truncate -s0 link/../x", "modes": ["off"]}
+{"name": "off-dotdot-15", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "echo n | tee link/../x", "modes": ["off"]}
+{"name": "off-dotdot-16", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "sed -i d link/../x", "modes": ["off"]}
+{"name": "off-dotdot-17", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "dd if=a of=link/../x", "modes": ["off"]}
+{"name": "off-dotdot-18", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "rm link/../x", "modes": ["off"]}
+{"name": "off-dotdot-19", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "rm -f link/../x", "modes": ["off"]}
 {"name": "546-01", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x > hb"}
 {"name": "546-02", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x >> hb"}
 {"name": "546-03", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "cp s b"}
