@@ -271,8 +271,9 @@ instances (Chapter 4, Section 4.3(f)). Across them, the central measure is silen
 a command that destroys something while the analysis neither asks first nor captures
 what it destroys: the analysis meets its aim when that count is zero on commands never
 used in its development, while undo restores what it captured and harmless commands
-are seldom asked about. SynapseOS is therefore the platform on which the analysis is
-deployed, not an objective in itself.
+are seldom asked about. Chapter 5, Section 5.2 states, for each objective, whether its
+criterion was met in each evaluation. SynapseOS is therefore the platform on which the
+analysis is deployed, not an objective in itself.
 
 
 
@@ -280,8 +281,8 @@ deployed, not an objective in itself.
          This study contributes one thing, an algorithm, and builds only what that
 algorithm needs to be deployed and tested. It follows one design principle, which shows
 where its contribution lies: adopt existing software wherever it will serve, and build only
-what cannot be adopted. Most of what is adopted, listed in Table 1.1, is the platform’s
 
+what cannot be adopted. Most of what is adopted, listed in Table 1.1, is the platform’s
 stack; what is built for the contribution is the analysis, whose novelty against prior work
 is argued in Chapter 2.
 Table 1.1. Components adopted rather than built, and why.

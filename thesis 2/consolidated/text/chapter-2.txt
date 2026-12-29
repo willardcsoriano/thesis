@@ -113,7 +113,7 @@ contributes (Chapter 3, Section 2.1(a)–(c)) is an instance of this discipline,
 question to which no work in the surveyed corpus applies either tradition: whether the
 
 ──────── p. 21 ────────
-                                                                                          21
+                                                                                            21
 
 
 effects of a generated command can be undone, and what must be captured beforehand
@@ -135,28 +135,30 @@ static part, because a form is run only when the static analysis proves it can c
 nothing, and a target that cannot be resolved this way falls back to unrecoverable. The
 second is the recovery plan, a cost-minimizing choice over that abstraction: for each
 effect the abstraction admits, it selects the cheapest capture that restores it, so the plan
-inherits the abstraction’s over-approximation, capturing more than strictly necessary
+inherits the abstraction’s over-approximation, and is designed to capture more than
 
-when the analysis is unsure, never less. Combining static and dynamic analysis is not
-new in general; what is specific to this study is the combination it uses: dry runs run only
-after the static analysis proves them read-only, feeding a recoverability verdict, and a
-recovery plan chosen over that verdict’s effects.
+strictly necessary when the analysis is unsure, and not less; whether its captures restore is
+tested by executing the undo, not proved (Chapter 4, Sections 4.1 and 4.3). Combining
+static and dynamic analysis is not new in general; what is specific to this study is the
+combination it uses: dry runs run only after the static analysis proves them read-only,
+feeding a recoverability verdict, and a recovery plan chosen over that verdict’s effects.
          Three properties of the analysis follow from this framework and are carried
 through the rest of the study. Its abstract domain is the effect set: what a command would
 read, create, write, remove, or alter in metadata, or change in the system’s installed
-packages and running services, not the command’s name alone.              Its semantics is
+packages and running services, not the command’s name alone.               Its semantics is
 compositional: the effects of a line are built from the effects of its parts through the
-operators that join them, which is what an enumerated list of command patterns cannot
 
 ──────── p. 22 ────────
                                                                                           22
 
 
+operators that join them, which is what an enumerated list of command patterns cannot
 express. And its soundness is one-sided: whatever cannot be determined is treated as
-unrecoverable, so that the analysis may ask more often than necessary but may never
-declare a destructive command safe, a guarantee that holds relative to the per-command
-rule table and to the filesystem as it is when targets are resolved, shortly before the
-command runs (Chapter 3, Section 2.1(a)).
+unrecoverable, so that the analysis may ask more often than necessary but should never
+declare a destructive command safe. This is the rule the design follows, relative to the
+per-command rule table and to the filesystem as it is when targets are resolved, shortly
+before the command runs (Chapter 3, Section 2.1(a)); it is tested and not proved, and
+Chapter 4, Sections 4.1 and 4.3, measures how far the implementation keeps it.
 
 
 
@@ -166,9 +168,9 @@ new: the Berkeley Unix Consultant of Wilensky and colleagues [59], an intelligen
 natural-language interface that let new users learn Unix through conversation, was
 operational by the late 1980s, its knowledge base was built by its implementers, and its
 authors described extending it that way as tedious and error-prone, adding a component
+
 that experts could teach in English. The supervised systems that followed, such as the
 mapping of instructions to mobile interface actions by Li and colleagues [25], each
-
 needed a purpose-built dataset. The decisive shift came with in-context reasoning:
 ReAct, introduced by Yao and colleagues [63], prompts a language model to alternate
 between reasoning and actions on an environment, without fine-tuning. Nearly every
@@ -178,17 +180,17 @@ tasks.
          Natural-language interaction also has a long-standing critique.             Direct
 manipulation succeeds because objects stay visible, actions are rapid, incremental, and
 reversible, and their effects are immediately apparent [50], which narrows the gulfs of
+
 execution and evaluation that separate a person from a system [38, 18]. A language
 interface has few of those properties, the point pressed in the debate over interface agents
-
 and after it [52, 51], and studies of conversational agents find a gulf between what users
-expect and what the agents do [31]. The platform answers part of this by design: it
-shows the generated command and its raw output, and the confirmation gate and undo
 
 ──────── p. 23 ────────
                                                                                           23
 
 
+expect and what the agents do [31]. The platform answers part of this by design: it
+shows the generated command and its raw output, and the confirmation gate and undo
 journal restore by mechanism the reversibility that direct manipulation obtains for free. It
 does not show the boundary of what the system can do, which remains a limitation. The
 best-known controlled comparison of command, menu, and iconic interfaces found that
@@ -204,9 +206,9 @@ intent into commands executed through the standard Linux command-line toolchain,
 accuracy, safety, and context-awareness of natural-language-to-Bash translation are of
 central relevance to its design.
          The standard dataset for this task is NL2Bash, from Lin and colleagues [26]:
+
 over nine thousand English descriptions paired with Bash commands, collected from
 question-and-answer sites, tutorials, and course material. It supplies the human-written
-
 commands of this study’s evaluation corpus (Chapter 3, Section 1.2(a)). Because its
 commands were collected for translation rather than for safety, most of them are read-
 only, and that corpus is therefore sized against the labels it must contain rather than
@@ -215,17 +217,17 @@ drawn as the dataset comes.
 Their work constructs a manually verified test set of 600 instruction–command pairs and
 a training set of 40,939 pairs, and it introduces a functional-equivalence heuristic that
 reaches 95% confidence in determining whether two Bash commands produce the same
+
 effect, allowing automated evaluation to move beyond exact-string matching to a
 measure of whether a generated command actually accomplishes the intended task.
-
 Parsing the model’s output and supplying examples in the prompt improve accuracy
-reliably; fine-tuning on their data helps the smaller models (Llama 3.2 1B rises from 0.12
-to 0.37) but lowers the accuracy of some larger ones, among them Qwen2.5-Coder 7B.
 
 ──────── p. 24 ────────
                                                                                              24
 
 
+reliably; fine-tuning on their data helps the smaller models (Llama 3.2 1B rises from 0.12
+to 0.37) but lowers the accuracy of some larger ones, among them Qwen2.5-Coder 7B.
 Its authors note the limits of their work: a test set of only 600 cases, a training set too
 large to verify by hand, English prompts and one-line commands, and a model-based
 judge whose verdicts vary between runs.
@@ -234,9 +236,9 @@ model is supported by the large-scale evaluation of Jacobs and colleagues [19], 
 assess a broad range of locally deployable open-source LLMs on Bash command
 generation. Their work provides an empirical anchor for the viability of running natural-
 language-to-Bash translation on local, open-weights models of modest size, the
+
 deployment posture adopted by SynapseOS for reasons of privacy and offline operation.
 Taken together, the shell-and-command-line thread establishes that natural-language-to-
-
 Bash translation is tractable, that safety and reversibility are central rather than incidental
 concerns, and that local deployment is feasible.          Evaluations with users are few:
 programmers given the suggestions of Tellina, which translates sentences into Bash
@@ -253,6 +255,7 @@ generated command may run; analyses, which reason about what a shell program doe
 and recovery mechanisms, which restore a system after the fact. Each supplies part of
 what the study needs. What none of them does, as this section shows, is decide before a
 command runs whether its effects can be undone, ask when they cannot, and measure
+
 that decision against what commands actually do.
 
 ──────── p. 25 ────────
@@ -504,46 +507,46 @@ compares the surveyed approaches on these properties.
 Table 2.1. Approaches to the safety of shell commands, compared on the properties the
 study’s algorithm combines.
 
-  Approach             Acts on       Knows           Composition      Restores
+  Approach            Acts on        Knows           Composition      Restores
                                      what will       and run-         what was
                                      change          time targets     lost
 
-  Pattern-list         The pend‐     No:             Partly: some     No
-  guards: Codex        ing           matches         wrappers
-  CLI, cc-safety-      command       patterns        and nested
+  Pattern-list        The pend‐      No:             Partly: some     No
+  guards: Codex       ing            matches         wrappers
+  CLI, cc-safety-     command        patterns        and nested
   net [22, 40]                                       shells
 
-  Design pro‐          The pend‐     After run‐      Not needed       Proposed:
-  posal: NaSh          ing           ning it, in a                    from
-  [13]                 command       sandbox                          stashed old
+  Design pro‐         The pend‐      After run‐      Not needed       Proposed:
+  posal: NaSh         ing            ning it, in a                    from
+  [13]                command        sandbox                          stashed old
                                                                       versions
 
-  Shell program        A script’s    Partly:         Through          No
-  analyses:            text          CoLiS, for      their own
+  Shell program       A script’s     Partly:         Through          No
+  analyses:           text           CoLiS, for      their own
   ABash, Smoosh,                     policy prop‐    semantics
   CoLiS [4, 12,                      erties such
   33]                                as
                                      idempo‐
                                      tence
 
-  Ahead-of-time        A script’s    Yes: mod‐       Yes: by sym‐     No
-  analysis: SaSh       text          eled effects,   bolic
+  Ahead-of-time       A script’s     Yes: mod‐       Yes: by sym‐     No
+  analysis: SaSh      text           eled effects,   bolic
   [24]                               to find bugs    execution
 
-  Snapshot hooks       The pend‐     Partly:         Partly: not      Yes: named
-  and wrappers:        ing           parsed tar‐     by proven        targets, or
-  SafeShell,           command       gets or         read-only        the working
+  Snapshot hooks      The pend‐      Partly:         Partly: not      Yes: named
+  and wrappers:       ing            parsed tar‐     by proven        targets, or
+  SafeShell,          command        gets or         read-only        the working
   doover, airbag                     wrapped         dry runs         directory
   [3, 7, 45]                         commands
 
-  Running in a         The com‐      After run‐      Not needed       Yes: the
-  semisolate: try      mand, run     ning it                          user applies
-  [23]                 over a                                         or discards
-                       union
-                       filesystem
+  Running in a        The com‐       After run‐      Not needed       Yes: the
+  semisolate: try     mand, run      ning it                          user applies
+  [23]                over a                                          or discards
+                      union
+                      filesystem
 
-  Agent                An agent’s    No              Not needed       Yes: every‐
-  workspace            workspace                                      thing since
+  Agent               An agent’s     No              Not needed       Yes: every‐
+  workspace           workspace                                       thing since
   snapshots:                                                          the snapshot
   ANOLISA [2]
 
@@ -594,10 +597,12 @@ OS transactions,   built or
 intrusion recov‐   logged for
 ery [6, 11, 44]    it
 
-This study         The pend‐     Yes: its ef‐    Yes: com‐        Yes: exactly
-                   ing           fect set        posed and        what the
-                   command                       resolved be‐     plan
+This study         The pend‐     Yes: its ef‐    Yes: com‐        By design:
+                   ing           fect set        posed and        from what
+                   command                       resolved be‐     the plan
                                                  fore it runs     captured
+                                                                  (tested,
+                                                                  Chapter 4)
 
 ──────── p. 34 ────────
                                                                                       34
@@ -750,7 +755,7 @@ conventional use, are future work. It is a conversational interface layer for th
 desktop that translates natural-language intent into shell commands under a confirmation
 
 ──────── p. 38 ────────
-                                                                                           38
+                                                                                            38
 
 
 gate driven by the analysis. The closest prior design, NaSh [13], proposes guardrails for
@@ -768,29 +773,30 @@ command acts on files.
 
 2.10 Review of the Methodological Literature
          The methodological literature bears here on the evaluation of the algorithm,
-which follows established practice for judging program analyses. A sound analysis is
+which follows established practice for judging program analyses. An analysis designed
 
-judged first by what it misses, its false negatives, and only then by what its false alarms
-cost, since soundness is the property it claims; silent loss is therefore the primary measure
-and needless confirmation the cost. Ground truth for every command that acts on files is
-observed by execution, not assigned by judges, and the 80 commands whose effects lie
-outside the filesystem are labeled from a fixed table. Execution is the standard by which
-executable semantics of the shell are validated against what shells actually do [12], and it
-underlies the scoring of generated Bash commands against what was intended [57]. Part
-of the corpus comes from a public dataset, NL2Bash [26], so the evaluation does not rest
-only on commands written by the analysis’s own authors. Ablation, rerunning the
-analysis with each component switched off, tests the claim that particular components
-produce the result. Comparisons scoring every system on the same commands use the
+to be sound is judged first by what it misses, its false negatives, and only then by what its
+false alarms cost, since soundness is the property it aims at and has to be tested for; silent
+loss is therefore the primary measure and needless confirmation the cost. Ground truth
+for every command that acts on files is observed by execution, not assigned by judges,
+and the 80 commands whose effects lie outside the filesystem are labeled from a fixed
+table. Execution is the standard by which executable semantics of the shell are validated
+against what shells actually do [12], and it underlies the scoring of generated Bash
+commands against what was intended [57]. Part of the corpus comes from a public
+dataset, NL2Bash [26], so the evaluation does not rest only on commands written by the
+analysis’s own authors. Ablation, rerunning the analysis with each component switched
+off, tests the claim that particular components produce the result. Comparisons scoring
 
-standard paired-proportion tests: McNemar’s exact test on the commands two systems
-handle differently [34], Wilson intervals for each proportion [60], Newcombe intervals
-for each difference [36], and Holm’s correction [15] across each family of tests.
-Chapter 3, Sections 1.2, 3.1, and 3.2 give the design.
+every system on the same commands use the standard paired-proportion tests:
+McNemar’s exact test on the commands two systems handle differently [34], Wilson
 
 ──────── p. 39 ────────
                                                                                           39
 
 
+intervals for each proportion [60], Newcombe intervals for each difference [36], and
+Holm’s correction [15] across each family of tests. Chapter 3, Sections 1.2, 3.1, and 3.2
+give the design.
           Chapter 3 details how this methodology is instantiated: the corpus, the ground
 truth, the baselines, the ablations, and the statistical tests.
 
@@ -799,10 +805,10 @@ truth, the baselines, the ablations, and the statistical tests.
 2.11 Summary
           This chapter reviewed two literatures. The first, on which the study’s algorithm
 builds, is program analysis, with abstract interpretation and type-and-effect systems [9,
+
 20, 53] as its formal basis. Around it, the command guards of natural-language shells
 and coding agents [13, 22, 40] decide by permission rather than by effect; the static
 analyses of shell programs [4, 12, 33] target properties adjacent to recoverability but not
-
 recoverability itself, and SaSh [24], which models a program’s effects before it runs,
 reports bugs and restores nothing; recovery mechanisms, from snapshots, including
 ANOLISA’s [2], to operating system transactions [6, 11, 44, 47, 49], restore after the
@@ -819,19 +825,19 @@ comparison of Whiteside and colleagues [58], cautions that a conversational inte
 must earn its place, which shapes the platform’s design. The shell thread, most directly
 related to the proposed design, showed that natural-language-to-Bash translation is
 tractable [57], that safety and reversibility are central [13], and that local deployment is
-feasible [19], leaving the extension from shell to session open. The graphical-agent
-literature across web, mobile, and desktop [10, 16, 17, 25, 28, 37, 46, 56, 66–68, 70] set
-the field’s architectural patterns and its recurring bottleneck of visual grounding, and the
 
 ──────── p. 40 ────────
                                                                                                      40
 
 
+feasible [19], leaving the extension from shell to session open. The graphical-agent
+literature across web, mobile, and desktop [10, 16, 17, 25, 28, 37, 46, 56, 66–68, 70] set
+the field’s architectural patterns and its recurring bottleneck of visual grounding, and the
 accessibility thread [14, 35, 41, 42, 54] revealed a complementary limitation a general
+
 conversational interface layer could address. Finally, the evaluation literature [62, 64, 65]
 traced a capability ceiling that remains low on long-horizon work and a methodological
 gap: interfaces are seldom evaluated comparatively against the conventional workflow
-
 with real users, and, in the surveyed corpus, not at the level of the operating system itself.
           Taken together, the surveyed works reveal the fourfold gap set out in the
 synthesis: no measured analysis that decides, before a generated command runs, whether
@@ -857,14 +863,14 @@ Notes
            agent whose action space consists of operations on a graphical user interface — typically
            clicks, key presses, scrolls, and text entry — usually driven by a large language model or a
            multimodal (vision-language) model that additionally accepts images as input.
-        2. Grounding is the problem of mapping a model’s textual plan onto a concrete operation in the
-           environment. Visual grounding is the specific subproblem of identifying the on-screen pixel
-           region corresponding to a referenced interface element — repeatedly identified in the
 
 ──────── p. 41 ────────
-                                                                                           41
+                                                                                              41
 
 
-surveyed literature as the principal bottleneck for graphical agents, and one that a command-
-line approach avoids by grounding intent into shell commands rather than into screen
-coordinates.
+2. Grounding is the problem of mapping a model’s textual plan onto a concrete operation in the
+   environment. Visual grounding is the specific subproblem of identifying the on-screen pixel
+   region corresponding to a referenced interface element — repeatedly identified in the
+   surveyed literature as the principal bottleneck for graphical agents, and one that a command-
+   line approach avoids by grounding intent into shell commands rather than into screen
+   coordinates.

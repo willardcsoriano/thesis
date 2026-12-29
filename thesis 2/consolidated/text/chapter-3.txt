@@ -709,26 +709,27 @@ may capture more than the command needs. The effect model treats every write as 
 in place, so where a command in fact replaces a file, as sed -i, a move onto an existing
 
 file, and git reset --hard do, the file is copied although a hardlink would have restored it.
-This extra cost is the price of soundness, never a loss of data. Second, the proposition
-concerns cost, and sufficiency rests on the mechanisms working as described, which is
-tested and not proved (Chapter 4). The execution pipeline also saves, outside the plan,
-the files a line moves into a folder that the same line creates (as hardlinks, or as copies
-where the line also writes into that folder), because the analysis cannot prove that the
-folder will exist when the move runs; these saves are not part of P and are not counted in
-C(P). Third, the proof is the evidence for minimality with respect to E, and the corpus
-experiments test sufficiency, by restoring and comparing the tree, not cost.             The
-proposition is checked separately against an exact baseline: on small generated instances,
-candidate sets of captures are searched by executing the command and undoing it from
+This extra cost is the price of the one-sided rule: a gap of this kind captures more than
+was needed and loses no data, and in the enumeration check every such plan restored
+(Chapter 4, Section 4.3(f)). Second, the proposition concerns cost, and sufficiency rests
+on the mechanisms working as described, which is tested and not proved (Chapter 4).
+The execution pipeline also saves, outside the plan, the files a line moves into a folder
+that the same line creates (as hardlinks, or as copies where the line also writes into that
+folder), because the analysis cannot prove that the folder will exist when the move runs;
+these saves are not part of P and are not counted in C(P). Third, the proof is the
+evidence for minimality with respect to E, and the corpus experiments test sufficiency, by
+restoring and comparing the tree, not cost. The proposition is checked separately against
+an exact baseline: on small generated instances, candidate sets of captures are searched
 
 ──────── p. 61 ────────
-                                                                                          61
+                                                                                                61
 
 
-each, and the cheapest set that restores is compared with the plan. That baseline is
-relative to what the command does, not to E, so it measures the first limit as well as the
-proposition; Chapter 4, Section 4.3(f) reports it.
+by executing the command and undoing it from each, and the cheapest set that restores is
+compared with the plan. That baseline is relative to what the command does, not to E, so
+it measures the first limit as well as the proposition; Chapter 4, Section 4.3(f) reports it.
             Parts (a) to (c) are stated formally together below, so that the analysis can be
-checked directly rather than reconstructed from prose.         Appendix A lists the per-
+checked directly rather than reconstructed from prose.           Appendix A lists the per-
 command rules the analysis builds on, and Appendix B traces worked examples through
 
 it.
@@ -838,7 +839,7 @@ function PLAN(E, M)
     if p was created earlier in c then continue   // nothing to lose
 
 ──────── p. 63 ────────
-                                                                                         63
+                                                                                            63
 
 
       if p is tracked and unmodified in a repository whose commit
@@ -861,11 +862,14 @@ function PLAN(E, M)
  leaves, analyzes wrappers, sh -c strings, and loops as the commands they run, and calls
   RESOLVE for targets known only at run time; RESOLVE learns run-time targets by
  running only a form of the command proven to have no effects; VERDICT and PLAN
-  decide and cover. UNRESOLVED and UNKNOWN are the sentinels that give the
-         analysis its one-sided soundness: they can only push the verdict toward
- UNRECOVERABLE. Apart from a path created earlier in the same line, which held
- nothing to lose, a move (a removal whose data survives at another path, and stays there
-           to the end of the line) is the only removal PLAN does not capture.
+ decide and cover. UNRESOLVED and UNKNOWN are the sentinels through which
+   the one-sided rule is built into the algorithm: in Algorithm 1 they can only push the
+  verdict toward UNRECOVERABLE. That is a property of the algorithm as written;
+ whether the implementation keeps it is tested, not proved (Chapter 4, Sections 4.1 and
+  4.3). Apart from a path created earlier in the same line, which held nothing to lose, a
+ move (a removal whose data survives at another path, and stays there to the end of the
+
+                    line) is the only removal PLAN does not capture.
 
 
 
