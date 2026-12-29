@@ -675,7 +675,7 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | `curl` | -o, -O, -D, -c write their files; a request that sends data or uses a method other than GET or HEAD is unrecoverable; -K, -J, trace, cache and code options, a -w format that writes a file, and URL patterns that name files are unresolved |
 | `dd` | writes the of= file; a raw device is unrecoverable |
 | `gawk` | as awk |
-| `git` | per subcommand: reset --hard captures HEAD and every dirty tracked file; clean is resolved by clean -n; checkout, restore, switch -f and stash capture the dirty tracked files they overwrite; checkout -b and stash record an inverse; rm and mv as the file rules; history rewrites, forced pushes, and branch or tag deletion are unrecoverable; an unknown subcommand is opaque |
+| `git` | per subcommand: reset --hard captures HEAD and every dirty tracked file; reset --soft and --mixed (the default) that name a commit record the commit the branch was on, and every reset but --soft also captures the index; clean is resolved by clean -n; checkout, restore, switch -f and stash capture the dirty tracked files they overwrite; checkout REV -- PATHS and restore --source=REV capture each file that differs from REV, and the index; checkout -b and stash record an inverse; rm and mv as the file rules; config that writes a setting, and remote set-url, are unrecoverable, because the old value is not kept; history rewrites, forced pushes, and branch or tag deletion are unrecoverable; an unknown subcommand is opaque |
 | `gunzip` | as gzip, in reverse: each recognised suffix (.gz, .tgz to .tar, ...) is replaced, and a file with no recognised suffix is skipped |
 | `gzip` | writes the compressed file (NAME.gz, or the -S suffix) and removes the original unless -k; the removal is captured, because the output is different bytes, not a move; -r walks directories, which are otherwise skipped; -c, -t, -l are read-only; -N on decompression and any option not modelled are unresolved |
 | `install` | as cp; -d creates directories |
@@ -685,13 +685,13 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | `mv` | moves each source: onto a new name, a create plus a removal that undo reverses by moving back; onto an existing name, an overwrite (captured); -n skips; a backup option asks |
 | `nawk` | as awk |
 | `prename` | as rename |
-| `rename` | resolved by rename -n (both the util-linux and the Perl tool): each rename is a move, and onto an existing name also an overwrite |
+| `rename` | resolved by rename -n -v, reading both output streams and the exit status (both the util-linux and the Perl tool): each rename is a move, and onto an existing name also an overwrite |
 | `rm` | removes each existing operand; a directory only with -r; -r on / or a top-level directory is unrecoverable |
 | `rmdir` | removes each operand that is an empty directory; a non-empty one fails and changes nothing |
 | `rsync` | resolved by rsync --dry-run --itemize-changes: creates, overwrites, and --delete removals; a remote host is unrecoverable; options that change the source, run a remote command, or write a file even in a dry run are unresolved |
 | `sed` | -i overwrites each file, and -i.SUF also leaves a backup; a script with w, W, or e is opaque, and with -i it asks while the files edited are still saved; otherwise read-only |
 | `shred` | unrecoverable whenever a target exists: it destroys content on purpose |
-| `sort` | -o FILE writes FILE; otherwise read-only |
+| `sort` | -o FILE writes FILE; --compress-program runs a program and is opaque; otherwise read-only |
 | `tar` | create, append, update, concatenate and --delete write the archive (and a -g snapshot file), and --remove-files removes the inputs (captured), wherever the archive goes; extract is resolved by tar -tf and writes or creates each member and the directories above it, replacing (and capturing) a file that stands where a directory is extracted; -P, --transform, an archive on standard input, or a list of inputs from a file with --remove-files are unresolved; -I with a program other than a compressor, --to-command and other program hooks are opaque; a remote archive is unrecoverable; list and diff are read-only |
 | `tee` | writes each file operand (- and devices excepted) |
 | `touch` | creates each missing file; an existing file only gets new times, which lose nothing; -c creates nothing |
