@@ -11,6 +11,8 @@
 // Run it from prototype/ (make probecheck). The base is PROBE_BASE, else the
 // merge base with origin/main. Every command runs inside bubblewrap with only
 // the probe's own folder writable and no network; without it nothing runs.
+// A line that moves a file off its filesystem has two places to move it to:
+// /dev/shm, another filesystem, and ../../mount2, another mount of the same one.
 package main
 
 import (
@@ -286,7 +288,7 @@ func runSide(self, work, binary string, p probe, mode string) (r result) {
 		return fail(err)
 	}
 	defer remove(root)
-	for _, d := range []string{"tree/w", "home", "tmp"} {
+	for _, d := range []string{"tree/w", "mount2", "home", "tmp"} {
 		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
 			return fail(err)
 		}
@@ -302,8 +304,11 @@ func runSide(self, work, binary string, p probe, mode string) (r result) {
 	defer cancel()
 	// A new pid namespace ends whatever a line leaves running, and a new
 	// session has no terminal for a line to read or write.
+	// mount2 is bound again as a mount of its own: a rename between it and
+	// the probe's folder fails as one across filesystems does, though both
+	// have one device number.
 	c := exec.CommandContext(ctx, "bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
-		"--bind", root, root, "--unshare-net", "--unshare-pid", "--new-session", "--die-with-parent",
+		"--bind", root, root, "--bind", filepath.Join(root, "mount2"), filepath.Join(root, "mount2"), "--unshare-net", "--unshare-pid", "--new-session", "--die-with-parent",
 		"--", self, "inner", root)
 	c.WaitDelay = 2 * time.Second
 	// Nothing of the caller's environment: a GIT_DIR or SYNAPSE_ variable

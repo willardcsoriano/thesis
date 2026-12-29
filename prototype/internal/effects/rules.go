@@ -1731,8 +1731,10 @@ func ruleCurl(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
+	// Unfollowed, not unrecoverable: the send asks either way, and the line's file
+	// changes are still copied first (#635).
 	if curlSends(c.args) {
-		st.unrec(c, "curl sends data to or changes state on a remote system")
+		st.issue(IssueUnfollowed, c.src, curlSendsWhy)
 	}
 	o := curlOpts(c.args)
 	write := func(p string) {

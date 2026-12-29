@@ -92,6 +92,19 @@ type Move struct {
 	// made by the line (an earlier part replaced the file before moving it, as
 	// sed -i does) and is removed; the original comes back from its own capture.
 	NewExisted bool `json:"new_existed,omitempty"`
+	// Copy is set on a move mv may make by copying, to another filesystem:
+	// what arrives at NewPath is then a new file, removed by undo while the
+	// original comes back from the trash.
+	Copy *MoveCopy `json:"copy,omitempty"`
+}
+
+// MoveCopy is what undoing a move that copied needs.
+type MoveCopy struct {
+	// Saved lists the paths saved in the trash that what arrived was copied
+	// from, none for one the line made itself.
+	Saved []string `json:"saved,omitempty"`
+	// EmptyDir is the mode of the empty folder a folder replaced.
+	EmptyDir *os.FileMode `json:"empty_dir,omitempty"`
 }
 
 // IDOf returns the identity of the file at p, without following a symlink.
@@ -807,30 +820,59 @@ func Apply(e Entry) []error {
 		}
 	}
 	var stuck stuckSet
+	takeBack := func(m Move, newAbs string) {
+		if stuck.holds(newAbs) || stuck.within(newAbs) {
+			return
+		}
+		if err := e.removeCopy(m); err != nil {
+			errs = append(errs, err)
+			stuck.add(newAbs)
+		}
+	}
 	for i := len(e.Moves) - 1; i >= 0; i-- {
 		m := e.Moves[i]
 		newAbs := filepath.Join(e.Dir, m.NewPath)
 		back := m
-		if m.ID != nil {
+		// another: the destination holds the file of a different move, which
+		// goes back where that one says, and is never taken for a copy.
+		another := false
+		if m.ID != nil || m.Copy != nil {
 			id, ok := IDOf(newAbs)
 			if !ok {
-				continue // nothing there: the move never happened, or its file went on
+				continue
 			}
-			if id != *m.ID {
+			if m.ID == nil || id != *m.ID {
 				other, known := byID[id]
-				if !known {
+				switch {
+				case known:
+					back, another = other, true
+				case m.Copy != nil:
+					// The original comes back from its own capture.
+					takeBack(m, newAbs)
+					continue
+				default:
 					// Its data, if an original, comes back from its own capture.
-					if !m.NewExisted && !stuck.holds(newAbs) {
+					switch {
+					case m.NewExisted || stuck.holds(newAbs):
+					case !e.accountedFor(i):
+						errs = append(errs, fmt.Errorf("%s was left as it is: it is not the file that was at %s, and nothing was saved of that one", m.NewPath, m.OldPath))
+						stuck.add(newAbs)
+					default:
 						if err := os.Remove(newAbs); err != nil {
 							errs = append(errs, fmt.Errorf("removing %s: %w", m.NewPath, err))
 						}
 					}
 					continue
 				}
-				back = other
 			}
 		}
 		to := filepath.Join(e.Dir, back.OldPath)
+		// A copy cannot be renamed back, even one given the inode number
+		// its original had.
+		if m.Copy != nil && !another && MayCopy(newAbs, to) {
+			takeBack(m, newAbs)
+			continue
+		}
 		if stuck.holds(to) {
 			errs = append(errs, fmt.Errorf("%s was not moved back to %s, which holds a file that could not be moved back", m.NewPath, back.OldPath))
 			stuck.add(newAbs)
@@ -1009,6 +1051,15 @@ func (s stuckSet) holds(abs string) bool {
 	return false
 }
 
+// within reports whether a stuck path lies inside the folder abs.
+func (s stuckSet) within(abs string) bool {
+	if len(s.paths) == 0 {
+		return false
+	}
+	abs = inRealFolder(abs) + "/"
+	return slices.ContainsFunc(s.paths, func(p string) bool { return strings.HasPrefix(p, abs) })
+}
+
 // sameFile reports whether abs is a stuck file under any name.
 func (s stuckSet) sameFile(abs string) bool {
 	id, ok := IDOf(abs)
@@ -1096,7 +1147,7 @@ func restoreTargets(e Entry) restoreSet {
 	for _, m := range e.Moves {
 		abs := filepath.Join(e.Dir, m.OldPath)
 		r.paths = append(r.paths, abs)
-		if m.ID != nil {
+		if m.ID != nil && m.Copy == nil {
 			r.originals[abs] = *m.ID
 		}
 	}

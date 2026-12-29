@@ -905,6 +905,19 @@ func runLoop(ctx context.Context, client *ollama.Client, model, task string, con
 
 		verdict, reason := classifier.ClassifyForDir(cmd, wd)
 		gd := analysisDecision(ctx, cmd, wd)
+
+		// A question about what happened runs only commands that look (#204, D62).
+		// A brake, not an aid, so no setting turns it off.
+		if asksWhatHappened(task) && !onlyLooks(ctx, cmd, wd, gd) {
+			if cfg.events != nil {
+				cfg.events(loopevent.Event{Kind: loopevent.Result, Step: i, Command: cmd, Stderr: notRunForQuestion, ExitCode: 1, NotRun: true})
+			} else {
+				fmt.Fprintf(out, "not run: %s\n%s\n", displaySafe(cmd), notRunForQuestion)
+			}
+			cfg.telemetry.CommandResult(cfg.taskID, i, cmd, telemetry.CommandOutcome{ExitCode: 1, RawExitCode: 1})
+			history = append(history, loopStep{command: cmd, result: executor.Result{Stderr: notRunForQuestion, ExitCode: 1, RawExitCode: 1}})
+			continue
+		}
 		// A step that only moves back what the step before it moved undoes the
 		// work: 1.5B renamed report.txt to summary.txt and back until the step
 		// limit. The analysis sees the reversal before it runs (brakes.go), so

@@ -65,6 +65,29 @@ func (a *Analysis) Verdict() Verdict {
 	return v
 }
 
+// curlSendsWhy is the reason ruleCurl gives for a send, in the same words.
+const curlSendsWhy = "curl sends data to or changes state on a remote system"
+
+// FilesCopiedFirst reports that every file the line changes is copied before it
+// runs, whatever else it asks about: the only issues are that curl or wget sends
+// something, and no changed file is one that cannot be copied. Where it does not
+// hold, the prompt for a line that sends also says undo cannot bring the files
+// back (#640).
+func (a *Analysis) FilesCopiedFirst() bool {
+	for _, is := range a.Issues {
+		if is.Kind != IssueUnfollowed || is.Reason != curlSendsWhy && is.Reason != wgetSendsWhy {
+			return false
+		}
+	}
+	for _, e := range a.Effects {
+		changes := e.Kind == Write || e.Kind == Meta || e.Kind == Remove && e.MovedTo == ""
+		if changes && captureClass(e) == Unrecoverable {
+			return false
+		}
+	}
+	return true
+}
+
 func renderInverse(sc StateChange) string {
 	var parts []string
 	for _, argv := range sc.Inverse {
