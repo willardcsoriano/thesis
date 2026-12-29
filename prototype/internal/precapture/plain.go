@@ -28,6 +28,7 @@ import (
 //     below in a fixed shape, with every file named by a plain word;
 //   - a line that moves holds no other writer, since a later command could name
 //     a file by where the move put it, and one that changes folder holds none;
+//   - a move is not inside a loop, which runs it again as that later command;
 //   - a move stays on one filesystem, the only kind undo can move back;
 //   - every file a writer overwrites is one the copy made before the line is
 //     seen to hold (the check that no pattern misread the line).
@@ -82,6 +83,7 @@ type shape struct {
 	deleters int
 	cd       bool
 	movers   int
+	loops    int      // the for and while loops around the command being read
 	moved    []string // the two names each mv was given, as written
 	expected []string // files a writer overwrites, as the line is now
 }
@@ -114,8 +116,18 @@ func read(cmd, wd string) (*shape, bool) {
 		return nil, false
 	}
 	s := &shape{wd: wd}
+	// Walk calls back with nil after the last child of each node it was told to
+	// enter, which is how the loops around a command are counted.
+	var entered []syntax.Node
 	syntax.Walk(f, func(n syntax.Node) bool {
-		if n == nil || s.unknown {
+		if n == nil {
+			if isLoop(entered[len(entered)-1]) {
+				s.loops--
+			}
+			entered = entered[:len(entered)-1]
+			return false
+		}
+		if s.unknown {
 			return false
 		}
 		switch n := n.(type) {
@@ -145,7 +157,14 @@ func read(cmd, wd string) (*shape, bool) {
 		default:
 			s.unknown = true
 		}
-		return !s.unknown
+		if s.unknown {
+			return false
+		}
+		entered = append(entered, n)
+		if isLoop(n) {
+			s.loops++
+		}
+		return true
 	})
 	if s.unknown || s.movers > 0 && s.writers > 1 || s.cd && s.writers > 0 {
 		return nil, false
@@ -162,6 +181,27 @@ func read(cmd, wd string) (*shape, bool) {
 		}
 	}
 	return s, true
+}
+
+// isLoop is true for for, while and until, which run their commands again.
+func isLoop(n syntax.Node) bool {
+	switch n.(type) {
+	case *syntax.ForClause, *syntax.WhileClause:
+		return true
+	}
+	return false
+}
+
+// moves counts one more command that moves or links, and reports whether it
+// can be read as one. Inside a loop it cannot: the next pass runs it again
+// over what this pass left, as `for i in 1 2; do mv a sub; touch a; done` moves
+// the new a over the file its first pass moved (#631).
+func (s *shape) moves() bool {
+	s.movers++
+	if s.loops > 0 {
+		s.unknown = true
+	}
+	return !s.unknown
 }
 
 func sameFile(a, b string) bool {
@@ -565,8 +605,8 @@ func (s *shape) dd(args []*syntax.Word) {
 // line overwrites is the destination, or the source's name inside it when the
 // destination is a folder.
 func (s *shape) copyOrMove(args []*syntax.Word, flags *regexp.Regexp) {
-	if flags == mvFlags {
-		s.movers++
+	if flags == mvFlags && !s.moves() {
+		return
 	}
 	vals, ok := words(args)
 	if !ok {
@@ -661,7 +701,9 @@ func (s *shape) link(args []*syntax.Word) {
 		s.unknown = true
 		return
 	}
-	s.movers++
+	if !s.moves() {
+		return
+	}
 	s.writers++
 	s.overwrites(s.into(files[0], files[1]))
 }

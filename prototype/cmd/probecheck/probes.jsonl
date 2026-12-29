@@ -189,6 +189,26 @@
 {"name": "630-63", "setup": "echo keep > a.txt; echo 'logfile = a.txt' > rc; mkdir h; echo 'logfile = a.txt' > h/.wgetrc; echo old > out; echo old > x; echo old > b.txt; echo http://127.0.0.1:1/x > urls; echo '-Oa.txt http://127.0.0.1:1/x' > opts", "line": "echo http://127.0.0.1:1/x | WGETRC=rc xargs wget -q; cp b.txt x.1"}
 {"name": "630-64", "setup": "echo keep > a.txt; echo 'logfile = a.txt' > rc; mkdir h; echo 'logfile = a.txt' > h/.wgetrc; echo old > out; echo old > x; echo old > b.txt; echo http://127.0.0.1:1/x > urls; echo '-Oa.txt http://127.0.0.1:1/x' > opts", "line": "printf '%s\\n' http://127.0.0.1:1/x http://127.0.0.1:1/x | WGETRC=rc xargs -n1 wget -q"}
 {"name": "630-65", "setup": "echo keep > a.txt; echo 'logfile = a.txt' > rc; mkdir h; echo 'logfile = a.txt' > h/.wgetrc; echo old > out; echo old > x; echo old > b.txt; echo http://127.0.0.1:1/x > urls; echo '-Oa.txt http://127.0.0.1:1/x' > opts", "line": "WGETRC=rc wget -q -P h http://127.0.0.1:1/x; rm b.txt"}
+{"name": "631-01", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-02", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a b; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-03", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "n=0; while [ $n -lt 2 ]; do mv a sub/deep; touch a; n=$((n+1)); done", "modes": ["strict", "capture", "off"]}
+{"name": "631-04", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "n=0; until [ $n -ge 2 ]; do mv a sub/deep; touch a; n=$((n+1)); done", "modes": ["strict", "capture", "off"]}
+{"name": "631-05", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do (mv a sub/deep); touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-06", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do { mv a sub/deep; }; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-07", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do for j in 1; do mv a sub/deep; done; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-08", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do test -e a && mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-09", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do if true; then mv a sub/deep; fi; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-10", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do command mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-11", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep/a; echo n > a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-12", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv -f a b; cp c a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-13", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do ln -f a b; echo n$i > a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-14", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2 3; do mv a b; mv b c; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-15", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for ((i=0;i<2;i++)); do mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-16", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep; touch a; done; mv b sub/deep", "modes": ["strict", "capture", "off"]}
+{"name": "631-17", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "touch a; for i in 1 2; do mv a sub/deep; : > a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-18", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep & wait; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-19", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do echo x | mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-20", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do x=$(mv a sub/deep); touch a; done", "modes": ["strict", "capture", "off"]}
 {"name": "633-01", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo X > sub/deep/x; echo S > sub/s", "line": "mv a sub/deep", "modes": ["off"]}
 {"name": "633-02", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo X > sub/deep/x; echo S > sub/s", "line": "mv a sub/deep && false", "modes": ["off"]}
 {"name": "633-03", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo X > sub/deep/x; echo S > sub/s", "line": "mv a sub/deep/x", "modes": ["off"]}
