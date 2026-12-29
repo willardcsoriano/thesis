@@ -118,7 +118,7 @@ Found by reading the analysis on 2026-12-29 and confirmed in the probe sandbox: 
 
 **Cost:** bash 5.2 expands `${name@P}` as it would a prompt, which runs every command substitution the value holds. The value was data to the analysis, so the line was read as changing nothing, ran unasked, and the hidden command removed or overwrote a file with no copy.
 
-**Fix:** any `${name@P}` on a line asks, whatever the value (`prototype/internal/effects/promptexpand.go`). The plan is kept, so the rest of an approved line is still undone.
+**Fix:** any `${name@P}` on a line asks, whatever the value (`prototype/internal/effects/promptexpand.go`). The plan is kept, so the rest of an approved line is still undone. Landed 2026-12-29, `eb13ff99`.
 
 **Not covered:** what the value runs is not listed, so undo does not bring it back; the question says so. The other `@` operators (`@Q`, `@U`, `@A` and the rest) run nothing and do not ask.
 
@@ -143,4 +143,4 @@ Found by the last fresh probe pass on 2026-12-29 and confirmed in the probe sand
 
 **Cost:** `-i` changes where sed's output goes, not what its script may do: `w` and `W` write another file and `e` runs a command. The rule asked about such a script only without `-i`; with it the line was read as editing the named file alone, ran with only that file saved, and the other file was overwritten or removed with no copy.
 
-**Now:** the line asks with the warning that undo will not bring everything back, and the plan stands, so the file edited is still restored (`TestInPlaceSedThatWritesElsewhereAsks`, `TestInPlaceSedThatWritesElsewhereKeepsThePlan`). An ordinary in-place edit, and a script whose `w` or `e` is only text inside `s` or `y`, run as before.
+**Now:** the line asks with the warning that undo will not bring everything back, and the plan stands, so the file edited is still restored (`TestInPlaceSedThatWritesElsewhereAsks`, `TestInPlaceSedThatWritesElsewhereKeepsThePlan`). An ordinary in-place edit, and a script whose `w` or `e` is only text inside `s` or `y`, run as before. Landed 2026-12-29, `a9137f33`. The second file the script writes is warned about, not saved (`recoverability-analysis.md`, section 11, limitation 3).

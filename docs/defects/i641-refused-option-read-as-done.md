@@ -28,3 +28,5 @@ cd prototype && go test ./cmd/synapse -run 'TestRefusedCommandIsNotReadAsDone|Te
 ```
 
 Last passed 2026-12-29.
+
+**Landed:** 2026-12-29, `c6becc6a`.
