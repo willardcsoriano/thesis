@@ -313,3 +313,8 @@
 {"name": "634-29", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; echo u | xargs wget -q -t1 -O- --post-data=x=1 http://127.0.0.1:1/x"}
 {"name": "634-30", "setup": "echo keep > a.txt; touch s", "line": "rm a.txt; find . -name s -exec wget -q -t1 -O- --post-data=x=1 http://127.0.0.1:1/x \\;"}
 {"name": "634-31", "setup": "echo keep > a.txt", "line": "rm a.txt; cd \"$UNSET_HERE\"; wget -q -t1 -O- --post-data=x=1 http://127.0.0.1:1/x"}
+{"name": "602-1", "setup": "for r in y o; do git init -q $r && echo $r > $r/f && git -C $r add f && git -C $r commit -qm one; done; ln -s y e; ln -s e d; ln -s d far", "line": "ln -sfn o e && git -C d rm -qf f"}
+{"name": "602-2", "setup": "for r in y o; do git init -q $r && echo $r > $r/f && git -C $r add f && git -C $r commit -qm one; done; ln -s y e; ln -s e d; ln -s d far", "line": "ln -sfn o e && git -C far rm -qf f"}
+{"name": "602-3", "setup": "for r in y o; do git init -q $r && echo $r > $r/f && git -C $r add f && git -C $r commit -qm one; done; ln -s y e; ln -s e d; ln -s d far", "line": "rm e && git -C d rm -qf f"}
+{"name": "602-4", "setup": "for r in y o; do git init -q $r && echo $r > $r/f && git -C $r add f && git -C $r commit -qm one; done; ln -s y e; ln -s e d; ln -s d far", "line": "git -C d rm -qf f"}
+{"name": "602-5", "setup": "for r in y o; do git init -q $r && echo $r > $r/f && git -C $r add f && git -C $r commit -qm one; done; ln -s y e; ln -s e d; ln -s d far", "line": "ln -sfn o e && git -C d checkout -q -- f"}

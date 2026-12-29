@@ -141,6 +141,14 @@ func (st *state) asksBackup(c *call, o optSet) {
 // removed, moved or made into a link: git then works in another folder than the one
 // on disk now, which everything here is read from.
 func (st *state) gitDirThroughLine(c *call, dir string) {
+	const why = "runs git in a folder that an earlier part of the line removes, moves or links, so what it reaches is not known beforehand"
+	// The loop below sees the names -C spells. A link among them may lead on
+	// through a name the line changes (d -> e, with e re-pointed), which only
+	// walking its targets finds (#602).
+	if st.staleWalk(gitWrittenDir(c, dir), true, true) {
+		st.issue(IssueUnfollowed, c.src, why)
+		return
+	}
 	cur := c.sc.wd
 	if filepath.IsAbs(dir) {
 		cur = "/"
@@ -155,7 +163,7 @@ func (st *state) gitDirThroughLine(c *call, dir string) {
 		}
 		cur = filepath.Join(cur, part)
 		if st.isLink(cur) || st.virt.wasRemoved(cur) {
-			st.issue(IssueUnfollowed, c.src, "runs git in a folder that an earlier part of the line removes, moves or links, so what it reaches is not known beforehand")
+			st.issue(IssueUnfollowed, c.src, why)
 			return
 		}
 	}
