@@ -3019,9 +3019,9 @@ Issue Line               Frozen round-7              Final analyzer           Te
                          analyzer
 
 346   git config         Ran unasked with no         Asks: git config         TestGitSetting
-      user.email         undo entry; the old         changes a setting, and   WritesAsk
-      new@example.       value is kept nowhere.      the old value is not
-      invalid            What is lost is a setting   kept
+      user.name          undo entry; the old         changes a setting, and   WritesAsk
+      Newname            value is kept nowhere.      the old value is not
+                         What is lost is a setting   kept
                          and not a file, and the
                          check, which does not
                          compare git’s
