@@ -325,6 +325,7 @@ func (a *Analyzer) analyzeText(ctx context.Context, text string, sc *scope, dept
 	// A script inside another is a child shell, or an eval taken for one: see
 	// onCondition.
 	n := len(virt.made)
+	st.plain = depth == 0 && plainLine(f.Stmts)
 	st.stmts(f.Stmts, sc)
 	if depth > 0 {
 		st.unsureSince(n)
@@ -540,6 +541,10 @@ type pipeCtx struct {
 }
 
 type state struct {
+	// plain is set when the whole line is plainLine, so its child shells run to their
+	// ends (#620).
+	plain bool
+
 	// globOverChange is set while expanding words when a glob reads a directory
 	// whose names an earlier part of the line changed (see expand).
 	globOverChange bool
@@ -653,35 +658,46 @@ func (st *state) onCondition(f func()) {
 	f()
 }
 
-// plainCommands cannot end the shell that runs them.
-var plainCommands = strings.Fields(`cat cp echo ln mkdir mv printf rm rmdir touch true false`)
+// plainCommands print nothing through the shell, and none of them can end it.
+var plainCommands = strings.Fields(`cp ln mkdir mv rm rmdir touch true false`)
 
-// printers make no folder, so a redirect of theirs that fails leaves none unmade.
-var printers = strings.Fields(`cat echo printf`)
-
-// runsToItsEnd reports whether a child shell running list is sure to reach the end of
-// it: only plainCommands, only printers redirecting, and no expansion that can end the
-// shell, as ${x?} can, or an unset variable under set -u.
-func runsToItsEnd(list []*syntax.Stmt) bool {
+// plainLine reports whether list is only calls of plainCommands with words taken as
+// written and no redirects, in child shells or not. Nothing on such a line can set an
+// option, a limit or an output that would end a child shell before its last step.
+func plainLine(list []*syntax.Stmt) bool {
 	for _, s := range list {
-		x, ok := s.Cmd.(*syntax.CallExpr)
-		if !ok || len(x.Args) == 0 {
+		if s.Negated || s.Background || s.Coprocess || len(s.Redirs) > 0 {
 			return false
 		}
-		name := x.Args[0].Lit()
-		if !slices.Contains(plainCommands, name) ||
-			len(s.Redirs) > 0 && !slices.Contains(printers, name) {
-			return false
-		}
-		expands := false
-		syntax.Walk(s, func(n syntax.Node) bool {
-			switch n.(type) {
-			case *syntax.ParamExp, *syntax.ArithmExp:
-				expands = true
+		switch x := s.Cmd.(type) {
+		case *syntax.Subshell:
+			if !plainLine(x.Stmts) {
+				return false
 			}
-			return !expands
-		})
-		if expands {
+		case *syntax.CallExpr:
+			if len(x.Assigns) > 0 || len(x.Args) == 0 || !slices.Contains(plainCommands, x.Args[0].Lit()) ||
+				slices.ContainsFunc(x.Args, func(w *syntax.Word) bool { return !asWritten(w.Parts) }) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// asWritten reports whether a word's parts hold no expansion, one of which can end the
+// shell, as ${x?} can. A glob cannot here: failglob is set only by shopt, which plainLine
+// refuses, or by the environment, which already asks.
+func asWritten(parts []syntax.WordPart) bool {
+	for _, p := range parts {
+		switch x := p.(type) {
+		case *syntax.Lit, *syntax.SglQuoted:
+		case *syntax.DblQuoted:
+			if !asWritten(x.Parts) {
+				return false
+			}
+		default:
 			return false
 		}
 	}
@@ -863,7 +879,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		// What a child shell makes is as certain as the same steps in braces, unless
 		// one of them can end the child early (#620).
 		run := func() { st.stmts(x.Stmts, sc.clone()) }
-		if len(s.Redirs) == 0 && runsToItsEnd(x.Stmts) {
+		if st.plain {
 			run()
 		} else {
 			st.onCondition(run)

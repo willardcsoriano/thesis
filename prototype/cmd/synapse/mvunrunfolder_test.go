@@ -55,15 +55,32 @@ func TestMoveOntoFolderNeverMadeIsUndoneOrSaidNotToBe(t *testing.T) {
 		"set -e; (false; mkdir new) | cat; mv e new",
 		"set -e; { (false; mkdir new); echo; } | cat; mv e new",
 		"false && (mkdir new); mv e new",
+		// #620 review: more ways a child shell ends before its mkdir.
+		"(echo x > e/keep; mkdir new); mv e new",
+		"(printf -v 'a[1/0]' x; mkdir new); mv e new",
+		"(printf -v 'a[1/0]' x; mkdir new); mv a.txt new",
+		"(printf -v'a[1/0]' x; mkdir new); mv a.txt new",
+		"(printf -v 'a[1/0]' x; mkdir new); cp b new; mv a.txt new",
+		"set -u; (printf -v 'a[nope]' x; mkdir new); mv a.txt new",
+		"shopt -s failglob; (echo nomatch*; mkdir new); mv e new",
+		"shopt -s failglob; (true nomatch*; mkdir new); mv a.txt new",
+		"{ (printf %100000s x; mkdir new); } > >(true); mv a.txt new",
+		"exec > >(true); sleep 0.2; (echo x; mkdir new); mv a.txt new",
+		"ulimit -f 0; (echo x > y; mkdir new); mv a.txt new",
+		"(cp ${nope?} b; mkdir new); mv e new",
+		"(cp \"${nope?}\" b; mkdir new); mv e new",
+		"(x=${nope?} cp a.txt b; mkdir new); mv e new",
+		"(true ${nope?}; mkdir new); mv e new",
+		"(true \"${nope?}\"; mkdir new); mv e new",
 	}
 	// Restored whatever the run said: these warn about the rm, and undo still has to
 	// bring back what the move took into the remade folder.
 	restored := []string{
 		// #620: a child shell that nothing in it can end early made the folder.
 		"(cp a.txt e/keep; mkdir new); mv e new",
-		"(echo x > e/keep; mkdir new); mv e new",
 		"(cp 'a.txt' \"e/keep\"; mkdir new); mv e new",
 		"(mkdir new); mv e new",
+		"( (mkdir new) ); mv e new",
 		"rm -r there && mkdir there; mv e there",
 		"rm -r there && mkdir -p there; mv e there",
 	}
@@ -77,6 +94,7 @@ func TestMoveOntoFolderNeverMadeIsUndoneOrSaidNotToBe(t *testing.T) {
 				put(t, filepath.Join(dir, "there", "x"), "MINE\n")
 				put(t, filepath.Join(dir, "e", "more"), "MORE\n")
 				put(t, filepath.Join(dir, "a.txt"), "A\n")
+				put(t, filepath.Join(dir, "b"), "B\n")
 				t.Chdir(dir)
 				before := treeShape(t, dir)
 				journal := filepath.Join(t.TempDir(), "undo.log")

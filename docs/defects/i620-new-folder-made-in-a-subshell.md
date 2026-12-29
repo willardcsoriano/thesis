@@ -15,9 +15,9 @@ On a line such as `(cp a.txt e/keep; mkdir new); mv e new`, `synapse` asked, and
 
 **Cost:** undo left `e` moved. Its files were at `new/e`, none lost.
 
-**Fix:** a child shell counts as sure to run to its end when it has no redirect of its own, each of its steps is one of a short list of commands that cannot end a shell, only `cat`, `echo` and `printf` redirect, and no word expands a variable or does arithmetic, which can end the shell. Any other subshell is treated as before: what it makes may not exist, and a move into it asks and says so.
+**Fix:** a child shell counts as sure to run to its end only when the whole line is calls of `cp`, `ln`, `mkdir`, `mv`, `rm`, `rmdir`, `touch`, `true` and `false`, in brackets or not, with every word taken as written and no redirect anywhere. On any other line a subshell is treated as before: what it makes may not exist, and a move into it asks and says so. A check of the subshell alone was not enough: a child shell can also end early because of an option, a limit or a closed output set elsewhere on the line, or because a printing builtin is killed while writing.
 
-**Not covered:** a plain `mkdir new > nope/x; mv e new`, with no subshell, still moves `e` to `new`, and its undo stops with an error. Nothing is lost.
+**Not covered:** a line that does anything else beside the subshell, such as printing with `echo`, redirecting or joining steps with `&&`, still asks, and its undo still leaves `e` inside `new`. A plain `mkdir new > nope/x; mv e new`, with no subshell, still moves `e` to `new`, and its undo stops with an error. Nothing is lost.
 
 **Tests:** `TestMoveOntoFolderNeverMadeIsUndoneOrSaidNotToBe`, in the strict and capture modes.
 
