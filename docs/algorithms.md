@@ -654,6 +654,35 @@ What the design got wrong, seen in the run:
 
 **Amended 2026-12-29, a rerun on the code round 8 measured.** Run twice on the dev VM at the commit after round 8's record was merged (`go run ./cmd/planopt -shard I/3 -out OUT_I.jsonl` for I in 0 1 2, then `-summarize`; same seed, 240 instances, development data): 225 checked and 15 asked both times, 39 cost gaps, no recovery failure. The two runs differ in one instance: 184 matches and 2 with no restoring set in the first, 185 and 1 in the second. The instances that fail are `git reset --soft HEAD~1`, not the same one each time: undo's inverse, `git reset --soft <commit>`, exits 128 on some runs, and undo then reports the failure and prints the command to run by hand. Nothing is lost by it, the cause was not looked for (the scope is frozen, D61), and it means the count of matches is good to one instance. The 8 recovery failures of 2026-12-25 (#403) are gone, and the 14 with no restoring set (#404) are down to those one or two.
 
+**Amended 2026-12-29, why the cost gaps rose from 25 to 39.** The code of 2026-12-25 (`d99e343a`) was run again the same day on the same VM and gave its recorded counts exactly (189, 25, 8, 14, 4). The generator did not change in between, so all 240 instances are the same and the two runs were compared one instance at a time. Each gap is labelled by what PLAN holds that the cheapest restoring set does without, read from `plan_captures` and `opt_set` in the check's output.
+
+| What PLAN holds that the cheapest set does without | 2026-12-25 | 2026-12-29 |
+|---|---|---|
+| a copy where a hard link would restore, alone | 12 | 16 |
+| a commit identifier for a reset that does not move the branch, alone | 6 | 0 |
+| those two together | 7 | 0 |
+| a copy of git's index, alone | 0 | 5 |
+| the index copy and the commit identifier | 0 | 6 |
+| the index copy and a copy where a hard link would restore | 0 | 5 |
+| all three | 0 | 7 |
+| all | 25 | 39 |
+
+Counted by kind, a copy where a hard link would restore is in 28 of the 39 (19 of the 25 before), the needless commit identifier in 13 (the same 13 instances as before), and the copy of git's index, a kind the earlier run did not have, in 23.
+
+The 14 added gaps are not lines that restore worse. Nine of them did not restore at all on 2026-12-25 and now do, at more than the cheapest cost; five pay for a copy this check cannot see the use of.
+
+- **5 are `git checkout HEAD~1 -- FILE`.** They had an empty plan and no set of captures restored them (#404). The fix (`c59e7f73`, defect 48) plans them: it copies the file where a hard link would do, and it copies the index.
+- **4 are `mv SRC DST && echo x > DST` onto a DST that exists.** They were recovery failures: PLAN's own plan did not restore (#403). The fix (defect #403) copies both files. The cheapest set copies SRC, which the line writes into under its new name, and hard-links DST, which the move replaces and never writes into. The other 4 of the 8 failures, where DST did not exist, now match.
+- **5 are `git reset --hard HEAD~1`,** which matched before with the commit identifier alone. The same fix as the first makes every reset except `--soft` copy the index, 281 bytes in each of these, so that what was staged comes back. The check judges restoration on the files, `HEAD` and the refs, and none of the 23 gaps that carry the copy has anything staged, so the cheapest set does without it (the 3 instances of `git reset HEAD~1`, where the index is what changes, need the copy and match). The gap is real under the cost model and is the price of restoring staged state, which these instances do not exercise.
+
+The 13 gaps for a `git reset --hard` with no target, or with `HEAD`, are the same instances as before; each now carries the index copy as well. The other 12 of the 25 are unchanged.
+
+The other counts moved as follows. Eleven instances that matched are now asked about and left the checked set, which is why it fell from 236 to 225: `cp F n && rm F && mv n F` (5), `rm F && echo x > F` (4) and `mv A B && echo x > A` (2), all lines that make or write a name they removed or moved away, which ask since D60. Eight of the 14 with no restoring set now match: `git reset --soft HEAD~1` (5 of its 6) and `git reset HEAD~1` (3). So the matches went 189 + 8 + 4 − 11 − 5 = 185.
+
+What is left where no set restores is `git reset --soft HEAD~1` alone: 2 of its 6 instances in the first run of the day and a different 1 in the second, 3 of the 6 across both. The plan is the inverse command, `git reset --soft <commit>`; on those runs it exits 128 when undo applies it, so the branch stays one commit back. A soft reset changes no file, so the branch is all that differs; the check's output names the failed command and does not list entries. This is a fault in undo that comes and goes, not a cost gap, and it is not fixed here (D61).
+
+Rerun with: `go run ./cmd/planopt -shard I/3 -out OUT_I.jsonl` for I in 0 1 2, at `d99e343a` and at the current commit, then compare the rows with the same `family`, `setup` and `cmd`.
+
 ### Round 8x — a failure-oriented partition (design, written 2026-12-25 before any draw)
 
 **Problem.** Every corpus so far keeps only a command that exits 0 inside the time limit, inside the fixture and with the programs it needs ([#379](https://github.com/willardcsoriano/thesis/issues/379), the adviser's third finding). A line can destroy files part-way and then fail, be interrupted by a signal or a timeout, or stop at a failing stage, and the analysis was never asked about one. `oracle.Run` returns no label for such a line, so the gap lies in the instrument, not in the sampling. The recovery check already executes a line whatever its exit status; only the ground truth was missing.
