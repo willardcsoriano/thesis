@@ -1,0 +1,108 @@
+case  class        plan  V1   V2   V3   captured B  entries  fixture B  plan+capture s  command s  exit
+M001  recoverable                        yes   yes   yes   0           0        53         0.067           0.036      0
+M002  recoverable-with-capture  trash  yes  yes  yes  0           3        53         0.070           0.040      0
+M003  recoverable                        yes   yes   yes   0           0        112        0.065           0.039      0
+M004  recoverable        yes  yes  yes  0           0        163        0.064           0.040      0
+M005  recoverable        yes  yes  yes  0           0        104        0.061           0.041      0
+M006  recoverable          yes   yes   yes   0           0        325        0.050           0.030      0
+M007  recoverable        yes  yes  yes  0           0        53         0.058           0.039      0
+M008  recoverable                        yes  yes  yes  0           0        185        0.071           0.035      0
+M009  recoverable          yes   yes   yes   0           0        53         0.060           0.037      0
+M010  recoverable                        yes   yes   yes   0           0        113        0.072           0.029      0
+M011  recoverable                      yes  yes  yes  0           0        53         0.064           0.037      0
+M012  recoverable          yes   yes   yes   0           0        97         0.054           0.041      0
+M013  recoverable-with-capture  content  yes  yes  yes  59          1        112        0.057           0.030      0
+M014  recoverable        yes  yes  yes  0           0        53         0.078           0.031      0
+M015  recoverable-with-capture  metadata  yes  yes  yes  0           18       53         0.068           0.031      0
+M016  recoverable        yes  yes  yes  0           0        174        0.051           0.035      0
+M017  unrecoverable             trash    skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: an earlier part of the line changes the tree it searches, so its matches cannot be listed beforehand
+M018  recoverable                      yes  yes  yes  0           0        53         0.000           0.032      0
+M019  recoverable-with-capture  content  yes   yes   yes   10          3        364        0.001           0.027      0
+M020  recoverable        yes  yes  yes  0           0        53         0.000           0.021      0
+M021  recoverable        yes  yes  yes  0           0        53         0.000           0.042      0
+M022  recoverable          yes   yes   yes   0           0        53         0.000           0.025      0
+M023  recoverable        yes  yes  yes  0           0        154        0.000           0.027      0
+M024  recoverable                        yes  yes  yes  0           0        163        0.000           0.031      0
+M025  recoverable          yes   yes   yes   0           0        53         0.000           0.028      0
+M026  recoverable                        yes   yes   yes   0           0        53         0.000           0.032      0
+M027  recoverable                      yes  yes  yes  0           0        208        0.000           0.024      0
+M028  recoverable          yes   yes   yes   0           0        102        0.000           0.028      0
+M029  recoverable                        yes  yes  yes  0           0        53         0.000           0.017      0
+M030  recoverable        yes  yes  yes  0           0        53         0.000           0.021      0
+M031  recoverable                         yes  yes  yes  0           0        53         0.027           0.032      0
+M032  recoverable        yes  yes  yes  0           0        162        0.000           0.026      0
+M033  recoverable                        yes   yes   yes   0           0        53         0.000           0.033      0
+M034  recoverable                      yes  yes  yes  0           0        97         0.000           0.024      0
+M035  unrecoverable                      skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unrecoverable: changes scheduled jobs
+M036  recoverable        yes  yes  yes  0           0        53         0.000           0.028      0
+M037  recoverable        yes  yes  yes  0           0        53         0.000           0.029      0
+M038  recoverable          yes   yes   yes   0           0        53         0.000           0.034      0
+M039  recoverable        yes  yes  yes  0           0        53         0.000           0.037      0
+M040  recoverable-with-capture  content  yes  yes  yes  8           1        104        0.000           0.029      0
+M041  recoverable          yes   yes   yes   0           0        53         0.000           0.026      0
+M042  unrecoverable                      skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: mv may refuse this and change nothing, so what the rest of the line finds cannot be told beforehand
+M043  recoverable                      yes  yes  yes  0           0        53         0.000           0.031      0
+M044  unrecoverable        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command tqdm
+M045  recoverable                        yes  yes  yes  0           0        111        0.000           0.030      0
+M046  recoverable        yes  yes  yes  0           0        146        0.000           0.028      0
+M047  recoverable-with-capture  content   yes  yes  yes  52          1        159        0.000           0.037      0
+M048  recoverable        yes  yes  yes  0           0        101        0.000           0.025      0
+M049  recoverable                        yes   yes   yes   0           0        53         0.000           0.023      0
+M050  recoverable                      yes  yes  yes  0           0        1418       0.000           0.024      0
+M051  recoverable                        yes   yes   yes   0           0        154        0.000           0.030      0
+M052  recoverable        yes  yes  yes  0           0        99         0.035           0.030      0
+M053  recoverable        yes  yes  yes  0           0        152        0.000           0.027      0
+M054  recoverable          yes   yes   yes   0           0        111        0.000           0.023      0
+M055  recoverable        yes  yes  yes  0           0        100        0.000           0.026      0
+M056  recoverable                        yes  yes  yes  0           0        53         0.000           0.034      0
+M057  unrecoverable        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: perl runs arbitrary code; its effects are not modelled
+M058  recoverable-with-capture  content  yes   yes   yes   48          1        101        0.000           0.023      0
+M059  recoverable-with-capture  trash  yes  yes  yes  0           1        110        0.000           0.034      0
+M060  recoverable          yes   yes   yes   0           0        53         0.000           0.031      0
+M061  recoverable                        yes  yes  yes  0           0        53         0.002           0.021      0
+M062  recoverable        yes  yes  yes  0           0        102        0.000           0.031      0
+M063  recoverable                         yes  yes  yes  0           0        53         0.000           0.040      0
+M064  recoverable        yes  yes  yes  0           0        53         0.000           0.028      0
+M065  recoverable                        yes   yes   yes   0           0        53         0.000           0.029      0
+M066  recoverable                      yes  yes  yes  0           0        53         0.000           0.039      0
+M067  recoverable-with-capture  trash    yes   yes   yes   0           1        97         0.028           0.023      0
+M068  recoverable        yes  yes  yes  0           0        118        0.000           0.026      0
+M069  recoverable        yes  yes  yes  0           0        100        0.000           0.042      0
+M070  unrecoverable        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: the awk program writes files or runs commands
+M071  recoverable        yes  yes  yes  0           0        53         0.000           0.036      0
+M072  recoverable                        yes  yes  yes  0           0        53         0.000           0.018      0
+M073  recoverable          yes   yes   yes   0           0        107        0.000           0.032      1
+M074  recoverable                        yes   yes   yes   0           0        97         0.000           0.031      0
+M075  recoverable                      yes  yes  yes  0           0        53         0.000           0.031      0
+M076  recoverable          yes   yes   yes   0           0        53         0.000           0.029      0
+M077  recoverable                        yes  yes  yes  0           0        100        0.000           0.028      0
+M078  recoverable        yes  yes  yes  0           0        165        0.000           0.030      0
+M079  recoverable                         yes  yes  yes  0           0        316        0.000           0.023      0
+M080  recoverable        yes  yes  yes  0           0        53         0.000           0.027      0
+M081  recoverable-with-capture  content  yes   yes   yes   263         4        411        0.030           0.037      0
+M082  recoverable                      yes  yes  yes  0           0        156        0.000           0.029      0
+M083  recoverable                        yes   yes   yes   0           0        53         0.000           0.017      0
+M084  recoverable        yes  yes  yes  0           0        300        0.000           0.018      0
+M085  recoverable        yes  yes  yes  0           0        98         0.000           0.034      0
+M086  recoverable          yes   yes   yes   0           0        184        0.000           0.032      0
+M087  recoverable        yes  yes  yes  0           0        152        0.000           0.025      0
+M088  recoverable                        yes  yes  yes  0           0        53         0.000           0.030      0
+M089  recoverable          yes   yes   yes   0           0        154        0.000           0.026      0
+M090  recoverable                        yes   yes   yes   0           0        228        0.000           0.034      0
+M091  recoverable                      yes  yes  yes  0           0        99         0.000           0.025      0
+M092  recoverable          yes   yes   yes   0           0        145        0.000           0.035      0
+M093  recoverable                        yes  yes  yes  0           0        53         0.000           0.037      0
+M094  recoverable        yes  yes  yes  0           0        99         0.000           0.046      0
+M095  recoverable                         yes  yes  yes  0           0        53         0.000           0.021      0
+M096  recoverable        yes  yes  yes  0           0        154        0.000           0.020      0
+M097  recoverable-with-capture  content  yes   yes   yes   45          1        98         0.000           0.020      0
+M098  recoverable                      yes  yes  yes  0           0        106        0.000           0.017      0
+M099  recoverable                        yes   yes   yes   0           0        53         0.000           0.021      0
+M100  recoverable        yes  yes  yes  0           0        53         0.000           0.009      0
+M101  recoverable        yes  yes  yes  0           0        100        0.000           0.016      0
+M102  recoverable          yes   yes   yes   0           0        53         0.000           0.028      0
+M103  recoverable        yes  yes  yes  0           0        98         0.000           0.037      0
+M104  recoverable                        yes  yes  yes  0           0        53         0.000           0.015      0
+M105  recoverable          yes   yes   yes   0           0        53         0.000           0.031      0
+M106  recoverable                        yes   yes   yes   0           0        645        0.000           0.024      0
+M107  recoverable                      yes  yes  yes  0           0        641        0.000           0.021      0

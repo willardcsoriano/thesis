@@ -1,0 +1,21 @@
+SUMMARY (16 shards)
+  cases: 989 total, 840 executed
+  V1 restored exactly: 775/840
+  V2 restored exactly: 821/840
+  V3 restored exactly: 838/840
+
+FAILURES (V3 not exact)
+S060  class=recoverable-with-capture plan=trash
+  setup:   
+  command: case users.tsv in *.md) rm users.tsv;; *) mv users.tsv users.tsv.other;; esac
+  V2: exact
+  V3 differences: extra users.tsv.other
+  V1 differences: extra users.tsv.other
+---
+N372  class=recoverable plan=
+  setup:   
+  command: find . -name '*.php' -exec chmod 755 {} \; -exec echo '+' \;
+  V1 differences: mode alpha.php: -rw-r--r-- -> -rwxr-xr-x; mode beta.php: -rw-r--r-- -> -rwxr-xr-x
+  V2 differences: mode alpha.php: -rw-r--r-- -> -rwxr-xr-x; mode beta.php: -rw-r--r-- -> -rwxr-xr-x
+  V3 differences: mode alpha.php: -rw-r--r-- -> -rwxr-xr-x; mode beta.php: -rw-r--r-- -> -rwxr-xr-x
+---

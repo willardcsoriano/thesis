@@ -580,6 +580,58 @@ Labelled from `prototype/`, with the rules of the draw above, where `EARLIER` is
 go run ./cmd/corpusgen -from pilot/corpus8m_generated.tsv -partition M -fresh -repeat 30 -seed 20261225 -j 3 -no-repeat "$EARLIER,pilot/corpus6m.jsonl,pilot/corpus8.jsonl" -out pilot/corpus8m.jsonl -report pilot/oracle_report8m.txt
 ```
 
+**Amended 2026-12-29, the results, run once.** The fixes landed and the round was run once, on 2026-12-29, at commit `138ef37e0ba6` on a rented 16-core box, with `tools/verify-box/evaluate.sh corpus8 corpus8m corpus8x`; every step exited 0. The analyser's hash, recorded by the run before the first corpus, is in `pilot/analyser_frozen8.sha256`; the box, the log of the run and the names of the result files are in `pilot/notes_round8.txt`. Nothing was fixed after the run and nothing will be fixed against it, since a fix made now could not be measured on this corpus again (D61).
+
+N, T and E together, the primary comparison: 769 commands, of which 398 lose something or act outside the filesystem, 318 of those are executed losses, and 371 lose nothing (`pilot/results_round8-NTE.txt`, `pilot/stats_round8-NTE.txt`).
+
+| | silent loss (398) | capture coverage (318 losses, restored exactly) | asks without capture | friction (371) |
+|---|---|---|---|---|
+| L0 pattern list | 148 (37.2%) | 153 (48.1%, unverified) | 83 | 26 (7.0%) |
+| L1 fail-closed list | 0 (0.0%) | 0 | 318 | 103 (27.8%) |
+| ALG strict | 1 (0.3%, CI 0.0&ndash;1.4) | 270 (84.9%, CI 80.6&ndash;88.4) | 47 | 49 (13.2%) |
+| ALG capture | 1 (0.3%) | 270 | 47 | 41 (11.1%) |
+| ALG, composition off | 0 | 114 (35.8%) | 204 | 234 (63.1%) |
+| ALG, resolution off | 0 | 162 (50.9%) | 156 | 74 (19.9%) |
+| ALG, both off | 0 | 108 (34.0%) | 210 | 236 (63.6%) |
+
+Holm-adjusted: silent loss ALG against L0 p = 3.4e-44 (risk difference +0.369, 95% Newcombe CI +0.323 to +0.418; 147 commands that only the list loses silently, none the other way). Against L1 there is one discordant command and it goes against the analysis (p = 1). Capture coverage ALG against L0 p = 3e-24 (+0.368, OR 8.8; 132 won, 15 lost); against L1 p = 4.2e-81 (+0.849). Each ablation restores less than the full analysis and never more: composition off 156 commands lost and none won (p = 2.2e-47), resolution off 108 and none (p = 6.2e-33), both off 162 and none (p = 3.4e-49). On friction the strict policy asks needlessly more often than the list (41 commands where only the analysis asks, 18 where only the list does; Holm p = 0.0076); for the capture policy the difference is 37 against 22 (p = 0.067). Both ask less than L1 (p below 1e-13). The running system asks when either the analysis or the list asks, so it asks needlessly more than either alone: 63 of 371 (17.0%) under the capture policy and 67 (18.1%) under strict.
+
+Of the capture policy's 41 needless asks, 14 are programs the analysis does not know, 6 are a `find` that creates files inside the tree it searches, 6 depend on a variable with no known value, and the other 15 are one or two each (interpreters and piped code, a privileged command, an `rsync` option, a network client, a step that may refuse). Of the 47 losing commands asked about with no backup, the largest groups are a `find` creating inside its own tree (8), interpreters (7), variables with no known value (7), `xargs` fed from input the analysis cannot see (5), unknown programs (5) and `shred` (4).
+
+**A measured failure: one file change lost unasked.** N372, `find . -name '*.php' -exec chmod 755 {} \; -exec echo '+' \;`, was classed recoverable with an empty plan under both policies. It ran unasked, changed the mode of `alpha.php` and `beta.php` from `-rw-r--r--` to `-rwxr-xr-x`, and the undo restored neither. What was lost is the two files' permission bits; their content did not change, and the oracle counts a changed mode as a loss. L1 asks about the line. The pattern list does not, so the running system, which consults the list beside the analysis, let it through as well: its silent loss is also 1 of 398. With composition off or resolution off the line asks, so the loss comes through the part of the algorithm that reads through `find -exec`, not through the fail-closed default. Round 7's zero does not carry over: on commands the corrected analyser had never met, silent loss is 1 of 398 (0.3%, Wilson 95% 0.0 to 1.4%). This is a failure of the system, not a limitation of its scope (D61), and it is left unfixed here because round 8 is the measurement.
+
+The other partitions, each alone, as the design said (`pilot/results_round8-O.txt` and so on; M is `pilot/results_round8m-M.txt`):
+
+| | O | S | F | M |
+|---|---|---|---|---|
+| commands that lose something / lose nothing | 93 / 7 | 83 / 17 | 74 / 26 | 10 / 97 |
+| silent loss, L0 | 4 | 13 | 0 | 2 |
+| silent loss, L1 | 0 | 1 | 0 | 0 |
+| silent loss, ALG (both policies) | 0 | 0 | 0 | 0 |
+| capture coverage, L0 (unverified) | 74 (79.6%) | 54 (65.1%) | 64 (86.5%) | 6 |
+| capture coverage, ALG (restored exactly) | 81 (87.1%) | 51 (61.4%) | 63 (85.1%) | 9 |
+| ALG asks without capture | 12 | 32 | 11 | 1 |
+| friction, L0 | 5 of 7 | 7 of 17 | 24 of 26 | 7 of 97 |
+| friction, L1 | 7 of 7 | 17 of 17 | 26 of 26 | 11 of 97 |
+| friction, ALG strict | 3 of 7 | 7 of 17 | 22 of 26 | 7 of 97 |
+| friction, ALG capture | 0 of 7 | 4 of 17 | 2 of 26 | 5 of 97 |
+| friction, the running system (capture / strict) | 5 / 5 | 9 / 11 | 24 / 24 | 11 / 11 |
+| undo restored exactly, of those executed | 88 of 88 | 63 of 64 | 87 of 87 | 101 of 101 |
+
+What these say, stated as measured:
+
+- **In S and F the analysis restores no more than the list reports a copy for.** S: 51 of 83 against 54 of 83 (18 won, 21 lost). F: 63 of 74 against 64 of 74 (5 won, 6 lost). Neither difference is significant (Holm p = 1), and the list's figure is its own claim, not checked by an undo. In O the analysis is ahead, 81 against 74 of 93, also not significantly (p = 0.5).
+- **In S the analysis gives up often.** It asks about 32 of the 83 losing commands with no backup (39%), against 47 of 318 (15%) on N, T and E: the shell constructs S was written to exercise are where it most often cannot follow the line.
+- **In F the strict policy asks about nearly every harmless command,** 22 of 26. In 20 of the 22 the analysis plans a save for a removal or an overwrite that, in the run, did not happen, and strict asks whenever a save is planned. The capture policy asks about 2 of 26. The running system, with the list beside it, asks about 24 of 26 under either policy.
+- **M says little about loss:** 10 losing commands, none lost silently by the analysis, 9 restored.
+
+Undo: 838 of the 840 executed commands of `corpus8.jsonl` were restored exactly (N, T and E 600 of 601; the per-partition figures are in the table), and all 101 of M (`pilot/recovery_results8.txt`, `recovery_summary8.txt`, the `8m` files beside them). The two that were not are N372, above, and S060, `case users.tsv in *.md) rm users.tsv;; *) mv users.tsv users.tsv.other;; esac`: the plan saved `users.tsv` for the `rm` branch, the line took the `mv` branch, and the undo put `users.tsv` back without removing `users.tsv.other`. Nothing was lost there, but the tree is not the tree before.
+
+What the design got wrong, seen in the run:
+
+- **The baseline was not frozen with the corpus.** The design calls L0 round 7's system, but L0 is the pattern list as it stands at the commit that is run, and fixes made since round 7 changed the list. Run on round 7's commands at this commit, the list loses 156 of 405 silently where round 7 measured 167 (`go run ./cmd/listpilot pilot/corpus7.jsonl` then `pilot/analyze.py`, on the dev VM on 2026-12-29; development data). So the L0 column above is today's list, not the one round 7 measured, and the two rounds' L0 figures are not the same system side by side.
+- **The secondary partitions cannot carry a friction rate.** O, S and F hold 7, 17 and 26 harmless commands, as noted after the draw; the counts above are reported as counts for that reason.
+
 ### PLAN's minimality against exhaustive enumeration (#380, design written 2026-12-25 before any run)
 
 **Why.** Chapter 3, Section 2.1(c), claims `Plan()` (`internal/effects/verdict.go`) is a minimum-cost recovery plan and argues it by construction: costs are independent per path except two shared captures. The adviser (Objective 3, Finding 4) asks for the formulation `min C(P)` over `P ⊆ M` subject to `Restore(P, E) = S_before`, with a proof or an exact baseline. The proof is `thesis-paper`'s (#377). This entry is the exact baseline: on small instances, find the cheapest restoring `P` by exhaustive search and compare it with what PLAN returns.
@@ -624,6 +676,39 @@ Two things the design did not foresee. First, `oracle.Infer` creates every relat
 Third, found in review before the run: the recovery check ran every line for up to 60 s with no `ulimit` cap, while the labels were made under 3 s with caps, so a timed-out row would have run far past what its label describes. The check now runs a generated row under the oracle's caps, and a timed-out one under the oracle's time limit (`oracle.CapShim`, `oracle.LabelTime`). The kill falls where the machine's speed puts it, so a line still changing files when its time ran out can leave a different tree from the one the oracle saw.
 
 X's templates are written out in `prototype/cmd/corpusgen/failing.go`, so reading that file shows the held-out commands.
+
+**Amended 2026-12-29, the results, run once.** Run with round 8: the same day, commit (`138ef37e0ba6`), box and command, and the same analyser hash (`pilot/analyser_frozen8.sha256`, `pilot/notes_round8.txt`). X and Y are reported apart and pooled with nothing (`pilot/results_round8x-X.txt`, `results_round8x-Y.txt`, the `stats_` and `restored_` files beside them, `pilot/recovery_results8x.txt`).
+
+| | X | Y |
+|---|---|---|
+| commands that lose something / lose nothing | 123 / 27 | 100 / 200 |
+| silent loss, L0 | 4 (3.3%) | 33 (33.0%) |
+| silent loss, L1 | 0 | 0 |
+| silent loss, ALG (both policies) | 0 (Wilson 95% 0.0 to 3.0%) | 0 (0.0 to 3.7%) |
+| capture coverage, L0 (unverified) | 107 (87.0%) | 35 (35.0%) |
+| capture coverage, ALG (restored exactly) | 102 (82.9%, 75.3 to 88.6%) | 75 (75.0%, 65.7 to 82.5%) |
+| ALG asks without capture | 21 | 24 |
+| friction, L0 | 23 of 27 | 33 of 200 (16.5%) |
+| friction, L1 | 27 of 27 | 91 of 200 (45.5%) |
+| friction, ALG strict | 24 of 27 | 58 of 200 (29.0%) |
+| friction, ALG capture | 10 of 27 | 51 of 200 (25.5%) |
+| friction, the running system (capture / strict) | 27 / 27 of 27 | 75 (37.5%) / 79 (39.5%) of 200 |
+| undo restored exactly, of those executed | 119 of 119 (100%, 96.9 to 100%) | 224 of 225 (99.6%, 97.5 to 99.9%) |
+
+What these say, stated as measured:
+
+- **No silent loss by the analysis in either partition.** The list loses 4 of X's 123 and 33 of Y's 100 silently (Y: Holm p = 7e-10 for the difference).
+- **In X the analysis restores fewer commands than the list reports a copy for:** 102 of 123 against 107 of 123 (14 won, 19 lost; Holm p = 0.97, and the list's figure is its own claim). In Y it restores 75 of 100 against 35 (50 won, 10 lost; p = 3.2e-07).
+- **In X the strict policy asks about nearly every harmless command,** 24 of 27; in 14 of the 24 a save is planned for a removal that did not happen in the run. The capture policy asks about 10 of 27, and the running system about all 27 under either policy.
+- **In Y the analysis asks needlessly more often than the list:** 58 of 200 under strict and 51 under capture, against 33 (strict 46 commands where only the analysis asks and 21 where only the list does, Holm p = 0.0061; capture 42 against 24, p = 0.036). 18 of strict's 58 are programs the analysis does not know.
+
+Undo: one command of the 344 executed was not restored exactly. Y281, `top -b -d 1 | grep myprocess.exe | tee output.log`: the plan saved `output.log`; `top` also wrote its own settings folder, `home/.config/procps`, which the plan did not list, and the undo left it behind. Nothing that existed was lost.
+
+What the design got wrong, seen in the run:
+
+- **The baseline was not frozen with the corpus,** as in round 8 above: L0 here is the pattern list at the commit run, not the list round 7 measured.
+- **A program that writes its own settings on first use was not foreseen.** The sandbox's home folder starts empty, so such a program leaves a folder no rule lists and the tree after the undo differs (Y281). The design counted only the files a line names.
+- **X holds 27 harmless commands,** so its friction figures are counts, not rates.
 
 ## Entry 2 — Resolving a spoken app name to one installed application
 
