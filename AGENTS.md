@@ -30,7 +30,7 @@ The work is split between one main session, one builder, one reviewer and one pe
 
 ## Evidence in this repository
 
-- Every corpus is frozen by hash before it is measured on. Earlier corpora were drawn after the analyzer was frozen (`pilot/analyser_frozen*.sha256`). Round 8 (#376) was drawn before the #367 fixes, by design, so that they are measured on commands they never saw.
+- Every corpus is frozen by hash before it is measured on. Earlier corpora were drawn after the analyzer was frozen (`pilot/analyser_frozen*.sha256`). Round 8 (#376) was frozen while the #367 fixes were being made (corpus8 on 2026-12-26, five fixes already merged, 177 analyser commits after); it was not run, and no fix was written against it, until they were finished.
 - **Round 8 was run once, on 2026-12-29, at commit `138ef37e`** (step 3 of #376; `prototype/pilot/notes_round8.txt`). Its committed result files are the paper's numbers, beside round 7's, and are never regenerated over. A defect it found (`docs/recoverability-analysis.md`, "Measured failures in round 8") is reported, not fixed against it: a fix made after reading round 8's commands or results cannot be measured on round 8, so it needs a fresh corpus, drawn and frozen first.
 - **Fixers never read a held-out corpus before it is run.** A session fixing a defect never opens, runs or greps a corpus that is frozen and not yet measured, and never derives a test case from it. Reproduce a defect from its issue or from development data. For anyone fixing the analyzer from now on, the same holds for `prototype/cmd/corpusgen/failing.go`, whose templates are partition X (#379).
 - A study batch that exposed a gap becomes development data once that gap is fixed.
