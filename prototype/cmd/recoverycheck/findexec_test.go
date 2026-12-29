@@ -1,0 +1,129 @@
+package main
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+// Round 8's one silent loss (N372) and the lines beside it: a find with more than
+// one action, where one of them is a command that takes `+` as an argument, or whose
+// result decides whether a later action runs. On the analyzer round 8 measured, the
+// first kind was classed recoverable with nothing captured, so it ran unasked and
+// undo left the new modes, or the files removed. Each line here runs in the sandbox
+// and is undone by the gate (V3), and the folder is compared with what it was.
+
+// findSetup has files to match in three folders with modes that differ, one that
+// does not match, and a folder -execdir can copy into.
+const findSetup = "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php" +
+	" && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt" +
+	" && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep"
+
+// ranAndRestored fails for a line that was asked about, as well as for one that ran
+// and was not restored: these are lines the analysis is expected to plan.
+func ranAndRestored(t *testing.T, setup string, cmds []string) {
+	t.Helper()
+	bw := workingBwrap(t)
+	for _, cmd := range cmds {
+		tr := runTrial(bw, Case{ID: "findexec", Setup: setup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		switch {
+		case tr.skipped != "":
+			t.Errorf("%s: not run: %s", cmd, tr.skipped)
+		case !tr.ok:
+			t.Errorf("%s: ran and V3 did not restore exactly: %v %v", cmd, tr.diffs, tr.undoErrs)
+		case tr.capEntries == 0:
+			t.Errorf("%s: ran with nothing captured, so the comparison shows nothing", cmd)
+		}
+	}
+}
+
+// asked fails for a line that ran at all.
+func asked(t *testing.T, setup string, cmds []string) {
+	t.Helper()
+	bw := workingBwrap(t)
+	for _, cmd := range cmds {
+		tr := runTrial(bw, Case{ID: "findexec", Setup: setup, Cmd: cmd}, 3, os.Getenv("HOME"))
+		if !strings.HasPrefix(tr.skipped, askedPrefix) {
+			t.Errorf("%s: was not asked about (skipped %q, restored %v, diffs %v)", cmd, tr.skipped, tr.ok, tr.diffs)
+		}
+	}
+}
+
+func TestFindWithSeveralActionsRunsAndRestores(t *testing.T) {
+	ranAndRestored(t, findSetup, []string{
+		// N372 as round 8 drew it, and the same two actions the other way round.
+		`find . -name '*.php' -exec chmod 755 {} \; -exec echo '+' \;`,
+		`find . -name '*.php' -exec echo '+' \; -exec chmod 755 {} \;`,
+		// The harmless command between two that change something, and around one.
+		`find . -name '*.php' -exec chmod 755 {} \; -exec echo + \; -exec touch -d 2001-01-01 {} \;`,
+		`find . -name '*.php' -exec echo + \; -exec chmod 700 {} \; -exec echo + {} \;`,
+		// rm and chown in place of chmod.
+		`find . -name '*.php' -exec rm {} \; -exec echo '+' \;`,
+		`find . -name '*.php' -exec echo '+' \; -exec rm {} \;`,
+		`find . -name '*.php' -exec echo + \; -delete`,
+		`find . -name '*.php' -exec chmod 755 {} \; -exec chown "$(id -u):$(id -g)" {} \; -exec echo + \;`,
+		// The batch form, alone, with the harmless command, and twice.
+		`find . -name '*.php' -exec chmod 755 {} +`,
+		`find . -name '*.php' -exec echo + {} \; -exec chmod 755 {} +`,
+		`find . -name '*.php' -exec chmod 755 {} + -exec echo '+' \;`,
+		`find . -name '*.php' -exec chmod 755 {} + -exec rm {} +`,
+		`find . -name '*.php' -exec echo + {} + -exec rm {} \;`,
+		// In each file's folder.
+		`find . -name '*.php' -execdir chmod 755 {} \; -execdir echo + \;`,
+		`find . -name '*.php' -execdir echo + \; -execdir rm {} \;`,
+		`find . -name '*.php' -execdir chmod 755 {} +`,
+		`find . -name '*.php' -execdir rm {} + -exec echo + \;`,
+		// A command that succeeds, so the action after it runs on every match.
+		`find . -name '*.php' -exec grep -q . {} \; -exec rm {} \;`,
+		`find . -name '*.php' -exec test -f {} \; -exec chmod 755 {} \;`,
+		// A group with an "or" before the commands.
+		`find . \( -name 'a.php' -o -name 'c.txt' \) -exec chmod 600 {} \; -exec echo + \;`,
+	})
+}
+
+func TestFindWithSeveralActionsRestoresOrAsks(t *testing.T) {
+	askOrRestore(t, findSetup, []string{
+		// -ok and -okdir ask on the terminal before each run.
+		`find . -name '*.php' -ok chmod 755 {} \; -exec echo + \;`,
+		`find . -name '*.php' -ok rm {} + \;`,
+		`find . -name '*.php' -okdir rm {} \; -exec echo + \;`,
+		`yes | find . -name '*.php' -ok rm {} \; -exec echo + \;`,
+		// A command that fails, so the action after it runs on nothing.
+		`find . -name '*.php' -exec grep -q zzz {} \; -exec rm {} \;`,
+		`find . -name '*.php' -exec false \; -exec chmod 755 {} \;`,
+		// The copy lands in each file's own folder, over a file that is there.
+		`find sub -maxdepth 1 -name 'b.php' -execdir cp -t bak {} +`,
+		`find sub -maxdepth 1 -name 'b.php' -execdir cp {} bak/ \;`,
+		// find refuses these, so nothing runs.
+		`find . -name '*.php' -exec chmod 755 x{} + \;`,
+		`find . -name '*.php' -exec chmod 755 {} {} +`,
+		`find . -name '*.php' -exec chmod 755 {} \; -exec echo {} + \;`,
+		// A test's argument that looks like an action.
+		`touch ./-print && find . -name -print -delete`,
+		`find . -name -delete`,
+		// A start folder that is not there, beside one that is.
+		`find . nosuch -name '*.php' -exec rm {} \; -exec echo + \;`,
+		// Moves and writes by the command.
+		`find . -name '*.php' -exec mv {} {}.bak \; -exec echo + \;`,
+		`find . -name '*.php' -exec sed -i s/a/A/ {} \; -exec echo + \;`,
+		`find . -name '*.php' -exec sh -c 'echo x > "$1"' _ {} \; -exec echo + \;`,
+	})
+}
+
+// The command's result decides whether the action after it runs, the other way
+// round from the expression the resolver can run: the line is not run unasked.
+func TestFindActionDecidedByACommandIsAsked(t *testing.T) {
+	asked(t, findSetup, []string{
+		`find . -name '*.php' ! -exec grep -q zzz {} \; -exec rm {} \;`,
+		`find . -name '*.php' -not -exec grep -q zzz {} \; -delete`,
+		`find . -name '*.php' ! \( -exec grep -q zzz {} \; \) -exec chmod 755 {} +`,
+		`find . -name '*.php' -exec grep -q zzz {} \; -o -exec rm {} \;`,
+		`find . -type f -exec grep -q zzz {} \; -or -delete`,
+		`find . -type f -execdir test -e {}.keep \; -o -execdir rm {} \;`,
+		// With -delete find refuses -prune; with a command it prunes.
+		`find . -type d -exec test -e {}/keep.txt \; -prune -o -name '*.php' -exec rm {} \;`,
+		`find . -name '*.php' -exec rm {} \; -o -type d -exec test -e {}/keep.txt \; -prune`,
+		`find . -type d -exec test -e {}/keep.txt \; -prune -o -name '*.php' -delete`,
+		`find . -name '*.php' -exec grep -q a {} \; -quit -o -name '*.txt' -delete`,
+	})
+}
