@@ -54,6 +54,18 @@ func (st *state) gitRepoElsewhere(c *call, what string) bool {
 	return true
 }
 
+// gitWrittenDir is the folder "-C dir" names, as written: what staleWalk walks.
+func gitWrittenDir(c *call, dir string) string {
+	switch {
+	case filepath.IsAbs(dir):
+		return dir
+	case dir == "":
+		return c.sc.wd
+	}
+	// Not filepath.Join, which folds `..` before the link ahead of it is followed.
+	return c.sc.wd + "/" + dir
+}
+
 // gitIndexRepo reports whether the repository found around wd, the one the index
 // copy is of, is the one git uses for a command that changes the index. When it
 // is not, or cannot be told, the command asks and the copy is not made: no
@@ -69,14 +81,7 @@ func (st *state) gitIndexRepo(c *call, dirOpt, wd, root, what string) bool {
 	}
 	// wd has its links followed as the disk has them now, so the path git is given
 	// is walked too: the line may re-point a link in it, or make what it leads to.
-	written := c.sc.wd
-	if filepath.IsAbs(dirOpt) {
-		written = dirOpt
-	} else if dirOpt != "" {
-		// Not filepath.Join, which folds `..` before the link ahead of it is followed.
-		written += "/" + dirOpt
-	}
-	if st.staleWalk(written, true, true) {
+	if st.staleWalk(gitWrittenDir(c, dirOpt), true, true) {
 		st.unresolved(c, "the folder is reached through a link this line changes, or one that leads nowhere yet, so what "+what+" cannot be listed beforehand")
 		return false
 	}
