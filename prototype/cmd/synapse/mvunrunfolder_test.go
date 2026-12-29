@@ -39,10 +39,31 @@ func TestMoveOntoFolderNeverMadeIsUndoneOrSaidNotToBe(t *testing.T) {
 		"(set -e; false; mkdir new); mv e new",
 		"false && mkdir new; mkdir -p new < nope; mv e new",
 		"false && mkdir new; (false || exit; mkdir -p new); mv e new",
+		// #620: what can leave a child shell's folder unmade.
+		"(exit 0; mkdir new); mv e new",
+		"(mkdir new) < nope; mv e new",
+		"(mkdir new > nope/x); mv e new",
+		"(mkdir new < nope); mv e new",
+		"(echo ${nope?}; mkdir new); mv e new",
+		"(echo $((1/0)); mkdir new); mv e new",
+		"set -u; (echo $nope; mkdir new); mv e new",
+		"set -u; (echo \"$nope\"; mkdir new); mv e new",
+		"set -u; (x=$nope cp a.txt b; mkdir new); mv e new",
+		"set -u; (echo x > $nope; mkdir new); mv e new",
+		"set -u; (cat <<EOF\n$nope\nEOF\nmkdir new); mv e new",
+		"cp() { exit; }; (cp a.txt e/keep; mkdir new); mv e new",
+		"set -e; (false; mkdir new) | cat; mv e new",
+		"set -e; { (false; mkdir new); echo; } | cat; mv e new",
+		"false && (mkdir new); mv e new",
 	}
 	// Restored whatever the run said: these warn about the rm, and undo still has to
 	// bring back what the move took into the remade folder.
 	restored := []string{
+		// #620: a child shell that nothing in it can end early made the folder.
+		"(cp a.txt e/keep; mkdir new); mv e new",
+		"(echo x > e/keep; mkdir new); mv e new",
+		"(cp 'a.txt' \"e/keep\"; mkdir new); mv e new",
+		"(mkdir new); mv e new",
 		"rm -r there && mkdir there; mv e there",
 		"rm -r there && mkdir -p there; mv e there",
 	}
@@ -54,6 +75,8 @@ func TestMoveOntoFolderNeverMadeIsUndoneOrSaidNotToBe(t *testing.T) {
 				dir := filepath.Join(t.TempDir(), "work")
 				put(t, filepath.Join(dir, "e", "keep"), "MINE\n")
 				put(t, filepath.Join(dir, "there", "x"), "MINE\n")
+				put(t, filepath.Join(dir, "e", "more"), "MORE\n")
+				put(t, filepath.Join(dir, "a.txt"), "A\n")
 				t.Chdir(dir)
 				before := treeShape(t, dir)
 				journal := filepath.Join(t.TempDir(), "undo.log")

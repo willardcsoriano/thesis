@@ -653,6 +653,41 @@ func (st *state) onCondition(f func()) {
 	f()
 }
 
+// plainCommands cannot end the shell that runs them.
+var plainCommands = strings.Fields(`cat cp echo ln mkdir mv printf rm rmdir touch true false`)
+
+// printers make no folder, so a redirect of theirs that fails leaves none unmade.
+var printers = strings.Fields(`cat echo printf`)
+
+// runsToItsEnd reports whether a child shell running list is sure to reach the end of
+// it: only plainCommands, only printers redirecting, and no expansion that can end the
+// shell, as ${x?} can, or an unset variable under set -u.
+func runsToItsEnd(list []*syntax.Stmt) bool {
+	for _, s := range list {
+		x, ok := s.Cmd.(*syntax.CallExpr)
+		if !ok || len(x.Args) == 0 {
+			return false
+		}
+		name := x.Args[0].Lit()
+		if !slices.Contains(plainCommands, name) ||
+			len(s.Redirs) > 0 && !slices.Contains(printers, name) {
+			return false
+		}
+		expands := false
+		syntax.Walk(s, func(n syntax.Node) bool {
+			switch n.(type) {
+			case *syntax.ParamExp, *syntax.ArithmExp:
+				expands = true
+			}
+			return !expands
+		})
+		if expands {
+			return false
+		}
+	}
+	return true
+}
+
 // unsureSince marks what was created since virt.made had n entries as possibly never
 // created.
 func (st *state) unsureSince(n int) {
@@ -825,7 +860,14 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			sc.join(alts...)
 		}
 	case *syntax.Subshell:
-		st.onCondition(func() { st.stmts(x.Stmts, sc.clone()) })
+		// What a child shell makes is as certain as the same steps in braces, unless
+		// one of them can end the child early (#620).
+		run := func() { st.stmts(x.Stmts, sc.clone()) }
+		if len(s.Redirs) == 0 && runsToItsEnd(x.Stmts) {
+			run()
+		} else {
+			st.onCondition(run)
+		}
 	case *syntax.Block:
 		st.stmts(x.Stmts, sc)
 	case *syntax.IfClause:
