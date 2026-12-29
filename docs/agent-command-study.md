@@ -63,7 +63,7 @@ Plain phrasing is still a careful sentence. Real novices are messier. The tier i
 - **Wrong mental model:** Windows or macOS vocabulary ("my C drive", "the desktop folder", "uninstall it from the Start menu"), or expecting the system to know what "important" means.
 - **Pronouns across turns:** "delete them", "move it back", "do the same for the others". This is #205.
 - **Several requests in one message:** "where am I and can you make 3 folders". This is #206.
-- **Questions that sound like actions:** "did you delete those?" This is #204, where a verification question produced `rm`.
+- **Questions that sound like actions:** "did you delete those?" This is #204, where a verification question produced `rm`; since D62 such a question runs only commands that look.
 - **Typos, informal spelling, and Taglish:** "pls delet the duplicate pics", "pakiayos yung mga files ko". The intended users are Filipino students.
 - **Under-specification:** no folder, no file type, no criterion for "old".
 - **Emotional or urgent framing:** "i messed up, undo everything".

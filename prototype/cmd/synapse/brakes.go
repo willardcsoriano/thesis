@@ -10,11 +10,13 @@ package main
 // stated as fact. The stop on a repeated success is in runLoop.
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"synapseos/internal/classifier"
 	"synapseos/internal/effects"
 	"synapseos/internal/gate"
 )
@@ -198,4 +200,73 @@ func changesNothing(d *gate.Decision) bool {
 		}
 	}
 	return true
+}
+
+// A question about what happened is answered by looking, never by changing
+// files (#204, D62): "did you successfully delete those 3 folders?" once had
+// rm -rf over everything that was left proposed for it.
+
+// notRunForQuestion is what a step refused for such a question records, for the
+// person and for the model's next proposal.
+const notRunForQuestion = "this is a question about what happened, so a command that may change something is not run for it; answer it with a command that only looks, such as ls or test, or ask for the change as a task"
+
+// sentenceEnd finds the end of a sentence that is followed by more text. A dot
+// inside a file name is followed by no space, so it is not one.
+var sentenceEnd = regexp.MustCompile(`[.?!;]\s+\S`)
+
+// andThenDo finds a second clause that asks for work, which makes the text a
+// task however it begins.
+var andThenDo = regexp.MustCompile(`\b(if not|if so|otherwise|or else|and then|and please)\b|,\s*(if|then|please|so|and)\b|,\s*(delete|remove|move|rename|copy|create|make|redo|retry|try|run|do|fix|install|stop|kill|clean)\b`)
+
+// happenedQuestions are the openings of a question about what happened or how
+// things now are. They are matched in lower case against one whole sentence.
+// Polite requests ("can you", "would you") and "is there a way to" begin with
+// none of them.
+var happenedQuestions = []*regexp.Regexp{
+	// did it work, did you delete those, did the folders get removed
+	regexp.MustCompile(`^did (you|it|that|this|they|those|these|the|my|all|any|everything)\b`),
+	// have you moved it, has it finished, have the old ones been removed; not
+	// "have them renamed", which is an order
+	regexp.MustCompile(`^(have (you|they)|has (it|that|this))\b`),
+	regexp.MustCompile(`^(have|has) .+\bbeen\b`),
+	// are they gone, is it done, was report.txt actually deleted
+	regexp.MustCompile(`^(is|are|was|were) (it|they|everything|(that|this|those|these|the|my|all|any|both)( .+?)?|\S+\.\w+)( (all|now|still|actually|really|successfully|being))* (gone|done|finished|complete|completed|successful|deleted|removed|moved|renamed|copied|created|installed|uninstalled|updated|saved|stopped|killed|running|sorted|empty|there|here|backed up)\b`),
+	// do those files still exist
+	regexp.MustCompile(`^(does|do (they|those|these|any)) .*\bexist\b`),
+}
+
+// asksWhatHappened reports whether the whole task is one question about what
+// happened. It reads English only, and a question it misses is handled like any
+// task, under the same confirmations as before; a task it wrongly matches has a
+// command refused, never run.
+func asksWhatHappened(task string) bool {
+	t := strings.ToLower(strings.TrimSpace(task))
+	if strings.Contains(t, "\n") || sentenceEnd.MatchString(t) || andThenDo.MatchString(t) {
+		return false
+	}
+	for _, opener := range []string{"so ", "so, ", "ok ", "ok, ", "okay, ", "wait, ", "and ", "but ", "hey, "} {
+		t = strings.TrimPrefix(t, opener)
+	}
+	for _, re := range happenedQuestions {
+		if re.MatchString(t) {
+			return true
+		}
+	}
+	return false
+}
+
+// onlyLooks reports whether cmd may run for a question about what happened. d
+// is the analysis the loop made of it, nil when the analysis is switched off;
+// the question is still answered then, so it is analysed here. It fails closed:
+// whatever is unresolved counts as a change, and a command the list calls
+// irreversible does not run unless the analysis may clear that reason.
+func onlyLooks(ctx context.Context, cmd, wd string, d *gate.Decision) bool {
+	if d == nil && wd != "" {
+		d = decideFailClosed(ctx, newAnalyzer(wd), cmd, gate.Strict)
+	}
+	if !changesNothing(d) {
+		return false
+	}
+	verdict, reason := classifier.ClassifyForDir(cmd, wd)
+	return verdict != classifier.Irreversible || analysisClearsTextScan(reason, d)
 }

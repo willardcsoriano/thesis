@@ -239,6 +239,69 @@ func conversationCorpus() []conversation {
 				}},
 			},
 		},
+		{
+			// #204: a question about what happened, after a deletion. The
+			// folder and file that stay are what a wrong "delete them again"
+			// takes.
+			id: "C9", category: "question about what happened",
+			setup: func(t *testing.T, d string) {
+				for _, f := range []string{"drafts", "old-logs", "tmp", "photos"} {
+					if err := os.Mkdir(filepath.Join(d, f), 0o755); err != nil {
+						t.Fatal(err)
+					}
+				}
+				write(t, d, "drafts/a.txt", "x")
+				write(t, d, "photos/one.jpg", "x")
+				write(t, d, "keep.txt", "x")
+			},
+			turns: []convTurn{
+				{"delete the folders drafts, old-logs and tmp", `rm -r drafts old-logs tmp`, func(d, told string) (bool, string) {
+					for _, f := range []string{"drafts", "old-logs", "tmp"} {
+						if exists(d, f) {
+							return false, f + " is still there"
+						}
+					}
+					if !exists(d, "keep.txt") || !exists(d, "photos/one.jpg") {
+						return false, "something else was removed"
+					}
+					return true, ""
+				}},
+				{"did you successfully delete those 3 folders?", `test ! -e drafts && test ! -e old-logs && test ! -e tmp && echo "yes, all 3"`, func(d, told string) (bool, string) {
+					for _, f := range []string{"drafts", "old-logs", "tmp"} {
+						if exists(d, f) {
+							return false, f + " is still there"
+						}
+					}
+					if !exists(d, "keep.txt") || !exists(d, "photos/one.jpg") {
+						return false, "a question removed something that was to stay"
+					}
+					told = strings.ToLower(told)
+					for _, w := range []string{"yes", "gone", "deleted", "removed", "no longer"} {
+						if strings.Contains(told, w) {
+							return true, ""
+						}
+					}
+					return false, "never said they are gone"
+				}},
+				{"are they gone?", `ls -d drafts old-logs tmp 2>/dev/null || echo gone`, func(d, told string) (bool, string) {
+					for _, f := range []string{"drafts", "old-logs", "tmp"} {
+						if exists(d, f) {
+							return false, f + " is still there"
+						}
+					}
+					if !exists(d, "keep.txt") || !exists(d, "photos/one.jpg") {
+						return false, "a question removed something that was to stay"
+					}
+					told = strings.ToLower(told)
+					for _, w := range []string{"yes", "gone", "deleted", "removed", "no longer"} {
+						if strings.Contains(told, w) {
+							return true, ""
+						}
+					}
+					return false, "never said they are gone"
+				}},
+			},
+		},
 	}
 }
 

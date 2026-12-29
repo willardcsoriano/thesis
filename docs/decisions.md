@@ -67,6 +67,7 @@ This file records architectural and research design decisions that have been mad
   - [D59 — The user study observes natural use of SynapseOS on one rented server, with no interface comparison](#d59--the-user-study-observes-natural-use-of-synapseos-on-one-rented-server-with-no-interface-comparison)
   - [D60 — Rare line shapes are asked about, not modelled spelling by spelling](#d60--rare-line-shapes-are-asked-about-not-modelled-spelling-by-spelling)
   - [D61 — The fix scope is frozen before round 8; what is left is measured and stated as a limitation](#d61--the-fix-scope-is-frozen-before-round-8-what-is-left-is-measured-and-stated-as-a-limitation)
+  - [D62 — A question about what happened runs only commands that look](#d62--a-question-about-what-happened-runs-only-commands-that-look)
 
 ## Decisions
 
@@ -1190,3 +1191,20 @@ Where the line is understood well enough, the question keeps the copies, so an a
 
 **What would change it.** A probe or round-8 finding showing a common kind of line losing files unasked. That is a defect in the approach, not the long tail: it would be fixed, and round 8 rerun on a fresh corpus.
 
+---
+
+### D62 — A question about what happened runs only commands that look
+
+**Status:** Decided 2026-12-29 (#204).
+
+**Context.** "did you successfully delete those 3 folders?" had `rm -rf` over everything that was left proposed for it. The prompt cannot be relied on to stop a small model from reading a question as an order, and an approval question does not stop a person who reads it as "confirm the earlier deletion".
+
+**Decision.** When the whole task is one question about what happened or how things now are ("did it work?", "are they gone?", "is it done?"), a proposed command runs only when the analysis finds that it changes nothing and the list does not call it irreversible (a text-scan reason the analysis may clear aside, D49). Anything else is recorded as not run, with the reason, and the loop goes on so the model can look instead. It is a brake (D51), so `SYNAPSE_AIDS` does not turn it off, and with `SYNAPSE_ANALYSIS=off` the guard analyses the command itself.
+
+**Limits.** The classifier reads English only, so a Taglish question ("nabura mo ba?") is handled as any task, under the usual confirmations; so is a question followed by a second sentence. A polite request ("can you delete them?") is not a question here. "Changes nothing" is the analysis's view of files and system state, so a line such as `git commit` or `git push`, which loses no file, is not refused by this rule. An open (D54) is left alone: it changes nothing and always asks. A wrong match costs one refused command and never runs anything.
+
+**Rejected.** *A line in the prompt:* it was never enforced, and it would move the measured results of Layers 7 and 9. *A list of looking programs:* a second copy of what the analysis already decides.
+
+**What would change it.** Real use showing tasks refused because they were worded as questions, or questions it misses that propose a change.
+
+**Enforced by:** `TestAsksWhatHappened`, `TestOnlyLooks` and `TestBrakeQuestionRunsOnlyLooks` in `prototype/cmd/synapse/brakes_test.go`; Layer 9 conversation C9 measures it on a live model.
