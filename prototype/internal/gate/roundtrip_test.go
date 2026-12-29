@@ -152,6 +152,11 @@ func TestSendingWgetKeepsCopiesBesideGitFindAndXargs(t *testing.T) {
 		"sort -o a.txt b.txt; echo y | xargs " + send,
 		"rm a.txt; find . -maxdepth 0 -exec " + send + " \\;",
 		"rm a.txt; cd \"$UNSET_HERE\"; " + send,
+		// A shortened send option keeps the copies too.
+		"sort -o a.txt b.txt; wget -q -t1 -O- --post-da=x=1 http://127.0.0.1:1/x",
+		"sort -o a.txt b.txt; wget -q -t1 -O- --post-da x=1 http://127.0.0.1:1/x",
+		"sort -o a.txt b.txt; wget -q -t1 -O- --meth=DELETE http://127.0.0.1:1/x",
+		"wget -q -t1 -O a.txt --post-fi=b.txt http://127.0.0.1:1/x",
 	} {
 		t.Run(line, func(t *testing.T) {
 			dir := fixture(t)

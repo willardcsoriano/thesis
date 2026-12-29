@@ -318,3 +318,11 @@
 {"name": "602-3", "setup": "for r in y o; do git init -q $r && echo $r > $r/f && git -C $r add f && git -C $r commit -qm one; done; ln -s y e; ln -s e d; ln -s d far", "line": "rm e && git -C d rm -qf f"}
 {"name": "602-4", "setup": "for r in y o; do git init -q $r && echo $r > $r/f && git -C $r add f && git -C $r commit -qm one; done; ln -s y e; ln -s e d; ln -s d far", "line": "git -C d rm -qf f"}
 {"name": "602-5", "setup": "for r in y o; do git init -q $r && echo $r > $r/f && git -C $r add f && git -C $r commit -qm one; done; ln -s y e; ln -s e d; ln -s d far", "line": "ln -sfn o e && git -C d checkout -q -- f"}
+{"name": "634-32", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --post-da=x=1 http://127.0.0.1:1/x"}
+{"name": "634-33", "setup": "echo keep > a.txt", "line": "wget -q -t1 -O a.txt --post-da=x=1 http://127.0.0.1:1/x"}
+{"name": "634-34", "setup": "echo keep > log.txt", "line": "wget -t1 -O- --post-da=x=1 -o log.txt http://127.0.0.1:1/x"}
+{"name": "634-35", "setup": "echo keep > a.txt", "line": "wget -q -t1 -O a.txt --body-da=1 --method=PUT http://127.0.0.1:1/x"}
+{"name": "634-36", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --meth=DELETE http://127.0.0.1:1/x"}
+{"name": "634-37", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --post-da x=1 http://127.0.0.1:1/x"}
+{"name": "634-38", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --post-fi=n.txt http://127.0.0.1:1/x"}
+{"name": "634-39", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --body-fi=n.txt --method=PUT http://127.0.0.1:1/x"}

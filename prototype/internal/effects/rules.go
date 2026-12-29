@@ -1886,10 +1886,10 @@ func wgetOpts(args []string) optSet {
 }
 
 // wgetLongRead are the long options whose presence decides what the rule records.
-var wgetLongRead = strings.Fields(`adjust-extension append-output backup-converted backups body-data body-file config
+var wgetLongRead = strings.Fields(`adjust-extension append-output backup-converted backups config
 content-disposition continue convert-file-only convert-links default-page delete-after directory-prefix
-execute force-directories hsts-file html-extension input-file method mirror no-clobber no-no-clobber no-spider
-output-document output-file page-requisites post-data post-file recursive restrict-file-names save-cookies timestamping trust-server-names
+execute force-directories hsts-file html-extension input-file mirror no-clobber no-no-clobber no-spider output-document
+output-file page-requisites recursive restrict-file-names save-cookies timestamping trust-server-names
 warc-file`)
 
 // wgetShortened reports whether one of them may be given shortened, which wget reads
@@ -1934,11 +1934,25 @@ const wgetSendsWhy = "wget sends data to or changes state on a remote system"
 // wgetSends reports whether wget would send data or change state on the remote end:
 // a request body, or a method other than GET or HEAD (#581). wget upper-cases the
 // method it is given.
+//
+// wget takes a shortened option, so any prefix of those names counts. They are not in
+// wgetLongRead: a send alone must not drop the plan for the line's file changes. An
+// option not read in full asks anyway; this names the send in the warning. A
+// shortened method whose value is a separate word, which is not read as its value
+// here, counts as a send.
 func wgetSends(o optSet) bool {
-	return o.has("post-data", "post-file", "body-data", "body-file") ||
-		slices.ContainsFunc(o.values("method"), func(m string) bool {
-			return !strings.EqualFold(m, "GET") && !strings.EqualFold(m, "HEAD")
-		})
+	reads := func(m string) bool { return strings.EqualFold(m, "GET") || strings.EqualFold(m, "HEAD") }
+	for name, val := range o.flags { // the last value of a spelling, as wget obeys
+		if len(name) < 2 { // a letter, not a long option
+			continue
+		}
+		body := slices.ContainsFunc([]string{"post-data", "post-file", "body-data", "body-file"},
+			func(long string) bool { return strings.HasPrefix(long, name) })
+		if body || strings.HasPrefix("method", name) && !reads(val) {
+			return true
+		}
+	}
+	return false
 }
 
 // wgetReadOnly reports whether wget saves nothing it fetches and writes no file of
