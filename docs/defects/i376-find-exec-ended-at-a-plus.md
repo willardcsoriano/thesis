@@ -36,3 +36,5 @@ cd prototype && go test ./internal/effects -run 'TestFind' && go test ./cmd/reco
 ```
 
 Last passed 2026-12-29.
+
+**Landed:** 2026-12-29, `5a96bd46`.
