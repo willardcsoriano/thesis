@@ -189,6 +189,26 @@
 {"name": "630-63", "setup": "echo keep > a.txt; echo 'logfile = a.txt' > rc; mkdir h; echo 'logfile = a.txt' > h/.wgetrc; echo old > out; echo old > x; echo old > b.txt; echo http://127.0.0.1:1/x > urls; echo '-Oa.txt http://127.0.0.1:1/x' > opts", "line": "echo http://127.0.0.1:1/x | WGETRC=rc xargs wget -q; cp b.txt x.1"}
 {"name": "630-64", "setup": "echo keep > a.txt; echo 'logfile = a.txt' > rc; mkdir h; echo 'logfile = a.txt' > h/.wgetrc; echo old > out; echo old > x; echo old > b.txt; echo http://127.0.0.1:1/x > urls; echo '-Oa.txt http://127.0.0.1:1/x' > opts", "line": "printf '%s\\n' http://127.0.0.1:1/x http://127.0.0.1:1/x | WGETRC=rc xargs -n1 wget -q"}
 {"name": "630-65", "setup": "echo keep > a.txt; echo 'logfile = a.txt' > rc; mkdir h; echo 'logfile = a.txt' > h/.wgetrc; echo old > out; echo old > x; echo old > b.txt; echo http://127.0.0.1:1/x > urls; echo '-Oa.txt http://127.0.0.1:1/x' > opts", "line": "WGETRC=rc wget -q -P h http://127.0.0.1:1/x; rm b.txt"}
+{"name": "631-01", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-02", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a b; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-03", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "n=0; while [ $n -lt 2 ]; do mv a sub/deep; touch a; n=$((n+1)); done", "modes": ["strict", "capture", "off"]}
+{"name": "631-04", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "n=0; until [ $n -ge 2 ]; do mv a sub/deep; touch a; n=$((n+1)); done", "modes": ["strict", "capture", "off"]}
+{"name": "631-05", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do (mv a sub/deep); touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-06", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do { mv a sub/deep; }; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-07", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do for j in 1; do mv a sub/deep; done; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-08", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do test -e a && mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-09", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do if true; then mv a sub/deep; fi; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-10", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do command mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-11", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep/a; echo n > a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-12", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv -f a b; cp c a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-13", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do ln -f a b; echo n$i > a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-14", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2 3; do mv a b; mv b c; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-15", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for ((i=0;i<2;i++)); do mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-16", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep; touch a; done; mv b sub/deep", "modes": ["strict", "capture", "off"]}
+{"name": "631-17", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "touch a; for i in 1 2; do mv a sub/deep; : > a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-18", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep & wait; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-19", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do echo x | mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-20", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do x=$(mv a sub/deep); touch a; done", "modes": ["strict", "capture", "off"]}
 {"name": "633-01", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo X > sub/deep/x; echo S > sub/s", "line": "mv a sub/deep", "modes": ["off"]}
 {"name": "633-02", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo X > sub/deep/x; echo S > sub/s", "line": "mv a sub/deep && false", "modes": ["off"]}
 {"name": "633-03", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo X > sub/deep/x; echo S > sub/s", "line": "mv a sub/deep/x", "modes": ["off"]}
@@ -384,6 +404,69 @@
 {"name": "638-n17", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir new/.); mv a new; mv b new"}
 {"name": "638-n18", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir ./new/./); mv a new; mv b new"}
 {"name": "638-n19", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv e x/y); mkdir x; mv a x/y; mv b x/y"}
+{"name": "641-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -X -r e new; mv a new; mv b new"}
+{"name": "641-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r --preserve=zz e new; mv a new; mv b new"}
+{"name": "641-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r -q e new; mv a new; mv b new"}
+{"name": "641-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -q e new; mv a new; mv b new"}
+{"name": "641-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv --help e new; mv a new; mv b new"}
+{"name": "641-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv --update=zz e new; mv a new; mv b new"}
+{"name": "641-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -b -n e new; mv a new; mv b new"}
+{"name": "641-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r -s -l e new; mv a new; mv b new"}
+{"name": "641-9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -t e -T new; mv a new; mv b new"}
+{"name": "642-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir --parents=x new; mv a new; mv b new"}
+{"name": "642-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir --verbose=1 new; mv a new; rm new"}
+{"name": "642-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir --parents= new; mv a new; mv b new"}
+{"name": "642-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir new --verbose=x; mv a new; mv b new"}
+{"name": "642-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir x/../new; mv a new; mv b new"}
+{"name": "642-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir a/../new; mv a new; rm new"}
+{"name": "642-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir -v x/y/../../new; mv a new; mv b new"}
+{"name": "642-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir -p a/../new; mv a new; mv b new"}
+{"name": "642-9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir new/.; mv a new; mv b new"}
+{"name": "643-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e x/y; mkdir x; mv a x/y; mv b x/y"}
+{"name": "643-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e b; mv a b; mv e/f b"}
+{"name": "643-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv a b new; mv a new; mv b new"}
+{"name": "643-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e e/new; mv a e/new; mv b e/new"}
+{"name": "643-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv a new/; mv b new"}
+{"name": "643-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r e b; mv a b"}
+{"name": "643-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "ln e new; mv a new; mv b new"}
+{"name": "643-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "true && touch new; mv e new; mv a new; mv b new"}
+{"name": "643-git-1", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv e new; mv a new; mv b new"}
+{"name": "643-git-2", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv u new; mv a new; mv b new"}
+{"name": "643-git-3", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv a b; mv sub/f a"}
+{"name": "641-more-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -T e new extra; mv a new; mv b new"}
+{"name": "641-more-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -X -r e new || true; mv a new; mv b new"}
+{"name": "641-more-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "if cp -X -r e new; then :; fi; mv a new; mv b new"}
+{"name": "641-more-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir x/../new & wait; mv a new; mv b new"}
+{"name": "641-more-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "f() { mkdir x/../new; }; f; mv a new; mv b new"}
+{"name": "641-more-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new/sub; mv a new; mv b new"}
+{"name": "641-more-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; mv e new2; mv a new2; mv b new2"}
+{"name": "641-more-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "rm -r e; cp -r e new; mv a new; mv b new"}
+{"name": "641-more-9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e/f g; cp e/f new; mv a new; mv b new"}
+{"name": "641-more-10", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; mv e/f new2; mv a new2; mv b new2"}
+{"name": "641-more-11", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; (mv e new2); mv a new2; mv b new2"}
+{"name": "641-more-12", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; mv a new2; mv e new2; mv b new2"}
+{"name": "641-more-13", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new\nmv e new2\nmv a new2\nmv b new2"}
+{"name": "641-more-14", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv -n a new; mv b a"}
+{"name": "587-ln-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "false && touch z; ln -s b z; cp a z"}
+{"name": "587-ln-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "until test -e z && cp a z; do ln -s b z; done"}
+{"name": "587-ln-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "false && touch z; cp -s $PWD/b z; cp a z"}
+{"name": "587-ln-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "test -e nope && touch z; ln b z; echo x > z"}
+{"name": "587-ln-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "false && mkdir z; ln -s b z; cp a z"}
+{"name": "587-ln-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "ln -sf e/f a && mv a new"}
+{"name": "587-ln-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "touch z && ln -sf b z"}
+{"name": "587-ln-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "ln -s a b; mv a e"}
+{"name": "632-m01", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m02", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv d ../../mount2/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m03", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/x", "modes": ["strict", "capture", "off"]}
+{"name": "632-m04", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a b ../../mount2/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m05", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv -t ../../mount2 a d", "modes": ["strict", "capture", "off"]}
+{"name": "632-m06", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mkdir ../../mount2/n && mv a ../../mount2/n/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m07", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/ && mv ../../mount2/a b2", "modes": ["strict", "capture", "off"]}
+{"name": "632-m08", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/; echo new > a", "modes": ["strict", "capture", "off"]}
+{"name": "632-m09", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "cd d && mv e ../../../mount2/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m10", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv -f a ../../mount2/a", "modes": ["strict", "capture", "off"]}
+{"name": "632-m11", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "ln -s ../../mount2 l; mv a l/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m12", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/ & wait", "modes": ["strict", "capture", "off"]}
 {"name": "632-01", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/"}
 {"name": "632-02", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/x"}
 {"name": "632-03", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/"}
