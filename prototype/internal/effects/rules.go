@@ -704,6 +704,7 @@ func ruleMv(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
 	st.asksBackup(c, o)
+	st.askRefusal(c, "mv", o)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -1024,6 +1025,7 @@ func ruleCp(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
 	st.asksBackup(c, o)
+	st.askRefusal(c, "cp", o)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -1080,6 +1082,7 @@ func ruleInstall(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "mgotS", "mode", "owner", "group", "target-directory", "suffix")
 	st.asksBackup(c, o)
+	st.askRefusal(c, "install", o)
 	if o.has("d", "directory") {
 		for _, op := range o.operands {
 			if _, ok := st.lstat(c.abs(op)); !ok {
@@ -1107,6 +1110,23 @@ func ruleInstall(st *state, c *call) {
 	}
 }
 
+// lnNamesLast reports whether ln takes its last operand as the link's own name even
+// where that leads to a folder. -T always does; -n does when the name is a link, which
+// would otherwise be entered. A folder itself is entered either way under -n. A name
+// ending in "/" or "/." names the folder the link leads to, so -n has no link to treat
+// as a file there.
+func (st *state) lnNamesLast(o optSet, raw, last string) bool {
+	if o.has("T", "no-target-directory") {
+		return true
+	}
+	if !o.has("n", "no-dereference") || strings.HasSuffix(raw, "/") || filepath.Base(raw) == "." {
+		return false
+	}
+	// A link this line made is not on the disk, so the overlay knows it.
+	fi, ok := st.lstat(last)
+	return st.isLink(last) || ok && fi.Mode()&fs.ModeSymlink != 0
+}
+
 func ruleLn(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
@@ -1116,6 +1136,7 @@ func ruleLn(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
 	st.asksBackup(c, o)
+	st.askRefusal(c, "ln", o)
 	ops := o.operands
 	if len(ops) == 0 {
 		return
@@ -1129,19 +1150,7 @@ func ruleLn(st *state, c *call) {
 		links = []string{filepath.Join(c.sc.wd, filepath.Base(ops[0]))}
 	} else {
 		last := c.abs(ops[len(ops)-1])
-		// -T always names the link; -n does when the name is a link to a folder,
-		// which would otherwise be entered. A folder itself is entered either way
-		// under -n. A name ending in "/" or "/." names the folder the link leads to,
-		// so -n has no link to treat as a file there.
-		rawLast := ops[len(ops)-1]
-		namesLinkItself := !strings.HasSuffix(rawLast, "/") && filepath.Base(rawLast) != "."
-		named := o.has("T", "no-target-directory")
-		if o.has("n", "no-dereference") && namesLinkItself {
-			// A link this line made is not on the disk, so the overlay knows it.
-			if fi, ok := st.lstat(last); st.isLink(last) || ok && fi.Mode()&fs.ModeSymlink != 0 {
-				named = true
-			}
-		}
+		named := st.lnNamesLast(o, ops[len(ops)-1], last)
 		if !named && st.isDir(last) {
 			if st.intoAnUnrunFolder(c, o, last, false) {
 				return
@@ -1190,6 +1199,7 @@ func ruleMkdir(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "m", "mode")
 	mayFail := mkdirMayFail(o)
+	st.askRefusal(c, "mkdir", o)
 	for _, op := range o.operands {
 		p := c.abs(op)
 		// A mkdir that fails makes nothing, and a later move onto the name then
