@@ -806,7 +806,7 @@ Read-only only in some forms:
 | `tar` | in list (-t) or diff (-d) mode |
 | `unzip` | with -l, -Z, -t, -v, -p, -z, or -c |
 | `curl` | with no output option and nothing sent |
-| `wget` | with a plain --spider or -O -, nothing sent, and no option that writes a file, such as a log |
+| `wget` | with a plain --spider or -O -, and no option that writes a file, such as a log |
 | `git` | with a read-only subcommand (status, log, diff, show, ...) or the listing form of branch, tag, remote, config, stash, reflog, worktree, submodule; never with --output, or a subcommand option that runs a program |
 | `base64, base32` | without -o |
 | `date` | without -s or --set, and with no operand but a +FORMAT |

@@ -352,12 +352,13 @@ func (st *state) find(c *call) {
 	for _, f := range files {
 		st.writeTo(c, c.abs(f))
 	}
-	needRun := false
+	needRun, sends := false, false
 	for _, a := range acts {
 		if a.kind == "delete" || len(a.inner) == 0 || !readOnlyForm(a.inner[0], a.inner[1:], true) {
 			needRun = true
 			continue
 		}
+		sends = sends || a.inner[0] == "wget" && wgetSends(wgetOpts(a.inner[1:]))
 		// env runs the command named after it, and git with a variable the line set
 		// or wget with another settings file is not a read by its words: all are
 		// analysed as commands (#552, #580).
@@ -367,6 +368,10 @@ func (st *state) find(c *call) {
 		}
 	}
 	if !needRun {
+		// The inner command is not analysed, so its send is asked about here (#581).
+		if sends {
+			st.issue(IssueUnfollowed, c.src, wgetSendsWhy)
+		}
 		return
 	}
 	if st.a.Run == nil {

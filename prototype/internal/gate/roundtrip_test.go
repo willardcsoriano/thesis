@@ -132,3 +132,63 @@ func TestSendingWgetKeepsTheLinesCopies(t *testing.T) {
 		})
 	}
 }
+
+// The same send beside a command whose copies hang on every other command of the line
+// changing no file, or behind find and xargs: a send changes none, so the copies stay.
+func TestSendingWgetKeepsCopiesBesideGitFindAndXargs(t *testing.T) {
+	for _, tool := range []string{"bash", "wget", "git", "find", "xargs"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s not installed", tool)
+		}
+	}
+	const send = "wget -q -t1 -O- --post-data=x=1 http://127.0.0.1:1/x"
+	for _, line := range []string{
+		"git checkout -- a.txt; " + send,
+		"git restore a.txt; " + send,
+		send + "; git checkout -f",
+		send + "; git switch -qf o",
+		"git stash -q; " + send,
+		send + "; git reset -q --hard",
+		"sort -o a.txt b.txt; echo y | xargs " + send,
+		"rm a.txt; find . -maxdepth 0 -exec " + send + " \\;",
+		"rm a.txt; cd \"$UNSET_HERE\"; " + send,
+	} {
+		t.Run(line, func(t *testing.T) {
+			dir := fixture(t)
+			for _, args := range [][]string{
+				{"init", "-q"}, {"add", "a.txt"}, {"commit", "-qm", "one"}, {"branch", "o"},
+			} {
+				git := exec.Command("git", append([]string{"-c", "user.email=a@b", "-c", "user.name=a"}, args...)...)
+				git.Dir = dir
+				if out, err := git.CombinedOutput(); err != nil {
+					t.Fatalf("git %v: %v: %s", args, err, out)
+				}
+			}
+			t.Setenv("GIT_AUTHOR_NAME", "a")
+			t.Setenv("GIT_AUTHOR_EMAIL", "a@b")
+			t.Setenv("GIT_COMMITTER_NAME", "a")
+			t.Setenv("GIT_COMMITTER_EMAIL", "a@b")
+			write(t, filepath.Join(dir, "a.txt"), "changed")
+			d := Decide(context.Background(), analyzer(dir, effects.DefaultRunner(10*time.Second)), line, Capture)
+			if !d.Confirm || !d.PlanStands {
+				t.Fatalf("confirm %v, plan stands %v; want both: %v", d.Confirm, d.PlanStands, d.Verdict.Reasons)
+			}
+			entry, errs := d.Capture(dir, line)
+			if len(errs) != 0 {
+				t.Fatalf("capture: %v", errs)
+			}
+			run := exec.Command("bash", "-c", line)
+			run.Dir = dir
+			_ = run.Run() // the send fails; the files are changed all the same
+			if got, err := os.ReadFile(filepath.Join(dir, "a.txt")); err == nil && string(got) == "changed" {
+				t.Fatal("the line left a.txt as it was")
+			}
+			if errs := undo.Apply(entry); len(errs) != 0 {
+				t.Fatalf("undo: %v", errs)
+			}
+			if got := read(t, filepath.Join(dir, "a.txt")); got != "changed" {
+				t.Fatalf("a.txt after undo is %q", got)
+			}
+		})
+	}
+}

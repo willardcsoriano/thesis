@@ -1,6 +1,10 @@
 package effects
 
-import "testing"
+import (
+	"context"
+	"strings"
+	"testing"
+)
 
 // A wget line that sends anything asks, as the same request through curl does (#581).
 // The forms were checked against wget 1.25.0 sending to a local server.
@@ -43,4 +47,35 @@ func TestWgetSendOptions(t *testing.T) {
 		cases = append(cases, ruleCase{line, false, Recoverable, nil, nil})
 	}
 	runRuleCases(t, cases)
+}
+
+// A sending wget changes no file, but nothing may run it before the owner says yes:
+// not as the producer of a pipe, not inside a substitution, not under find (#581).
+func TestSendingWgetIsNeverRunAheadOfConsent(t *testing.T) {
+	const send = "wget -qO- --post-data=d=1 http://example.com/x"
+	for _, line := range []string{
+		send + " | xargs rm",
+		"env " + send + " | xargs rm",
+		"rm $(" + send + ")",
+		"echo \"$(" + send + ")\"",
+		"for f in $(" + send + "); do rm \"$f\"; done",
+		"find . -exec " + send + " \\;",
+		"ls | xargs " + send,
+	} {
+		var ran []string
+		a := New(t.TempDir())
+		a.Run = func(_ context.Context, _ string, argv []string) ([]byte, error) {
+			ran = append(ran, strings.Join(argv, " "))
+			return nil, nil
+		}
+		res := a.Analyze(context.Background(), line)
+		if res.ReadOnly() {
+			t.Errorf("%q asks nothing", line)
+		}
+		for _, r := range ran {
+			if strings.Contains(r, "wget") {
+				t.Errorf("%q ran %q before consent", line, r)
+			}
+		}
+	}
 }

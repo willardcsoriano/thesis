@@ -2956,6 +2956,12 @@ func (st *state) dispatch(c *call) {
 		// The analysis goes on, so an approved line still has its copies taken.
 		st.issue(IssueUnfollowed, c.src, "wget reads a settings file the line names, which can name a file to write")
 	}
+	if name == "wget" && wgetSends(wgetOpts(c.args)) {
+		// Not unrec: the send cannot be taken back, but the line's file changes
+		// can, so it asks and the plan is still copied first. The issue also
+		// keeps the line from being run ahead of consent (ReadOnly).
+		st.issue(IssueUnfollowed, c.src, wgetSendsWhy)
+	}
 	if readOnlyForm(name, c.args, c.aerr == nil) {
 		return
 	}

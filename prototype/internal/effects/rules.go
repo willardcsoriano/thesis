@@ -1763,11 +1763,6 @@ func ruleWget(st *state, c *call) {
 		return
 	}
 	o := wgetOpts(c.args)
-	if wgetSends(o) {
-		// Not unrec: the send cannot be taken back, but the line's file changes
-		// can, so it asks and the plan is still copied first.
-		st.issue(IssueUnfollowed, c.src, "wget sends data to or changes state on a remote system")
-	}
 	files, unseen := wgetFiles(o)
 	for _, f := range files {
 		if p := c.abs(f); !deviceOK(p) {
@@ -1934,6 +1929,8 @@ func wgetCutsName(u string) bool {
 	return len(wgetName(u)) > 100
 }
 
+const wgetSendsWhy = "wget sends data to or changes state on a remote system"
+
 // wgetSends reports whether wget would send data or change state on the remote end:
 // a request body, or a method other than GET or HEAD (#581). wget upper-cases the
 // method it is given.
@@ -1944,12 +1941,13 @@ func wgetSends(o optSet) bool {
 		})
 }
 
-// wgetReadOnly reports whether wget sends nothing, saves nothing it fetches and writes
-// no file of its own either (#558). --spider does not stop -O: wget empties that file first.
+// wgetReadOnly reports whether wget saves nothing it fetches and writes no file of
+// its own either (#558). --spider does not stop -O: wget empties that file first.
+// A send changes no file, so it is not asked about here: analyze.go does that (#581).
 func wgetReadOnly(args []string) bool {
 	o := wgetOpts(args)
 	outputs := o.values("O", "output-document") // any of them may be the one wget obeys
-	if wgetSends(o) || wgetShortened(o) || slices.ContainsFunc(outputs, func(v string) bool { return v != "-" }) || len(outputs) == 0 && !wgetSpiders(o) {
+	if wgetShortened(o) || slices.ContainsFunc(outputs, func(v string) bool { return v != "-" }) || len(outputs) == 0 && !wgetSpiders(o) {
 		return false
 	}
 	files, unseen := wgetFiles(o)
