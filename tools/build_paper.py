@@ -4,7 +4,7 @@ the page numbers the writing guidelines require, and writes the per-chapter plai
 (text/, by export_text.py) that reviews and pull-request diffs read.
 
 The source of truth is the ordered parts in `thesis 2/consolidated/src/` (front matter, Chapters
-1 to 5, references, appendices); `SynapseOS_Paper.html` is generated from them by plain
+1 to 5, references, appendices); `Recoverability_Analysis_Paper.html` is generated from them by plain
 concatenation and committed because the synapsebot corpus reads it. With no HTML argument, or the
 consolidated path itself, the settled table-of-contents page numbers are written back into the
 front-matter part, so the parts stay the source. An HTML path elsewhere (an adviser copy built
@@ -23,7 +23,7 @@ sys.path.insert(0, str(TOOLS))
 import export_pdf  # noqa: E402
 from stamp_pages import stamp  # noqa: E402
 
-CONSOLIDATED = TOOLS.parent / "thesis 2/consolidated/SynapseOS_Paper.html"
+CONSOLIDATED = TOOLS.parent / "thesis 2/consolidated/Recoverability_Analysis_Paper.html"
 PARTS = sorted((CONSOLIDATED.parent / "src").glob("[0-9][0-9]-*.html"))
 STAMP = CONSOLIDATED.parent / ".generated.sha256"  # git-ignored: hash of what the last build wrote
 html = Path(sys.argv[1] if len(sys.argv) > 1 else CONSOLIDATED).resolve()
