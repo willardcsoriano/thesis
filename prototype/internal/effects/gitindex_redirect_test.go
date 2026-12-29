@@ -89,3 +89,46 @@ func TestGitIndexCommandsThroughALinkAskOnlyWhenTheLineChangesIt(t *testing.T) {
 		}
 	}
 }
+
+// -C may reach the link the line re-points only through another link on disk
+// (d -> e, with e re-pointed): git then works in the new target, while the disk
+// still leads to the old one, so the line asks (#602).
+func TestGitDirThroughAChainOfLinksTheLineRepointsAsks(t *testing.T) {
+	work := t.TempDir()
+	for _, name := range []string{"y", "o"} {
+		repo := filepath.Join(work, name)
+		for _, args := range [][]string{{"init", "-q", repo}, {"-C", repo, "config", "user.email", "t@t"}, {"-C", repo, "config", "user.name", "t"}} {
+			if out, err := execIn(work, "git", args...); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, out)
+			}
+		}
+		os.WriteFile(filepath.Join(repo, "f"), []byte(name), 0o644)
+		for _, args := range [][]string{{"add", "f"}, {"commit", "-qm", "x"}} {
+			if out, err := execIn(repo, "git", args...); err != nil {
+				t.Fatalf("git %v: %v\n%s", args, err, out)
+			}
+		}
+	}
+	// d -> e -> y, far -> d, and nest holds a link whose target passes through d.
+	for name, to := range map[string]string{"e": "y", "d": "e", "far": "d", "nest": "d/."} {
+		if err := os.Symlink(to, filepath.Join(work, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, git := range []string{"rm -qf f", "checkout -q -- f", "reset -q --hard", "clean -qfdx", "add f", "stash -q -u"} {
+		for _, dir := range []string{"d", "far", "nest", "d/."} {
+			for _, change := range []string{"ln -sfn o e", "rm e", "mv e gone"} {
+				cmd := change + " && git -C " + dir + " " + git
+				if a := analyze(t, work, cmd, true); len(a.Issues) == 0 {
+					t.Errorf("%s: no issue, so it reads as safe: %v", cmd, rel(work, a))
+				}
+			}
+		}
+	}
+	// Control: a chain the line leaves alone leads where it leads now.
+	for _, cmd := range []string{"git -C d rm -qf f", "git -C far checkout -q -- f", "ls && git -C nest rm -qf f"} {
+		if a := analyze(t, work, cmd, true); len(a.Issues) != 0 {
+			t.Errorf("%s: asked: %v", cmd, a.Issues)
+		}
+	}
+}
