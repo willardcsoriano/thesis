@@ -17,7 +17,9 @@
 
 **Fix:** a URL operand starting with `@` asks. This holds with or without `-O`: the issue named only the `-O` form, but curl saves every listed address as `-O` would even when `-O` is not given. An `@` inside a URL, or in the value of another option such as `-H @headers`, is not a list and is judged as before.
 
-**Tests:** `TestCurlWrittenFiles`, and the probe rows `614-1` to `614-4`.
+The files that `-o`, `-D` and `-c` name are written as well, so they are still copied before the line runs, and undo puts them back. Only the files named inside the list are not saved. The question gives the reason (curl reads addresses from a list and saves each under a name taken from it) and says undo cannot take the line back, but its wording speaks of the network and does not name the listed files. The first version of this fix kept no copy at all, which lost the `-o` file that was saved before; the probe check caught it.
+
+**Tests:** `TestCurlWrittenFiles`, and the probe rows `614-1` to `614-5`.
 
 ```
 cd prototype && go test ./internal/effects -run 'Curl'

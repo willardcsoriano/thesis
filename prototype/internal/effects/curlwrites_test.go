@@ -74,7 +74,10 @@ func TestCurlWrittenFiles(t *testing.T) {
 		// A URL list read from a file saves every URL in it, with or without -O (#614).
 		{"curl -s @list", false, Unrecoverable, nil, nil},
 		{"curl -s -O @list", false, Unrecoverable, nil, nil},
-		{"curl -s -o a.txt @list", false, Unrecoverable, nil, nil},
+		// The files the options name are still listed, so they are copied first.
+		{"curl -s -o a.txt @list", false, Unrecoverable, []string{"write a.txt"}, nil},
+		{"curl -s -D a.txt @list", false, Unrecoverable, []string{"write a.txt"}, nil},
+		{"curl -s -c a.txt @list", false, Unrecoverable, []string{"write a.txt"}, nil},
 		{"curl -s --url @list", false, Unrecoverable, nil, nil},
 		{"curl -s --url @-", false, Unrecoverable, nil, nil},
 		{"curl -s" + u + " @list", false, Unrecoverable, nil, nil},
