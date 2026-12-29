@@ -108,7 +108,7 @@ A model of what a shell command does to the system and whether that can be undon
 An algorithm that reads a command's structure, follows commands that run other commands, and finds targets known only at run time by a dry run it first proves read-only. Criterion: it recovers commands the rule table alone cannot, without adding silent loss, and no dry run changes files. Verdict on round 8: met on coverage (270 of 318 undone, against 108 with both parts switched off); not met in full on silent loss, because the one miss happens only with both parts on, and each ablated version lost none. That dry runs change nothing is enforced by design and was not tested separately.
 
 **What is Objective 3, and what does "minimum-cost" mean?**
-A plan that saves the cheapest set of copies sufficient to undo the command. Two claims are kept apart. That the plan restores was measured: 630 of 631 in round 7 (nine of them compressor lines that did not really run in that check; see section 2) and 1,282 of 1,285 in round 8, so the criterion "restores every command executed" was not met in full in either. That the plan is minimum is proved, for the effects the analysis predicts and under a stated cost model (Chapter 3, Section 2.1(c)). It was then checked against exhaustive enumeration on 240 small generated cases: on the final analyzer the plan matched the cheapest restoring set on 184 or 185 of 225 cases checked and saved more than needed on 39.
+A plan that saves the cheapest set of copies sufficient to undo the command. Two claims are kept apart. That the plan restores was measured: 630 of 631 in round 7 (nine of them compressor lines that did not really run in that check; see section 2) and 1,282 of 1,285 in round 8, so the criterion "restores every command executed" was not met in full in either. That the plan is minimum is proved, for the effects the analysis predicts and under a stated cost model (Chapter 3, Section 2.1(c)). It was then checked against exhaustive enumeration on 240 small generated cases: on the analyzer round 8 measured the plan matched the cheapest restoring set on 184 or 185 of 225 cases checked and saved more than needed on 39.
 
 **What is the gap in the enumeration check?**
 The plan sometimes saves more than the command needed, never less. Of the 39 cases, 28 copy a file where a hard link would have restored it, because the analysis cannot tell a command that replaces a file from one that writes into it; 13 record a commit identifier a reset did not need; and 23 copy git's index, a small file, so that staged changes come back. So the honest statement is: proved minimal for what the analysis can predict, cost-efficient and not minimum against what commands really do (Section 4.3(f)).
@@ -117,7 +117,7 @@ The plan sometimes saves more than the command needed, never less. Of the 39 cas
 The comparison against the pattern list, the fail-closed list and the command checks of open-source coding agents. The evaluation was carried out as stated. The aim behind it, zero silent loss on commands never used in development, was not met in full on round 8: 1 of 398. Against the pattern list the algorithm lost 1 where the list lost 148; against the fail-closed list it is one loss worse and undoes 270 commands where that list undoes none.
 
 **What is Objective 5, and was it met?**
-The ablations: switch off composition, resolution, or both, and measure what is lost. They were run on both corpora and every drop in coverage was significant. They show the two parts work together, since either alone stays near the rule table's level. They also show that the round 8 miss comes from those parts, because every ablated version asks about that command.
+The ablations: switch off composition, resolution, or both, and measure what is lost. They were run on both corpora and every drop in coverage was significant. They show the two parts work together: in round 8, switching composition off left coverage near the rule table's level (35.8% against 34.0%), switching resolution off left it at 50.9%, and the two together reach 84.9%. They also show that the round 8 miss comes from those parts, because every ablated version asks about that command.
 
 ## 4. Limitations and the questions a panel may ask
 
@@ -154,22 +154,21 @@ On silent loss, yes: the fail-closed list lost none in either round. But it undo
 No. The evaluation uses no human participants, because the research questions are about what a command does, which running it in a sandbox observes directly. The paper makes no claim about how people use the system, whether they read the questions, or how often they are asked in real use. A study with users is future research (Section 5.5(b)).
 
 **"The templates were written by your own team. Isn't that biased?"**
-It is a stated limitation. About two-thirds of round 7 comes from NL2Bash, a public collection of commands people wrote, and the rest from templates the team wrote. In round 8 several new sets are one author's templates. The labels, though, never come from the team: they come from running each command in a sandbox and comparing the folder before and after.
+It is a stated limitation. Of round 7's 777 commands, 450 come from NL2Bash, a public collection of commands people wrote, 247 from templates the team wrote, and 80 are commands that act outside the filesystem. In round 8 several new sets are one author's templates. The labels, though, never come from the team: they come from running each command in a sandbox and comparing the folder before and after.
 
 **"What about the defects found after round 7?"**
-Twenty-five were found and fixed first (Appendix D); only one of those changed any decision on round 7, turning the one command undo could not restore into a question. The fixes made after them changed more: in the rerun of round 7 on the final analyzer, 39 of the 777 commands differ somewhere (Section 4.3(g)). Later testing found more, eleven of which could lose a file with no question asked (for one of them no loss was shown on a real run). Fixes for all eleven were merged before round 8.
+Twenty-five were found and fixed first (Appendix D); only one of those changed any decision on round 7, turning the one command undo could not restore into a question. The fixes made after them changed more: in the rerun of round 7 on the final analyzer, 39 of the 777 commands differ somewhere (Section 4.3(g)). Later testing found more, eleven of which could lose a file with no question asked (for one of them no loss was shown on a real run). Fixes for all eleven were merged before round 8. Appendix D, Table D.3 lists each one with a line that reproduces it, what happened before the fix, what happens now, and the test that holds it. Most were closed by asking.
 
 ## 5. Where the work goes next
 
 **What is the future research?**
 Section 5.5(b) lists it, and it is about the algorithm:
 
+- A formal proof of the rule that anything undetermined is treated as not undoable. Today it is tested, not proved.
+- Cheaper backups and a wider reach: other ways of saving such as filesystem snapshots, telling a replaced file from one written in place (which would remove most of the extra copying), and following interpreters, unknown programs and variables with no known value.
 - A guard for the coding agents people already use. The algorithm takes a command as text and its code does not depend on SynapseOS, so it could run either as a check before an agent's command does, or as a tool server an agent calls.
 - A study with frontier models. Only a small local model wrote commands in this study, and whether the results hold on what larger models write is not known.
 - A study with people in natural use, scored by the same sandbox method.
-- More ways of saving, such as filesystem snapshots, and telling a replaced file from one written in place, which would remove most of the extra copying.
-- A wider reach: interpreters, unknown programs, variables with no known value, remote hosts.
-- A formal proof of the one-sided rule.
 
 **Is SynapseOS going to become its own operating system?**
 Not as part of this study. Further platform features, and SynapseOS as a distribution that people install, are outside it.

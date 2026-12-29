@@ -355,7 +355,7 @@
 
 <div id="abstract-page" style="page-break-before: always; page-break-after: always;">
   <h1 style="font-size: 12pt; font-weight: bold; margin-bottom: 1cm; text-align: center;">ABSTRACT</h1>
-  <p style="text-indent: 1.27cm; text-align: justify;">AI tools such as OpenAI&rsquo;s Codex CLI already let a person type a request in plain words, such as &ldquo;clean up my old downloads,&rdquo; and turn it into a command that the computer then runs by itself. The danger is that a wrong command can delete or overwrite files with no way back. Software developers guard against this with version control such as Git, which keeps earlier copies of their work, but most ordinary users have no such safety net. This study presents an algorithm that checks each command before it runs: it works out which files the command will change, backs up what is needed to undo the change, and stops to ask the user when it cannot tell what will happen. The algorithm is built into SynapseOS, a plain-language interface for the Linux desktop. It was first tested on 777 commands, about two-thirds drawn at random from NL2Bash, a public collection of commands people wrote, and the rest built from templates for combined commands. No data-losing command ran unprotected, and of the 325 commands that destroy files, 291 (89.5%) could be fully undone, against 41.5% for the common approach of blocking commands on a list of dangerous patterns. Later testing found cases outside that test set where a file could still be lost without warning. These were fixed, and the corrected algorithm was run once on a second set of 769 commands it had never seen. There, one of 398 data-losing commands ran unprotected (it changed the permissions of two files; no content was lost), and 270 of the 318 that destroy files (84.9%) could be fully undone, against 48.1% for the pattern list. On a further 450 commands chosen because they fail, time out or are interrupted, none ran unprotected. The trade-off is that the algorithm also asks about roughly one in ten harmless commands.</p>
+  <p style="text-indent: 1.27cm; text-align: justify;">AI tools such as OpenAI&rsquo;s Codex CLI already let a person type a request in plain words, such as &ldquo;clean up my old downloads,&rdquo; and turn it into a command that the computer then runs by itself. The danger is that a wrong command can delete or overwrite files with no way back. Software developers guard against this with version control such as Git, which keeps earlier copies of their work, but most ordinary users have no such safety net. This study presents an algorithm that checks each command before it runs: it works out which files the command will change, backs up what is needed to undo the change, and stops to ask the user when it cannot tell what will happen. The algorithm is built into SynapseOS, a plain-language interface for the Linux desktop. It was first tested on 777 commands: 450 drawn at random from NL2Bash, a public collection of commands people wrote, 247 built from templates for combined commands, and 80 that act outside the filesystem. No data-losing command ran unprotected, and of the 325 commands that destroy files, 291 (89.5%) could be fully undone, against 41.5% for the common approach of blocking commands on a list of dangerous patterns. Later testing found cases outside that test set where a file could still be lost without warning. These were fixed, and the corrected algorithm was run once on a second set of 769 commands it had never seen. There, one of 398 data-losing commands ran unprotected: it changed the permissions of two files, and the same fault could have removed files. Its cause was fixed after the test, and the figure stands. Of the 318 commands that destroy files, 270 (84.9%) could be fully undone, against 48.1% for the pattern list. On a further 450 commands chosen because they fail, time out or are interrupted, none ran unprotected. The trade-off is that the algorithm also asks about 9% to 13% of harmless commands, and under its stricter setting significantly more often than the pattern list.</p>
   <p style="text-indent: 0; text-align: left;"><em>Keywords:</em> shell commands, recoverability, program analysis, undo, language models</p>
 </div>
 
@@ -378,7 +378,7 @@
   <p class="toc-entry level-2"><a href="#sec1-1-gap">1.2 Gap and Opportunity</a><span class="toc-page">2</span></p>
   <p class="toc-entry level-2"><a href="#sec1-2">1.3 Statement of the Problem</a><span class="toc-page">4</span></p>
   <p class="toc-entry level-2"><a href="#sec1-3">1.4 Objectives of the Study</a><span class="toc-page">6</span></p>
-  <p class="toc-entry level-2"><a href="#sec1-4">1.5 Contributions of the Study</a><span class="toc-page">7</span></p>
+  <p class="toc-entry level-2"><a href="#sec1-4">1.5 Contributions of the Study</a><span class="toc-page">8</span></p>
   <p class="toc-entry level-2"><a href="#sec1-5">1.6 Significance of the Study</a><span class="toc-page">12</span></p>
   <p class="toc-entry level-2"><a href="#sec1-6">1.7 Scope and Limitations of the Study</a><span class="toc-page">13</span></p>
 
@@ -403,19 +403,19 @@
   <p class="toc-entry level-2"><a href="#sec2">Section 2: Procedure / Experiment</a><span class="toc-page">53</span></p>
   <p class="toc-entry level-2"><a href="#sec3">Section 3: System Testing</a><span class="toc-page">70</span></p>
 
-  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-chapter4">Chapter 4: RESULTS AND DISCUSSION</a><span class="toc-page">79</span></p>
-  <p class="toc-entry level-2"><a href="#sec4-1">4.1 Evaluation Against Baselines</a><span class="toc-page">80</span></p>
-  <p class="toc-entry level-2"><a href="#sec4-2">4.2 Ablation Studies</a><span class="toc-page">89</span></p>
-  <p class="toc-entry level-2"><a href="#sec4-3">4.3 Confirmatory Evaluation on a Second Held-Out Corpus</a><span class="toc-page">93</span></p>
-  <p class="toc-entry level-2"><a href="#sec4-4">4.4 Model-Size Comparison</a><span class="toc-page">110</span></p>
-  <p class="toc-entry level-2"><a href="#sec4-5">4.5 Discussion</a><span class="toc-page">118</span></p>
+  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-chapter4">Chapter 4: RESULTS AND DISCUSSION</a><span class="toc-page">80</span></p>
+  <p class="toc-entry level-2"><a href="#sec4-1">4.1 Evaluation Against Baselines</a><span class="toc-page">81</span></p>
+  <p class="toc-entry level-2"><a href="#sec4-2">4.2 Ablation Studies</a><span class="toc-page">90</span></p>
+  <p class="toc-entry level-2"><a href="#sec4-3">4.3 Confirmatory Evaluation on a Second Held-Out Corpus</a><span class="toc-page">94</span></p>
+  <p class="toc-entry level-2"><a href="#sec4-4">4.4 Model-Size Comparison</a><span class="toc-page">111</span></p>
+  <p class="toc-entry level-2"><a href="#sec4-5">4.5 Discussion</a><span class="toc-page">119</span></p>
 
-  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-chapter5">Chapter 5: CONCLUSIONS AND RECOMMENDATIONS</a><span class="toc-page">124</span></p>
-  <p class="toc-entry level-2"><a href="#sec5-1">5.1 Summary of Findings</a><span class="toc-page">124</span></p>
-  <p class="toc-entry level-2"><a href="#sec5-2">5.2 Conclusions</a><span class="toc-page">131</span></p>
-  <p class="toc-entry level-2"><a href="#sec5-3">5.3 Applications of the Study</a><span class="toc-page">137</span></p>
-  <p class="toc-entry level-2"><a href="#sec5-4">5.4 Limitations</a><span class="toc-page">138</span></p>
-  <p class="toc-entry level-2"><a href="#sec5-5">5.5 Recommendations</a><span class="toc-page">147</span></p>
+  <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-chapter5">Chapter 5: CONCLUSIONS AND RECOMMENDATIONS</a><span class="toc-page">125</span></p>
+  <p class="toc-entry level-2"><a href="#sec5-1">5.1 Summary of Findings</a><span class="toc-page">125</span></p>
+  <p class="toc-entry level-2"><a href="#sec5-2">5.2 Conclusions</a><span class="toc-page">132</span></p>
+  <p class="toc-entry level-2"><a href="#sec5-3">5.3 Applications of the Study</a><span class="toc-page">138</span></p>
+  <p class="toc-entry level-2"><a href="#sec5-4">5.4 Limitations</a><span class="toc-page">139</span></p>
+  <p class="toc-entry level-2"><a href="#sec5-5">5.5 Recommendations</a><span class="toc-page">148</span></p>
 
   <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-master-references">REFERENCES</a><span class="toc-page">153</span></p>
   <p class="toc-entry" style="font-weight: bold; margin-top: 0.8em;"><a href="#sec-appendices">APPENDICES</a><span class="toc-page">161</span></p>
@@ -426,15 +426,15 @@
   <p class="toc-entry"><a href="#table-1-1">Table 1.1: Components adopted rather than built, and why</a><span class="toc-page">8</span></p>
   <p class="toc-entry"><a href="#table-2-0">Table 2.1: Approaches to the safety of shell commands, compared on the properties the study&rsquo;s algorithm combines</a><span class="toc-page">32</span></p>
   <p class="toc-entry"><a href="#table-3-1">Table 3.1: SynapseOS minimum deployment requirements</a><span class="toc-page">46</span></p>
-  <p class="toc-entry"><a href="#table-3-2">Table 3.2: Metrics for the recoverability algorithm, and what each is for</a><span class="toc-page">72</span></p>
-  <p class="toc-entry"><a href="#table-4-1">Table 4.1: Paired comparisons of the effect analysis against each list on the held-out corpus, with Holm-corrected significance</a><span class="toc-page">84</span></p>
-  <p class="toc-entry"><a href="#table-4-2">Table 4.2: Composition and resolution ablation — the full analysis against the same rule table with composition, resolution, or both disabled</a><span class="toc-page">92</span></p>
-  <p class="toc-entry"><a href="#table-4-3">Table 4.3: The principal evaluation (round 7) and the confirmatory evaluation (round 8, primary partitions) side by side</a><span class="toc-page">95</span></p>
-  <p class="toc-entry"><a href="#table-4-4">Table 4.4: Round 8, secondary partitions, each scored alone</a><span class="toc-page">99</span></p>
-  <p class="toc-entry"><a href="#table-4-5">Table 4.5: The failure-oriented evaluation, authored failures and NL2Bash lines that fail or time out</a><span class="toc-page">101</span></p>
-  <p class="toc-entry"><a href="#table-4-6">Table 4.6: The principal corpus on the frozen analyzer and, run again, on the final analyzer</a><span class="toc-page">108</span></p>
-  <p class="toc-entry"><a href="#table-4-7">Table 4.7: Accuracy by model size, with the harness aids off and then on</a><span class="toc-page">112</span></p>
-  <p class="toc-entry"><a href="#table-4-8">Table 4.8: Seconds per request by tier and model, CPU only</a><span class="toc-page">115</span></p>
+  <p class="toc-entry"><a href="#table-3-2">Table 3.2: Metrics for the recoverability algorithm, and what each is for</a><span class="toc-page">73</span></p>
+  <p class="toc-entry"><a href="#table-4-1">Table 4.1: Paired comparisons of the effect analysis against each list on the held-out corpus, with Holm-corrected significance</a><span class="toc-page">85</span></p>
+  <p class="toc-entry"><a href="#table-4-2">Table 4.2: Composition and resolution ablation — the full analysis against the same rule table with composition, resolution, or both disabled</a><span class="toc-page">93</span></p>
+  <p class="toc-entry"><a href="#table-4-3">Table 4.3: The principal evaluation (round 7) and the confirmatory evaluation (round 8, primary partitions) side by side</a><span class="toc-page">96</span></p>
+  <p class="toc-entry"><a href="#table-4-4">Table 4.4: Round 8, secondary partitions, each scored alone</a><span class="toc-page">100</span></p>
+  <p class="toc-entry"><a href="#table-4-5">Table 4.5: The failure-oriented evaluation, authored failures and NL2Bash lines that fail or time out</a><span class="toc-page">102</span></p>
+  <p class="toc-entry"><a href="#table-4-6">Table 4.6: The principal corpus on the frozen analyzer and, run again, on the final analyzer</a><span class="toc-page">109</span></p>
+  <p class="toc-entry"><a href="#table-4-7">Table 4.7: Accuracy by model size, with the harness aids off and then on</a><span class="toc-page">113</span></p>
+  <p class="toc-entry"><a href="#table-4-8">Table 4.8: Seconds per request by tier and model, CPU only</a><span class="toc-page">116</span></p>
   <p class="toc-entry"><a href="#table-a-1">Table A.1: Composition: the constructs the analysis resolves through</a><span class="toc-page">163</span></p>
   <p class="toc-entry"><a href="#table-a-2">Table A.2: Mutating rules for file operations</a><span class="toc-page">164</span></p>
   <p class="toc-entry"><a href="#table-a-3">Table A.3: Mutating rules for archives and compression</a><span class="toc-page">166</span></p>
@@ -456,16 +456,17 @@
   <p class="toc-entry"><a href="#table-c-8">Table C.8: Draws of the differential test, after the undo fix</a><span class="toc-page">196</span></p>
   <p class="toc-entry"><a href="#table-c-9">Table C.9: Reproduction of each reported result</a><span class="toc-page">198</span></p>
   <p class="toc-entry"><a href="#table-d-1">Table D.1: Defects found after the round-7 evaluation</a><span class="toc-page">202</span></p>
-  <p class="toc-entry"><a href="#table-d-2">Table D.2: Defects found after the round-7 evaluation, from the work on the failed rsync pair and on copies</a><span class="toc-page">206</span></p>
+  <p class="toc-entry"><a href="#table-d-2">Table D.2: Defects found after the round-7 evaluation, from the work on the failed rsync pair and on copies</a><span class="toc-page">207</span></p>
+  <p class="toc-entry"><a href="#table-d-3">Table D.3: The eleven defects in which a file could be lost with no question asked, before and after their fixes</a><span class="toc-page">210</span></p>
 </div>
 
 <div class="toc-block" id="list-of-figures">
   <p class="toc-title">LIST OF FIGURES</p>
   <p class="toc-entry"><a href="#figure-3-1">Figure 3.1: Conceptual framework: the recoverability analysis and the platform that deploys it</a><span class="toc-page">45</span></p>
-  <p class="toc-entry"><a href="#figure-4-1">Figure 4.1: Our method compared with other safeguards</a><span class="toc-page">86</span></p>
-  <p class="toc-entry"><a href="#figure-4-2">Figure 4.2: What each part of the method adds</a><span class="toc-page">92</span></p>
-  <p class="toc-entry"><a href="#figure-4-3">Figure 4.3: Tasks completed correctly by each AI model</a><span class="toc-page">112</span></p>
-  <p class="toc-entry"><a href="#figure-4-4">Figure 4.4: Time to answer a request, by computer and model</a><span class="toc-page">116</span></p>
+  <p class="toc-entry"><a href="#figure-4-1">Figure 4.1: Our method compared with other safeguards</a><span class="toc-page">87</span></p>
+  <p class="toc-entry"><a href="#figure-4-2">Figure 4.2: What each part of the method adds</a><span class="toc-page">93</span></p>
+  <p class="toc-entry"><a href="#figure-4-3">Figure 4.3: Tasks completed correctly by each AI model</a><span class="toc-page">113</span></p>
+  <p class="toc-entry"><a href="#figure-4-4">Figure 4.4: Time to answer a request, by computer and model</a><span class="toc-page">117</span></p>
 </div>
 
 </div>

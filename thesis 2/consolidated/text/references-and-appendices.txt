@@ -1416,12 +1416,15 @@ Round    Seed      Commands          Labels        NL2Bash      Role
                   80)                80                         and the undo were frozen and run
                                                                 once; 416 of its commands also
                                                                 appear in rounds 4 to 6
-                                                                (Section C.2). All reported
-                                                                figures.
+                                                                (Section C.2). The figures of the
+                                                                principal evaluation; the
+                                                                confirmatory evaluation is round
+                                                                8 (Section C.2).
 
 
          C.2 The freezes of rounds 7 and 8
          Two hashes were recorded before round 7 was run, and both are kept beside its
+
 results. The corpus file corpus7.jsonl has the SHA-256 hash ab7824c0d5743
 
 d3494a9f63e23eea6c295836cc8b184295563870adb415a55bf                                           (file
@@ -1429,57 +1432,56 @@ d3494a9f63e23eea6c295836cc8b184295563870adb415a55bf                             
 corpus7.sha256), which sha256sum -c corpus7.sha256 checks. The
 
 analyzer’s source, the non-test Go files of the analysis package concatenated in file-name
+
 order, has the SHA-256 hash 5503bae6b450a13e98c2bf553c2f513afc5fd
 
 e12d69f52dd6f2009994091ab68 (file analyser_frozen7.sha256).
 
 The corpus was then scored once, and nothing in the analysis or the undo was changed
-
 in response to that scoring: the figures reported are those of this frozen analyzer. That
 run scored the two lists and the analysis under both policies; the ablations, the open-
 source checks, the doover baseline, and the later tests were computed afterwards on the
-same frozen corpus (Chapter 4, Section 4.1). The analyzer of today does not match the
 
+same frozen corpus (Chapter 4, Section 4.1). The analyzer of today does not match the
 recorded hash, because the defects of Appendix D were fixed, and the analysis extended,
 after the run. Of the fixes only defect 15’s changed any of round 7’s 5,439 decisions
 (777 commands under each of seven systems): N024 under three systems, which now
-ask. The later extensions changed 3, all toward protection: one command now captured
 
-instead of asked about under two systems, and one that now asks under the resolution
+ask. The later extensions changed 3, all toward protection: one command now captured
 
 ──────── p. 183 ────────
                                                                                       183
 
 
+instead of asked about under two systems, and one that now asks under the resolution
 ablation. With those fixes and extensions, the analyzer therefore differs from the frozen
 one on 6 decisions, 3 through extensions and 3 through defect 15’s fix. Before defect 15,
 with the extensions, the recovery check restored 631 of 632 executed commands, the
-additional one being the newly captured command; with defect 15 N024 asks and is not
 
+additional one being the newly captured command; with defect 15 N024 asks and is not
 executed, so it restores 631 of 631 (Appendix D). That count covers the twenty-five
 defects of Appendix D and the extensions made by then. The fixes made afterwards
-changed more: when round 7 was run again on the final analyzer, on 29 December 2026,
 
+changed more: when round 7 was run again on the final analyzer, on 29 December 2026,
 39 of its 777 commands differed somewhere from the frozen files (Chapter 4,
 Section 4.3(g)). The reported figures are the frozen analyzer’s.
          The NL2Bash draw excludes the commands of the hand-labeled rounds that
-preceded round 4, but not those drawn in rounds 4 to 6, and the templates and external
 
+preceded round 4, but not those drawn in rounds 4 to 6, and the templates and external
 tools are finite families from which every round draws. As a result, 416 of round 7’s 777
 commands have the same text as a command in one of those rounds: 158 of its 450
 NL2Bash commands (101 of them losses), 216 of its 247 templates, and 42 of its 80
-external commands. Round 7 is held out in the sense that the analysis and the undo were
 
+external commands. Round 7 is held out in the sense that the analysis and the undo were
 frozen before it was drawn and were not changed after it was scored; it is not disjoint
 from the development corpora. Chapter 4, Section 4.1, therefore also reports the results
 on the 361 commands that appear in none of rounds 4 to 6.
-         Round 8 was frozen in the other order, its corpora first and the analyzer last
 
+         Round 8 was frozen in the other order, its corpora first and the analyzer last
 (Chapter 4, Section 4.3). Three corpus files were frozen by hash before the analysis was
 run on any of them. The file corpus8.jsonl, which holds partitions N, T, E, O, S,
 
 and F, was frozen on 25 December 2026 and, after a redraw, again on 26 December,
-
 with the SHA-256 hash f28c247034d84e7b672497183eecb758b61caa92
 
 fece3d5470d51540753ff7b3.                 The file corpus8m.jsonl, the model-
@@ -1490,11 +1492,11 @@ written partition M, was frozen on 26 December with the hash 522de92065fd631f
 
 corpus8x.jsonl, the failure-oriented partitions X and Y, was frozen on 27
 
-December with the hash 0e64b73e1c98990fe452e6f31027140d376082da
-
 ──────── p. 184 ────────
                                                                                       184
 
+
+December with the hash 0e64b73e1c98990fe452e6f31027140d376082da
 
 cc1265c5fe95d45ec83b3fde. Each hash is kept in a file of the same name
 
@@ -1506,7 +1508,6 @@ clean checkout of commit 138ef37e0ba6a3c384c9b533ac7c8a8aa7b11b0
 c; the run checked the three corpus hashes before anything was measured, and before
 
 scoring the first corpus it recorded the hash of the analyzer’s source, computed as for
-
 round 7: 926361f951638ef32b5e58f3a9ac5336e148f8234f862f26cf
 
 eff5d08d944b86           (file   analyser_frozen8.sha256).                     The   file
@@ -1515,7 +1516,6 @@ notes_round8.txt keeps the record of the run, the machine it ran on, and its log
 
          Round 7 was run again on the final analyzer (Chapter 4, Section 4.3(g)) once,
 on    29     December       2026,     from     a    clean     checkout    of     commit
-
 2e19bb76b0495a962f70578bb0bef656166c28fd, on a rented server of the
 
 same type. The run checked the hash of corpus7.jsonl first and recorded the hash
@@ -1529,15 +1529,17 @@ analyser_round7-rerun-2026-12-29.sha256), which is neither round
 7’s frozen hash nor round 8’s. Its files carry rerun-2026-12-29 in their names, so
 
 that none can be taken for a frozen one, and the frozen files of rounds 7 and 8 were not
+
 changed. The file notes_round7-rerun-2026-12-29.txt records what ran
 
 and accounts for every command that differs from the frozen files.
          C.3 Partitions and labels
+
          Each corpus has three partitions, drawn and labeled as Table C.2 sets out.
 NL2Bash candidates [26] are taken in a random order fixed by the seed; duplicates,
-
 commands longer than 400 characters, and multi-line commands are skipped.
 Candidates are run in batches until 150 have been labeled as losses, 300 as losing
+
 nothing, and 60 have matched the external rule; within each class the first drawn are
 kept, so the selection is not the authors’. Templates are commands with holes for a file
 
@@ -2370,12 +2372,12 @@ were compared before and after each fix. Later testing found further defects, am
 
 them in git clean and git reset --hard. Fixes for the eleven in which a file could be lost
 with no question asked were merged before the confirmatory evaluation (Chapter 4,
-Section 4.1); each has its record in docs/defects/, and none is counted here. What
+Section 4.1); Table D.3 lists the eleven with the test that holds each, and none is counted
+in Tables D.1 and D.2. What the confirmatory evaluation itself found is in Chapter 5,
 
-the confirmatory evaluation itself found is in Chapter 5, Section 5.4. What all the fixes
-together changed on round 7, when it was run again on the final analyzer, is in
-Chapter 4, Section 4.3(g): 39 of its 777 commands differ somewhere from the frozen
-files.
+Section 5.4. What all the fixes together changed on round 7, when it was run again on
+the final analyzer, is in Chapter 4, Section 4.3(g): 39 of its 777 commands differ
+somewhere from the frozen files.
 
 ──────── p. 202 ────────
                                                                                                         202
@@ -2598,13 +2600,14 @@ sandboxed ground truth, needs no labels, and runs as one command, make
 
 composecheck. Because each new draw surfaced rarer cases than the one before,
 
-rarer shapes may remain, and the zero silent loss of Chapter 4 is a result on the corpus,
-not a proof over all of bash.
-
 ──────── p. 206 ────────
-                                                                                                           206
+                                                                                         206
 
 
+rarer shapes may remain, and the zero silent loss of the principal evaluation is a result on
+its corpus, not a proof over all of bash; the confirmatory evaluation then measured one
+
+silent loss in 398 (Chapter 4, Section 4.3).
          Work after the first fourteen defects, on the one round-7 command the undo
 could not restore (N024, rsync -ur dir_a dir_b && rsync -ur dir_b
 
@@ -2615,155 +2618,137 @@ dir_a), found that a copy reading a tree the same line has changed was mispredic
 of it and more ways in which the resolver for rsync could misread a line or stop being a
 dry run (defects 16 to 18 and 20 to 25); and a generator of single copies, written to test
 the repair on seeds the fixes had not been built on, found that copies of a directory’s
-
 contents and rsync into an existing directory were listed wrongly (defect 19). Except for
+
 defects 21 and 24, each was judged recoverable before its fix, ran in the sandbox, and
 was not restored by undo. Defects 21 and 24 were faults of the resolver itself, whose dry
 run could copy or write for real, and the sandbox’s read-only mount happened to make
-
 the line ask. Each now asks, is read correctly and runs with its capture (21 and 22), or,
+
 for defect 19, restores, except that a copy of a directory into itself asks. Table D.2 lists
 them.
-Table D.2. Defects found after the round-7 evaluation, from the work on the failed rsync
-
-pair and on copies.
-
-#    Found by           Command shape              What it would          Fix                  Effect on
-                                                   have done                                   reported
-                                                                                               results
-
-15   Round 7’s one      rsync -ur dir_a            A copy was             A copy whose         N024’s
-     restore failure,   dir_b && rsync             predicted from the     source the line      decision
-     N024, and          -ur dir_b                  disk as it was         added to asks; for   changes under
-     review of the      dir_a; the same with       before the line, so    rsync, so does a     three systems,
-     first fix          cp -r, cp -a, three-       a path an earlier      write, removal, or   which now
-                        way chains; a touch,       part added under       touch under its      ask, as two
-                        mkdir, or mv into a        the source was         source, and with     others already
-                        tree a later copy reads;   copied unlisted        --delete an          did; no other
-                        for rsync, a write or      and undo left it       addition under       decision of
-                        removal under its          behind; rsync also     its destination; a   the 5,439
-                        source, and with           overwrote or           copy that follows    changes;
-                        --delete an                deleted files in its   links asks after     N024 is
-                        addition under its         destination that it    any change in        development
-                        destination                never listed, and      the line             data for this
-                                                   undo could not                              fix
-                                                   bring them back
 
 ──────── p. 207 ────────
-                                                                                                          207
+                                                                                                              207
 
 
-#    Found by          Command shape           What it would             Fix                  Effect on
-                                               have done                                      reported
-                                                                                              results
+Table D.2. Defects found after the round-7 evaluation, from the work on the failed rsync
+pair and on copies.
 
-16   Review of         touch                   The glob was              A glob over a        None beyond
-     defect 15’s fix   dir_a/new.txt           matched against           directory the line   N024: no
-                       && cp dir_a/*           the disk before the       created or moved     other decision
-                       dir_c; a glob held in   line, so it missed        something into       of the 5,439
-                       a variable, produced    what the line             asks, and so does    changes
-                       by a nested             added; the copy           shell text that
-                       substitution, or        made files                expands one; a
-                       expanded by another     unlisted and undo         directory that
-                       shell                   left them                 cannot be listed
-                                                                         reads as empty, as
-                                                                         bash sees it, and
-                                                                         no longer asks
+#    Found by           Command shape              What it would             Fix                  Effect on
+                                                   have done                                      reported
+                                                                                                  results
 
-17   Review of         touch -d                rsync compares by         rsync asks after     None beyond
-     defect 15’s fix   2000-01-01              size and time, so         the line touches     N024
-                       dir_c/item.txt          its dry run listed        anything under
-                       && rsync -a             nothing for a file        its destination
-                       dir_a/ dir_c/           the real run
-                                               overwrote, and a
-                                               touch captures
-                                               no content
+15   Round 7’s one      rsync -ur dir_a            A copy was                A copy whose         N024’s
+     restore failure,   dir_b && rsync             predicted from the        source the line      decision
+     N024, and          -ur dir_b                  disk as it was            added to asks; for   changes under
+     review of the      dir_a; the same with       before the line, so       rsync, so does a     three systems,
+     first fix          cp -r, cp -a, three-       a path an earlier         write, removal, or   which now
+                        way chains; a touch,       part added under          touch under its      ask, as two
+                        mkdir, or mv into a        the source was            source, and with     others already
+                        tree a later copy reads;   copied unlisted           --delete an          did; no other
+                        for rsync, a write or      and undo left it          addition under       decision of
+                        removal under its          behind; rsync also        its destination; a   the 5,439
+                        source, and with           overwrote or              copy that follows    changes;
+                        --delete an                deleted files in its      links asks after     N024 is
+                        addition under its         destination that it       any change in        development
+                        destination                never listed, and         the line             data for this
+                                                   undo could not                                 fix
+                                                   bring them back
 
-18   Review of         echo x.log >            The dry run read          rsync asks when      None beyond
-     defect 15’s fix   list2 && rsync          the list or filter file   an earlier part      N024
-                       -a                      from the disk             changed any list
-                       --files-from=           before the line, so       or filter file it
-                       list2 logs/             the real run copied       names or may
-                       dir_c/; exclude,        what the new file         read; a file the
-                       include, and filter     said, unlisted            line leaves alone
-                       files, merge rules,                               still resolves
-                       CVS-ignore files
+16   Review of          touch                      The glob was              A glob over a        None beyond
+     defect 15’s fix    dir_a/new.txt              matched against           directory the line   N024: no
+                        && cp dir_a/*              the disk before the       created or moved     other decision
+                        dir_c; a glob held in      line, so it missed        something into       of the 5,439
+                        a variable, produced       what the line             asks, and so does    changes
+                        by a nested                added; the copy           shell text that
+                        substitution, or           made files                expands one; a
+                        expanded by another        unlisted and undo         directory that
+                        shell                      left them                 cannot be listed
+                                                                             reads as empty, as
+                                                                             bash sees it, and
+                                                                             no longer asks
 
-19   The first         cp -r SRC/. DST         The contents copy         A source whose      None beyond
-     development       ; rsync -a or           was listed as a           last name is .      N024
-     seed of the       cp -a onto an           copy of SRC into          targets the
-     single-copy       existing directory or   DST/SRC, so its           destination itself;
-     generator,        file whose mode         files landed              a copy into itself
-     written for the   differs; rsync into a   unlisted and an           asks; rsync’s
-     held-out test     destination that does   existing file was         destination is a
-     of defect 15’s    not exist;              overwritten               creation
-     repair            cp -r . dir_a           without a capture;        whenever its dry
-                                               a mode change             run itemizes
-                                               was not recorded;         anything, and an
-                                               the directory rsync       attribute-only
-                                               created was left          change is a
-                                               behind; a copy            metadata capture
+17   Review of          touch -d                   rsync compares by         rsync asks after     None beyond
+     defect 15’s fix    2000-01-01                 size and time, so         the line touches     N024
+                        dir_c/item.txt             its dry run listed        anything under
+                        && rsync -a                nothing for a file        its destination
+                        dir_a/ dir_c/              the real run
+                                                   overwrote, and a
+                                                   touch captures
+                                                   no content
+
+18   Review of          echo x.log >               The dry run read          rsync asks when      None beyond
+     defect 15’s fix    list2 && rsync             the list or filter file   an earlier part      N024
+                        -a                         from the disk             changed any list
+                        --files-from=              before the line, so       or filter file it
+                        list2 logs/                the real run copied       names or may
+                        dir_c/; exclude,           what the new file         read; a file the
+                        include, and filter        said, unlisted            line leaves alone
+                        files, merge rules,                                  still resolves
+                        CVS-ignore files
+
+──────── p. 208 ────────
+                                                                                                      208
+
+
+#    Found by          Command shape           What it would          Fix                 Effect on
+                                               have done                                  reported
+                                                                                          results
+
+19   The first         cp -r SRC/. DST         The contents copy      A source whose      None beyond
+     development       ; rsync -a or           was listed as a        last name is .      N024
+     seed of the       cp -a onto an           copy of SRC into       targets the
+     single-copy       existing directory or   DST/SRC, so its        destination itself;
+     generator,        file whose mode         files landed           a copy into itself
+     written for the   differs; rsync into a   unlisted and an        asks; rsync’s
+     held-out test     destination that does   existing file was      destination is a
+     of defect 15’s    not exist;              overwritten            creation
+     repair            cp -r . dir_a           without a capture;     whenever its dry
+                                               a mode change          run itemizes
+                                               was not recorded;      anything, and an
+                                               the directory rsync    attribute-only
+                                               created was left       change is a
+                                               behind; a copy         metadata capture
                                                into itself ran
                                                partway and left
                                                its copies
 
-──────── p. 208 ────────
-                                                                                                  208
+20   Neighbour         rsync -a                rsync removes a        --compare-          None beyond
+     test for the      --compare-dest=         destination file       dest, --copy-       N024
+     second review     $PWD/dir_b              that matches its       dest, and
+                       dir_a/ dir_c/           copy in the            --link-dest
+                                               reference tree and     ask
+                                               itemizes nothing
+                                               for it, so undo left
+                                               the file missing
 
+21   Third review      rsync -a --             The resolver’s         The flags go        None beyond
+     of defect 15’s    dir_a/ dir_c/           dry-run flags came     before the user’s   N024
+     fix                                       after the user’s       arguments, and
+                                               arguments, so after    the read-only
+                                               -- they were           property test
+                                               operands and           checks it
+                                               rsync copied for
+                                               real
 
-#    Found by          Command shape       What it would          Fix                 Effect on
-                                           have done                                  reported
-                                                                                      results
+22   Probing           rsync -aIh              The option table       The table is rsync None beyond
+     defect 21’s fix   dir_a/ dir_c/;          took -h for an         3.5.0’s own list   N024
+                       rsync -aI               option with a          from
+                       --suffix -n             value and missed       rsync --help
+                       dir_a/ dir_c/           most that do take
+                                               one, so the line
+                                               was misread and
+                                               its content lost
 
-20   Neighbour         rsync -a            rsync removes a        --compare-          None beyond
-     test for the      --compare-dest=     destination file       dest, --copy-       N024
-     second review     $PWD/dir_b          that matches its       dest, and
-                       dir_a/ dir_c/       copy in the            --link-dest
-                                           reference tree and     ask
-                                           itemizes nothing
-                                           for it, so undo left
-                                           the file missing
-
-21   Third review      rsync -a --         The resolver’s         The flags go        None beyond
-     of defect 15’s    dir_a/ dir_c/       dry-run flags came     before the user’s   N024
-     fix                                   after the user’s       arguments, and
-                                           arguments, so after    the read-only
-                                           -- they were           property test
-                                           operands and           checks it
-                                           rsync copied for
-                                           real
-
-22   Probing           rsync -aIh          The option table       The table is rsync None beyond
-     defect 21’s fix   dir_a/ dir_c/;      took -h for an         3.5.0’s own list   N024
-                       rsync -aI           option with a          from
-                       --suffix -n         value and missed       rsync --help
-                       dir_a/ dir_c/       most that do take
-                                           one, so the line
-                                           was misread and
-                                           its content lost
-
-23   Probing           -q, --out-format,   The dry run            These options,      None beyond
-     defect 21’s fix   --log-format,       printed no             and --no-i,         N024
-                       --msgs2stderr,      itemized lines,        make rsync
-                       --stderr            which read as          unresolved
-                                           “transfers
-                                           nothing”, so the
-                                           copy ran with
-                                           nothing captured
-
-24   Fourth review     rsync -a            The option             Any -M or           None beyond
-     of defect 15’s    -M--log-file=zz     reaches a second       --remote-           N024
-     fixes             src/ dst/;          rsync on the same      option is
-                       --remote-option     machine, so the        unresolved
-                                           dry run wrote the
-                                           file; the check
-                                           matched only a
-                                           literal
-                                           --log-file,
-                                           and the sandbox
-                                           made the line ask
-                                           by luck rather
-                                           than by the check
+23   Probing           -q, --out-format,       The dry run            These options,      None beyond
+     defect 21’s fix   --log-format,           printed no             and --no-i,         N024
+                       --msgs2stderr,          itemized lines,        make rsync
+                       --stderr                which read as          unresolved
+                                               “transfers
+                                               nothing”, so the
+                                               copy ran with
+                                               nothing captured
 
 ──────── p. 209 ────────
                                                                                                      209
@@ -2772,6 +2757,20 @@ pair and on copies.
 #    Found by         Command shape            What it would        Fix                  Effect on
                                                have done                                 reported
                                                                                          results
+
+24   Fourth review    rsync -a                 The option           Any -M or            None beyond
+     of defect 15’s   -M--log-file=zz          reaches a second     --remote-            N024
+     fixes            src/ dst/;               rsync on the same    option is
+                      --remote-option          machine, so the      unresolved
+                                               dry run wrote the
+                                               file; the check
+                                               matched only a
+                                               literal
+                                               --log-file,
+                                               and the sandbox
+                                               made the line ask
+                                               by luck rather
+                                               than by the check
 
 25   Fifth and        rsync with an alias in   The option library   rsync asks when      None beyond
      sixth reviews    ~/.popt that adds        reads aliases from   its environment      N024
@@ -2792,8 +2791,8 @@ being N024, which is asked about, and the differential test on seed 20261015 res
 3,096 of 3,096 lines (3,099 in Table C.8 before defect 14 made three of its lines ask).
 The N024 and generator figures are development data, since each of those defects was
 found on the commands it was then tested on: N024 for defect 15, and for defect 19 the
-single-copy generator’s first development seed, on which 408 of the 408 lines that ran
 
+single-copy generator’s first development seed, on which 408 of the 408 lines that ran
 were restored, against 301 of 414 with defect 15’s guard alone. The figures reported in
 this paper are the frozen analyzer’s. Several limits were open on 16 December 2026, and
 are listed as they stood then: a copy whose source or destination is reached through a
@@ -2803,18 +2802,148 @@ itself creates is not resolved; a copy in a pipeline stage or a background job r
 other stages, which the analysis reads in order; backups and parent directories rsync
 makes are left behind by undo; --read-batch with one operand predicts nothing
 
+──────── p. 210 ────────
+                                                                                                          210
+
+
 and can lose data; an earlier rm -r of rsync’s destination loses its content; and the real
 
 repair of N024, which re-resolves what the line added before the copy reads it, was not
-
 made, so such lines are asked about, not made recoverable. Fixes for the copies through
+
 a symbolic link, the symbolic link a line creates, the racing copy, rsync’s backups and
-
-──────── p. 210 ────────
-                                                                              210
-
-
 parent directories, --read-batch, and the earlier removal of rsync’s destination,
 
 which now asks, were merged before the confirmatory evaluation of Chapter 4,
-Section 4.3, and each has its record in docs/defects/.
+
+Section 4.3.
+         Table D.3 shows, for each of the eleven defects of Chapter 4, Section 4.1 in
+which a file could be lost with no question asked, that the analyzer the confirmatory
+
+evaluation measured addresses it: one line that reproduces the defect, what happened
+before the fix, what happens now, and the test that holds it. Most are closed by asking,
+which is the one-sided rule applied and costs a question, and not by a new capture. Eight
+rows are taken from the defect’s record in docs/defects/. Issues 330, 346 and 353
+
+have no record file there, and their rows are taken from the defect log of 16 December
+2026, the rule map and their tests. Test paths are relative to the prototype’s directory.
+Table D.3. The eleven defects in which a file could be lost with no question asked,
+
+before and after their fixes.
+
+Issue A line that reproduces Before the fix                Now                       Test that holds it
+      it
+
+314    rm .gitignore;           git clean was              Asked. git clean is       cmd/synapse/g
+       git clean -fdq           previewed before the       confident only on a       itclean_after
+                                line ran, so files that    line that holds           _test.go
+                                stopped being ignored      nothing but cd, read-
+                                were neither saved nor     only commands and
+                                warned about;              that one clean; every
+                                confirming and then        other line with it is
+                                undoing lost them          shown as one undo
+                                                           may not restore
+
+318    git add                  The files a reset puts     Asked, by the same        cmd/synapse/g
+       important; git           back were listed           rule as Issue 314: such   itreset_after
+       reset -q --hard          before the line ran; a     a git command is          _test.go, each
+                                file the line had just     confident only alone      line run through
+                                added to the index         on its line               the loop and the
+                                was not on the list,                                 folder checked
+                                and the reset deleted it                             after undo
+                                unsaved and
+                                unwarned
+
+──────── p. 211 ────────
+                                                                                                           211
+
+
+Issue A line that reproduces Before the fix              Now                          Test that holds it
+      it
+
+330   sdiff -o a.txt          The program was            Asked. A read-only           TestWritingFo
+      logs/x.log              classed read-only, so      command is read-only         rmsAsk in
+      a.txt; git -C           the line ran unasked,      only in the forms            internal/effe
+      src diff --             though the option          Table A.9 gives              cts/readonlyf
+      output=main.go;         writes a file                                           orms_test.go
+      tree -o a.txt
+
+316   tar -xf cut.tar         A dry run’s output was     Asked. A dry run that        internal/effe
+      on a truncated          read and how it ended      exits with an error or       cts/dryfail_t
+      archive; rename         ignored, so a listing      prints no status line is     est.go; each case
+      .txt .md *.txt          cut short stood for        unresolved; rename is        fails with the status
+      with the util-linux     everything the             listed with -n -v            check switched off
+      tool                    command would
+                              touch. No loss was
+                              shown on a real run
+
+293   cp -r lnk/.             The analysis looked at     Planned and restored         cmd/recoveryc
+      dir_c, lnk a link to    the link and not at the    where the link is on         heck/linkcopy
+      a directory; rm -r      directory behind it, so    disk, the directory it       _test.go, in the
+      dir_c && rsync          a file reported as         leads to being listed.       sandbox;
+      -a dir_a/               untouched was              Asked where the link         TestCopiesThr
+      dir_c/                  overwritten and undo       leads nowhere, was           oughASymlinkA
+                              lost its content; after    made or moved by the         sk
+                              an earlier removal of      line, or the destination
+                              the destination, what      was removed earlier
+                              rsync wrote was            on the line
+                              missed
+
+257   ln -s dir_c C           A write through a link     Asked. Any later use         cmd/recoveryc
+      && touch                the line had just made     of a path that is, or lies   heck/createdl
+      C/item.txt              was recorded at the        under, a link the line       ink_test.go, in
+                              link’s path and not at     made asks                    the sandbox
+                              the file it reached, and
+                              undo left or deleted
+                              the real file
+
+258   rm                      rmdir read from the        Planned and restored         cmd/recoveryc
+      dir_a/item.txt          disk whether a             from what the line           heck/rmdir_te
+      && rmdir dir_a          directory was empty,       changed. Asked where         st.go, in the
+                              so the removal of one      what is left cannot be       sandbox;
+                              the line had emptied       named, as after a part       TestRmdirByTh
+                              was never recorded         that may have failed,        eOverlay
+                              and undo did not put       and for rmdir -p
+                              it back
+
+267   rsync -a --             The line was taken for     Asked. Any --                TestRsyncRead
+      read-batch=b            a listing and ran with     read-batch asks,             BatchAsks, in
+      dir_c/                  nothing captured; a        whatever its operands        the sandbox
+                              batch made from
+                              another tree overwrote
+                              a file, and undo left
+                              the batch’s content
+
+──────── p. 212 ────────
+                                                                                                        212
+
+
+Issue A line that reproduces Before the fix             Now                        Test that holds it
+      it
+
+335   git -C LINK              The analysis listed      Planned. The               TestGitThroug
+      reset --hard,            nothing, so the line     repository is found        hALinkAndAPat
+      LINK a symlink into      ran as recoverable       through the link as git    hspec
+      the repository; git      with no capture and      finds it, and a
+      checkout ':/'            the changed files were   pathspec of this kind
+                               overwritten unsaved      is kept as a path, so
+                                                        the files are listed and
+                                                        captured
+
+346   git config               The line replaced a      Asked. A git config        TestGitSettin
+      user.email               value in the             that writes a setting,     gWritesAsk in
+      new@example.inv          repository’s             and git remote             internal/effe
+      alid; git config         configuration, and       set-url, are               cts/gitconfig
+      --unset                  nothing kept the old     unrecoverable,             _test.go
+      user.email               one                      because the old value
+                                                        is not kept
+
+353   With the analysis off:   Only some of the files   Every redirected file is   TestEveryRedi
+      date > x; date           a line’s redirects       saved and undo             rectedFileIsU
+      > y; trap 'date          overwrite were saved     restores it. A line that   ndone in
+      > a' EXIT                (one of the two in the   is not one of the plain    cmd/synapse/r
+                               first line), and a       shapes this mode is        edirect_backu
+                               redirect inside a trap   known to save also         p_test.go
+                               was lost while the       asks, with the warning
+                               prompt promised a
+                               copy

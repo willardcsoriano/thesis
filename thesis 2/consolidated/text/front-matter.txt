@@ -62,7 +62,7 @@ Recoverability Analysis of Language-Model-
 
 
 
-       AI tools such as OpenAI’s Codex CLI already let a person type a request in plain
+        AI tools such as OpenAI’s Codex CLI already let a person type a request in plain
 
 words, such as “clean up my old downloads,” and turn it into a command that the
 
@@ -78,28 +78,31 @@ needed to undo the change, and stops to ask the user when it cannot tell what wi
 
 happen. The algorithm is built into SynapseOS, a plain-language interface for the Linux
 
-desktop. It was first tested on 777 commands, about two-thirds drawn at random from
+desktop. It was first tested on 777 commands: 450 drawn at random from NL2Bash, a
 
-NL2Bash, a public collection of commands people wrote, and the rest built from
-templates for combined commands. No data-losing command ran unprotected, and of the
+public collection of commands people wrote, 247 built from templates for combined
+commands, and 80 that act outside the filesystem. No data-losing command ran
 
-325 commands that destroy files, 291 (89.5%) could be fully undone, against 41.5% for
+unprotected, and of the 325 commands that destroy files, 291 (89.5%) could be fully
 
-the common approach of blocking commands on a list of dangerous patterns. Later
+undone, against 41.5% for the common approach of blocking commands on a list of
 
-testing found cases outside that test set where a file could still be lost without warning.
-These were fixed, and the corrected algorithm was run once on a second set of 769
+dangerous patterns. Later testing found cases outside that test set where a file could still
+be lost without warning. These were fixed, and the corrected algorithm was run once on
 
-commands it had never seen. There, one of 398 data-losing commands ran unprotected
+a second set of 769 commands it had never seen. There, one of 398 data-losing
 
-(it changed the permissions of two files; no content was lost), and 270 of the 318 that
+commands ran unprotected: it changed the permissions of two files, and the same fault
 
-destroy files (84.9%) could be fully undone, against 48.1% for the pattern list. On a
-further 450 commands chosen because they fail, time out or are interrupted, none ran
+could have removed files. Its cause was fixed after the test, and the figure stands. Of the
+318 commands that destroy files, 270 (84.9%) could be fully undone, against 48.1% for
 
-unprotected. The trade-off is that the algorithm also asks about roughly one in ten
+the pattern list. On a further 450 commands chosen because they fail, time out or are
 
-harmless commands.
+interrupted, none ran unprotected. The trade-off is that the algorithm also asks about 9%
+
+to 13% of harmless commands, and under its stricter setting significantly more often than
+the pattern list.
 
 Keywords: shell commands, recoverability, program analysis, undo, language models
 
@@ -133,7 +136,7 @@ Chapter 1: INTRODUCTION                                           1
      1.3 Statement of the Problem                                 4
      1.4 Objectives of the Study                                  6
 
-     1.5 Contributions of the Study                               7
+     1.5 Contributions of the Study                               8
 
      1.6 Significance of the Study                               12
 
@@ -183,27 +186,27 @@ Chapter 3: METHODOLOGY                                          42
 
      Section 3: System Testing                                  70
 
-Chapter 4: RESULTS AND DISCUSSION                               79
+Chapter 4: RESULTS AND DISCUSSION                               80
 
-     4.1 Evaluation Against Baselines                           80
+     4.1 Evaluation Against Baselines                           81
 
-     4.2 Ablation Studies                                       89
+     4.2 Ablation Studies                                       90
 
-     4.3 Confirmatory Evaluation on a Second Held-Out Corpus    93
-     4.4 Model-Size Comparison                                 110
+     4.3 Confirmatory Evaluation on a Second Held-Out Corpus    94
+     4.4 Model-Size Comparison                                 111
 
-     4.5 Discussion                                            118
+     4.5 Discussion                                            119
 
-Chapter 5: CONCLUSIONS AND RECOMMENDATIONS                     124
+Chapter 5: CONCLUSIONS AND RECOMMENDATIONS                     125
 
-     5.1 Summary of Findings                                   124
+     5.1 Summary of Findings                                   125
 
-     5.2 Conclusions                                           131
+     5.2 Conclusions                                           132
 
-     5.3 Applications of the Study                             137
-     5.4 Limitations                                           138
+     5.3 Applications of the Study                             138
+     5.4 Limitations                                           139
 
-     5.5 Recommendations                                       147
+     5.5 Recommendations                                       148
 
 REFERENCES                                                     153
 
@@ -218,25 +221,25 @@ Table 2.1: Approaches to the safety of shell commands, compared on the propertie
 the study’s algorithm combines
 
 Table 3.1: SynapseOS minimum deployment requirements                                      46
-Table 3.2: Metrics for the recoverability algorithm, and what each is for                 72
+Table 3.2: Metrics for the recoverability algorithm, and what each is for                 73
 
-Table 4.1: Paired comparisons of the effect analysis against each list on the held-out    84
+Table 4.1: Paired comparisons of the effect analysis against each list on the held-out    85
 corpus, with Holm-corrected significance
-Table 4.2: Composition and resolution ablation — the full analysis against the same       92
+Table 4.2: Composition and resolution ablation — the full analysis against the same       93
 
 rule table with composition, resolution, or both disabled
-Table 4.3: The principal evaluation (round 7) and the confirmatory evaluation             95
+Table 4.3: The principal evaluation (round 7) and the confirmatory evaluation             96
 (round 8, primary partitions) side by side
 
-Table 4.4: Round 8, secondary partitions, each scored alone                               99
-Table 4.5: The failure-oriented evaluation, authored failures and NL2Bash lines          101
+Table 4.4: Round 8, secondary partitions, each scored alone                              100
+Table 4.5: The failure-oriented evaluation, authored failures and NL2Bash lines          102
 
 that fail or time out
-Table 4.6: The principal corpus on the frozen analyzer and, run again, on the final      108
+Table 4.6: The principal corpus on the frozen analyzer and, run again, on the final      109
 analyzer
 
-Table 4.7: Accuracy by model size, with the harness aids off and then on                 112
-Table 4.8: Seconds per request by tier and model, CPU only                               115
+Table 4.7: Accuracy by model size, with the harness aids off and then on                 113
+Table 4.8: Seconds per request by tier and model, CPU only                               116
 
 Table A.1: Composition: the constructs the analysis resolves through                     163
 Table A.2: Mutating rules for file operations                                            164
@@ -282,8 +285,11 @@ Table C.8: Draws of the differential test, after the undo fix                   
 Table C.9: Reproduction of each reported result                                      198
 
 Table D.1: Defects found after the round-7 evaluation                                202
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   206
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   207
 rsync pair and on copies
+
+Table D.3: The eleven defects in which a file could be lost with no question         210
+asked, before and after their fixes
 
 ──────── p. ix ────────
                                      LIST OF FIGURES
@@ -291,11 +297,11 @@ rsync pair and on copies
 Figure 3.1: Conceptual framework: the recoverability analysis and the platform that   45
 
 deploys it
-Figure 4.1: Our method compared with other safeguards                                 86
-Figure 4.2: What each part of the method adds                                         92
+Figure 4.1: Our method compared with other safeguards                                 87
+Figure 4.2: What each part of the method adds                                         93
 
-Figure 4.3: Tasks completed correctly by each AI model                                112
-Figure 4.4: Time to answer a request, by computer and model                           116
+Figure 4.3: Tasks completed correctly by each AI model                                113
+Figure 4.4: Time to answer a request, by computer and model                           117
 
 
 
