@@ -1376,6 +1376,11 @@ func ruleSed(st *state, c *call) {
 	if !in {
 		return
 	}
+	if writes {
+		// -i changes where the output goes, not what the script may do: w writes
+		// another file and e runs a command. The files edited are still saved.
+		st.issue(IssueUnfollowed, c.src, "the sed script writes files or runs commands, beside the file it edits")
+	}
 	suffix := sedBackupSuffix(c.args)
 	if strings.ContainsAny(suffix, "*/") {
 		st.unresolved(c, "the sed backup suffix names a pattern or another directory")

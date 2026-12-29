@@ -134,3 +134,13 @@ Rerun on 2026-12-28 at commit a124a220, analysis only, over the 5439 rows; the c
 | `mv a.txt b.txt; mv notes.txt a.txt` (T061) | capture, nocompose, noresolve, tableonly (strict already asked) | makes a name the line moved away |
 
 The script also reports T061 as no longer protected in all five rows. It counts a line as protected only when the line runs unasked with copies taken; an approved line still has them, and `TestApprovedRemadeNamesAreStillUndone` runs this shape and undoes it. The other rows (T177) differ only in the wording of the reason, as they already do on `main`.
+
+### An in-place sed script that writes or runs
+
+Found by the last fresh probe pass on 2026-12-29 and confirmed in the probe sandbox: 13 of 13 lines lost a file with no question, in strict and capture alike, and the same on the code before this round.
+
+**Command shape:** `sed -i 'w notes.md' README`, `sed -i 's/r/x/w notes.md' README`, `sed -i '1e rm notes.md' README`, `sed -i 's/.*/rm notes.md/e' README`.
+
+**Cost:** `-i` changes where sed's output goes, not what its script may do: `w` and `W` write another file and `e` runs a command. The rule asked about such a script only without `-i`; with it the line was read as editing the named file alone, ran with only that file saved, and the other file was overwritten or removed with no copy.
+
+**Now:** the line asks with the warning that undo will not bring everything back, and the plan stands, so the file edited is still restored (`TestInPlaceSedThatWritesElsewhereAsks`, `TestInPlaceSedThatWritesElsewhereKeepsThePlan`). An ordinary in-place edit, and a script whose `w` or `e` is only text inside `s` or `y`, run as before.
