@@ -108,6 +108,15 @@ func TestRefusedCommandIsNotReadAsDone(t *testing.T) {
 		"ln e new",
 		"mv e ro/new",
 	}
+	checkRefusedRows(t, refused, plain, alone)
+}
+
+// checkRefusedRows runs each line in a real shell, in the strict and capture modes,
+// with every question approved. A refused line must warn that undo will not bring
+// things back. A plain line must not warn, and undo must put the folder back. A line
+// in alone must not warn, must leave nothing to undo, and must change nothing.
+func checkRefusedRows(t *testing.T, refused, plain, alone []string) {
+	t.Helper()
 	for _, policy := range []string{"strict", "capture"} {
 		for _, rows := range []struct {
 			lines []string

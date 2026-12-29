@@ -18,14 +18,15 @@ func unopenedFolder(t *testing.T, dir string) {
 	put(t, filepath.Join(dir, "s"), "b\na\n")
 	put(t, filepath.Join(dir, "ro", "keep"), "ro\n")
 	put(t, filepath.Join(dir, "locked"), "locked\n")
+	put(t, filepath.Join(dir, "sealed"), "sealed\n")
 }
 
-// shutFor takes the write bit off the folder ro and every bit off the file locked, and
-// returns what puts both back as they were.
+// shutFor takes the write bit off the folder ro and the file sealed, and every bit off
+// the file locked, and returns what puts them back as they were.
 func shutFor(t *testing.T, dir string) (open func()) {
 	t.Helper()
 	was := map[string]os.FileMode{}
-	for name, m := range map[string]os.FileMode{"ro": 0o555, "locked": 0} {
+	for name, m := range map[string]os.FileMode{"ro": 0o555, "locked": 0, "sealed": 0o444} {
 		p := filepath.Join(dir, name)
 		fi, err := os.Stat(p)
 		if err != nil {
@@ -67,7 +68,8 @@ func TestUnopenedRedirectAsks(t *testing.T) {
 		// A file or a folder that is there but cannot be opened.
 		"mkdir new > ro/x; mv e new",
 		"mkdir new < locked; mv e new",
-		"mkdir new > locked; mv e new",
+		"mkdir new > sealed; mv e new",
+		"mkdir new >> sealed; mv e new",
 		"mkdir new >& nope/x; mv e new",
 		// A descriptor that is not open.
 		"mkdir new <&9; mv e new",
@@ -80,6 +82,8 @@ func TestUnopenedRedirectAsks(t *testing.T) {
 		// Under noclobber, > refuses a file that is there.
 		"set -C; mkdir new > s; mv e new",
 		"set -o noclobber; mkdir new > s; mv e new",
+		// A path bash cannot walk, which reads as e/keep once cleaned.
+		"mkdir new < e/nope/../keep; mv e new",
 		// One statement, but the redirect is on a part of it.
 		"{ mkdir new < nope; mv e new; }",
 		"mkdir new < nope || mv e new",
@@ -94,8 +98,9 @@ func TestUnopenedRedirectAsks(t *testing.T) {
 				unopenedFolder(t, dir)
 				t.Chdir(dir)
 				before := takeTree(t, dir)
-				// The folder ro cannot be written and the file locked cannot be opened
-				// while the line is read; the tree is compared with both as they were.
+				// The folder ro and the file sealed cannot be written, and the file locked
+				// cannot be opened, while the line is read; the tree is compared with all
+				// three as they were.
 				open := shutFor(t, dir)
 
 				server := scriptedOllamaServer(t, []string{line, "DONE"})
@@ -169,5 +174,37 @@ func TestUnopenedRedirectOnALoneCommandDoesNotAsk(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// A file that can be neither read nor written is left to the copy taken before the
+// line runs: the copy fails and the line is not run, as before this question existed.
+// Asking about it would let an approved line run with no copy.
+func TestRedirectOntoAFileThatCannotBeCopiedIsNotRun(t *testing.T) {
+	for _, mode := range []string{"strict", "capture"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			t.Setenv("SYNAPSE_ANALYSIS", mode)
+			t.Setenv("SYNAPSE_RESOLVE", "never")
+			dir := t.TempDir()
+			unopenedFolder(t, dir)
+			t.Chdir(dir)
+			before := takeTree(t, dir)
+			open := shutFor(t, dir)
+
+			server := scriptedOllamaServer(t, []string{"mkdir new > locked; mv e new", "DONE"})
+			defer server.Close()
+			var out, errOut bytes.Buffer
+			journal := filepath.Join(t.TempDir(), "undo.log")
+			runLoop(context.Background(), ollama.New(server.URL), "m", "tidy", func(string) bool { return true }, &out, &errOut, journal)
+			open()
+
+			if said := out.String() + errOut.String(); !strings.Contains(said, "was not run") {
+				t.Errorf("not refused:\n%s", said)
+			}
+			if d := treesnap.Diff(before, takeTree(t, dir)); len(d) != 0 {
+				t.Fatalf("the folder changed: %q", d)
+			}
+		})
 	}
 }

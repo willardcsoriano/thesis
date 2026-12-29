@@ -14,8 +14,9 @@ import (
 // loop, before it starts, while the rules read it as run. A `mkdir new < nope` was
 // taken to have made its folder, and the move after it was undone as one into the
 // folder (#618). Such a redirect asks, without trying to say what the line does after
-// a failure it did not expect. What the rules list is still kept for undo: a line whose
-// copies cannot be saved is then still not run, as it was before the question.
+// a failure it did not expect. No plan is kept for such a line: undo then works from
+// the copies taken of the files the line names, which put back more than a plan that
+// took the folder as made.
 
 const whyNotOpened = ", so what it hangs on may not run and what follows is not predictable"
 
@@ -54,7 +55,7 @@ func (st *state) unopened(r *syntax.Redirect, sc *scope) bool {
 		// with any other word writes a file.
 		if n, err := strconv.Atoi(f[0]); err == nil {
 			if n > 2 {
-				st.issue(IssueUnfollowed, st.text(r), "copies descriptor "+f[0]+", which may not be open"+whyNotOpened)
+				st.issue(IssueUnresolved, st.text(r), "copies descriptor "+f[0]+", which may not be open"+whyNotOpened)
 				return true
 			}
 			return false
@@ -68,10 +69,14 @@ func (st *state) unopened(r *syntax.Redirect, sc *scope) bool {
 		return false // bash reads some of these names itself (/dev/tcp, /dev/fd)
 	}
 	why := st.whyUnopened(p, reads, r.Op == syntax.RdrOut)
+	if why == "" && !st.reachable(sc, f[0], false) {
+		// e/nope/../keep reads as e/keep once cleaned, and bash cannot walk it.
+		why = "opens " + f[0] + ", a path with a name on the way that is not a folder"
+	}
 	if why == "" {
 		return false
 	}
-	st.issue(IssueUnfollowed, st.text(r), why+whyNotOpened)
+	st.issue(IssueUnresolved, st.text(r), why+whyNotOpened)
 	return true
 }
 
@@ -96,7 +101,9 @@ func (st *state) whyUnopened(p string, reads, clobbers bool) string {
 		return "opens " + p + " in a folder that is not there"
 	case inDoubt(dir):
 		return "opens " + p + " in a folder that an earlier part of the line may have made or taken away"
-	case onDisk(p) && syscall.Access(p, mayWrite) != nil:
+	case onDisk(p) && syscall.Access(p, mayWrite) != nil && syscall.Access(p, mayRead) == nil:
+		// One that cannot be read either is left to the copy taken before the line
+		// runs: that copy fails, and the line is not run at all.
 		return "writes " + p + ", which cannot be written"
 	case !there && onDisk(dir) && syscall.Access(dir, mayWrite) != nil:
 		return "makes " + p + " in a folder that cannot be written"
