@@ -63,6 +63,30 @@ Undo restored 600 of the 601 commands executed. With composition off, resolution
 **How do round 7 and round 8 compare?**
 Round 7: 0 of 405 ran unprotected, 291 of 325 file-destroying commands were undone (89.5%), and 9% to 12% of 372 harmless commands were asked about. Round 8: 1 of 398, 270 of 318 (84.9%), and 11% to 13% of 371. The order against the baselines held. The zero did not.
 
+**Was round 7 run again after the fixes, and what happened?**
+Yes. The adviser's review asked for it, and it was done on 29 December 2026 after the last fix: the same 777 commands on the final analyzer. It is reported in Section 4.3(g) beside the original result, never in place of it, because round 7 is no longer unseen data for the fixes. The original (frozen) figures remain the paper's round 7 numbers.
+
+| Measure | Original (frozen) run | Rerun on the final analyzer |
+|---|---|---|
+| Ran with no question and no backup (of 405) | 0 | 0 |
+| File-destroying commands fully undone (of 325) | 291 (89.5%) | 290 (89.2%) |
+| Harmless commands asked about (of 372) | 32 to 45 | 36 to 49 |
+| Undo worked, of the commands that ran | 630 of 631 | 626 of 626 |
+
+Thirty-nine of the 777 commands differ somewhere between the two runs, and each was traced to the fix behind it.
+
+**Did the fixes make anything worse on round 7?**
+Yes, and the paper says so plainly. The final analyzer asks about four more harmless commands under each policy. Under the stricter policy it now asks needlessly significantly more often than the pattern list (41 commands where only the algorithm asks against 22 where only the list does, p = 0.045); in the original run that difference was not significant (37 against 22, p = 0.13). Under the other policy it still does not differ from the list. It also undoes one command fewer: two commands it used to back up and restore are now asked about, because their shape lost files on other lines, and one loop it used to ask about is now followed. What the fixes bought does not show on round 7, where nothing was lost silently in either run; it shows in the defects found outside it and in round 8.
+
+**Is "626 of 626" a fixed undo?**
+No. The one command the original run could not undo, a pair of `rsync` calls, is now asked about first, so it no longer runs unasked; its undo was not changed. The figure means that nothing that runs without a question is left unrestored.
+
+**Is the original "630 of 631" fully sound?**
+Not quite, and the paper says so wherever it gives the figure. On nine lines that compress a file with `gzip` or `bzip2`, the original check had moved the input file aside, so the compressor failed and "restored" meant the undo of a command that did nothing. In the rerun those nine really run and are really undone.
+
+**What about the test of generated compound lines?**
+It was run again at the same commit on one draw of 4,000 lines: 2,695 ran and all 2,695 were restored exactly. When the same 4,000 lines were last recorded, 3,096 ran, so about 400 more are now asked about. That difference was not broken down by fix.
+
 **What was the one silent loss?**
 One command, `find . -name '*.php' -exec chmod 755 {} \; -exec echo '+' \;`. The algorithm judged it recoverable with nothing to save, it ran without a question, and it changed the permissions of two files, which undo did not put back. No file content was lost, but the test counts a changed permission as a loss, so it is reported as a failure of the system and not softened. It is 1 of 398 (0.3%, 95% interval 0.0% to 1.4%). It was fixed after the run, on the owner's decision, and the round 8 figure stands at 1 of 398: it was not rescored. The cause was that the analysis read the end of a `find -exec` differently from `find`, and the check that lists the files read `find`'s output without its exit status, so a refused listing looked like "nothing matches". The command is now planned and its undo puts the permissions back. Fixing it uncovered a neighbouring kind of unasked loss, a `find` where the result of one command decides whether a later action runs, and that form now asks. The evidence for the fix is its own tests run in the sandbox, not round 8; a fresh corpus would be needed to measure it (Sections 4.3(e) and 5.4).
 
@@ -84,7 +108,7 @@ A model of what a shell command does to the system and whether that can be undon
 An algorithm that reads a command's structure, follows commands that run other commands, and finds targets known only at run time by a dry run it first proves read-only. Criterion: it recovers commands the rule table alone cannot, without adding silent loss, and no dry run changes files. Verdict on round 8: met on coverage (270 of 318 undone, against 108 with both parts switched off); not met in full on silent loss, because the one miss happens only with both parts on, and each ablated version lost none. That dry runs change nothing is enforced by design and was not tested separately.
 
 **What is Objective 3, and what does "minimum-cost" mean?**
-A plan that saves the cheapest set of copies sufficient to undo the command. Two claims are kept apart. That the plan restores was measured: 630 of 631 in round 7 and 1,282 of 1,285 in round 8, so the criterion "restores every command executed" was not met in full in either. That the plan is minimum is proved, for the effects the analysis predicts and under a stated cost model (Chapter 3, Section 2.1(c)). It was then checked against exhaustive enumeration on 240 small generated cases: on the final analyzer the plan matched the cheapest restoring set on 184 or 185 of 225 cases checked and saved more than needed on 39.
+A plan that saves the cheapest set of copies sufficient to undo the command. Two claims are kept apart. That the plan restores was measured: 630 of 631 in round 7 (nine of them compressor lines that did not really run in that check; see section 2) and 1,282 of 1,285 in round 8, so the criterion "restores every command executed" was not met in full in either. That the plan is minimum is proved, for the effects the analysis predicts and under a stated cost model (Chapter 3, Section 2.1(c)). It was then checked against exhaustive enumeration on 240 small generated cases: on the final analyzer the plan matched the cheapest restoring set on 184 or 185 of 225 cases checked and saved more than needed on 39.
 
 **What is the gap in the enumeration check?**
 The plan sometimes saves more than the command needed, never less. Of the 39 cases, 28 copy a file where a hard link would have restored it, because the analysis cannot tell a command that replaces a file from one that writes into it; 13 record a commit identifier a reset did not need; and 23 copy git's index, a small file, so that staged changes come back. So the honest statement is: proved minimal for what the analysis can predict, cost-efficient and not minimum against what commands really do (Section 4.3(f)).
@@ -133,7 +157,7 @@ No. The evaluation uses no human participants, because the research questions ar
 It is a stated limitation. About two-thirds of round 7 comes from NL2Bash, a public collection of commands people wrote, and the rest from templates the team wrote. In round 8 several new sets are one author's templates. The labels, though, never come from the team: they come from running each command in a sandbox and comparing the folder before and after.
 
 **"What about the defects found after round 7?"**
-Twenty-five were found and fixed first (Appendix D); only one changed any decision on round 7, turning the one command undo could not restore into a question. Later testing found more, eleven of which could lose a file with no question asked (for one of them no loss was shown on a real run). Fixes for all eleven were merged before round 8.
+Twenty-five were found and fixed first (Appendix D); only one of those changed any decision on round 7, turning the one command undo could not restore into a question. The fixes made after them changed more: in the rerun of round 7 on the final analyzer, 39 of the 777 commands differ somewhere (Section 4.3(g)). Later testing found more, eleven of which could lose a file with no question asked (for one of them no loss was shown on a real run). Fixes for all eleven were merged before round 8.
 
 ## 5. Where the work goes next
 

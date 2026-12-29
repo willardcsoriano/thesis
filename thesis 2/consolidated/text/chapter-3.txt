@@ -227,7 +227,7 @@ Table 3.1. SynapseOS minimum deployment requirements. SynapseOS runs on Debian
          The minimum is a design commitment, not the environment the work is done
 in. SynapseOS is built to run on the smallest machines a person is likely to own, but it is
 developed and tested on larger ones: rented CPU-only servers, one for each tier and one
-for each tier of Chapter 4, Table 4.7, loaded with a web browser and everyday
+for each tier of Chapter 4, Table 4.8, loaded with a web browser and everyday
 applications so that tiers are compared under the load a person would actually put on
 them; and disposable, snapshotted machines on which destructive commands can be run
 for real and the system restored. Nothing about this environment is a requirement for
