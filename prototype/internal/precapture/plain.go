@@ -86,6 +86,7 @@ type shape struct {
 	movers   int
 	loops    int      // the for and while loops around the command being read
 	moved    []string // the two names each mv was given, as written
+	climbed  bool     // a name holds a ".."
 	expected []string // files a writer overwrites, as the line is now
 }
 
@@ -167,7 +168,10 @@ func read(cmd, wd string) (*shape, bool) {
 		}
 		return true
 	})
-	if s.unknown || s.movers > 0 && s.writers > 1 || s.cd && s.writers > 0 {
+	// strays looks a ".." up in the starting folder as it is now, which a cd
+	// leaves, and which a move or link can change before a later removal.
+	if s.unknown || s.movers > 0 && s.writers > 1 || s.cd && s.writers > 0 ||
+		s.climbed && (s.cd || s.movers > 0 && s.deleters > 0) {
 		return nil, false
 	}
 	if len(s.expected) == 0 {
@@ -214,6 +218,31 @@ func sameFile(a, b string) bool {
 	return errA == nil && errB == nil && os.SameFile(fa, fb)
 }
 
+// strays reports a name whose ".." may not lead where joining the text puts it.
+// Joining cancels ".." against the part before it, but where that part is a
+// symlink the system follows it first and climbs from its target, as in
+// "mv a link/../x". So each folder a ".." climbs out of has to be reached with
+// no symlink on the way, as cd's has to (cleanplan.go). One that cannot be
+// looked up is not sure either.
+func (s *shape) strays(name string) bool {
+	if !filepath.IsAbs(name) {
+		name = s.wd + "/" + name
+	}
+	parts := strings.Split(name, "/")
+	for i, part := range parts {
+		if part != ".." {
+			continue
+		}
+		s.climbed = true
+		from := "/" + strings.TrimPrefix(strings.Join(parts[:i], "/"), "/")
+		real, err := filepath.EvalSymlinks(from)
+		if err != nil || real != filepath.Clean(from) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *shape) abs(p string) string {
 	if filepath.IsAbs(p) {
 		return filepath.Clean(p)
@@ -245,6 +274,10 @@ func operand(w *syntax.Word) (string, bool) {
 func (s *shape) overwrites(path string) {
 	switch path {
 	case "/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty":
+		return
+	}
+	if s.strays(path) {
+		s.unknown = true
 		return
 	}
 	abs := s.abs(path)
@@ -340,6 +373,13 @@ func (s *shape) call(c *syntax.CallExpr) {
 	case "mkdir", "touch", "chmod", "chown":
 	case "rm", "rmdir":
 		s.deleters++
+		// The removal checks of Covered do not act on a ".." (they note it, and
+		// only a git clean or an astray line reads the note).
+		for _, w := range args {
+			if v, _, ok := plainWord(w); ok && s.strays(v) {
+				s.unknown = true
+			}
+		}
 	case "unlink":
 		s.unknown = true // nothing here shows a copy of its target is made
 	case "sed":
@@ -618,7 +658,7 @@ func (s *shape) copyOrMove(args []*syntax.Word, flags *regexp.Regexp) {
 	for _, v := range vals {
 		switch {
 		case flags.MatchString(v):
-		case plainName.MatchString(v):
+		case plainName.MatchString(v) && !s.strays(v):
 			files = append(files, v)
 		default:
 			s.unknown = true
@@ -672,7 +712,7 @@ func (s *shape) link(args []*syntax.Word) {
 	for _, v := range vals {
 		switch {
 		case lnFlags.MatchString(v):
-		case plainName.MatchString(v):
+		case plainName.MatchString(v) && !s.strays(v):
 			files = append(files, v)
 		default:
 			s.unknown = true
