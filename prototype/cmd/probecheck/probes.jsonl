@@ -384,3 +384,33 @@
 {"name": "638-n17", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir new/.); mv a new; mv b new"}
 {"name": "638-n18", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir ./new/./); mv a new; mv b new"}
 {"name": "638-n19", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv e x/y); mkdir x; mv a x/y; mv b x/y"}
+{"name": "632-01", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/"}
+{"name": "632-02", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/x"}
+{"name": "632-03", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/"}
+{"name": "632-04", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mkdir /dev/shm/o; mv a b /dev/shm/o"}
+{"name": "632-05", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/ && echo more >> /dev/shm/a"}
+{"name": "632-06", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "echo old > /dev/shm/a; mv a /dev/shm/a"}
+{"name": "632-07", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/ && mv /dev/shm/a b"}
+{"name": "632-08", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/; echo new > a"}
+{"name": "632-09", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/dd; mkdir d; echo n > d/e"}
+{"name": "632-10", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv -n a /dev/shm/"}
+{"name": "632-11", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/ && rm /dev/shm/a"}
+{"name": "632-12", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/a && mv b /dev/shm/a"}
+{"name": "632-13", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "ln a h; mv a /dev/shm/"}
+{"name": "632-14", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "ln -s a l; mv l /dev/shm/"}
+{"name": "632-15", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/; mv /dev/shm/a a2"}
+{"name": "632-16", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d/e /dev/shm/ && mv /dev/shm/e d/f"}
+{"name": "632-17", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "chmod 600 a && mv a /dev/shm/"}
+{"name": "632-18", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/; mv b a"}
+{"name": "632-19", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/; mv b a; mv a /dev/shm/"}
+{"name": "632-20", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a b c /dev/shm/; echo n > a; echo n > b"}
+{"name": "632-21", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/ && rm -r /dev/shm/d"}
+{"name": "632-22", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/ && echo more >> /dev/shm/d/e && mv /dev/shm/d back"}
+{"name": "632-23", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mkdir /dev/shm/t && mv -t /dev/shm/t a d"}
+{"name": "632-24", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/ & mv b /dev/shm/; wait"}
+{"name": "632-25", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "for f in a b; do mv $f /dev/shm/; done"}
+{"name": "632-26", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/a; mv /dev/shm/a a; mv a /dev/shm/a"}
+{"name": "632-27", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "echo more >> a && mv a /dev/shm/ && echo n > a"}
+{"name": "632-28", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/; ln -s /dev/shm/a a"}
+{"name": "632-29", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "cd d && mv e /dev/shm/ && mv f e"}
+{"name": "632-30", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d/e /dev/shm/; rmdir d 2>/dev/null; rm -r d"}
