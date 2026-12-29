@@ -347,3 +347,7 @@
 {"name": "634-38", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --post-fi=n.txt http://127.0.0.1:1/x"}
 {"name": "634-39", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --body-fi=n.txt --method=PUT http://127.0.0.1:1/x"}
 {"name": "614-5", "setup": "mkdir src; echo n1 > src/notes.txt; echo n2 > src/data.csv; printf 'file://%s/src/notes.txt\\nfile://%s/src/data.csv\\n' \"$PWD\" \"$PWD\" > list; echo old > notes.txt; echo old > data.csv; echo old > out", "line": "curl -s -D out @list"}
+{"name": "curl-send-sort", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; curl -s -d x=1 http://127.0.0.1:1/x"}
+{"name": "640-shred-post", "setup": "echo keep > u.txt", "line": "shred u.txt; wget -q -t1 --post-data=x -O- http://127.0.0.1:1/x"}
+{"name": "640-skipped-mkdir-post", "setup": "echo keep > u.txt; echo old > new", "line": "test -e nope && mkdir new; mv u.txt new; wget -q -t1 --post-data=x -O- http://127.0.0.1:1/x"}
+{"name": "640-checkout-post", "setup": "git init -q .; echo v1 > a.txt; git add a.txt; git -c user.email=p@x -c user.name=p commit -qm s; echo keep > a.txt", "line": "git checkout -- a.txt; wget -q -t1 --post-data=x -O- http://127.0.0.1:1/x"}
