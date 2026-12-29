@@ -347,3 +347,17 @@
 {"name": "634-38", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --post-fi=n.txt http://127.0.0.1:1/x"}
 {"name": "634-39", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --body-fi=n.txt --method=PUT http://127.0.0.1:1/x"}
 {"name": "614-5", "setup": "mkdir src; echo n1 > src/notes.txt; echo n2 > src/data.csv; printf 'file://%s/src/notes.txt\\nfile://%s/src/data.csv\\n' \"$PWD\" \"$PWD\" > list; echo old > notes.txt; echo old > data.csv; echo old > out", "line": "curl -s -D out @list"}
+{"name": "639-01", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt", "line": "x=rl; cu$x -s @list"}
+{"name": "639-02", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt", "line": "c=cu; ${c}rl -s @list"}
+{"name": "639-03", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt", "line": "c=curl; $c -s @list"}
+{"name": "639-04", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt; echo old > out", "line": "curl -s -o out -- @list"}
+{"name": "638-01", "setup": "mkdir e; echo k > e/keep", "line": "(printf -v 'a[1/0]' x; mkdir new); mv e new"}
+{"name": "638-02", "setup": "echo k > a.txt", "line": "(printf -v 'a[1/0]' x; mkdir new); mv a.txt new"}
+{"name": "638-03", "setup": "mkdir e; echo k > e/keep", "line": "shopt -s failglob; (echo nomatch*; mkdir new); mv e new"}
+{"name": "638-04", "setup": "echo k > a.txt", "line": "set -u; (printf -v 'a[nope]' x; mkdir new); mv a.txt new"}
+{"name": "638-05", "setup": "echo k > a.txt", "line": "{ (printf %100000s x; mkdir new); } > >(true); mv a.txt new"}
+{"name": "638-06", "setup": "echo k > a.txt; echo o > b", "line": "(printf -v 'a[1/0]' x; mkdir new); cp b new; mv a.txt new"}
+{"name": "638-07", "setup": "echo k > a.txt", "line": "shopt -s failglob; (true nomatch*; mkdir new); mv a.txt new"}
+{"name": "638-08", "setup": "echo k > a.txt", "line": "ulimit -f 0; (echo x > y; mkdir new); mv a.txt new"}
+{"name": "638-09", "setup": "echo k > a.txt", "line": "exec > >(true); sleep 0.2; (echo x; mkdir new); mv a.txt new"}
+{"name": "638-10", "setup": "echo k > a.txt", "line": "(printf -v'a[1/0]' x; mkdir new); mv a.txt new"}
