@@ -66,6 +66,7 @@ This file records architectural and research design decisions that have been mad
   - [D58 — synapse chooses its model from the machine's memory and cores at each start](#d58--synapse-chooses-its-model-from-the-machines-memory-and-cores-at-each-start)
   - [D59 — The user study observes natural use of SynapseOS on one rented server, with no interface comparison](#d59--the-user-study-observes-natural-use-of-synapseos-on-one-rented-server-with-no-interface-comparison)
   - [D60 — Rare line shapes are asked about, not modelled spelling by spelling](#d60--rare-line-shapes-are-asked-about-not-modelled-spelling-by-spelling)
+  - [D61 — The fix scope is frozen before round 8; what is left is measured and stated as a limitation](#d61--the-fix-scope-is-frozen-before-round-8-what-is-left-is-measured-and-stated-as-a-limitation)
 
 ## Decisions
 
@@ -1155,3 +1156,37 @@ Where the line is understood well enough, the question keeps the copies, so an a
 **What would change it.** One of these shapes turning out to be common in real use, so that the question teaches a person to approve without reading; it would then be modelled, with its own tests.
 
 **Enforced by:** `prototype/cmd/synapse/rareshapes_test.go`, `prototype/internal/effects/rareshapes_test.go`, `gittrack_test.go` beside it, and `prototype/internal/precapture/misread_test.go`.
+
+### D61 — The fix scope is frozen before round 8; what is left is measured and stated as a limitation
+
+**Status:** Decided 2026-12-29 by the owner. It replaces the owner's earlier rule that only an impossible blocker becomes a limitation and every other finding is fixed first.
+
+**Context.** Each probe pass found rarer shapes of shell line that the analysis did not model, at a falling rate but with no end in sight: bash is a large language, and its long tail cannot be covered before submission. D60 already sends known rare shapes to a question. Chasing the rest delays round 8 (#376), which is the measurement the thesis rests on.
+
+**Decision.**
+1. The fixes in flight on 2026-12-29 are finished: #204, #209, #330, #517, #587, #618, #620, #626, #631, #632, #635, #640, #641, #642 and #643.
+2. After them, one fresh probe pass. A finding from it is fixed before round 8 only if it loses a file unasked and the fix is quick: hours, not a redesign. Anything else becomes a limitation.
+3. A limitation states a kind of line the approach does not model, not a list of open issues. The paper backs it with round 8's held-out numbers: how often a file is still lost unasked, how often a restore fails, how often a harmless line asks. Any file lost unasked in round 8 is reported as a measured failure, with examples, never framed away as a limitation.
+
+**How the open issues were sorted (2026-12-29).**
+
+| Issue | What it is | Sorted as |
+|---|---|---|
+| #584 | An asked line backs up nothing, not even the writes the analysis saw | Limitation: undo covers only lines the analysis follows fully; an asked line says undo cannot bring the files back (the owner kept this, option A) |
+| #553 | The rolling list of findings where no file is lost: permissions not restored, a stray copy after undo, an unneeded question, wording | Limitation: undo restores content, not every folder's permissions; questions can be over-cautious. A wording fix that takes minutes is done |
+| #297 | The 3B model routes most chat lines to the command loop (1 of 20 live chat cases passed) | Limitation of the 3B model's routing, outside the algorithm; the gate still asked or ran only harmless commands. Rechecked on the round-8 rental only if a quick fix exists by then |
+| #379 | The adviser's failure-oriented evaluation (partial failures, conditionals, interruptions) | Not a limitation: it is measured alongside round 8 |
+| #376, #377, #378, #367 | Round 8, the paper's follow-ups, the umbrella | Not limitations: the remaining steps |
+| #374, #375, #577, #578 | Dependabot bumps held for the owner | Not limitations: decided when the work goes back through GitHub |
+| #543 | The merge gate's checks and the branch rules on main disagree | Not a limitation: repository tooling, a quick fix when the work goes back through GitHub |
+| #536 | A sandbox network test failed once and passed on rerun | Not a limitation: test tooling, checked when the work goes back through GitHub |
+| #556 | Split the analyzer's three large files by command family | Dropped: no effect on the results |
+| #636 | One probe-rows file per fix, so builds do not wait on each other | Dropped: it served the GitHub process, which is set aside until the fixes are in |
+
+**Rejected.**
+- *Fix everything found before round 8:* the finding rate fell but did not reach zero, so round 8 would keep moving.
+- *A cut-off time:* a deadline says nothing about what is left; the scope and the measurement do.
+- *Calling a measured unasked loss a limitation:* it is a failure of the system, and saying otherwise would misstate the result.
+
+**What would change it.** A probe or round-8 finding showing a common kind of line losing files unasked. That is a defect in the approach, not the long tail: it would be fixed, and round 8 rerun on a fresh corpus.
+
