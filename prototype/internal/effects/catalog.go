@@ -57,7 +57,7 @@ var ruleNotes = map[string]string{
 // treating as a single command. Compose=false makes each of them opaque.
 var compositionHandlers = []struct{ name, how string }{
 	{"transparent wrappers", "the wrapper's own options are skipped and the command it runs is analysed in its place; sudo and doas mark it privileged, so its targets are never resolved as the current user"},
-	{"find -delete, -exec, -execdir, -ok, -okdir", "the expression is rewritten so each action prints which action fired on which path, run read-only, and the inner command is analysed once per match (or once with all matches, for +)"},
+	{"find -delete, -exec, -execdir, -ok, -okdir", "the expression is rewritten so each action prints which action fired on which path, run read-only, and the inner command is analysed once per match (for +, once with all matches, or with those of each folder under -execdir); a command ends where find ends it, at ; or at a + straight after {}; a find that fails while listing is unresolved, and so is an action that runs or not by the result of a command find runs first (a ! before, or an -o, -prune or -quit after, an -exec ended by ;)"},
 	{"xargs", "the producer feeding it is proven read-only, run, and its output split exactly as GNU xargs would (-0, -d, -I, -n, -L, -r, NUL handling); the command is analysed per resulting invocation"},
 	{"sh, bash, zsh, dash, ksh, ash -c", "the string is parsed and analysed as a command line of its own; a script file or code piped in is not visible and asks"},
 	{"eval", "its arguments, joined by spaces, are analysed as a command line"},
@@ -105,7 +105,7 @@ var readOnlyConditional = []struct{ name, when string }{
 var dryRunAdapters = []struct{ forCmd, runs string }{
 	{"command substitution", "the substitution body, via bash -c, once the analysis finds it has no effects, no privilege, and nothing nondeterministic or written earlier on the line"},
 	{"xargs, while read loops", "the producer pipeline, via bash -c, under the same conditions; every resolver runs under strace, and one that opens a socket (network, name lookup, local service) is unresolved"},
-	{"find", "find with every action rewritten to -printf and every printing action to -true; refused if any action token survives"},
+	{"find", "find with every action rewritten to -printf and every printing action to -true, reading the exit status; refused if any action token survives"},
 	{"tar -x", "tar -tf ARCHIVE [members]"},
 	{"unzip", "unzip -Z1 ARCHIVE"},
 	{"rsync", "rsync ARGS --dry-run --itemize-changes"},
