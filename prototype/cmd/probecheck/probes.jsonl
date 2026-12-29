@@ -351,3 +351,36 @@
 {"name": "640-shred-post", "setup": "echo keep > u.txt", "line": "shred u.txt; wget -q -t1 --post-data=x -O- http://127.0.0.1:1/x"}
 {"name": "640-skipped-mkdir-post", "setup": "echo keep > u.txt; echo old > new", "line": "test -e nope && mkdir new; mv u.txt new; wget -q -t1 --post-data=x -O- http://127.0.0.1:1/x"}
 {"name": "640-checkout-post", "setup": "git init -q .; echo v1 > a.txt; git add a.txt; git -c user.email=p@x -c user.name=p commit -qm s; echo keep > a.txt", "line": "git checkout -- a.txt; wget -q -t1 --post-data=x -O- http://127.0.0.1:1/x"}
+{"name": "639-01", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt", "line": "x=rl; cu$x -s @list"}
+{"name": "639-02", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt", "line": "c=cu; ${c}rl -s @list"}
+{"name": "639-03", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt", "line": "c=curl; $c -s @list"}
+{"name": "639-04", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt; echo old > out", "line": "curl -s -o out -- @list"}
+{"name": "638-01", "setup": "mkdir e; echo k > e/keep", "line": "(printf -v 'a[1/0]' x; mkdir new); mv e new"}
+{"name": "638-02", "setup": "echo k > a.txt", "line": "(printf -v 'a[1/0]' x; mkdir new); mv a.txt new"}
+{"name": "638-03", "setup": "mkdir e; echo k > e/keep", "line": "shopt -s failglob; (echo nomatch*; mkdir new); mv e new"}
+{"name": "638-04", "setup": "echo k > a.txt", "line": "set -u; (printf -v 'a[nope]' x; mkdir new); mv a.txt new"}
+{"name": "638-05", "setup": "echo k > a.txt", "line": "{ (printf %100000s x; mkdir new); } > >(true); mv a.txt new"}
+{"name": "638-06", "setup": "echo k > a.txt; echo o > b", "line": "(printf -v 'a[1/0]' x; mkdir new); cp b new; mv a.txt new"}
+{"name": "638-07", "setup": "echo k > a.txt", "line": "shopt -s failglob; (true nomatch*; mkdir new); mv a.txt new"}
+{"name": "638-08", "setup": "echo k > a.txt", "line": "ulimit -f 0; (echo x > y; mkdir new); mv a.txt new"}
+{"name": "638-09", "setup": "echo k > a.txt", "line": "exec > >(true); sleep 0.2; (echo x; mkdir new); mv a.txt new"}
+{"name": "638-10", "setup": "echo k > a.txt", "line": "(printf -v'a[1/0]' x; mkdir new); mv a.txt new"}
+{"name": "638-n1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp -r -q e new); mv a new; mv b new"}
+{"name": "638-n2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp -X -r e new); mv a new; mv b new"}
+{"name": "638-n3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp -r --preserve=zz e new); mv a new; mv b new"}
+{"name": "638-n4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv -q e new); mv a new; mv b new"}
+{"name": "638-n5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv --help e new); mv a new; mv b new"}
+{"name": "638-n6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv .. new); mv a new; mv b new"}
+{"name": "638-n7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv e e/new); mv a e/new; mv b e/new"}
+{"name": "638-n8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp {-q,-r} e new); mv a new; mv b new"}
+{"name": "638-n9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir --parents=x new); mv a new; mv b new"}
+{"name": "638-n10", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir --verbose=1 new); mv a new; rm new"}
+{"name": "638-n11", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir --parents= new); mv a new; mv b new"}
+{"name": "638-n12", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir new --verbose=x); mv a new; mv b new"}
+{"name": "638-n13", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir x/../new); mv a new; mv b new"}
+{"name": "638-n14", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir a/../new); mv a new; rm new"}
+{"name": "638-n15", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir -v x/y/../../new); mv a new; mv b new"}
+{"name": "638-n16", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir -p a/../new); mv a new; mv b new"}
+{"name": "638-n17", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir new/.); mv a new; mv b new"}
+{"name": "638-n18", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir ./new/./); mv a new; mv b new"}
+{"name": "638-n19", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv e x/y); mkdir x; mv a x/y; mv b x/y"}
