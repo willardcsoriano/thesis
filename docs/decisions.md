@@ -1160,7 +1160,7 @@ Where the line is understood well enough, the question keeps the copies, so an a
 
 **Rejected.**
 - *Modelling each spelling exactly:* the work did not converge, and each fix was new code that could lose a file.
-- *A rule for hard links written through either name (#546):* the loss does not happen through `synapse undo`, so there is nothing to ask about.
+- *A rule for hard links written through either name (#546):* the loss does not happen through `synapse undo`, so there is nothing to ask about. **Revised 2026-12-29:** measured in the probe sandbox, it does happen through undo. With `hb` and `b` one file, after `echo x > hb` and `synapse undo` the name `hb` is back and `b` still holds `x`, with no warning, because undo sets aside what is at the path and writes a new file there. No bytes are destroyed: the old content is back under the written name. A line that overwrites in place a file with more than one name now asks with the warning ([defect #546](defects/i546-overwrite-of-a-file-with-another-name.md)). Restoring both names is not built and is a limitation.
 - *Reading fetch refspecs to tell which remote refs git can track:* it needs `git config` on the list of commands the resolvers may run, which is a decision of its own.
 
 **What would change it.** One of these shapes turning out to be common in real use, so that the question teaches a person to approve without reading; it would then be modelled, with its own tests.

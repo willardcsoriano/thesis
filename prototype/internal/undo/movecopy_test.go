@@ -240,6 +240,99 @@ func TestAFileMadeSinceUnderARecordedNumberIsKept(t *testing.T) {
 	}
 }
 
+// Two folders cross: d1 goes to another filesystem while d2 comes from it. mv
+// removes d1 before it makes d2, which can then be given d1's number. d2 is
+// still a copy, not d1, and must not be renamed onto d1's path, where restoring
+// d1 would leave d2's files under d1's names (#632). The entry is given the
+// number outright, so that this holds on a filesystem that does not reuse one.
+func TestFoldersCrossingUnderOneNumberComeBack(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	d1, d2 := filepath.Join(dir, "d1"), filepath.Join(dir, "d2")
+	there1, there2 := filepath.Join(dir, "out/d1"), filepath.Join(dir, "out/d2")
+	write(t, filepath.Join(d1, "f"), "one", 0o644)
+	write(t, filepath.Join(there2, "f"), "two", 0o644)
+	items, errs := TrashPreserve([]string{d1, there2})
+	if len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	for _, p := range []string{d1, there2} {
+		if err := os.RemoveAll(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(there1, "f"), "one", 0o644)
+	write(t, filepath.Join(d2, "f"), "two", 0o644)
+	born := birthTime(d2)
+	if born == 0 {
+		t.Skip("the filesystem records no birth time")
+	}
+	e := Entry{Dir: dir, Trashed: items, Moves: []Move{
+		{OldPath: "d1", NewPath: "out/d1", ID: mustID(t, d2), Born: born - 1,
+			Copy: &MoveCopy{Saved: []string{d1}}},
+		{OldPath: "out/d2", NewPath: "d2", ID: held(t),
+			Copy: &MoveCopy{Saved: []string{there2}}},
+	}}
+
+	res := ApplySafely(e)
+	if res.Aborted || len(res.Errs) > 0 {
+		t.Fatalf("aborted=%v errs=%v", res.Aborted, res.Errs)
+	}
+	if got := read(t, filepath.Join(d1, "f")); got != "one" {
+		t.Errorf("d1/f = %q after undo", got)
+	}
+	if got := read(t, filepath.Join(there2, "f")); got != "two" {
+		t.Errorf("out/d2/f = %q after undo", got)
+	}
+	gone(t, d2)
+	gone(t, there1)
+}
+
+// A renamed file can be removed and another made at its new name under the
+// same number (mv a c, then rm c and a new c). That one is not moved back as
+// if it were the original, and undo says so (#632).
+func TestALaterFileAtTheDestinationIsNotMovedBack(t *testing.T) {
+	for _, since := range []bool{true, false} {
+		which := "the file itself"
+		if since {
+			which = "a file made since"
+		}
+		t.Run(which, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			dir := t.TempDir()
+			a, c := filepath.Join(dir, "a"), filepath.Join(dir, "c")
+			write(t, c, "C", 0o644)
+			born := birthTime(c)
+			if born == 0 {
+				t.Skip("the filesystem records no birth time")
+			}
+			if since {
+				born--
+			}
+			e := Entry{Dir: dir, Moves: []Move{{OldPath: "a", NewPath: "c", ID: mustID(t, c), Born: born}}}
+
+			res := ApplySafely(e)
+			if res.Aborted {
+				t.Fatalf("aborted: %v", res.Errs)
+			}
+			if !since {
+				if got := read(t, a); got != "C" || len(res.Errs) > 0 {
+					t.Errorf("a = %q after undo, errs %v", got, res.Errs)
+				}
+				gone(t, c)
+				return
+			}
+			gone(t, a)
+			if got := read(t, c); got != "C" {
+				t.Errorf("c = %q after undo", got)
+			}
+			if len(res.Errs) == 0 {
+				t.Error("undo did not move a back and reported nothing")
+			}
+		})
+	}
+}
+
 // A file the move replaced comes back from its own capture. Where there is
 // none, what stands there is not removed for nothing to take its place.
 func TestCopiedMoveOverAFileLeavesItWithoutACapture(t *testing.T) {

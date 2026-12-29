@@ -326,6 +326,7 @@ func (a *Analyzer) analyzeText(ctx context.Context, text string, sc *scope, dept
 	// onCondition.
 	n := len(virt.made)
 	st.plain = depth == 0 && plainLine(f.Stmts, false)
+	st.askPromptExpansions(f)
 	st.stmts(f.Stmts, sc)
 	if depth > 0 {
 		st.unsureSince(n)
@@ -1739,6 +1740,10 @@ func (st *state) record(c *call, e Effect) {
 		return
 	}
 	e.Source = c.src
+	if e.Kind == Write && e.Hint == "" {
+		st.askOtherName(c, e.Path)
+		// The effect is still recorded, so that a confirmed line is captured.
+	}
 	if e.Kind == Remove && e.MovedTo != "" && st.virt.fills(e.MovedTo) {
 		st.issue(IssueUnfollowed, c.src, whyOntoFilled)
 		// The effect is still recorded, so that a confirmed line is captured.

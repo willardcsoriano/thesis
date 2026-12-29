@@ -849,10 +849,13 @@ func Apply(e Entry) []error {
 			if !ok {
 				continue
 			}
-			if m.ID == nil || id != *m.ID {
+			// The number names a moved file only with its birth time: one made
+			// since, such as the copy of a folder crossing the other way, may be
+			// given the number of one the line removed (#632).
+			if m.ID == nil || id != *m.ID || madeSince(newAbs, id, m.Born) {
 				other, known := byID[id]
 				switch {
-				case known:
+				case known && !madeSince(newAbs, id, other.Born):
 					back, another = other, true
 				case m.Copy != nil:
 					// The original comes back from its own capture.

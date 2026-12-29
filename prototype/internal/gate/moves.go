@@ -23,7 +23,8 @@ type carried struct {
 
 // moves returns the renames the line is expected to make, and the paths to save
 // first because mv may copy them: onto another filesystem it copies and then
-// removes, and the file that arrives cannot be moved back (#632).
+// removes, and the file that arrives cannot be moved back (#632). What is moved
+// below a folder the line makes is saved the same way.
 func moves(dir string, efs []effects.Effect) (out []undo.Move, save []string) {
 	at := map[string]carried{}
 	// Each move records the identity of the file it moves, so undo moves back
@@ -68,7 +69,13 @@ func moves(dir string, efs []effects.Effect) (out []undo.Move, save []string) {
 		if m.ID != nil {
 			m.Born = birthtime.Of(root.origin)
 		}
-		if root.copied || undo.MayCopy(root.origin, dst) || below(maybeLinks, filepath.Dir(dst)) {
+		// A folder the line is to make may not get made: the command that makes it
+		// can be refused for a reason nothing here models (an option value, a
+		// redirect, a wrapper). A move "into" it then renames the file to that name,
+		// and the next move or copy there writes over it. So what goes below such a
+		// folder is saved first, as what a move may copy is.
+		intoMade := below(madeFolders, filepath.Dir(dst))
+		if root.copied || undo.MayCopy(root.origin, dst) || below(maybeLinks, filepath.Dir(dst)) || intoMade {
 			if !root.copied {
 				switch {
 				case exists(root.origin):
@@ -116,9 +123,24 @@ func moves(dir string, efs []effects.Effect) (out []undo.Move, save []string) {
 // copying it, so a hard link holds it at no cost, unless the line changes a
 // file's bytes or mode: the link would follow a change made before the move,
 // under whatever name, so then a copy of its own is made.
+//
+// A copy is made as well when the line puts a new file below a folder it makes,
+// other than by a move. Where that folder did not get made, a move has renamed a
+// file to its name, and `cp b new` then writes into that file, link and all.
 func keepCopied(efs []effects.Effect) func([]string) ([]undo.TrashedItem, []error) {
+	moved, madeFolders := map[string]bool{}, map[string]bool{}
 	for _, ef := range efs {
-		if ef.Kind == effects.Write || ef.Kind == effects.Meta {
+		if ef.Kind == effects.Remove && ef.MovedTo != "" {
+			moved[ef.MovedTo] = true
+		}
+	}
+	for _, ef := range efs {
+		switch {
+		case ef.Kind == effects.Write || ef.Kind == effects.Meta:
+			return undo.TrashCopy
+		case ef.Kind == effects.Create && ef.Dir:
+			madeFolders[ef.Path] = true
+		case ef.Kind == effects.Create && !moved[ef.Path] && below(madeFolders, filepath.Dir(ef.Path)):
 			return undo.TrashCopy
 		}
 	}
