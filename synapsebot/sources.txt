@@ -23,7 +23,15 @@ distro/README.md
 thesis 2/consolidated/Recoverability_Analysis_Paper.html
 thesis 1/defense/*.pptx
 thesis 1/defense/outline.md
-# Headline numbers of the pilot round the defense charts use. The matching
+# Headline numbers of the two evaluations the paper reports (round 7, and
+# round 8 with its secondary and failure-oriented partitions). The matching
 # results_round*.txt files are left out: they list individual commands,
 # including NL2Bash-derived ones, and would swamp retrieval.
 prototype/pilot/stats_round7.txt
+prototype/pilot/stats_round8-NTE.txt
+prototype/pilot/stats_round8-O.txt
+prototype/pilot/stats_round8-S.txt
+prototype/pilot/stats_round8-F.txt
+prototype/pilot/stats_round8m-M.txt
+prototype/pilot/stats_round8x-X.txt
+prototype/pilot/stats_round8x-Y.txt
