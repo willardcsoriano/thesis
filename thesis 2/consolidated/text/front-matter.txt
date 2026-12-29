@@ -275,20 +275,20 @@ Table C.3: Command shapes in order of precedence, with the round-7 results for  
 
 each
 Table C.4: The systems scored on the round-7 corpus and their configurations         191
-Table C.5: How each metric is computed on the round-7 corpus                         193
+Table C.5: How each metric is computed on the round-7 corpus                         194
 
 Table C.6: Families of tests on the round-7 corpus                                   195
-Table C.7: Undo variants scored by the recovery check on the 631 executed            197
+Table C.7: Undo variants scored by the recovery check on the 631 executed            198
 round-7 commands
 
 Table C.8: Draws of the differential test, after the undo fix                        199
-Table C.9: Reproduction of each reported result                                      200
+Table C.9: Reproduction of each reported result                                      201
 
-Table D.1: Defects found after the round-7 evaluation                                205
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   210
+Table D.1: Defects found after the round-7 evaluation                                206
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   211
 rsync pair and on copies
 
-Table D.3: The eleven defects in which the system was confident and wrong, on        214
+Table D.3: The eleven defects in which the system was confident and wrong, on        215
 the frozen analyzer and on the final one
 
 ──────── p. ix ────────
