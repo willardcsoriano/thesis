@@ -630,3 +630,23 @@
 {"name": "unmade-18", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; cp b.txt new"}
 {"name": "unmade-19", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; cp a.txt new; mv b.txt new; rm a.txt"}
 {"name": "unmade-20", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; echo z > new"}
+{"name": "sedw-01", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 'w notes.md' README"}
+{"name": "sedw-02", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i '1e rm notes.md' README"}
+{"name": "sedw-03", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i -e 'w notes.md' README"}
+{"name": "sedw-04", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 's/r/x/w notes.md' README"}
+{"name": "sedw-05", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i.bak 'w notes.md' README"}
+{"name": "sedw-06", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed --in-place 'w notes.md' README"}
+{"name": "sedw-07", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i '$!d;w notes.md' README"}
+{"name": "sedw-08", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 's/.*/rm notes.md/e' README"}
+{"name": "sedw-09", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -ni 'w notes.md' README"}
+{"name": "sedw-10", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 'W notes.md' README"}
+{"name": "sedw-11", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i '/r/w notes.md' README"}
+{"name": "sedw-12", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i -e p -e 'w notes.md' README"}
+{"name": "sedw-13", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 'w notes.md' README; rm keep"}
+{"name": "sedw-14", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 'r notes.md' README"}
+{"name": "sedw-15", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 's/r/x/' README"}
+{"name": "sedw-16", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i '1d' README notes.md"}
+{"name": "sedw-17", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 's/w/e/' README"}
+{"name": "sedw-18", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 's/a w b/c/' README"}
+{"name": "sedw-19", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i '/where/d' README"}
+{"name": "sedw-20", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 'y/we/ab/' README"}

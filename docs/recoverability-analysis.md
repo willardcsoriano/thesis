@@ -689,7 +689,7 @@ Transparent wrappers: `builtin`, `command`, `doas`, `env`, `exec`, `ionice`, `ni
 | `rm` | removes each existing operand; a directory only with -r; -r on / or a top-level directory is unrecoverable |
 | `rmdir` | removes each operand that is an empty directory; a non-empty one fails and changes nothing |
 | `rsync` | resolved by rsync --dry-run --itemize-changes: creates, overwrites, and --delete removals; a remote host is unrecoverable; options that change the source, run a remote command, or write a file even in a dry run are unresolved |
-| `sed` | -i overwrites each file, and -i.SUF also leaves a backup; a script with w, W, or e is opaque; otherwise read-only |
+| `sed` | -i overwrites each file, and -i.SUF also leaves a backup; a script with w, W, or e is opaque, and with -i it asks while the files edited are still saved; otherwise read-only |
 | `shred` | unrecoverable whenever a target exists: it destroys content on purpose |
 | `sort` | -o FILE writes FILE; otherwise read-only |
 | `tar` | create, append, update, concatenate and --delete write the archive (and a -g snapshot file), and --remove-files removes the inputs (captured), wherever the archive goes; extract is resolved by tar -tf and writes or creates each member and the directories above it, replacing (and capturing) a file that stands where a directory is extracted; -P, --transform, an archive on standard input, or a list of inputs from a file with --remove-files are unresolved; -I with a program other than a compressor, --to-command and other program hooks are opaque; a remote archive is unrecoverable; list and diff are read-only |
