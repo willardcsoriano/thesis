@@ -384,3 +384,15 @@
 {"name": "638-n17", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir new/.); mv a new; mv b new"}
 {"name": "638-n18", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir ./new/./); mv a new; mv b new"}
 {"name": "638-n19", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv e x/y); mkdir x; mv a x/y; mv b x/y"}
+{"name": "626-1", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while d=o/f; break; d=n; do :; done; cp s $d"}
+{"name": "626-2", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; until d=o/f; break; d=n; do :; done; cp s $d"}
+{"name": "626-3", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; for i in 1; do d=o/f; eval 'br\\eak'; d=n; done; cp s $d"}
+{"name": "626-4", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; for i in 1; do d=o/f; eval br\\\\eak; d=n; done; cp s $d"}
+{"name": "626-5", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while d=o/f; if true; then break; fi; d=n; do :; done; cp s $d"}
+{"name": "626-6", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while d=o/f; true && break; d=n; do :; done; cp s $d"}
+{"name": "626-7", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while { d=o/f; break; d=n; }; do :; done; cp s $d"}
+{"name": "626-8", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while d=o/f; case x in x) break;; esac; d=n; do :; done; cp s $d"}
+{"name": "626-9", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; for i in 1; do d=o/f; eval $'br\\x65ak'; d=n; done; cp s $d"}
+{"name": "626-10", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; for i in 1; do d=o/f; eval \"eval 'br\\\\eak'\"; d=n; done; cp s $d"}
+{"name": "626-11", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while d=o/f; read x || break; d=n; do :; done < /dev/null; cp s $d"}
+{"name": "626-12", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "f() { break; }; d=n; for i in 1; do d=o/f; f; d=n; done; cp s $d"}
