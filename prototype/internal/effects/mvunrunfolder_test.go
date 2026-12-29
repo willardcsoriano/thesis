@@ -32,6 +32,8 @@ func TestMoveOntoFolderMadeOnlyOnAConditionAsks(t *testing.T) {
 		"false && mkdir new; ln e/keep new",
 		"false && mkdir new; ln -s ../e new",
 		"false && mkdir new; cp -s $PWD/e/keep new",
+		// Where the touch runs, mv does not put a folder onto the file and is refused.
+		"false && touch new; mv e new",
 		// The mkdir runs and fails, or only prints.
 		"mkdir -q new; mv e/keep new",
 		"mkdir -m zzz new; mv e/keep new",
@@ -69,7 +71,6 @@ func TestMoveOntoFolderMadeOnlyOnAConditionAsks(t *testing.T) {
 		"mkdir new; mv e new",
 		"mkdir new && mv e new",
 		"mkdir -p new && mv e new",
-		"false && touch new; mv e new",
 		"test -d e && mkdir new && mv e new",
 		"[ -d out ] || mkdir out; mv e/keep out/",
 		"[ -d there ] || mkdir there; mv e there",

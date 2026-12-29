@@ -380,3 +380,54 @@
 {"name": "638-n17", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir new/.); mv a new; mv b new"}
 {"name": "638-n18", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir ./new/./); mv a new; mv b new"}
 {"name": "638-n19", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv e x/y); mkdir x; mv a x/y; mv b x/y"}
+{"name": "641-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -X -r e new; mv a new; mv b new"}
+{"name": "641-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r --preserve=zz e new; mv a new; mv b new"}
+{"name": "641-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r -q e new; mv a new; mv b new"}
+{"name": "641-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -q e new; mv a new; mv b new"}
+{"name": "641-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv --help e new; mv a new; mv b new"}
+{"name": "641-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv --update=zz e new; mv a new; mv b new"}
+{"name": "641-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -b -n e new; mv a new; mv b new"}
+{"name": "641-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r -s -l e new; mv a new; mv b new"}
+{"name": "641-9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -t e -T new; mv a new; mv b new"}
+{"name": "642-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir --parents=x new; mv a new; mv b new"}
+{"name": "642-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir --verbose=1 new; mv a new; rm new"}
+{"name": "642-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir --parents= new; mv a new; mv b new"}
+{"name": "642-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir new --verbose=x; mv a new; mv b new"}
+{"name": "642-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir x/../new; mv a new; mv b new"}
+{"name": "642-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir a/../new; mv a new; rm new"}
+{"name": "642-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir -v x/y/../../new; mv a new; mv b new"}
+{"name": "642-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir -p a/../new; mv a new; mv b new"}
+{"name": "642-9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir new/.; mv a new; mv b new"}
+{"name": "643-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e x/y; mkdir x; mv a x/y; mv b x/y"}
+{"name": "643-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e b; mv a b; mv e/f b"}
+{"name": "643-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv a b new; mv a new; mv b new"}
+{"name": "643-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e e/new; mv a e/new; mv b e/new"}
+{"name": "643-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv a new/; mv b new"}
+{"name": "643-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r e b; mv a b"}
+{"name": "643-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "ln e new; mv a new; mv b new"}
+{"name": "643-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "true && touch new; mv e new; mv a new; mv b new"}
+{"name": "643-git-1", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv e new; mv a new; mv b new"}
+{"name": "643-git-2", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv u new; mv a new; mv b new"}
+{"name": "643-git-3", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv a b; mv sub/f a"}
+{"name": "641-more-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -T e new extra; mv a new; mv b new"}
+{"name": "641-more-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -X -r e new || true; mv a new; mv b new"}
+{"name": "641-more-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "if cp -X -r e new; then :; fi; mv a new; mv b new"}
+{"name": "641-more-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir x/../new & wait; mv a new; mv b new"}
+{"name": "641-more-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "f() { mkdir x/../new; }; f; mv a new; mv b new"}
+{"name": "641-more-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new/sub; mv a new; mv b new"}
+{"name": "641-more-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; mv e new2; mv a new2; mv b new2"}
+{"name": "641-more-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "rm -r e; cp -r e new; mv a new; mv b new"}
+{"name": "641-more-9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e/f g; cp e/f new; mv a new; mv b new"}
+{"name": "641-more-10", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; mv e/f new2; mv a new2; mv b new2"}
+{"name": "641-more-11", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; (mv e new2); mv a new2; mv b new2"}
+{"name": "641-more-12", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; mv a new2; mv e new2; mv b new2"}
+{"name": "641-more-13", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new\nmv e new2\nmv a new2\nmv b new2"}
+{"name": "641-more-14", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv -n a new; mv b a"}
+{"name": "587-ln-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "false && touch z; ln -s b z; cp a z"}
+{"name": "587-ln-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "until test -e z && cp a z; do ln -s b z; done"}
+{"name": "587-ln-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "false && touch z; cp -s $PWD/b z; cp a z"}
+{"name": "587-ln-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "test -e nope && touch z; ln b z; echo x > z"}
+{"name": "587-ln-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "false && mkdir z; ln -s b z; cp a z"}
+{"name": "587-ln-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "ln -sf e/f a && mv a new"}
+{"name": "587-ln-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "touch z && ln -sf b z"}
+{"name": "587-ln-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "ln -s a b; mv a e"}
