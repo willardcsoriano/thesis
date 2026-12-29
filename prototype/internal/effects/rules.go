@@ -340,7 +340,8 @@ func awkInfo(args []string) (inPlace bool, prog string, files []string) {
 // curlWrites reports whether curl writes a file. It reads the options as ruleCurl
 // does, so a value joined to its option, as in -Da.txt, counts (#598).
 func curlWrites(args []string) bool {
-	if curlUnseen(args) != "" || curlOpts(args).has("o", "O", "J", "D", "c", "K") {
+	o := curlOpts(args)
+	if curlUnseen(args) != "" || slices.ContainsFunc(o.operands, curlURLList) || o.has("o", "O", "J", "D", "c", "K") {
 		return true
 	}
 	return slices.ContainsFunc(args, func(a string) bool {
@@ -1641,8 +1642,9 @@ func curlOpts(args []string) optSet {
 // An address in brackets, such as [::1], is not one.
 var curlGlob = regexp.MustCompile(`\{|\[([0-9]+|[A-Za-z])-`)
 
-// curlUnseen is why curl writes a file this line does not name, or "" when every
-// file it writes can be read off the line (#598).
+// curlUnseen is why curl writes a file this line does not name, or "" when the
+// options name every file it writes (#598). A list of URLs is told apart by
+// curlURLList.
 func curlUnseen(args []string) string {
 	o := curlOpts(args)
 	switch {
@@ -1677,6 +1679,10 @@ func curlUnseen(args []string) string {
 	}
 	return ""
 }
+
+// curlURLList reports whether curl reads URLs from a file or from standard input.
+// Each one is then saved as -O saves it, with or without -O (#614).
+func curlURLList(u string) bool { return strings.HasPrefix(u, "@") }
 
 // curlRewrittenPath reports whether the last segment written in a URL may not be the
 // name -O saves to (#598): curl first removes . and .. segments, plain or written as
@@ -1755,6 +1761,11 @@ func ruleCurl(st *state, c *call) {
 	}
 	if why := curlUnseen(c.args); why != "" {
 		st.unresolved(c, why)
+	}
+	// Unfollowed, not unresolved: the files -o, -D and -c name are still written,
+	// so they are still copied first (#614).
+	if slices.ContainsFunc(o.operands, curlURLList) {
+		st.issue(IssueUnfollowed, c.src, "curl reads URLs from a list and saves each under a name taken from it")
 	}
 }
 
