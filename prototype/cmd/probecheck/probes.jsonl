@@ -542,3 +542,17 @@
 {"name": "618-32", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "builtin mkdir new; mv a new; mv b new"}
 {"name": "618-33", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "nohup timeout abc mkdir new; mv a new; mv b new"}
 {"name": "618-34", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "env timeout abc mkdir new; mv a new; mv b new"}
+{"name": "546-01", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x > hb"}
+{"name": "546-02", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x >> hb"}
+{"name": "546-03", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "cp s b"}
+{"name": "546-04", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "tee a b < s"}
+{"name": "546-05", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "cat s | tee a > b"}
+{"name": "546-06", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "truncate -s 0 b"}
+{"name": "546-07", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "sort s -o hb"}
+{"name": "546-08", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "cp a b; cp b s; cp s a; rm a b"}
+{"name": "546-09", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv s b"}
+{"name": "546-10", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "sed -i s/b/x/ b"}
+{"name": "546-11", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "install s b"}
+{"name": "546-12", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x > a"}
+{"name": "546-13", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv hb z; echo x > z"}
+{"name": "546-14", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv b z && echo x >> z"}

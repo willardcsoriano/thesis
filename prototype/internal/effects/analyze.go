@@ -1739,6 +1739,10 @@ func (st *state) record(c *call, e Effect) {
 		return
 	}
 	e.Source = c.src
+	if e.Kind == Write && e.Hint == "" {
+		st.askOtherName(c, e.Path)
+		// The effect is still recorded, so that a confirmed line is captured.
+	}
 	if e.Kind == Remove && e.MovedTo != "" && st.virt.fills(e.MovedTo) {
 		st.issue(IssueUnfollowed, c.src, whyOntoFilled)
 		// The effect is still recorded, so that a confirmed line is captured.
