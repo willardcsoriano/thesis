@@ -52,6 +52,22 @@ note() { echo "$*" | tee -a "$log"; }
 
 note "== evaluate $* $(date -u +%FT%TZ): commit $commit, nproc $(nproc), $jobs recovery shards"
 
+# The analyser that produces these outputs: SHA-256 over the non-test sources of
+# internal/effects, joined in name order. It is the recipe of the Makefile's pilot3
+# target and of pilot/analyser_frozen*.sha256. The hash goes beside the outputs; a
+# round's frozen file is committed with its results, not written here.
+if ! analyser=$(python3 -c '
+import hashlib, pathlib, sys
+files = [f for f in sorted(pathlib.Path("internal/effects").glob("*.go")) if not f.name.endswith("_test.go")]
+if not files:
+    sys.exit("no source file in internal/effects")
+print(hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest())') ||
+  ! echo "$analyser" > "$out/analyser-$commit.sha256"; then
+  note "the analyser hash could not be recorded"
+  exit 1
+fi
+note "analyser hash $analyser (prototype/$out/analyser-$commit.sha256)"
+
 # step NAME OUTPUT INPUTS COMMAND...: COMMAND writes the file given as its last
 # argument, which becomes OUTPUT only if it passes. The step is skipped when OUTPUT
 # exists, so passed on this commit, and none of INPUTS (a space-separated list of
@@ -99,7 +115,8 @@ run_analyze() { python3 pilot/analyze.py "$group.jsonl" "$decisions" > "$1"; }
 run_restored() { cp "$group.restored" "$1"; }
 run_stats() {
   python3 pilot/stats.py "$group.jsonl" "$decisions" "$group.rows" > "$1" || return
-  # stats.py scores coverage as unverified, without saying so, when it reads no row.
+  # stats.py takes a table it reads no row from as one where no command executed, so
+  # that must be what groups.py counted too.
   if ! grep -q '^recovery check applied' "$1" && ! grep -q ': 0/0 ' "$group.restored"; then
     echo "stats.py read no result from the recovery check"
     return 1
