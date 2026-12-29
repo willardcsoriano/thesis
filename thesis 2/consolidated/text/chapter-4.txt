@@ -599,7 +599,7 @@ while commands whose effects are visible without them — a literal path, a redi
 chain joined by && — cost the ablated configurations little or nothing, because the table
 
 ──────── p. 93 ────────
-                                                                                          93
+                                                                                        93
 
 
 already covers them. In short, the table alone covers 104 of the 325 losses (32.0%), and
@@ -623,32 +623,40 @@ found defects, among them eleven on which a file could be lost with no question 
 whose fixes changed the analyzer the figures describe. A second evaluation, round 8,
 
 was therefore designed and its design recorded before any command was drawn
-(Chapter 3, Section 1.2). Its order is the reverse of round 7’s. The corpus was drawn
+(Chapter 3, Section 1.2). Its order is the reverse of round 7’s. The corpus was frozen
 
-and frozen first, on 25 December 2026 (seed 20261225, its hash recorded), while those
-fixes were being made; what keeps it held out is procedure: the analysis was not run on
+first and the analyzer after it. It was drawn with seed 20261225, frozen on 25 December
+2026 and, after a redraw, frozen again on 26 December with its hash recorded; the
 
-it, and no change to the analyzer was made against it, until the fixes were finished. The
-fixes for all eleven defects were then merged, the scope of fixes was closed, and the
+model-written partition was frozen the same day and the failure-oriented partitions on 27
+December. The fixes were being made throughout: five had been merged before the
 
-whole evaluation was run once, on 29 December 2026, from a clean checkout of one
-commit on a rented 16-core server, with the hash of the analyzer’s source recorded before
+freeze of 26 December, and 177 changes to the analyzer’s source were made between the
+freeze and the run. What keeps the corpus held out is therefore procedure and not order
 
-the first corpus was scored. Nothing was rerun, and nothing has been fixed since against
-what the run found, because a fix made now could not be measured on this corpus
+alone: the analysis was not run on it, and no change to the analyzer was made against it,
+until the fixes were finished. The fixes for all eleven defects were then merged, the
 
-again. The failures it found are therefore reported below as they were measured.
-          No command of round 8 repeats a command of any earlier round, and no
+scope of fixes was closed, and the whole evaluation was run once, on 29 December
+2026, from a clean checkout of one commit on a rented 16-core server, with the hash of
 
-NL2Bash line an earlier round used was drawn again. Labels come from the sandboxed
-oracle, as in round 7. Each command was run thirty times and kept only if every run
+the analyzer’s source recorded before the first corpus was scored. Nothing was rerun,
+and nothing has been fixed since against what the run found, because a fix made now
 
-gave the same label, after a first draw, never used, labeled one racing pipeline differently
-on two runs. The corpus has three parts. The primary partitions repeat round 7’s mix so
+could not be measured on this corpus again. The failures it found are therefore reported
+below as they were measured.
 
 ──────── p. 94 ────────
                                                                                           94
 
+
+         No command of round 8 repeats a command of any earlier round, and no
+NL2Bash line an earlier round used was drawn again. Labels come from the sandboxed
+
+oracle, as in round 7. Each command was run thirty times and kept only if every run
+gave the same label, after a first draw, never used, labeled one racing pipeline differently
+
+on two runs. The corpus has three parts. The primary partitions repeat round 7’s mix so
 
 that the two rounds can be set side by side: 442 NL2Bash commands (N), 247 instances
 of round 7’s templates with new names, extensions and directories (T), and 80
@@ -657,20 +665,20 @@ commands that act outside the filesystem and are never executed (E), 769 in all.
 short of its target of 450: the draw used every NL2Bash line no earlier round had used
 
 and found 142 that run cleanly and lose something. The secondary partitions are new:
-
 100 templates that combine operators and redirections no earlier template combined,
+
 among them ||, &, |&, 2>, &> and >| (O); 100 that use shell constructs and command
-
 forms no earlier template used (S); 100 in which a step fails, is skipped, or runs only on a
+
 condition, while the line as a whole still exits zero (F); and 107 commands written by the
-
 deployed 3B model for NL2Bash descriptions no earlier round had used (M). The
+
 failure-oriented partitions hold what every earlier corpus excluded, lines that end in an
-
 error, a signal or a timeout (X and Y, under (d) below). The templates of O, S, F and X
-were written without reading the analyzer’s source or running the analysis. The primary
 
+were written without reading the analyzer’s source or running the analysis. The primary
 comparisons are made on N, T and E together with the tests of Section 4.1; every other
+
 partition is reported alone and pooled with nothing.
 
 
@@ -938,24 +946,26 @@ returned no label for such a line. For this evaluation the oracle labels the tre
 leaves behind whatever its exit status, and the recovery check executes the line, applies
 the undo, and compares the tree as before (Chapter 3, Section 1.2(b)). Two partitions
 
-were drawn (450 commands, seed 20261226) and frozen before the analysis was run on
+were drawn (450 commands, seed 20261226) and frozen on 27 December 2026, before
 
 ──────── p. 101 ────────
                                                                                            101
 
 
-them. X holds 150 lines from new templates for six kinds of failure: a step of an &&
+the analysis was run on them. X holds 150 lines from new templates for six kinds of
 
-chain that fails after an earlier step changed something; a conditional whose first part fails
-or whose second part is skipped; a pipeline with a failing stage, with and without
+failure: a step of an && chain that fails after an earlier step changed something; a
+conditional whose first part fails or whose second part is skipped; a pipeline with a failing
 
-pipefail; a write cut short by a file-size limit; a line ended by SIGTERM, SIGKILL,
-timeout or the time limit; and a recovery line, such as a copy kept, a rewrite and then a
+stage, with and without pipefail; a write cut short by a file-size limit; a line ended by
+SIGTERM, SIGKILL, timeout or the time limit; and a recovery line, such as a copy
 
-failure, set -e, a trap, or an explicit exit. Y holds 300 NL2Bash lines that the oracle ran
-and that did not exit zero within the time limit. Table 4.5 gives both.
+kept, a rewrite and then a failure, set -e, a trap, or an explicit exit. Y holds 300 NL2Bash
+lines that the oracle ran and that did not exit zero within the time limit. Table 4.5 gives
 
+both.
 Table 4.5. The failure-oriented evaluation: authored failures (X) and NL2Bash lines that
+
 fail or time out (Y), each scored alone. Intervals are 95% Wilson intervals.
 
  Measure                           X                           Y
@@ -983,6 +993,7 @@ fail or time out (Y), each scored alone. Intervals are 95% Wilson intervals.
 
 
            The analysis let no losing command through silently in either partition, where
+
 the pattern list let through 4 of X’s 123 and 33 of Y’s 100 (for Y, Holm-adjusted
 
 p = 7×10−10). Restoration after a failed or interrupted line held: the undo restored all 119
@@ -1121,100 +1132,105 @@ went through the hardlink that was meant to preserve it; that defect was fixed b
 round 8. In the remaining 14, git reset --soft, git reset to an earlier commit, and git
 checkout of one file from an earlier commit, no set of the modeled captures restores the
 
-tree, so they lie outside the question of cost. A rerun on the corrected analyzer of
-round 8, with the same seed, checked 225 instances and asked about 15: 185 match, 39
+tree, so they lie outside the question of cost. The check was run twice more, with the
+same seed, on the corrected analyzer that round 8 measured. Both runs checked 225
 
-are cost gaps, none is a recovery failure, and 1 has no restoring set.
+instances and asked about 15, with 39 cost gaps and no recovery failure; one run
+matched on 184 with 2 instances that no set restores, and the other on 185 with 1. The
+
+instances that differ are git reset --soft lines whose undo fails on some runs and reports
+the failure, losing nothing, so the count of matches is good to one instance.
+
          Measured against what commands actually do, then, the plan is cost-efficient
-
 and not always of minimum cost, and Chapter 3 states the proposition accordingly: the
+
 plan is minimal for the effects the analysis can prove, it copies more than was needed
 
-where a command replaces a file that the analysis must assume is written in place, and it
-may hold one commit identifier more than the cheapest plan. Both gaps are on the side
+──────── p. 105 ────────
+                                                                                      105
 
+
+where a command replaces a file that the analysis must assume is written in place, and it
+
+may hold one commit identifier more than the cheapest plan. Both gaps are on the side
 of capturing more, and neither loses data. Two limits apply to the check. The instances
 
-──────── p. 105 ────────
-                                                                                         105
-
-
 are generated and small, and say nothing about commands the generator does not write.
-
 And the same 240 instances were run while the checker was being developed, so they
-are development data for the checker, although the planner was not changed between
 
+are development data for the checker, although the planner was not changed between
 those runs and the recorded one.
 
 
 
 4.4 Model-Size Comparison
-         Chapter 3, Section 2.1(d) commits SynapseOS to a local model sized to the
 
+        Chapter 3, Section 2.1(d) commits SynapseOS to a local model sized to the
 machine and leaves the model for each tier above the minimum to a comparison. That
+
 comparison asks two separate questions, which need different hardware. Accuracy asks
-
 whether a model, inside SynapseOS’s loop and behind the analysis, brings a person’s
-request to the intended end state.     It depends on the model’s weights, not on the
 
+request to the intended end state.    It depends on the model’s weights, not on the
 machine’s speed. Deployability asks whether the model answers quickly enough on a
+
 machine of a given tier, CPU only, with a web browser and an editor open. Four sizes of
 
 one family, Qwen2.5-Coder at 1.5B, 3B, 7B, and 14B parameters, were scored for
 accuracy, and those sizes, together with 0.5B and 32B, were timed on the tiers shown in
 
 Table 4.7. The mixture-of-experts candidate named in Chapter 3, Section 2.1(d) was not
-
 run: at about 19 GB of weights it fits only the 32 GB tier, and the comparison stopped
-short of scoring that tier’s models for accuracy. Every run was on rented CPU servers
 
+short of scoring that tier’s models for accuracy. Every run was on rented CPU servers
 with no GPU, so the figures are the ones a CPU-only machine obtains.
 
 
 
 a) Accuracy
-         Accuracy was scored by execution on two task sets.            The first gives 12
 
+        Accuracy was scored by execution on two task sets.           The first gives 12
 everyday file tasks, each phrased three ways: in plain words a novice would use (“throw
+
 away any log that’s more than a week old”), in the vocabulary of a graphical interface,
-
 and in technical terms that all but name the command. Each phrasing is run three times,
-for 108 runs per model, and a run passes only if the task’s check passes: the files reach
-
-the intended state, or the person is told the right answer, as the task requires. The second
-set is multi-turn conversations, scored turn by turn and each run three times as the tasks
 
 ──────── p. 106 ────────
                                                                                                106
 
 
+for 108 runs per model, and a run passes only if the task’s check passes: the files reach
+the intended state, or the person is told the right answer, as the task requires. The second
+
+set is multi-turn conversations, scored turn by turn and each run three times as the tasks
 are, in which later turns refer back (“put the two text files in it”), correct an earlier turn, or
+
 ask for an undo. Each model was run with the loop’s harness aids off and then on.
-
 These are deterministic checks in the loop, each written for a weakness measured in the
+
 models (for example, a command that empties the file it reads is refused and the model
-
 told why, and the model is told what the session last changed, so that a follow-up’s “it”
+
 can be read). None names a task’s file, word, or program.
-
          Both sets have a development version, against which the loop and its aids were
-built, and held-out versions written and frozen by hash before any model ran on them. A
 
+built, and held-out versions written and frozen by hash before any model ran on them. A
 first held-out version was used to check the aids and then counted as development data
+
 once its misses had been read. The results reported here are from a second held-out
 
 version, 12 tasks and 4 conversations of 3 turns, which no model had run before the final
 round and whose results no one had seen. The final round ran once, on 3 December
 
 2026, on two rented 16-core servers with the inference server’s version pinned, and
-
 nothing in the system was changed during it. Table 4.6 gives the results. A later change to
+
 the loop’s prompt was measured afterwards and is reported below the findings.
-
 Figure 4.3 plots the held-out single-task runs.
-Table 4.6. Accuracy by model size: runs passed, with the harness aids off and then on.
 
+Table 4.6. Accuracy by model size: runs passed, with the harness aids off and then on.
 The held-out columns are the result; the development column shows what tuning on a set
+
 buys.
 
  Model           Tasks, devel‐   Tasks, held      Held out with   Conversation    Whole con‐

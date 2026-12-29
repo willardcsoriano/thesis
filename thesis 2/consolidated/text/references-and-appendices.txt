@@ -2571,6 +2571,12 @@ repair of N024, which re-resolves what the line added before the copy reads it, 
 made, so such lines are asked about, not made recoverable. Fixes for the copies through
 
 a symbolic link, the symbolic link a line creates, the racing copy, rsync’s backups and
-parent directories, and --read-batch were merged before the confirmatory
 
-evaluation of Chapter 4, Section 4.3, and each has its record in docs/defects/.
+──────── p. 196 ────────
+                                                                              196
+
+
+parent directories, --read-batch, and the earlier removal of rsync’s destination,
+
+which now asks, were merged before the confirmatory evaluation of Chapter 4,
+Section 4.3, and each has its record in docs/defects/.
