@@ -21,7 +21,7 @@ A file can have two names, as after `ln b hb`. A line that overwrites it in plac
 
 **What now asks that ran with the ordinary question before:** any in-place overwrite of a file with a second name, including one the line moved first (`mv hb z; echo x > z`): a moved file is looked up where it was before the line.
 
-**Not covered:** undo still brings back only the written name. Restoring in place, so that both names come back, would change the step that keeps what is there now from being destroyed, and is a limitation. A hard link the line itself makes (`ln -f s hb; echo y > hb`) already asked.
+**Not covered:** undo still brings back only the written name. Restoring in place, so that both names come back, would change the step that keeps what is there now from being destroyed, and is a limitation (`recoverability-analysis.md`, section 11, limitation 3). A hard link the line itself makes (`ln -f s hb; echo y > hb`) already asked.
 
 **Tests:** `TestOverwriteOfAFileWithAnotherNameWarns` in `cmd/synapse` and `TestOverwriteOfAFileWithAnotherNameKeepsThePlan` in `internal/effects`, in the strict and capture modes.
 
@@ -30,3 +30,5 @@ cd prototype && go test ./cmd/synapse ./internal/effects -run 'TestOverwriteOfAF
 ```
 
 Last passed 2026-12-29.
+
+**Landed:** 2026-12-29, `6539026e`.

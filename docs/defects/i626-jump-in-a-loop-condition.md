@@ -28,3 +28,5 @@ cd prototype && go test ./cmd/synapse -run 'LoopAndMoveShapes|OrdinaryLoopsAndMo
 ```
 
 Last passed 2026-12-29.
+
+**Landed:** 2026-12-29, `343bff26`.

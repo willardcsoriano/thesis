@@ -23,7 +23,7 @@ With the analysis off (`SYNAPSE_ANALYSIS=off`), `synapse` learns what a line did
 - Nothing is recorded for a line that resets a repository (`git reset --hard`), whether or not the reset ran. Undo resets after it moves files back, so the file moved back would be written over, with any edit not committed. The moved file stays where the line put it, as it did before this fix.
 - A plain `mv` whose source and destination are on different filesystems asks, with the warning that undo will not bring the files back.
 
-**Not covered:** with the analysis on, a move to another filesystem is still not put back (#631). A move inside a loop, which can overwrite a file unasked with the analysis off, is #632.
+**Not covered:** with the analysis on, a move to another filesystem is still not put back (#631). A move inside a loop, which can overwrite a file unasked with the analysis off, is #632. *Both fixed on 2026-12-29, and the two numbers above are the wrong way round: the move to another filesystem is #632 (`7bca1750`, undo puts the file back) and the move inside a loop is #631 (`b58442c1`, the line asks). What is still limited across filesystems is limitation 4 in `recoverability-analysis.md`, section 11.*
 
 **Tests:** `TestOffMoveOutsideTheListingsIsUndone`, `TestOffMoveFromOutsideTheFolderIsUndone`, `TestOffMoveBesideAGitResetKeepsTheUncommittedEdit`, `TestOffUndoLeavesAHardLinkOfAFileNotMoved`, `TestMoveWatch` and the cases beside it, and `TestKnownPlainShapes`.
 
