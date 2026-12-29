@@ -591,3 +591,23 @@
 {"name": "618-r20", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < <(echo hi); mv a.txt new; mv b.txt new"}
 {"name": "618-r21", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -C; mkdir new > /dev/null; mv a.txt new; mv b.txt new"}
 {"name": "618-r22", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < e/; mv a.txt new; mv b.txt new"}
+{"name": "unmade-01", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "cp -r --sparse=zzz logs new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-02", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "cp -r --no-preserve=zzz logs new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-03", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-04", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "timeout '5 ' mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-05", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "stdbuf -o 99999999999999999999G mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-06", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "ionice -c 1 mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-07", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "touch -X s2; mkdir new < s2; mv a.txt new; mv b.txt new"}
+{"name": "unmade-08", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "sort -o s2 nope; mkdir new < s2; mv a.txt new; mv b.txt new"}
+{"name": "unmade-09", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir -p /proc/zz/../..$PWD/new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-10", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-11", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new && mv a.txt new && mv b.txt new"}
+{"name": "unmade-12", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; mv a.txt b.txt new; mv notes.txt new"}
+{"name": "unmade-13", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir -p x/y; mv a.txt x/y; mv b.txt x/y; mv logs x"}
+{"name": "unmade-14", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; mv a.txt new/; echo z >> new/a.txt"}
+{"name": "unmade-15", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; cp a.txt new; mv b.txt new; rm a.txt"}
+{"name": "unmade-16", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; mv b.txt new; mv notes.txt new"}
+{"name": "unmade-17", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv logs new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-18", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; cp b.txt new"}
+{"name": "unmade-19", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; cp a.txt new; mv b.txt new; rm a.txt"}
+{"name": "unmade-20", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; echo z > new"}

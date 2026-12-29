@@ -60,9 +60,16 @@ func TestMovesRecordsWhatACopyNeeds(t *testing.T) {
 		{"to below a path the line makes that may be a link",
 			[]effects.Effect{makes("HERE/l", false), mv("HERE/a", "HERE/l/a")},
 			[]string{"HERE/a"}, []move{{copied: true, saved: []string{"HERE/a"}}}},
+		// The folder may not get made, and the file is then renamed to its name.
 		{"to below a folder the line makes",
 			[]effects.Effect{makes("HERE/n", true), mv("HERE/a", "HERE/n/a")},
+			[]string{"HERE/a"}, []move{{copied: true, saved: []string{"HERE/a"}}}},
+		{"to a folder the line makes, by its name",
+			[]effects.Effect{makes("HERE/n", true), mv("HERE/a", "HERE/n")},
 			nil, []move{{}}},
+		{"to below a folder made below one the line makes",
+			[]effects.Effect{makes("HERE/n", true), makes("HERE/n/m", true), mv("HERE/a", "HERE/n/m/a")},
+			[]string{"HERE/a"}, []move{{copied: true, saved: []string{"HERE/a"}}}},
 		{"a folder over an empty folder", []effects.Effect{mv("HERE/d", "OTHER/empty")},
 			[]string{"HERE/d"}, []move{{copied: true, saved: []string{"HERE/d"}, empty: true}}},
 		{"a folder over a folder that holds something", []effects.Effect{mv("HERE/d", "OTHER/full")},
@@ -173,4 +180,54 @@ func cutRoot(p, root string) (string, bool) {
 		return p[len(root):], true
 	}
 	return "", false
+}
+
+// How what a move may copy is saved: by a hard link, which costs no bytes, unless
+// the line could write into the saved file before or after it is moved.
+func TestKeepCopiedLinksUnlessTheLineCanWriteIntoTheFile(t *testing.T) {
+	mv := func(from, to string) effects.Effect {
+		return effects.Effect{Kind: effects.Remove, Path: from, MovedTo: to}
+	}
+	makes := func(p string, dir bool) effects.Effect {
+		return effects.Effect{Kind: effects.Create, Path: p, Dir: dir}
+	}
+	for _, tc := range []struct {
+		name   string
+		efs    []effects.Effect
+		copied bool
+	}{
+		{"moves into a folder the line makes",
+			[]effects.Effect{makes("/w/n", true), makes("/w/n/a", false), mv("/w/a", "/w/n/a"), makes("/w/n/b", false), mv("/w/b", "/w/n/b")}, false},
+		{"a move and a copy into a folder the line makes",
+			[]effects.Effect{makes("/w/n", true), makes("/w/n/a", false), mv("/w/a", "/w/n/a"), makes("/w/n/b", false)}, true},
+		{"a move, and a file made elsewhere",
+			[]effects.Effect{makes("/w/n", true), makes("/w/n/a", false), mv("/w/a", "/w/n/a"), makes("/w/c", false)}, false},
+		{"a file made in a folder that was there",
+			[]effects.Effect{makes("/w/d/b", false), mv("/w/a", "/x/a")}, false},
+		{"a folder made below a folder the line makes",
+			[]effects.Effect{makes("/w/n", true), makes("/w/n/m", true), makes("/w/n/m/a", false), mv("/w/a", "/w/n/m/a")}, false},
+		{"a write", []effects.Effect{mv("/w/a", "/x/a"), {Kind: effects.Write, Path: "/w/c"}}, true},
+		{"a change of mode", []effects.Effect{mv("/w/a", "/x/a"), {Kind: effects.Meta, Path: "/w/c"}}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			p := filepath.Join(t.TempDir(), "saved")
+			write(t, p, "S\n")
+			items, errs := keepCopied(tc.efs)([]string{p})
+			if len(errs) != 0 || len(items) != 1 {
+				t.Fatalf("saved %d items, errors %v", len(items), errs)
+			}
+			orig, err := os.Stat(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			kept, err := os.Stat(items[0].TrashPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if copied := !os.SameFile(orig, kept); copied != tc.copied {
+				t.Errorf("saved as a copy of its own: %v, want %v", copied, tc.copied)
+			}
+		})
+	}
 }

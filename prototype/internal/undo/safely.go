@@ -67,7 +67,9 @@ func planKeeps(e Entry) []plannedKeep {
 	moved := map[FileID]int64{} // to the file's birth time
 	moveDest := map[string]bool{}
 	for _, m := range e.Moves {
-		if m.ID != nil && m.Copy == nil {
+		// A move that may have copied carried its file all the same where a
+		// rename could do it: Apply moves that file back, as any other.
+		if m.ID != nil && (m.Copy == nil || !MayCopy(filepath.Join(e.Dir, m.NewPath), filepath.Join(e.Dir, m.OldPath))) {
 			moved[*m.ID] = m.Born
 		}
 		// Where a move put a file is where Apply looks for it, whether or
@@ -119,7 +121,7 @@ func planKeeps(e Entry) []plannedKeep {
 		add(filepath.Join(e.Dir, m.NewPath), keepOnly)  // removed if it is not the moved file
 		// A copy is removed whatever inode number it was given, so what it
 		// holds now is always kept.
-		if abs := filepath.Join(e.Dir, m.NewPath); m.Copy != nil {
+		if abs := filepath.Join(e.Dir, m.NewPath); m.Copy != nil && MayCopy(abs, filepath.Join(e.Dir, m.OldPath)) {
 			if _, err := os.Lstat(abs); err == nil {
 				set(abs, keepOnly)
 			}

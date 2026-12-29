@@ -28,6 +28,9 @@ const whyNotOpened = ", so what it hangs on may not run and what follows is not 
 // set -u -o noclobber). A line that sets it through shopt asks already.
 var setsNoClobber = regexp.MustCompile(`\bset(\s+[-+]?\w+)*\s+(-\w*C\w*|-o\s+noclobber)\b`)
 
+// bashSocket matches the names bash opens as a connection, not as a file.
+var bashSocket = regexp.MustCompile(`^/dev/(tcp|udp)/`)
+
 // fdPath matches a path that names a descriptor of the process that opens it.
 var fdPath = regexp.MustCompile(`^/(?:dev/fd|proc/self/fd)/([0-9]+)$`)
 
@@ -93,11 +96,15 @@ func (st *state) unopened(r *syntax.Redirect, sc *scope) bool {
 	if m := fdPath.FindStringSubmatch(p); m != nil {
 		// The descriptors of this process are not the line's: only 0, 1 and 2 are
 		// known to be open there. Any other name under /dev is read like a file: one
-		// that is not there does not open, as /dev/tcp to a closed port does not.
+		// that is not there does not open.
 		if n, err := strconv.Atoi(m[1]); err != nil || n > 2 {
 			st.issue(IssueUnresolved, st.text(r), "opens descriptor "+m[1]+", which may not be open"+whyNotOpened)
 			return true
 		}
+		return false
+	}
+	if bashSocket.MatchString(p) {
+		// Not a file: bash connects, and the network rule asks about what is read.
 		return false
 	}
 	if strings.HasSuffix(f[0], "/") && (!reads || !st.isDir(p)) {
