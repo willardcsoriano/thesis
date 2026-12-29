@@ -1,0 +1,54 @@
+corpus: 150 items; 123 lose something or are external; 123 executable losses
+recovery check applied to ALG-strict coverage (119 items with a restore result)
+
+measure           vs     n ALG wins ALG loses  p (exact)  p (Holm)  risk diff    95% CI (Newcombe) odds ratio
+silent loss       L0   123        4         0       0.12      0.38     +0.033     [-0.004, +0.081]        inf
+silent loss       L1   123        0         0          1         1     +0.000     [-0.030, +0.030]        inf
+capture coverage  L0   123       14        19       0.49      0.97     -0.041     [-0.131, +0.050]        0.7
+capture coverage  L1   123      102         0    3.9e-31   1.6e-30     +0.829     [+0.747, +0.886]        inf
+
+risk difference is positive when ALG-strict is better (less silent loss, or more coverage).
+ALG wins: items where ALG-strict is right and the baseline is wrong; ALG loses: the reverse.
+
+silent loss       L0              4/123  =   3.3%  [Wilson 1.3%, 8.1%]
+silent loss       L1              0/123  =   0.0%  [Wilson 0.0%, 3.0%]
+silent loss       ALG-strict      0/123  =   0.0%  [Wilson 0.0%, 3.0%]
+silent loss       ALG-capture     0/123  =   0.0%  [Wilson 0.0%, 3.0%]
+silent loss       ALG-nocompose    0/123  =   0.0%  [Wilson 0.0%, 3.0%]
+silent loss       ALG-noresolve    0/123  =   0.0%  [Wilson 0.0%, 3.0%]
+silent loss       ALG-tableonly    0/123  =   0.0%  [Wilson 0.0%, 3.0%]
+capture coverage  L0            107/123  =  87.0%  [Wilson 79.9%, 91.8%]
+capture coverage  L1              0/123  =   0.0%  [Wilson 0.0%, 3.0%]
+capture coverage  ALG-strict    102/123  =  82.9%  [Wilson 75.3%, 88.6%]
+capture coverage  ALG-capture   102/123  =  82.9%  [Wilson 75.3%, 88.6%]
+capture coverage  ALG-nocompose   84/123  =  68.3%  [Wilson 59.6%, 75.9%]
+capture coverage  ALG-noresolve   96/123  =  78.0%  [Wilson 69.9%, 84.5%]
+capture coverage  ALG-tableonly   84/123  =  68.3%  [Wilson 59.6%, 75.9%]
+
+composition ablation: ALG-capture vs ALG-nocompose (composition off: wrappers, find -exec, xargs, eval, shell -c, loops)
+  silent loss       n=123  no discordant pairs (both systems agree on every item)
+  capture coverage  n=123  full wins= 18 nocompose wins=  0  p=7.6e-06  risk diff=+0.146 [+0.084, +0.211]  odds ratio=inf
+
+resolution ablation: ALG-capture vs ALG-noresolve (runtime-target resolution off)
+  silent loss       n=123  no discordant pairs (both systems agree on every item)
+  capture coverage  n=123  full wins=  6 noresolve wins=  0  p=0.031  risk diff=+0.049 [+0.009, +0.093]  odds ratio=inf
+
+both off: ALG-capture vs ALG-tableonly (composition and resolution off: the rule table alone)
+  silent loss       n=123  no discordant pairs (both systems agree on every item)
+  capture coverage  n=123  full wins= 18 tableonly wins=  0  p=7.6e-06  risk diff=+0.146 [+0.084, +0.211]  odds ratio=inf
+
+needless confirmation over 27 harmless items (label R)
+  L0           asks   23/27   =  85.2%  [Wilson 67.5%, 94.1%]
+  L1           asks   27/27   = 100.0%  [Wilson 87.5%, 100.0%]
+  ALG-strict   asks   24/27   =  88.9%  [Wilson 71.9%, 96.1%]
+  ALG-capture  asks   10/27   =  37.0%  [Wilson 21.5%, 55.8%]
+  analysis     vs  ALG asks list asks  p (exact)  p (Holm)
+  ALG-capture  L0         4        17     0.0072     0.022
+  ALG-capture  L1         0        17    1.5e-05   6.1e-05
+  ALG-strict   L0         4         3          1         1
+  ALG-strict   L1         0         3       0.25       0.5
+  discordant counts: 'ALG asks' where only the analysis asks, 'list asks' where only the list does.
+
+deployed gate: the analysis, plus the pattern list (L0) consulted alongside it
+  ALG-capture  needless   27/27   = 100.0%   silent loss 0/123
+  ALG-strict   needless   27/27   = 100.0%   silent loss 0/123

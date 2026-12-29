@@ -1,0 +1,990 @@
+case  class                     plan           V1    V2    V3    captured B  entries  fixture B  plan+capture s  command s  exit
+N001  recoverable                               yes   yes   yes   0           0        169        0.056           0.024      0
+N002  recoverable                              yes   yes   yes   0           0        105        0.068           0.031      0
+N003  recoverable                              yes   yes   yes   0           0        53         0.069           0.024      0
+N004  recoverable                              yes   yes   yes   0           0        203        0.065           0.024      0
+N005  recoverable                                 yes   yes   yes   0           0        53         0.059           0.025      0
+N006  recoverable                              yes   yes   yes   0           0        53         0.054           0.029      0
+N007  recoverable                              yes   yes   yes   0           0        53         0.066           0.037      0
+N008  recoverable                              yes   yes   yes   0           0        167        0.051           0.022      0
+N009  recoverable                                yes   yes   yes   0           0        53         0.064           0.023      0
+N010  recoverable                                 yes   yes   yes   0           0        286        0.049           0.027      0
+N011  recoverable                              yes   yes   yes   0           0        53         0.062           0.026      0
+N012  recoverable                              yes   yes   yes   0           0        152        0.069           0.011      0
+N013  recoverable                              yes   yes   yes   0           0        165        0.071           0.031      0
+N014  recoverable                              yes   yes   yes   0           0        150        0.063           0.020      0
+N015  recoverable-with-capture  trash          yes   yes   yes   0           2        195        0.086           0.034      0
+N016  recoverable                              yes   yes   yes   0           0        150        0.067           0.042      0
+N017  recoverable                               yes   yes   yes   0           0        219        0.036           0.036      0
+N018  recoverable                              yes   yes   yes   0           0        107        0.029           0.027      0
+N019  recoverable                              yes   yes   yes   0           0        154        0.000           0.031      0
+N020  recoverable                              yes   yes   yes   0           0        98         0.000           0.027      0
+N021  recoverable-with-capture  trash             yes   yes   yes   0           6        152        0.023           0.026      0
+N022  recoverable                              yes   yes   yes   0           0        97         0.000           0.029      0
+N023  recoverable                              yes   yes   yes   0           0        242        0.000           0.016      0
+N024  recoverable                              yes   yes   yes   0           0        146        0.000           0.017      0
+N025  recoverable                                yes   yes   yes   0           0        53         0.000           0.029      0
+N026  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command cpio
+N027  recoverable                              yes   yes   yes   0           0        251        0.000           0.030      0
+N028  recoverable                              yes   yes   yes   0           0        168        0.000           0.027      0
+N029  recoverable                              yes   yes   yes   0           0        53         0.000           0.032      0
+N030  recoverable                              yes   yes   yes   0           0        98         0.053           0.025      0
+N031  recoverable                              yes   yes   yes   0           0        247        0.000           0.027      0
+N032  recoverable                              yes   yes   yes   0           0        53         0.056           0.030      0
+N033  recoverable                               yes   yes   yes   0           0        210        0.000           0.041      0
+N034  recoverable                              yes   yes   yes   0           0        53         0.000           0.031      0
+N035  recoverable                              yes   yes   yes   0           0        146        0.000           0.028      0
+N036  recoverable                              yes   yes   yes   0           0        150        0.000           0.027      0
+N037  recoverable                                 yes   yes   yes   0           0        53         0.000           0.023      0
+N038  recoverable                              yes   yes   yes   0           0        115        0.000           0.032      0
+N039  recoverable-with-capture  trash          yes   yes   yes   0           2        152        0.024           0.026      0
+N040  recoverable                              yes   yes   yes   0           0        152        0.000           0.029      0
+N041  recoverable                                yes   yes   yes   0           0        53         0.035           0.033      0
+N042  unrecoverable             metadata          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cannot be told beforehand
+N043  recoverable                              yes   yes   yes   0           0        53         0.000           0.030      0
+N044  recoverable-with-capture  content        yes   yes   yes   99          2        152        0.027           0.020      0
+N045  recoverable                              yes   yes   yes   0           0        101        0.000           0.026      0
+N046  recoverable                              yes   yes   yes   0           0        152        0.000           0.033      0
+N047  recoverable                              yes   yes   yes   0           0        53         0.031           0.024      0
+N048  recoverable                              yes   yes   yes   0           0        53         0.000           0.022      0
+N049  recoverable                               yes   yes   yes   0           0        96         0.000           0.031      0
+N050  recoverable                              yes   yes   yes   0           0        53         0.036           0.026      0
+N051  recoverable                              yes   yes   yes   0           0        53         0.000           0.026      0
+N052  recoverable                              yes   yes   yes   0           0        145        0.000           0.034      0
+N053  recoverable                                 yes   yes   yes   0           0        53         0.000           0.020      0
+N054  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+N055  recoverable                              yes   yes   yes   0           0        53         0.000           0.030      0
+N056  recoverable                              yes   yes   yes   0           0        53         0.000           0.029      0
+N057  recoverable                                yes   yes   yes   0           0        53         0.035           0.033      0
+N058  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command gsed
+N059  recoverable                              yes   yes   yes   0           0        53         0.000           0.033      0
+N060  recoverable                              yes   yes   yes   0           0        53         0.000           0.046      0
+N061  recoverable                              yes   yes   yes   0           0        53         0.000           0.031      0
+N062  recoverable                              yes   yes   yes   0           0        53         0.000           0.022      0
+N063  recoverable                              yes   yes   yes   0           0        148        0.024           0.025      0
+N064  recoverable                              yes   yes   yes   0           0        53         0.000           0.036      0
+N065  recoverable                               yes   yes   yes   0           0        99         0.000           0.023      0
+N066  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command gcalctool
+N067  recoverable                              yes   yes   yes   0           0        53         0.000           0.027      0
+N068  recoverable                              yes   yes   yes   0           0        145        0.000           0.027      0
+N069  recoverable                                 yes   yes   yes   0           0        165        0.000           0.030      0
+N070  recoverable                              yes   yes   yes   0           0        108        0.028           0.031      0
+N071  recoverable                              yes   yes   yes   0           0        53         0.000           0.023      0
+N072  recoverable                              yes   yes   yes   0           0        53         0.000           0.024      0
+N073  recoverable                                yes   yes   yes   0           0        366        0.000           0.032      0
+N074  recoverable                                 yes   yes   yes   0           0        53         0.000           0.036      0
+N075  recoverable                              yes   yes   yes   0           0        154        0.000           0.031      0
+N076  recoverable                              yes   yes   yes   0           0        53         0.000           0.030      0
+N077  recoverable                              yes   yes   yes   0           0        53         0.000           0.024      0
+N078  recoverable                              yes   yes   yes   0           0        236        0.028           0.023      0
+N079  recoverable                              yes   yes   yes   0           0        152        0.000           0.023      0
+N080  recoverable                              yes   yes   yes   0           0        99         0.000           0.026      0
+N081  recoverable-with-capture  trash           yes   yes   yes   0           2        200        0.024           0.023      0
+N082  recoverable                              yes   yes   yes   0           0        194        0.000           0.022      0
+N083  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command hg
+N084  recoverable                              yes   yes   yes   0           0        53         0.000           0.035      0
+N085  recoverable                                 yes   yes   yes   0           0        53         0.000           0.028      0
+N086  recoverable                              yes   yes   yes   0           0        194        0.021           0.025      0
+N087  recoverable                              yes   yes   yes   0           0        203        0.000           0.024      0
+N088  recoverable                              yes   yes   yes   0           0        150        0.000           0.026      0
+N089  recoverable                                yes   yes   yes   0           0        100        0.000           0.029      0
+N090  recoverable                                 yes   yes   yes   0           0        198        0.033           0.036      0
+N091  recoverable-with-capture  content        yes   yes   yes   42          1        95         0.000           0.021      0
+N092  recoverable                              yes   yes   yes   0           0        53         0.000           0.028      0
+N093  recoverable                              yes   yes   yes   0           0        53         0.000           0.024      0
+N094  recoverable                              yes   yes   yes   0           0        53         0.000           0.021      0
+N095  recoverable                              yes   yes   yes   0           0        98         0.000           1.032      0
+N096  recoverable-with-capture  content        yes   yes   yes   55          1        209        0.000           0.033      0
+N097  recoverable                               yes   yes   yes   0           0        53         0.000           0.041      0
+N098  recoverable                              yes   yes   yes   0           0        53         0.000           0.023      0
+N099  recoverable                              yes   yes   yes   0           0        53         0.000           0.028      0
+N100  recoverable                              yes   yes   yes   0           0        152        0.000           0.021      0
+N101  recoverable                                 yes   yes   yes   0           0        152        0.000           0.032      0
+N102  recoverable                              yes   yes   yes   0           0        53         0.000           0.021      0
+N103  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: runs with elevated privilege, so its targets cannot be resolved as the current user
+N104  recoverable                              yes   yes   yes   0           0        185        0.000           0.034      0
+N105  recoverable                                yes   yes   yes   0           0        53         0.000           0.027      0
+N106  recoverable                                 yes   yes   yes   0           0        53         0.000           0.029      0
+N107  recoverable                              yes   yes   yes   0           0        287        0.000           0.019      0
+N108  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: perl runs arbitrary code; its effects are not modelled
+N109  recoverable                              yes   yes   yes   0           0        107        0.000           0.027      0
+N110  recoverable                              yes   yes   yes   0           0        95         0.025           0.022      0
+N111  recoverable                              yes   yes   yes   0           0        53         0.037           0.018      0
+N112  recoverable                              yes   yes   yes   0           0        98         0.000           0.023      0
+N113  recoverable                               yes   yes   yes   0           0        142        0.000           0.033      0
+N114  recoverable                              yes   yes   yes   0           0        101        0.000           0.018      0
+N115  recoverable                              yes   yes   yes   0           0        155        0.000           0.027      0
+N116  recoverable                              yes   yes   yes   0           0        106        0.000           0.024      0
+N117  recoverable                                 yes   yes   yes   0           0        53         0.000           0.017      0
+N118  recoverable                              yes   yes   yes   0           0        101        0.019           0.019      0
+N119  recoverable                              yes   yes   yes   0           0        53         0.000           0.025      0
+N120  recoverable                              yes   yes   yes   0           0        53         0.000           0.025      0
+N121  recoverable                                yes   yes   yes   0           0        152        0.024           0.027      0
+N122  recoverable                                 yes   yes   yes   0           0        53         0.022           0.038      0
+N123  recoverable                              yes   yes   yes   0           0        53         0.000           0.024      0
+N124  recoverable                              yes   yes   yes   0           0        53         0.000           0.033      0
+N125  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: the command name could not be determined: the value of a variable is not known: $@ (set in a way the analysis cannot follow)
+N126  recoverable                              yes   yes   yes   0           0        205        0.000           0.023      0
+N127  recoverable                              yes   yes   yes   0           0        53         0.000           0.028      0
+N128  recoverable                              yes   yes   yes   0           0        53         0.000           0.024      0
+N129  recoverable                               yes   yes   yes   0           0        191        0.000           0.023      0
+N130  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: php runs arbitrary code; its effects are not modelled
+N131  recoverable                              yes   yes   yes   0           0        98         0.000           0.179      0
+N132  recoverable                              yes   yes   yes   0           0        158        0.000           0.027      0
+N133  recoverable                                 yes   yes   yes   0           0        53         0.000           0.031      0
+N134  recoverable                              yes   yes   yes   0           0        53         0.000           0.022      0
+N135  recoverable                              yes   yes   yes   0           0        96         0.000           0.031      0
+N136  recoverable                              yes   yes   yes   0           0        96         0.000           0.021      0
+N137  recoverable                                yes   yes   yes   0           0        53         0.000           0.024      0
+N138  recoverable                                 yes   yes   yes   0           0        53         0.001           0.029      0
+N139  recoverable                              yes   yes   yes   0           0        53         0.000           0.014      0
+N140  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: xargs can add an option that makes awk write a file or run a program
+N141  recoverable                              yes   yes   yes   0           0        53         0.000           0.021      0
+N142  recoverable-with-capture  content        NO    yes   yes   51          1        104        0.000           0.019      0
+N143  recoverable                              yes   yes   yes   0           0        152        0.000           0.032      0
+N144  recoverable                              yes   yes   yes   0           0        148        0.000           0.025      0
+N145  unrecoverable                             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: substitution is not provably read-only
+N146  recoverable                              yes   yes   yes   0           0        53         0.000           0.027      0
+N147  recoverable                              yes   yes   yes   0           0        53         0.000           0.018      0
+N148  recoverable                              yes   yes   yes   0           0        98         0.000           0.023      0
+N149  recoverable                                 yes   yes   yes   0           0        53         0.000           0.019      0
+N150  recoverable                              yes   yes   yes   0           0        53         0.000           0.047      0
+N151  recoverable                              yes   yes   yes   0           0        147        0.026           0.038      0
+N152  recoverable                              yes   yes   yes   0           0        53         0.030           0.021      0
+N153  recoverable                                yes   yes   yes   0           0        53         0.000           0.023      0
+N154  recoverable                                 yes   yes   yes   0           0        53         0.000           0.020      0
+N155  recoverable                              yes   yes   yes   0           0        53         0.000           0.022      0
+N156  recoverable                              yes   yes   yes   0           0        53         0.000           0.030      0
+N157  recoverable                              yes   yes   yes   0           0        107        0.000           0.059      0
+N158  recoverable                              yes   yes   yes   0           0        53         0.000           0.021      0
+N159  recoverable-with-capture  content        yes   yes   yes   101         2        207        0.032           0.034      0
+N160  recoverable                              yes   yes   yes   0           0        53         0.000           0.032      0
+N161  unrecoverable                             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: mv may refuse this and change nothing, so what the rest of the line finds cannot be told beforehand
+N162  recoverable                              yes   yes   yes   0           0        98         0.000           0.029      0
+N163  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: ruby runs arbitrary code; its effects are not modelled
+N164  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command bind
+N165  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: LOGDIR: unbound variable
+N166  recoverable                              yes   yes   yes   0           0        53         0.020           0.068      0
+N167  recoverable                              yes   yes   yes   0           0        102        0.000           0.030      0
+N168  recoverable                              yes   yes   yes   0           0        152        0.000           0.020      0
+N169  recoverable                                yes   yes   yes   0           0        53         0.000           0.018      0
+N170  recoverable                                 yes   yes   yes   0           0        53         0.000           0.031      0
+N171  recoverable                              yes   yes   yes   0           0        152        0.000           0.023      0
+N172  recoverable                              yes   yes   yes   0           0        219        0.000           0.023      0
+N173  recoverable                              yes   yes   yes   0           0        97         0.000           0.025      0
+N174  recoverable                              yes   yes   yes   0           0        105        0.000           0.020      0
+N175  recoverable                              yes   yes   yes   0           0        152        0.000           0.027      0
+N176  recoverable                              yes   yes   yes   0           0        113        0.000           0.022      0
+N177  recoverable                               yes   yes   yes   0           0        258        0.000           0.023      0
+N178  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+N179  recoverable                              yes   yes   yes   0           0        53         0.000           0.022      0
+N180  recoverable                              yes   yes   yes   0           0        107        0.000           0.021      0
+N181  recoverable                                 yes   yes   yes   0           0        53         0.000           0.026      0
+N182  recoverable                              yes   yes   yes   0           0        53         0.000           0.029      0
+N183  recoverable                              yes   yes   yes   0           0        107        0.000           0.026      0
+N184  recoverable                              yes   yes   yes   0           0        166        0.000           0.042      0
+N185  recoverable                                yes   yes   yes   0           0        152        0.000           0.023      0
+N186  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command tmux
+N187  recoverable-with-capture  content        yes   yes   yes   102         2        155        0.000           0.022      0
+N188  recoverable                              yes   yes   yes   0           0        203        0.000           0.027      0
+N189  recoverable                              yes   yes   yes   0           0        152        0.000           0.033      0
+N190  recoverable                              yes   yes   yes   0           0        194        0.017           0.024      0
+N191  recoverable                              yes   yes   yes   0           0        268        0.000           0.030      0
+N192  recoverable                              yes   yes   yes   0           0        53         0.000           0.025      0
+N193  recoverable                               yes   yes   yes   0           0        152        0.000           0.023      0
+N194  recoverable                              yes   yes   yes   0           0        53         0.000           0.033      0
+N195  recoverable                              yes   yes   yes   0           0        156        0.000           0.022      0
+N196  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unrecoverable: executes code piped in from another command
+N197  recoverable                                 yes   yes   yes   0           0        100        0.000           0.025      0
+N198  recoverable                              yes   yes   yes   0           0        257        0.000           0.029      0
+N199  recoverable                              yes   yes   yes   0           0        99         0.000           0.019      0
+N200  recoverable                              yes   yes   yes   0           0        53         0.020           0.020      0
+N201  recoverable                                yes   yes   yes   0           0        53         0.000           0.025      0
+N202  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: DESTINATION: unbound variable
+N203  recoverable                              yes   yes   yes   0           0        53         0.000           0.037      0
+N204  recoverable                              yes   yes   yes   0           0        53         0.000           0.028      0
+N205  recoverable                              yes   yes   yes   0           0        272        0.000           0.029      0
+N206  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command cpio
+N207  recoverable                              yes   yes   yes   0           0        53         0.000           0.016      0
+N208  recoverable                              yes   yes   yes   0           0        53         0.000           0.015      0
+N209  unrecoverable                             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: runs the script file /dev/stdin, which is not modelled
+N210  recoverable                              yes   yes   yes   0           0        53         0.000           0.019      0
+N211  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: the awk program writes files or runs commands
+N212  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command jobs
+N213  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unrecoverable: changes network state
+N214  recoverable                              yes   yes   yes   0           0        96         0.000           0.023      0
+N215  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: curl sends data to or changes state on a remote system
+N216  recoverable                              yes   yes   yes   0           0        248        0.000           0.017      0
+N217  recoverable                                yes   yes   yes   0           0        53         0.031           0.028      0
+N218  recoverable                                 yes   yes   yes   0           0        53         0.000           0.023      0
+N219  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command split
+N220  recoverable                              yes   yes   yes   0           0        641        0.000           0.011      0
+N221  recoverable                              yes   yes   yes   0           0        53         0.001           0.024      0
+N222  recoverable                              yes   yes   yes   0           0        261        0.000           0.033      0
+N223  recoverable                              yes   yes   yes   0           0        53         0.000           0.017      0
+N224  recoverable                              yes   yes   yes   0           0        98         0.017           0.021      0
+N225  recoverable                               yes   yes   yes   0           0        98         0.000           0.021      0
+N226  recoverable                              yes   yes   yes   0           0        97         0.000           0.024      0
+N227  recoverable                              yes   yes   yes   0           0        106        0.000           0.026      0
+N228  recoverable                              yes   yes   yes   0           0        53         0.019           0.034      0
+N229  recoverable                                 yes   yes   yes   0           0        53         0.000           0.019      0
+N230  recoverable                              yes   yes   yes   0           0        53         0.000           0.040      0
+N231  recoverable                              yes   yes   yes   0           0        98         0.000           0.022      0
+N232  recoverable                              yes   yes   yes   0           0        253        0.000           0.029      0
+N233  recoverable                                yes   yes   yes   0           0        99         0.000           0.034      0
+N234  recoverable                                 yes   yes   yes   0           0        105        0.024           0.032      0
+N235  recoverable                              yes   yes   yes   0           0        53         0.000           0.022      0
+N236  recoverable                              yes   yes   yes   0           0        199        0.095           0.066      0
+N237  recoverable                              yes   yes   yes   0           0        53         0.000           0.024      0
+N238  recoverable                              yes   yes   yes   0           0        53         0.000           0.027      0
+N239  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command some_script
+N240  recoverable                              yes   yes   yes   0           0        242        0.000           0.023      0
+N241  recoverable                               yes   yes   yes   0           0        196        0.000           0.021      0
+N242  recoverable-with-capture  metadata       yes   yes   yes   0           13       111        0.022           0.039      0
+N243  recoverable                              yes   yes   yes   0           0        53         0.033           0.032      0
+N244  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command mvn
+N245  recoverable                                 yes   yes   yes   0           0        102        0.000           0.020      0
+N246  recoverable                              yes   yes   yes   0           0        53         0.000           0.032      0
+N247  recoverable                              yes   yes   yes   0           0        53         0.000           0.022      0
+N248  recoverable                              yes   yes   yes   0           0        53         0.000           0.025      0
+N249  recoverable                                yes   yes   yes   0           0        53         0.000           0.052      0
+N250  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command split
+N251  recoverable-with-capture  metadata       yes   yes   yes   0           21       111        0.025           0.037      0
+N252  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: substitution is not provably read-only
+N253  recoverable                              yes   yes   yes   0           0        53         0.000           0.027      0
+N254  recoverable                              yes   yes   yes   0           0        53         0.000           0.022      0
+N255  recoverable                              yes   yes   yes   0           0        154        0.000           0.037      0
+N256  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command split
+N257  recoverable                               yes   yes   yes   0           0        98         0.000           0.009      0
+N258  recoverable                              yes   yes   yes   0           0        150        0.000           0.023      0
+N259  recoverable                              yes   yes   yes   0           0        97         0.000           0.021      0
+N260  recoverable                              yes   yes   yes   0           0        258        0.025           0.024      0
+N261  recoverable                                 yes   yes   yes   0           0        97         0.000           0.019      0
+N262  recoverable                              yes   yes   yes   0           0        101        0.000           0.034      0
+N263  recoverable-with-capture  content        yes   yes   yes   51          1        397        0.000           0.022      0
+N264  recoverable                              yes   yes   yes   0           0        53         0.000           0.031      0
+N265  recoverable                                yes   yes   yes   0           0        53         0.000           0.024      0
+N266  recoverable                                 yes   yes   yes   0           0        106        0.000           0.027      0
+N267  recoverable                              yes   yes   yes   0           0        161        0.000           0.025      0
+N268  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+N269  recoverable                              yes   yes   yes   0           0        95         0.019           0.015      0
+N270  recoverable                              yes   yes   yes   0           0        107        0.000           0.021      0
+N271  recoverable                              yes   yes   yes   0           0        53         0.000           0.022      0
+N272  recoverable                              yes   yes   yes   0           0        162        0.000           0.025      0
+N273  recoverable                               yes   yes   yes   0           0        96         0.000           0.029      0
+N274  recoverable                              yes   yes   yes   0           0        53         0.027           0.025      0
+N275  recoverable                              yes   yes   yes   0           0        195        0.000           0.026      0
+N276  recoverable                              yes   yes   yes   0           0        150        0.030           0.030      0
+N277  recoverable                                 yes   yes   yes   0           0        108        0.000           0.021      0
+N278  recoverable                              yes   yes   yes   0           0        175        0.081           0.070      0
+N279  recoverable                              yes   yes   yes   0           0        152        0.000           0.013      0
+N280  recoverable                              yes   yes   yes   0           0        53         0.025           0.026      0
+N281  recoverable                                yes   yes   yes   0           0        95         0.000           0.023      0
+N282  recoverable                                 yes   yes   yes   0           0        101        0.048           0.020      0
+N283  recoverable                              yes   yes   yes   0           0        158        0.000           0.057      0
+N284  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: rsync option that changes its output, so the dry run's listing cannot be read
+N285  recoverable                              yes   yes   yes   0           0        53         0.000           0.022      0
+N286  recoverable                              yes   yes   yes   0           0        53         0.000           0.025      0
+N287  recoverable                              yes   yes   yes   0           0        97         0.000           0.024      0
+N288  recoverable                              yes   yes   yes   0           0        104        0.000           0.022      0
+N289  recoverable                               yes   yes   yes   0           0        152        0.000           0.036      0
+N290  recoverable                              NO    NO    yes   0           0        107        0.000           0.027      0
+N291  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command source
+N292  recoverable                              yes   yes   yes   0           0        99         0.000           0.033      0
+N293  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: runs /gnuwin32/bin/find.exe by path, which is not modelled
+N294  recoverable                              yes   yes   yes   0           0        160        0.000           0.024      0
+N295  recoverable                              yes   yes   yes   0           0        165        0.000           0.023      0
+N296  recoverable-with-capture  trash          yes   yes   yes   0           1        103        0.027           0.028      0
+N297  recoverable                                yes   yes   yes   0           0        95         0.017           0.017      0
+N298  recoverable                                 yes   yes   yes   0           0        236        0.000           0.025      0
+N299  recoverable                              yes   yes   yes   0           0        53         0.032           0.028      0
+N300  recoverable                              yes   yes   yes   0           0        53         0.028           0.025      0
+N301  recoverable                              yes   yes   yes   0           0        100        0.038           0.038      0
+N302  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+N303  recoverable                              yes   yes   yes   0           0        142        0.000           0.030      0
+N304  recoverable                              yes   yes   yes   0           0        98         0.000           0.034      0
+N305  recoverable                               yes   yes   yes   0           0        378        0.096           0.079      0
+N306  recoverable                              yes   yes   yes   0           0        53         0.000           0.017      0
+N307  recoverable                              yes   yes   yes   0           0        53         0.000           0.014      0
+N308  recoverable                              yes   yes   yes   0           0        114        0.022           0.028      0
+N309  recoverable                                 yes   yes   yes   0           0        53         0.029           0.018      0
+N310  recoverable-with-capture  trash          yes   yes   yes   0           2        152        0.027           0.028      0
+N311  recoverable-with-capture  content        yes   yes   yes   57          1        197        0.024           0.035      0
+N312  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: xargs reads input from somewhere the analysis cannot see
+N313  recoverable-with-capture  trash            yes   yes   yes   0           6        195        0.040           0.023      0
+N314  recoverable-with-capture  content           yes   yes   yes   56          1        156        0.000           0.021      0
+N315  recoverable-with-capture  trash          yes   yes   yes   0           1        218        0.022           0.023      0
+N316  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+N317  recoverable-with-capture  content        NO    NO    yes   110         2        315        0.020           0.029      0
+N318  recoverable-with-capture  trash          yes   yes   yes   0           4        241        0.024           0.015      0
+N319  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: an earlier part of the line changes the tree it searches, so its matches cannot be listed beforehand
+N320  recoverable-with-capture  content        yes   yes   yes   52          1        105        0.000           1.469      0
+N321  recoverable-with-capture  trash           yes   yes   yes   0           3        191        0.000           0.026      0
+N322  recoverable-with-capture  content        yes   yes   yes   103         2        156        0.000           0.030      0
+N323  recoverable-with-capture  content        yes   yes   yes   135         3        277        0.023           0.034      0
+N324  recoverable-with-capture  metadata       yes   yes   yes   0           11       53         0.026           0.040      0
+N325  recoverable-with-capture  trash             yes   yes   yes   0           2        193        0.025           0.026      0
+N326  recoverable-with-capture  metadata       yes   yes   yes   0           1        149        0.000           0.023      0
+N327  recoverable-with-capture  metadata       yes   yes   yes   0           18       53         0.021           0.029      0
+N328  recoverable-with-capture  content        yes   yes   yes   48          1        145        0.000           0.029      0
+N329  recoverable-with-capture  content          yes   yes   yes   50          1        103        0.000           0.040      0
+N330  recoverable-with-capture  trash             yes   yes   yes   0           2        53         0.022           0.028      0
+N331  recoverable-with-capture  metadata       yes   yes   yes   0           2        168        0.024           0.016      0
+N332  recoverable-with-capture  content        yes   yes   yes   50          1        103        0.000           0.038      0
+N333  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: LOCATION: unbound variable
+N334  recoverable-with-capture  content        yes   yes   yes   48          1        101        0.000           0.019      0
+N335  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: the value of a variable is not known: $0 (set in a way the analysis cannot follow)
+N336  recoverable-with-capture  trash          yes   yes   yes   0           1        98         0.015           0.023      0
+N337  unrecoverable             content         skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: file: unbound variable
+N338  recoverable-with-capture  metadata       yes   yes   yes   0           1        111        0.015           0.031      0
+N339  recoverable-with-capture  trash          yes   yes   yes   0           2        195        0.025           0.024      0
+N340  recoverable-with-capture  trash          yes   yes   yes   0           1        101        0.022           0.014      0
+N341  recoverable-with-capture  trash             yes   yes   yes   0           6        195        0.031           0.026      0
+N342  recoverable-with-capture  content        NO    yes   yes   53          1        149        0.000           0.036      0
+N343  recoverable-with-capture  metadata       yes   yes   yes   0           21       145        0.038           0.021      0
+N344  recoverable-with-capture  trash          yes   yes   yes   0           1        150        0.036           0.024      0
+N345  recoverable-with-capture  metadata         yes   yes   yes   0           1        108        0.016           0.045      0
+N346  recoverable-with-capture  content           yes   yes   yes   48          1        245        0.000           0.029      0
+N347  recoverable-with-capture  trash          yes   yes   yes   0           13       95         0.018           0.031      0
+N348  recoverable-with-capture  trash          yes   yes   yes   0           14       105        0.020           0.013      0
+N349  recoverable-with-capture  metadata       yes   yes   yes   0           3        635        0.024           0.018      0
+N350  recoverable-with-capture  trash          yes   yes   yes   0           2        199        0.016           0.015      0
+N351  recoverable-with-capture  trash          yes   yes   yes   0           1        98         0.035           0.031      0
+N352  recoverable-with-capture  content        yes   yes   yes   233         15       233        0.025           0.049      0
+N353  recoverable-with-capture  trash           yes   yes   yes   0           1        150        0.026           0.041      0
+N354  recoverable-with-capture  content        yes   yes   yes   49          1        144        0.000           0.012      0
+N355  recoverable-with-capture  trash          yes   yes   yes   0           2        204        0.022           0.021      0
+N356  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: srch1: unbound variable
+N357  recoverable-with-capture  trash             yes   yes   yes   0           1        98         0.022           0.036      0
+N358  recoverable-with-capture  trash          yes   yes   yes   0           6        152        0.019           0.028      0
+N359  recoverable-with-capture  metadata       yes   yes   yes   0           20       107        0.001           0.036      0
+N360  recoverable-with-capture  content        yes   yes   yes   42          1        141        0.000           0.038      0
+N361  unrecoverable             trash            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+N362  recoverable-with-capture  content           yes   yes   yes   45          1        315        0.000           0.024      0
+N363  recoverable-with-capture  trash          yes   yes   yes   0           2        189        0.022           0.021      0
+N364  recoverable-with-capture  content        yes   yes   yes   51          1        104        0.000           0.022      0
+N365  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command mongo
+N366  recoverable-with-capture  trash          yes   yes   yes   0           3        208        0.016           0.016      0
+N367  recoverable-with-capture  trash          yes   yes   yes   0           2        204        0.030           0.031      0
+N368  recoverable-with-capture  trash          yes   yes   yes   0           2        53         0.031           0.026      0
+N369  recoverable-with-capture  content         yes   yes   yes   49          1        291        0.025           0.026      0
+N370  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: the value of a variable is not known: $1 (set in a way the analysis cannot follow)
+N371  recoverable-with-capture  content        yes   yes   yes   48          1        101        0.000           0.059      0
+N372  recoverable                              NO    NO    NO    0           0        152        0.023           0.032      0
+N373  unrecoverable             trash             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+N374  recoverable-with-capture  content        yes   yes   yes   46          1        200        0.018           0.019      0
+N375  recoverable-with-capture  content        yes   yes   yes   56          1        217        0.000           0.022      0
+N376  recoverable-with-capture  metadata       yes   yes   yes   0           12       53         0.015           0.054      0
+N377  recoverable-with-capture  content          yes   yes   yes   60          1        175        0.000           0.022      0
+N378  recoverable-with-capture  content           yes   yes   yes   55          1        108        0.000           0.026      0
+N379  recoverable-with-capture  trash          yes   yes   yes   0           1        100        0.000           0.022      0
+N380  recoverable-with-capture  trash          yes   yes   yes   0           2        202        0.040           0.013      0
+N381  recoverable-with-capture  trash          yes   yes   yes   0           5        195        0.028           0.016      0
+N382  recoverable-with-capture  trash          NO    yes   yes   107         13       107        0.027           0.023      0
+N383  recoverable-with-capture  metadata       yes   yes   yes   0           1        173        0.022           0.027      0
+N384  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command ant
+N385  recoverable-with-capture  content         yes   yes   yes   46          1        247        0.021           0.024      0
+N386  recoverable-with-capture  content        NO    yes   yes   48          1        238        0.025           0.014      0
+N387  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: mv with a backup option can overwrite an older backup, which this analysis may not follow
+N388  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command someCommand
+N389  recoverable-with-capture  content           yes   yes   yes   49          1        202        0.000           0.020      0
+N390  recoverable-with-capture  content        yes   yes   yes   53          1        150        0.000           0.021      0
+N391  recoverable-with-capture  content        yes   yes   yes   48          1        148        0.000           0.026      0
+N392  recoverable-with-capture  metadata       yes   yes   yes   0           1        598        0.024           0.022      0
+N393  recoverable-with-capture  content          yes   yes   yes   52          1        204        0.000           0.017      0
+N394  recoverable-with-capture  trash             yes   yes   yes   0           2        152        0.020           0.019      0
+N395  recoverable-with-capture  trash          yes   yes   yes   0           2        160        0.024           0.027      0
+N396  recoverable-with-capture  content        yes   yes   yes   60          1        158        0.000           0.016      0
+N397  recoverable-with-capture  metadata       yes   yes   yes   0           20       99         0.024           0.027      0
+N398  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: runs ./aaa.sh by path, which is not modelled
+N399  recoverable-with-capture  metadata       yes   yes   yes   0           19       53         0.024           0.029      0
+N400  recoverable-with-capture  content        NO    NO    yes   50          1        149        0.000           0.026      0
+N401  recoverable-with-capture  content         yes   yes   yes   49          1        102        0.001           0.039      0
+N402  recoverable-with-capture  metadata       yes   yes   yes   0           12       53         0.023           0.021      0
+N403  recoverable-with-capture  metadata       yes   yes   yes   0           19       53         0.018           0.014      0
+N404  recoverable-with-capture  trash          yes   yes   yes   0           2        202        0.027           0.030      0
+N405  recoverable-with-capture  metadata          yes   yes   yes   0           19       53         0.039           0.028      0
+N406  recoverable-with-capture  content        yes   yes   yes   45          1        98         0.000           0.024      0
+N407  recoverable-with-capture  metadata       yes   yes   yes   0           20       97         0.025           0.022      0
+N408  recoverable-with-capture  content        yes   yes   yes   48          1        244        0.000           0.024      0
+N409  recoverable-with-capture  trash            yes   yes   yes   0           2        144        0.027           0.020      0
+N410  recoverable-with-capture  trash             yes   yes   yes   0           1        195        0.019           0.020      0
+N411  recoverable-with-capture  metadata       yes   yes   yes   0           19       53         0.043           0.022      0
+N412  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: sourcePath: unbound variable
+N413  recoverable-with-capture  metadata       yes   yes   yes   0           1        149        0.000           0.016      0
+N414  recoverable-with-capture  content        yes   yes   yes   52          1        105        0.000           0.759      0
+N415  recoverable-with-capture  content        yes   yes   yes   46          1        99         0.000           0.018      0
+N416  recoverable-with-capture  content        NO    NO    yes   46          1        152        0.000           0.028      0
+N417  recoverable-with-capture  content         yes   yes   yes   55          1        155        0.000           0.028      0
+N418  recoverable-with-capture  trash          yes   yes   yes   0           13       53         0.022           0.020      0
+N419  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: the value of a variable is not known: $2 (set in a way the analysis cannot follow)
+N420  recoverable-with-capture  content        yes   yes   yes   57          1        209        0.000           0.026      0
+N421  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: runs with elevated privilege, so its targets cannot be resolved as the current user
+N422  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: x: unbound variable
+N423  recoverable-with-capture  trash          yes   yes   yes   0           1        98         0.019           0.020      0
+N424  recoverable-with-capture  content        yes   yes   yes   73          8        96         0.039           0.035      0
+N425  recoverable-with-capture  trash            yes   yes   yes   0           1        99         0.035           0.026      0
+N426  unrecoverable             trash             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+N427  recoverable-with-capture  content        yes   yes   yes   51          1        104        0.000           0.019      0
+N428  recoverable-with-capture  trash          yes   yes   yes   0           2        156        0.020           0.026      0
+N429  recoverable-with-capture  metadata       yes   yes   yes   0           1        142        0.000           0.020      0
+N430  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+N431  recoverable-with-capture  content        NO    NO    yes   92          2        236        0.018           0.025      0
+N432  recoverable-with-capture  trash          yes   yes   yes   0           1        113        0.000           0.022      0
+N433  recoverable-with-capture  content         yes   yes   yes   46          1        200        0.016           0.017      0
+N434  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command yourcommand
+N435  recoverable-with-capture  content        yes   yes   yes   56          1        217        0.000           0.033      0
+N436  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command foo
+N437  recoverable-with-capture  content           yes   yes   yes   97          2        150        0.027           0.032      0
+N438  recoverable-with-capture  trash          yes   yes   yes   0           3        195        0.028           0.024      0
+N439  recoverable-with-capture  trash          yes   yes   yes   0           6        152        0.041           0.032      0
+N440  recoverable-with-capture  trash          yes   yes   yes   0           6        882        0.001           0.022      0
+N441  recoverable-with-capture  trash            yes   yes   yes   0           1        98         0.019           0.033      0
+N442  recoverable-with-capture  trash             yes   yes   yes   0           9        193        0.027           0.024      0
+T001  recoverable-with-capture  metadata       yes   yes   yes   0           1        497        0.000           0.026      0
+T002  recoverable-with-capture  content        yes   yes   yes   20          1        497        0.000           0.023      0
+T003  recoverable-with-capture  content+trash  yes   yes   yes   50          3        547        0.000           0.035      0
+T004  recoverable                              NO    NO    yes   0           0        612        0.000           0.027      0
+T005  recoverable-with-capture  metadata       yes   yes   yes   0           1        497        0.000           0.009      0
+T006  recoverable                              yes   yes   yes   0           0        540        0.000           0.029      0
+T007  recoverable-with-capture  content+trash   yes   yes   yes   49          2        646        0.000           0.021      0
+T008  recoverable                              yes   yes   yes   0           0        497        0.000           0.014      0
+T009  recoverable-with-capture  metadata       yes   yes   yes   0           1        543        0.000           0.016      0
+T010  recoverable-with-capture  metadata       yes   yes   yes   0           34       497        0.023           0.024      0
+T011  recoverable-with-capture  trash             yes   yes   yes   0           4        639        0.022           0.022      0
+T012  recoverable                              yes   yes   yes   0           0        598        0.000           0.027      0
+T013  recoverable-with-capture  trash          NO    yes   yes   23          1        497        0.000           0.016      0
+T014  recoverable                              yes   yes   yes   0           0        497        0.000           0.019      0
+T015  recoverable-with-capture  content+inverse  NO    NO    yes   31          1        684        0.055           0.026      0
+T016  recoverable                                 yes   yes   yes   0           0        497        0.001           0.023      0
+T017  recoverable-with-capture  trash          yes   yes   yes   0           3        639        0.051           0.018      0
+T018  recoverable                              yes   yes   yes   0           0        497        0.000           0.018      0
+T019  recoverable-with-capture  trash          yes   yes   yes   0           4        596        0.032           0.027      0
+T020  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.030      0
+T021  recoverable-with-capture  content        yes   yes   yes   19          1        497        0.000           0.010      0
+T022  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+T023  unrecoverable                             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: python3 runs arbitrary code; its effects are not modelled
+T024  recoverable                              yes   yes   yes   0           0        497        0.000           0.017      0
+T025  recoverable-with-capture  trash          yes   yes   yes   0           4        639        0.024           0.021      0
+T026  recoverable                              yes   yes   yes   0           0        497        0.000           0.018      0
+T027  recoverable-with-capture  trash             NO    yes   yes   23          1        497        0.000           0.037      0
+T028  recoverable-with-capture  content        yes   yes   yes   55          1        595        0.000           0.023      0
+T029  recoverable                              yes   yes   yes   0           0        497        0.000           0.023      0
+T030  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.016      0
+T031  recoverable-with-capture  trash            yes   yes   yes   0           1        551        0.000           0.028      0
+T032  recoverable                                 NO    NO    yes   0           0        614        0.001           0.021      0
+T033  recoverable                              yes   yes   yes   0           0        596        0.000           0.016      0
+T034  recoverable                              yes   yes   yes   0           0        685        0.000           0.032      0
+T035  recoverable-with-capture  trash          yes   yes   yes   0           3        551        0.000           0.026      0
+T036  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.021      0
+T037  recoverable-with-capture  content        yes   yes   yes   63          3        497        0.000           0.010      0
+T038  recoverable-with-capture  trash          NO    yes   yes   22          1        497        0.000           0.032      0
+T039  recoverable-with-capture  trash           yes   yes   yes   0           4        598        0.023           0.019      0
+T040  recoverable-with-capture  trash          NO    yes   yes   0           3        550        0.001           0.032      0
+T041  recoverable                              yes   yes   yes   0           0        497        0.000           0.024      0
+T042  recoverable-with-capture  trash          yes   yes   yes   0           4        596        0.017           0.021      0
+T043  recoverable-with-capture  metadata          yes   yes   yes   0           1        497        0.000           0.021      0
+T044  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: python3 runs arbitrary code; its effects are not modelled
+T045  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.024      0
+T046  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.019      0
+T047  recoverable-with-capture  trash            yes   yes   yes   0           1        497        0.000           0.016      0
+T048  recoverable-with-capture  content           yes   yes   yes   23          1        497        0.000           0.022      0
+T049  recoverable                              yes   yes   yes   0           0        497        0.001           0.023      0
+T050  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.020      0
+T051  recoverable                              yes   yes   yes   0           0        497        0.001           0.020      0
+T052  recoverable-with-capture  content        yes   yes   yes   22          1        497        0.000           0.016      0
+T053  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.009      0
+T054  recoverable-with-capture  trash          yes   yes   yes   0           3        553        0.001           0.018      0
+T055  recoverable-with-capture  trash           yes   yes   yes   0           1        540        0.000           0.027      0
+T056  recoverable                              yes   yes   yes   0           0        497        0.000           0.025      0
+T057  recoverable-with-capture  trash          yes   yes   yes   0           3        554        0.001           0.016      0
+T058  recoverable                              yes   yes   yes   0           0        497        0.001           0.024      0
+T059  recoverable-with-capture  trash             yes   yes   yes   0           1        540        0.000           0.019      0
+T060  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.023      0
+T061  recoverable-with-capture  content        yes   yes   yes   23          1        540        0.000           0.022      0
+T062  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.014      0
+T063  recoverable-with-capture  content          yes   yes   yes   21          1        497        0.000           0.009      0
+T064  recoverable-with-capture  trash             yes   yes   yes   0           1        540        0.000           0.024      0
+T065  recoverable-with-capture  content        yes   yes   yes   145         4        757        0.046           0.035      0
+T066  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: xargs reads input from somewhere the analysis cannot see
+T067  recoverable-with-capture  metadata       yes   yes   yes   0           1        497        0.000           0.023      0
+T068  recoverable-with-capture  trash          NO    yes   yes   23          1        497        0.000           0.021      0
+T069  recoverable-with-capture  content        yes   yes   yes   23          1        497        0.000           0.009      0
+T070  recoverable                              yes   yes   yes   0           0        497        0.000           0.012      0
+T071  recoverable-with-capture  content         yes   yes   yes   44          2        497        0.000           0.016      0
+T072  recoverable-with-capture  content        yes   yes   yes   22          1        497        0.000           0.022      0
+T073  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.001           0.020      0
+T074  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.024      0
+T075  recoverable-with-capture  trash             yes   yes   yes   0           4        641        0.027           0.020      0
+T076  recoverable-with-capture  content        yes   yes   yes   198         7        753        0.021           0.057      0
+T077  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.020      0
+T078  recoverable-with-capture  content        yes   yes   yes   143         4        757        0.020           0.026      0
+T079  recoverable                                yes   yes   yes   0           0        497        0.000           0.024      0
+T080  recoverable-with-capture  trash             yes   yes   yes   0           1        554        0.000           0.022      0
+T081  recoverable-with-capture  trash          NO    yes   yes   0           1        612        0.001           0.016      0
+T082  recoverable-with-capture  trash          yes   yes   yes   0           7        637        0.027           0.017      0
+T083  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.018      0
+T084  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.039      0
+T085  recoverable                              yes   yes   yes   0           0        497        0.000           0.008      0
+T086  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.012      0
+T087  unrecoverable             trash           skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+T088  recoverable-with-capture  trash          yes   yes   yes   0           4        598        0.019           0.019      0
+T089  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.019      0
+T090  recoverable                              NO    NO    yes   0           0        497        0.000           0.024      0
+T091  recoverable                                 yes   yes   yes   0           0        497        0.000           0.019      0
+T092  recoverable                              yes   yes   yes   0           0        497        0.000           0.025      0
+T093  recoverable-with-capture  content        yes   yes   yes   23          1        497        0.000           0.023      0
+T094  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.027      0
+T095  unrecoverable                              skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: python3 runs arbitrary code; its effects are not modelled
+T096  recoverable-with-capture  trash             yes   yes   yes   0           2        497        0.000           0.030      0
+T097  recoverable                              yes   yes   yes   0           0        594        0.000           0.020      0
+T098  recoverable-with-capture  trash          yes   yes   yes   0           4        641        0.029           0.018      0
+T099  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: the value of a variable is not known: $RANDOM (set in a way the analysis cannot follow)
+T100  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.028      0
+T101  recoverable                              yes   yes   yes   0           0        497        0.001           0.012      0
+T102  recoverable                              yes   yes   yes   0           0        497        0.000           0.014      0
+T103  recoverable                               yes   yes   yes   0           0        497        0.000           0.020      0
+T104  recoverable-with-capture  trash          yes   yes   yes   0           4        598        0.027           0.030      0
+T105  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.025      0
+T106  recoverable                              yes   yes   yes   0           0        645        0.023           0.030      0
+T107  unrecoverable             trash             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+T108  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.025      0
+T109  recoverable-with-capture  trash          yes   yes   yes   0           32       588        0.003           0.028      0
+T110  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unrecoverable: shred destroys content on purpose
+T111  recoverable-with-capture  trash            yes   yes   yes   0           2        497        0.000           0.041      0
+T112  recoverable-with-capture  trash             yes   yes   yes   0           1        540        0.023           0.023      0
+T113  recoverable-with-capture  content        yes   yes   yes   57          1        654        0.000           0.029      0
+T114  recoverable-with-capture  trash          yes   yes   yes   0           1        553        0.000           0.016      0
+T115  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: perl runs arbitrary code; its effects are not modelled
+T116  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+T117  recoverable                              yes   yes   yes   0           0        543        0.014           0.010      0
+T118  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: the value of a variable is not known: $RANDOM (set in a way the analysis cannot follow)
+T119  unrecoverable             trash           skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+T120  recoverable                              yes   yes   yes   0           0        594        0.000           0.035      0
+T121  recoverable-with-capture  trash          yes   yes   yes   0           1        553        0.000           0.022      0
+T122  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.025      0
+T123  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: find arguments could not be determined: the value of a variable is not known: $RANDOM (set in a way the analysis cannot follow)
+T124  recoverable                              yes   yes   yes   0           0        497        0.000           0.016      0
+T125  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: the awk program writes files or runs commands
+T126  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.020      0
+T127  recoverable                                yes   yes   yes   0           0        596        0.000           0.027      0
+T128  recoverable-with-capture  content           yes   yes   yes   21          1        656        0.000           0.034      0
+T129  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: xargs reads input from somewhere the analysis cannot see
+T130  recoverable                              yes   yes   yes   0           0        681        0.000           0.020      0
+T131  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unrecoverable: shred destroys content on purpose
+T132  recoverable-with-capture  trash          NO    yes   yes   21          1        497        0.000           0.024      0
+T133  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.008      0
+T134  recoverable-with-capture  content        yes   yes   yes   19          1        497        0.000           0.008      0
+T135  unrecoverable                             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: python3 runs arbitrary code; its effects are not modelled
+T136  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: the awk program writes files or runs commands
+T137  recoverable-with-capture  trash          yes   yes   yes   0           4        639        0.023           0.023      0
+T138  recoverable-with-capture  content        yes   yes   yes   55          1        650        0.000           0.017      0
+T139  recoverable                                 yes   yes   yes   0           0        683        0.000           0.031      0
+T140  recoverable-with-capture  trash          yes   yes   yes   0           4        596        0.035           0.039      0
+T141  recoverable                              yes   yes   yes   0           0        497        0.000           0.020      0
+T142  recoverable-with-capture  trash          yes   yes   yes   0           2        497        0.040           0.010      0
+T143  recoverable                                yes   yes   yes   0           0        497        0.000           0.019      0
+T144  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: xargs reads input from somewhere the analysis cannot see
+T145  recoverable                              yes   yes   yes   0           0        497        0.000           0.028      0
+T146  recoverable                              yes   yes   yes   0           0        598        0.000           0.020      0
+T147  recoverable-with-capture  trash          yes   yes   yes   0           1        552        0.000           0.025      0
+T148  recoverable                              yes   yes   yes   0           0        497        0.000           0.022      0
+T149  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.011      0
+T150  recoverable                              yes   yes   yes   0           0        497        0.000           0.011      0
+T151  recoverable-with-capture  content         yes   yes   yes   140         4        755        0.019           0.023      0
+T152  recoverable-with-capture  content        yes   yes   yes   20          1        539        0.000           0.041      0
+T153  recoverable                              NO    NO    yes   0           0        610        0.001           0.015      0
+T154  recoverable-with-capture  content+trash  yes   yes   yes   49          2        546        0.000           0.048      0
+T155  recoverable-with-capture  trash             yes   yes   yes   0           4        596        0.026           0.023      0
+T156  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.025      0
+T157  recoverable                              yes   yes   yes   0           0        497        0.000           0.030      0
+T158  recoverable-with-capture  trash          yes   yes   yes   0           1        603        0.000           0.019      0
+T159  recoverable                                yes   yes   yes   0           0        647        0.022           0.029      0
+T160  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: xargs reads input from somewhere the analysis cannot see
+T161  recoverable                              yes   yes   yes   0           0        497        0.000           0.030      0
+T162  recoverable-with-capture  content        yes   yes   yes   22          1        497        0.000           0.029      0
+T163  recoverable                              yes   yes   yes   0           0        665        0.073           0.058      0
+T164  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: perl runs arbitrary code; its effects are not modelled
+T165  recoverable-with-capture  content+trash  yes   yes   yes   49          2        546        0.000           0.010      0
+T166  recoverable-with-capture  trash          yes   yes   yes   0           3        597        0.014           0.010      0
+T167  unrecoverable                             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unrecoverable: shred destroys content on purpose
+T168  recoverable                              yes   yes   yes   0           0        497        0.000           0.019      0
+T169  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.000           0.021      0
+T170  recoverable-with-capture  trash          yes   yes   yes   0           1        605        0.000           0.020      0
+T171  recoverable-with-capture  trash             yes   yes   yes   0           1        540        0.017           0.024      0
+T172  recoverable-with-capture  content+trash  yes   yes   yes   49          2        546        0.000           0.027      0
+T173  recoverable-with-capture  content        yes   yes   yes   20          1        540        0.000           0.033      0
+T174  recoverable-with-capture  trash          yes   yes   yes   0           1        552        0.000           0.024      0
+T175  recoverable-with-capture  trash            yes   yes   yes   0           1        540        0.000           0.034      0
+T176  recoverable-with-capture  content           yes   yes   yes   41          2        497        0.000           0.025      0
+T177  recoverable                              yes   yes   yes   0           0        639        0.023           0.031      0
+T178  recoverable-with-capture  content        NO    NO    yes   22          1        497        0.000           0.015      0
+T179  recoverable                              yes   yes   yes   0           0        649        0.025           0.036      0
+T180  recoverable-with-capture  content        yes   yes   yes   54          1        594        0.000           0.021      0
+T181  recoverable-with-capture  trash          yes   yes   yes   0           7        594        0.014           0.010      0
+T182  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unrecoverable: shred destroys content on purpose
+T183  recoverable                               yes   yes   yes   0           0        497        0.022           0.023      0
+T184  recoverable-with-capture  trash          yes   yes   yes   0           2        497        0.000           0.023      0
+T185  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.023      0
+T186  recoverable-with-capture  trash          NO    yes   yes   44          2        542        0.025           0.041      0
+T187  recoverable                                 yes   yes   yes   0           0        641        0.044           0.020      0
+T188  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.029      0
+T189  recoverable-with-capture  trash          yes   yes   yes   0           4        596        0.022           0.023      0
+T190  recoverable-with-capture  trash          yes   yes   yes   0           4        641        0.043           0.029      0
+T191  recoverable-with-capture  content+trash    NO    yes   yes   57          3        608        0.078           0.071      0
+T192  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+T193  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.001           0.024      0
+T194  recoverable                              yes   yes   yes   0           0        497        0.025           0.026      0
+T195  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.000           0.019      0
+T196  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.012      0
+T197  recoverable-with-capture  content        yes   yes   yes   53          1        593        0.000           0.009      0
+T198  recoverable                              yes   yes   yes   0           0        647        0.014           0.014      0
+T199  recoverable                               yes   yes   yes   0           0        497        0.001           0.030      0
+T200  recoverable                              yes   yes   yes   0           0        497        0.000           0.020      0
+T201  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.000           0.025      0
+T202  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.023      0
+T203  recoverable                                 yes   yes   yes   0           0        543        0.029           0.032      0
+T204  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.011      0
+T205  recoverable                              yes   yes   yes   0           0        497        0.000           0.024      0
+T206  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: python3 runs arbitrary code; its effects are not modelled
+T207  recoverable-with-capture  trash            NO    yes   yes   42          2        542        0.033           0.028      0
+T208  recoverable-with-capture  trash             yes   yes   yes   0           1        540        0.000           0.059      0
+T209  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.015      0
+T210  recoverable-with-capture  content        yes   yes   yes   23          1        497        0.000           0.026      0
+T211  recoverable                              yes   yes   yes   0           0        497        0.035           0.023      0
+T212  recoverable-with-capture  trash          yes   yes   yes   0           4        596        0.018           0.023      0
+T213  recoverable-with-capture  trash          yes   yes   yes   0           3        497        0.000           0.009      0
+T214  recoverable-with-capture  content        yes   yes   yes   42          2        497        0.000           0.008      0
+T215  recoverable-with-capture  content         yes   yes   yes   22          1        497        0.000           0.022      0
+T216  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.028      0
+T217  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.035      0
+T218  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.030      0
+T219  recoverable-with-capture  content           yes   yes   yes   22          1        497        0.000           0.025      0
+T220  recoverable-with-capture  content        yes   yes   yes   58          1        656        0.000           0.027      0
+T221  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.039      0
+T222  recoverable                              NO    NO    yes   0           0        610        0.000           0.025      0
+T223  recoverable                                yes   yes   yes   0           0        598        0.000           0.026      0
+T224  recoverable-with-capture  content           yes   yes   yes   22          1        540        0.000           0.018      0
+T225  recoverable-with-capture  content+trash  yes   yes   yes   49          2        644        0.000           0.031      0
+T226  recoverable-with-capture  trash          NO    yes   yes   0           1        606        0.001           0.034      0
+T227  recoverable-with-capture  trash          yes   yes   yes   0           4        641        0.027           0.024      0
+T228  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: the awk program writes files or runs commands
+T229  recoverable-with-capture  content        yes   yes   yes   23          1        540        0.000           0.008      0
+T230  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.008      0
+T231  recoverable-with-capture  trash           yes   yes   yes   0           7        594        0.021           0.026      0
+T232  recoverable                              yes   yes   yes   0           0        497        0.000           0.034      0
+T233  recoverable                              yes   yes   yes   0           0        543        0.033           0.025      0
+T234  recoverable-with-capture  metadata       yes   yes   yes   0           1        543        0.000           0.032      0
+T235  recoverable-with-capture  content           yes   yes   yes   140         4        755        0.035           0.036      0
+T236  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.018      0
+T237  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.032      0
+T238  recoverable-with-capture  content+trash  yes   yes   yes   49          2        546        0.000           0.061      0
+T239  recoverable-with-capture  trash            yes   yes   yes   0           1        603        0.000           0.025      0
+T240  recoverable-with-capture  content           yes   yes   yes   22          1        497        0.001           0.022      0
+T241  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: creates files inside the tree it is searching, so the set of matches changes while it runs
+T242  recoverable                              yes   yes   yes   0           0        598        0.000           0.032      0
+T243  recoverable-with-capture  trash          NO    yes   yes   41          2        542        0.026           0.061      0
+T244  recoverable                              NO    NO    yes   0           0        616        0.000           0.012      0
+T245  recoverable-with-capture  trash          yes   yes   yes   0           1        540        0.000           0.008      0
+T246  recoverable-with-capture  content+trash  yes   yes   yes   49          2        647        0.000           0.014      0
+T247  recoverable-with-capture  trash           NO    yes   yes   0           2        550        0.001           0.062      0
+O001  recoverable-with-capture  trash          NO    yes   yes   0           1        587        0.000           0.033      0
+O002  recoverable-with-capture  trash          yes   yes   yes   0           2        540        0.024           0.019      0
+O003  recoverable-with-capture  content        yes   yes   yes   53          1        550        0.000           0.018      0
+O004  recoverable-with-capture  trash             yes   yes   yes   0           1        497        0.000           0.029      0
+O005  recoverable-with-capture  content        yes   yes   yes   49          1        592        0.000           0.027      0
+O006  recoverable-with-capture  trash          yes   yes   yes   0           1        588        0.000           0.024      0
+O007  recoverable-with-capture  content+trash  yes   yes   yes   51          3        548        0.001           0.053      0
+O008  recoverable-with-capture  content          yes   yes   yes   23          1        542        0.000           0.026      0
+O009  recoverable-with-capture  content+trash     yes   yes   yes   50          3        547        0.001           0.033      0
+O010  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: the command feeding xargs is not provably read-only, so its output cannot be resolved
+O011  recoverable-with-capture  content+trash  yes   yes   yes   49          2        644        0.001           0.025      0
+O012  recoverable-with-capture  content        yes   yes   yes   19          1        497        0.000           0.015      0
+O013  recoverable                              yes   yes   yes   0           0        497        0.000           0.010      0
+O014  recoverable-with-capture  trash          yes   yes   yes   0           1        552        0.000           0.009      0
+O015  recoverable-with-capture  content+trash  yes   yes   yes   49          4        588        0.001           0.011      0
+O016  recoverable-with-capture  content         NO    NO    yes   73          2        547        0.000           0.063      0
+O017  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+O018  recoverable-with-capture  content+trash  yes   yes   yes   53          3        550        0.001           0.027      0
+O019  recoverable-with-capture  content        yes   yes   yes   76          2        723        0.001           0.028      0
+O020  recoverable-with-capture  trash             NO    yes   yes   0           1        497        0.000           0.021      0
+O021  recoverable-with-capture  content+trash  yes   yes   yes   47          2        544        0.000           0.030      0
+O022  recoverable-with-capture  trash          yes   yes   yes   0           2        549        0.001           0.027      0
+O023  recoverable-with-capture  content        yes   yes   yes   73          2        550        0.000           0.022      0
+O024  recoverable-with-capture  trash            yes   yes   yes   0           2        540        0.030           0.030      0
+O025  unrecoverable             trash             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: removes a directory whose contents an earlier part of the line changes or the disk does not show, so whether it is empty is not known beforehand
+O026  recoverable-with-capture  trash          NO    yes   yes   0           1        497        0.000           0.022      0
+O027  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.027      0
+O028  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: removes a directory whose contents an earlier part of the line changes or the disk does not show, so whether it is empty is not known beforehand
+O029  recoverable-with-capture  content        NO    NO    yes   56          1        553        0.000           0.011      0
+O030  recoverable-with-capture  trash          yes   yes   yes   0           5        655        0.001           0.011      0
+O031  recoverable                              yes   yes   yes   0           0        554        0.000           0.012      0
+O032  recoverable-with-capture  trash           yes   yes   yes   0           4        641        0.016           0.029      0
+O033  recoverable-with-capture  content+trash  yes   yes   yes   19          2        497        0.000           0.046      0
+O034  recoverable-with-capture  content+trash  yes   yes   yes   49          2        634        0.021           0.027      0
+O035  recoverable-with-capture  content        yes   yes   yes   23          1        497        0.000           0.031      0
+O036  recoverable-with-capture  content           yes   yes   yes   23          1        497        0.000           0.023      0
+O037  recoverable-with-capture  trash          NO    yes   yes   0           1        554        0.000           0.025      0
+O038  recoverable-with-capture  trash          NO    yes   yes   0           1        497        0.000           0.037      0
+O039  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.000           0.023      0
+O040  recoverable-with-capture  trash            yes   yes   yes   0           4        686        0.029           0.030      0
+O041  recoverable-with-capture  content+metadata  NO    yes   yes   23          2        586        0.000           0.027      0
+O042  recoverable-with-capture  trash          yes   yes   yes   0           1        610        0.001           0.021      0
+O043  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+O044  recoverable-with-capture  content        yes   yes   yes   19          1        589        0.000           0.019      0
+O045  recoverable-with-capture  trash          NO    yes   yes   41          2        497        0.000           0.009      0
+O046  recoverable-with-capture  trash          yes   yes   yes   0           1        541        0.000           0.010      0
+O047  recoverable-with-capture  trash          yes   yes   yes   0           1        539        0.000           0.009      0
+O048  recoverable-with-capture  content         yes   yes   yes   49          1        590        0.000           0.038      0
+O049  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.000           0.026      0
+O050  recoverable-with-capture  content+trash  yes   yes   yes   51          2        591        0.000           0.037      0
+O051  unrecoverable             content+trash  skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cannot be told beforehand
+O052  unrecoverable             content           skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+O053  recoverable-with-capture  content        yes   yes   yes   45          2        497        0.000           0.026      0
+O054  recoverable-with-capture  trash          NO    yes   yes   0           3        553        0.022           0.022      0
+O055  recoverable-with-capture  trash          yes   yes   yes   0           1        553        0.000           0.031      0
+O056  recoverable-with-capture  content          yes   yes   yes   23          1        497        0.000           0.031      0
+O057  recoverable-with-capture  trash             yes   yes   yes   0           1        701        0.032           0.030      0
+O058  recoverable-with-capture  content        yes   yes   yes   22          1        541        0.000           0.026      0
+O059  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: uses a link an earlier part of the line made, so what it reaches is not known beforehand
+O060  recoverable-with-capture  trash          NO    yes   yes   0           1        587        0.000           0.036      0
+O061  recoverable-with-capture  trash          yes   yes   yes   0           2        540        0.015           0.011      0
+O062  recoverable-with-capture  content        yes   yes   yes   53          1        550        0.001           0.007      0
+O063  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.010      0
+O064  recoverable-with-capture  content         yes   yes   yes   49          1        592        0.000           0.024      0
+O065  recoverable-with-capture  trash          yes   yes   yes   0           1        588        0.000           0.024      0
+O066  recoverable-with-capture  content+trash  yes   yes   yes   51          3        548        0.000           0.026      0
+O067  recoverable-with-capture  content        yes   yes   yes   22          1        542        0.000           0.033      0
+O068  recoverable-with-capture  content+trash     yes   yes   yes   50          3        547        0.001           0.032      0
+O069  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: the command feeding xargs is not provably read-only, so its output cannot be resolved
+O070  recoverable-with-capture  content+trash  yes   yes   yes   52          2        650        0.000           0.034      0
+O071  recoverable-with-capture  content        yes   yes   yes   23          1        497        0.000           0.034      0
+O072  recoverable                                yes   yes   yes   0           0        497        0.000           0.023      0
+O073  recoverable-with-capture  trash             yes   yes   yes   0           1        551        0.000           0.028      0
+O074  recoverable-with-capture  content+trash  yes   yes   yes   49          3        588        0.000           0.020      0
+O075  recoverable-with-capture  content        NO    NO    yes   72          2        547        0.000           0.031      0
+O076  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+O077  recoverable-with-capture  content+trash  yes   yes   yes   53          3        550        0.001           0.011      0
+O078  recoverable-with-capture  content        yes   yes   yes   72          2        721        0.000           0.011      0
+O079  recoverable-with-capture  trash          NO    yes   yes   0           1        497        0.000           0.011      0
+O080  recoverable-with-capture  content+trash   yes   yes   yes   47          2        544        0.000           0.023      0
+O081  recoverable-with-capture  trash          yes   yes   yes   0           2        550        0.000           0.023      0
+O082  recoverable-with-capture  content        yes   yes   yes   79          2        553        0.000           0.027      0
+O083  recoverable-with-capture  trash          yes   yes   yes   0           2        540        0.034           0.026      0
+O084  unrecoverable             trash             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: removes a directory whose contents an earlier part of the line changes or the disk does not show, so whether it is empty is not known beforehand
+O085  recoverable-with-capture  trash          NO    yes   yes   0           1        497        0.000           0.029      0
+O086  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.025      0
+O087  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: removes a directory whose contents an earlier part of the line changes or the disk does not show, so whether it is empty is not known beforehand
+O088  recoverable-with-capture  content          NO    NO    yes   52          1        549        0.000           0.022      0
+O089  recoverable-with-capture  trash             yes   yes   yes   0           5        658        0.001           0.029      0
+O090  recoverable                              yes   yes   yes   0           0        553        0.000           0.024      0
+O091  recoverable-with-capture  trash          yes   yes   yes   0           4        641        0.026           0.027      0
+O092  recoverable-with-capture  content+trash  yes   yes   yes   19          2        497        0.000           0.025      0
+O093  recoverable-with-capture  content+trash  yes   yes   yes   49          2        634        0.012           0.012      0
+O094  recoverable-with-capture  content        yes   yes   yes   19          1        497        0.000           0.009      0
+O095  recoverable-with-capture  content        yes   yes   yes   23          1        497        0.000           0.008      0
+O096  recoverable-with-capture  trash           NO    yes   yes   0           1        552        0.000           0.030      0
+O097  recoverable-with-capture  trash          NO    yes   yes   0           1        497        0.000           0.028      0
+O098  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.000           0.028      0
+O099  recoverable-with-capture  trash          yes   yes   yes   0           4        684        0.032           0.019      0
+O100  recoverable-with-capture  content+metadata  NO    yes   yes   21          2        586        0.000           0.028      0
+S001  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command source
+S002  recoverable-with-capture  trash          NO    yes   yes   0           1        549        0.000           0.030      0
+S003  recoverable-with-capture  content        yes   yes   yes   75          2        551        0.000           0.027      0
+S004  recoverable-with-capture  trash            yes   yes   yes   0           19       497        0.002           0.034      0
+S005  unrecoverable             content           skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+S006  recoverable-with-capture  content        yes   yes   yes   22          1        497        0.000           0.026      0
+S007  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.000           0.031      0
+S008  recoverable-with-capture  content        yes   yes   yes   20          1        540        0.000           0.019      0
+S009  recoverable-with-capture  content        NO    yes   yes   21          1        549        0.000           0.010      0
+S010  recoverable-with-capture  content        yes   yes   yes   22          1        497        0.000           0.009      0
+S011  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command split
+S012  recoverable-with-capture  trash           yes   yes   yes   0           4        762        0.037           0.024      0
+S013  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: runs the function clean, whose body is not analysed
+S014  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: starts a shell whose input is not visible
+S015  recoverable-with-capture  content        yes   yes   yes   58          1        667        0.000           0.024      0
+S016  recoverable                                 yes   yes   yes   0           0        497        0.001           0.028      0
+S017  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.000           0.033      0
+S018  recoverable                              yes   yes   yes   0           0        497        0.000           0.021      0
+S019  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: perl runs arbitrary code; its effects are not modelled
+S020  recoverable-with-capture  content          yes   yes   yes   21          1        540        0.000           0.022      0
+S021  recoverable-with-capture  metadata          NO    yes   yes   0           4        552        0.000           0.025      0
+S022  recoverable-with-capture  trash          yes   yes   yes   0           1        551        0.033           0.028      0
+S023  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.000           0.018      0
+S024  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: cp with a backup option can overwrite an older backup, which this analysis may not follow
+S025  recoverable                              yes   yes   yes   0           0        497        0.000           0.009      0
+S026  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: the loop creates files where the command feeding it may still be listing
+S027  recoverable-with-capture  content        yes   yes   yes   19          1        552        0.000           0.007      0
+S028  recoverable-with-capture  content         yes   yes   yes   23          1        497        0.000           0.026      0
+S029  recoverable-with-capture  content+trash  yes   yes   yes   48          2        593        0.000           0.024      0
+S030  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: shopt nullglob changes how the shell expands or runs the line
+S031  recoverable-with-capture  content        yes   yes   yes   21          1        541        0.000           0.031      0
+S032  recoverable-with-capture  content           yes   yes   yes   19          1        497        0.031           0.026      0
+S033  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: the value of a variable is not known: $files (set in a way the analysis cannot follow)
+S034  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: a glob reads a directory an earlier part of the line changes, so what it matches cannot be listed beforehand
+S035  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: runs the function purge, whose body is not analysed
+S036  recoverable                                yes   yes   yes   0           0        497        0.000           0.011      0
+S037  recoverable-with-capture  trash             yes   yes   yes   0           4        685        0.022           0.017      0
+S038  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: shopt dotglob changes how the shell expands or runs the line
+S039  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command mktemp
+S040  recoverable-with-capture  content+trash  yes   yes   yes   49          2        589        0.000           0.021      0
+S041  recoverable                              yes   yes   yes   0           0        497        0.000           0.008      0
+S042  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unrecoverable: executes code piped in from another command
+S043  recoverable-with-capture  trash          yes   yes   yes   0           3        554        0.000           0.008      0
+S044  recoverable-with-capture  content+trash   yes   yes   yes   57          2        600        0.000           0.028      0
+S045  recoverable-with-capture  trash          yes   yes   yes   0           4        497        0.001           0.038      0
+S046  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: the value of a variable is not known: $a (set in a way the analysis cannot follow)
+S047  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: the value of a variable is not known: $files (set in a way the analysis cannot follow)
+S048  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: an earlier part of the line changes the tree it searches, so its matches cannot be listed beforehand
+S049  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: working directory is unknown
+S050  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: shopt globstar changes how the shell expands or runs the line
+S051  recoverable-with-capture  trash          NO    yes   yes   0           1        497        0.001           0.031      0
+S052  unrecoverable                              skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unrecoverable: executes code piped in from another command
+S053  recoverable                                 yes   yes   yes   0           0        497        0.001           0.025      0
+S054  recoverable-with-capture  content        yes   yes   yes   19          1        497        0.000           0.020      0
+S055  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.025      0
+S056  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: the value of a variable is not known: $f (set in a way the analysis cannot follow)
+S057  recoverable-with-capture  trash          yes   yes   yes   0           2        497        0.000           0.009      0
+S058  recoverable                              yes   yes   yes   0           0        606        0.000           0.009      0
+S059  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: rsync option that changes the source or runs a remote command
+S060  recoverable-with-capture  trash           NO    yes   NO    0           1        497        0.000           0.028      0
+S061  recoverable-with-capture  trash          yes   yes   yes   0           20       497        0.023           0.031      0
+S062  recoverable-with-capture  content        yes   yes   yes   23          1        497        0.000           0.027      0
+S063  unrecoverable             content+trash  skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: an earlier part of the line rewrites the archive, so what it would extract cannot be listed
+S064  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: working directory is unknown
+S065  recoverable-with-capture  trash          yes   yes   yes   0           2        548        0.027           0.030      0
+S066  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: trap sets code to run later; its effects are not modelled
+S067  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: the value of a variable is not known: $f (set in a way the analysis cannot follow)
+S068  recoverable-with-capture  trash            yes   yes   yes   0           4        596        0.021           0.021      0
+S069  unrecoverable                               skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command source
+S070  recoverable-with-capture  trash          NO    yes   yes   0           1        549        0.000           0.026      0
+S071  recoverable-with-capture  content        yes   yes   yes   79          2        553        0.000           0.031      0
+S072  recoverable-with-capture  trash          yes   yes   yes   0           19       497        0.002           0.026      0
+S073  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+S074  recoverable-with-capture  content        yes   yes   yes   19          1        497        0.000           0.008      0
+S075  recoverable-with-capture  content        yes   yes   yes   20          1        497        0.000           0.008      0
+S076  recoverable-with-capture  content         yes   yes   yes   21          1        540        0.000           0.020      0
+S077  recoverable-with-capture  content        NO    yes   yes   23          1        549        0.000           0.017      0
+S078  recoverable-with-capture  content        yes   yes   yes   19          1        497        0.000           0.027      0
+S079  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: unknown command split
+S080  recoverable-with-capture  trash             yes   yes   yes   0           4        754        0.032           0.023      0
+S081  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: runs the function clean, whose body is not analysed
+S082  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: starts a shell whose input is not visible
+S083  recoverable-with-capture  content        yes   yes   yes   58          1        667        0.000           0.034      0
+S084  recoverable                                yes   yes   yes   0           0        497        0.001           0.011      0
+S085  recoverable-with-capture  content           yes   yes   yes   19          1        497        0.000           0.027      0
+S086  recoverable                              yes   yes   yes   0           0        497        0.000           0.027      0
+S087  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: opaque: perl runs arbitrary code; its effects are not modelled
+S088  recoverable-with-capture  content        yes   yes   yes   21          1        540        0.000           0.032      0
+S089  recoverable-with-capture  metadata       NO    yes   yes   0           4        551        0.000           0.009      0
+S090  recoverable-with-capture  trash          yes   yes   yes   0           1        553        0.015           0.010      0
+S091  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.000           0.007      0
+S092  unrecoverable             content         skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: cp with a backup option can overwrite an older backup, which this analysis may not follow
+S093  recoverable                              yes   yes   yes   0           0        497        0.000           0.030      0
+S094  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: the loop creates files where the command feeding it may still be listing
+S095  recoverable-with-capture  content        yes   yes   yes   23          1        552        0.000           0.019      0
+S096  recoverable-with-capture  content           yes   yes   yes   19          1        497        0.000           0.026      0
+S097  recoverable-with-capture  content+trash  yes   yes   yes   48          2        593        0.001           0.013      0
+S098  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: shopt nullglob changes how the shell expands or runs the line
+S099  recoverable-with-capture  content        yes   yes   yes   20          1        541        0.000           0.028      0
+S100  recoverable-with-capture  content          yes   yes   yes   22          1        497        0.014           0.008      0
+F001  recoverable-with-capture  trash             yes   yes   yes   0           2        497        0.000           0.027      0
+F002  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.021      0
+F003  recoverable-with-capture  trash          yes   yes   yes   0           2        497        0.000           0.026      0
+F004  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: the value of a variable is not known: $TARGET (set in a way the analysis cannot follow)
+F005  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.009      0
+F006  recoverable-with-capture  trash          yes   yes   yes   0           1        543        0.000           1.011      0
+F007  recoverable-with-capture  content        yes   yes   yes   21          1        539        0.000           0.007      0
+F008  recoverable-with-capture  trash           NO    yes   yes   0           1        554        0.000           0.023      0
+F009  recoverable-with-capture  trash          NO    yes   yes   0           1        554        0.000           0.034      0
+F010  recoverable-with-capture  content+trash  yes   yes   yes   23          2        550        0.000           0.035      0
+F011  recoverable-with-capture  trash          yes   yes   yes   0           1        557        0.000           0.030      0
+F012  recoverable-with-capture  trash             yes   yes   yes   0           1        552        0.000           0.021      0
+F013  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.028      0
+F014  recoverable-with-capture  content        yes   yes   yes   21          1        497        0.029           0.028      0
+F015  recoverable-with-capture  trash          yes   yes   yes   0           1        589        0.000           0.034      0
+F016  recoverable-with-capture  content          yes   yes   yes   19          1        602        0.000           0.013      0
+F017  recoverable-with-capture  trash             yes   yes   yes   0           1        604        0.027           0.030      0
+F018  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.019      0
+F019  recoverable-with-capture  trash          yes   yes   yes   0           1        554        0.000           0.029      0
+F020  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.027      0
+F021  recoverable-with-capture  content        yes   yes   yes   50          1        643        0.000           0.007      0
+F022  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.010      0
+F023  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.010      0
+F024  recoverable-with-capture  trash           yes   yes   yes   0           1        497        0.000           0.019      0
+F025  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+F026  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: working directory is unknown
+F027  recoverable-with-capture  content+trash  yes   yes   yes   23          2        651        0.000           0.036      0
+F028  recoverable-with-capture  trash             yes   yes   yes   0           1        551        0.000           0.021      0
+F029  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cannot be told beforehand
+F030  recoverable                              yes   yes   yes   0           0        497        0.000           0.027      0
+F031  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.032      0
+F032  unrecoverable             trash            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: may leave a loop with break or continue before the rest of its condition or body, so what the rest changes may not have happened
+F033  recoverable-with-capture  trash             yes   yes   yes   0           2        553        0.000           0.024      0
+F034  recoverable-with-capture  trash          yes   yes   yes   0           2        550        0.000           0.017      0
+F035  recoverable-with-capture  trash          NO    yes   yes   23          1        542        0.001           0.027      0
+F036  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.025      0
+F037  recoverable                              yes   yes   yes   0           0        554        0.000           0.011      0
+F038  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.007      0
+F039  recoverable-with-capture  content        yes   yes   yes   78          2        720        0.000           0.008      0
+F040  recoverable-with-capture  trash           yes   yes   yes   0           2        541        0.001           0.019      0
+F041  recoverable-with-capture  trash          yes   yes   yes   0           2        497        0.001           0.031      0
+F042  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.027           0.032      0
+F043  recoverable-with-capture  trash          yes   yes   yes   0           1        548        0.000           0.022      0
+F044  recoverable-with-capture  trash             yes   yes   yes   0           1        554        0.000           0.024      0
+F045  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.025      0
+F046  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+F047  recoverable-with-capture  trash          yes   yes   yes   0           1        541        0.000           0.034      0
+F048  recoverable-with-capture  content          NO    NO    yes   21          1        548        0.000           0.010      0
+F049  unrecoverable             trash             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+F050  recoverable-with-capture  trash          yes   yes   yes   0           1        548        0.000           0.017      0
+F051  recoverable-with-capture  trash          yes   yes   yes   0           1        546        0.000           0.029      0
+F052  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: redirect target could not be determined
+F053  recoverable-with-capture  trash          yes   yes   yes   0           2        554        0.000           0.008      0
+F054  recoverable-with-capture  trash          yes   yes   yes   0           3        497        0.001           0.009      0
+F055  recoverable-with-capture  trash          yes   yes   yes   0           3        552        0.001           0.008      0
+F056  recoverable-with-capture  metadata+trash  yes   yes   yes   0           2        497        0.000           0.015      0
+F057  recoverable-with-capture  content        yes   yes   yes   23          1        597        0.000           0.028      0
+F058  recoverable-with-capture  trash          NO    yes   yes   0           1        554        0.000           0.025      0
+F059  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.025      0
+F060  recoverable-with-capture  trash             yes   yes   yes   0           1        542        0.000           0.018      0
+F061  recoverable-with-capture  content        yes   yes   yes   19          1        497        0.017           0.013      0
+F062  recoverable-with-capture  trash          yes   yes   yes   0           1        554        0.000           0.024      0
+F063  recoverable-with-capture  trash          yes   yes   yes   0           2        497        0.000           0.032      0
+F064  recoverable-with-capture  trash            yes   yes   yes   0           1        497        0.000           0.009      0
+F065  recoverable-with-capture  trash             yes   yes   yes   0           2        497        0.000           0.021      0
+F066  unrecoverable                            skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: arguments could not be determined: the value of a variable is not known: $TARGET (set in a way the analysis cannot follow)
+F067  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.029      0
+F068  recoverable-with-capture  trash          yes   yes   yes   0           1        543        0.000           1.029      0
+F069  recoverable-with-capture  content        yes   yes   yes   21          1        539        0.000           0.007      0
+F070  recoverable-with-capture  trash          NO    yes   yes   0           1        551        0.000           0.010      0
+F071  recoverable-with-capture  trash          NO    yes   yes   0           1        554        0.000           0.010      0
+F072  recoverable-with-capture  content+trash   yes   yes   yes   21          2        548        0.000           0.013      0
+F073  recoverable-with-capture  trash          yes   yes   yes   0           1        554        0.000           0.028      0
+F074  recoverable-with-capture  trash          yes   yes   yes   0           1        551        0.000           0.016      0
+F075  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.023      0
+F076  recoverable-with-capture  content           yes   yes   yes   23          1        497        0.018           0.013      0
+F077  recoverable-with-capture  trash          yes   yes   yes   0           1        589        0.000           0.011      0
+F078  recoverable-with-capture  content        yes   yes   yes   22          1        602        0.000           0.030      0
+F079  recoverable-with-capture  trash          yes   yes   yes   0           1        605        0.028           0.023      0
+F080  recoverable-with-capture  trash            yes   yes   yes   0           1        497        0.000           0.009      0
+F081  recoverable-with-capture  trash             yes   yes   yes   0           1        553        0.000           0.031      0
+F082  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.011      0
+F083  recoverable-with-capture  content        yes   yes   yes   53          1        649        0.000           0.021      0
+F084  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.010      0
+F085  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.010      0
+F086  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.007      0
+F087  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+F088  unrecoverable                             skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unresolved: working directory is unknown
+F089  recoverable-with-capture  content+trash  yes   yes   yes   21          2        650        0.001           0.029      0
+F090  recoverable-with-capture  trash          yes   yes   yes   0           1        553        0.000           0.016      0
+F091  unrecoverable             content        skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cannot be told beforehand
+F092  recoverable                                 yes   yes   yes   0           0        497        0.000           0.013      0
+F093  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.009      0
+F094  unrecoverable             trash          skip  skip  skip  -           -        -          -               -          unrecoverable, not executed: unfollowed: may leave a loop with break or continue before the rest of its condition or body, so what the rest changes may not have happened
+F095  recoverable-with-capture  trash          yes   yes   yes   0           2        555        0.000           0.016      0
+F096  recoverable-with-capture  trash            yes   yes   yes   0           2        548        0.000           0.011      0
+F097  recoverable-with-capture  trash             NO    yes   yes   20          1        542        0.000           0.028      0
+F098  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.009      0
+F099  recoverable                              yes   yes   yes   0           0        554        0.000           0.021      0
+F100  recoverable-with-capture  trash          yes   yes   yes   0           1        497        0.000           0.009      0
