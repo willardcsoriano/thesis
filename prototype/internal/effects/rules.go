@@ -1652,6 +1652,8 @@ func curlUnseen(args []string) string {
 		return "curl writes a file named in a cache or code option"
 	case o.has("remote-name-all", "J", "remote-header-name"):
 		return "curl takes file names from the server or for every URL"
+	case slices.ContainsFunc(o.operands, curlURLList):
+		return "curl reads URLs from a list and saves each under a name taken from it"
 	case o.has(":", "next") && o.has("output-dir"):
 		return "curl changes its output directory between requests"
 	}
@@ -1677,6 +1679,10 @@ func curlUnseen(args []string) string {
 	}
 	return ""
 }
+
+// curlURLList reports whether curl reads URLs from a file or from standard input.
+// Each one is then saved as -O saves it, with or without -O (#614).
+func curlURLList(u string) bool { return strings.HasPrefix(u, "@") }
 
 // curlRewrittenPath reports whether the last segment written in a URL may not be the
 // name -O saves to (#598): curl first removes . and .. segments, plain or written as

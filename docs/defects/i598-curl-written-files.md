@@ -24,6 +24,7 @@ What asks, because the name comes from somewhere else:
 - `-K`, `--trace`, `--trace-ascii`, `--stderr`
 - `--etag-save`, `--hsts`, `--alt-svc`, `--libcurl`, `--ssl-sessions`
 - `--remote-name-all`, `-J`
+- a URL list, `@file` or `@-` as a URL or after `--url`: curl then saves every URL in it as `-O` would, with or without `-O` (#614)
 - any `--expand-*` option
 - `-O` with a URL path that curl rewrites before naming the file: a `.` or `..` segment, plain or as `%2e`, or a backslash, which curl takes for a slash
 - a `-w` format holding `%output{` or read from a file with `@`
@@ -32,7 +33,7 @@ What asks, because the name comes from somewhere else:
 
 Not covered: a `.curlrc` found through `CURL_HOME` or the home directory can name an output file, and the line does not show it. Send options written in a cluster, such as `-sXDELETE`, are #599.
 
-Command that checks it, last passed 2026-12-28:
+Command that checks it, last passed 2026-12-29:
 
 ```
 cd prototype && go test ./internal/effects -run 'Curl'
