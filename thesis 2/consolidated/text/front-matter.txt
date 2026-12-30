@@ -58,7 +58,7 @@ Recoverability Analysis of Language-Model-
                   iii
 
 ──────── p. iv ────────
-                                      ABSTRACT
+                                        ABSTRACT
 
 
 
@@ -94,22 +94,22 @@ a second set of 769 commands it had never seen. There, one of 398 data-losing
 
 commands ran unprotected: it changed the permissions of two files, and the same fault
 
-could have removed files. Its cause was fixed after the test, and the figure stands. Of the
-318 commands that destroy files, 270 (84.9%) could be fully undone, against 48.1% for
+could have removed files. Its cause was fixed after the test, and that fix was itself
+corrected the next day; the figure stands. Of the 318 commands that destroy files, 270
 
-the pattern list. On a further 450 commands chosen because they fail, time out or are
+(84.9%) could be fully undone, against 48.1% for the pattern list. On a further 450
 
-interrupted, none ran unprotected. The trade-off is that the algorithm also asks about 9%
+commands chosen because they fail, time out or are interrupted, none ran unprotected.
 
-to 13% of harmless commands, and under its stricter setting significantly more often than
-the pattern list.
+The trade-off is that the algorithm also asks about 9% to 13% of harmless commands,
+and under its stricter setting significantly more often than the pattern list.
 
 Keywords: shell commands, recoverability, program analysis, undo, language models
 
 
 
 
-                                          iv
+                                             iv
 
 ──────── p. v ────────
                                    TABLE OF CONTENTS
@@ -193,24 +193,24 @@ Chapter 4: RESULTS AND DISCUSSION                               81
      4.2 Ablation Studies                                       92
 
      4.3 Confirmatory Evaluation on a Second Held-Out Corpus    95
-     4.4 Model-Size Comparison                                 112
+     4.4 Model-Size Comparison                                 114
 
-     4.5 Discussion                                            120
+     4.5 Discussion                                            121
 
-Chapter 5: CONCLUSIONS AND RECOMMENDATIONS                     126
+Chapter 5: CONCLUSIONS AND RECOMMENDATIONS                     128
 
-     5.1 Summary of Findings                                   126
+     5.1 Summary of Findings                                   128
 
-     5.2 Conclusions                                           133
+     5.2 Conclusions                                           135
 
-     5.3 Applications of the Study                             140
-     5.4 Limitations                                           140
+     5.3 Applications of the Study                             142
+     5.4 Limitations                                           143
 
-     5.5 Recommendations                                       149
+     5.5 Recommendations                                       153
 
-REFERENCES                                                     155
+REFERENCES                                                     158
 
-APPENDICES                                                     163
+APPENDICES                                                     166
 
 ──────── p. vii ────────
                                         LIST OF TABLES
@@ -235,24 +235,24 @@ Table 4.4: Round 8, secondary partitions, each scored alone                     
 Table 4.5: The failure-oriented evaluation, authored failures and NL2Bash lines          103
 
 that fail or time out
-Table 4.6: The principal corpus on the frozen analyzer and, run again, on the final      110
-analyzer
+Table 4.6: The principal corpus on the frozen analyzer and, run again, on the            111
+analyzer of 29 December 2026
 
-Table 4.7: Accuracy by model size, with the harness aids off and then on                 114
-Table 4.8: Seconds per request by tier and model, CPU only                               117
+Table 4.7: Accuracy by model size, with the harness aids off and then on                 115
+Table 4.8: Seconds per request by tier and model, CPU only                               119
 
-Table A.1: Composition: the constructs the analysis resolves through                     165
-Table A.2: Mutating rules for file operations                                            166
-Table A.3: Mutating rules for archives and compression                                   168
+Table A.1: Composition: the constructs the analysis resolves through                     168
+Table A.2: Mutating rules for file operations                                            169
+Table A.3: Mutating rules for archives and compression                                   171
 
-Table A.4: Mutating rules for text processing and downloads                              169
-Table A.5: Mutating rules for version control (git), by subcommand                       171
-Table A.6: Resolvers: the only commands the analysis runs                                172
+Table A.4: Mutating rules for text processing and downloads                              173
+Table A.5: Mutating rules for version control (git), by subcommand                       174
+Table A.6: Resolvers: the only commands the analysis runs                                175
 
-Table A.7: Package, service, and system-state tools, when not used in a read-only        173
+Table A.7: Package, service, and system-state tools, when not used in a read-only        176
 form
 
-Table A.8: Commands that are always unrecoverable, by reason                             173
+Table A.8: Commands that are always unrecoverable, by reason                             177
 
 
 
@@ -263,33 +263,36 @@ Table A.8: Commands that are always unrecoverable, by reason                    
                                                                                       viii
 
 
-Table A.9: Commands that are read-only only in some forms                            175
-Table B.1: Single commands: removal, overwrite, move, compression, resolution,       179
+Table A.9: Commands that are read-only only in some forms                            179
+Table B.1: Single commands: removal, overwrite, move, compression, resolution,       183
 
 and state changes
-Table B.2: Composed lines, parts that may fail, and fail-closed cases                181
-Table C.1: The four generated corpora                                                183
+Table B.2: Composed lines, parts that may fail, and fail-closed cases                185
+Table C.1: The four generated corpora                                                187
 
-Table C.2: Partitions of the round-7 corpus                                          187
-Table C.3: Command shapes in order of precedence, with the round-7 results for       188
+Table C.2: Partitions of the round-7 corpus                                          192
+Table C.3: Command shapes in order of precedence, with the round-7 results for       193
 
 each
-Table C.4: The systems scored on the round-7 corpus and their configurations         191
-Table C.5: How each metric is computed on the round-7 corpus                         194
+Table C.4: The systems scored on the round-7 corpus and their configurations         195
+Table C.5: How each metric is computed on the round-7 corpus                         198
 
-Table C.6: Families of tests on the round-7 corpus                                   195
-Table C.7: Undo variants scored by the recovery check on the 631 executed            198
+Table C.6: Families of tests on the round-7 corpus                                   199
+Table C.7: Undo variants scored by the recovery check on the 631 executed            202
 round-7 commands
 
-Table C.8: Draws of the differential test, after the undo fix                        199
-Table C.9: Reproduction of each reported result                                      201
+Table C.8: Draws of the differential test, after the undo fix                        203
+Table C.9: Reproduction of each reported result                                      205
 
-Table D.1: Defects found after the round-7 evaluation                                206
-Table D.2: Defects found after the round-7 evaluation, from the work on the failed   211
+Table D.1: Defects found after the round-7 evaluation                                210
+Table D.2: Defects found after the round-7 evaluation, from the work on the failed   215
 rsync pair and on copies
 
-Table D.3: The eleven defects in which the system was confident and wrong, on        215
-the frozen analyzer and on the final one
+Table D.3: The eleven defects in which the system was confident and wrong, on        219
+the frozen analyzer and on the one of 29 December 2026
+Table D.4: Five paths to an unasked loss found by review on 30 December 2026,        222
+
+and how each was closed
 
 ──────── p. ix ────────
                                      LIST OF FIGURES
@@ -300,8 +303,8 @@ deploys it
 Figure 4.1: Our method compared with other safeguards                                 88
 Figure 4.2: What each part of the method adds                                         94
 
-Figure 4.3: Tasks completed correctly by each AI model                                114
-Figure 4.4: Time to answer a request, by computer and model                           118
+Figure 4.3: Tasks completed correctly by each AI model                                116
+Figure 4.4: Time to answer a request, by computer and model                           119
 
 
 
