@@ -78,3 +78,31 @@ func TestHarmlessTracePromptRestoresOrAsks(t *testing.T) {
 		`for PS4 in '+ ' '> '; do set -x; rm -f a; done`,
 	})
 }
+
+// The name PS4 is held in a variable here, so the line's words do not show it; it
+// is asked about where the name has been resolved. The first four were known to run
+// unasked when the check was written; the rest were not used to write it.
+func TestTracePromptNamedThroughAVariableIsAsked(t *testing.T) {
+	asked(t, tracePromptSetup, []string{
+		`v='PS4=$(mv a b)'; export "$v"; set -x; true`,
+		`v='PS4=$(mv a b)'; declare "$v"; set -x; true`,
+		`p='PS4=$(mv a b)'; env "$p" bash -xc true`,
+		`n=PS4; printf -v "$n" '%s' '$(mv a b)'; set -x; true`,
+	})
+	askOrRestore(t, tracePromptSetup, []string{
+		`n=PS4; read -r "$n" <<< '$(mv a b)'; set -x; true`,
+		`n=PS; v="${n}4=\$(mv a b)"; export "$v"; set -x; true`,
+		`set -- 'PS4=$(mv a b)'; export "$1"; set -x; true`,
+		`a=('PS4=$(mv a b)'); readonly "${a[0]}"; set -x; true`,
+		`v='PS4=$(mv a b)'; typeset -x "$v"; bash -xc true`,
+		`f() { local "$1"; set -x; true; }; f 'PS4=$(mv a b)'`,
+		`n=PS4; mapfile -t "$n" <<< '$(mv a b)'; set -x; true`,
+		"n=PS4; for i in 1; do printf -v \"$n\" '%s' '`mv a b`'; done; set -x; true",
+		`p='PS4=$(mv a b)'; nice env "$p" bash -xc true`,
+		`n=PS4; IFS= read -r "$n" < <(echo '$(mv a b)'); (set -x; true)`,
+		`n=PS4; declare "$n=\$(mv a b)"; set -x; true`,
+		`n=PS4; export "$n"='$(mv a b)'; bash -xc true`,
+		`k=PS4; declare -n r="$k"; r='$(mv a b)'; set -x; true`,
+		`n=PS4; eval "$n='\$(mv a b)'"; set -x; true`,
+	})
+}

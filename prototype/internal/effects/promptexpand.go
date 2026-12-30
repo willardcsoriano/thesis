@@ -129,3 +129,19 @@ func (st *state) callSetsTracePrompt(words []*syntax.Word) bool {
 	}
 	return false
 }
+
+// askTracePromptHeld asks about a command that runs while PS4 holds a value the
+// line gave it which could run a command, or one it gave that is not known.
+// askTracePrompts reads the line's words, and so does not see a name that is itself
+// held in a variable (v='PS4=$(rm keep)'; export "$v"; n=PS4; read -r "$n"). Here
+// the name has been resolved, whichever way the line set it.
+func (st *state) askTracePromptHeld(s *syntax.Stmt, sc *scope) {
+	v, set := sc.vars["PS4"]
+	if !(set && strings.ContainsAny(v, "$`\\")) && sc.unknown["PS4"] == 0 {
+		return
+	}
+	if n := len(st.an.Issues); n > 0 && st.an.Issues[n-1].Reason == whyTracePrompt {
+		return // said of the command before this one
+	}
+	st.issue(IssueUnfollowed, st.text(s), whyTracePrompt)
+}

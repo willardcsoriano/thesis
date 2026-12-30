@@ -825,6 +825,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		st.issue(IssueUnresolved, st.text(s), sc.changed)
 		return
 	}
+	st.askTracePromptHeld(s, sc)
 	fed := st.fed
 	st.fed = fed || readsStdinElsewhere(s) || pc != nil && pc.idx > 0
 	defer func() { st.fed = fed }()
