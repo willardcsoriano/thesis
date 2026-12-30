@@ -7,8 +7,8 @@ SynapseOS is built on a deliberate two-language split: Go owns the runtime (ever
 - [Overview](#overview)
 - [Stack](#stack)
   - [Inference Layer](#inference-layer)
-  - [Go — Runtime](#go-runtime)
-  - [Python 3.12 — Build / Evaluation Pipeline](#python-312-build-evaluation-pipeline)
+  - [Go — Runtime](#go--runtime)
+  - [Python 3.12 — Build / Evaluation Pipeline](#python-312--build--evaluation-pipeline)
 - [Minimum Runtime Environment](#minimum-runtime-environment)
 - [Data Flow (runtime)](#data-flow-runtime)
 
@@ -19,7 +19,8 @@ SynapseOS is built on a deliberate two-language split: Go owns the runtime (ever
 | Component | Role |
 |---|---|
 | **Ollama** | Model lifecycle management; serves Qwen via REST API at `localhost:11434` |
-| **Qwen2.5-Coder-3B-Instruct** | Intent parser — NL → bash translation |
+| **Qwen2.5-Coder-3B-Instruct** | Intent parser — NL → bash translation. The default (`qwen2.5-coder:3b`), and the only model below the larger tier |
+| **`qwen2.5-coder:14b`** (the 14B model of the same family) | The same role on the larger tier. At each start `synapse` reads the machine's memory and core count and uses `qwen2.5-coder:14b` when there are at least 15 GiB and 8 cores and that model is installed in Ollama; otherwise, or when either figure cannot be read, it uses the 3B model. `SYNAPSE_MODEL` overrides the choice either way, and the choice and its reason are printed at start (D58; `prototype/cmd/synapse/modelchoice.go`) |
 | Quantization | Q4_K_M (~1.8 GB); CPU inference, no GPU required |
 | Cloud opt-in | Any OpenAI-compatible API endpoint; user-supplied API key replaces Ollama endpoint |
 
