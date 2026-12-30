@@ -7,6 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnswerEvent, OpenStream } from "../src/answer.js";
 import { createApp, type Env } from "../src/app.js";
+import { NAME } from "../src/brand.js";
 import type { Corpus } from "../src/corpus.js";
 
 const corpus: Corpus = {
@@ -142,7 +143,7 @@ describe("the real SDK client, on the wire", () => {
   });
 
   it.each([
-    [429, "rate_limit_error", "SynapseBot is busy right now. Please try again in a minute."],
+    [429, "rate_limit_error", `${NAME} is busy right now. Please try again in a minute.`],
     [529, "overloaded_error", "The model service is temporarily unavailable. Please try again shortly."],
     [500, "api_error", "The model service is temporarily unavailable. Please try again shortly."],
     [400, "invalid_request_error", "Something went wrong while answering. Please try again; if it keeps happening, tell the author."],

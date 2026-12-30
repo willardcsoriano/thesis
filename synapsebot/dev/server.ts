@@ -8,6 +8,7 @@ import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getRequestListener } from "@hono/node-server";
+import { NAME } from "../src/brand.js";
 import { app } from "../src/server.js";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -16,7 +17,6 @@ const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
-  ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8",
   ".png": "image/png",
   ".ico": "image/x-icon",
@@ -43,5 +43,5 @@ createServer(async (req, res) => {
   }
 }).listen(PORT, () => {
   const configured = process.env.ANTHROPIC_API_KEY && process.env.ACCESS_CODE;
-  console.log(`SynapseBot at http://localhost:${PORT}${configured ? "" : " (set ANTHROPIC_API_KEY and ACCESS_CODE in .env.local to ask questions)"}`);
+  console.log(`${NAME} at http://localhost:${PORT}${configured ? "" : " (set ANTHROPIC_API_KEY and ACCESS_CODE in .env.local to ask questions)"}`);
 });

@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SynapseBot — A Thesis Companion</title>
-  <meta name="description" content="Quick, sourced answers about the SynapseOS thesis.">
+  <!-- The name, the thesis title and the description below are written by
+       `npm run brand` from src/brand.ts. Change them there, not here. -->
+  <title>Recoverability Analysis Q&amp;A: Recoverability Analysis of Language-Model-Generated Shell Commands</title>
+  <meta name="description" content="Sourced answers to questions about the thesis “Recoverability Analysis of Language-Model-Generated Shell Commands”.">
   <meta name="color-scheme" content="light dark">
   <!-- Internal tool for the team: keep it out of search engines. -->
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#1a1815" media="(prefers-color-scheme: dark)">
-  <meta name="application-name" content="SynapseBot">
-  <meta name="apple-mobile-web-app-title" content="SynapseBot">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+  <meta name="application-name" content="Recoverability Analysis Q&amp;A">
+  <meta name="apple-mobile-web-app-title" content="Recoverability Analysis Q&amp;A">
   <link rel="canonical" href="https://synapsebot-thesis.vercel.app/">
 
   <!-- Icons: the browser tab, home screens, and installed-app launchers. -->
@@ -22,36 +24,36 @@
 
   <!-- Link previews (Messenger, Discord, Slack, X, LinkedIn). Image URLs must be absolute. -->
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="SynapseBot">
-  <meta property="og:title" content="SynapseBot — A Thesis Companion">
-  <meta property="og:description" content="Quick, sourced answers about the SynapseOS thesis.">
+  <meta property="og:site_name" content="Recoverability Analysis Q&amp;A">
+  <meta property="og:title" content="Recoverability Analysis Q&amp;A: Recoverability Analysis of Language-Model-Generated Shell Commands">
+  <meta property="og:description" content="Sourced answers to questions about the thesis “Recoverability Analysis of Language-Model-Generated Shell Commands”.">
   <meta property="og:url" content="https://synapsebot-thesis.vercel.app/">
   <meta property="og:image" content="https://synapsebot-thesis.vercel.app/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SynapseBot: questions answered from the thesis itself">
+  <meta property="og:image:alt" content="Recoverability Analysis Q&amp;A: questions answered from the thesis, with sources">
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="SynapseBot — A Thesis Companion">
-  <meta name="twitter:description" content="Quick, sourced answers about the SynapseOS thesis.">
+  <meta name="twitter:title" content="Recoverability Analysis Q&amp;A: Recoverability Analysis of Language-Model-Generated Shell Commands">
+  <meta name="twitter:description" content="Sourced answers to questions about the thesis “Recoverability Analysis of Language-Model-Generated Shell Commands”.">
   <meta name="twitter:image" content="https://synapsebot-thesis.vercel.app/og-image.png">
-  <meta name="twitter:image:alt" content="SynapseBot: questions answered from the thesis itself">
+  <meta name="twitter:image:alt" content="Recoverability Analysis Q&amp;A: questions answered from the thesis, with sources">
 
-  <link rel="preload" href="fonts/eb-garamond-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/courier-prime-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <script src="theme.js"></script>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <main class="page">
-    <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark mode"></button>
     <header class="masthead">
-      <p class="running-head">SynapseOS &middot; A Thesis Companion</p>
-      <h1>SynapseBot</h1>
+      <div class="titles">
+        <h1 id="site-name">Recoverability Analysis Q&amp;A</h1>
+        <p id="thesis-title" class="thesis-title">Recoverability Analysis of Language-Model-Generated Shell Commands</p>
+      </div>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark mode"></button>
     </header>
 
-    <p class="context">Quick answers about SynapseOS, straight from the thesis and footnoted, for whenever the question comes up.</p>
+    <p class="context">Ask a question about the thesis. Each answer is drawn from the paper and its repository, and lists its sources.</p>
 
     <section id="transcript" class="transcript" aria-live="polite" aria-label="Questions and answers"></section>
 
@@ -67,20 +69,20 @@
 
     <form id="composer" class="composer">
       <label for="question">Question</label>
-      <textarea id="question" name="question" rows="2" maxlength="1000" placeholder="Type the question…" required autofocus></textarea>
+      <textarea id="question" name="question" rows="2" maxlength="1000" placeholder="Type a question" required autofocus></textarea>
       <div class="row">
         <div class="mode" role="radiogroup" aria-label="Answer style">
-          <button type="button" role="radio" data-mode="quick" aria-checked="true" title="Short answers for live questions">Quick</button>
-          <button type="button" role="radio" data-mode="study" aria-checked="false" title="Fuller explanations for learning">Study</button>
+          <button type="button" role="radio" data-mode="quick" aria-checked="true" title="A short answer, with details to open">Brief</button>
+          <button type="button" role="radio" data-mode="study" aria-checked="false" title="A fuller explanation">Detailed</button>
         </div>
-        <span class="hint">Enter to ask &middot; Shift+Enter for a new line</span>
+        <span class="hint">Enter to ask, Shift+Enter for a new line</span>
         <button id="ask" type="submit">Ask</button>
       </div>
     </form>
 
-    <footer class="colophon">
+    <footer class="footer">
       <p id="provenance">Answers come from the thesis repository.</p>
-      <p>AI-written and can be wrong: check the footnotes. Questions go to Anthropic's API and aren't stored here.</p>
+      <p>Answers are AI-generated and may be wrong: check the sources. Questions are sent to Anthropic's API and are not stored here.</p>
     </footer>
   </main>
 </body>

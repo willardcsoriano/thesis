@@ -1,4 +1,4 @@
-// SynapseBot's HTTP API as a Web-standard fetch handler, independent of the
+// The HTTP API as a Web-standard fetch handler, independent of the
 // host: api/[[...path]].ts serves it on Vercel and dev/server.ts serves it
 // locally.
 //
@@ -11,6 +11,7 @@
 // IP is used as the rate-limit key, in memory only, and nothing else.
 
 import { answer, type AnswerEvent, type AnswerLog, type OpenStream } from "./answer.js";
+import { NAME } from "./brand.js";
 import type { Corpus } from "./corpus.js";
 import { MODEL } from "./prompt.js";
 import type { RateLimiter } from "./rate-limit.js";
@@ -44,7 +45,7 @@ export function createApp({ corpus, openStream, rateLimiter }: Deps) {
 
   async function ask(request: Request, env: Env): Promise<Response> {
     if (!env.ACCESS_CODE || !env.ANTHROPIC_API_KEY) {
-      return json({ error: "SynapseBot is not configured yet." }, 503);
+      return json({ error: `${NAME} is not configured yet.` }, 503);
     }
     if (!(await sameSecret(request.headers.get("x-access-code") ?? "", env.ACCESS_CODE))) {
       return json({ error: "That access code is not right." }, 401);

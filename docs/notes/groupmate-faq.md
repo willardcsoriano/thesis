@@ -1,174 +1,296 @@
 ## Overview
 
-This document answers the 53 questions two groupmates raised about SynapseOS, deduplicated (their lists overlap almost entirely) and grouped by theme rather than by who asked. Every answer is grounded in the actual proposal (`thesis 2/consolidated/SynapseOS_Paper.html`) and the project's design-decision log (`docs/decisions.md`, cited as `D#`) — nothing here is invented for the occasion. The short version, if there is time for only one paragraph: SynapseOS is an interface layer, not an operating system; its one required research contribution is an algorithm that figures out what a generated shell command will change *before* it runs, so a destructive mistake can be undone, and that algorithm is evaluated on its own, with no user study needed, against a held-out corpus of 776 commands. The 40-participant comparison against each person's own OS is a second, independent piece of evidence, not the thing the thesis stands or falls on. Sections below: what SynapseOS is, safety and undo, why this counts as Computer Science, how it is evaluated, feasibility and architecture, and the literature review.
+This is the team's question-and-answer sheet for the defense, kept in step with the paper (`thesis 2/consolidated/Recoverability_Analysis_Paper.html`, titled "Recoverability Analysis of Language-Model-Generated Shell Commands"). It answers what groupmates and a panel are likely to ask, in words that can be said aloud, and every figure is the paper's. The short version: the contribution is an algorithm that works out, before an AI-written shell command runs, what the command will change, saves what is needed to undo it, and asks when it cannot tell. SynapseOS is the platform it runs in, not the contribution. The algorithm was measured twice on commands it had not been tuned on, with no human participants. The first test lost nothing without a warning; the second, on 769 new commands, let one command of 398 through. Sections 1 to 5 cover what changed since the adviser's review of 17 December 2026; sections 6 to 11 are the standing questions.
 
 ## Table of Contents
 
 - [Overview](#overview)
-- [1. What SynapseOS actually is](#1-what-synapseos-actually-is)
-- [2. Safety, undo, and what happens when things go wrong](#2-safety-undo-and-what-happens-when-things-go-wrong)
-- [3. Is this Computer Science, and where is the contribution](#3-is-this-computer-science-and-where-is-the-contribution)
-- [4. How the thesis is evaluated](#4-how-the-thesis-is-evaluated)
-- [5. Feasibility, timeline, and architecture](#5-feasibility-timeline-and-architecture)
-- [6. The literature review](#6-the-literature-review)
+- [1. What changed since the adviser's review of 17 December](#1-what-changed-since-the-advisers-review-of-17-december)
+- [2. Round 8, the confirmatory evaluation](#2-round-8-the-confirmatory-evaluation)
+- [3. The objectives, one by one](#3-the-objectives-one-by-one)
+- [4. Limitations and the questions a panel may ask](#4-limitations-and-the-questions-a-panel-may-ask)
+- [5. Where the work goes next](#5-where-the-work-goes-next)
+- [6. What SynapseOS actually is](#6-what-synapseos-actually-is)
+- [7. Safety, undo, and what happens when things go wrong](#7-safety-undo-and-what-happens-when-things-go-wrong)
+- [8. Is this Computer Science, and where is the contribution](#8-is-this-computer-science-and-where-is-the-contribution)
+- [9. How the thesis is evaluated](#9-how-the-thesis-is-evaluated)
+- [10. Feasibility and architecture](#10-feasibility-and-architecture)
+- [11. The literature review](#11-the-literature-review)
 
-## 1. What SynapseOS actually is
+## 1. What changed since the adviser's review of 17 December
+
+**What did the adviser ask for, and what was done about each point?**
+The adviser's evaluation raised ten concerns. Each is listed with what was done and where the paper now answers it.
+
+| The concern | What was done | Where in the paper |
+|---|---|---|
+| Objective 1 needs explicit validation criteria | The objectives end with a criterion for each. Objective 1 is met if no command the model judges recoverable loses data its plan cannot restore | Section 1.4; the verdict is in Section 5.2 |
+| Objective 2 needs clearer success criteria | Met if composition and run-time resolution recover commands the rule table alone cannot, without adding silent loss, and if no dry run changes the files it reads | Section 1.4; verdict in Section 5.2 |
+| Objective 3: minimality was argued by construction; state the optimization problem and say whether it is solved exactly | Chapter 3 states the problem formally and proves the plan minimal for the effects the analysis predicts. The plan was then compared with exhaustive enumeration on small instances, which showed it is cost-efficient and not minimum against what commands really do | Chapter 3, Section 2.1(c); Section 4.3(f) |
+| Zero silent loss was contradicted by later testing; fix the known critical defects before claiming the fail-closed property | The paper no longer claims the property holds in general. Fixes for all eleven defects in which the system was confident and wrong, seven of which could lose a file or its content with no question asked, were merged, and the corrected analysis was then measured on a new corpus | Section 4.1, Appendix D, Section 4.3 |
+| 416 of the 777 held-out commands had appeared in development; a separate frozen confirmatory corpus is needed | A second held-out corpus of 769 commands, none repeating an earlier round, was frozen by hash and run once on the corrected analyzer (round 8) | Chapter 3, Section 1.2(a); Section 4.3 |
+| The corpus leaves out commands that fail, time out or are interrupted | A failure-oriented evaluation of 450 such commands was run | Chapter 3, Section 1.2(b); Section 4.3(d) |
+| Report the ablations on an independent held-out set and discuss how composition and resolution interact | Section 4.2 discusses the interaction, and the ablations were repeated on round 8 | Sections 4.2 and 4.3(b) |
+| Chapter 4 should separate the principal evaluation, later development testing and unverified properties | Every finding is labeled by its source, and the chapter ends with what each evaluation establishes and what remains unverified | Chapter 4 opening and Section 4.5 |
+| Chapter 5: conclusions should match the objectives, be qualified, and separate proved from measured; recommendations should separate essential work from future research | One conclusion per objective, each with its verdict; limitations stated directly; recommendations split into work completed and future research | Sections 5.2, 5.4, 5.5 |
+| Justify the scope | Scope explains why the study covers Bash on Debian and why it involves no human participants | Section 1.7 |
+
+**What did the adviser say in the follow-up?**
+Three things, in paraphrase. Chapter 5's structure is acceptable. The work the earlier draft listed as required had to be finished and reported in Chapter 4, not left as a plan. And the future-research recommendations should stress the algorithm, not more platform features. All three are done: the fixes, round 8, the failure-oriented evaluation and the enumeration check are reported in Section 4.3, and Section 5.5(b) now keeps the algorithmic items and says in one sentence that further platform features and a distribution are outside the study.
+
+**What is the one-line summary of what changed in the paper?**
+The paper used to rest on one test and a list of promises. It now rests on two tests, reports the second one's failures by command, and states what the approach does not cover as limitations.
+
+## 2. Round 8, the confirmatory evaluation
+
+**What is a confirmatory corpus, and why was one needed?**
+A set of test commands the algorithm has never been tuned on, run once, so the result cannot have been shaped by fixing things until the test passed. Round 7, the first test, was held out, but 416 of its 777 commands also appeared in the development rounds, and defects were found after it. So round 7 alone could not show that the corrected algorithm works on commands it had not met. Round 8 is the answer to that.
+
+**When was round 8 frozen, relative to the fixes?**
+Its commands were fixed by hash before the algorithm was ever run on them. The main file was frozen on 25 December 2026 and, after a redraw, again on 26 December; the model-written set the same day; the failing-command sets on 27 December. The fixes were being made throughout: five had merged before the freeze of 26 December, and 177 changes to the analyzer's source came between the freeze and the run. What keeps it held out is procedure: it was not run, and no fix was written against it, until the fixes were finished. It was then run once, on 29 December 2026 (Section 4.3; Appendix C, Section C.2, has the hashes).
+
+**What are the headline results of round 8?**
+On 769 commands in the same mix as round 7, of which 398 lose something or act outside the filesystem, 318 destroy files when run, and 371 are harmless:
+
+| Measure | The algorithm | Pattern list | Fail-closed list |
+|---|---|---|---|
+| Ran with no question and no backup (of 398) | 1 (0.3%) | 148 (37.2%) | 0 |
+| File-destroying commands fully undone (of 318) | 270 (84.9%) | 153 (48.1%, its own claim, not executed) | 0 |
+| Harmless commands asked about (of 371) | 41 to 49 (11.1% to 13.2%) | 26 (7.0%) | 103 (27.8%) |
+
+Undo restored 600 of the 601 commands executed. With composition off, resolution off, or both off, coverage fell to 114, 162 and 108 of 318.
+
+**How do round 7 and round 8 compare?**
+Round 7: 0 of 405 ran unprotected, 291 of 325 file-destroying commands were undone (89.5%), and 9% to 12% of 372 harmless commands were asked about. Round 8: 1 of 398, 270 of 318 (84.9%), and 11% to 13% of 371. The order against the baselines held. The zero did not.
+
+**Was round 7 run again after the fixes, and what happened?**
+Yes. The adviser's review asked for it, and it was done on 29 December 2026 after the last fix: the same 777 commands on the final analyzer. It is reported in Section 4.3(g) beside the original result, never in place of it, because round 7 is no longer unseen data for the fixes. The original (frozen) figures remain the paper's round 7 numbers.
+
+| Measure | Original (frozen) run | Rerun on the final analyzer |
+|---|---|---|
+| Ran with no question and no backup (of 405) | 0 | 0 |
+| File-destroying commands fully undone (of 325) | 291 (89.5%) | 290 (89.2%) |
+| Harmless commands asked about (of 372) | 32 to 45 | 36 to 49 |
+| Undo worked, of the commands that ran | 630 of 631 | 626 of 626 |
+
+Thirty-nine of the 777 commands differ somewhere between the two runs, and each was traced to the fix behind it.
+
+**Did the fixes make anything worse on round 7?**
+Yes, and the paper says so plainly. The final analyzer asks about four more harmless commands under each policy. Under the stricter policy it now asks needlessly significantly more often than the pattern list (41 commands where only the algorithm asks against 22 where only the list does, p = 0.045); in the original run that difference was not significant (37 against 22, p = 0.13). Under the other policy it still does not differ from the list. It also undoes one command fewer: two commands it used to back up and restore are now asked about, because their shape lost files on other lines, and one loop it used to ask about is now followed. What the fixes bought does not show on round 7, where nothing was lost silently in either run; it shows in the defects found outside it and in round 8.
+
+**Is "626 of 626" a fixed undo?**
+No. The one command the original run could not undo, a pair of `rsync` calls, is now asked about first, so it no longer runs unasked; its undo was not changed. The figure means that nothing that runs without a question is left unrestored.
+
+**Is the original "630 of 631" fully sound?**
+Not quite, and the paper says so wherever it gives the figure. On nine lines that compress a file with `gzip` or `bzip2`, the original check had moved the input file aside, so the compressor failed and "restored" meant the undo of a command that did nothing. In the rerun those nine really run and are really undone.
+
+**What about the test of generated compound lines?**
+It was run again at the same commit on one draw of 4,000 lines: 2,695 ran and all 2,695 were restored exactly. When the same 4,000 lines were last recorded, 3,096 ran, so about 400 more are now asked about. That difference was not broken down by fix.
+
+**What was the one silent loss?**
+One command, `find . -name '*.php' -exec chmod 755 {} \; -exec echo '+' \;`. The algorithm judged it recoverable with nothing to save, it ran without a question, and it changed the permissions of two files, which undo did not put back. No file content was lost, but the test counts a changed permission as a loss, so it is reported as a failure of the system and not softened. It is 1 of 398 (0.3%, 95% interval 0.0% to 1.4%). It was fixed after the run, on the owner's decision, and the round 8 figure stands at 1 of 398: it was not rescored. The cause was that the analysis read the end of a `find -exec` differently from `find`, and the check that lists the files read `find`'s output without its exit status, so a refused listing looked like "nothing matches". The command is now planned and its undo puts the permissions back. Fixing it uncovered a neighbouring kind of unasked loss, a `find` where the result of one command decides whether a later action runs, and that form now asks. The evidence for the fix is its own tests run in the sandbox, not round 8; a fresh corpus would be needed to measure it (Sections 4.3(e) and 5.4).
+
+**Were there other failures in round 8?**
+Two undos did not return the folder exactly, though nothing that existed was lost. In one, a `case` line took a different branch from the one the plan was made for, and a renamed copy was left beside the restored file. In the other, the `top` program wrote its own settings folder, which no plan listed, and undo left it. Across everything executed, undo restored 1,282 of 1,285 (Section 4.3(e)).
+
+**What is the failure-oriented evaluation?**
+A further 450 commands chosen because they fail: 150 written to fail in six ways (a step of a chain fails after an earlier step changed something, a pipeline stage fails, a write is cut short, the line is killed or times out), and 300 real commands from NL2Bash that did not finish cleanly. Of the 223 that lose something, none ran unprotected, where the pattern list let 37 through. Undo restored 119 of 119 in the first set and 224 of 225 in the second. The cost is more questions: on the 200 harmless commands of the second set the algorithm asked about 51 to 58, against 33 for the pattern list (Section 4.3(d)).
+
+**Where is the algorithm no better than the pattern list?**
+On three of the new command sets in round 8 its coverage is about the same as what the pattern list claims: new operator combinations (81 of 93 against 74), new shell constructs (51 of 83 against 54), and steps that fail or are skipped (63 of 74 against 64). It still lost nothing silently in those sets, where the list lost 4, 13 and 0. And on harmless commands it asks more often than the pattern list (Section 4.3(c)).
+
+## 3. The objectives, one by one
+
+**What is Objective 1, and was it met?**
+A model of what a shell command does to the system and whether that can be undone, with the rule that anything it cannot determine is treated as not undoable. Criterion: no command it judges recoverable loses data its plan cannot restore. Verdict: met in round 7 (0 of 405); not met in full in round 8, by one command of 398.
+
+**What is Objective 2, and was it met?**
+An algorithm that reads a command's structure, follows commands that run other commands, and finds targets known only at run time by a dry run it first proves read-only. Criterion: it recovers commands the rule table alone cannot, without adding silent loss, and no dry run changes files. Verdict on round 8: met on coverage (270 of 318 undone, against 108 with both parts switched off); not met in full on silent loss, because the one miss happens only with both parts on, and each ablated version lost none. That dry runs change nothing is enforced by design and was not tested separately.
+
+**What is Objective 3, and what does "minimum-cost" mean?**
+A plan that saves the cheapest set of copies sufficient to undo the command. Two claims are kept apart. That the plan restores was measured: 630 of 631 in round 7 (nine of them compressor lines that did not really run in that check; see section 2) and 1,282 of 1,285 in round 8, so the criterion "restores every command executed" was not met in full in either. That the plan is minimum is proved, for the effects the analysis predicts and under a stated cost model (Chapter 3, Section 2.1(c)). It was then checked against exhaustive enumeration on 240 small generated cases: on the analyzer round 8 measured the plan matched the cheapest restoring set on 184 or 185 of 225 cases checked and saved more than needed on 39. Run once more on the final analyzer it matched on 186, with the same 39 cases and the same 15 asked about. The matched count moves between 184, 185 and 186 for one reason: a `git reset --soft` case whose undo fails on some runs and says so. That is a fault in undo, not a change in the algorithm.
+
+**What is the gap in the enumeration check?**
+The plan sometimes saves more than the command needed, never less. Of the 39 cases, 28 copy a file where a hard link would have restored it, because the analysis cannot tell a command that replaces a file from one that writes into it; 13 record a commit identifier a reset did not need; and 23 copy git's index, a small file, so that staged changes come back. So the honest statement is: proved minimal for what the analysis can predict, cost-efficient and not minimum against what commands really do (Section 4.3(f)).
+
+**What is Objective 4, and was it met?**
+The comparison against the pattern list, the fail-closed list and the command checks of open-source coding agents. The evaluation was carried out as stated. The aim behind it, zero silent loss on commands never used in development, was not met in full on round 8: 1 of 398. Against the pattern list the algorithm lost 1 where the list lost 148; against the fail-closed list it is one loss worse and undoes 270 commands where that list undoes none.
+
+**What is Objective 5, and was it met?**
+The ablations: switch off composition, resolution, or both, and measure what is lost. They were run on both corpora and every drop in coverage was significant. They show the two parts work together: in round 8, switching composition off left coverage near the rule table's level (35.8% against 34.0%), switching resolution off left it at 50.9%, and the two together reach 84.9%. They also show that the round 8 miss comes from those parts, because every ablated version asks about that command.
+
+## 4. Limitations and the questions a panel may ask
+
+**What are the limitations, in one line each?**
+The paper lists three measured failures and then seven kinds of command the approach does not model (Section 5.4).
+
+- Measured failures: the one silent loss and the two inexact undos of section 2 above.
+- A command the analysis cannot follow is asked about, and once approved it is mostly not backed up. In round 8 that was 47 of the 318 file-destroying commands.
+- Undo restores content, not every attribute of a folder: a folder's permissions, a re-pointed link or a stray leftover can differ.
+- Rare command shapes ask even when harmless: 41 of 371 harmless commands under one policy and 49 under the stricter one.
+- Moves across filesystems can ask with a warning and, if approved, lose the original. The test folder is one filesystem, so the numbers do not measure this.
+- With the analysis switched off, only one plain overwriting command is saved completely; everything else that could change files asks.
+- When a whole request is a question about what happened, only commands that look are run. It reads English only.
+- The small model sends most chat lines to the command loop. That is the model, not the algorithm.
+
+Beyond those: the corpora are finite and partly written by the team; round 7 overlaps development; the pattern list changed between the two rounds; no people took part; and it covers Bash on Debian only.
+
+**"You claimed zero silent loss. Is that still true?"**
+For round 7, yes: 0 of 405, and that figure stands as measured. As a general claim, no, and the paper does not make it. On new commands the corrected algorithm let 1 of 398 through. The paper reports the command, what it changed and what was not restored.
+
+**"Is 0.3% your error rate?"**
+No. It is a measured rate on one corpus, with an interval of 0.0% to 1.4%, and not a bound on what remains. The paper says so in Section 5.2.
+
+**"Why not fix that command and rerun?"**
+It was fixed, after the run. It was not rerun on round 8, because a fix written after seeing the result cannot be measured on the same commands, or the test stops being a test. So the round 8 number stays 1 of 398, the fix is backed by its own tests (47 lines run in the sandbox, undone and compared), and measuring it properly needs a fresh set of commands, which is for a next round.
+
+**"Is your safety property proved?"**
+No. The rule that anything undetermined is treated as not undoable is a design rule, tested on corpora and by generated command lines, not proved. Only the minimality of the plan is proved, and only for the effects the analysis predicts. A formal proof of the rule is listed as future research.
+
+**"If asking is the fallback, isn't a list that refuses everything just as safe?"**
+On silent loss, yes: the fail-closed list lost none in either round. But it undoes nothing and asks about 27% to 28% of harmless commands. The contribution is the backup: 270 of 318 file-destroying commands could be undone in round 8, and none with that list.
+
+**"Did real users test this?"**
+No. The evaluation uses no human participants, because the research questions are about what a command does, which running it in a sandbox observes directly. The paper makes no claim about how people use the system, whether they read the questions, or how often they are asked in real use. A study with users is future research (Section 5.5(b)).
+
+**"The templates were written by your own team. Isn't that biased?"**
+It is a stated limitation. Of round 7's 777 commands, 450 come from NL2Bash, a public collection of commands people wrote, 247 from templates the team wrote, and 80 are commands that act outside the filesystem. In round 8 several new sets are one author's templates. The labels, though, never come from the team: they come from running each command in a sandbox and comparing the folder before and after.
+
+**"What about the defects found after round 7?"**
+Twenty-five were found and fixed first (Appendix D); only one of those changed any decision on round 7, turning the one command undo could not restore into a question. The fixes made after them changed more: in the rerun of round 7 on the final analyzer, 39 of the 777 commands differ somewhere (Section 4.3(g)). Later testing found more, eleven of them defects in which the system was confident and wrong. Fixes for all eleven were merged before round 8. Appendix D, Table D.3 runs a line that reproduces each one on the frozen round 7 analyzer and on the final one, and names the tests that hold it. Nine of the eleven were closed in whole or in part by asking: six by asking alone (#314, #318, #330, #257, #267, #346), three partly (#316, #293, #258). One (#335) is saved and restored with no question added, and one (#353) is in the path used with the analysis off, where every file a redirect names is now saved. Asking is the fail-closed outcome, not a repair of the backup: those commands now cost a question and gain no undo. The eleven did not all lose a file. Seven could lose a file or its content with no question asked (#314, #318, #330, #293, #257, #267, #335). #258 left a folder missing or with its permissions changed after undo, #346 loses a git setting, for #316 no loss was ever shown, and #353, in the path used with the analysis off, asked with the promise of a copy and kept one file of two. The `rename` half of #316's fix is checked with a scripted runner, not on the real tool.
+
+## 5. Where the work goes next
+
+**What is the future research?**
+Section 5.5(b) lists it, and it is about the algorithm:
+
+- A formal proof of the rule that anything undetermined is treated as not undoable. Today it is tested, not proved.
+- Cheaper backups and a wider reach: other ways of saving such as filesystem snapshots, telling a replaced file from one written in place (which would remove most of the extra copying), and following interpreters, unknown programs and variables with no known value.
+- A guard for the coding agents people already use. The algorithm takes a command as text and its code does not depend on SynapseOS, so it could run either as a check before an agent's command does, or as a tool server an agent calls.
+- A study with frontier models. Only a small local model wrote commands in this study, and whether the results hold on what larger models write is not known.
+- A study with people in natural use, scored by the same sandbox method.
+
+**Is SynapseOS going to become its own operating system?**
+Not as part of this study. Further platform features, and SynapseOS as a distribution that people install, are outside it.
+
+**Is the algorithm tied to SynapseOS?**
+No. Its code depends only on the Go standard library and a shell parser, so SynapseOS is one host for it and not a requirement (Section 5.3).
+
+## 6. What SynapseOS actually is
 
 **Is SynapseOS an operating system or an interface layer?**
-Today, an interface layer; the end goal is a Debian-based distribution. It has no kernel of its own — it runs on Debian's. It occupies one slot in the Linux stack: the session/interface layer, the same slot a shell (`bash`) or a desktop environment (XFCE, GNOME) occupies, and it calls the existing userland (`coreutils`, `apt`, etc.) unchanged. Until a bootable image exists it is an application installed on Debian. The destination is to ship it as its own distribution the way Ubuntu builds on Debian: SynapseOS as the default session, plus an installable image and an update channel, planned for M8+. "OS" in the name names that destination; even then the honest claim is "a Debian-based distribution," never "a from-scratch OS" (`docs/layers.md`).
+An interface layer. It has no kernel of its own; it runs on Debian 13 and occupies the slot a shell or a desktop environment occupies, calling the existing programs unchanged. In the paper it is the experimental platform in which the algorithm is deployed, not an objective in itself (Sections 1.4 and 1.7).
 
-**How is this different from ChatGPT / AI terminal tools?**
-Three concrete differences, not a vibe:
-- **Runs fully local.** Inference is a small model (Qwen2.5-Coder-3B-Instruct, ~1.8 GB) served by Ollama on the same machine, CPU-only, no API key, no data leaving the device (D2). This matters specifically because SynapseOS sits at the OS level and can see every command and file; routing that through a cloud API would give an external provider continuous visibility into the user's machine.
-- **It is not a chat window bolted onto a terminal — it is the session itself**, layered over an ordinary desktop the user keeps using (D27). Every command it proposes goes through the same reversibility check and confirmation gate, in every one of its three modes (CLI, TUI, GUI) — a generic "AI terminal" plugin doesn't own that guarantee.
-- **The recoverability algorithm.** Nothing in this comparison class computes, before a generated command runs, what pre-images are needed to undo it. Existing agentic CLI tools use pattern-matched permission lists, which can refuse a command but cannot restore what an approved one destroyed (see the abstract's numbers under Q4 below).
+**How is this different from ChatGPT or AI terminal tools?**
+Three concrete differences.
+- **It runs locally.** A small model (Qwen2.5-Coder-3B-Instruct, about 1.8 GB) is served by Ollama on the same machine, CPU-only, with no data leaving the device.
+- **Every command goes through the same check and gate** in each of its three modes (CLI, TUI, GUI).
+- **The recoverability algorithm.** The command checks of the coding agents the paper measured match patterns: they can refuse a command but take no copy, so they cannot restore what an approved command destroys. In round 7, Codex CLI's check let 314 of the 325 file-destroying commands run without asking, and cc-safety-net 236 to 262.
 
 **Why Linux?**
-Not a platform-superiority claim — a feasibility one. An agent layer that observes and acts on a whole desktop session needs a platform that permits that; Windows and macOS are proprietary and do not. Linux is where the experiment is *possible*, not what the experiment is *about* (D28). This is deliberately framed as a necessity rather than a novelty claim, because a novelty claim ("no one has done this on Linux") expires the moment someone else ships one — necessity does not.
+A feasibility reason, not a claim that Linux is better. A layer that observes and acts on a whole desktop session needs a platform that permits that, and Linux's session, toolchain and command line are open to inspection and change. Linux is the condition of the experiment, not its subject.
 
-**Why use XFCE and X11?**
-XFCE is the lowest-effort, most standard traditional Linux desktop environment available — no custom kiosk compositor, no new Wayland layer-shell toolchain needs to be built for the thesis prototype, and it is a genuine, vendor-neutral desktop for the "compare against what the participant already uses" baseline design (D9). Its X11 session is used, not Wayland, because XFCE's own Wayland session is still experimental as of version 4.20 — not something to gamble a 40-participant, one-shot study on (D12).
+**Why XFCE on X11, and why Debian 13?**
+They are adopted, not built. The layer runs over the desktop and leaves it working; writing a kernel, a desktop or a package manager is outside the study (Section 1.7). Bash is the default shell of the major distributions, and fixing one distribution fixes how its programs behave.
 
-**Why use Debian 13?**
-Same reasoning as "why Linux," one level down: Debian is the base because it's what XFCE and the rest of the stack are built and packaged against on this project, and because a derivative-distribution path (the eventual "SynapseOS is its own distro" claim) runs through a Debian derivative, the same lineage as Ubuntu or Mint (`docs/layers.md`, "When It Becomes a Distribution"). It is adopted, not built (D1) — writing a kernel, init system, or package manager is explicitly out of scope.
-
-## 2. Safety, undo, and what happens when things go wrong
+## 7. Safety, undo, and what happens when things go wrong
 
 **How do the safety and undo mechanisms work?**
-Two separate questions, two separate mechanisms (`docs/safety-model.md`):
-1. **Is this command safe to run without asking?** A classifier judges every proposed command as Reversible (runs immediately) or Irreversible (blocks on an explicit y/N). As of the recoverability algorithm being on by default, this classification is backed by an *effect analysis*: instead of matching the command's name against a list, it parses the command's structure, works out what files it would read, create, write, remove, or change the metadata of, sees through wrappers (`find -exec`, `xargs`, loops, pipes, command substitution, `sudo`), and resolves targets that are only computed at run time (like `rm $(ls *.log)`) using a read-only dry run in a sandbox. Anything it cannot resolve is treated as unrecoverable and asks — the analysis fails closed by design (D29, D34).
-2. **If it runs, can it be undone?** Independently of the confirmation gate, an undo journal records what would be needed to reverse a command *before* it runs: a hardlink into trash for a pure deletion, a full content copy for something that overwrites a file in place, a metadata record for a permission change, a captured git commit SHA for `git reset --hard`, or an inverse `apt` command for package state (service changes such as `systemctl stop` ask instead, #325).
+Two questions, two mechanisms.
+1. **Should this command run without asking?** The analysis parses the command, works out which files it would create, write, remove or change the permissions of, follows wrappers (`find -exec`, `xargs`, loops, `sh -c`, `sudo`), and finds targets known only at run time with a dry run it first proves read-only, inside a sandbox. Anything it cannot determine is treated as not undoable, and the system asks.
+2. **If it runs, can it be undone?** Before the command starts, what is needed to reverse it is saved and entered in an undo journal: a hard link for a deletion, a copy for an overwrite, a record of the old permissions, the commit a `git reset --hard` leaves, or the inverse `apt` command for a package change. Because the entry exists before the command starts, a command that is cut off part-way can still be undone.
 
 **What can and cannot be undone?**
-Can: anything with a bounded, nameable target — file deletions, in-place content overwrites, recursive permission/ownership changes, `git reset --hard`, and package/service installs, removals, and state changes (each inverted using the package manager's own tools). Cannot, by design, not by oversight: a raw disk/partition write (`dd`/`mkfs` onto a block device — no filesystem-level target exists to protect), `shred` (its entire purpose is making content unrecoverable — backing it up first would defeat the point), `eval` and fetch-or-decode-then-execute (the effects are unknown until unreviewed code actually runs, so there's nothing to capture in advance), and killing a process (process state, not file state — there's nothing in the filesystem to restore). These five are documented as permanently out of scope, not "not built yet" (`docs/safety-model.md`).
+Can: deletions, overwrites, moves, permission and ownership changes, several `git` commands that discard work, and `apt` and `dpkg` package changes. Asked about instead, with no undo: `shred`, raw device and filesystem tools, service changes such as `systemctl stop`, code run through an interpreter, programs the analysis does not know, and anything on a remote host. Appendix A of the paper lists every command and what is done with it.
 
-**What happens if the LLM generates a harmful or wrong command?**
-It goes through the same gate regardless of which model produced it. If the effect analysis judges it Irreversible or otherwise not provably safe, it stops and asks for a "yes" before running — and if the answer is no, nothing happens. If it runs (either because it was reversible, or because the user approved it), whatever can be captured already was, before execution, so it can be undone through the journal above. A wrong-but-harmless command (one that doesn't accomplish the task but doesn't destroy anything either) just fails and is reported as a failure — the loop reads the error and can try something else, up to a fixed step cap (D21).
-
-**How will you prevent users from blindly approving dangerous commands?**
-Partially — this is treated as an open, honestly reported risk, not solved. The confirmation prompt always shows the actual command, states in plain language what kind of thing it is about to do, and — for a command the analysis has fully resolved — states plainly whether an undo will be possible afterward if things go wrong (see D30, and the live 2026-09 work fixing the approval wording so it doesn't warn about deletion for a command that doesn't delete anything). What it does *not* do is stop a user from approving something they don't understand; see the next three questions.
+**What happens if the model generates a harmful or wrong command?**
+It goes through the same gate whichever model wrote it. If the analysis cannot show the command is undoable, the system stops and asks; if the answer is no, nothing runs. If it runs, what could be saved was saved first. A wrong but harmless command simply fails and is reported.
 
 **What is the difference between confirmation and real safety?**
-Confirmation is consent, not correctness — it means the user was shown the command and chose to proceed, not that the outcome will be what they wanted or that they understood the syntax. "Real safety" here means the recovery journal: even an approved command that turns out to be a mistake can, for the shapes above, be undone afterward. The thesis is explicit that these are different guarantees and does not conflate "the model asked for confirmation" with "I can undo it" (`docs/safety-model.md`, opening paragraph).
+Confirmation is consent: the person was shown the command and chose to go on. It restores nothing. The backup is what lets an approved mistake be undone. The paper keeps the two apart, and its main measure, silent loss, counts a command that got neither.
 
-**What is your fallback if the recoverability algorithm fails?**
-It fails closed to the list-based classifier it was built to improve on, not to "nothing." If the effects analysis cannot resolve a command's targets — the sandbox isn't available, the command isn't one it models, resolution times out — the command is treated as unrecoverable and unknown, which means it asks for confirmation and captures nothing, exactly like the pre-existing pattern-list classifier's behavior. That classifier is always still consulted underneath the analysis and can only add a confirmation, never remove one (`docs/safety-model.md`, "The list stays the baseline and the fallback").
+**How do you keep people from approving dangerous commands blindly?**
+The prompt shows the actual command and says whether undo will be possible. Whether people read it was not studied: no human participants took part. The paper states this as a limit and cites the known risk that repeated confirmations stop being read.
 
-**Can a novice user understand what they are approving? Does showing the command help or confuse them? If they can't read Bash, how meaningful is their confirmation?**
-These are genuinely open questions the study is designed to surface, not ones the design claims to have already answered. What is known going in: the literature this project builds on (VoicePilot's study with motor-impaired participants) found that a preview-and-confirm step is a *necessary* design element even for users who can't verify the technical content directly — it gives them a stopping point, not necessarily technical comprehension. SynapseOS's gate shows the raw command (for anyone who can read it) *and* a plain-language reason. Whether that combination is legible to a non-technical participant, whether they over-trust it, and whether showing raw Bash actually helps or just adds noise for that population are exactly what the qualitative interview and the "trust in the system" question in the post-study interview are for (see Q22 below) — this is measured, not assumed.
+**What is the fallback if the algorithm cannot analyze a command?**
+It asks. An unknown program, an unresolved target, a missing sandbox or a timed-out dry run all make the command count as not undoable. The older pattern list is still consulted beside the analysis and can only add a question, never remove one.
 
-**How will you test the undo function without risking real data?**
-The recoverability algorithm's evaluation never touches a person's real data at all: it runs against a held-out corpus of sampled commands inside a sandbox (bubblewrap), with ground truth established by actually executing each command in that sandbox and diffing the filesystem before/after — never a human label, never a live machine. Undo mechanisms are covered by their own automated tests that create disposable scratch files and directories, run the command, invoke undo, and assert the result. The user study is a separate matter: participants work through predefined tasks on rented study machines (SynapseOS and Windows 11, D55, D57) with data set up for the study, not their own files.
+**How is undo tested without risking real data?**
+Every command in the corpora runs in a sandbox (bubblewrap) on a prepared folder. The folder is compared before the command, after it, and after undo. Ground truth is what the command did there, never a human label.
 
-## 3. Is this Computer Science, and where is the contribution
+## 8. Is this Computer Science, and where is the contribution
 
-**Is this thesis too ambitious?**
-It was, and that's a documented, resolved concern rather than a live one. An adviser scope-management comment prompted an explicit decision (D36, 2026-09-26): the recoverability algorithm and a working, demoable prototype are the mandatory deliverable; the 40-participant user study, which validates the algorithm in use (D57), is built second and is the first thing to shrink if time runs out. If the study can't be fully run, the algorithm's corpus evaluation stands on its own with no participants required (D32).
+**What is the algorithmic part of the work?**
+Given a shell command written by a language model, determine before it runs what it would change, and where undoing it needs preparation, compute the cheapest set of copies sufficient to restore the earlier state. It has two parts the ablations measure: composition (reading a line as the commands that actually change something, through wrappers, loops and pipelines) and run-time resolution (learning concrete targets by a read-only dry run). Its formal basis is a model of effects (create, write, remove, change of metadata, change of package or service state) composed through the shell operators that join commands.
 
-**Are you sure this is Computer Science and not just an application project? What is the algorithmic part of the work?**
-The algorithm is: *given an arbitrary shell command produced by a language model, find what it would change before it runs, and where recovery needs preparation, compute the minimal set of pre-images sufficient to restore the prior state.* Concretely, it has two abilities: (1) **composition through wrappers** — analyzing a generated line as the commands that actually mutate something, seen through `find -exec`, `xargs`, loops, substitutions, pipelines, `sh -c`, `sudo`; and (2) **resolution of run-time targets** — where a target is only computed while the command runs (`rm $(ls *.log)`, `find -delete`), the analysis learns the concrete targets with a read-only dry run before the real command executes, so a capture plan can cover exactly the right things. Its formal basis is a stated effect semantics: a command is represented as the set of filesystem effects its syntax implies (read/create/write/remove/metadata-change), resolved against a working directory and composed through the shell operators that join commands into one line (`algorithms.md`; D29, D34). This is distinguished explicitly from the permission-list approach every comparable agentic tool uses, which can refuse a command by matching its name but takes no pre-images and so cannot restore what an approved command destroyed.
+**If the model does the translation, where is the group's contribution?**
+Translation from words to a command is not claimed; it is a stock model. The contribution starts after the command exists: deciding what it would do and how to undo it. It works on the command as text, whichever model or interface produced it, and it would stand if the interface were removed.
 
-**If the LLM is doing the translation, where is your group's contribution?**
-The translation step (natural language → a candidate command) is explicitly *not* claimed as the contribution — it's a stock instruction-tuned model, and the paper says so plainly. The contribution starts *after* the model has produced a command: deciding what it would actually do, and computing how to undo it, is pure static/dynamic program analysis over the command's syntax and the filesystem's current state, and it runs the same regardless of which model or which UI produced the string. If the conversational interface were removed entirely, the algorithm would still be a real contribution on its own, evaluated on its own corpus with no participants (D32) — that's the specific test an adviser asked, and the answer is yes.
+**Can you show SynapseOS is better than an ordinary desktop?**
+That is not tested and not claimed. The paper compares the algorithm with other command checks on labeled corpora. Comparing the interface with conventional use, with people, is future work.
 
-**How can you prove SynapseOS is better than the existing desktop? What if it performs worse — is the thesis still successful?**
-"Better than the existing desktop" is not what's being tested. The thesis's one contribution is the algorithm (D57), and the user study validates it in use: its primary outcome is the analysis's behaviour on the commands real participants cause (silent loss, verified restoration, needless confirmation). The comparison against each participant's *own* operating system (section 4 below) is a secondary, descriptive characterization of the platform, not a confirmatory test. The algorithm's corpus result does not depend on the study at all, so a weak result on the platform comparison does not invalidate the contribution, and is itself a reportable, honest finding (D36, D32, D57).
+**How do you separate a model failure from an algorithm failure?**
+They are measured separately. The algorithm is scored on fixed corpora of commands, so the model's accuracy does not enter. The model's accuracy is scored on held-out requests in Section 4.4, which the paper says concerns the platform and not the analysis.
 
-**How will you separate model failure from interface failure?**
-Structurally, by what each layer can independently be blamed for. Telemetry records, per step: what command was proposed, its classification, whether it was gated, whether it ran, its exit code and output, and separately, whether the natural-language answer given to the user matched what the commands actually showed. A wrong or nonsensical *command* is a model/translation failure; a *correct* command that the interface then mishandles, gates incorrectly, or fails to undo is an interface failure. This separation is actively being used already in day-to-day development — e.g., a bug where the answer stated a fact no command had actually checked was diagnosed and fixed as an interface-level grounding problem, independent of which model was running (recorded in `docs/decisions.md` D40).
+**What are the biggest risks?**
+Technical: the local model is small and fails on a real share of plain requests; the 3B model completed 22 of 36 held-out plain requests. The algorithm is what stands between a wrong destructive command and the files. Methodological: a result on a finite corpus bounds what was tested, not every command. Round 7 overlaps development, round 8 found a failure round 7 did not, and several round 8 sets are one author's templates.
 
-**What is the biggest technical risk of this project? What is the biggest methodological risk?**
-Technical: the model itself is a small (3B-parameter), CPU-only local model, and its mistakes are numerous and specific — the project has already hit and fixed several live (a model copying a shell prompt into its own answer, mislabeling one command's output as answering two different questions, a working-directory prompt change that dropped a test-suite score from 100% to 58% overnight). The project's response, decided explicitly (D40), is to push as many of these fixes into code (schema-constrained model output, output verification) rather than hand-tuned prompt wording, specifically because prompt-level fixes don't generalize across models and can regress silently. Methodological: the algorithm's strongest evidence so far is a pilot (one annotator, a small sample, fixtures written after seeing the results) — a held-out, pre-registered round is what would actually carry weight, and is explicitly flagged as pending rather than claimed as done (D34).
+**What is the minimum that has to work for the defense?**
+The algorithm with its two evaluations, and a prototype that can be shown running. The command line is the system's contract; the TUI and GUI are presentation over the same loop. GUI mode is implemented and tested automatically but has not yet been run through a real login.
 
-**What is the minimum viable version of SynapseOS that is still acceptable for thesis defense?**
-Per D36: the recoverability algorithm, evaluated on its corpus, plus a working prototype that can be demoed live (TUI mode is suf ficient — it doesn't require the GUI/XFCE session work to be finished). The 40-participant validation study, and GUI mode specifically, are the parts explicitly allowed to slip without invalidating the thesis.
+## 9. How the thesis is evaluated
 
-## 4. How the thesis is evaluated
+**How is the thesis evaluated?**
+By running commands, not by asking people. Two held-out corpora (777 and 769 commands), a failure-oriented set of 450, ablations on both corpora, and a check of plan cost against exhaustive enumeration. Each command that acts on files is run in a sandbox and labeled by what it did. Three measures are reported with statistical tests: silent loss, verified restoration, and needless confirmation (Chapter 4).
 
-**How will you evaluate the thesis?**
-One contribution, evaluated twice: on a corpus, and in use with people (D57):
-- **The algorithm (RQ1–RQ5):** measured against a held-out corpus of 777 shell commands, with ground truth from actually executing each one in a sandbox and diffing the filesystem — never a human label. Result so far: a pattern-matching list lets 41% of commands that destroy something run silently; the recoverability algorithm lets none of the 405 commands that lose something or act outside the filesystem run silently (0 of 405, 95% interval 0.0–0.9%) and additionally captures and restores 89.5% of the 325 losses that can be executed; a list flipped to refuse everything it doesn't recognize is equally safe (near-0% silent loss) but restores nothing, because it never takes a pre-image. This comparison needs no participants.
-- **Validation in use:** a within-subjects study, 40 participants spanning novice to power user by a continuous proficiency score, aiming for at least 15 basic and at least 15 advanced; n to be agreed with the adviser, all Windows-primary users recruited on campus, each completing matched tasks under SynapseOS and under Windows 11 on rented machines. The primary outcome is the analysis's behaviour on the commands participants cause: silent loss, verified restoration and needless confirmation, scored by replaying their commands. Secondarily and descriptively, the platform is characterized by task completion time, error rate, System Usability Scale, NASA-TLX workload and a semi-structured interview (D5, D6, D57). macOS and Linux users are a stated limitation.
+**What are the baselines?**
+A pattern list of dangerous commands (the common approach), a fail-closed list that asks about anything it does not know to be read-only, the command checks of Codex CLI and cc-safety-net, and the snapshot tool doover. In round 7 doover restored as many commands as the algorithm but lost the other 34 without a warning, because it never asks.
 
-**Why compare against each participant's own OS?**
-Because a single fixed Linux/GNOME baseline would confound the result with OS unfamiliarity: most participants have never used a Linux desktop, so a bad performance there would reflect not knowing Linux, not the interface being tested. Comparing against the OS the participant already uses daily (Windows, since participants are Windows-primary, D57) is a harder, more ecologically valid opponent — a result against someone's home environment says more than one against an OS nobody in the sample actually uses (D9). It is a secondary, descriptive characterization, not the study's primary test.
+**Why is there no user study?**
+The research questions are about what a command does, and execution observes that directly. A study with people answers a different question, how they use the system, and is left to future research.
 
-**How will you separate model failure from interface failure?** — answered in section 3, under the question of the same name.
+**Can the system handle ambiguous or out-of-scope requests?**
+It keeps the conversation for the session, so "move it to Downloads" can resolve "it". A request with no command-line equivalent, such as clicking a button in a graphical program, is answered as unsupported and nothing is run. How well this serves people was not measured.
 
-**Can the system handle ambiguous instructions?**
-Partially, and this is measured rather than assumed. The system keeps session-scoped conversational memory so a follow-up like "move it to Downloads" can resolve "it" against what was just discussed (D10) — see Q53 below. Genuinely ambiguous or out-of-scope phrasing is not resolved by asking a clarifying question at this stage; it's handled by the same mechanism as an out-of-scope request (next answer). Documented, unfixed limitation: ambiguity in user instructions is a known limitation of NL-to-shell translation broadly, and the project's own live testing has found and logged specific ambiguity failures (e.g., an answer conflating two different quantities from one command's output) as open items.
+## 10. Feasibility and architecture
 
-**How will the system respond when the user asks something outside its scope?**
-It says so, plainly, rather than guessing or hallucinating an action. If the model decides a request has no shell-command equivalent, it responds explaining what it can and cannot do (files, processes, packages, text, network settings — but nothing with no command-line equivalent, like clicking a button in a GUI application or editing an image) and suggests how to phrase something it can act on. This is a deterministic response path, not model improvisation — a small set of conversational cases (greetings, "what can you do," thanks) are answered locally without invoking the model at all, specifically so a polite "hi" is never misread as an unsupported task (D31).
+**Which parts are working?**
+The loop from request to command to gate to execution; the recoverability analysis, on by default; the undo journal and its five kinds of saved state; the CLI and TUI modes; and the corpus pipeline behind both evaluations. GUI mode is implemented and tested automatically, not yet through a real login. A bootable distribution is outside the study.
 
-**Will users trust the system too much? How will you measure that?**
-This is an explicit, named risk the study is built to surface, not a design that's assumed safe. It's measured via the post-study semi-structured interview, which directly asks about trust in the system, alongside the objective telemetry — confirmation prompts triggered, how often they were approved vs. declined, and how often (if a fallback exists) participants used it — cross-referenced against task outcomes to see whether approvals tracked genuine understanding or were rubber-stamped.
+**What are the hardware requirements?**
+A 64-bit x86 processor with at least 2 cores and no GPU; 4 GB of memory for the terminal modes and 8 GB for GUI mode; 10 GB of storage at the minimum tier (Table 3.1). Timings were taken on rented CPU-only servers and compare tiers and models with one another; they do not describe a particular person's computer (Section 4.4).
 
-## 5. Feasibility, timeline, and architecture
+**Is the model fine-tuned?**
+No. The study uses an existing model as it is. Fine-tuning on NL2Bash could improve translation and is left to future work.
 
-**Can this be realistically implemented within the thesis timeline? Can your group realistically build this?** *(asked twice, same answer)*
-Yes, specifically because of D36's rescoping: the mandatory deliverable is the algorithm plus a demoable prototype, not the full 40-participant study. The core execution loop, the classifier, the effect analysis, the undo journal, and all three interface modes (CLI, TUI, GUI) are implemented and tested now, ahead of the user study.
+**What if the model's accuracy is too low?**
+It limits how useful the platform is, not what the algorithm does. The analysis takes a command as text, and every command goes through the same gate, however it was produced.
 
-**Which parts are already working and which parts are still planned?**
-Working now: the propose → classify → confirm → execute loop; the effect-analysis recoverability algorithm (on by default); all five undo mechanisms; CLI, TUI, and GUI-session-launch modes; session-scoped conversational memory; the corpus/oracle pipeline used for the algorithm's own evaluation. Still open/planned: the held-out, pre-registered evaluation round for the algorithm (the current strongest result is a pilot); the 40-participant comparative study itself (recruitment, IRB, execution); a few specific undo/classification edge cases tracked as known gaps (GitHub issues); and the fully packaged, bootable distro image (the current prototype is an application installed on Debian, not yet an installable ISO).
+**How does GUI mode relate to the desktop?**
+It opens the chat over an XFCE desktop at login, reopens it when closed, and leaves the XFCE desktop as the fallback. It does not replace the window manager or intercept input; other applications keep running.
 
-**What happens if the GUI mode is not ready before user testing?**
-This is planned for, not improvised. GUI mode is architecturally just the same TUI program launched fullscreen inside a standard XFCE login session (D27) — it is not a separately built graphical application, so there's comparatively little left to go wrong independently of TUI mode, which is already working. There is also a participant-accessible fallback back to the underlying XFCE desktop if the interface becomes unresponsive mid-task; every use of it is logged, and any task where it was used is excluded from the primary comparison and reported separately as its own metric, rather than silently counted as a SynapseOS success or failure (D20).
+**How does it handle "that file from earlier"?**
+The conversation is kept in memory for the login session, with old turns dropped and long command output shortened when the budget fills, and it is cleared at logout. Nothing persists between sessions.
 
-**Why use XFCE and X11? Why use Debian 13?** — answered in section 1.
+## 11. The literature review
 
-**What are the minimum hardware requirements? Can Qwen2.5-Coder-3B-Instruct run fast enough on CPU-only hardware?**
-Documented minimums: a 64-bit x86 processor (2 cores minimum, no GPU required), 4 GB RAM for CLI/TUI mode (8 GB recommended for GUI mode), 10 GB storage, and the ~1.8 GB quantized model running CPU-only through Ollama. It runs, but "fast enough" is condition-dependent: on the reference development machine (an aging 2-core/7.7 GB laptop), a warmed-up model answers in a few seconds, but under real memory pressure (browser, IDE, and the model all resident at once, pushing the system into swap) the same request can take 20–40+ seconds — a measured, documented effect, not a guess. The study's dedicated evaluation machine is provisioned to the 8 GB GUI-mode recommendation specifically to avoid this.
+**Why is the Berkeley Unix Consultant in the review?**
+It is the early system in this tradition: a natural-language consultant for Unix, decades before language models. It anchors the history and shows the idea is old; what is new is doing it with a model and a safety analysis.
 
-**How will you fine-tune or configure the model?**
-As of the current build, it is not fine-tuned — the thesis deliberately evaluates an interface built on an existing, off-the-shelf model rather than training one, because training a model is a different study (Table 1.1 of the proposal). Configuration happens at the request level: model options (temperature, context window) are set explicitly rather than left to defaults — a real bug was found and fixed where Ollama's default context window silently truncated prompts — and, more recently, the model's *reply shape* is constrained in code (JSON-schema-constrained output for the command-proposal step) rather than steered through prompt wording, specifically so fixes generalize across models instead of being tuned to this one's quirks (D40). LoRA fine-tuning on an NL2Bash-style corpus was considered as a stretch goal but is not committed scope.
+**How is NL2Bash related?**
+It is the public collection of commands with descriptions that the corpora draw on, and the line of work on translating words into Bash that the platform's model choice follows.
 
-**What if the model accuracy is too low?**
-This is treated as a real, reportable possibility, not assumed away — the algorithm's evaluation (D32) is independent of the translation model: the analysis takes a command as a string, so a weak translation-model result doesn't invalidate it. Practically, low accuracy shows up as more UNSUPPORTED/step-limit outcomes and more corrected retries within the bounded loop (max 5 steps, D21) rather than as silent wrong actions, because every step — however the command was produced — still goes through the same classifier and confirmation gate.
+**How is NaSh related, and what does this study add?**
+NaSh proposes a guardrail between a request and a generated shell command, with a preview before execution, and leaves recovery as future work. It is a design proposal without an implementation or an evaluation. This study adds an implemented and measured analysis that decides before a command runs whether what it would destroy can be recovered.
 
-**What if participant tasks require GUI-only interaction outside shell expressibility?**
-The system says so rather than attempting a workaround — anything with no command-line equivalent (clicking a button in a graphical application, editing an image) is explicitly out of scope and reported as such (D7). The study's task suite is designed around shell-expressible tasks for exactly this reason (file management, process control, package management, text processing, network configuration), and boundary tasks that fall outside that are a deliberate part of the task suite (see the appendix's "Boundary tasks — outside shell expressibility" table) to measure how the system handles that limit, not to pretend it doesn't exist.
+**Why include VoicePilot and OSWorld?**
+VoicePilot for its method and its finding that preview-and-confirm is needed in speech interfaces; it is not about desktops. OSWorld as the benchmark of the other branch of the field, autonomous computer-using agents, where the best configuration completed 20.6% of its long-horizon tasks outright. That supports a bounded, supervised loop over full autonomy.
 
-**Does SynapseOS run as a standalone window manager or a desktop panel plugin?**
-Neither. It does not manage windows or replace XFCE's own window manager, panel, or session manager — none of that is touched. In GUI mode it is a single fullscreen application window (an existing terminal emulator) running on top of an ordinary, otherwise-unmodified XFCE session that keeps running underneath it (D12, D27).
+**Why a shell-based interface and not a vision-based GUI agent?**
+A GUI agent has to recognize what is on screen, which remains the bottleneck of that approach. A shell-based interface translates intent into commands on the existing toolchain: cheaper and easier to check before acting, but limited to what the command line can express.
 
-**How does the session layer intercept desktop inputs globally?**
-It doesn't intercept anything globally — there is no keyboard/input hooking or global capture. It is a normal foreground application window that has keyboard focus while it is fullscreen, exactly like any other program the desktop launches; the participant's ability to switch away (the D20 fallback) exists precisely because SynapseOS does not own the input stack.
+**What gap does the study fill?**
+The paper names four gaps and claims the first. No surveyed system decides, before a command runs, whether what it would destroy can be recovered, asks when it cannot tell, and has that decision measured against observed effects. The study does not claim the underlying ideas as new: judging a command before it runs, treating the unknown as irreversible, and saving state for undo are all established. What it adds is deriving the judgment and the backup from the command's effects, and measuring both. The other gaps, on conversational interfaces evaluated with people, are what the platform points toward and are future work.
 
-**What happens to standard GUI applications when SynapseOS is active?**
-Nothing — they keep running exactly as before. XFCE and everything underneath it (window manager, file manager, browser, any other open application) stays up and usable the entire time; SynapseOS is a window layered on top of that session, not a replacement for the session (D27, `docs/layers.md`).
-
-**How do you handle multi-turn context when a user references "that file from earlier"?**
-Session-scoped conversational memory: a rolling window of the conversation (with old turns dropped and verbose command output compressed once the context budget fills up) is kept for the life of the login session and passed back to the model on each new request, so a pronoun like "it" or "that file" can resolve against what was just discussed (D10). It is cleared on logout/reboot — nothing persists across sessions in the current design, which was a deliberate simplicity/privacy trade-off, not an oversight.
-
-## 6. The literature review
-
-**Why did you choose Berkeley Unix Consultant as a related study?**
-It's the earliest serious system in this exact tradition — an operational, late-1980s natural-language interface that let non-expert users learn about and interact with Unix through conversation, built on formal knowledge representation. It's included specifically because its authors identified *knowledge acquisition* (hand-engineering domain knowledge) as the bottleneck that limited it — a concern that directly foreshadows the modern problem of LLM agents needing per-application grounding data. It is also, four decades later, still the system that comes closest in ambition to a full conversational session layer, which makes it the natural historical anchor for the gap this thesis addresses.
-
-**How is NL2Bash related to SynapseOS?**
-NL2Bash-line work (Westenfelder et al.) is the closest existing evidence on the exact sub-problem SynapseOS's translation step depends on: LLMs converting natural language into Bash commands with usable accuracy, including model selection at small parameter counts — it's part of why Qwen2.5-Coder-3B-Instruct was chosen (D3). Its authors also name two open limitations — ambiguity in instructions and lack of system context (current directory, history, environment) at translation time — that SynapseOS's persistent conversational session is specifically positioned to help with, since it can supply exactly that context.
-
-**How is NaSh related, and what does SynapseOS add beyond it?**
-NaSh (Gyawali et al.) is the closest related work on the safety side: it proposes a guardrail layer between a user's natural-language input and an LLM-generated shell command, evaluating the candidate against safety/reversibility/confirmation criteria and giving the user a structured preview before execution — the same shape as SynapseOS's confirmation gate. It is a *design proposal*, published without an implementation or an empirical evaluation, and its authors explicitly leave the design of recovery/rollback mechanisms as open future work. SynapseOS adds exactly that: a working, implemented, and evaluated recovery mechanism (the recoverability algorithm and undo journal) where NaSh has none, plus a built and evaluated system rather than a proposal.
-
-**Why include VoicePilot if it is about assistive robots, not desktops?**
-Not for its subject matter (physically assistive robotics) but for its method: it is the most rigorous human-centered evaluation in the entire LLM-speech-interface literature, and it derives concrete, evidence-based design guidelines from a real study with motor-impaired participants — among them that preview-and-confirm workflows are a *necessity*, not an optional nicety. That guideline directly informed the reasoning behind SynapseOS's own confirmation-gate design (D30). It is cited for its methodological rigor and its transferable design finding, not as a claim that SynapseOS targets the same population.
-
-**Why include OSWorld if your study is about a human-operated conversational interface?**
-As the evaluation-environment benchmark for the *other* branch of this field (autonomous computer-using agents), used as a contrast rather than a direct comparison. It establishes just how far autonomous GUI agents currently are from reliable long-horizon task completion (the best frontier system completes only 20.6% of OSWorld 2.0's long-horizon tasks outright) — which is direct supporting evidence for D21's decision to build SynapseOS as a bounded, human-supervised, confirmation-gated loop rather than a fully autonomous agent. It also matters because OSWorld includes Ubuntu only as one of several evaluation platforms, not as a deployment target — which is part of the literature-review finding that no surveyed system treats the Linux desktop as a primary target the way this thesis does.
-
-**What is the difference between GUI agents and shell-based conversational interfaces?**
-GUI (computer-using) agents act by combining native application APIs with vision-based grounding — recognizing buttons, icons, and layout on screen and simulating clicks — to operate existing graphical applications. A shell-based conversational interface, SynapseOS's approach, translates intent directly into commands run through the existing command-line toolchain; there's no visual perception step and no simulated input. The trade-off is direct: GUI agents can in principle reach anything visible on screen but inherit visual grounding as an unsolved bottleneck and are expensive and platform-fragile; shell-based agents are cheaper, more reliable within their scope, and — per a cited finding that verification is what makes CLI agents outperform GUI agents — easier to check before acting, but are bounded to whatever the command line can express (D7).
-
-**Why not build a vision-based GUI agent instead of a Bash-based one?**
-Rejected explicitly and for tractability, not because it's a worse idea in principle (D7). AT-SPI accessibility-tree automation and vision-based simulation both require deep, application-specific integration that varies across GUI toolkits and breaks with application updates — too fragile to build reliably and evaluate in a controlled study within a thesis timeline. Constraining to CLI produces a scope that is actually buildable and gives a clean, verifiable claim, while the conversational-interface value proposition (act without knowing exact syntax) holds fully within that scope.
-
-**What is the relevance of accessibility studies if users with motor accessibility needs are excluded from the initial evaluation?**
-Honestly: relevant for their *design guidance*, not because the current 40-participant study specifically recruits or accommodates that population — it doesn't, and that is a real, named limitation rather than a hidden one. The accessibility/speech-driven-interaction literature (VoicePilot, DexAssist, and related work) provides the most rigorous human-centered evaluations in the whole field and derives guidelines — preview-and-confirm, execution speed, fallback strategies — that generalize to any conversational interface acting on a real system, which is why SynapseOS's own confirmation design draws on them. The literature review itself names this as a structural asymmetry in the field: accessibility work evaluates specific populations rigorously but narrowly, while the mainstream agent literature (including this thesis's own study population — novice and command-line-fluent general users) evaluates broader populations but without that same rigor on trust and safety. That asymmetry is acknowledged, not resolved, by this thesis.
-
-**What is the strongest existing work closest to SynapseOS?**
-No single system is closest on every axis, so the honest answer names the closest on each: **in ambition**, the Berkeley Unix Consultant (1988) — full conversational consultation about Unix, four decades before LLMs made it broadly tractable, but pre-LLM and never scaled past demonstration. **In safety design**, NaSh — the same guardrail/preview/confirm shape, but unimplemented and unevaluated. **In operational maturity**, UFO² — the most operationally advanced desktop-agent system surveyed, but Windows-only, built as an automation layer deliberately confined to a separate desktop from the user (the opposite of SynapseOS's "layered over the same session" design), and not evaluated against the user's own conventional workflow. **In stated concept**, AgentOS (2026) — proposes a natural-language portal in place of the graphical desktop, closest in spirit to SynapseOS's framing, but offered as a research direction with no built system or evaluation. The gap all four leave, and the one this thesis fills, is: no surveyed system is an implemented and empirically evaluated conversational session layer for the Linux desktop, controlled against the conventional workflow it would supplement.
-
-**What is the main limitation of your literature review?**
-The review's own stated criteria admit five kinds of work (NL-to-action translation, GUI/web/mobile agents, accessibility/speech interaction, evaluation environments, and controlled human-vs-agent comparisons) — which is broad enough to be fair, but it also means the review spans several distinct sub-fields that don't otherwise cite each other much, so the "gap" claim rests on a synthesis across fields rather than a single well-established prior debate. Separately and more concretely: the strongest existing counter-argument against the whole premise (Shneiderman's direct-manipulation critique, and later empirical work showing a persistent gap between what users expect a conversational agent to understand and what it delivers) is taken seriously and two of its three concerns are addressed by design (showing the actual command and output rather than a prose summary; the confirmation gate and undo journal restoring the reversibility direct manipulation gets for free) — but the third concern, that a user cannot see the boundary of what the system can do, is explicitly *not* solved by the current design and is carried forward as an acknowledged, open limitation rather than claimed away.
+**What is the main limitation of the literature review?**
+It spans sub-fields that seldom cite each other (translation to shell, command safety, GUI agents, accessibility, benchmarks), so the gap is a synthesis across fields and not one settled debate. And the strongest counter-argument, the direct-manipulation critique that a person cannot see the boundary of what a conversational system can do, is answered only in part: showing the real command and making actions reversible address two of its concerns, and the third remains open.
