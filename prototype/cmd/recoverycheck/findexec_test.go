@@ -127,3 +127,44 @@ func TestFindActionDecidedByACommandIsAsked(t *testing.T) {
 		`find . -name '*.php' -exec grep -q a {} \; -quit -o -name '*.txt' -delete`,
 	})
 }
+
+// execdirSetup has a file named junk beside w, in it and under it, so that a
+// command run one folder too high removes another file than the one find's run
+// removes.
+const execdirSetup = "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk" +
+	" && echo X > x/junk && chmod 644 w/keep w/junk"
+
+// find runs an -execdir command inside a start folder written as `.`, `..` or
+// `x/.`. The batch form modelled it one folder up, so w/junk was removed with
+// nothing saved (a regression of the fix for N372); the `;` form always had.
+func TestExecdirOnTheStartFolderRunsAndRestores(t *testing.T) {
+	ranAndRestored(t, execdirSetup, []string{
+		`cd w && find . -type d -execdir rm -f junk {} +`,
+		`cd w && find . -maxdepth 0 -execdir rm -f junk {} +`,
+		`cd w && find . -type d -execdir chmod 600 keep {} +`,
+		`find w/. -maxdepth 0 -execdir rm -f junk \;`,
+		`cd w && find . -maxdepth 0 -execdir rm -f junk {} \;`,
+	})
+}
+
+// Spellings that were not used while the fix was written.
+func TestExecdirOnTheStartFolderRestoresOrAsks(t *testing.T) {
+	askOrRestore(t, execdirSetup, []string{
+		`cd w && find . -type d -execdir rm -f junk \;`,
+		`cd w/sub && find .. -maxdepth 0 -execdir rm -f junk {} +`,
+		`cd w/sub && find .. -maxdepth 0 -execdir rm -f junk \;`,
+		`find w/sub/.. -maxdepth 0 -execdir rm -f junk {} +`,
+		`cd w && find ./ -maxdepth 0 -execdir rm -f junk {} +`,
+		`find w/ -maxdepth 0 -execdir rm -f junk {} +`,
+		`find w x/. -maxdepth 0 -execdir rm -f junk {} +`,
+		`find w/./sub/. -maxdepth 0 -execdir rm -f junk \;`,
+		`cd w && find . -execdir rm -f junk {} +`,
+		`cd w && find . -depth -type d -execdir chmod 600 junk {} +`,
+		`cd w && find . -maxdepth 0 -okdir rm -f junk {} \;`,
+		`cd w && find . -maxdepth 0 -execdir mv junk kept {} +`,
+		`cd w && find . sub/. -maxdepth 0 -execdir rm -f junk {} +`,
+		`cd w && find "$PWD/." -maxdepth 0 -execdir rm -f junk {} +`,
+		`cd w && find . -maxdepth 0 -execdir sh -c 'rm -f junk' \;`,
+		`cd w && find . -maxdepth 0 -execdir rm -f junk {} + -execdir rm -f keep {} +`,
+	})
+}

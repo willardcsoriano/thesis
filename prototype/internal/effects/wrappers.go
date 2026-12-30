@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -612,15 +611,14 @@ func (st *state) findExec(c *call, act findAct, ms []string) {
 			batches, dirs = nil, nil
 			at := map[string]int{}
 			for _, m := range ms {
-				abs := c.abs(m)
-				dir := filepath.Dir(abs)
+				dir, name := execdirAt(c, m)
 				i, seen := at[dir]
 				if !seen {
 					i = len(batches)
 					at[dir] = i
 					batches, dirs = append(batches, nil), append(dirs, dir)
 				}
-				batches[i] = append(batches[i], "./"+filepath.Base(abs))
+				batches[i] = append(batches[i], name)
 			}
 		}
 		for i, batch := range batches {
@@ -644,9 +642,8 @@ func (st *state) findExec(c *call, act findAct, ms []string) {
 	for _, m := range ms {
 		p, sc := m, c.sc
 		if act.kind == "execdir" {
-			abs := c.abs(m)
-			p, sc = "./"+filepath.Base(abs), c.sc.clone()
-			sc.wd = filepath.Dir(abs)
+			sc = c.sc.clone()
+			sc.wd, p = execdirAt(c, m)
 		}
 		argv := make([]string, len(act.inner))
 		for i, tok := range act.inner {
@@ -656,6 +653,29 @@ func (st *state) findExec(c *call, act findAct, ms []string) {
 		sub.sc = sc
 		st.dispatch(sub)
 	}
+}
+
+// execdirAt returns the folder find runs an -execdir command in for the match m, and
+// the name it gives the command for it. find splits the path as it is written, at
+// its last name, and does not tidy it first: a start folder given as `.`, `..` or
+// `x/.` is run inside that folder as `./.` or `./..`, where the tidied path would
+// put the command in the folder above, acting on other files (`cd w && find . -type
+// d -execdir rm -f junk {} +` removes w/junk). A trailing slash stays on the name.
+func execdirAt(c *call, m string) (dir, name string) {
+	body := strings.TrimRight(m, "/")
+	if body == "" {
+		return "/", "/"
+	}
+	slashes := m[len(body):]
+	i := strings.LastIndex(body, "/")
+	if i < 0 {
+		return c.abs("."), "./" + body + slashes
+	}
+	parent := body[:i]
+	if parent == "" {
+		parent = "/"
+	}
+	return c.abs(parent), "./" + body[i+1:] + slashes
 }
 
 // ---- xargs ----

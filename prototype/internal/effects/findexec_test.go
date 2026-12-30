@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -280,4 +281,96 @@ func issueText(a *Analysis) string {
 		b.WriteByte('\n')
 	}
 	return b.String()
+}
+
+// execdirFixture is top/w/sub with a file named junk in every folder a command find
+// runs for a start folder could land in, and returns top/w.
+func execdirFixture(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	for _, d := range []string{"top", "top/w", "top/w/sub"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, d, "junk"), []byte("j\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return filepath.Join(root, "top", "w")
+}
+
+// -execdir runs its command in the folder that holds the match, read from the path
+// as it is written. The folder the analysis names is compared with the one find
+// itself reports for each way of writing a start folder: `.`, `..` and `x/.` are
+// run inside the folder, not above it.
+func TestExecdirRunsWhereFindRunsIt(t *testing.T) {
+	need(t, "find")
+	wd := execdirFixture(t)
+	compared, asked := 0, []string{}
+	for _, start := range []string{
+		".", "..", "sub", "sub/", "sub/.", "./sub", "./", "sub/..", ".//sub", "../w", "../w/.", "../.", "sub/../sub/.",
+		wd, wd + "/.", wd + "/sub/", wd + "/sub/..",
+	} {
+		real := exec.Command("find", start, "-maxdepth", "0", "-execdir", "pwd", "-P", ";")
+		real.Dir = wd
+		out, err := real.Output()
+		if err != nil {
+			t.Fatalf("find %s: %v", start, err)
+		}
+		want := "remove " + filepath.Join(strings.TrimSpace(string(out)), "junk")
+		for _, end := range []string{`\;`, `{} +`} {
+			cmd := "find " + start + " -maxdepth 0 -execdir rm -f junk " + end
+			a := analyze(t, wd, cmd, true)
+			if len(a.Issues) != 0 {
+				// Asking is never the defect; naming another folder's file is.
+				asked = append(asked, cmd)
+				continue
+			}
+			compared++
+			var got []string
+			for _, e := range a.Effects {
+				if filepath.Base(e.Path) == "junk" {
+					got = append(got, e.Kind.String()+" "+e.Path)
+				}
+			}
+			if len(got) != 1 || got[0] != want {
+				t.Errorf("%s\n  lists %v, and find runs it where it would %s", cmd, got, want)
+			}
+		}
+	}
+	// The comparison must not pass by asking about everything.
+	if compared < 24 {
+		t.Errorf("only %d lines were listed and compared; asked about: %v", compared, asked)
+	}
+	t.Logf("%d lines compared with find, %d asked about: %v", compared, len(asked), asked)
+}
+
+// The line the batch form lost (a regression of the per-folder batching): the start
+// folder matches, and the command runs inside it.
+func TestExecdirOnTheStartFolderIsListed(t *testing.T) {
+	need(t, "find")
+	wd := filepath.Dir(execdirFixture(t))
+	for cmd, want := range map[string]string{
+		`cd w && find . -maxdepth 0 -type d -execdir rm -f junk {} +`:  "remove w/junk",
+		`cd w && find . -maxdepth 0 -execdir rm -f junk {} +`:          "remove w/junk",
+		`cd w && find . -maxdepth 0 -type d -execdir rm -f junk {} \;`: "remove w/junk",
+		`find w/. -maxdepth 0 -execdir rm -f junk \;`:                  "remove w/junk",
+		`cd w/sub && find .. -maxdepth 0 -execdir rm -f junk {} +`:     "remove w/sub/junk",
+		`cd w && find . -type d -execdir chmod 600 junk {} +`:          "metadata w,metadata w/junk,metadata w/sub",
+	} {
+		a := analyze(t, wd, cmd, true)
+		got := rel(wd, a)
+		// rm is given `./.` too, which it refuses; only the named file is compared.
+		var named []string
+		for _, e := range got {
+			if strings.HasSuffix(e, "junk") || strings.HasPrefix(e, "metadata") {
+				named = append(named, e)
+			}
+		}
+		wantSorted := strings.Split(want, ",")
+		sort.Strings(wantSorted)
+		if strings.Join(named, ",") != strings.Join(wantSorted, ",") || len(a.Issues) != 0 {
+			t.Errorf("%s\n  effects %v, want %v; issues %v", cmd, got, wantSorted, a.Issues)
+		}
+	}
 }
