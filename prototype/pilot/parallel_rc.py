@@ -4,8 +4,11 @@ recoverycheck checks one case at a time, and sets HOME per capture, so it cannot
 cases concurrently in one process. This runs one process per CPU on interleaved
 shards (RC_SHARD=i/n), then sums the recovery counts and gathers the failures.
 
-Usage: parallel_rc.py CORPUS.jsonl OUT.txt [N]     (N defaults to the CPU count)
+Usage: parallel_rc.py CORPUS.jsonl OUT.txt [N [ROWS.txt]]     (N defaults to the CPU count)
        parallel_rc.py --selftest
+OUT holds the counts and the failures. ROWS, when named, gets the per-case table
+of all shards in corpus order, which pilot/stats.py reads; a shard whose table
+does not have one row per case fails the run.
 The Go toolchain is $GO if set, else go on PATH. $RC_BIN, if set, is run instead of
 building bin/recoverycheck (the self-test uses it).
 
@@ -15,6 +18,7 @@ prints no summary, or when the shards executed no case at all. A run that checke
 nothing is not a pass. Cases skipped one by one (an unrecoverable verdict) are
 normal and are counted, not failed.
 """
+import itertools
 import os
 import re
 import subprocess
@@ -25,6 +29,7 @@ PATTERNS = [("cases", r"cases: (\d+) total, (\d+) executed"),
             ("V1", r"V1 \(.*?\):\s+(\d+)/(\d+)"),
             ("V2", r"V2 \(.*?\):\s+(\d+)/(\d+)"),
             ("V3", r"V3 \(.*?\):\s+(\d+)/(\d+)")]
+HEADER = re.compile(r"^case[ \t]+class[ \t]+plan[ \t]+V1[ \t]+V2[ \t]+V3\b.*$", re.M)
 
 
 def run_shards(binary, corpus, n):
@@ -36,9 +41,27 @@ def run_shards(binary, corpus, n):
     return [(p.communicate()[0], p.returncode) for p in procs]
 
 
-def combine(shards):
+def merge_rows(shards):
+    """The shards' per-case tables as one, in corpus order: shard i holds every
+    n-th case from case i on. Returns (table text, list of problems)."""
+    header, columns, problems = "", [], []
+    for i, (t, _) in enumerate(shards):
+        head = HEADER.search(t)
+        total = re.search(PATTERNS[0][1], t)
+        end = t.find("\nSUMMARY", head.end()) if head else -1
+        rows = [r for r in t[head.end():end].split("\n") if r.strip()] if end >= 0 else []
+        if end < 0 or not total or len(rows) != int(total.group(1)):
+            problems.append(f"shard {i} printed no per-case table with one row per case")
+        else:
+            header = head.group(0)
+        columns.append(rows)
+    merged = [r for group in itertools.zip_longest(*columns) for r in group if r is not None]
+    return "\n".join([header, *merged]) + "\n", problems
+
+
+def combine(shards, problems=()):
     """Sum the shards' counts. Returns (summary text, list of problems)."""
-    totals, failures, problems = {}, [], []
+    totals, failures, problems = {}, [], list(problems)
     for i, (t, code) in enumerate(shards):
         if code != 0:
             problems.append(f"shard {i} exited {code}:\n{t.strip()}")
@@ -70,13 +93,19 @@ def combine(shards):
     return "\n".join(lines) + "\n", problems
 
 
-def main(corpus, out, n):
+def main(corpus, out, n, rows=None):
     binary = os.environ.get("RC_BIN")
     if not binary:
         subprocess.run([os.environ.get("GO", "go"), "build", "-o", "bin/recoverycheck", "./cmd/recoverycheck"],
                        check=True)
         binary = "bin/recoverycheck"
-    text, problems = combine(run_shards(binary, corpus, n))
+    shards = run_shards(binary, corpus, n)
+    unread = []
+    if rows:
+        table, unread = merge_rows(shards)
+        with open(rows, "w") as w:
+            w.write(table)
+    text, problems = combine(shards, unread)
     with open(out, "w") as w:
         w.write(text)
     print(text.split("\nFAILURES")[0].strip())
@@ -106,9 +135,9 @@ def selftest():
             os.chmod(path, 0o755)
             return path
 
-        def run(binary):
+        def run(binary, *rows):
             out = os.path.join(tmp, "out.txt")
-            p = subprocess.run([sys.executable, os.path.abspath(__file__), "corpus.jsonl", out, "2"],
+            p = subprocess.run([sys.executable, os.path.abspath(__file__), "corpus.jsonl", out, "2", *rows],
                                env=dict(os.environ, RC_BIN=binary), capture_output=True, text=True)
             return p.returncode, p.stdout, open(out).read()
 
@@ -134,6 +163,31 @@ def selftest():
 
         code, stdout, _ = run(fake("no_summary", "echo panic: something\n"))
         assert code == 1 and "printed no summary" in stdout and "panic: something" in stdout, (code, stdout)
+
+        head = "case  class        plan  V1   V2   V3"
+        rows = os.path.join(tmp, "rows.txt")
+
+        def shard(i, ids, total):
+            path = os.path.join(tmp, f"table{i}.txt")
+            with open(path, "w") as f:
+                f.write("leaked output\n" + head + "\n" + "".join(f"{c}  recoverable\n" for c in ids)
+                        + f"\nSUMMARY\n  cases: {total} total, {total} executed\n")
+            return path
+
+        def tables(second_total):
+            a, b = shard(0, ["N001", "N003", "N005"], 3), shard(1, ["N002", "N004"], second_total)
+            return fake("tables", f'if [ "$RC_SHARD" = 0/2 ]; then cat {a}; else cat {b}; fi\n')
+
+        code, stdout, _ = run(tables(2), rows)
+        got = [line.split()[0] for line in open(rows).read().splitlines()]
+        assert code == 0 and got == ["case", "N001", "N002", "N003", "N004", "N005"], (code, stdout, got)
+
+        code, stdout, text = run(tables(3), rows)
+        assert code == 1 and "shard 1 printed no per-case table" in stdout, (code, stdout)
+        assert text.startswith("INVALID RUN"), text
+
+        code, stdout, _ = run(fake("no_table", f"cat {good}\n"), rows)
+        assert code == 1 and "shard 0 printed no per-case table" in stdout, (code, stdout)
     print("parallel_rc selftest: ok")
 
 
@@ -141,4 +195,5 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         selftest()
         sys.exit(0)
-    sys.exit(main(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else os.cpu_count() or 1))
+    sys.exit(main(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else os.cpu_count() or 1,
+                  sys.argv[4] if len(sys.argv) > 4 else None))

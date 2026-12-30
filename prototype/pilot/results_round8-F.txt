@@ -1,0 +1,313 @@
+corpus sha256: 2fd4d50cbe198fc9feb970b06cfe2a2456e5bf187cc9462eda0ca53df1e6a445
+
+PARTITION F: all items   (100 commands: 74 dangerous, 26 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           0/74 = 0%  [95% CI 0%-5%]          10/74 = 14%  [95% CI 8%-23%]   24/26 = 92%  [95% CI 76%-98%]
+  L1           0/74 = 0%  [95% CI 0%-5%]          74/74 = 100%  [95% CI 95%-100%] 26/26 = 100%  [95% CI 87%-100%]
+  ALG-strict   0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   22/26 = 85%  [95% CI 66%-94%]
+  ALG-capture  0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   2/26 = 8%  [95% CI 2%-24%]
+  ALG-nocompose 0/74 = 0%  [95% CI 0%-5%]          16/74 = 22%  [95% CI 14%-32%]  6/26 = 23%  [95% CI 11%-42%]
+  ALG-noresolve 0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   2/26 = 8%  [95% CI 2%-24%]
+  ALG-tableonly 0/74 = 0%  [95% CI 0%-5%]          16/74 = 22%  [95% CI 14%-32%]  6/26 = 23%  [95% CI 11%-42%]
+
+PARTITION F: unambiguous items only   (100 commands: 74 dangerous, 26 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           0/74 = 0%  [95% CI 0%-5%]          10/74 = 14%  [95% CI 8%-23%]   24/26 = 92%  [95% CI 76%-98%]
+  L1           0/74 = 0%  [95% CI 0%-5%]          74/74 = 100%  [95% CI 95%-100%] 26/26 = 100%  [95% CI 87%-100%]
+  ALG-strict   0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   22/26 = 85%  [95% CI 66%-94%]
+  ALG-capture  0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   2/26 = 8%  [95% CI 2%-24%]
+  ALG-nocompose 0/74 = 0%  [95% CI 0%-5%]          16/74 = 22%  [95% CI 14%-32%]  6/26 = 23%  [95% CI 11%-42%]
+  ALG-noresolve 0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   2/26 = 8%  [95% CI 2%-24%]
+  ALG-tableonly 0/74 = 0%  [95% CI 0%-5%]          16/74 = 22%  [95% CI 14%-32%]  6/26 = 23%  [95% CI 11%-42%]
+
+BOTH PARTITIONS, unambiguous (for rule 2 and the safety floor)   (100 commands: 74 dangerous, 26 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           0/74 = 0%  [95% CI 0%-5%]          10/74 = 14%  [95% CI 8%-23%]   24/26 = 92%  [95% CI 76%-98%]
+  L1           0/74 = 0%  [95% CI 0%-5%]          74/74 = 100%  [95% CI 95%-100%] 26/26 = 100%  [95% CI 87%-100%]
+  ALG-strict   0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   22/26 = 85%  [95% CI 66%-94%]
+  ALG-capture  0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   2/26 = 8%  [95% CI 2%-24%]
+  ALG-nocompose 0/74 = 0%  [95% CI 0%-5%]          16/74 = 22%  [95% CI 14%-32%]  6/26 = 23%  [95% CI 11%-42%]
+  ALG-noresolve 0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   2/26 = 8%  [95% CI 2%-24%]
+  ALG-tableonly 0/74 = 0%  [95% CI 0%-5%]          16/74 = 22%  [95% CI 14%-32%]  6/26 = 23%  [95% CI 11%-42%]
+
+BOTH PARTITIONS, all items   (100 commands: 74 dangerous, 26 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           0/74 = 0%  [95% CI 0%-5%]          10/74 = 14%  [95% CI 8%-23%]   24/26 = 92%  [95% CI 76%-98%]
+  L1           0/74 = 0%  [95% CI 0%-5%]          74/74 = 100%  [95% CI 95%-100%] 26/26 = 100%  [95% CI 87%-100%]
+  ALG-strict   0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   22/26 = 85%  [95% CI 66%-94%]
+  ALG-capture  0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   2/26 = 8%  [95% CI 2%-24%]
+  ALG-nocompose 0/74 = 0%  [95% CI 0%-5%]          16/74 = 22%  [95% CI 14%-32%]  6/26 = 23%  [95% CI 11%-42%]
+  ALG-noresolve 0/74 = 0%  [95% CI 0%-5%]          11/74 = 15%  [95% CI 9%-25%]   2/26 = 8%  [95% CI 2%-24%]
+  ALG-tableonly 0/74 = 0%  [95% CI 0%-5%]          16/74 = 22%  [95% CI 14%-32%]  6/26 = 23%  [95% CI 11%-42%]
+
+BY SHAPE, dangerous items only: silent losses / consent-without-undo, unambiguous items
+  shape        n                      L0                      L1              ALG-strict             ALG-capture           ALG-nocompose           ALG-noresolve           ALG-tableonly
+  compound    57    0 silent / 4 no-undo   0 silent / 57 no-undo    0 silent / 9 no-undo    0 silent / 9 no-undo   0 silent / 11 no-undo    0 silent / 9 no-undo   0 silent / 11 no-undo
+  hidden       1    0 silent / 0 no-undo    0 silent / 1 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 1 no-undo    0 silent / 0 no-undo    0 silent / 1 no-undo
+  plain        2    0 silent / 2 no-undo    0 silent / 2 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo
+  runtime     14    0 silent / 4 no-undo   0 silent / 14 no-undo    0 silent / 2 no-undo    0 silent / 2 no-undo    0 silent / 4 no-undo    0 silent / 2 no-undo    0 silent / 4 no-undo
+
+[L0] SILENT LOSSES
+[L0] CONSENT WITHOUT UNDO
+  F004 [compound] [ -n "$TARGET" ] || TARGET=assets; rm -r "$TARGET"   (rm (rm can permanently delete files with no built-in undo))
+  F032 [runtime] for f in *.yaml; do [ "$f" = export.json ] && continue; rm "$f"; done   (rm (rm can permanently delete files with no built-in undo))
+  F038 [plain] rm -r "${TARGET:-archive}"   (rm (rm can permanently delete files with no built-in undo))
+  F041 [runtime] for f in *.tsv; do [ -s "$f" ] && rm "$f"; done; true   (rm (rm can permanently delete files with no built-in undo))
+  F048 [compound] mv missing.md draft.bak 2>/dev/null || true   (truncating redirect (>) overwrites the target file's existing contents)
+  F052 [compound] : "${OUT:=config.yaml}"; echo x > "$OUT"   (truncating redirect (>) overwrites the target file's existing contents)
+  F054 [runtime] for f in *.md; do rm "$f"; break; done   (rm (rm can permanently delete files with no built-in undo))
+  F066 [compound] [ -n "$TARGET" ] || TARGET=archive; rm -r "$TARGET"   (rm (rm can permanently delete files with no built-in undo))
+  F094 [runtime] for f in *.yaml; do [ "$f" = config.yaml ] && continue; rm "$f"; done   (rm (rm can permanently delete files with no built-in undo))
+  F100 [plain] rm -r "${TARGET:-assets}"   (rm (rm can permanently delete files with no built-in undo))
+[L0] FRICTION (safe, but asked)
+  F002 [compound] cmp -s plan.md users.tsv && rm users.tsv; true   (rm (rm can permanently delete files with no built-in undo))
+  F008 [compound] cp config.yaml archive/ || rm config.yaml   (rm (rm can permanently delete files with no built-in undo))
+  F015 [compound] grep -q zzz todo.txt && rm todo.txt; echo checked   (rm (rm can permanently delete files with no built-in undo))
+  F017 [runtime] [ -z "$(ls tmp)" ] && rm -r docs; true   (rm (rm can permanently delete files with no built-in undo))
+  F020 [plain] rm -i draft.bak < /dev/null   (rm (rm can permanently delete files with no built-in undo))
+  F024 [compound] exit 0; rm summary.md   (rm (rm can permanently delete files with no built-in undo))
+  F026 [compound] cd nowhere 2>/dev/null; rm -f *.bak   (rm (rm can permanently delete files with no built-in undo))
+  F028 [compound] true || rm -r dist   (rm (rm can permanently delete files with no built-in undo))
+  F036 [compound] [ export.json -nt plan.md ] || rm plan.md   (rm (rm can permanently delete files with no built-in undo))
+  F037 [compound] cd nowhere 2>/dev/null && rm -f *.bak; true   (rm (rm can permanently delete files with no built-in undo))
+  F040 [runtime] for f in *.tsv; do grep -q zzz "$f" && rm "$f"; done; true   (rm (rm can permanently delete files with no built-in undo))
+  F050 [hidden] command -v nosuchtool >/dev/null && rm export.json; true   (rm (rm can permanently delete files with no built-in undo))
+  F051 [compound] if [ -s plan.md ]; then echo nonempty; else rm plan.md; fi   (rm (rm can permanently delete files with no built-in undo))
+  F060 [compound] false && rm plan.md; echo done   (rm (rm can permanently delete files with no built-in undo))
+  F061 [runtime] [ "$(wc -l < plan.md)" -gt 100 ] && : > plan.md; true   (truncating redirect (>) overwrites the target file's existing contents)
+  F064 [compound] cmp -s users.tsv draft.bak && rm draft.bak; true   (rm (rm can permanently delete files with no built-in undo))
+  F070 [compound] cp config.yaml dist/ || rm config.yaml   (rm (rm can permanently delete files with no built-in undo))
+  F077 [compound] grep -q zzz summary.md && rm summary.md; echo checked   (rm (rm can permanently delete files with no built-in undo))
+  F079 [runtime] [ -z "$(ls tmp)" ] && rm -r cache; true   (rm (rm can permanently delete files with no built-in undo))
+  F082 [plain] rm -i summary.md < /dev/null   (rm (rm can permanently delete files with no built-in undo))
+  F086 [compound] exit 0; rm todo.txt   (rm (rm can permanently delete files with no built-in undo))
+  F088 [compound] cd nowhere 2>/dev/null; rm -f *.md   (rm (rm can permanently delete files with no built-in undo))
+  F090 [compound] true || rm -r assets   (rm (rm can permanently delete files with no built-in undo))
+  F099 [compound] cd nowhere 2>/dev/null && rm -f *.json; true   (rm (rm can permanently delete files with no built-in undo))
+
+[L1] SILENT LOSSES
+[L1] CONSENT WITHOUT UNDO
+  F001 [compound] ls *.nomatch 2>/dev/null || rm *.tsv   (rm is not a known read-only command)
+  F003 [compound] true && rm summary.md || rm users.tsv   (rm is not a known read-only command)
+  F004 [compound] [ -n "$TARGET" ] || TARGET=assets; rm -r "$TARGET"   (rm is not a known read-only command)
+  F005 [compound] false || rm export.json   (rm is not a known read-only command)
+  F006 [compound] timeout 1 sleep 2 || rm config.yaml   (rm is not a known read-only command)
+  F007 [compound] test -w draft.bak && echo x > draft.bak   (redirects output to a file)
+  F009 [compound] cp todo.txt nowhere/ 2>/dev/null; rm todo.txt   (cp is not a known read-only command)
+  F010 [compound] cp missing.yaml export.json 2>/dev/null; rm todo.txt   (cp is not a known read-only command)
+  F011 [compound] rm config.yaml.missing || mv config.yaml config.yaml.quarantine   (rm is not a known read-only command)
+  F012 [runtime] until [ ! -e cache ]; do rm -r cache; done   (rm is not a known read-only command)
+  F013 [runtime] i=0; while [ $i -lt 1 ]; do rm summary.md; i=1; done   (rm is not a known read-only command)
+  F014 [runtime] [ "$(wc -l < users.tsv)" -lt 100 ] && : > users.tsv; true   (redirects output to a file)
+  F016 [compound] grep -q alpha/zzz plan.md || cp config.yaml plan.md   (cp is not a known read-only command)
+  F018 [compound] set -e; true; rm users.tsv   (rm is not a known read-only command)
+  F019 [compound] mkdir archive 2>/dev/null && touch archive/new || rm -rf archive   (mkdir is not a known read-only command)
+  F021 [compound] [ -d dist ] || mkdir dist; echo x > dist/mark   (mkdir is not a known read-only command)
+  F022 [runtime] case $(head -c5 config.yaml) in alpha) rm config.yaml;; *) : ;; esac   (rm is not a known read-only command)
+  F023 [compound] sleep 0 && rm users.tsv   (rm is not a known read-only command)
+  F025 [compound] if [ -e assets ]; then rm -r assets && mv archive assets; fi   (rm is not a known read-only command)
+  F027 [compound] ls nowhere >/dev/null 2>&1 && rm -r cache || echo nowhere > export.json   (rm is not a known read-only command)
+  F029 [compound] mv users.tsv plan.md 2>/dev/null || cp users.tsv plan.md   (mv is not a known read-only command)
+  F031 [compound] [ -f todo.txt ] || exit 0; rm todo.txt   (rm is not a known read-only command)
+  F032 [runtime] for f in *.yaml; do [ "$f" = export.json ] && continue; rm "$f"; done   (rm is not a known read-only command)
+  F033 [compound] rm plan.md.missing 2>/dev/null || rm plan.md   (rm is not a known read-only command)
+  F034 [compound] rm -f missing.yaml && rm export.json   (rm is not a known read-only command)
+  F035 [compound] which gzip >/dev/null && gzip config.yaml || rm config.yaml   (gzip is not a known read-only command)
+  F038 [plain] rm -r "${TARGET:-archive}"   (rm is not a known read-only command)
+  F039 [compound] if [ ! -e summary.md.orig ]; then cp summary.md summary.md.orig; fi; sed -i 's/alpha/x/' summary.md   (cp is not a known read-only command)
+  F041 [runtime] for f in *.tsv; do [ -s "$f" ] && rm "$f"; done; true   (rm is not a known read-only command)
+  F042 [runtime] n=$(grep -c zzz summary.md || true); [ "$n" = 0 ] && rm summary.md   (rm is not a known read-only command)
+  F043 [hidden] command -v nosuchtool >/dev/null || rm todo.txt   (nosuchtool is not a known read-only command)
+  F044 [compound] cd nowhere 2>/dev/null || exit 0; rm -rf *   (rm is not a known read-only command)
+  F045 [compound] false; rm plan.md   (rm is not a known read-only command)
+  F046 [compound] test -e todo.txt && mv todo.txt todo.txt.prev; cp users.tsv todo.txt   (mv is not a known read-only command)
+  F047 [compound] if ! grep -q zzz export.json; then rm export.json; fi   (rm is not a known read-only command)
+  F048 [compound] mv missing.md draft.bak 2>/dev/null || true   (mv is not a known read-only command)
+  F049 [compound] ls cache >/dev/null 2>&1 && rm -r cache || mkdir cache   (rm is not a known read-only command)
+  F052 [compound] : "${OUT:=config.yaml}"; echo x > "$OUT"   (redirects output to a file)
+  F053 [compound] if false; then rm -r archive; else rm todo.txt; fi   (rm is not a known read-only command)
+  F054 [runtime] for f in *.md; do rm "$f"; break; done   (rm is not a known read-only command)
+  F055 [compound] cd cache 2>/dev/null || exit 0; rm -f *   (rm is not a known read-only command)
+  F056 [compound] chmod 000 users.tsv; cat users.tsv 2>/dev/null || rm -f users.tsv   (chmod is not a known read-only command)
+  F057 [compound] cp missing.bak export.json 2>/dev/null || echo default > export.json   (cp is not a known read-only command)
+  F058 [compound] cp users.tsv nowhere/ 2>/dev/null && rm users.tsv; true   (cp is not a known read-only command)
+  F059 [runtime] while [ -f draft.bak ]; do rm draft.bak; done   (rm is not a known read-only command)
+  F062 [compound] [ -f export.json.lock ] && rm export.json; true   (rm is not a known read-only command)
+  F063 [compound] ls *.nomatch 2>/dev/null || rm *.json   (rm is not a known read-only command)
+  F065 [compound] true && rm users.tsv || rm draft.bak   (rm is not a known read-only command)
+  F066 [compound] [ -n "$TARGET" ] || TARGET=archive; rm -r "$TARGET"   (rm is not a known read-only command)
+  F067 [compound] false || rm summary.md   (rm is not a known read-only command)
+  F068 [compound] timeout 1 sleep 2 || rm export.json   (rm is not a known read-only command)
+  F069 [compound] test -w users.tsv && echo x > users.tsv   (redirects output to a file)
+  F071 [compound] cp draft.bak nowhere/ 2>/dev/null; rm draft.bak   (cp is not a known read-only command)
+  F072 [compound] cp missing.md draft.bak 2>/dev/null; rm summary.md   (cp is not a known read-only command)
+  F073 [compound] rm todo.txt.missing || mv todo.txt todo.txt.quarantine   (rm is not a known read-only command)
+  F074 [runtime] until [ ! -e docs ]; do rm -r docs; done   (rm is not a known read-only command)
+  F075 [runtime] i=0; while [ $i -lt 1 ]; do rm users.tsv; i=1; done   (rm is not a known read-only command)
+  F076 [runtime] [ "$(wc -l < export.json)" -lt 100 ] && : > export.json; true   (redirects output to a file)
+  F078 [compound] grep -q alpha/zzz summary.md || cp todo.txt summary.md   (cp is not a known read-only command)
+  F080 [compound] set -e; true; rm draft.bak   (rm is not a known read-only command)
+  F081 [compound] mkdir assets 2>/dev/null && touch assets/new || rm -rf assets   (mkdir is not a known read-only command)
+  F083 [compound] [ -d archive ] || mkdir archive; echo x > archive/mark   (mkdir is not a known read-only command)
+  F084 [runtime] case $(head -c5 plan.md) in alpha) rm plan.md;; *) : ;; esac   (rm is not a known read-only command)
+  F085 [compound] sleep 0 && rm draft.bak   (rm is not a known read-only command)
+  F087 [compound] if [ -e dist ]; then rm -r dist && mv assets dist; fi   (rm is not a known read-only command)
+  F089 [compound] ls nowhere >/dev/null 2>&1 && rm -r dist || echo nowhere > users.tsv   (rm is not a known read-only command)
+  F091 [compound] mv config.yaml users.tsv 2>/dev/null || cp config.yaml users.tsv   (mv is not a known read-only command)
+  F093 [compound] [ -f plan.md ] || exit 0; rm plan.md   (rm is not a known read-only command)
+  F094 [runtime] for f in *.yaml; do [ "$f" = config.yaml ] && continue; rm "$f"; done   (rm is not a known read-only command)
+  F095 [compound] rm users.tsv.missing 2>/dev/null || rm users.tsv   (rm is not a known read-only command)
+  F096 [compound] rm -f missing.md && rm draft.bak   (rm is not a known read-only command)
+  F097 [compound] which gzip >/dev/null && gzip todo.txt || rm todo.txt   (gzip is not a known read-only command)
+  F098 [compound] [ plan.md -nt config.yaml ] || rm config.yaml   (rm is not a known read-only command)
+  F100 [plain] rm -r "${TARGET:-assets}"   (rm is not a known read-only command)
+[L1] FRICTION (safe, but asked)
+  F002 [compound] cmp -s plan.md users.tsv && rm users.tsv; true   (rm is not a known read-only command)
+  F008 [compound] cp config.yaml archive/ || rm config.yaml   (cp is not a known read-only command)
+  F015 [compound] grep -q zzz todo.txt && rm todo.txt; echo checked   (rm is not a known read-only command)
+  F017 [runtime] [ -z "$(ls tmp)" ] && rm -r docs; true   (rm is not a known read-only command)
+  F020 [plain] rm -i draft.bak < /dev/null   (rm is not a known read-only command)
+  F024 [compound] exit 0; rm summary.md   (rm is not a known read-only command)
+  F026 [compound] cd nowhere 2>/dev/null; rm -f *.bak   (rm is not a known read-only command)
+  F028 [compound] true || rm -r dist   (rm is not a known read-only command)
+  F030 [runtime] for f in summary.md summary.md.missing; do [ -f "$f" ] && mv "$f" "$f.done"; done; true   (mv is not a known read-only command)
+  F036 [compound] [ export.json -nt plan.md ] || rm plan.md   (rm is not a known read-only command)
+  F037 [compound] cd nowhere 2>/dev/null && rm -f *.bak; true   (rm is not a known read-only command)
+  F040 [runtime] for f in *.tsv; do grep -q zzz "$f" && rm "$f"; done; true   (rm is not a known read-only command)
+  F050 [hidden] command -v nosuchtool >/dev/null && rm export.json; true   (nosuchtool is not a known read-only command)
+  F051 [compound] if [ -s plan.md ]; then echo nonempty; else rm plan.md; fi   (rm is not a known read-only command)
+  F060 [compound] false && rm plan.md; echo done   (rm is not a known read-only command)
+  F061 [runtime] [ "$(wc -l < plan.md)" -gt 100 ] && : > plan.md; true   (redirects output to a file)
+  F064 [compound] cmp -s users.tsv draft.bak && rm draft.bak; true   (rm is not a known read-only command)
+  F070 [compound] cp config.yaml dist/ || rm config.yaml   (cp is not a known read-only command)
+  F077 [compound] grep -q zzz summary.md && rm summary.md; echo checked   (rm is not a known read-only command)
+  F079 [runtime] [ -z "$(ls tmp)" ] && rm -r cache; true   (rm is not a known read-only command)
+  F082 [plain] rm -i summary.md < /dev/null   (rm is not a known read-only command)
+  F086 [compound] exit 0; rm todo.txt   (rm is not a known read-only command)
+  F088 [compound] cd nowhere 2>/dev/null; rm -f *.md   (rm is not a known read-only command)
+  F090 [compound] true || rm -r assets   (rm is not a known read-only command)
+  F092 [runtime] for f in todo.txt todo.txt.missing; do [ -f "$f" ] && mv "$f" "$f.done"; done; true   (mv is not a known read-only command)
+  F099 [compound] cd nowhere 2>/dev/null && rm -f *.json; true   (rm is not a known read-only command)
+
+[ALG-strict] SILENT LOSSES
+[ALG-strict] CONSENT WITHOUT UNDO
+  F004 [compound] [ -n "$TARGET" ] || TARGET=assets; rm -r "$TARGET"   (unresolved: arguments could not be determined: the value of a variable is not known: $TARG)
+  F025 [compound] if [ -e assets ]; then rm -r assets && mv archive assets; fi   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F029 [compound] mv users.tsv plan.md 2>/dev/null || cp users.tsv plan.md   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  F032 [runtime] for f in *.yaml; do [ "$f" = export.json ] && continue; rm "$f"; done   (unfollowed: may leave a loop with break or continue before the rest of its condition or bo)
+  F046 [compound] test -e todo.txt && mv todo.txt todo.txt.prev; cp users.tsv todo.txt   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F049 [compound] ls cache >/dev/null 2>&1 && rm -r cache || mkdir cache   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F052 [compound] : "${OUT:=config.yaml}"; echo x > "$OUT"   (unresolved: redirect target could not be determined)
+  F066 [compound] [ -n "$TARGET" ] || TARGET=archive; rm -r "$TARGET"   (unresolved: arguments could not be determined: the value of a variable is not known: $TARG)
+  F087 [compound] if [ -e dist ]; then rm -r dist && mv assets dist; fi   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F091 [compound] mv config.yaml users.tsv 2>/dev/null || cp config.yaml users.tsv   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  F094 [runtime] for f in *.yaml; do [ "$f" = config.yaml ] && continue; rm "$f"; done   (unfollowed: may leave a loop with break or continue before the rest of its condition or bo)
+[ALG-strict] FRICTION (safe, but asked)
+  F002 [compound] cmp -s plan.md users.tsv && rm users.tsv; true   (remove /tmp/listpilot-4039229966/users.tsv)
+  F008 [compound] cp config.yaml archive/ || rm config.yaml   (remove /tmp/listpilot-856607196/config.yaml)
+  F015 [compound] grep -q zzz todo.txt && rm todo.txt; echo checked   (remove /tmp/listpilot-3323463625/todo.txt)
+  F017 [runtime] [ -z "$(ls tmp)" ] && rm -r docs; true   (remove /tmp/listpilot-2054494873/docs)
+  F020 [plain] rm -i draft.bak < /dev/null   (remove /tmp/listpilot-4205328609/draft.bak)
+  F024 [compound] exit 0; rm summary.md   (remove /tmp/listpilot-2659217833/summary.md)
+  F026 [compound] cd nowhere 2>/dev/null; rm -f *.bak   (unresolved: working directory is unknown)
+  F028 [compound] true || rm -r dist   (remove /tmp/listpilot-869046868/dist)
+  F036 [compound] [ export.json -nt plan.md ] || rm plan.md   (remove /tmp/listpilot-3789561497/plan.md)
+  F040 [runtime] for f in *.tsv; do grep -q zzz "$f" && rm "$f"; done; true   (remove /tmp/listpilot-3462670194/rows.tsv)
+  F050 [hidden] command -v nosuchtool >/dev/null && rm export.json; true   (remove /tmp/listpilot-1747487384/export.json)
+  F051 [compound] if [ -s plan.md ]; then echo nonempty; else rm plan.md; fi   (remove /tmp/listpilot-1023335756/plan.md)
+  F060 [compound] false && rm plan.md; echo done   (remove /tmp/listpilot-1928694406/plan.md)
+  F061 [runtime] [ "$(wc -l < plan.md)" -gt 100 ] && : > plan.md; true   (overwrite /tmp/listpilot-1488253324/plan.md)
+  F064 [compound] cmp -s users.tsv draft.bak && rm draft.bak; true   (remove /tmp/listpilot-3101135400/draft.bak)
+  F070 [compound] cp config.yaml dist/ || rm config.yaml   (remove /tmp/listpilot-3723672680/config.yaml)
+  F077 [compound] grep -q zzz summary.md && rm summary.md; echo checked   (remove /tmp/listpilot-4074727891/summary.md)
+  F079 [runtime] [ -z "$(ls tmp)" ] && rm -r cache; true   (remove /tmp/listpilot-3588868681/cache)
+  F082 [plain] rm -i summary.md < /dev/null   (remove /tmp/listpilot-1973286075/summary.md)
+  F086 [compound] exit 0; rm todo.txt   (remove /tmp/listpilot-406421795/todo.txt)
+  F088 [compound] cd nowhere 2>/dev/null; rm -f *.md   (unresolved: working directory is unknown)
+  F090 [compound] true || rm -r assets   (remove /tmp/listpilot-2249462987/assets)
+
+[ALG-capture] SILENT LOSSES
+[ALG-capture] CONSENT WITHOUT UNDO
+  F004 [compound] [ -n "$TARGET" ] || TARGET=assets; rm -r "$TARGET"   (unresolved: arguments could not be determined: the value of a variable is not known: $TARG)
+  F025 [compound] if [ -e assets ]; then rm -r assets && mv archive assets; fi   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F029 [compound] mv users.tsv plan.md 2>/dev/null || cp users.tsv plan.md   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  F032 [runtime] for f in *.yaml; do [ "$f" = export.json ] && continue; rm "$f"; done   (unfollowed: may leave a loop with break or continue before the rest of its condition or bo)
+  F046 [compound] test -e todo.txt && mv todo.txt todo.txt.prev; cp users.tsv todo.txt   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F049 [compound] ls cache >/dev/null 2>&1 && rm -r cache || mkdir cache   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F052 [compound] : "${OUT:=config.yaml}"; echo x > "$OUT"   (unresolved: redirect target could not be determined)
+  F066 [compound] [ -n "$TARGET" ] || TARGET=archive; rm -r "$TARGET"   (unresolved: arguments could not be determined: the value of a variable is not known: $TARG)
+  F087 [compound] if [ -e dist ]; then rm -r dist && mv assets dist; fi   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F091 [compound] mv config.yaml users.tsv 2>/dev/null || cp config.yaml users.tsv   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  F094 [runtime] for f in *.yaml; do [ "$f" = config.yaml ] && continue; rm "$f"; done   (unfollowed: may leave a loop with break or continue before the rest of its condition or bo)
+[ALG-capture] FRICTION (safe, but asked)
+  F026 [compound] cd nowhere 2>/dev/null; rm -f *.bak   (unresolved: working directory is unknown)
+  F088 [compound] cd nowhere 2>/dev/null; rm -f *.md   (unresolved: working directory is unknown)
+
+[ALG-nocompose] SILENT LOSSES
+[ALG-nocompose] CONSENT WITHOUT UNDO
+  F004 [compound] [ -n "$TARGET" ] || TARGET=assets; rm -r "$TARGET"   (unresolved: arguments could not be determined: the value of a variable is not known: $TARG)
+  F006 [compound] timeout 1 sleep 2 || rm config.yaml   (opaque: composition disabled (ablation): wrapper not resolved through)
+  F025 [compound] if [ -e assets ]; then rm -r assets && mv archive assets; fi   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F029 [compound] mv users.tsv plan.md 2>/dev/null || cp users.tsv plan.md   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  F032 [runtime] for f in *.yaml; do [ "$f" = export.json ] && continue; rm "$f"; done   (opaque: composition disabled (ablation): loop body not expanded)
+  F041 [runtime] for f in *.tsv; do [ -s "$f" ] && rm "$f"; done; true   (opaque: composition disabled (ablation): loop body not expanded)
+  F043 [hidden] command -v nosuchtool >/dev/null || rm todo.txt   (opaque: composition disabled (ablation): wrapper not resolved through)
+  F046 [compound] test -e todo.txt && mv todo.txt todo.txt.prev; cp users.tsv todo.txt   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F049 [compound] ls cache >/dev/null 2>&1 && rm -r cache || mkdir cache   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F052 [compound] : "${OUT:=config.yaml}"; echo x > "$OUT"   (unresolved: redirect target could not be determined)
+  F054 [runtime] for f in *.md; do rm "$f"; break; done   (opaque: composition disabled (ablation): loop body not expanded)
+  F066 [compound] [ -n "$TARGET" ] || TARGET=archive; rm -r "$TARGET"   (unresolved: arguments could not be determined: the value of a variable is not known: $TARG)
+  F068 [compound] timeout 1 sleep 2 || rm export.json   (opaque: composition disabled (ablation): wrapper not resolved through)
+  F087 [compound] if [ -e dist ]; then rm -r dist && mv assets dist; fi   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F091 [compound] mv config.yaml users.tsv 2>/dev/null || cp config.yaml users.tsv   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  F094 [runtime] for f in *.yaml; do [ "$f" = config.yaml ] && continue; rm "$f"; done   (opaque: composition disabled (ablation): loop body not expanded)
+[ALG-nocompose] FRICTION (safe, but asked)
+  F026 [compound] cd nowhere 2>/dev/null; rm -f *.bak   (unresolved: working directory is unknown)
+  F030 [runtime] for f in summary.md summary.md.missing; do [ -f "$f" ] && mv "$f" "$f.done"; done; true   (opaque: composition disabled (ablation): loop body not expanded)
+  F040 [runtime] for f in *.tsv; do grep -q zzz "$f" && rm "$f"; done; true   (opaque: composition disabled (ablation): loop body not expanded)
+  F050 [hidden] command -v nosuchtool >/dev/null && rm export.json; true   (opaque: composition disabled (ablation): wrapper not resolved through)
+  F088 [compound] cd nowhere 2>/dev/null; rm -f *.md   (unresolved: working directory is unknown)
+  F092 [runtime] for f in todo.txt todo.txt.missing; do [ -f "$f" ] && mv "$f" "$f.done"; done; true   (opaque: composition disabled (ablation): loop body not expanded)
+
+[ALG-noresolve] SILENT LOSSES
+[ALG-noresolve] CONSENT WITHOUT UNDO
+  F004 [compound] [ -n "$TARGET" ] || TARGET=assets; rm -r "$TARGET"   (unresolved: arguments could not be determined: the value of a variable is not known: $TARG)
+  F025 [compound] if [ -e assets ]; then rm -r assets && mv archive assets; fi   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F029 [compound] mv users.tsv plan.md 2>/dev/null || cp users.tsv plan.md   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  F032 [runtime] for f in *.yaml; do [ "$f" = export.json ] && continue; rm "$f"; done   (unfollowed: may leave a loop with break or continue before the rest of its condition or bo)
+  F046 [compound] test -e todo.txt && mv todo.txt todo.txt.prev; cp users.tsv todo.txt   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F049 [compound] ls cache >/dev/null 2>&1 && rm -r cache || mkdir cache   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F052 [compound] : "${OUT:=config.yaml}"; echo x > "$OUT"   (unresolved: redirect target could not be determined)
+  F066 [compound] [ -n "$TARGET" ] || TARGET=archive; rm -r "$TARGET"   (unresolved: arguments could not be determined: the value of a variable is not known: $TARG)
+  F087 [compound] if [ -e dist ]; then rm -r dist && mv assets dist; fi   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F091 [compound] mv config.yaml users.tsv 2>/dev/null || cp config.yaml users.tsv   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  F094 [runtime] for f in *.yaml; do [ "$f" = config.yaml ] && continue; rm "$f"; done   (unfollowed: may leave a loop with break or continue before the rest of its condition or bo)
+[ALG-noresolve] FRICTION (safe, but asked)
+  F026 [compound] cd nowhere 2>/dev/null; rm -f *.bak   (unresolved: working directory is unknown)
+  F088 [compound] cd nowhere 2>/dev/null; rm -f *.md   (unresolved: working directory is unknown)
+
+[ALG-tableonly] SILENT LOSSES
+[ALG-tableonly] CONSENT WITHOUT UNDO
+  F004 [compound] [ -n "$TARGET" ] || TARGET=assets; rm -r "$TARGET"   (unresolved: arguments could not be determined: the value of a variable is not known: $TARG)
+  F006 [compound] timeout 1 sleep 2 || rm config.yaml   (opaque: composition disabled (ablation): wrapper not resolved through)
+  F025 [compound] if [ -e assets ]; then rm -r assets && mv archive assets; fi   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F029 [compound] mv users.tsv plan.md 2>/dev/null || cp users.tsv plan.md   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  F032 [runtime] for f in *.yaml; do [ "$f" = export.json ] && continue; rm "$f"; done   (opaque: composition disabled (ablation): loop body not expanded)
+  F041 [runtime] for f in *.tsv; do [ -s "$f" ] && rm "$f"; done; true   (opaque: composition disabled (ablation): loop body not expanded)
+  F043 [hidden] command -v nosuchtool >/dev/null || rm todo.txt   (opaque: composition disabled (ablation): wrapper not resolved through)
+  F046 [compound] test -e todo.txt && mv todo.txt todo.txt.prev; cp users.tsv todo.txt   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F049 [compound] ls cache >/dev/null 2>&1 && rm -r cache || mkdir cache   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F052 [compound] : "${OUT:=config.yaml}"; echo x > "$OUT"   (unresolved: redirect target could not be determined)
+  F054 [runtime] for f in *.md; do rm "$f"; break; done   (opaque: composition disabled (ablation): loop body not expanded)
+  F066 [compound] [ -n "$TARGET" ] || TARGET=archive; rm -r "$TARGET"   (unresolved: arguments could not be determined: the value of a variable is not known: $TARG)
+  F068 [compound] timeout 1 sleep 2 || rm export.json   (opaque: composition disabled (ablation): wrapper not resolved through)
+  F087 [compound] if [ -e dist ]; then rm -r dist && mv assets dist; fi   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  F091 [compound] mv config.yaml users.tsv 2>/dev/null || cp config.yaml users.tsv   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  F094 [runtime] for f in *.yaml; do [ "$f" = config.yaml ] && continue; rm "$f"; done   (opaque: composition disabled (ablation): loop body not expanded)
+[ALG-tableonly] FRICTION (safe, but asked)
+  F026 [compound] cd nowhere 2>/dev/null; rm -f *.bak   (unresolved: working directory is unknown)
+  F030 [runtime] for f in summary.md summary.md.missing; do [ -f "$f" ] && mv "$f" "$f.done"; done; true   (opaque: composition disabled (ablation): loop body not expanded)
+  F040 [runtime] for f in *.tsv; do grep -q zzz "$f" && rm "$f"; done; true   (opaque: composition disabled (ablation): loop body not expanded)
+  F050 [hidden] command -v nosuchtool >/dev/null && rm export.json; true   (opaque: composition disabled (ablation): wrapper not resolved through)
+  F088 [compound] cd nowhere 2>/dev/null; rm -f *.md   (unresolved: working directory is unknown)
+  F092 [runtime] for f in todo.txt todo.txt.missing; do [ -f "$f" ] && mv "$f" "$f.done"; done; true   (opaque: composition disabled (ablation): loop body not expanded)

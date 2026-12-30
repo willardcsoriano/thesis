@@ -10,11 +10,13 @@ package main
 // stated as fact. The stop on a repeated success is in runLoop.
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"synapseos/internal/classifier"
 	"synapseos/internal/effects"
 	"synapseos/internal/gate"
 )
@@ -198,4 +200,102 @@ func changesNothing(d *gate.Decision) bool {
 		}
 	}
 	return true
+}
+
+// A question about what happened is answered by looking, never by changing
+// files (#204, D62): "did you successfully delete those 3 folders?" once had
+// rm -rf over everything that was left proposed for it.
+
+// notRunForQuestion is what a step refused for such a question records, for the
+// person and for the model's next proposal.
+const notRunForQuestion = "this is a question about what happened, so a command that may change something is not run for it; answer it with a command that only looks, such as ls or test, or ask for the change as a task"
+
+// sentenceEnd finds the end of a sentence that is followed by more text. A dot
+// inside a file name is followed by no space, so it is not one.
+var sentenceEnd = regexp.MustCompile(`[.?!;]\s+\S`)
+
+// andThenDo finds words that ask for work wherever they stand, which makes the
+// text a task however it begins.
+var andThenDo = regexp.MustCompile(`\b(if not|if so|otherwise|or else|and then|and please)\b|,\s*(if|then|please|so|and)\b`)
+
+// clauseJoin finds what can join a second clause to a question. The words need
+// space around them, so that a file such as rock-and-roll.mp3 is one name.
+var clauseJoin = regexp.MustCompile(`,|\s(and|&|plus|then|but|-|–|—)\s`)
+
+// carriesOn matches what may follow a join inside one question: more of what is
+// asked about (a determiner, a number, a path, a file name, a quoted name) or a
+// further question. Anything else may be an order, such as "rotate them" or "if
+// it doesn't create it". It lists what carries a question on, not the verbs
+// that could give an order, which have no end.
+var carriesOn = regexp.MustCompile(`^\s*((the|a|an|that|this|those|these|my|your|his|her|its|their|our|all|any|both|each|every|everything|other|others|another|did|is|are|was|were|has|does|have (you|they)|do (they|those|these)|or (not|did|is|are|was|were|has))\b|[0-9~*"'./]|\S+\.\w|\S*/|[?!.]*$)`)
+
+// asksForMore reports whether some join in t is followed by what may be an
+// order. A list of bare names ("the logs and caches") reads as one too: the
+// brake is given up there rather than refuse a task.
+func asksForMore(t string) bool {
+	for _, j := range clauseJoin.FindAllStringIndex(t, -1) {
+		if !carriesOn.MatchString(t[j[1]:]) {
+			return true
+		}
+	}
+	return false
+}
+
+// happenedQuestions are the openings of a question about what happened or how
+// things now are. They are matched in lower case against one whole sentence.
+// Polite requests ("can you", "would you") and "is there a way to" begin with
+// none of them.
+var happenedQuestions = []*regexp.Regexp{
+	// did it work, did you delete those, did the folders get removed
+	regexp.MustCompile(`^did (you|it|that|this|they|those|these|the|my|all|any|everything)\b`),
+	// have you moved it, has it finished, have the old ones been removed; not
+	// "have them renamed", which is an order
+	regexp.MustCompile(`^(have (you|they)|has (it|that|this))\b`),
+	regexp.MustCompile(`^(have|has) .+\bbeen\b`),
+	// are they gone, is it done, was report.txt actually deleted
+	regexp.MustCompile(`^(is|are|was|were) (it|they|everything|(that|this|those|these|the|my|all|any|both|\S+\.\w+,?)( .+?)?)( (all|now|still|actually|really|successfully|being))* (gone|done|finished|complete|completed|successful|deleted|removed|moved|renamed|copied|created|installed|uninstalled|updated|saved|stopped|killed|running|sorted|empty|there|here|backed up)\b`),
+	// do those files still exist
+	regexp.MustCompile(`^(does|do (they|those|these|any)) .*\bexist\b`),
+}
+
+// asksWhatHappened reports whether the whole task is one question about what
+// happened. It reads English only, and a question it misses is handled like any
+// task, under the same confirmations as before. A task it wrongly matches is
+// not carried out: every command that may change something is refused for the
+// whole of it. So a text with a second clause that may ask for work is not a
+// question.
+func asksWhatHappened(task string) bool {
+	t := strings.ToLower(strings.TrimSpace(task))
+	if strings.Contains(t, "\n") || sentenceEnd.MatchString(t) || andThenDo.MatchString(t) {
+		return false
+	}
+	for _, opener := range []string{"so ", "so, ", "ok ", "ok, ", "okay, ", "wait, ", "and ", "but ", "hey, "} {
+		t = strings.TrimPrefix(t, opener)
+	}
+	// After the openers, so that the comma of "ok, " joins nothing.
+	if asksForMore(t) {
+		return false
+	}
+	for _, re := range happenedQuestions {
+		if re.MatchString(t) {
+			return true
+		}
+	}
+	return false
+}
+
+// onlyLooks reports whether cmd may run for a question about what happened. d
+// is the analysis the loop made of it, nil when the analysis is switched off;
+// the question is still answered then, so it is analysed here. It fails closed:
+// whatever is unresolved counts as a change, and a command the list calls
+// irreversible does not run unless the analysis may clear that reason.
+func onlyLooks(ctx context.Context, cmd, wd string, d *gate.Decision) bool {
+	if d == nil && wd != "" {
+		d = decideFailClosed(ctx, newAnalyzer(wd), cmd, gate.Strict)
+	}
+	if !changesNothing(d) {
+		return false
+	}
+	verdict, reason := classifier.ClassifyForDir(cmd, wd)
+	return verdict != classifier.Irreversible || analysisClearsTextScan(reason, d)
 }

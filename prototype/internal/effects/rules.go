@@ -147,33 +147,7 @@ diff cmp du df egrep fgrep grep zgrep zegrep zfgrep zcat bzcat xzcat lzcat pidof
 reset tput sync env arch lsmod logname users w who last finger getent whois iostat vmstat mpstat lsattr
 getfacl`)
 
-var (
-	sedWriteCmd  = regexp.MustCompile(`(?m)(^|[;{}\n])\s*([0-9$]+(,[0-9$]+)?|/[^/]*/)?!?\s*[wWe](\s|$)`)
-	sedWriteFlag = sedFlagPatterns()
-	awkUnsafe    = regexp.MustCompile(`system\s*\(|\bprintf?\b[^;}\n]*[>|]|\|\s*&?\s*getline`)
-)
-
-// sedFlagPatterns matches an s command whose flags include w (write file) or e
-// (execute). Go's regexp has no backreferences, so there is one pattern per
-// common delimiter.
-func sedFlagPatterns() []*regexp.Regexp {
-	var out []*regexp.Regexp
-	for _, d := range []string{"/", "|", "#", ",", ":", "@"} {
-		q := regexp.QuoteMeta(d)
-		part := `(?:[^` + q + `\\]|\\.)*`
-		out = append(out, regexp.MustCompile(`s`+q+part+q+part+q+`[gpiImM0-9]*[we](?:\s|;|\}|$)`))
-	}
-	return out
-}
-
-func matchesAny(res []*regexp.Regexp, s string) bool {
-	for _, r := range res {
-		if r.MatchString(s) {
-			return true
-		}
-	}
-	return false
-}
+var awkUnsafe = regexp.MustCompile(`system\s*\(|\bprintf?\b[^;}\n]*[>|]|\|\s*&?\s*getline`)
 
 // readOnlyForm reports whether name invoked with args cannot change the
 // filesystem. argsKnown is false when the arguments could not be expanded, in
@@ -233,14 +207,22 @@ func hasAny(args []string, keys ...string) bool {
 	return false
 }
 
-// sedInfo reports whether the sed invocation edits in place, whether its script
-// contains a write or execute command, and which operands are files.
+// sedInfo reports whether the sed invocation edits in place, whether its script may
+// write a file or run a command (a script not read counts), and which operands are
+// files.
 func sedInfo(args []string) (inPlace, writes bool, files []string) {
 	var scripts []string
 	var operands []string
+	scriptFile := false // -f: the script is in a file, and no operand is one
+scan:
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch {
+		case a == "--":
+			operands = append(operands, args[i+1:]...)
+			break scan
+		case a == "--line-length":
+			i++
 		case a == "--in-place" || strings.HasPrefix(a, "--in-place="):
 			inPlace = true
 		case a == "--expression":
@@ -251,7 +233,7 @@ func sedInfo(args []string) (inPlace, writes bool, files []string) {
 		case strings.HasPrefix(a, "--expression="):
 			scripts = append(scripts, strings.TrimPrefix(a, "--expression="))
 		case a == "--file" || strings.HasPrefix(a, "--file="):
-			writes = true // script text unknown
+			writes, scriptFile = true, true // script text unknown
 			if a == "--file" {
 				i++
 			}
@@ -273,7 +255,7 @@ func sedInfo(args []string) (inPlace, writes bool, files []string) {
 					}
 					break cluster
 				case 'f':
-					writes = true
+					writes, scriptFile = true, true
 					if cl[j+1:] == "" {
 						i++
 					}
@@ -289,15 +271,14 @@ func sedInfo(args []string) (inPlace, writes bool, files []string) {
 			operands = append(operands, a)
 		}
 	}
-	if len(scripts) == 0 && len(operands) > 0 {
+	if len(scripts) == 0 && !scriptFile && len(operands) > 0 {
 		scripts = operands[:1]
 		operands = operands[1:]
 	}
 	files = operands
-	for _, s := range scripts {
-		if sedWriteCmd.MatchString(s) || matchesAny(sedWriteFlag, s) {
-			writes = true
-		}
+	// sed reads several -e as one script, a line each: a\ in one takes the next as text.
+	if sedScriptMayWrite(strings.Join(scripts, "\n")) {
+		writes = true
 	}
 	return
 }
@@ -704,6 +685,7 @@ func ruleMv(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
 	st.asksBackup(c, o)
+	st.askRefusal(c, "mv", o)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -1024,6 +1006,7 @@ func ruleCp(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
 	st.asksBackup(c, o)
+	st.askRefusal(c, "cp", o)
 	srcs, dest, destIsDir, ok := st.destFor(c, o.operands, o)
 	if !ok {
 		return
@@ -1080,6 +1063,7 @@ func ruleInstall(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "mgotS", "mode", "owner", "group", "target-directory", "suffix")
 	st.asksBackup(c, o)
+	st.askRefusal(c, "install", o)
 	if o.has("d", "directory") {
 		for _, op := range o.operands {
 			if _, ok := st.lstat(c.abs(op)); !ok {
@@ -1107,6 +1091,23 @@ func ruleInstall(st *state, c *call) {
 	}
 }
 
+// lnNamesLast reports whether ln takes its last operand as the link's own name even
+// where that leads to a folder. -T always does; -n does when the name is a link, which
+// would otherwise be entered. A folder itself is entered either way under -n. A name
+// ending in "/" or "/." names the folder the link leads to, so -n has no link to treat
+// as a file there.
+func (st *state) lnNamesLast(o optSet, raw, last string) bool {
+	if o.has("T", "no-target-directory") {
+		return true
+	}
+	if !o.has("n", "no-dereference") || strings.HasSuffix(raw, "/") || filepath.Base(raw) == "." {
+		return false
+	}
+	// A link this line made is not on the disk, so the overlay knows it.
+	fi, ok := st.lstat(last)
+	return st.isLink(last) || ok && fi.Mode()&fs.ModeSymlink != 0
+}
+
 func ruleLn(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
@@ -1116,6 +1117,7 @@ func ruleLn(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "tS", "target-directory", "suffix")
 	st.asksBackup(c, o)
+	st.askRefusal(c, "ln", o)
 	ops := o.operands
 	if len(ops) == 0 {
 		return
@@ -1129,19 +1131,7 @@ func ruleLn(st *state, c *call) {
 		links = []string{filepath.Join(c.sc.wd, filepath.Base(ops[0]))}
 	} else {
 		last := c.abs(ops[len(ops)-1])
-		// -T always names the link; -n does when the name is a link to a folder,
-		// which would otherwise be entered. A folder itself is entered either way
-		// under -n. A name ending in "/" or "/." names the folder the link leads to,
-		// so -n has no link to treat as a file there.
-		rawLast := ops[len(ops)-1]
-		namesLinkItself := !strings.HasSuffix(rawLast, "/") && filepath.Base(rawLast) != "."
-		named := o.has("T", "no-target-directory")
-		if o.has("n", "no-dereference") && namesLinkItself {
-			// A link this line made is not on the disk, so the overlay knows it.
-			if fi, ok := st.lstat(last); st.isLink(last) || ok && fi.Mode()&fs.ModeSymlink != 0 {
-				named = true
-			}
-		}
+		named := st.lnNamesLast(o, ops[len(ops)-1], last)
 		if !named && st.isDir(last) {
 			if st.intoAnUnrunFolder(c, o, last, false) {
 				return
@@ -1190,6 +1180,7 @@ func ruleMkdir(st *state, c *call) {
 	}
 	o := parseOpts(c.args, "m", "mode")
 	mayFail := mkdirMayFail(o)
+	st.askRefusal(c, "mkdir", o)
 	for _, op := range o.operands {
 		p := c.abs(op)
 		// A mkdir that fails makes nothing, and a later move onto the name then
@@ -1365,6 +1356,11 @@ func ruleSed(st *state, c *call) {
 	}
 	if !in {
 		return
+	}
+	if writes {
+		// -i changes where the output goes, not what the script may do: w writes
+		// another file and e runs a command. The files edited are still saved.
+		st.issue(IssueUnfollowed, c.src, "the sed script writes files or runs commands, beside the file it edits")
 	}
 	suffix := sedBackupSuffix(c.args)
 	if strings.ContainsAny(suffix, "*/") {
@@ -1721,8 +1717,10 @@ func ruleCurl(st *state, c *call) {
 	if !st.needArgs(c) {
 		return
 	}
+	// Unfollowed, not unrecoverable: the send asks either way, and the line's file
+	// changes are still copied first (#635).
 	if curlSends(c.args) {
-		st.unrec(c, "curl sends data to or changes state on a remote system")
+		st.issue(IssueUnfollowed, c.src, curlSendsWhy)
 	}
 	o := curlOpts(c.args)
 	write := func(p string) {

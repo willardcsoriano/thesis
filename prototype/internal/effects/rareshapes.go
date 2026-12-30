@@ -261,7 +261,7 @@ func (st *state) gitRemoteBranches(c, cc *call, name string) []string {
 
 const (
 	whyLoopRenames     = "moves or links a name inside a loop, so what a name stands for in the next pass, or in the condition, is not known beforehand"
-	whyLoopLeft        = "may leave a loop with break or continue before the rest of its body, so what the rest changes may not have happened"
+	whyLoopLeft        = "may leave a loop with break or continue before the rest of its condition or body, so what the rest changes may not have happened"
 	whyOntoFilled      = "moves onto a folder that an earlier part of the line filled, so where the files end up is not known beforehand"
 	whyLoopInCondition = "has a loop inside its condition, so what a later pass does is not known beforehand"
 )
@@ -337,8 +337,10 @@ func jumpLevels(c *syntax.CallExpr) int {
 		}
 		return math.MaxInt
 	case name == "eval":
+		// eval reads its text as shell once more, so a quote or a backslash left in it
+		// can hide the word: 'br\eak' runs break (#626).
 		for _, a := range c.Args[i+1:] {
-			if t := staticWord(a); unread(t) || strings.Contains(t, "break") || strings.Contains(t, "continue") {
+			if t := staticWord(a); unread(t) || strings.ContainsAny(t, "\\'\"") || strings.Contains(t, "break") || strings.Contains(t, "continue") {
 				return math.MaxInt
 			}
 		}
@@ -348,9 +350,12 @@ func jumpLevels(c *syntax.CallExpr) int {
 	return 0
 }
 
-// askLoopLeft asks when a loop's body may be left with some of it still to run.
-func (st *state) askLoopLeft(src string, body []*syntax.Stmt) {
-	if _, skips := leftEarly(body); skips {
+// askLoopLeft asks when a loop's body may be left with some of it still to run, or its
+// condition may leave the loop: what follows a jump there, in the condition and in the
+// body, is read as run and may not have (#626).
+func (st *state) askLoopLeft(src string, cond, body []*syntax.Stmt) {
+	leaves, _ := leftEarly(cond)
+	if _, skips := leftEarly(body); skips || leaves {
 		st.issue(IssueUnfollowed, src, whyLoopLeft)
 	}
 }

@@ -35,11 +35,11 @@ These decide things. If one of them disagrees with another document, these win.
 
 | File | Owns | Does *not* own |
 |---|---|---|
-| `decisions.md` | Every architecture and study-design decision, D1–D57. Append-only; decisions are superseded **in place** with a dated note, never rewritten or deleted | Status, deliverables, or how to build anything |
+| `decisions.md` | Every architecture and study-design decision, D1–D62. Append-only; decisions are superseded **in place** with a dated note, never rewritten or deleted | Status, deliverables, or how to build anything |
 | `scope.md` | The complete deliverables checklist and the three-track critical path (build / ethics / algorithm). If the thesis promised it exists, it is listed here | *Why* a deliverable exists, or the order it gets built in |
 | `prior-art.md` | What already exists for a problem, surveyed **before** anything is built for it — adopt, borrow the pattern, or build, with the evidence for whichever it was. The engineering counterpart to Chapter 2's academic review | The design of what gets built (that is `algorithms.md`) |
-| `algorithms.md` | The design record for everything the project **builds** rather than adopts — problem, why nothing existing does it, approach, failure modes, evaluation. Also the adoption ledger, and the candidates rejected. **Its contents are the contribution, by construction** | The survey that justified building (that is `prior-art.md`), the decision to pursue it (`decisions.md`), or the build order (`build-order.md`) |
-| `recoverability-analysis.md` | The single reference for the algorithm **as it is now**: problem, model, every step, the rule map (generated from the code and checked by a test), the guarantees and the test behind each, cost, coverage, results, limits, and next work | Why it was designed this way or how it evolved (that is `algorithms.md`), or open bugs (GitHub issues) |
+| `algorithms.md` | The design record for everything the project **builds** rather than adopts — problem, why nothing existing does it, approach, failure modes, evaluation. Each evaluation round's design, written before it ran, and its results as amendments (rounds 1 to 8 and 8x, the plan-cost check). Also the adoption ledger, and the candidates rejected. **Its contents are the contribution, by construction** | The survey that justified building (that is `prior-art.md`), the decision to pursue it (`decisions.md`), or the build order (`build-order.md`) |
+| `recoverability-analysis.md` | The single reference for the algorithm **as it is now**: problem, model, every step, the rule map (generated from the code and checked by a test), the guarantees and the test behind each, cost, coverage, the headline results, the measured failures and the limits (section 11: the kinds of line the approach does not model), and next work | Why it was designed this way or how it evolved, and each round's full tables (those are `algorithms.md`), or open bugs (GitHub issues) |
 | `shell-fundamentals.md` | A study guide to bash for the team, from reading a command to scripts, with each lesson tied to what the analysis sees (real `effexplain` output) and panel-style questions | The algorithm's full rules (that is `recoverability-analysis.md`) |
 | `safety-model.md` | The classifier-verdict and undo-mechanism taxonomy: which command shape gets which undo path, and why | The recoverability algorithm — that is `algorithms.md` Entry 1. This file is the baseline it must beat |
 | `vision.md` | Product vision, the thesis hypothesis (the algorithm's, falsifiable), the audience, the non-goals, and the three horizons | Current status of anything |
@@ -56,6 +56,10 @@ These explain things. Consulted, not read front to back.
 | `interface-modes.md` | CLI/TUI/GUI boundaries — what the shared core is, what each mode reuses versus builds, and the GUI session plumbing |
 | `layers.md` | Where SynapseOS sits in the Linux stack, the "is this an OS / a distro?" question, and the glossary |
 | `agent-command-study.md` | The study of which commands real AI agents run (API and CLI drivers, four phrasing tiers including novice): its questions, task suite, capture layers, record schema, isolation, analysis plan, and status. Results go to `recoverability-analysis.md` |
+| `experiments.md` | The register of every experiment: what each measures, whether it is run, the exact command, and where its result files are (round 8 and 8x included); the protocol and hardware of the model-size comparison. Each experiment's design and results stay in their own home, linked from the register |
+| `external-baselines.md` | The comparison against checks other people ship (Codex CLI's, cc-safety-net, doover) on round 7's commands: how each was run, the numbers and the caveats |
+| `cli-breaking.md` | The plan and the record of trying to break the `synapse` CLI: fuzzing, the hostile-conditions suite, the live attack rounds, and what each found |
+| `candidate-algorithms.md` | Algorithmic ideas noticed along the way that are not the committed algorithm. Nothing in it is scheduled or promised |
 | `drift.md` | Every claim in the project that goes stale — model choices, benchmark numbers, library APIs — and how to recheck each. **Read before citing any figure as current** |
 | `stack.md` | The concrete implementation stack |
 | `../prototype/testing-plan.md` | The six-layer engine test plan (F3/F4) |
@@ -82,6 +86,7 @@ These remember things. They are append-mostly and they grow.
 | `notes/future-features.md` | Deferred ideas, explicitly out of thesis scope |
 | `notes/wordbank.md` | Terminology for the paper. Dormant, but live: `scope.md` has an open deliverable to re-verify these terms at final compilation |
 | `notes/brainstorm.md` | Unresolved ideas. Dormant, but live: D8 references it for an open reconsideration |
+| `notes/groupmate-faq.md` | The team's question-and-answer sheet for the defense, in plain words: what changed since the adviser's review of 2026-12-17, round 8, each objective's verdict, the limitations and likely panel questions, and the standing questions about the platform. Its figures are the paper's and it is brought up to date when the paper is; SynapseBot reads it |
 
 ## The thesis itself
 
@@ -89,7 +94,7 @@ Not documentation — the artifact.
 
 | Path | What it is |
 |---|---|
-| `../thesis 2/consolidated/src/` | **The living source** of the paper, one part per chapter (front matter, Chapters 1 to 5, references, appendices). `build_paper.py` joins them into the generated `SynapseOS_Paper.html` and its `.pdf`, which is what gets graded and must be rebuilt after every edit |
+| `../thesis 2/consolidated/src/` | **The living source** of the paper, one part per chapter (front matter, Chapters 1 to 5, references, appendices). `build_paper.py` joins them into the generated `Recoverability_Analysis_Paper.html` and its `.pdf`, which is what gets graded and must be rebuilt after every edit |
 | `../research-methods/archive/submitted-2026-07-10/` | The frozen graded snapshot. Historical record — never edited |
 
 ## Where does this belong?
@@ -112,6 +117,9 @@ The question that prevents this map from decaying.
 | An idea for after the thesis | `notes/future-features.md` |
 | How the destructive-testing environment is set up and reached | `testing-environment.md` |
 | Which experiments exist, how each is run, and the model-size comparison's protocol and hardware | `experiments.md` |
+| A round's results: every table, the tests, what the design got wrong | The round's entry in `algorithms.md`, as an amendment; the result files in `prototype/pilot/` |
+| A defect in the analysis that was fixed | Its own file in `defects/` (`analyzer-defects.md`, "Recording a new defect") |
+| A kind of line the approach does not model, or a failure measured on held-out data | `recoverability-analysis.md`, section 11 |
 
 If it fits none of these, that is the only case where a new document is warranted — and it needs a row here before it is written.
 
@@ -129,6 +137,8 @@ If it fits none of these, that is the only case where a new document is warrante
 - **Never hand-write a Table of Contents.** A PostToolUse hook generates it. Edit `.md` files with the Edit/Write tools rather than shell commands, or the hook will not fire and the TOC will silently rot.
 
 ## Change log for this map
+
+**2026-12-29** — Rows added for four documents the map did not list (`experiments.md` had only its where-does-this-belong line; `external-baselines.md`, `cli-breaking.md`, `candidate-algorithms.md` and `notes/groupmate-faq.md` had none). Round 8's results made the split explicit: a round's tables live in its `algorithms.md` entry, the headline and the limits in `recoverability-analysis.md`, the run and its files in `experiments.md`. The decision range is now D1–D62.
 
 **2026-10-22** — `experiments.md` added: no row owned a register of every experiment, and nothing planned the model-size comparison Chapter 3 Section 2.1(d) promises. Each experiment's design stays in its own home, linked from the register.
 

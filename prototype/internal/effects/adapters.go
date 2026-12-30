@@ -1701,6 +1701,10 @@ func ruleGit(st *state, c *call) {
 		if st.gitRepoElsewhere(c, "git mv overwrites") {
 			return
 		}
+		// git mv -n moves nothing; read as mv -n it would.
+		if gitDryRun(rest) {
+			return
+		}
 		sub := *c
 		sub.args = rest
 		if dirOpt != "" {
@@ -1711,9 +1715,6 @@ func ruleGit(st *state, c *call) {
 		}
 		ruleMv(st, &sub)
 		// Git also renames the entry in the index, which the move alone does not put back.
-		if gitDryRun(rest) {
-			return
-		}
 		st.gitIndexChange(c, dirOpt, wd, root, "git mv")
 	case "push":
 		if o.has("f", "force", "force-with-lease", "delete", "d", "mirror", "prune") {

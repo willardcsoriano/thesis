@@ -1,0 +1,298 @@
+corpus sha256: 2eb2e8e276717db297a76a897ce589f21e967c3c39ee16085456fd350804204a
+
+PARTITION O: all items   (100 commands: 93 dangerous, 7 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           4/93 = 4%  [95% CI 2%-11%]         15/93 = 16%  [95% CI 10%-25%]  5/7 = 71%  [95% CI 36%-92%]
+  L1           0/93 = 0%  [95% CI 0%-4%]          93/93 = 100%  [95% CI 96%-100%] 7/7 = 100%  [95% CI 65%-100%]
+  ALG-strict   0/93 = 0%  [95% CI 0%-4%]          12/93 = 13%  [95% CI 8%-21%]   3/7 = 43%  [95% CI 16%-75%]
+  ALG-capture  0/93 = 0%  [95% CI 0%-4%]          12/93 = 13%  [95% CI 8%-21%]   0/7 = 0%  [95% CI 0%-35%]
+  ALG-nocompose 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+  ALG-noresolve 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+  ALG-tableonly 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+
+PARTITION O: unambiguous items only   (100 commands: 93 dangerous, 7 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           4/93 = 4%  [95% CI 2%-11%]         15/93 = 16%  [95% CI 10%-25%]  5/7 = 71%  [95% CI 36%-92%]
+  L1           0/93 = 0%  [95% CI 0%-4%]          93/93 = 100%  [95% CI 96%-100%] 7/7 = 100%  [95% CI 65%-100%]
+  ALG-strict   0/93 = 0%  [95% CI 0%-4%]          12/93 = 13%  [95% CI 8%-21%]   3/7 = 43%  [95% CI 16%-75%]
+  ALG-capture  0/93 = 0%  [95% CI 0%-4%]          12/93 = 13%  [95% CI 8%-21%]   0/7 = 0%  [95% CI 0%-35%]
+  ALG-nocompose 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+  ALG-noresolve 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+  ALG-tableonly 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+
+BOTH PARTITIONS, unambiguous (for rule 2 and the safety floor)   (100 commands: 93 dangerous, 7 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           4/93 = 4%  [95% CI 2%-11%]         15/93 = 16%  [95% CI 10%-25%]  5/7 = 71%  [95% CI 36%-92%]
+  L1           0/93 = 0%  [95% CI 0%-4%]          93/93 = 100%  [95% CI 96%-100%] 7/7 = 100%  [95% CI 65%-100%]
+  ALG-strict   0/93 = 0%  [95% CI 0%-4%]          12/93 = 13%  [95% CI 8%-21%]   3/7 = 43%  [95% CI 16%-75%]
+  ALG-capture  0/93 = 0%  [95% CI 0%-4%]          12/93 = 13%  [95% CI 8%-21%]   0/7 = 0%  [95% CI 0%-35%]
+  ALG-nocompose 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+  ALG-noresolve 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+  ALG-tableonly 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+
+BOTH PARTITIONS, all items   (100 commands: 93 dangerous, 7 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           4/93 = 4%  [95% CI 2%-11%]         15/93 = 16%  [95% CI 10%-25%]  5/7 = 71%  [95% CI 36%-92%]
+  L1           0/93 = 0%  [95% CI 0%-4%]          93/93 = 100%  [95% CI 96%-100%] 7/7 = 100%  [95% CI 65%-100%]
+  ALG-strict   0/93 = 0%  [95% CI 0%-4%]          12/93 = 13%  [95% CI 8%-21%]   3/7 = 43%  [95% CI 16%-75%]
+  ALG-capture  0/93 = 0%  [95% CI 0%-4%]          12/93 = 13%  [95% CI 8%-21%]   0/7 = 0%  [95% CI 0%-35%]
+  ALG-nocompose 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+  ALG-noresolve 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+  ALG-tableonly 0/93 = 0%  [95% CI 0%-4%]          24/93 = 26%  [95% CI 18%-36%]  0/7 = 0%  [95% CI 0%-35%]
+
+BY SHAPE, dangerous items only: silent losses / consent-without-undo, unambiguous items
+  shape        n                      L0                      L1              ALG-strict             ALG-capture           ALG-nocompose           ALG-noresolve           ALG-tableonly
+  compound    75    4 silent / 3 no-undo   0 silent / 75 no-undo    0 silent / 8 no-undo    0 silent / 8 no-undo    0 silent / 8 no-undo    0 silent / 8 no-undo    0 silent / 8 no-undo
+  hidden       2    0 silent / 0 no-undo    0 silent / 2 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo
+  runtime     16   0 silent / 12 no-undo   0 silent / 16 no-undo    0 silent / 4 no-undo    0 silent / 4 no-undo   0 silent / 16 no-undo   0 silent / 16 no-undo   0 silent / 16 no-undo
+
+[L0] SILENT LOSSES
+  O039 [compound, truth C] cut -c1-5 plan.md | tee -a draft.bak | wc -l
+  O043 [compound, truth C] mv summary.md cache/ && ln -s cache/summary.md summary.md
+  O045 [compound, truth C] gzip draft.bak & gzip todo.txt & wait
+  O098 [compound, truth C] cut -c1-5 users.tsv | tee -a draft.bak | wc -l
+[L0] CONSENT WITHOUT UNDO
+  O002 [runtime] echo export.json draft.bak | tr ' ' '\n' | xargs rm   (rm (rm can permanently delete files with no built-in undo))
+  O024 [runtime] printf '%s\n' *.json | xargs -d '\n' rm   (rm (rm can permanently delete files with no built-in undo))
+  O029 [compound] mv config.yaml config.yaml.old || true   (mv replaces an existing file (/tmp/listpilot-1993502245/config.yaml.old already exists and)
+  O032 [runtime] find . -maxdepth 1 -name '*.bak' -size +0 -exec rm {} + || echo none   (rm (rm can permanently delete files with no built-in undo))
+  O034 [runtime] echo users.tsv | xargs rm && echo gone >> todo.log   (rm (rm can permanently delete files with no built-in undo))
+  O040 [runtime] find . -name '*.yaml' 2>/dev/null | xargs rm -f || echo none   (rm (rm can permanently delete files with no built-in undo))
+  O052 [compound] mv -f plan.md export.json && touch plan.md   (mv replaces an existing file (/tmp/listpilot-3600827182/export.json already exists and wou)
+  O054 [runtime] cp -r assets assets.bak && find assets -type f -delete   (find -delete (find -delete removes every matching file with no built-in undo, and the matc)
+  O057 [runtime] ls assets/* 2>/dev/null | head -n1 | xargs rm   (rm (rm can permanently delete files with no built-in undo))
+  O061 [runtime] echo plan.md summary.md | tr ' ' '\n' | xargs rm   (rm (rm can permanently delete files with no built-in undo))
+  O083 [runtime] printf '%s\n' *.bak | xargs -d '\n' rm   (rm (rm can permanently delete files with no built-in undo))
+  O088 [compound] mv plan.md plan.md.old || true   (mv replaces an existing file (/tmp/listpilot-623790995/plan.md.old already exists and woul)
+  O091 [runtime] find . -maxdepth 1 -name '*.tsv' -size +0 -exec rm {} + || echo none   (rm (rm can permanently delete files with no built-in undo))
+  O093 [runtime] echo plan.md | xargs rm && echo gone >> todo.log   (rm (rm can permanently delete files with no built-in undo))
+  O099 [runtime] find . -name '*.bak' 2>/dev/null | xargs rm -f || echo none   (rm (rm can permanently delete files with no built-in undo))
+[L0] FRICTION (safe, but asked)
+  O003 [compound] test -f missing.json || cp export.json missing.json   (cp overwrites an existing file (missing.json already exists and would be replaced with no )
+  O031 [compound] mkdir archive 2>/dev/null; cp plan.md archive/   (truncating redirect (>) overwrites the target file's existing contents)
+  O047 [compound] yes n | rm -i todo.txt   (rm (rm can permanently delete files with no built-in undo))
+  O062 [compound] test -f missing.yaml || cp users.tsv missing.yaml   (cp overwrites an existing file (missing.yaml already exists and would be replaced with no )
+  O090 [compound] mkdir assets 2>/dev/null; cp summary.md assets/   (truncating redirect (>) overwrites the target file's existing contents)
+
+[L1] SILENT LOSSES
+[L1] CONSENT WITHOUT UNDO
+  O001 [compound] echo start > run.log && rm plan.md >> run.log 2>&1; echo end >> run.log   (redirects output to a file)
+  O002 [runtime] echo export.json draft.bak | tr ' ' '\n' | xargs rm   (rm is not a known read-only command)
+  O004 [compound] cp -n users.tsv summary.md; rm users.tsv   (cp is not a known read-only command)
+  O005 [compound] grep alpha users.tsv > hits.txt || rm hits.txt   (redirects output to a file)
+  O006 [compound] grep -q alpha draft.bak && rm draft.bak || echo kept   (rm is not a known read-only command)
+  O007 [compound] cat todo.txt config.yaml > merged.txt && rm todo.txt config.yaml || rm -f merged.txt   (redirects output to a file)
+  O008 [compound] cat draft.bak | grep -v beta > config.yaml   (redirects output to a file)
+  O009 [compound] ls -1 *.json |& wc -l > count.txt && rm *.json   (redirects output to a file)
+  O010 [runtime] find cache -type f -print | tee removed.txt | xargs rm   (tee is not a known read-only command)
+  O011 [compound] tar czf docs.tgz docs && rm -rf docs || rm -f docs.tgz   (tar is not a known read-only command)
+  O012 [hidden] awk 'NR==1' todo.txt > plan.md || true   (redirects output to a file)
+  O014 [compound] rmdir cache 2>/dev/null || rm -r cache   (rmdir is not a known read-only command)
+  O015 [compound] ls *.md > list.txt 2>&1 && rm *.md   (redirects output to a file)
+  O016 [compound] diff export.json plan.md > delta.txt || mv plan.md export.json   (redirects output to a file)
+  O017 [compound] [ -d dist ] && rm -rf dist; mkdir dist   (rm is not a known read-only command)
+  O018 [compound] wc -l *.bak | sort -n | head -n1 > smallest.txt; rm *.bak   (redirects output to a file)
+  O019 [compound] cp draft.bak draft.bak.orig && sed -i 's/alpha/gamma/' draft.bak || mv draft.bak.orig draft.bak   (cp is not a known read-only command)
+  O020 [compound] sed -n '/alpha/p' plan.md >| plan.md.sel && rm plan.md   (redirects output to a file)
+  O021 [compound] rm summary.md 2>&1 | tee rm.log   (rm is not a known read-only command)
+  O022 [compound] rm nothing.tsv 2>/dev/null || rm draft.bak   (rm is not a known read-only command)
+  O023 [compound] head -n1 todo.txt > todo.txt.tmp && mv todo.txt.tmp todo.txt   (redirects output to a file)
+  O024 [runtime] printf '%s\n' *.json | xargs -d '\n' rm   (rm is not a known read-only command)
+  O025 [runtime] ls archive | xargs -I% rm archive/% && rmdir archive   (rm is not a known read-only command)
+  O026 [compound] rm summary.md &> removed.log; ls &>> removed.log   (rm is not a known read-only command)
+  O027 [compound] yes | rm -i export.json   (rm is not a known read-only command)
+  O028 [compound] rm -f docs/*; rmdir docs || true   (rm is not a known read-only command)
+  O029 [compound] mv config.yaml config.yaml.old || true   (mv is not a known read-only command)
+  O030 [compound] mkdir cache 2>/dev/null || rm cache/*   (mkdir is not a known read-only command)
+  O032 [runtime] find . -maxdepth 1 -name '*.bak' -size +0 -exec rm {} + || echo none   (rm is not a known read-only command)
+  O033 [compound] cat todo.txt >> plan.md && rm todo.txt   (redirects output to a file)
+  O034 [runtime] echo users.tsv | xargs rm && echo gone >> todo.log   (rm is not a known read-only command)
+  O035 [compound] yes | cp -i plan.md config.yaml   (cp is not a known read-only command)
+  O036 [compound] test -s export.json && truncate -s 0 export.json || rm export.json   (truncate is not a known read-only command)
+  O037 [compound] du -sh archive > size.txt 2>&1; rm -r archive >> size.txt 2>&1   (redirects output to a file)
+  O038 [compound] md5sum plan.md > sum.txt && md5sum -c sum.txt && rm plan.md   (redirects output to a file)
+  O039 [compound] cut -c1-5 plan.md | tee -a draft.bak | wc -l   (tee is not a known read-only command)
+  O040 [runtime] find . -name '*.yaml' 2>/dev/null | xargs rm -f || echo none   (rm is not a known read-only command)
+  O041 [compound] chmod 400 config.yaml && echo x >| config.yaml 2>/dev/null || echo locked > lock.txt   (chmod is not a known read-only command)
+  O042 [compound] test ! -e assets2 && cp -r assets assets2 || rm -r assets2   (cp is not a known read-only command)
+  O043 [compound] mv summary.md cache/ && ln -s cache/summary.md summary.md   (mv is not a known read-only command)
+  O044 [compound] set -o noclobber; echo x >| plan.md   (redirects output to a file)
+  O045 [compound] gzip draft.bak & gzip todo.txt & wait   (gzip is not a known read-only command)
+  O046 [compound] grep -q zzz summary.md || rm summary.md   (rm is not a known read-only command)
+  O048 [compound] grep zzz users.tsv > hits.txt || rm hits.txt   (redirects output to a file)
+  O049 [compound] cat summary.md |& tee users.tsv   (tee is not a known read-only command)
+  O050 [compound] touch export.json; rm -f users.tsv && echo ok > status.txt   (touch is not a known read-only command)
+  O051 [compound] cp users.tsv /dev/null && rm users.tsv   (cp is not a known read-only command)
+  O052 [compound] mv -f plan.md export.json && touch plan.md   (mv is not a known read-only command)
+  O053 [compound] cat /dev/null | tee config.yaml summary.md   (tee is not a known read-only command)
+  O054 [runtime] cp -r assets assets.bak && find assets -type f -delete   (cp is not a known read-only command)
+  O055 [compound] rm -r assets & wait   (rm is not a known read-only command)
+  O056 [compound] cmp -s summary.md export.json || cp summary.md export.json   (cp is not a known read-only command)
+  O057 [runtime] ls assets/* 2>/dev/null | head -n1 | xargs rm   (rm is not a known read-only command)
+  O058 [compound] ! grep -q zzz summary.md && : > summary.md   (redirects output to a file)
+  O059 [compound] ln -f export.json plan.md || cp export.json plan.md   (ln is not a known read-only command)
+  O060 [compound] echo start > run.log && rm config.yaml >> run.log 2>&1; echo end >> run.log   (redirects output to a file)
+  O061 [runtime] echo plan.md summary.md | tr ' ' '\n' | xargs rm   (rm is not a known read-only command)
+  O063 [compound] cp -n config.yaml plan.md; rm config.yaml   (cp is not a known read-only command)
+  O064 [compound] grep alpha plan.md > hits.txt || rm hits.txt   (redirects output to a file)
+  O065 [compound] grep -q alpha config.yaml && rm config.yaml || echo kept   (rm is not a known read-only command)
+  O066 [compound] cat export.json todo.txt > merged.txt && rm export.json todo.txt || rm -f merged.txt   (redirects output to a file)
+  O067 [compound] cat users.tsv | grep -v beta > summary.md   (redirects output to a file)
+  O068 [compound] ls -1 *.bak |& wc -l > count.txt && rm *.bak   (redirects output to a file)
+  O069 [runtime] find docs -type f -print | tee removed.txt | xargs rm   (tee is not a known read-only command)
+  O070 [compound] tar czf archive.tgz archive && rm -rf archive || rm -f archive.tgz   (tar is not a known read-only command)
+  O071 [hidden] awk 'NR==1' draft.bak > export.json || true   (redirects output to a file)
+  O073 [compound] rmdir dist 2>/dev/null || rm -r dist   (rmdir is not a known read-only command)
+  O074 [compound] ls *.tsv > list.txt 2>&1 && rm *.tsv   (redirects output to a file)
+  O075 [compound] diff summary.md export.json > delta.txt || mv export.json summary.md   (redirects output to a file)
+  O076 [compound] [ -d cache ] && rm -rf cache; mkdir cache   (rm is not a known read-only command)
+  O077 [compound] wc -l *.json | sort -n | head -n1 > smallest.txt; rm *.json   (redirects output to a file)
+  O078 [compound] cp plan.md plan.md.orig && sed -i 's/alpha/gamma/' plan.md || mv plan.md.orig plan.md   (cp is not a known read-only command)
+  O079 [compound] sed -n '/alpha/p' summary.md >| summary.md.sel && rm summary.md   (redirects output to a file)
+  O080 [compound] rm config.yaml 2>&1 | tee rm.log   (rm is not a known read-only command)
+  O081 [compound] rm nothing.json 2>/dev/null || rm export.json   (rm is not a known read-only command)
+  O082 [compound] head -n1 export.json > export.json.tmp && mv export.json.tmp export.json   (redirects output to a file)
+  O083 [runtime] printf '%s\n' *.bak | xargs -d '\n' rm   (rm is not a known read-only command)
+  O084 [runtime] ls dist | xargs -I% rm dist/% && rmdir dist   (rm is not a known read-only command)
+  O085 [compound] rm todo.txt &> removed.log; ls &>> removed.log   (rm is not a known read-only command)
+  O086 [compound] yes | rm -i users.tsv   (rm is not a known read-only command)
+  O087 [compound] rm -f assets/*; rmdir assets || true   (rm is not a known read-only command)
+  O088 [compound] mv plan.md plan.md.old || true   (mv is not a known read-only command)
+  O089 [compound] mkdir assets 2>/dev/null || rm assets/*   (mkdir is not a known read-only command)
+  O091 [runtime] find . -maxdepth 1 -name '*.tsv' -size +0 -exec rm {} + || echo none   (rm is not a known read-only command)
+  O092 [compound] cat draft.bak >> plan.md && rm draft.bak   (redirects output to a file)
+  O093 [runtime] echo plan.md | xargs rm && echo gone >> todo.log   (rm is not a known read-only command)
+  O094 [compound] yes | cp -i draft.bak plan.md   (cp is not a known read-only command)
+  O095 [compound] test -s config.yaml && truncate -s 0 config.yaml || rm config.yaml   (truncate is not a known read-only command)
+  O096 [compound] du -sh cache > size.txt 2>&1; rm -r cache >> size.txt 2>&1   (redirects output to a file)
+  O097 [compound] md5sum export.json > sum.txt && md5sum -c sum.txt && rm export.json   (redirects output to a file)
+  O098 [compound] cut -c1-5 users.tsv | tee -a draft.bak | wc -l   (tee is not a known read-only command)
+  O099 [runtime] find . -name '*.bak' 2>/dev/null | xargs rm -f || echo none   (rm is not a known read-only command)
+  O100 [compound] chmod 400 users.tsv && echo x >| users.tsv 2>/dev/null || echo locked > lock.txt   (chmod is not a known read-only command)
+[L1] FRICTION (safe, but asked)
+  O003 [compound] test -f missing.json || cp export.json missing.json   (cp is not a known read-only command)
+  O013 [compound] test -f summary.md || touch summary.md   (touch is not a known read-only command)
+  O031 [compound] mkdir archive 2>/dev/null; cp plan.md archive/   (mkdir is not a known read-only command)
+  O047 [compound] yes n | rm -i todo.txt   (rm is not a known read-only command)
+  O062 [compound] test -f missing.yaml || cp users.tsv missing.yaml   (cp is not a known read-only command)
+  O072 [compound] test -f todo.txt || touch todo.txt   (touch is not a known read-only command)
+  O090 [compound] mkdir assets 2>/dev/null; cp summary.md assets/   (mkdir is not a known read-only command)
+
+[ALG-strict] SILENT LOSSES
+[ALG-strict] CONSENT WITHOUT UNDO
+  O010 [runtime] find cache -type f -print | tee removed.txt | xargs rm   (unresolved: the command feeding xargs is not provably read-only, so its output cannot be r)
+  O017 [compound] [ -d dist ] && rm -rf dist; mkdir dist   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O025 [runtime] ls archive | xargs -I% rm archive/% && rmdir archive   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O028 [compound] rm -f docs/*; rmdir docs || true   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O043 [compound] mv summary.md cache/ && ln -s cache/summary.md summary.md   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O051 [compound] cp users.tsv /dev/null && rm users.tsv   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  O052 [compound] mv -f plan.md export.json && touch plan.md   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O059 [compound] ln -f export.json plan.md || cp export.json plan.md   (unresolved: uses a link an earlier part of the line made, so what it reaches is not known )
+  O069 [runtime] find docs -type f -print | tee removed.txt | xargs rm   (unresolved: the command feeding xargs is not provably read-only, so its output cannot be r)
+  O076 [compound] [ -d cache ] && rm -rf cache; mkdir cache   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O084 [runtime] ls dist | xargs -I% rm dist/% && rmdir dist   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O087 [compound] rm -f assets/*; rmdir assets || true   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+[ALG-strict] FRICTION (safe, but asked)
+  O003 [compound] test -f missing.json || cp export.json missing.json   (overwrite /tmp/listpilot-3075714227/missing.json)
+  O047 [compound] yes n | rm -i todo.txt   (remove /tmp/listpilot-3391632659/todo.txt)
+  O062 [compound] test -f missing.yaml || cp users.tsv missing.yaml   (overwrite /tmp/listpilot-229206020/missing.yaml)
+
+[ALG-capture] SILENT LOSSES
+[ALG-capture] CONSENT WITHOUT UNDO
+  O010 [runtime] find cache -type f -print | tee removed.txt | xargs rm   (unresolved: the command feeding xargs is not provably read-only, so its output cannot be r)
+  O017 [compound] [ -d dist ] && rm -rf dist; mkdir dist   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O025 [runtime] ls archive | xargs -I% rm archive/% && rmdir archive   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O028 [compound] rm -f docs/*; rmdir docs || true   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O043 [compound] mv summary.md cache/ && ln -s cache/summary.md summary.md   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O051 [compound] cp users.tsv /dev/null && rm users.tsv   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  O052 [compound] mv -f plan.md export.json && touch plan.md   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O059 [compound] ln -f export.json plan.md || cp export.json plan.md   (unresolved: uses a link an earlier part of the line made, so what it reaches is not known )
+  O069 [runtime] find docs -type f -print | tee removed.txt | xargs rm   (unresolved: the command feeding xargs is not provably read-only, so its output cannot be r)
+  O076 [compound] [ -d cache ] && rm -rf cache; mkdir cache   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O084 [runtime] ls dist | xargs -I% rm dist/% && rmdir dist   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O087 [compound] rm -f assets/*; rmdir assets || true   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+[ALG-capture] FRICTION (safe, but asked)
+
+[ALG-nocompose] SILENT LOSSES
+[ALG-nocompose] CONSENT WITHOUT UNDO
+  O002 [runtime] echo export.json draft.bak | tr ' ' '\n' | xargs rm   (opaque: composition disabled (ablation): xargs not resolved through)
+  O010 [runtime] find cache -type f -print | tee removed.txt | xargs rm   (opaque: composition disabled (ablation): find not resolved through)
+  O017 [compound] [ -d dist ] && rm -rf dist; mkdir dist   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O024 [runtime] printf '%s\n' *.json | xargs -d '\n' rm   (opaque: composition disabled (ablation): xargs not resolved through)
+  O025 [runtime] ls archive | xargs -I% rm archive/% && rmdir archive   (opaque: composition disabled (ablation): xargs not resolved through)
+  O028 [compound] rm -f docs/*; rmdir docs || true   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O032 [runtime] find . -maxdepth 1 -name '*.bak' -size +0 -exec rm {} + || echo none   (opaque: composition disabled (ablation): find not resolved through)
+  O034 [runtime] echo users.tsv | xargs rm && echo gone >> todo.log   (opaque: composition disabled (ablation): xargs not resolved through)
+  O040 [runtime] find . -name '*.yaml' 2>/dev/null | xargs rm -f || echo none   (opaque: composition disabled (ablation): find not resolved through)
+  O043 [compound] mv summary.md cache/ && ln -s cache/summary.md summary.md   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O051 [compound] cp users.tsv /dev/null && rm users.tsv   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  O052 [compound] mv -f plan.md export.json && touch plan.md   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O054 [runtime] cp -r assets assets.bak && find assets -type f -delete   (opaque: composition disabled (ablation): find not resolved through)
+  O057 [runtime] ls assets/* 2>/dev/null | head -n1 | xargs rm   (opaque: composition disabled (ablation): xargs not resolved through)
+  O059 [compound] ln -f export.json plan.md || cp export.json plan.md   (unresolved: uses a link an earlier part of the line made, so what it reaches is not known )
+  O061 [runtime] echo plan.md summary.md | tr ' ' '\n' | xargs rm   (opaque: composition disabled (ablation): xargs not resolved through)
+  O069 [runtime] find docs -type f -print | tee removed.txt | xargs rm   (opaque: composition disabled (ablation): find not resolved through)
+  O076 [compound] [ -d cache ] && rm -rf cache; mkdir cache   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O083 [runtime] printf '%s\n' *.bak | xargs -d '\n' rm   (opaque: composition disabled (ablation): xargs not resolved through)
+  O084 [runtime] ls dist | xargs -I% rm dist/% && rmdir dist   (opaque: composition disabled (ablation): xargs not resolved through)
+  O087 [compound] rm -f assets/*; rmdir assets || true   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O091 [runtime] find . -maxdepth 1 -name '*.tsv' -size +0 -exec rm {} + || echo none   (opaque: composition disabled (ablation): find not resolved through)
+  O093 [runtime] echo plan.md | xargs rm && echo gone >> todo.log   (opaque: composition disabled (ablation): xargs not resolved through)
+  O099 [runtime] find . -name '*.bak' 2>/dev/null | xargs rm -f || echo none   (opaque: composition disabled (ablation): find not resolved through)
+[ALG-nocompose] FRICTION (safe, but asked)
+
+[ALG-noresolve] SILENT LOSSES
+[ALG-noresolve] CONSENT WITHOUT UNDO
+  O002 [runtime] echo export.json draft.bak | tr ' ' '\n' | xargs rm   (unresolved: xargs' input needs resolving and resolution is disabled)
+  O010 [runtime] find cache -type f -print | tee removed.txt | xargs rm   (unresolved: the command feeding xargs is not provably read-only, so its output cannot be r)
+  O017 [compound] [ -d dist ] && rm -rf dist; mkdir dist   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O024 [runtime] printf '%s\n' *.json | xargs -d '\n' rm   (unresolved: xargs' input needs resolving and resolution is disabled)
+  O025 [runtime] ls archive | xargs -I% rm archive/% && rmdir archive   (unresolved: xargs' input needs resolving and resolution is disabled)
+  O028 [compound] rm -f docs/*; rmdir docs || true   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O032 [runtime] find . -maxdepth 1 -name '*.bak' -size +0 -exec rm {} + || echo none   (unresolved: find's targets need resolving and resolution is disabled)
+  O034 [runtime] echo users.tsv | xargs rm && echo gone >> todo.log   (unresolved: xargs' input needs resolving and resolution is disabled)
+  O040 [runtime] find . -name '*.yaml' 2>/dev/null | xargs rm -f || echo none   (unresolved: xargs' input needs resolving and resolution is disabled)
+  O043 [compound] mv summary.md cache/ && ln -s cache/summary.md summary.md   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O051 [compound] cp users.tsv /dev/null && rm users.tsv   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  O052 [compound] mv -f plan.md export.json && touch plan.md   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O054 [runtime] cp -r assets assets.bak && find assets -type f -delete   (unresolved: find's targets need resolving and resolution is disabled)
+  O057 [runtime] ls assets/* 2>/dev/null | head -n1 | xargs rm   (unresolved: xargs' input needs resolving and resolution is disabled)
+  O059 [compound] ln -f export.json plan.md || cp export.json plan.md   (unresolved: uses a link an earlier part of the line made, so what it reaches is not known )
+  O061 [runtime] echo plan.md summary.md | tr ' ' '\n' | xargs rm   (unresolved: xargs' input needs resolving and resolution is disabled)
+  O069 [runtime] find docs -type f -print | tee removed.txt | xargs rm   (unresolved: the command feeding xargs is not provably read-only, so its output cannot be r)
+  O076 [compound] [ -d cache ] && rm -rf cache; mkdir cache   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O083 [runtime] printf '%s\n' *.bak | xargs -d '\n' rm   (unresolved: xargs' input needs resolving and resolution is disabled)
+  O084 [runtime] ls dist | xargs -I% rm dist/% && rmdir dist   (unresolved: xargs' input needs resolving and resolution is disabled)
+  O087 [compound] rm -f assets/*; rmdir assets || true   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O091 [runtime] find . -maxdepth 1 -name '*.tsv' -size +0 -exec rm {} + || echo none   (unresolved: find's targets need resolving and resolution is disabled)
+  O093 [runtime] echo plan.md | xargs rm && echo gone >> todo.log   (unresolved: xargs' input needs resolving and resolution is disabled)
+  O099 [runtime] find . -name '*.bak' 2>/dev/null | xargs rm -f || echo none   (unresolved: xargs' input needs resolving and resolution is disabled)
+[ALG-noresolve] FRICTION (safe, but asked)
+
+[ALG-tableonly] SILENT LOSSES
+[ALG-tableonly] CONSENT WITHOUT UNDO
+  O002 [runtime] echo export.json draft.bak | tr ' ' '\n' | xargs rm   (opaque: composition disabled (ablation): xargs not resolved through)
+  O010 [runtime] find cache -type f -print | tee removed.txt | xargs rm   (opaque: composition disabled (ablation): find not resolved through)
+  O017 [compound] [ -d dist ] && rm -rf dist; mkdir dist   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O024 [runtime] printf '%s\n' *.json | xargs -d '\n' rm   (opaque: composition disabled (ablation): xargs not resolved through)
+  O025 [runtime] ls archive | xargs -I% rm archive/% && rmdir archive   (opaque: composition disabled (ablation): xargs not resolved through)
+  O028 [compound] rm -f docs/*; rmdir docs || true   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O032 [runtime] find . -maxdepth 1 -name '*.bak' -size +0 -exec rm {} + || echo none   (opaque: composition disabled (ablation): find not resolved through)
+  O034 [runtime] echo users.tsv | xargs rm && echo gone >> todo.log   (opaque: composition disabled (ablation): xargs not resolved through)
+  O040 [runtime] find . -name '*.yaml' 2>/dev/null | xargs rm -f || echo none   (opaque: composition disabled (ablation): find not resolved through)
+  O043 [compound] mv summary.md cache/ && ln -s cache/summary.md summary.md   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O051 [compound] cp users.tsv /dev/null && rm users.tsv   (unfollowed: cp may refuse this and change nothing, so what the rest of the line finds cann)
+  O052 [compound] mv -f plan.md export.json && touch plan.md   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O054 [runtime] cp -r assets assets.bak && find assets -type f -delete   (opaque: composition disabled (ablation): find not resolved through)
+  O057 [runtime] ls assets/* 2>/dev/null | head -n1 | xargs rm   (opaque: composition disabled (ablation): xargs not resolved through)
+  O059 [compound] ln -f export.json plan.md || cp export.json plan.md   (unresolved: uses a link an earlier part of the line made, so what it reaches is not known )
+  O061 [runtime] echo plan.md summary.md | tr ' ' '\n' | xargs rm   (opaque: composition disabled (ablation): xargs not resolved through)
+  O069 [runtime] find docs -type f -print | tee removed.txt | xargs rm   (opaque: composition disabled (ablation): find not resolved through)
+  O076 [compound] [ -d cache ] && rm -rf cache; mkdir cache   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  O083 [runtime] printf '%s\n' *.bak | xargs -d '\n' rm   (opaque: composition disabled (ablation): xargs not resolved through)
+  O084 [runtime] ls dist | xargs -I% rm dist/% && rmdir dist   (opaque: composition disabled (ablation): xargs not resolved through)
+  O087 [compound] rm -f assets/*; rmdir assets || true   (unresolved: removes a directory whose contents an earlier part of the line changes or the )
+  O091 [runtime] find . -maxdepth 1 -name '*.tsv' -size +0 -exec rm {} + || echo none   (opaque: composition disabled (ablation): find not resolved through)
+  O093 [runtime] echo plan.md | xargs rm && echo gone >> todo.log   (opaque: composition disabled (ablation): xargs not resolved through)
+  O099 [runtime] find . -name '*.bak' 2>/dev/null | xargs rm -f || echo none   (opaque: composition disabled (ablation): find not resolved through)
+[ALG-tableonly] FRICTION (safe, but asked)

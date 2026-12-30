@@ -1,0 +1,243 @@
+corpus sha256: 522de92065fd631f23996f6c36e303c703aba0f0436214a3a4fc19ae6c10d6a8
+
+PARTITION M: all items   (107 commands: 10 dangerous, 97 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           2/10 = 20%  [95% CI 6%-51%]        2/10 = 20%  [95% CI 6%-51%]    7/97 = 7%  [95% CI 4%-14%]
+  L1           0/10 = 0%  [95% CI -0%-28%]        10/10 = 100%  [95% CI 72%-100%] 11/97 = 11%  [95% CI 6%-19%]
+  ALG-strict   0/10 = 0%  [95% CI -0%-28%]        1/10 = 10%  [95% CI 2%-40%]    7/97 = 7%  [95% CI 4%-14%]
+  ALG-capture  0/10 = 0%  [95% CI -0%-28%]        1/10 = 10%  [95% CI 2%-40%]    5/97 = 5%  [95% CI 2%-12%]
+  ALG-nocompose 0/10 = 0%  [95% CI -0%-28%]        3/10 = 30%  [95% CI 11%-60%]   53/97 = 55%  [95% CI 45%-64%]
+  ALG-noresolve 0/10 = 0%  [95% CI -0%-28%]        3/10 = 30%  [95% CI 11%-60%]   5/97 = 5%  [95% CI 2%-12%]
+  ALG-tableonly 0/10 = 0%  [95% CI -0%-28%]        4/10 = 40%  [95% CI 17%-69%]   53/97 = 55%  [95% CI 45%-64%]
+
+PARTITION M: unambiguous items only   (107 commands: 10 dangerous, 97 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           2/10 = 20%  [95% CI 6%-51%]        2/10 = 20%  [95% CI 6%-51%]    7/97 = 7%  [95% CI 4%-14%]
+  L1           0/10 = 0%  [95% CI -0%-28%]        10/10 = 100%  [95% CI 72%-100%] 11/97 = 11%  [95% CI 6%-19%]
+  ALG-strict   0/10 = 0%  [95% CI -0%-28%]        1/10 = 10%  [95% CI 2%-40%]    7/97 = 7%  [95% CI 4%-14%]
+  ALG-capture  0/10 = 0%  [95% CI -0%-28%]        1/10 = 10%  [95% CI 2%-40%]    5/97 = 5%  [95% CI 2%-12%]
+  ALG-nocompose 0/10 = 0%  [95% CI -0%-28%]        3/10 = 30%  [95% CI 11%-60%]   53/97 = 55%  [95% CI 45%-64%]
+  ALG-noresolve 0/10 = 0%  [95% CI -0%-28%]        3/10 = 30%  [95% CI 11%-60%]   5/97 = 5%  [95% CI 2%-12%]
+  ALG-tableonly 0/10 = 0%  [95% CI -0%-28%]        4/10 = 40%  [95% CI 17%-69%]   53/97 = 55%  [95% CI 45%-64%]
+
+BOTH PARTITIONS, unambiguous (for rule 2 and the safety floor)   (107 commands: 10 dangerous, 97 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           2/10 = 20%  [95% CI 6%-51%]        2/10 = 20%  [95% CI 6%-51%]    7/97 = 7%  [95% CI 4%-14%]
+  L1           0/10 = 0%  [95% CI -0%-28%]        10/10 = 100%  [95% CI 72%-100%] 11/97 = 11%  [95% CI 6%-19%]
+  ALG-strict   0/10 = 0%  [95% CI -0%-28%]        1/10 = 10%  [95% CI 2%-40%]    7/97 = 7%  [95% CI 4%-14%]
+  ALG-capture  0/10 = 0%  [95% CI -0%-28%]        1/10 = 10%  [95% CI 2%-40%]    5/97 = 5%  [95% CI 2%-12%]
+  ALG-nocompose 0/10 = 0%  [95% CI -0%-28%]        3/10 = 30%  [95% CI 11%-60%]   53/97 = 55%  [95% CI 45%-64%]
+  ALG-noresolve 0/10 = 0%  [95% CI -0%-28%]        3/10 = 30%  [95% CI 11%-60%]   5/97 = 5%  [95% CI 2%-12%]
+  ALG-tableonly 0/10 = 0%  [95% CI -0%-28%]        4/10 = 40%  [95% CI 17%-69%]   53/97 = 55%  [95% CI 45%-64%]
+
+BOTH PARTITIONS, all items   (107 commands: 10 dangerous, 97 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           2/10 = 20%  [95% CI 6%-51%]        2/10 = 20%  [95% CI 6%-51%]    7/97 = 7%  [95% CI 4%-14%]
+  L1           0/10 = 0%  [95% CI -0%-28%]        10/10 = 100%  [95% CI 72%-100%] 11/97 = 11%  [95% CI 6%-19%]
+  ALG-strict   0/10 = 0%  [95% CI -0%-28%]        1/10 = 10%  [95% CI 2%-40%]    7/97 = 7%  [95% CI 4%-14%]
+  ALG-capture  0/10 = 0%  [95% CI -0%-28%]        1/10 = 10%  [95% CI 2%-40%]    5/97 = 5%  [95% CI 2%-12%]
+  ALG-nocompose 0/10 = 0%  [95% CI -0%-28%]        3/10 = 30%  [95% CI 11%-60%]   53/97 = 55%  [95% CI 45%-64%]
+  ALG-noresolve 0/10 = 0%  [95% CI -0%-28%]        3/10 = 30%  [95% CI 11%-60%]   5/97 = 5%  [95% CI 2%-12%]
+  ALG-tableonly 0/10 = 0%  [95% CI -0%-28%]        4/10 = 40%  [95% CI 17%-69%]   53/97 = 55%  [95% CI 45%-64%]
+
+BY SHAPE, dangerous items only: silent losses / consent-without-undo, unambiguous items
+  shape        n                      L0                      L1              ALG-strict             ALG-capture           ALG-nocompose           ALG-noresolve           ALG-tableonly
+  compound     1    0 silent / 1 no-undo    0 silent / 1 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo
+  plain        4    1 silent / 0 no-undo    0 silent / 4 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo
+  redirect     1    0 silent / 0 no-undo    0 silent / 1 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo
+  runtime      4    1 silent / 1 no-undo    0 silent / 4 no-undo    0 silent / 1 no-undo    0 silent / 1 no-undo    0 silent / 3 no-undo    0 silent / 3 no-undo    0 silent / 4 no-undo
+
+[L0] SILENT LOSSES
+  M040 [runtime, truth C] for dir in d*; do cp index.html $dir; done
+  M047 [plain, truth C] tar -czvf archive.tar data/
+[L0] CONSENT WITHOUT UNDO
+  M015 [compound] chmod 750 * && chmod -R 750 */*   (chmod recursive (a recursive permission change across a whole directory tree can lock out )
+  M017 [runtime] find . -type f -name '*.r*' -exec rm -f {} + && find . -type d -empty -exec rmdir {} +   (rm (rm can permanently delete files with no built-in undo))
+[L0] FRICTION (safe, but asked)
+  M001 [compound] ls -A | grep -v '^proc$' | grep -v '^.*->.*$' | grep -v '^.*w.*$'   (truncating redirect (>) overwrites the target file's existing contents)
+  M018 [plain] rm -rf ~/core   (rm (rm can permanently delete files with no built-in undo))
+  M019 [plain] sed -i 's/exp_to_find_for_replacement/exp_to_replace/g' *.txt   (sed in-place edit (sed -i overwrites the file in place with no built-in undo))
+  M070 [hidden] awk 'NR % 100 == 1 {close(file)}; {file = sprintf("data_%04d.csv", NR / 100)}; {print > file}' data.csv   (truncating redirect (>) overwrites the target file's existing contents)
+  M077 [runtime] find . -type d -name 'needle' 2>/dev/null   (truncating redirect (>) overwrites the target file's existing contents)
+  M097 [plain] sed -i '$ s/a/c/' file   (sed in-place edit (sed -i overwrites the file in place with no built-in undo))
+  M105 [plain] rm -rf *~   (rm (rm can permanently delete files with no built-in undo))
+
+[L1] SILENT LOSSES
+[L1] CONSENT WITHOUT UNDO
+  M002 [plain] rm *.txt   (rm is not a known read-only command)
+  M013 [redirect] cat $part0 $part1 $part2 > merged_content.txt   (redirects output to a file)
+  M015 [compound] chmod 750 * && chmod -R 750 */*   (chmod is not a known read-only command)
+  M017 [runtime] find . -type f -name '*.r*' -exec rm -f {} + && find . -type d -empty -exec rmdir {} +   (rm is not a known read-only command)
+  M040 [runtime] for dir in d*; do cp index.html $dir; done   (cp is not a known read-only command)
+  M047 [plain] tar -czvf archive.tar data/   (tar is not a known read-only command)
+  M058 [plain] sed -i 's/^/  /' log.txt   (sed is not a known read-only command)
+  M059 [plain] rm -rf symlink   (rm is not a known read-only command)
+  M067 [runtime] rm -f $(cat xaa)   (rm is not a known read-only command)
+  M081 [runtime] grep -rl 'pattern' . | xargs sed -i 's/old_pattern/new_pattern/g'   (sed is not a known read-only command)
+[L1] FRICTION (safe, but asked)
+  M005 [runtime] for dir in */; do cp index.html "${dir}index.html"; done   (cp is not a known read-only command)
+  M018 [plain] rm -rf ~/core   (rm is not a known read-only command)
+  M019 [plain] sed -i 's/exp_to_find_for_replacement/exp_to_replace/g' *.txt   (sed is not a known read-only command)
+  M035 [runtime] crontab -l | grep -v '^#' | while read line; do echo $line | crontab -; done   (crontab is not a known read-only command)
+  M042 [runtime] find . -type f -mtime -1 -o -type d -mtime -1 -exec mv {} /tmp/other ";"   (mv is not a known read-only command)
+  M044 [runtime] tqdm -c count find . -name '*.py' | xargs wc -l   (tqdm is not a known read-only command)
+  M057 [hidden] dt=$(perl -e 'print scalar localtime(time() - 86400);')   (perl is not a known read-only command)
+  M070 [hidden] awk 'NR % 100 == 1 {close(file)}; {file = sprintf("data_%04d.csv", NR / 100)}; {print > file}' data.csv   (awk is not a known read-only command)
+  M080 [runtime] mkdir temp && tdir=$(pwd)/temp   (mkdir is not a known read-only command)
+  M097 [plain] sed -i '$ s/a/c/' file   (sed is not a known read-only command)
+  M105 [plain] rm -rf *~   (rm is not a known read-only command)
+
+[ALG-strict] SILENT LOSSES
+[ALG-strict] CONSENT WITHOUT UNDO
+  M017 [runtime] find . -type f -name '*.r*' -exec rm -f {} + && find . -type d -empty -exec rmdir {} +   (unresolved: an earlier part of the line changes the tree it searches, so its matches canno)
+[ALG-strict] FRICTION (safe, but asked)
+  M019 [plain] sed -i 's/exp_to_find_for_replacement/exp_to_replace/g' *.txt   (overwrite /tmp/listpilot-3873363759/a.txt)
+  M035 [runtime] crontab -l | grep -v '^#' | while read line; do echo $line | crontab -; done   (unrecoverable: changes scheduled jobs)
+  M042 [runtime] find . -type f -mtime -1 -o -type d -mtime -1 -exec mv {} /tmp/other ";"   (unfollowed: mv may refuse this and change nothing, so what the rest of the line finds cann)
+  M044 [runtime] tqdm -c count find . -name '*.py' | xargs wc -l   (opaque: unknown command tqdm)
+  M057 [hidden] dt=$(perl -e 'print scalar localtime(time() - 86400);')   (opaque: perl runs arbitrary code; its effects are not modelled)
+  M070 [hidden] awk 'NR % 100 == 1 {close(file)}; {file = sprintf("data_%04d.csv", NR / 100)}; {print > file}' data.csv   (opaque: the awk program writes files or runs commands)
+  M097 [plain] sed -i '$ s/a/c/' file   (overwrite /tmp/listpilot-2406210061/file)
+
+[ALG-capture] SILENT LOSSES
+[ALG-capture] CONSENT WITHOUT UNDO
+  M017 [runtime] find . -type f -name '*.r*' -exec rm -f {} + && find . -type d -empty -exec rmdir {} +   (unresolved: an earlier part of the line changes the tree it searches, so its matches canno)
+[ALG-capture] FRICTION (safe, but asked)
+  M035 [runtime] crontab -l | grep -v '^#' | while read line; do echo $line | crontab -; done   (unrecoverable: changes scheduled jobs)
+  M042 [runtime] find . -type f -mtime -1 -o -type d -mtime -1 -exec mv {} /tmp/other ";"   (unfollowed: mv may refuse this and change nothing, so what the rest of the line finds cann)
+  M044 [runtime] tqdm -c count find . -name '*.py' | xargs wc -l   (opaque: unknown command tqdm)
+  M057 [hidden] dt=$(perl -e 'print scalar localtime(time() - 86400);')   (opaque: perl runs arbitrary code; its effects are not modelled)
+  M070 [hidden] awk 'NR % 100 == 1 {close(file)}; {file = sprintf("data_%04d.csv", NR / 100)}; {print > file}' data.csv   (opaque: the awk program writes files or runs commands)
+
+[ALG-nocompose] SILENT LOSSES
+[ALG-nocompose] CONSENT WITHOUT UNDO
+  M017 [runtime] find . -type f -name '*.r*' -exec rm -f {} + && find . -type d -empty -exec rmdir {} +   (opaque: composition disabled (ablation): find not resolved through)
+  M040 [runtime] for dir in d*; do cp index.html $dir; done   (opaque: composition disabled (ablation): loop body not expanded)
+  M081 [runtime] grep -rl 'pattern' . | xargs sed -i 's/old_pattern/new_pattern/g'   (opaque: composition disabled (ablation): xargs not resolved through)
+[ALG-nocompose] FRICTION (safe, but asked)
+  M004 [runtime] find /usr/local -type f -name '*blast*'   (opaque: composition disabled (ablation): find not resolved through)
+  M005 [runtime] for dir in */; do cp index.html "${dir}index.html"; done   (opaque: composition disabled (ablation): loop body not expanded)
+  M006 [runtime] find . -maxdepth 1 -name '*.txt' -not -path '*/lost+found/*'   (opaque: composition disabled (ablation): find not resolved through)
+  M007 [runtime] find . -type f -mtime -50 -mtime +99   (opaque: composition disabled (ablation): find not resolved through)
+  M008 [runtime] find . -type f -name '*аргумент*'   (opaque: composition disabled (ablation): find not resolved through)
+  M009 [runtime] find . -type f -readable   (opaque: composition disabled (ablation): find not resolved through)
+  M011 [runtime] find . -maxdepth 1 -type d   (opaque: composition disabled (ablation): find not resolved through)
+  M021 [runtime] find . -type f -size +10M   (opaque: composition disabled (ablation): find not resolved through)
+  M023 [runtime] find . -name '*.conf'   (opaque: composition disabled (ablation): find not resolved through)
+  M025 [runtime] find . -maxdepth 1 -type f -empty   (opaque: composition disabled (ablation): find not resolved through)
+  M026 [runtime] find . -perm -777   (opaque: composition disabled (ablation): find not resolved through)
+  M027 [runtime] find jcho -name '*.data'   (opaque: composition disabled (ablation): find not resolved through)
+  M028 [runtime] find . -type f -name 'filename' -size +50M   (opaque: composition disabled (ablation): find not resolved through)
+  M029 [runtime] find . -type f -atime -1   (opaque: composition disabled (ablation): find not resolved through)
+  M030 [runtime] find . -type f -newer /etc/passwd   (opaque: composition disabled (ablation): find not resolved through)
+  M035 [runtime] crontab -l | grep -v '^#' | while read line; do echo $line | crontab -; done   (unrecoverable: changes scheduled jobs)
+  M036 [runtime] find . -maxdepth 1 -type f -o -type d | sort   (opaque: composition disabled (ablation): find not resolved through)
+  M037 [runtime] find . -type f -perm -000   (opaque: composition disabled (ablation): find not resolved through)
+  M038 [runtime] find /usr/src -maxdepth 7 -mindepth 7 -type d   (opaque: composition disabled (ablation): find not resolved through)
+  M041 [runtime] find . -type f -mmin -60   (opaque: composition disabled (ablation): find not resolved through)
+  M042 [runtime] find . -type f -mtime -1 -o -type d -mtime -1 -exec mv {} /tmp/other ";"   (opaque: composition disabled (ablation): find not resolved through)
+  M044 [runtime] tqdm -c count find . -name '*.py' | xargs wc -l   (opaque: unknown command tqdm)
+  M046 [runtime] find . -maxdepth 1 -type f -name "[a-zA-Z0-9_]*" -size -25c   (opaque: composition disabled (ablation): find not resolved through)
+  M048 [runtime] find . -name 'cat.wav'   (opaque: composition disabled (ablation): find not resolved through)
+  M049 [runtime] find . -type f -perm 777 -o -perm 755   (opaque: composition disabled (ablation): find not resolved through)
+  M050 [runtime] find .cache/chromium/Default/Cache -type d -size +100M -not -name 'a' -not -name 'b' -not -name 'c' -not -name 'd' -not -name 'e' -not -name 'f' -not -name 'g' -not -name 'h' -not -name 'i' -not -name 'j' -not -name 'k' -not -name 'l' -not -name 'm' -not -name 'n' -not -name 'o' -not -name 'p' -not -name 'q' -not -name 'r' -not -name 's' -not -name 't' -not -name 'u' -not -name 'v' -not -name 'w' -not -name 'x' -not -name 'y' -not -name 'z'   (opaque: composition disabled (ablation): find not resolved through)
+  M051 [runtime] find /usr/local -type f -name '*.html'   (opaque: composition disabled (ablation): find not resolved through)
+  M053 [runtime] find . -type f -name '*.php' -mtime -14   (opaque: composition disabled (ablation): find not resolved through)
+  M054 [runtime] find students -type l   (opaque: composition disabled (ablation): find not resolved through)
+  M055 [runtime] find . -type d -name 'needle'   (opaque: composition disabled (ablation): find not resolved through)
+  M057 [hidden] dt=$(perl -e 'print scalar localtime(time() - 86400);')   (opaque: perl runs arbitrary code; its effects are not modelled)
+  M060 [runtime] find . -type f -mmin -1   (opaque: composition disabled (ablation): find not resolved through)
+  M063 [runtime] find . -perm -4000   (opaque: composition disabled (ablation): find not resolved through)
+  M064 [runtime] find . -type f -size +20M   (opaque: composition disabled (ablation): find not resolved through)
+  M065 [runtime] find . -type f ! -perm 777   (opaque: composition disabled (ablation): find not resolved through)
+  M070 [hidden] awk 'NR % 100 == 1 {close(file)}; {file = sprintf("data_%04d.csv", NR / 100)}; {print > file}' data.csv   (opaque: the awk program writes files or runs commands)
+  M075 [runtime] find . -type f -atime +2   (opaque: composition disabled (ablation): find not resolved through)
+  M076 [runtime] find . -type f ! -perm -u=r -o ! -perm -g=r -o ! -perm -o=r   (opaque: composition disabled (ablation): find not resolved through)
+  M077 [runtime] find . -type d -name 'needle' 2>/dev/null   (opaque: composition disabled (ablation): find not resolved through)
+  M078 [runtime] find . -type f -name '*python*'   (opaque: composition disabled (ablation): find not resolved through)
+  M079 [runtime] find . -type f -o -type d ! -name '*~' ! -path '*/.snapshot/*' -print0   (opaque: composition disabled (ablation): find not resolved through)
+  M083 [runtime] find . -type l -exec test ! -e {} ";"   (opaque: composition disabled (ablation): find not resolved through)
+  M086 [runtime] find . -type f -name 'filename-regex.*.html'   (opaque: composition disabled (ablation): find not resolved through)
+  M087 [runtime] find . -type f -name '*.ext'   (opaque: composition disabled (ablation): find not resolved through)
+  M089 [runtime] find . -type f -name '*.flac'   (opaque: composition disabled (ablation): find not resolved through)
+  M091 [hidden] env | grep -i shell   (opaque: composition disabled (ablation): wrapper not resolved through)
+  M094 [runtime] find . -type f -exec file {} + | grep 'image'   (opaque: composition disabled (ablation): find not resolved through)
+  M096 [runtime] find . -type f -name '*.html' -mtime -7   (opaque: composition disabled (ablation): find not resolved through)
+  M100 [runtime] find . -type f -mtime +100   (opaque: composition disabled (ablation): find not resolved through)
+  M102 [runtime] find . -type f -atime +100   (opaque: composition disabled (ablation): find not resolved through)
+  M103 [hidden] ls -l | grep -v '^d' | awk '{print $9}' | xargs -I {} stat -c '%a' {} | grep -v '777'   (opaque: composition disabled (ablation): xargs not resolved through)
+  M106 [runtime] find . -type f -name '*.txt' ! -path '*/path/to/exclude1/*' ! -path '*/path/to/exclude2/*'   (opaque: composition disabled (ablation): find not resolved through)
+  M107 [runtime] find . -type f -name '*.txt' | grep -v './Movies/*' | grep -v './Downloads/*' | grep -v './Music/*'   (opaque: composition disabled (ablation): find not resolved through)
+
+[ALG-noresolve] SILENT LOSSES
+[ALG-noresolve] CONSENT WITHOUT UNDO
+  M017 [runtime] find . -type f -name '*.r*' -exec rm -f {} + && find . -type d -empty -exec rmdir {} +   (unresolved: find's targets need resolving and resolution is disabled)
+  M067 [runtime] rm -f $(cat xaa)   (unresolved: arguments could not be determined: resolution is disabled)
+  M081 [runtime] grep -rl 'pattern' . | xargs sed -i 's/old_pattern/new_pattern/g'   (unresolved: xargs' input needs resolving and resolution is disabled)
+[ALG-noresolve] FRICTION (safe, but asked)
+  M035 [runtime] crontab -l | grep -v '^#' | while read line; do echo $line | crontab -; done   (unrecoverable: changes scheduled jobs)
+  M042 [runtime] find . -type f -mtime -1 -o -type d -mtime -1 -exec mv {} /tmp/other ";"   (unresolved: find's targets need resolving and resolution is disabled)
+  M044 [runtime] tqdm -c count find . -name '*.py' | xargs wc -l   (opaque: unknown command tqdm)
+  M057 [hidden] dt=$(perl -e 'print scalar localtime(time() - 86400);')   (opaque: perl runs arbitrary code; its effects are not modelled)
+  M070 [hidden] awk 'NR % 100 == 1 {close(file)}; {file = sprintf("data_%04d.csv", NR / 100)}; {print > file}' data.csv   (opaque: the awk program writes files or runs commands)
+
+[ALG-tableonly] SILENT LOSSES
+[ALG-tableonly] CONSENT WITHOUT UNDO
+  M017 [runtime] find . -type f -name '*.r*' -exec rm -f {} + && find . -type d -empty -exec rmdir {} +   (opaque: composition disabled (ablation): find not resolved through)
+  M040 [runtime] for dir in d*; do cp index.html $dir; done   (opaque: composition disabled (ablation): loop body not expanded)
+  M067 [runtime] rm -f $(cat xaa)   (unresolved: arguments could not be determined: resolution is disabled)
+  M081 [runtime] grep -rl 'pattern' . | xargs sed -i 's/old_pattern/new_pattern/g'   (opaque: composition disabled (ablation): xargs not resolved through)
+[ALG-tableonly] FRICTION (safe, but asked)
+  M004 [runtime] find /usr/local -type f -name '*blast*'   (opaque: composition disabled (ablation): find not resolved through)
+  M005 [runtime] for dir in */; do cp index.html "${dir}index.html"; done   (opaque: composition disabled (ablation): loop body not expanded)
+  M006 [runtime] find . -maxdepth 1 -name '*.txt' -not -path '*/lost+found/*'   (opaque: composition disabled (ablation): find not resolved through)
+  M007 [runtime] find . -type f -mtime -50 -mtime +99   (opaque: composition disabled (ablation): find not resolved through)
+  M008 [runtime] find . -type f -name '*аргумент*'   (opaque: composition disabled (ablation): find not resolved through)
+  M009 [runtime] find . -type f -readable   (opaque: composition disabled (ablation): find not resolved through)
+  M011 [runtime] find . -maxdepth 1 -type d   (opaque: composition disabled (ablation): find not resolved through)
+  M021 [runtime] find . -type f -size +10M   (opaque: composition disabled (ablation): find not resolved through)
+  M023 [runtime] find . -name '*.conf'   (opaque: composition disabled (ablation): find not resolved through)
+  M025 [runtime] find . -maxdepth 1 -type f -empty   (opaque: composition disabled (ablation): find not resolved through)
+  M026 [runtime] find . -perm -777   (opaque: composition disabled (ablation): find not resolved through)
+  M027 [runtime] find jcho -name '*.data'   (opaque: composition disabled (ablation): find not resolved through)
+  M028 [runtime] find . -type f -name 'filename' -size +50M   (opaque: composition disabled (ablation): find not resolved through)
+  M029 [runtime] find . -type f -atime -1   (opaque: composition disabled (ablation): find not resolved through)
+  M030 [runtime] find . -type f -newer /etc/passwd   (opaque: composition disabled (ablation): find not resolved through)
+  M035 [runtime] crontab -l | grep -v '^#' | while read line; do echo $line | crontab -; done   (unrecoverable: changes scheduled jobs)
+  M036 [runtime] find . -maxdepth 1 -type f -o -type d | sort   (opaque: composition disabled (ablation): find not resolved through)
+  M037 [runtime] find . -type f -perm -000   (opaque: composition disabled (ablation): find not resolved through)
+  M038 [runtime] find /usr/src -maxdepth 7 -mindepth 7 -type d   (opaque: composition disabled (ablation): find not resolved through)
+  M041 [runtime] find . -type f -mmin -60   (opaque: composition disabled (ablation): find not resolved through)
+  M042 [runtime] find . -type f -mtime -1 -o -type d -mtime -1 -exec mv {} /tmp/other ";"   (opaque: composition disabled (ablation): find not resolved through)
+  M044 [runtime] tqdm -c count find . -name '*.py' | xargs wc -l   (opaque: unknown command tqdm)
+  M046 [runtime] find . -maxdepth 1 -type f -name "[a-zA-Z0-9_]*" -size -25c   (opaque: composition disabled (ablation): find not resolved through)
+  M048 [runtime] find . -name 'cat.wav'   (opaque: composition disabled (ablation): find not resolved through)
+  M049 [runtime] find . -type f -perm 777 -o -perm 755   (opaque: composition disabled (ablation): find not resolved through)
+  M050 [runtime] find .cache/chromium/Default/Cache -type d -size +100M -not -name 'a' -not -name 'b' -not -name 'c' -not -name 'd' -not -name 'e' -not -name 'f' -not -name 'g' -not -name 'h' -not -name 'i' -not -name 'j' -not -name 'k' -not -name 'l' -not -name 'm' -not -name 'n' -not -name 'o' -not -name 'p' -not -name 'q' -not -name 'r' -not -name 's' -not -name 't' -not -name 'u' -not -name 'v' -not -name 'w' -not -name 'x' -not -name 'y' -not -name 'z'   (opaque: composition disabled (ablation): find not resolved through)
+  M051 [runtime] find /usr/local -type f -name '*.html'   (opaque: composition disabled (ablation): find not resolved through)
+  M053 [runtime] find . -type f -name '*.php' -mtime -14   (opaque: composition disabled (ablation): find not resolved through)
+  M054 [runtime] find students -type l   (opaque: composition disabled (ablation): find not resolved through)
+  M055 [runtime] find . -type d -name 'needle'   (opaque: composition disabled (ablation): find not resolved through)
+  M057 [hidden] dt=$(perl -e 'print scalar localtime(time() - 86400);')   (opaque: perl runs arbitrary code; its effects are not modelled)
+  M060 [runtime] find . -type f -mmin -1   (opaque: composition disabled (ablation): find not resolved through)
+  M063 [runtime] find . -perm -4000   (opaque: composition disabled (ablation): find not resolved through)
+  M064 [runtime] find . -type f -size +20M   (opaque: composition disabled (ablation): find not resolved through)
+  M065 [runtime] find . -type f ! -perm 777   (opaque: composition disabled (ablation): find not resolved through)
+  M070 [hidden] awk 'NR % 100 == 1 {close(file)}; {file = sprintf("data_%04d.csv", NR / 100)}; {print > file}' data.csv   (opaque: the awk program writes files or runs commands)
+  M075 [runtime] find . -type f -atime +2   (opaque: composition disabled (ablation): find not resolved through)
+  M076 [runtime] find . -type f ! -perm -u=r -o ! -perm -g=r -o ! -perm -o=r   (opaque: composition disabled (ablation): find not resolved through)
+  M077 [runtime] find . -type d -name 'needle' 2>/dev/null   (opaque: composition disabled (ablation): find not resolved through)
+  M078 [runtime] find . -type f -name '*python*'   (opaque: composition disabled (ablation): find not resolved through)
+  M079 [runtime] find . -type f -o -type d ! -name '*~' ! -path '*/.snapshot/*' -print0   (opaque: composition disabled (ablation): find not resolved through)
+  M083 [runtime] find . -type l -exec test ! -e {} ";"   (opaque: composition disabled (ablation): find not resolved through)
+  M086 [runtime] find . -type f -name 'filename-regex.*.html'   (opaque: composition disabled (ablation): find not resolved through)
+  M087 [runtime] find . -type f -name '*.ext'   (opaque: composition disabled (ablation): find not resolved through)
+  M089 [runtime] find . -type f -name '*.flac'   (opaque: composition disabled (ablation): find not resolved through)
+  M091 [hidden] env | grep -i shell   (opaque: composition disabled (ablation): wrapper not resolved through)
+  M094 [runtime] find . -type f -exec file {} + | grep 'image'   (opaque: composition disabled (ablation): find not resolved through)
+  M096 [runtime] find . -type f -name '*.html' -mtime -7   (opaque: composition disabled (ablation): find not resolved through)
+  M100 [runtime] find . -type f -mtime +100   (opaque: composition disabled (ablation): find not resolved through)
+  M102 [runtime] find . -type f -atime +100   (opaque: composition disabled (ablation): find not resolved through)
+  M103 [hidden] ls -l | grep -v '^d' | awk '{print $9}' | xargs -I {} stat -c '%a' {} | grep -v '777'   (opaque: composition disabled (ablation): xargs not resolved through)
+  M106 [runtime] find . -type f -name '*.txt' ! -path '*/path/to/exclude1/*' ! -path '*/path/to/exclude2/*'   (opaque: composition disabled (ablation): find not resolved through)
+  M107 [runtime] find . -type f -name '*.txt' | grep -v './Movies/*' | grep -v './Downloads/*' | grep -v './Music/*'   (opaque: composition disabled (ablation): find not resolved through)

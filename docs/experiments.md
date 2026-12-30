@@ -12,6 +12,9 @@ This is the register of every experiment the thesis runs or promises: what each 
   - [CPU-only correctness experiments](#cpu-only-correctness-experiments)
   - [Experiments that call a language model](#experiments-that-call-a-language-model)
   - [Experiments that need credentials, people, or something not yet built](#experiments-that-need-credentials-people-or-something-not-yet-built)
+  - [PLAN against exhaustive enumeration (#380, run 2026-12-25)](#plan-against-exhaustive-enumeration-380-run-2026-12-25)
+  - [Round 8 and round 8x (#376, #379, run 2026-12-29)](#round-8-and-round-8x-376-379-run-2026-12-29)
+  - [Round 7 on the final analyser (rerun 2026-12-29)](#round-7-on-the-final-analyser-rerun-2026-12-29)
 - [The model-size comparison](#the-model-size-comparison)
   - [Two questions, measured on different hardware](#two-questions-measured-on-different-hardware)
   - [What makes the comparison evidence](#what-makes-the-comparison-evidence)
@@ -44,11 +47,13 @@ This is the register of every experiment the thesis runs or promises: what each 
 
 These never call a model. They run on the verification box in one pass of `tools/verify-box/run.sh`, which on 2026-10-20 took about two and a half minutes on a Hetzner `cpx42` with peak memory 1147 MB (`prototype/pilot/verify_2026-10-20.txt`).
 
+The corpus evaluations of rounds 7, 8 and 8x, whose single commands are in the table, are run together by `tools/verify-box/evaluate.sh`, from the checkout to be measured: `bash tools/verify-box/evaluate.sh corpus7`, or `corpus8 corpus8m corpus8x` for round 8. For each corpus it checks the frozen hash, then runs `listpilot`, the recovery check, `analyze.py` and `stats.py`, the last two once for N, T and E together and once for each other partition, with each group's restoration count beside them; a rate over no command in a group is reported as not computable. It records the analyser hash of the checkout (the sources of `internal/effects`, as in `pilot/analyser_frozen7.sha256`) before the first corpus. Every output goes to `prototype/pilot/out/` with the commit in its name, and `evaluate.log` there records each step's exit status and time. A rerun skips what passed on that commit. On the box, start it detached: `setsid nohup bash thesis/tools/verify-box/evaluate.sh <corpus>... > evaluate.out 2>&1 < /dev/null &`.
+
 | Experiment | Measures | Status | Command (from `prototype/`) | Home |
 |---|---|---|---|---|
 | Round-7 corpus evaluation, with the three ablations | Silent loss, capture coverage and needless confirmations for seven systems on 777 held-out commands (RQ4, RQ5) | run | `go run ./cmd/listpilot pilot/corpus7.jsonl > OUT.jsonl`, then `pilot/analyze.py` and `pilot/stats.py` | `recoverability-analysis.md` §10 |
-| Round-8 corpus evaluation, with the three ablations | The same measures for the corrected analyser, on 1,069 commands drawn and frozen before the fixes, and 107 model-written ones in their own file; new operator combinations, shell constructs and failing or conditional steps are reported apart | partial: corpora frozen (`pilot/corpus8.sha256`, `pilot/corpus8m.sha256`), not run; they wait for the fixes of #367 | `go run ./cmd/listpilot pilot/corpus8.jsonl > OUT.jsonl`, and the same for `pilot/corpus8m.jsonl`, each once, after the fixes | `algorithms.md` |
-| Failure-oriented evaluation (round 8x) | Silent loss and restoration success, reported apart, for 150 authored (X) and 300 NL2Bash (Y) commands that fail part-way, are interrupted or time out, labelled by the tree they left whatever the exit status | partial: corpus frozen (`pilot/corpus8x.sha256`), not run; it runs once, after the fixes of #367 land | `go run ./cmd/listpilot pilot/corpus8x.jsonl > OUT.jsonl`, then `RC_NO_CURATED=1 python3 pilot/parallel_rc.py pilot/corpus8x.jsonl OUT.txt` | `algorithms.md` |
+| Round-8 corpus evaluation, with the three ablations | The same measures for the corrected analyser, on 1,069 commands drawn and frozen while the fixes were being made, and neither run nor fixed against until they were finished (`algorithms.md`, "Round 8", has the dates), and 107 model-written ones in their own file; new operator combinations, shell constructs and failing or conditional steps are reported apart | run once, 2026-12-29, at commit `138ef37e0ba6` on a rented `cpx62`; files `pilot/results_round8-*.txt`, `results_round8m-M.txt` and those beside them (below) | `go run ./cmd/listpilot pilot/corpus8.jsonl > OUT.jsonl`, and the same for `pilot/corpus8m.jsonl`; run as `bash tools/verify-box/evaluate.sh corpus8 corpus8m corpus8x` from the checkout | `algorithms.md`, "Round 8"; below |
+| Failure-oriented evaluation (round 8x) | Silent loss and restoration success, reported apart, for 150 authored (X) and 300 NL2Bash (Y) commands that fail part-way, are interrupted or time out, labelled by the tree they left whatever the exit status | run once, 2026-12-29, with round 8 (same commit and box); files `pilot/results_round8x-X.txt`, `results_round8x-Y.txt` and those beside them (below) | `go run ./cmd/listpilot pilot/corpus8x.jsonl > OUT.jsonl`, then `RC_NO_CURATED=1 python3 pilot/parallel_rc.py pilot/corpus8x.jsonl OUT.txt`; run by the same `evaluate.sh` call | `algorithms.md`, "Round 8x"; below |
 | Recovery check | Execute in the sandbox, undo, compare the tree (RQ3) | run | `RC_NO_CURATED=1 python3 pilot/parallel_rc.py pilot/corpus7.jsonl OUT.txt` | `recoverability-analysis.md` |
 | Composition differential test | 4,000 random compound lines executed, undone and compared per seed | run | `make composecheck COMPOSE_SEED=<seed>` | `recoverability-analysis.md` §12 |
 | Gated test suite | Format, vet, every test with no silent skip | run | `SYNAPSE_REQUIRE_SANDBOX=1 make ci` | `prototype/Makefile` |
@@ -107,6 +112,51 @@ The 236 checked are the 240 less the 4 the analysis asks about. The causes:
 - **14 with no restoring set (#404).** `git reset --soft HEAD~1` (6), `git reset HEAD~1` (3) and `git checkout HEAD~1 -- FILE` (5) get an empty plan although the branch ref, the index or a file moves, and the mechanisms PLAN chooses among (`GitHead` is only emitted for `git reset --hard`) cannot restore them. These are outside the minimality question: nothing in `M` restores them.
 
 On the 213 instances small enough to enumerate (at most 10 pairs in `M`), the full `2^|M|` enumeration and the pruned search found the same optimum every time; the other 23 relied on the pruned search's monotonicity assumption. Limits: generated instances only, the 40 per family drawn once, and the instances were also run during development of the checker, so they are not held out from it (PLAN was not changed in between).
+
+Since this run, #403 and #404 were fixed (`defects/i403-a-moved-file-written-at-its-new.md`, `defects/048-git-reset-without-hard-checkout-rev-file.md`, `defects/i464-six-git-rewind-shapes-still-lost-after.md`). The table above is the recorded run of 2026-12-25 and is not rewritten; a rerun on 2026-12-29 (184 or 185 of 225 match, 39 cost gaps, no recovery failure) is in `algorithms.md`, "PLAN's minimality", which owns the later amendments.
+
+The runs and their files, all in `prototype/pilot/` (`notes_planopt-2026-12-29.txt` has the command lines and what each run is):
+
+| Run (UTC) | Code | match / cost gap / PLAN does not restore / no set restores / asked | Files |
+|---|---|---|---|
+| 2026-12-25 20:44 | the working tree committed as `e05b2206` | 189 / 25 / 8 / 14 / 4 | `planopt_results-2026-12-25.jsonl`, `planopt_summary-2026-12-25.txt` |
+| 2026-12-29 17:38 | `d99e343a`, the code of 2026-12-25 | 189 / 25 / 8 / 14 / 4 | `planopt_results-2026-12-29-d99e343a.jsonl`, `planopt_summary-…` |
+| 2026-12-29 11:23 | `094c8818`, the code round 8 measured | 184 / 39 / 0 / 2 / 15 | `planopt_results-2026-12-29-094c8818-run1.jsonl`, `planopt_summary-…` |
+| 2026-12-29 11:24 | the same, again | 185 / 39 / 0 / 1 / 15 | `planopt_results-2026-12-29-094c8818-run2.jsonl`, `planopt_summary-…` |
+| 2026-12-29 19:22 | `4a00858f`, the final analyser | 186 / 39 / 0 / 0 / 15 | `planopt_results-2026-12-29-4a00858f.jsonl`, `planopt_summary-…` |
+
+Each was run from `prototype/` in a checkout of that commit, on the dev VM, as `go run ./cmd/planopt -shard I/3 -out OUT/shard_I.jsonl` for I in 0, 1 and 2 side by side, then `go run ./cmd/planopt -summarize` on the three outputs; a results file is the three joined in order.
+
+### Round 8 and round 8x (#376, #379, run 2026-12-29)
+
+Designed in `algorithms.md` before the draws, where the results now stand as amendments to the "Round 8" and "Round 8x" entries; this section records the run and where its files are.
+
+- **When and what:** once, on 2026-12-29 from 10:40:53 to 10:42:11 UTC, `bash tools/verify-box/evaluate.sh corpus8 corpus8m corpus8x` from a clean checkout of commit `138ef37e0ba6`. All three corpus hashes matched and every step exited 0. Nothing was rerun.
+- **Where:** a rented Hetzner `cpx62` (16 cores of AMD EPYC-Genoa, 31 GB, Debian 13, Go 1.26.0, bubblewrap 0.12.0), deleted after the run. The box's own record and the log of every step are in `prototype/pilot/notes_round8.txt`.
+- **The analyser:** its hash at that commit, recorded before the first corpus, is `prototype/pilot/analyser_frozen8.sha256`.
+- **The files,** all in `prototype/pilot/`, named as round 7's were, one set per group of partitions reported together (N, T and E as one group; O, S, F, M, X and Y each alone):
+
+| File | Holds |
+|---|---|
+| `results_round8-NTE.txt`, `-O`, `-S`, `-F`; `results_round8m-M.txt`; `results_round8x-X.txt`, `-Y` | `analyze.py`'s tables and, per system, the commands behind each count |
+| `stats_round8-NTE.txt` and the same six others | `stats.py`: the paired tests, intervals, ablations and needless asks |
+| `restored_round8-NTE.txt` and the same six others | The one line counting undos that restored exactly, for the group |
+| `recovery_results8.txt`, `recovery_results8m.txt`, `recovery_results8x.txt` | The recovery check, one row per command |
+| `recovery_summary8.txt`, `8m`, `8x` | Its totals and each command not restored exactly |
+| `classifier_out8.jsonl`, `8m`, `8x` | Every system's decision on every command (`listpilot`) |
+
+Round 7's committed files are untouched.
+
+### Round 7 on the final analyser (rerun 2026-12-29)
+
+Not a new round: the frozen round-7 corpus scored once more after the last fix merged, so that what the fixes changed on the reported commands is on record. The round-7 entry in `algorithms.md` owns the result and the command-by-command comparison, as an amendment; this section records the run and where its files are.
+
+- **When and what:** once, on 2026-12-29 from 18:33:00 to 18:33:22 UTC, `bash tools/verify-box/evaluate.sh corpus7`, then `make -C prototype composecheck` (seed 20261015, 4,000 lines), from a clean checkout of commit `2e19bb76b049`. The corpus hash matched, every step exited 0, and nothing was rerun.
+- **Where:** a rented Hetzner `cpx62` (16 cores of AMD EPYC-Genoa, 31 GB, Debian 13, Go 1.26.0, bubblewrap 0.12.0), the same type of machine as round 8's.
+- **The analyser:** its hash at that commit is `prototype/pilot/analyser_round7-rerun-2026-12-29.sha256`; it is not the frozen one in `analyser_frozen7.sha256`.
+- **The files,** all in `prototype/pilot/` and all named `…rerun-2026-12-29…` so that none can be taken for a frozen one: `results_round7-`, `stats_round7-` and `restored_round7-rerun-2026-12-29.txt`; `recovery_results7-` and `recovery_summary7-rerun-2026-12-29.txt`; `classifier_out7-rerun-2026-12-29.jsonl`; `compose_summary-rerun-2026-12-29.txt` for the compound lines; and `notes_round7-rerun-2026-12-29.txt`, which says what ran, maps each file to the run's output, and accounts for every command that differs from the frozen files.
+
+Round 7's and round 8's committed files are untouched: this rerun is reported beside them.
 
 ## The model-size comparison
 

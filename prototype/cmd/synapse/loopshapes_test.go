@@ -79,6 +79,16 @@ func TestLoopAndMoveShapesAsk(t *testing.T) {
 		"d=n; while true; do d=o/f; command break; d=n; done; cp s $d",
 		"d=n; while true; do d=o/f; b=break; $b; d=n; done; cp s $d",
 		"for x in o/f n; do d=$x; break; done; cp s $d",
+		// #626: a break in the condition, or one that eval reads out of a backslash or
+		// a quote.
+		"d=n; while d=o/f; break; d=n; do :; done; cp s $d",
+		"d=n; until d=o/f; break; d=n; do :; done; cp s $d",
+		"d=n; while d=o/f; continue 2; d=n; do :; done; cp s $d",
+		"d=n; for i in 1; do d=o/f; eval 'br\\eak'; d=n; done; cp s $d",
+		"d=n; for i in 1; do d=o/f; eval br\\\\eak; d=n; done; cp s $d",
+		"d=n; for i in 1; do d=o/f; eval 'b\"r\"eak'; d=n; done; cp s $d",
+		"d=n; for i in 1; do d=o/f; eval \"b'r'eak\"; d=n; done; cp s $d",
+		"d=n; for i in 1; do d=o/f; eval 'cont\\inue'; d=n; done; cp s $d",
 	}
 	for _, linked := range []bool{false, true} {
 		for _, mode := range []string{"strict", "capture"} {

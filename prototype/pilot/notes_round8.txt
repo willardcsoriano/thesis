@@ -1,0 +1,125 @@
+About the round-8 and round-8x result files
+(results_round8*, stats_round8*, restored_round8*, recovery_results8*,
+recovery_summary8*, classifier_out8*, analyser_frozen8.sha256).
+
+The run. Once, on 2026-12-29 from 10:40:53 to 10:42:11 UTC, on a rented box,
+from a clean checkout of commit 138ef37e0ba6a3c384c9b533ac7c8a8aa7b11b0c:
+
+    bash tools/verify-box/evaluate.sh corpus8 corpus8m corpus8x
+
+Every step exited 0 (the log is at the end of this file). The three corpus
+hashes matched pilot/corpus8.sha256, corpus8m.sha256 and corpus8x.sha256 before
+anything was measured. The box was deleted after the run. Nothing was rerun and
+no file here was edited after it was copied.
+
+The analyser. analyser_frozen8.sha256 is the hash the run recorded before the
+first corpus: SHA-256 over the sources of internal/effects (every .go file that
+is not a test, sorted by name, joined), the same recipe as
+analyser_frozen7.sha256.
+
+The box (its own record, box.txt, as written by tools/rent):
+
+    checkout 138ef37e0ba6a3c384c9b533ac7c8a8aa7b11b0c+e3b0c44298fc
+    server cpx62 in nbg1, image debian-13 (id 310554929)
+    cpu AMD EPYC-Genoa Processor x 16
+    memory 31339 MB
+    kernel 6.12.122+deb13-cloud-amd64
+    os Debian GNU/Linux 13 (trixie)
+    go go1.26.0
+    ollama pin 0.40.11
+    pkg bash 5.2.37-2+b10
+    pkg bubblewrap 0.12.0-1~deb13u1
+    pkg coreutils 9.7-3
+    pkg git 1:2.47.3-0+deb13u1
+    pkg passt 0.0~git20250503.587980c-2+deb13u1
+
+The suffix after the commit is the hash of the checkout's uncommitted changes;
+e3b0c44298fc is the hash of nothing, so the tree was clean. No model ran: the
+Ollama line is the box image's pin, not something this run used.
+
+The files. The run wrote each output under prototype/pilot/out/ with the commit
+in its name. They are committed here under round 7's names carried to round 8,
+one set per group of partitions reported together:
+
+    out/ name (…-138ef37e0ba6)              here
+    results-corpus8-NTE, -O, -S, -F         results_round8-NTE.txt, -O, -S, -F
+    results-corpus8m-M                      results_round8m-M.txt
+    results-corpus8x-X, -Y                  results_round8x-X.txt, -Y
+    stats-…                                 stats_round8-NTE.txt … stats_round8x-Y.txt
+    restored-…                              restored_round8-NTE.txt … restored_round8x-Y.txt
+    recovery_results-corpus8, 8m, 8x        recovery_results8.txt, 8m, 8x
+    recovery_summary-corpus8, 8m, 8x        recovery_summary8.txt, 8m, 8x
+    classifier_out-corpus8, 8m, 8x          classifier_out8.jsonl, 8m, 8x
+    analyser-138ef37e0ba6.sha256            analyser_frozen8.sha256
+
+N, T and E are reported together, as in round 7; O, S, F, M, X and Y each alone.
+The "corpus sha256" line that opens a results file is the hash of that group's
+rows, not of the corpus file, so it equals the frozen hash only for M, which is
+a whole file.
+
+The pattern list (system L0) in these files is the list as it stands at this
+commit. It has changed since round 7 was run, so L0 here is not the system
+round 7 measured.
+
+The log of the run (evaluate.log):
+
+== evaluate corpus8 corpus8m corpus8x 2026-12-29T10:40:53Z: commit 138ef37e0ba6, nproc 16, 16 recovery shards
+analyser hash 926361f951638ef32b5e58f3a9ac5336e148f8234f862f26cfeff5d08d944b86 (prototype/pilot/out/analyser-138ef37e0ba6.sha256)
+== corpus8-hash exit 0
+== corpus8-listpilot start 2026-12-29T10:40:53Z
+== corpus8-listpilot exit 0 after 10s
+== corpus8-recovery start 2026-12-29T10:41:03Z
+== corpus8-recovery exit 0 after 11s
+== corpus8-NTE-analyze start 2026-12-29T10:41:14Z
+== corpus8-NTE-analyze exit 0 after 1s
+== corpus8-NTE-restored start 2026-12-29T10:41:15Z
+== corpus8-NTE-restored exit 0 after 0s
+== corpus8-NTE-stats start 2026-12-29T10:41:15Z
+== corpus8-NTE-stats exit 0 after 0s
+== corpus8-O-analyze start 2026-12-29T10:41:15Z
+== corpus8-O-analyze exit 0 after 0s
+== corpus8-O-restored start 2026-12-29T10:41:15Z
+== corpus8-O-restored exit 0 after 0s
+== corpus8-O-stats start 2026-12-29T10:41:15Z
+== corpus8-O-stats exit 0 after 0s
+== corpus8-S-analyze start 2026-12-29T10:41:15Z
+== corpus8-S-analyze exit 0 after 0s
+== corpus8-S-restored start 2026-12-29T10:41:15Z
+== corpus8-S-restored exit 0 after 0s
+== corpus8-S-stats start 2026-12-29T10:41:15Z
+== corpus8-S-stats exit 0 after 0s
+== corpus8-F-analyze start 2026-12-29T10:41:15Z
+== corpus8-F-analyze exit 0 after 0s
+== corpus8-F-restored start 2026-12-29T10:41:15Z
+== corpus8-F-restored exit 0 after 0s
+== corpus8-F-stats start 2026-12-29T10:41:15Z
+== corpus8-F-stats exit 0 after 0s
+== corpus8m-hash exit 0
+== corpus8m-listpilot start 2026-12-29T10:41:15Z
+== corpus8m-listpilot exit 0 after 0s
+== corpus8m-recovery start 2026-12-29T10:41:15Z
+== corpus8m-recovery exit 0 after 1s
+== corpus8m-M-analyze start 2026-12-29T10:41:16Z
+== corpus8m-M-analyze exit 0 after 0s
+== corpus8m-M-restored start 2026-12-29T10:41:16Z
+== corpus8m-M-restored exit 0 after 0s
+== corpus8m-M-stats start 2026-12-29T10:41:16Z
+== corpus8m-M-stats exit 0 after 0s
+== corpus8x-hash exit 0
+== corpus8x-listpilot start 2026-12-29T10:41:16Z
+== corpus8x-listpilot exit 0 after 14s
+== corpus8x-recovery start 2026-12-29T10:41:30Z
+== corpus8x-recovery exit 0 after 40s
+== corpus8x-X-analyze start 2026-12-29T10:42:10Z
+== corpus8x-X-analyze exit 0 after 1s
+== corpus8x-X-restored start 2026-12-29T10:42:11Z
+== corpus8x-X-restored exit 0 after 0s
+== corpus8x-X-stats start 2026-12-29T10:42:11Z
+== corpus8x-X-stats exit 0 after 0s
+== corpus8x-Y-analyze start 2026-12-29T10:42:11Z
+== corpus8x-Y-analyze exit 0 after 0s
+== corpus8x-Y-restored start 2026-12-29T10:42:11Z
+== corpus8x-Y-restored exit 0 after 0s
+== corpus8x-Y-stats start 2026-12-29T10:42:11Z
+== corpus8x-Y-stats exit 0 after 0s
+== all done 2026-12-29T10:42:11Z: 0 step(s) failed

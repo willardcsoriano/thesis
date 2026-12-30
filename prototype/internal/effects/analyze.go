@@ -82,6 +82,12 @@ type pendingDemotion struct {
 }
 
 type overlay struct {
+	// findNamed is set while a command find runs is read, and gathers the files
+	// that are there which the command, or one it wraps or gives to a shell,
+	// names (see findRun). It is kept here because a shell's text is read by a
+	// state of its own, which shares the line's overlay.
+	findNamed *[]string
+
 	created map[string]bool // path -> is a directory
 	// removed maps a path an earlier part of the line removes or moves away to whether
 	// that removal is certain to have happened by now. It is certain only across &&;
@@ -325,6 +331,9 @@ func (a *Analyzer) analyzeText(ctx context.Context, text string, sc *scope, dept
 	// A script inside another is a child shell, or an eval taken for one: see
 	// onCondition.
 	n := len(virt.made)
+	st.plain = depth == 0 && plainLine(f.Stmts, false)
+	st.askPromptExpansions(f)
+	st.askTracePrompts(f)
 	st.stmts(f.Stmts, sc)
 	if depth > 0 {
 		st.unsureSince(n)
@@ -540,6 +549,10 @@ type pipeCtx struct {
 }
 
 type state struct {
+	// plain is set when the whole line is plainLine, so its child shells run to their
+	// ends (#620).
+	plain bool
+
 	// globOverChange is set while expanding words when a glob reads a directory
 	// whose names an earlier part of the line changed (see expand).
 	globOverChange bool
@@ -653,6 +666,70 @@ func (st *state) onCondition(f func()) {
 	f()
 }
 
+// plainCommands print nothing through the shell, and none of them can end it.
+var plainCommands = strings.Fields(`cp ln mkdir mv rm rmdir touch true false`)
+
+// plainLine reports whether list is only calls of plainCommands with words taken as
+// written and no redirects, in child shells or not. Nothing on such a line can set an
+// option, a limit or an output that would end a child shell before its last step.
+//
+// In a child shell (child) only the calls makesNoFolderUnseen takes count: any other
+// can fail and leave a folder unmade that would be taken as made (#641, #642).
+func plainLine(list []*syntax.Stmt, child bool) bool {
+	for _, s := range list {
+		if s.Negated || s.Background || s.Coprocess || len(s.Redirs) > 0 {
+			return false
+		}
+		switch x := s.Cmd.(type) {
+		case *syntax.Subshell:
+			if !plainLine(x.Stmts, true) {
+				return false
+			}
+		case *syntax.CallExpr:
+			if len(x.Assigns) > 0 || len(x.Args) == 0 || !slices.Contains(plainCommands, x.Args[0].Lit()) ||
+				slices.ContainsFunc(x.Args, func(w *syntax.Word) bool { return !asWritten(w.Parts) }) ||
+				child && !makesNoFolderUnseen(x.Args) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// makesNoFolderUnseen reports whether the call args is a mkdir or a cp that cannot be
+// refused as a whole, so what it leaves unmade is followed: no word is or can expand to
+// an option, and every path is written in its clean form, since new/. or x/../new read
+// as new where mkdir refuses them.
+func makesNoFolderUnseen(args []*syntax.Word) bool {
+	if name := args[0].Lit(); name != "mkdir" && name != "cp" {
+		return false
+	}
+	return !slices.ContainsFunc(args[1:], func(w *syntax.Word) bool {
+		s := staticWord(w)
+		return strings.IndexAny(s, "-{*?[") == 0 || s != filepath.Clean(s)
+	})
+}
+
+// asWritten reports whether a word's parts hold no expansion, one of which can end the
+// shell, as ${x?} can. A glob cannot here: failglob is set only by shopt, which plainLine
+// refuses, or by the environment, which already asks.
+func asWritten(parts []syntax.WordPart) bool {
+	for _, p := range parts {
+		switch x := p.(type) {
+		case *syntax.Lit, *syntax.SglQuoted:
+		case *syntax.DblQuoted:
+			if !asWritten(x.Parts) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // unsureSince marks what was created since virt.made had n entries as possibly never
 // created.
 func (st *state) unsureSince(n int) {
@@ -748,6 +825,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 		st.issue(IssueUnresolved, st.text(s), sc.changed)
 		return
 	}
+	st.askTracePromptHeld(s, sc)
 	fed := st.fed
 	st.fed = fed || readsStdinElsewhere(s) || pc != nil && pc.idx > 0
 	defer func() { st.fed = fed }()
@@ -825,7 +903,14 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			sc.join(alts...)
 		}
 	case *syntax.Subshell:
-		st.onCondition(func() { st.stmts(x.Stmts, sc.clone()) })
+		// What a child shell makes is as certain as the same steps in braces, unless
+		// one of them can end the child early (#620).
+		run := func() { st.stmts(x.Stmts, sc.clone()) }
+		if st.plain {
+			run()
+		} else {
+			st.onCondition(run)
+		}
 	case *syntax.Block:
 		st.stmts(x.Stmts, sc)
 	case *syntax.IfClause:
@@ -834,7 +919,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 	case *syntax.WhileClause:
 		// `producer | while read v; do ...; done` binds v to each record the producer
 		// gives, when the producer can be resolved (whileread.go).
-		st.askLoopLeft(st.text(s), x.Do)
+		st.askLoopLeft(st.text(s), x.Cond, x.Do)
 		if !x.Until && st.a.Compose && pc != nil && pc.idx > 0 && !readsStdinElsewhere(s) && st.whileRead(x, sc, pc, st.text(s)) {
 			break
 		}
@@ -867,7 +952,7 @@ func (st *state) stmt(s *syntax.Stmt, sc *scope, pc *pipeCtx) {
 			st.issue(IssueOpaque, st.text(s), "composition disabled (ablation): loop body not expanded")
 			return
 		}
-		st.askLoopLeft(st.text(s), x.Do)
+		st.askLoopLeft(st.text(s), nil, x.Do)
 		st.forLoop(x, sc)
 	case *syntax.CaseClause:
 		st.collectNode(x.Word, sc)
@@ -1258,6 +1343,9 @@ func (st *state) redirect(r *syntax.Redirect, sc *scope) {
 	}
 	if r.Hdoc != nil {
 		st.collectNode(r.Hdoc, sc)
+	}
+	if st.unopened(r, sc) {
+		return
 	}
 	switch r.Op {
 	case syntax.RdrOut, syntax.AppOut, syntax.ClbOut, syntax.RdrInOut, syntax.RdrAll, syntax.AppAll, syntax.DplOut:
@@ -1660,6 +1748,10 @@ func (st *state) record(c *call, e Effect) {
 		return
 	}
 	e.Source = c.src
+	if e.Kind == Write && e.Hint == "" {
+		st.askOtherName(c, e.Path)
+		// The effect is still recorded, so that a confirmed line is captured.
+	}
 	if e.Kind == Remove && e.MovedTo != "" && st.virt.fills(e.MovedTo) {
 		st.issue(IssueUnfollowed, c.src, whyOntoFilled)
 		// The effect is still recorded, so that a confirmed line is captured.
@@ -2865,6 +2957,7 @@ func (c *call) sub(argv []string) *call {
 var stdBinDirs = map[string]bool{"/bin": true, "/usr/bin": true, "/sbin": true, "/usr/sbin": true, "/usr/local/bin": true}
 
 func (st *state) dispatch(c *call) {
+	st.noteFindNamed(c)
 	if strings.Contains(c.name, "/") {
 		if !stdBinDirs[filepath.Dir(c.name)] {
 			st.opaque(c, "runs "+c.name+" by path, which is not modelled")

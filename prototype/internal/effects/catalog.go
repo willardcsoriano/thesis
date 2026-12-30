@@ -23,7 +23,7 @@ var ruleNotes = map[string]string{
 	"chmod":    "changes the mode of each operand, and with -R of everything under it (captured as a metadata record); an octal mode equal to the current one is no change",
 	"chown":    "changes ownership of each operand, recursively with -R (metadata record)",
 	"chgrp":    "as chown",
-	"sed":      "-i overwrites each file, and -i.SUF also leaves a backup; a script with w, W, or e is opaque; otherwise read-only",
+	"sed":      "-i overwrites each file, and -i.SUF also leaves a backup; a script not read as free of w, W, e and the w and e flags of s is opaque, and with -i it asks while the files edited are still saved; otherwise read-only",
 	"awk":      "-i inplace overwrites each file; a program with system(), a redirected print, or a piped getline is opaque; otherwise read-only",
 	"gawk":     "as awk",
 	"mawk":     "as awk",
@@ -32,7 +32,7 @@ var ruleNotes = map[string]string{
 	"tee":      "writes each file operand (- and devices excepted)",
 	"dd":       "writes the of= file; a raw device is unrecoverable",
 	"shred":    "unrecoverable whenever a target exists: it destroys content on purpose",
-	"sort":     "-o FILE writes FILE; otherwise read-only",
+	"sort":     "-o FILE writes FILE; --compress-program runs a program and is opaque; otherwise read-only",
 	"uniq":     "a second operand is an output file and is written",
 	"gzip":     "writes the compressed file (NAME.gz, or the -S suffix) and removes the original unless -k; the removal is captured, because the output is different bytes, not a move; -r walks directories, which are otherwise skipped; -c, -t, -l are read-only; -N on decompression and any option not modelled are unresolved",
 	"gunzip":   "as gzip, in reverse: each recognised suffix (.gz, .tgz to .tar, ...) is replaced, and a file with no recognised suffix is skipped",
@@ -48,8 +48,8 @@ var ruleNotes = map[string]string{
 	"zip":      "writes the archive (NAME.zip when the name has no suffix): an existing one is rewritten (captured), a new one created; -m deletes the inputs once archived (captured, since the archive is a copy), with -r whole directories; -d deletes entries inside the archive; any other option, and -m with a pattern zip matches itself, are unresolved",
 	"unzip":    "resolved by unzip -Z1: writes or creates each member and the directories above it, overwriting with -o and never with -n; -j drops directories; -L and -B rename what they write and are unresolved",
 	"rsync":    "resolved by rsync --dry-run --itemize-changes: creates, overwrites, and --delete removals; a remote host is unrecoverable; options that change the source, run a remote command, or write a file even in a dry run are unresolved",
-	"git":      "per subcommand: reset --hard captures HEAD and every dirty tracked file; clean is resolved by clean -n; checkout, restore, switch -f and stash capture the dirty tracked files they overwrite; checkout -b and stash record an inverse; rm and mv as the file rules; history rewrites, forced pushes, and branch or tag deletion are unrecoverable; an unknown subcommand is opaque",
-	"rename":   "resolved by rename -n (both the util-linux and the Perl tool): each rename is a move, and onto an existing name also an overwrite",
+	"git":      "per subcommand: reset --hard captures HEAD and every dirty tracked file; reset --soft and --mixed (the default) that name a commit record the commit the branch was on, and every reset but --soft also captures the index; clean is resolved by clean -n; checkout, restore, switch -f and stash capture the dirty tracked files they overwrite; checkout REV -- PATHS and restore --source=REV capture each file that differs from REV, and the index; checkout -b and stash record an inverse; rm and mv as the file rules; config that writes a setting, and remote set-url, are unrecoverable, because the old value is not kept; history rewrites, forced pushes, and branch or tag deletion are unrecoverable; an unknown subcommand is opaque",
+	"rename":   "resolved by rename -n -v, reading both output streams and the exit status (both the util-linux and the Perl tool): each rename is a move, and onto an existing name also an overwrite",
 	"prename":  "as rename",
 }
 
@@ -57,7 +57,7 @@ var ruleNotes = map[string]string{
 // treating as a single command. Compose=false makes each of them opaque.
 var compositionHandlers = []struct{ name, how string }{
 	{"transparent wrappers", "the wrapper's own options are skipped and the command it runs is analysed in its place; sudo and doas mark it privileged, so its targets are never resolved as the current user"},
-	{"find -delete, -exec, -execdir, -ok, -okdir", "the expression is rewritten so each action prints which action fired on which path, run read-only, and the inner command is analysed once per match (or once with all matches, for +)"},
+	{"find -delete, -exec, -execdir, -ok, -okdir", "the expression is rewritten so each action prints which action fired on which path, run read-only, and the inner command is analysed once per match (for +, once with all matches, or with those of each folder under -execdir); a command ends where find ends it, at ; or at a + straight after {}; a find that fails while listing is unresolved, and so is an action that runs or not by the result of a command find runs first (a ! before, or an -o, -prune or -quit after, an -exec ended by ;)"},
 	{"xargs", "the producer feeding it is proven read-only, run, and its output split exactly as GNU xargs would (-0, -d, -I, -n, -L, -r, NUL handling); the command is analysed per resulting invocation"},
 	{"sh, bash, zsh, dash, ksh, ash -c", "the string is parsed and analysed as a command line of its own; a script file or code piped in is not visible and asks"},
 	{"eval", "its arguments, joined by spaces, are analysed as a command line"},
@@ -105,7 +105,7 @@ var readOnlyConditional = []struct{ name, when string }{
 var dryRunAdapters = []struct{ forCmd, runs string }{
 	{"command substitution", "the substitution body, via bash -c, once the analysis finds it has no effects, no privilege, and nothing nondeterministic or written earlier on the line"},
 	{"xargs, while read loops", "the producer pipeline, via bash -c, under the same conditions; every resolver runs under strace, and one that opens a socket (network, name lookup, local service) is unresolved"},
-	{"find", "find with every action rewritten to -printf and every printing action to -true; refused if any action token survives"},
+	{"find", "find with every action rewritten to -printf and every printing action to -true, reading the exit status; refused if any action token survives"},
 	{"tar -x", "tar -tf ARCHIVE [members]"},
 	{"unzip", "unzip -Z1 ARCHIVE"},
 	{"rsync", "rsync ARGS --dry-run --itemize-changes"},

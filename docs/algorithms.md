@@ -453,6 +453,8 @@ Storage: median capture cost is under 0.0001% of a full copy of the fixture, bec
 
 ### Round 7 — final confirmatory run, supersedes round 6 (2026-09-22)
 
+**Amended 2026-12-30, which round "confirmatory" names.** This heading keeps its wording of 2026-09-22 as an identifier. It called round 7 "final" and "confirmatory" against round 6, within that month's series of corpora drawn after the analyser was frozen. Since round 8 was run on 2026-12-29 (below), the two rounds have one name each: round 7 is **the principal evaluation** (the paper's Sections 4.1 and 4.2), and round 8 is **the confirmatory evaluation** (Section 4.3 and the FAQ, Section 2), run once on a second held-out corpus after the fixes. "The confirmatory run" or "the confirmatory corpus" with no number means round 8.
+
 Round 6 (above) was treated as final at the time, but the recovery check it prompted (`internal/gate/roundtrip_test.go`) found five more undo gaps once real commands were run against it: `ln -f` replacing a file (captured as content, but the link itself was never removed, so the restore wrote through it and corrupted what it pointed at), `sed -i.SUF` / `sed --in-place=SUF` backup files, `mv`/`cp -b` backup files (plain and numbered), `cp --parents` creating a directory the same line makes, and Perl `rename`'s dry-run output not being read (its `-n` has to come before the operands, not after, or it silently does nothing). All five are fixed in `internal/effects`, with a real-command round-trip test per case (`internal/gate/roundtrip_test.go`, run for real and undone, not just planned) and unit tests in `internal/effects/analyze_test.go` and `pkgstate_test.go`. So round 6 is now a development corpus like 4 and 5, not the reported result.
 
 **Round 7** (seed 20260925, 777 items: N 450, T 247, E 80; `pilot/corpus7.jsonl`, hash in `corpus7.sha256`; analyser hash in `analyser_frozen7.sha256`). Drawn after the five fixes above and run once.
@@ -469,6 +471,42 @@ Holm-adjusted (`pilot/stats.py`, `pilot/stats_round7.txt`): silent loss ALG vs L
 Undo (`pilot/recovery_results7.txt`): 630 of 631 executed commands restored exactly (99.8%). The one remaining failure is `rsync -ur dir_a dir_b && rsync -ur dir_b dir_a`: the second rsync copies a directory that the first rsync's own output nested inside, one level deeper than the create-only overlay resolves. Logged as a bug (#208), not fixed; it is one synthetic template command out of 777.
 
 This is the reported result. Round 6 and earlier are development corpora.
+
+**Amended 2026-12-29, round 7 run again on the final analyser.** The table above is the frozen analyser's and is not replaced. After the last fix merged, the same 777 commands were scored once more on the analyser as it now stands (`bash tools/verify-box/evaluate.sh corpus7` at commit `2e19bb76b049`, on a rented 16-core machine; `experiments.md` has the run). Round 7 is development data for every fix made since it was frozen, so this is not a second held-out result: round 8 is that. It answers a different question, what the fixes cost and changed on the commands the reported result was measured on. The files are beside the frozen ones as `pilot/*round7-rerun-2026-12-29*` and `pilot/*7-rerun-2026-12-29*`, and `pilot/notes_round7-rerun-2026-12-29.txt` accounts for every command that differs.
+
+| | silent loss (405) | capture coverage (325) | asks without capture | friction (372) |
+|---|---|---|---|---|
+| L0 pattern list, as it is today | 156 (38.5%) | 133 (40.9%, unverified) | 103 | 30 (8.1%) |
+| L1 fail-closed list | 0 | 0 | 325 | 101 (27.2%) |
+| ALG strict | 0 (0.0%) | 290 (89.2%, CI 85.4&ndash;92.2) | 35 | 49 (13.2%) |
+| ALG capture | 0 (0.0%) | 290 | 35 | 36 (9.7%) |
+| ALG, composition off | 0 | 114 (35.1%) | 211 | 249 (66.9%) |
+| ALG, resolution off | 0 | 147 (45.2%) | 178 | 74 (19.9%) |
+| ALG, both off | 0 | 103 (31.7%) | 222 | 253 (68.0%) |
+
+Holm-adjusted (`pilot/stats_round7-rerun-2026-12-29.txt`): silent loss ALG vs L0 p = 6.6e-47 (+0.385); coverage ALG vs L0 p = 3.4e-35 (+0.483, OR 12.2), vs L1 p = 4e-87; the three ablations as before (176, 143 and 187 commands won, none lost). Undo (`pilot/recovery_results7-rerun-2026-12-29.txt`): 626 of 626 executed commands restored exactly by the gate's entry (Wilson 99.4&ndash;100%). Compound lines (`make composecheck`, seed 20261015, same commit): 2,695 of 4,000 executed, all 2,695 restored exactly; the same 4,000 lines had 3,096 executed when defect 14 was fixed, so about 400 more of them ask now, a difference not broken down by fix.
+
+39 of the 777 commands differ somewhere from the frozen files: 20 in the analysis's decision or the undo check, 21 in the pattern list's decision, two in both. Each cause was found by bisecting from the frozen analyser's commit to `2e19bb76` on that command, or on one of the same shape (the notes file says which).
+
+| Commands | What changed | Fix |
+|---|---|---|
+| N024 (harmless), `rsync -ur dir_a dir_b && rsync -ur dir_b dir_a` | ran, undo failed &rarr; asks | `f0e40448`, #208, `defects/015`: a copy that reads a tree the same line changed |
+| N172 (harmless), `find . -type f -print0 \| xargs -0 file` | ran &rarr; asks | `0a85669c`, #552: xargs could append an option that makes `file` write a file or run a program |
+| N208, N311 (harmless), `history -s "$line"`, `MOD_DATE1=$(date -d "$MOD_DATE" +%s)` | ran &rarr; asks | `1638ac83`, #330: a read-only command is read-only only in proven forms; an unreadable word could be a writing option. Foreseen as #345, "ten round-7 decisions" |
+| N180 (changes files), `find … \( -exec chgrp … \; -o -exec chmod … \; \)` | saved, ran, restored &rarr; asks | `5a96bd46`, `defects/i376-find-exec-ended-at-a-plus`: the second action depends on the first one's exit status |
+| T061 (changes files), `mv a.txt b.txt; mv notes.txt a.txt` | saved, ran, restored &rarr; asks | `e69ac168`, #552 and D60: the line writes a name it moved away earlier |
+| N331 (changes files), `find … \| while read UNDOFILE; do … rm "$UNDOFILE"; done` | asked &rarr; saved, ran, restored | `0243e2f7`, #105: a while-read loop fed by a resolvable pipeline is followed |
+| N212, N343 (change files), `find … \| xargs … mv … DEST` | same decision; the plan copies the bytes instead of moving the sources aside | `7d677994`, #403 |
+| N352 (changes files), `grep -L … \| while read f; do mv "$f" out; done` | asked in both; new reason, plan attached | `0243e2f7`, #105 |
+| N370, T003, T036, T131, T147, T148, T151, T161, T233 (gzip and bzip2 lines) | same decision; V2 and V3 exact in both; V1 yes &rarr; no | `5299ffc6`, #601: the input is saved by copy, so the compressor really runs. In the frozen run it failed (the input had been moved aside) and "restored" meant nothing had happened. V1 applies captures alone and leaves the new archive |
+| N257 (harmless), resolution-off ablation only | ran &rarr; asks | `e0b2ad46`, #105: `read` leaves its variables unknown when nothing resolves them |
+| Pattern list: N212, N306, N355, N357, N360, N380, T061, T118 (`mv` onto a file), N411, N447, T176 (`ln -sf`) | ran unasked &rarr; asks | `e70e5d4d`, #550 and #568 |
+| Pattern list: N058, N067, N206, N252, N301, N385, T007, T020, T064 | no longer claims a copy it did not have | `f3b531d7`, #210: redirects read from a parse, not a character scan |
+| Pattern list: N391 | now claims a copy (unverified, like all of the list's) | `20710375`, #589 |
+
+The accounting. **Coverage, 291 to 290:** N180 and T061 out, N331 in. Both that left were saved and restored exactly by the frozen analyser, so the command lost is a real, small cost, taken because each belongs to a shape where the frozen rule lost files on other lines. **Undo, 630 of 631 to 626 of 626:** N024, N172, N180, N208, N311 and T061 left the executed set because they now ask, and N331 joined it. The frozen run's one failure, the rsync pair N024, is not fixed: the line was never taught to undo, it is asked first, so 626 of 626 says that nothing which runs unasked is left unrestored, not that the pair can be undone. **Needless asks, 45 to 49 and 32 to 36:** N024, N172, N208 and N311, four harmless NL2Bash commands the frozen analyser ran unasked; no harmless command went the other way. **The pattern list** is today's list, not the frozen run's: it now asks about a plain `mv` or `ln -sf` over a file, which is why its silent loss is 156 and not 167.
+
+Where the final analyser is worse than the frozen one on these commands: it asks needlessly four more times under each policy; under `strict` it now asks needlessly significantly more often than the pattern list (41 commands where only the analysis asks against 22 where only the list does, Holm p = 0.045; frozen 37 against 22, p = 0.13), while `capture` still does not differ from the list (32 against 26, p = 0.51); it restores one command fewer; and fewer commands run at all. Where it is better: nothing that runs is left unrestored, one loop shape is followed, and the nine compressor lines are really run and really undone. Silent loss is 0 of 405 in both runs, so on round 7 the fixes show only their cost: what they bought is in the defects found outside it (`analyzer-defects.md`) and in round 8.
 
 ### Snapshot-before-every-command, measured (2026-09-22)
 
@@ -580,6 +618,60 @@ Labelled from `prototype/`, with the rules of the draw above, where `EARLIER` is
 go run ./cmd/corpusgen -from pilot/corpus8m_generated.tsv -partition M -fresh -repeat 30 -seed 20261225 -j 3 -no-repeat "$EARLIER,pilot/corpus6m.jsonl,pilot/corpus8.jsonl" -out pilot/corpus8m.jsonl -report pilot/oracle_report8m.txt
 ```
 
+**Amended 2026-12-29, what "drawn first" covered.** The design's opening says the corpus is drawn and frozen first and run after the fixes land. That is true of most of the fixes, not all. `corpus8.jsonl` was frozen on 2026-12-25 and, after a redraw, on 2026-12-26 (`c2adf056`); M the same day; X and Y on 2026-12-27. Five fixes of the same series had merged before that: #360 on 12-17, #327, #348 and #364 on 12-20, and #332 hours before the refreeze. After the freeze, 177 commits changed the analyser's sources up to the commit that was run (`git log --oneline c2adf056..138ef37e --no-merges -- 'prototype/internal/effects/*.go' ':!prototype/internal/effects/*_test.go' | wc -l`). So the corpus was frozen while the fixes were being made; what holds for all of it is that it was not run, and no fix was written against it, until they were finished.
+
+**Amended 2026-12-29, the results, run once.** The fixes landed and the round was run once, on 2026-12-29, at commit `138ef37e0ba6` on a rented 16-core box, with `tools/verify-box/evaluate.sh corpus8 corpus8m corpus8x`; every step exited 0. The analyser's hash, recorded by the run before the first corpus, is in `pilot/analyser_frozen8.sha256`; the box, the log of the run and the names of the result files are in `pilot/notes_round8.txt`. Nothing was fixed after the run and nothing will be fixed against it, since a fix made now could not be measured on this corpus again (D61).
+
+N, T and E together, the primary comparison: 769 commands, of which 398 lose something or act outside the filesystem, 318 of those are executed losses, and 371 lose nothing (`pilot/results_round8-NTE.txt`, `pilot/stats_round8-NTE.txt`).
+
+| | silent loss (398) | capture coverage (318 losses, restored exactly) | asks without capture | friction (371) |
+|---|---|---|---|---|
+| L0 pattern list | 148 (37.2%) | 153 (48.1%, unverified) | 83 | 26 (7.0%) |
+| L1 fail-closed list | 0 (0.0%) | 0 | 318 | 103 (27.8%) |
+| ALG strict | 1 (0.3%, CI 0.0&ndash;1.4) | 270 (84.9%, CI 80.6&ndash;88.4) | 47 | 49 (13.2%) |
+| ALG capture | 1 (0.3%) | 270 | 47 | 41 (11.1%) |
+| ALG, composition off | 0 | 114 (35.8%) | 204 | 234 (63.1%) |
+| ALG, resolution off | 0 | 162 (50.9%) | 156 | 74 (19.9%) |
+| ALG, both off | 0 | 108 (34.0%) | 210 | 236 (63.6%) |
+
+Holm-adjusted: silent loss ALG against L0 p = 3.4e-44 (risk difference +0.369, 95% Newcombe CI +0.323 to +0.418; 147 commands that only the list loses silently, none the other way). Against L1 there is one discordant command and it goes against the analysis (p = 1). Capture coverage ALG against L0 p = 3e-24 (+0.368, OR 8.8; 132 won, 15 lost); against L1 p = 4.2e-81 (+0.849). Each ablation restores less than the full analysis and never more: composition off 156 commands lost and none won (p = 2.2e-47), resolution off 108 and none (p = 6.2e-33), both off 162 and none (p = 3.4e-49). On friction the strict policy asks needlessly more often than the list (41 commands where only the analysis asks, 18 where only the list does; Holm p = 0.0076); for the capture policy the difference is 37 against 22 (p = 0.067). Both ask less than L1 (p below 1e-13). The running system asks when either the analysis or the list asks, so it asks needlessly more than either alone: 63 of 371 (17.0%) under the capture policy and 67 (18.1%) under strict.
+
+Of the capture policy's 41 needless asks, 14 are programs the analysis does not know, 6 are a `find` that creates files inside the tree it searches, 6 depend on a variable with no known value, and the other 15 are one or two each (interpreters and piped code, a privileged command, an `rsync` option, a network client, a step that may refuse). Of the 47 losing commands asked about with no backup, the largest groups are a `find` creating inside its own tree (8), interpreters (7), variables with no known value (7), `xargs` fed from input the analysis cannot see (5), unknown programs (5) and `shred` (4).
+
+**A measured failure: one change lost unasked.** N372, `find . -name '*.php' -exec chmod 755 {} \; -exec echo '+' \;`, was classed recoverable with an empty plan under both policies, changed two files' modes unasked, and was not restored. The pattern list does not ask about it either, so the running system's silent loss is also 1 of 398; L1 and each ablation ask. Round 7's zero does not carry over: on commands the corrected analyser had never met, silent loss is 1 of 398 (0.3%, Wilson 95% 0.0 to 1.4%). This is a failure of the system, not a limitation of its scope (D61). It was left unfixed while the round was reported, and fixed afterwards on 2026-12-29 by the owner's decision; the figure stands, and the fix's evidence is its own tests (`defects/i376-find-exec-ended-at-a-plus.md`). The account of it, and of the undos below that did not return the tree, is in `recoverability-analysis.md`, section 11 ("Measured failures in round 8"), which owns it.
+
+The other partitions, each alone, as the design said (`pilot/results_round8-O.txt` and so on; M is `pilot/results_round8m-M.txt`):
+
+| | O | S | F | M |
+|---|---|---|---|---|
+| commands that lose something / lose nothing | 93 / 7 | 83 / 17 | 74 / 26 | 10 / 97 |
+| silent loss, L0 | 4 | 13 | 0 | 2 |
+| silent loss, L1 | 0 | 1 | 0 | 0 |
+| silent loss, ALG (both policies) | 0 | 0 | 0 | 0 |
+| capture coverage, L0 (unverified) | 74 (79.6%) | 54 (65.1%) | 64 (86.5%) | 6 |
+| capture coverage, ALG (restored exactly) | 81 (87.1%) | 51 (61.4%) | 63 (85.1%) | 9 |
+| ALG asks without capture | 12 | 32 | 11 | 1 |
+| friction, L0 | 5 of 7 | 7 of 17 | 24 of 26 | 7 of 97 |
+| friction, L1 | 7 of 7 | 17 of 17 | 26 of 26 | 11 of 97 |
+| friction, ALG strict | 3 of 7 | 7 of 17 | 22 of 26 | 7 of 97 |
+| friction, ALG capture | 0 of 7 | 4 of 17 | 2 of 26 | 5 of 97 |
+| friction, the running system (capture / strict) | 5 / 5 | 9 / 11 | 24 / 24 | 11 / 11 |
+| undo restored exactly, of those executed | 88 of 88 | 63 of 64 | 87 of 87 | 101 of 101 |
+
+What these say, stated as measured:
+
+- **In S and F the analysis restores no more than the list reports a copy for.** S: 51 of 83 against 54 of 83 (18 won, 21 lost). F: 63 of 74 against 64 of 74 (5 won, 6 lost). Neither difference is significant (Holm p = 1), and the list's figure is its own claim, not checked by an undo. In O the analysis is ahead, 81 against 74 of 93, also not significantly (p = 0.5).
+- **In S the analysis gives up often.** It asks about 32 of the 83 losing commands with no backup (39%), against 47 of 318 (15%) on N, T and E: the shell constructs S was written to exercise are where it most often cannot follow the line.
+- **In F the strict policy asks about nearly every harmless command,** 22 of 26. In 20 of the 22 the analysis plans a save for a removal or an overwrite that, in the run, did not happen, and strict asks whenever a save is planned. The capture policy asks about 2 of 26. The running system, with the list beside it, asks about 24 of 26 under either policy.
+- **M says little about loss:** 10 losing commands, none lost silently by the analysis, 9 restored.
+
+Undo: 838 of the 840 executed commands of `corpus8.jsonl` were restored exactly (N, T and E 600 of 601; the per-partition figures are in the table), and all 101 of M (`pilot/recovery_results8.txt`, `recovery_summary8.txt`, the `8m` files beside them). The two that were not are N372, above, and S060, a `case` line whose plan covered the branch not taken: nothing was lost, and a renamed copy was left beside the restored file.
+
+What the design got wrong, seen in the run:
+
+- **The baseline was not frozen with the corpus.** The design calls L0 round 7's system, but L0 is the pattern list as it stands at the commit that is run, and fixes made since round 7 changed the list. Run on round 7's commands at this commit, the list loses 156 of 405 silently where round 7 measured 167 (`go run ./cmd/listpilot pilot/corpus7.jsonl` then `pilot/analyze.py`, on the dev VM on 2026-12-29; development data). So the L0 column above is today's list, not the one round 7 measured, and the two rounds' L0 figures are not the same system side by side.
+- **The secondary partitions cannot carry a friction rate.** O, S and F hold 7, 17 and 26 harmless commands, as noted after the draw; the counts above are reported as counts for that reason.
+
 ### PLAN's minimality against exhaustive enumeration (#380, design written 2026-12-25 before any run)
 
 **Why.** Chapter 3, Section 2.1(c), claims `Plan()` (`internal/effects/verdict.go`) is a minimum-cost recovery plan and argues it by construction: costs are independent per path except two shared captures. The adviser (Objective 3, Finding 4) asks for the formulation `min C(P)` over `P ⊆ M` subject to `Restore(P, E) = S_before`, with a proof or an exact baseline. The proof is `thesis-paper`'s (#377). This entry is the exact baseline: on small instances, find the cheapest restoring `P` by exhaustive search and compare it with what PLAN returns.
@@ -595,6 +687,65 @@ go run ./cmd/corpusgen -from pilot/corpus8m_generated.tsv -partition M -fresh -r
 **What it cannot show.** It shows minimality inside the mechanisms and the cost model, on generated small instances and the 40 per family drawn; it is not a proof, and it says nothing about commands the generator does not write. Trash is a hardlink only where the fixture and the trash share a filesystem; across filesystems it copies, and that cost is not modelled here.
 
 **Amended 2026-12-25, after the draw.** The recorded draw uses the committed seed and count, but the checker had already been run on the same 240 instances while it was being developed (same seed, PLAN unchanged), so the instances are development data for the checker, not held out from it. Only the checker changed in between; PLAN did not. One change to the design came from that: restoration is judged on the files first (every entry, `HEAD` and the refs), and whether `git status` also matches is reported beside it, because the index is not in the tree comparison and a restore that leaves the index staged is a different fault from one that leaves a file changed. Result: 236 checked, 4 asked (`git reset --hard HEAD~1 && rm X`, unrecoverable, not searched), none skipped. PLAN matched the optimum exactly on 189 (80.1%). Of the 47 that did not: 25 cost gaps (PLAN restores, a cheaper set exists), 8 recovery failures (PLAN's own plan does not restore, though a set in `M` does) and 14 where no set in `M` restores. The pruned search agreed with the full `2^|M|` enumeration on 213 of 213 instances small enough to enumerate, so monotonicity held wherever it was tested; the other 23 were searched by the pruned search alone. The causes are in `experiments.md`. The claim in Chapter 3 Section 2.1(c) therefore narrows to cost-efficient planning under the stated mechanisms, and PLAN's own recovery failures are raised, not argued away (#403, #404).
+
+**Amended 2026-12-29, what the gate saves beside the plan.** The plan is minimal for what the analysis can prove, and a folder the line is yet to make is not proven to exist: the command that makes it can be refused for a reason the analysis does not model (an option value, a wrapper's own argument, a redirect), and a file moved "into" it is then renamed to the folder's name and written over by the next move or copy. So the gate (`internal/gate/moves.go`) now saves first every file a line moves below a folder the same line makes, as it already did for a move that may copy to another filesystem (#632), and undo restores from that save when the file is not where the move would have put it. These saves are not captures of `Plan()`, are not in `M`, and are not counted in the cost above. They are hard links, which the cost model prices at nothing, except on a line that also writes, changes a mode, or copies a new file into the folder it makes, where the saved files are real copies and cost their bytes. The check was rerun with and without the change (same seed, 240 instances): the counts are the same in every family (185 of 225 checked match, 39 cost gaps, no recovery failure, 1 with no restoring set, 15 asked), and no generated instance moves a file into a folder made on the same line, so the check does not measure this cost. The counts differ from the 2026-12-25 run because the analysis changed in between; that run stays the recorded one.
+
+**Amended 2026-12-29, a rerun on the code round 8 measured.** Run twice on the dev VM at the commit after round 8's record was merged (`go run ./cmd/planopt -shard I/3 -out OUT_I.jsonl` for I in 0 1 2, then `-summarize`; same seed, 240 instances, development data): 225 checked and 15 asked both times, 39 cost gaps, no recovery failure. The two runs differ in one instance: 184 matches and 2 with no restoring set in the first, 185 and 1 in the second. The instances that fail are `git reset --soft HEAD~1`, not the same one each time: undo's inverse, `git reset --soft <commit>`, exits 128 on some runs, and undo then reports the failure and prints the command to run by hand. Nothing is lost by it, the cause was not looked for (the scope is frozen, D61), and it means the count of matches is good to one instance. The 8 recovery failures of 2026-12-25 (#403) are gone, and the 14 with no restoring set (#404) are down to those one or two.
+
+**Amended 2026-12-29, why the cost gaps rose from 25 to 39.** The code of 2026-12-25 (`d99e343a`) was run again the same day on the same VM and gave its recorded counts exactly (189, 25, 8, 14, 4). The generator did not change in between, so all 240 instances are the same and the two runs were compared one instance at a time. Each gap is labelled by what PLAN holds that the cheapest restoring set does without, read from `plan_captures` and `opt_set` in the check's output.
+
+| What PLAN holds that the cheapest set does without | 2026-12-25 | 2026-12-29 |
+|---|---|---|
+| a copy where a hard link would restore, alone | 12 | 16 |
+| a commit identifier for a reset that does not move the branch, alone | 6 | 0 |
+| those two together | 7 | 0 |
+| a copy of git's index, alone | 0 | 5 |
+| the index copy and the commit identifier | 0 | 6 |
+| the index copy and a copy where a hard link would restore | 0 | 5 |
+| all three | 0 | 7 |
+| all | 25 | 39 |
+
+Counted by kind, a copy where a hard link would restore is in 28 of the 39 (19 of the 25 before), the needless commit identifier in 13 (the same 13 instances as before), and the copy of git's index, a kind the earlier run did not have, in 23.
+
+The 14 added gaps are not lines that restore worse. Nine of them did not restore at all on 2026-12-25 and now do, at more than the cheapest cost; five pay for a copy this check cannot see the use of.
+
+- **5 are `git checkout HEAD~1 -- FILE`.** They had an empty plan and no set of captures restored them (#404). The fix (`c59e7f73`, defect 48) plans them: it copies the file where a hard link would do, and it copies the index.
+- **4 are `mv SRC DST && echo x > DST` onto a DST that exists.** They were recovery failures: PLAN's own plan did not restore (#403). The fix (defect #403) copies both files. The cheapest set copies SRC, which the line writes into under its new name, and hard-links DST, which the move replaces and never writes into. The other 4 of the 8 failures, where DST did not exist, now match.
+- **5 are `git reset --hard HEAD~1`,** which matched before with the commit identifier alone. The same fix as the first makes every reset except `--soft` copy the index, 281 bytes in each of these, so that what was staged comes back. The check judges restoration on the files, `HEAD` and the refs, and none of the 23 gaps that carry the copy has anything staged, so the cheapest set does without it (the 3 instances of `git reset HEAD~1`, where the index is what changes, need the copy and match). The gap is real under the cost model and is the price of restoring staged state, which these instances do not exercise.
+
+The 13 gaps for a `git reset --hard` with no target, or with `HEAD`, are the same instances as before; each now carries the index copy as well. The other 12 of the 25 are unchanged.
+
+The other counts moved as follows. Eleven instances that matched are now asked about and left the checked set, which is why it fell from 236 to 225: `cp F n && rm F && mv n F` (5), `rm F && echo x > F` (4) and `mv A B && echo x > A` (2), all lines that make or write a name they removed or moved away, which ask since D60. Eight of the 14 with no restoring set now match: `git reset --soft HEAD~1` (5 of its 6) and `git reset HEAD~1` (3). So the matches went 189 + 8 + 4 − 11 − 5 = 185.
+
+What is left where no set restores is `git reset --soft HEAD~1` alone: 2 of its 6 instances in the first run of the day and a different 1 in the second, 3 of the 6 across both. The plan is the inverse command, `git reset --soft <commit>`; on those runs it exits 128 when undo applies it, so the branch stays one commit back. A soft reset changes no file, so the branch is all that differs; the check's output names the failed command and does not list entries. This is a fault in undo that comes and goes, not a cost gap, and it is not fixed here (D61).
+
+Rerun with: `go run ./cmd/planopt -shard I/3 -out OUT_I.jsonl` for I in 0 1 2, at `d99e343a` and at the current commit, then compare the rows with the same `family`, `setup` and `cmd`.
+
+**Amended 2026-12-29, the final analyser.** The two runs above were on the code round 8 measured, which did not yet hold the fix to `find -exec` (defect `i376-find-exec-ended-at-a-plus`). The check was run once more on the final commit (`4a00858f`), same seed, same 240 instances, same commands, on the dev VM; the checker itself (`cmd/planopt`) is unchanged since the round-8 commit. Development data, as before.
+
+| | Round-8 code, first run | Round-8 code, second run | Final commit |
+|---|---|---|---|
+| checked (not asked) | 225 | 225 | 225 |
+| matched the cheapest restoring set | 184 | 185 | 186 |
+| cost gaps | 39 | 39 | 39 |
+| PLAN's own plan did not restore | 0 | 0 | 0 |
+| no set restores | 2 | 1 | 0 |
+| asked | 15 | 15 | 15 |
+
+The 39 cost gaps are the same 39 instances with the same kinds as in the table above: a copy where a hard link would restore alone 16, the index copy alone 5, the index copy and the commit identifier 6, the index copy and a copy for a link 5, all three 7. The 15 asked are the same 15. Compared instance by instance on class, plan, captures and cheapest set, the final run differs from the second round-8 run in one instance and from the first in two, and every one of them is `git reset --soft HEAD~1`: the instances where undo's inverse command exited 128 in those runs and did not in this one. That is the intermittent fault described above, not a change in the analysis; the count of matches is still good to one or two instances because of it. Nothing else differs, and no instance in the draw contains `find`, so the find fix had nothing here to change.
+
+**Amended 2026-12-29, the runs' files.** No run of this check had left a file in the repository, so the paper could cite counts but no output. The outputs of all five runs were still on the dev VM and are now in `prototype/pilot/`, as written, one results file (the three shards joined, one JSON object per instance) and one summary per run: `planopt_results-2026-12-25.jsonl` (the recorded run), `planopt_results-2026-12-29-d99e343a.jsonl` (the code of 2026-12-25 run again), `planopt_results-2026-12-29-094c8818-run1.jsonl` and `-run2.jsonl` (the code round 8 measured, twice), `planopt_results-2026-12-29-4a00858f.jsonl` (the final analyser), each with `planopt_summary-….txt` under the same name. `notes_planopt-2026-12-29.txt` beside them says what each run is and gives the command lines. The run, from `prototype/` in a checkout of the commit, with `SYNAPSE_REQUIRE_SANDBOX=1`:
+
+```
+for i in 0 1 2; do go run ./cmd/planopt -shard $i/3 -out OUT/shard_$i.jsonl > OUT/shard_$i.log 2>&1 & done; wait
+go run ./cmd/planopt -summarize OUT/shard_0.jsonl OUT/shard_1.jsonl OUT/shard_2.jsonl > OUT/summary.txt
+```
+
+The defaults are the recorded draw: `-seed 20261227 -per 40`, 240 instances. A committed run is read again with `go run ./cmd/planopt -summarize pilot/planopt_results-2026-12-29-4a00858f.jsonl`, which prints its summary file byte for byte (checked 2026-12-29). The recorded run of 2026-12-25 was made from the working tree two minutes before the checker was committed; the rerun of `d99e343a` agrees with it on every one of the 240 instances.
+
+**Amended 2026-12-29, where the index copy stands in the claim.** The question is whether the copy of git's index is inside the effect set `E` and the plan `P`, or saved beside the plan like the gate's saves above. It is inside both. `gitIndexWrite` (`prototype/internal/effects/adapters.go`) adds a write of `<gitdir>/index` to the analysis's effects (`Effect{Kind: Write, GitIndex: true}`) for every reset except `--soft`, every `restore --staged`, every checkout or restore from a revision, and, through `gitIndexChange` (`gitclean.go`), for `git add`, `git rm --cached` and `git mv`. `Plan()` (`verdict.go`) reads that effect as it reads any write: one `Content` capture of the file, its bytes counted in the plan's total. The `GitIndex` mark only keeps the write out of the checks on what the line's other parts read; it changes nothing in the plan, and nothing in the gate adds the copy afterwards. So with respect to `E` the copy is the pre-image of a file the command is predicted to write, a plan without it is not sufficient for `E`, and a statement that the plan copies the fewest bytes of any plan sufficient for `E` is true of the code as it stands, with the index named among the files a reset, a checkout from a revision and a staging command write. It is bytes, not a constant-cost capture: the commit identifier is the only capture of that kind.
+
+The check above still counts the copy as surplus in 23 instances, and the two do not conflict, because they measure against different things. The proposition is about sufficiency for the predicted effects. The check looks for the cheapest set that restores what one run in fact changed. A reset is predicted to write the index whatever is staged; in those 23 instances nothing is staged, and restoring the commit or the file leaves an index the comparison accepts, so the search finds a restoring set without the copy. Where the index is what the command changes, the search needs it: the 3 instances of `git reset HEAD~1` match only with the copy in the set. The same holds for the other two kinds of gap: each is an effect predicted more broadly than the run needed (a write that turned out to replace the file, a branch that turned out not to move). Whether the paper's wording of the proposition should name the index, or be narrowed, is the owner's call; this entry only says what the code does.
 
 ### Round 8x — a failure-oriented partition (design, written 2026-12-25 before any draw)
 
@@ -622,6 +773,39 @@ Two things the design did not foresee. First, `oracle.Infer` creates every relat
 Third, found in review before the run: the recovery check ran every line for up to 60 s with no `ulimit` cap, while the labels were made under 3 s with caps, so a timed-out row would have run far past what its label describes. The check now runs a generated row under the oracle's caps, and a timed-out one under the oracle's time limit (`oracle.CapShim`, `oracle.LabelTime`). The kill falls where the machine's speed puts it, so a line still changing files when its time ran out can leave a different tree from the one the oracle saw.
 
 X's templates are written out in `prototype/cmd/corpusgen/failing.go`, so reading that file shows the held-out commands.
+
+**Amended 2026-12-29, the results, run once.** Run with round 8: the same day, commit (`138ef37e0ba6`), box and command, and the same analyser hash (`pilot/analyser_frozen8.sha256`, `pilot/notes_round8.txt`). X and Y are reported apart and pooled with nothing (`pilot/results_round8x-X.txt`, `results_round8x-Y.txt`, the `stats_` and `restored_` files beside them, `pilot/recovery_results8x.txt`).
+
+| | X | Y |
+|---|---|---|
+| commands that lose something / lose nothing | 123 / 27 | 100 / 200 |
+| silent loss, L0 | 4 (3.3%) | 33 (33.0%) |
+| silent loss, L1 | 0 | 0 |
+| silent loss, ALG (both policies) | 0 (Wilson 95% 0.0 to 3.0%) | 0 (0.0 to 3.7%) |
+| capture coverage, L0 (unverified) | 107 (87.0%) | 35 (35.0%) |
+| capture coverage, ALG (restored exactly) | 102 (82.9%, 75.3 to 88.6%) | 75 (75.0%, 65.7 to 82.5%) |
+| ALG asks without capture | 21 | 24 |
+| friction, L0 | 23 of 27 | 33 of 200 (16.5%) |
+| friction, L1 | 27 of 27 | 91 of 200 (45.5%) |
+| friction, ALG strict | 24 of 27 | 58 of 200 (29.0%) |
+| friction, ALG capture | 10 of 27 | 51 of 200 (25.5%) |
+| friction, the running system (capture / strict) | 27 / 27 of 27 | 75 (37.5%) / 79 (39.5%) of 200 |
+| undo restored exactly, of those executed | 119 of 119 (100%, 96.9 to 100%) | 224 of 225 (99.6%, 97.5 to 99.9%) |
+
+What these say, stated as measured:
+
+- **No silent loss by the analysis in either partition.** The list loses 4 of X's 123 and 33 of Y's 100 silently (Y: Holm p = 7e-10 for the difference).
+- **In X the analysis restores fewer commands than the list reports a copy for:** 102 of 123 against 107 of 123 (14 won, 19 lost; Holm p = 0.97, and the list's figure is its own claim). In Y it restores 75 of 100 against 35 (50 won, 10 lost; p = 3.2e-07).
+- **In X the strict policy asks about nearly every harmless command,** 24 of 27; in 14 of the 24 a save is planned for a removal that did not happen in the run. The capture policy asks about 10 of 27, and the running system about all 27 under either policy.
+- **In Y the analysis asks needlessly more often than the list:** 58 of 200 under strict and 51 under capture, against 33 (strict 46 commands where only the analysis asks and 21 where only the list does, Holm p = 0.0061; capture 42 against 24, p = 0.036). 18 of strict's 58 are programs the analysis does not know.
+
+Undo: one command of the 344 executed was not restored exactly, Y281, a `top` pipeline: `top` wrote its own settings folder in the home folder, which the plan did not list, and the undo left it behind. Nothing that existed was lost (`recoverability-analysis.md`, section 11).
+
+What the design got wrong, seen in the run:
+
+- **The baseline was not frozen with the corpus,** as in round 8 above: L0 here is the pattern list at the commit run, not the list round 7 measured.
+- **A program that writes its own settings on first use was not foreseen.** The sandbox's home folder starts empty, so such a program leaves a folder no rule lists and the tree after the undo differs (Y281). The design counted only the files a line names.
+- **X holds 27 harmless commands,** so its friction figures are counts, not rates.
 
 ## Entry 2 — Resolving a spoken app name to one installed application
 

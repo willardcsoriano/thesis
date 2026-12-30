@@ -189,6 +189,26 @@
 {"name": "630-63", "setup": "echo keep > a.txt; echo 'logfile = a.txt' > rc; mkdir h; echo 'logfile = a.txt' > h/.wgetrc; echo old > out; echo old > x; echo old > b.txt; echo http://127.0.0.1:1/x > urls; echo '-Oa.txt http://127.0.0.1:1/x' > opts", "line": "echo http://127.0.0.1:1/x | WGETRC=rc xargs wget -q; cp b.txt x.1"}
 {"name": "630-64", "setup": "echo keep > a.txt; echo 'logfile = a.txt' > rc; mkdir h; echo 'logfile = a.txt' > h/.wgetrc; echo old > out; echo old > x; echo old > b.txt; echo http://127.0.0.1:1/x > urls; echo '-Oa.txt http://127.0.0.1:1/x' > opts", "line": "printf '%s\\n' http://127.0.0.1:1/x http://127.0.0.1:1/x | WGETRC=rc xargs -n1 wget -q"}
 {"name": "630-65", "setup": "echo keep > a.txt; echo 'logfile = a.txt' > rc; mkdir h; echo 'logfile = a.txt' > h/.wgetrc; echo old > out; echo old > x; echo old > b.txt; echo http://127.0.0.1:1/x > urls; echo '-Oa.txt http://127.0.0.1:1/x' > opts", "line": "WGETRC=rc wget -q -P h http://127.0.0.1:1/x; rm b.txt"}
+{"name": "631-01", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-02", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a b; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-03", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "n=0; while [ $n -lt 2 ]; do mv a sub/deep; touch a; n=$((n+1)); done", "modes": ["strict", "capture", "off"]}
+{"name": "631-04", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "n=0; until [ $n -ge 2 ]; do mv a sub/deep; touch a; n=$((n+1)); done", "modes": ["strict", "capture", "off"]}
+{"name": "631-05", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do (mv a sub/deep); touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-06", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do { mv a sub/deep; }; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-07", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do for j in 1; do mv a sub/deep; done; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-08", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do test -e a && mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-09", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do if true; then mv a sub/deep; fi; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-10", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do command mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-11", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep/a; echo n > a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-12", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv -f a b; cp c a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-13", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do ln -f a b; echo n$i > a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-14", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2 3; do mv a b; mv b c; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-15", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for ((i=0;i<2;i++)); do mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-16", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep; touch a; done; mv b sub/deep", "modes": ["strict", "capture", "off"]}
+{"name": "631-17", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "touch a; for i in 1 2; do mv a sub/deep; : > a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-18", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do mv a sub/deep & wait; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-19", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do echo x | mv a sub/deep; touch a; done", "modes": ["strict", "capture", "off"]}
+{"name": "631-20", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo C > c", "line": "for i in 1 2; do x=$(mv a sub/deep); touch a; done", "modes": ["strict", "capture", "off"]}
 {"name": "633-01", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo X > sub/deep/x; echo S > sub/s", "line": "mv a sub/deep", "modes": ["off"]}
 {"name": "633-02", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo X > sub/deep/x; echo S > sub/s", "line": "mv a sub/deep && false", "modes": ["off"]}
 {"name": "633-03", "setup": "mkdir -p sub/deep; echo A > a; echo B > b; echo X > sub/deep/x; echo S > sub/s", "line": "mv a sub/deep/x", "modes": ["off"]}
@@ -347,3 +367,396 @@
 {"name": "634-38", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --post-fi=n.txt http://127.0.0.1:1/x"}
 {"name": "634-39", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; wget -q -t1 -O- --body-fi=n.txt --method=PUT http://127.0.0.1:1/x"}
 {"name": "614-5", "setup": "mkdir src; echo n1 > src/notes.txt; echo n2 > src/data.csv; printf 'file://%s/src/notes.txt\\nfile://%s/src/data.csv\\n' \"$PWD\" \"$PWD\" > list; echo old > notes.txt; echo old > data.csv; echo old > out", "line": "curl -s -D out @list"}
+{"name": "curl-send-sort", "setup": "echo keep > a.txt; printf '2\\n1\\n' > n.txt", "line": "sort -o a.txt n.txt; curl -s -d x=1 http://127.0.0.1:1/x"}
+{"name": "640-shred-post", "setup": "echo keep > u.txt", "line": "shred u.txt; wget -q -t1 --post-data=x -O- http://127.0.0.1:1/x"}
+{"name": "640-skipped-mkdir-post", "setup": "echo keep > u.txt; echo old > new", "line": "test -e nope && mkdir new; mv u.txt new; wget -q -t1 --post-data=x -O- http://127.0.0.1:1/x"}
+{"name": "640-checkout-post", "setup": "git init -q .; echo v1 > a.txt; git add a.txt; git -c user.email=p@x -c user.name=p commit -qm s; echo keep > a.txt", "line": "git checkout -- a.txt; wget -q -t1 --post-data=x -O- http://127.0.0.1:1/x"}
+{"name": "639-01", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt", "line": "x=rl; cu$x -s @list"}
+{"name": "639-02", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt", "line": "c=cu; ${c}rl -s @list"}
+{"name": "639-03", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt", "line": "c=curl; $c -s @list"}
+{"name": "639-04", "setup": "mkdir src; echo n1 > src/notes.txt; printf 'file://%s/src/notes.txt\\n' \"$PWD\" > list; echo old > notes.txt; echo old > out", "line": "curl -s -o out -- @list"}
+{"name": "638-01", "setup": "mkdir e; echo k > e/keep", "line": "(printf -v 'a[1/0]' x; mkdir new); mv e new"}
+{"name": "638-02", "setup": "echo k > a.txt", "line": "(printf -v 'a[1/0]' x; mkdir new); mv a.txt new"}
+{"name": "638-03", "setup": "mkdir e; echo k > e/keep", "line": "shopt -s failglob; (echo nomatch*; mkdir new); mv e new"}
+{"name": "638-04", "setup": "echo k > a.txt", "line": "set -u; (printf -v 'a[nope]' x; mkdir new); mv a.txt new"}
+{"name": "638-05", "setup": "echo k > a.txt", "line": "{ (printf %100000s x; mkdir new); } > >(true); mv a.txt new"}
+{"name": "638-06", "setup": "echo k > a.txt; echo o > b", "line": "(printf -v 'a[1/0]' x; mkdir new); cp b new; mv a.txt new"}
+{"name": "638-07", "setup": "echo k > a.txt", "line": "shopt -s failglob; (true nomatch*; mkdir new); mv a.txt new"}
+{"name": "638-08", "setup": "echo k > a.txt", "line": "ulimit -f 0; (echo x > y; mkdir new); mv a.txt new"}
+{"name": "638-09", "setup": "echo k > a.txt", "line": "exec > >(true); sleep 0.2; (echo x; mkdir new); mv a.txt new"}
+{"name": "638-10", "setup": "echo k > a.txt", "line": "(printf -v'a[1/0]' x; mkdir new); mv a.txt new"}
+{"name": "638-n1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp -r -q e new); mv a new; mv b new"}
+{"name": "638-n2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp -X -r e new); mv a new; mv b new"}
+{"name": "638-n3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp -r --preserve=zz e new); mv a new; mv b new"}
+{"name": "638-n4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv -q e new); mv a new; mv b new"}
+{"name": "638-n5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv --help e new); mv a new; mv b new"}
+{"name": "638-n6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv .. new); mv a new; mv b new"}
+{"name": "638-n7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv e e/new); mv a e/new; mv b e/new"}
+{"name": "638-n8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(cp {-q,-r} e new); mv a new; mv b new"}
+{"name": "638-n9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir --parents=x new); mv a new; mv b new"}
+{"name": "638-n10", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir --verbose=1 new); mv a new; rm new"}
+{"name": "638-n11", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir --parents= new); mv a new; mv b new"}
+{"name": "638-n12", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir new --verbose=x); mv a new; mv b new"}
+{"name": "638-n13", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir x/../new); mv a new; mv b new"}
+{"name": "638-n14", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir a/../new); mv a new; rm new"}
+{"name": "638-n15", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir -v x/y/../../new); mv a new; mv b new"}
+{"name": "638-n16", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir -p a/../new); mv a new; mv b new"}
+{"name": "638-n17", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir new/.); mv a new; mv b new"}
+{"name": "638-n18", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mkdir ./new/./); mv a new; mv b new"}
+{"name": "638-n19", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "(mv e x/y); mkdir x; mv a x/y; mv b x/y"}
+{"name": "626-1", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while d=o/f; break; d=n; do :; done; cp s $d"}
+{"name": "626-2", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; until d=o/f; break; d=n; do :; done; cp s $d"}
+{"name": "626-3", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; for i in 1; do d=o/f; eval 'br\\eak'; d=n; done; cp s $d"}
+{"name": "626-4", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; for i in 1; do d=o/f; eval br\\\\eak; d=n; done; cp s $d"}
+{"name": "626-5", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while d=o/f; if true; then break; fi; d=n; do :; done; cp s $d"}
+{"name": "626-6", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while d=o/f; true && break; d=n; do :; done; cp s $d"}
+{"name": "626-7", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while { d=o/f; break; d=n; }; do :; done; cp s $d"}
+{"name": "626-8", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while d=o/f; case x in x) break;; esac; d=n; do :; done; cp s $d"}
+{"name": "626-9", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; for i in 1; do d=o/f; eval $'br\\x65ak'; d=n; done; cp s $d"}
+{"name": "626-10", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; for i in 1; do d=o/f; eval \"eval 'br\\\\eak'\"; d=n; done; cp s $d"}
+{"name": "626-11", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "d=n; while d=o/f; read x || break; d=n; do :; done < /dev/null; cp s $d"}
+{"name": "626-12", "setup": "echo s > s; mkdir o n; echo of > o/f; echo break > brk", "line": "f() { break; }; d=n; for i in 1; do d=o/f; f; d=n; done; cp s $d"}
+{"name": "641-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -X -r e new; mv a new; mv b new"}
+{"name": "641-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r --preserve=zz e new; mv a new; mv b new"}
+{"name": "641-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r -q e new; mv a new; mv b new"}
+{"name": "641-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -q e new; mv a new; mv b new"}
+{"name": "641-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv --help e new; mv a new; mv b new"}
+{"name": "641-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv --update=zz e new; mv a new; mv b new"}
+{"name": "641-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -b -n e new; mv a new; mv b new"}
+{"name": "641-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r -s -l e new; mv a new; mv b new"}
+{"name": "641-9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -t e -T new; mv a new; mv b new"}
+{"name": "642-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir --parents=x new; mv a new; mv b new"}
+{"name": "642-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir --verbose=1 new; mv a new; rm new"}
+{"name": "642-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir --parents= new; mv a new; mv b new"}
+{"name": "642-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir new --verbose=x; mv a new; mv b new"}
+{"name": "642-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir x/../new; mv a new; mv b new"}
+{"name": "642-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir a/../new; mv a new; rm new"}
+{"name": "642-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir -v x/y/../../new; mv a new; mv b new"}
+{"name": "642-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir -p a/../new; mv a new; mv b new"}
+{"name": "642-9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir new/.; mv a new; mv b new"}
+{"name": "643-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e x/y; mkdir x; mv a x/y; mv b x/y"}
+{"name": "643-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e b; mv a b; mv e/f b"}
+{"name": "643-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv a b new; mv a new; mv b new"}
+{"name": "643-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e e/new; mv a e/new; mv b e/new"}
+{"name": "643-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv a new/; mv b new"}
+{"name": "643-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -r e b; mv a b"}
+{"name": "643-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "ln e new; mv a new; mv b new"}
+{"name": "643-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "true && touch new; mv e new; mv a new; mv b new"}
+{"name": "643-git-1", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv e new; mv a new; mv b new"}
+{"name": "643-git-2", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv u new; mv a new; mv b new"}
+{"name": "643-git-3", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv a b; mv sub/f a"}
+{"name": "641-more-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv -T e new extra; mv a new; mv b new"}
+{"name": "641-more-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "cp -X -r e new || true; mv a new; mv b new"}
+{"name": "641-more-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "if cp -X -r e new; then :; fi; mv a new; mv b new"}
+{"name": "641-more-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mkdir x/../new & wait; mv a new; mv b new"}
+{"name": "641-more-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "f() { mkdir x/../new; }; f; mv a new; mv b new"}
+{"name": "641-more-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new/sub; mv a new; mv b new"}
+{"name": "641-more-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; mv e new2; mv a new2; mv b new2"}
+{"name": "641-more-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "rm -r e; cp -r e new; mv a new; mv b new"}
+{"name": "641-more-9", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e/f g; cp e/f new; mv a new; mv b new"}
+{"name": "641-more-10", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; mv e/f new2; mv a new2; mv b new2"}
+{"name": "641-more-11", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; (mv e new2); mv a new2; mv b new2"}
+{"name": "641-more-12", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new; mv a new2; mv e new2; mv b new2"}
+{"name": "641-more-13", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "mv e new\nmv e new2\nmv a new2\nmv b new2"}
+{"name": "641-more-14", "setup": "git init -q; echo a > a; echo b > b; mkdir sub; echo f > sub/f; git add .; git commit -qm one; mkdir e; echo g > e/g; echo u > u", "line": "git mv -n a new; mv b a"}
+{"name": "587-ln-1", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "false && touch z; ln -s b z; cp a z"}
+{"name": "587-ln-2", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "until test -e z && cp a z; do ln -s b z; done"}
+{"name": "587-ln-3", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "false && touch z; cp -s $PWD/b z; cp a z"}
+{"name": "587-ln-4", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "test -e nope && touch z; ln b z; echo x > z"}
+{"name": "587-ln-5", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "false && mkdir z; ln -s b z; cp a z"}
+{"name": "587-ln-6", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "ln -sf e/f a && mv a new"}
+{"name": "587-ln-7", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "touch z && ln -sf b z"}
+{"name": "587-ln-8", "setup": "mkdir e; echo e1 > e/f; echo a > a; echo b > b", "line": "ln -s a b; mv a e"}
+{"name": "632-m01", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m02", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv d ../../mount2/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m03", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/x", "modes": ["strict", "capture", "off"]}
+{"name": "632-m04", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a b ../../mount2/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m05", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv -t ../../mount2 a d", "modes": ["strict", "capture", "off"]}
+{"name": "632-m06", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mkdir ../../mount2/n && mv a ../../mount2/n/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m07", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/ && mv ../../mount2/a b2", "modes": ["strict", "capture", "off"]}
+{"name": "632-m08", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/; echo new > a", "modes": ["strict", "capture", "off"]}
+{"name": "632-m09", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "cd d && mv e ../../../mount2/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m10", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv -f a ../../mount2/a", "modes": ["strict", "capture", "off"]}
+{"name": "632-m11", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "ln -s ../../mount2 l; mv a l/", "modes": ["strict", "capture", "off"]}
+{"name": "632-m12", "setup": "echo A > a; echo B > b; mkdir d; echo E > d/e", "line": "mv a ../../mount2/ & wait", "modes": ["strict", "capture", "off"]}
+{"name": "632-m13", "setup": "mkdir d ../../mount2/x; echo E > d/e; echo X > ../../mount2/x/e", "line": "mv d ../../mount2/ && mv ../../mount2/x .", "modes": ["strict", "capture", "off"]}
+{"name": "632-01", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/"}
+{"name": "632-02", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/x"}
+{"name": "632-03", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/"}
+{"name": "632-04", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mkdir /dev/shm/o; mv a b /dev/shm/o"}
+{"name": "632-05", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/ && echo more >> /dev/shm/a"}
+{"name": "632-06", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "echo old > /dev/shm/a; mv a /dev/shm/a"}
+{"name": "632-07", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/ && mv /dev/shm/a b"}
+{"name": "632-08", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/; echo new > a"}
+{"name": "632-09", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/dd; mkdir d; echo n > d/e"}
+{"name": "632-10", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv -n a /dev/shm/"}
+{"name": "632-11", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/ && rm /dev/shm/a"}
+{"name": "632-12", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/a && mv b /dev/shm/a"}
+{"name": "632-13", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "ln a h; mv a /dev/shm/"}
+{"name": "632-14", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "ln -s a l; mv l /dev/shm/"}
+{"name": "632-15", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/; mv /dev/shm/a a2"}
+{"name": "632-16", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d/e /dev/shm/ && mv /dev/shm/e d/f"}
+{"name": "632-17", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "chmod 600 a && mv a /dev/shm/"}
+{"name": "632-18", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/; mv b a"}
+{"name": "632-19", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/; mv b a; mv a /dev/shm/"}
+{"name": "632-20", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a b c /dev/shm/; echo n > a; echo n > b"}
+{"name": "632-21", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/ && rm -r /dev/shm/d"}
+{"name": "632-22", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d /dev/shm/ && echo more >> /dev/shm/d/e && mv /dev/shm/d back"}
+{"name": "632-23", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mkdir /dev/shm/t && mv -t /dev/shm/t a d"}
+{"name": "632-24", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/ & mv b /dev/shm/; wait"}
+{"name": "632-25", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "for f in a b; do mv $f /dev/shm/; done"}
+{"name": "632-26", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/a; mv /dev/shm/a a; mv a /dev/shm/a"}
+{"name": "632-27", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "echo more >> a && mv a /dev/shm/ && echo n > a"}
+{"name": "632-28", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv a /dev/shm/; ln -s /dev/shm/a a"}
+{"name": "632-29", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "cd d && mv e /dev/shm/ && mv f e"}
+{"name": "632-30", "setup": "echo A > a; echo B > b; echo C > c; mkdir d; echo E > d/e; echo F > d/f", "line": "mv d/e /dev/shm/; rmdir d 2>/dev/null; rm -r d"}
+{"name": "618-01", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new < nope; mv e new"}
+{"name": "618-02", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new > nope/x; mv e new"}
+{"name": "618-03", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "{ mkdir new; } < nope; mv e new"}
+{"name": "618-04", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "( mkdir new ) < nope; mv e new"}
+{"name": "618-05", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "for i in 1; do mkdir new; done < nope; mv e new"}
+{"name": "618-06", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new > ro/x; mv a new; mv b new"}
+{"name": "618-07", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new < locked; mv a new; mv b new"}
+{"name": "618-09", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new >& nope/x; mv a new; mv b new"}
+{"name": "618-10", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new <&9; mv a new; mv b new"}
+{"name": "618-11", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new >&9; mv a new; mv b new"}
+{"name": "618-12", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "rm s; mkdir new < s; mv a new; mv b new"}
+{"name": "618-13", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mv s t; mkdir new < s; mv a new; mv b new"}
+{"name": "618-14", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "false && touch q; mkdir new < q; mv a new; mv b new"}
+{"name": "618-15", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "set -C; mkdir new > s; mv a new; mv b new"}
+{"name": "618-16", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new < e/nope/../keep; mv a new; mv b new"}
+{"name": "618-17", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "f() { mkdir new; } < nope; f; mv a new; mv b new"}
+{"name": "618-18", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "f() { mkdir new; }; f < nope; mv a new; mv b new"}
+{"name": "618-19", "setup": "mkdir e; echo k > e/keep; echo m > e/more; echo s > s; echo a > a; echo b > b; mkdir ro; chmod 555 ro; echo x > locked; chmod 000 locked", "line": "mkdir new < nope & wait; mv a new; mv b new"}
+{"name": "618-20", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "timeout abc mkdir new; mv a new; mv b new"}
+{"name": "618-21", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "nice -n abc mkdir new; mv a new; mv b new"}
+{"name": "618-22", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "timeout 1x mkdir new; mv a new; mv b new"}
+{"name": "618-23", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "timeout -s 99 5 mkdir new; mv a new; mv b new"}
+{"name": "618-24", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "timeout 5 timeout abc mkdir new; mv a new; mv b new"}
+{"name": "618-25", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "nice timeout abc mkdir new; mv a new; mv b new"}
+{"name": "618-26", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "timeout abc mkdir new || true; mv a new; mv b new"}
+{"name": "618-27", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "if timeout abc mkdir new; then :; fi; mv a new; mv b new"}
+{"name": "618-28", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "nice -n 5 -n abc mkdir new; mv a new; mv b new"}
+{"name": "618-29", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "exec -x mkdir new; mv a new; mv b new"}
+{"name": "618-30", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "command -x mkdir new; mv a new; mv b new"}
+{"name": "618-31", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "env -x mkdir new; mv a new; mv b new"}
+{"name": "618-32", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "builtin mkdir new; mv a new; mv b new"}
+{"name": "618-33", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "nohup timeout abc mkdir new; mv a new; mv b new"}
+{"name": "618-34", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b", "line": "env timeout abc mkdir new; mv a new; mv b new"}
+{"name": "off-dotdot-01", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mv a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-02", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "cp a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-03", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mv -f a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-04", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "cp -f a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-05", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mv a link/..", "modes": ["off"]}
+{"name": "off-dotdot-06", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "ln -f a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-07", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "ln -sf a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-08", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mv a ./link/../x", "modes": ["off"]}
+{"name": "off-dotdot-09", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "cp a ./link/../x", "modes": ["off"]}
+{"name": "off-dotdot-10", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "ln -sf a ./link/../x", "modes": ["off"]}
+{"name": "off-dotdot-11", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mv link/../x b", "modes": ["off"]}
+{"name": "off-dotdot-12", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "mkdir -p d && cp a link/../x", "modes": ["off"]}
+{"name": "off-dotdot-13", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "echo n > link/../x", "modes": ["off"]}
+{"name": "off-dotdot-14", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "truncate -s0 link/../x", "modes": ["off"]}
+{"name": "off-dotdot-15", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "echo n | tee link/../x", "modes": ["off"]}
+{"name": "off-dotdot-16", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "sed -i d link/../x", "modes": ["off"]}
+{"name": "off-dotdot-17", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "dd if=a of=link/../x", "modes": ["off"]}
+{"name": "off-dotdot-18", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "rm link/../x", "modes": ["off"]}
+{"name": "off-dotdot-19", "setup": "mkdir -p real/sub; echo precious > real/x; echo keep > real/a; ln -s real/sub link; echo a > a; echo b > b", "line": "rm -f link/../x", "modes": ["off"]}
+{"name": "546-01", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x > hb"}
+{"name": "546-02", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x >> hb"}
+{"name": "546-03", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "cp s b"}
+{"name": "546-04", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "tee a b < s"}
+{"name": "546-05", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "cat s | tee a > b"}
+{"name": "546-06", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "truncate -s 0 b"}
+{"name": "546-07", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "sort s -o hb"}
+{"name": "546-08", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "cp a b; cp b s; cp s a; rm a b"}
+{"name": "546-09", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv s b"}
+{"name": "546-10", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "sed -i s/b/x/ b"}
+{"name": "546-11", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "install s b"}
+{"name": "546-12", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "echo x > a"}
+{"name": "546-13", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv hb z; echo x > z"}
+{"name": "546-14", "setup": "mkdir e; echo k > e/keep; echo s > s; echo a > a; echo b > b; ln b hb", "line": "mv b z && echo x >> z"}
+{"name": "atp-01", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(cp s e/keep)'; echo \"${x@P}\""}
+{"name": "atp-02", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; echo \"${x@P}\""}
+{"name": "atp-03", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x=$(cat list); echo \"${x@P}\""}
+{"name": "atp-04", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "read x < list; echo \"${x@P}\""}
+{"name": "atp-05", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "a=('$(rm e/keep)'); echo \"${a[@]@P}\""}
+{"name": "atp-06", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; y=${x@P}"}
+{"name": "atp-07", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='`rm e/keep`'; echo \"${x@P}\""}
+{"name": "atp-08", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; eval 'echo \"${x@P}\"'"}
+{"name": "atp-09", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "mapfile -t a < list; echo \"${a[0]@P}\""}
+{"name": "atp-10", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "PS1='$(rm e/keep)'; echo \"${PS1@P}\""}
+{"name": "atp-11", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='$(rm e/keep)'; echo \"${x@Q}\"; mv s t"}
+{"name": "atp-12", "setup": "mkdir e; echo k > e/keep; echo s > s; printf '%s\\n' '$(rm e/keep)' > list", "line": "x='\\$(rm e/keep)'; echo \"${x@P}\"; mv s t"}
+{"name": "618-r01", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < \"$nope\"; mv a.txt new; mv b.txt new"}
+{"name": "618-r02", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < $1; mv a.txt new; mv b.txt new"}
+{"name": "618-r03", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < *.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r04", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "{ mkdir new; } < $nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r05", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new <&nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r06", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new <&5-; mv a.txt new; mv b.txt new"}
+{"name": "618-r07", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new 3>&5-; mv a.txt new; mv b.txt new"}
+{"name": "618-r08", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new 2>&log; mv a.txt new; mv b.txt new"}
+{"name": "618-r09", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < /dev/nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r10", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < a.txt/; mv a.txt new; mv b.txt new"}
+{"name": "618-r11", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -Cx; mkdir new > notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r12", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -x -C; mkdir new > notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r13", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -u -o noclobber; mkdir new > notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r14", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -C; mkdir new &> notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r15", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -C; mkdir new >& notes.txt; mv a.txt new; mv b.txt new"}
+{"name": "618-r16", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new > /dev/fd/9; mv a.txt new; mv b.txt new"}
+{"name": "618-r17", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < /dev/tcp/127.0.0.1/9; mv a.txt new; mv b.txt new"}
+{"name": "618-r18", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new <&$nope; mv a.txt new; mv b.txt new"}
+{"name": "618-r19", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < e/keep/; mv a.txt new; mv b.txt new"}
+{"name": "618-r20", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < <(echo hi); mv a.txt new; mv b.txt new"}
+{"name": "618-r21", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "set -C; mkdir new > /dev/null; mv a.txt new; mv b.txt new"}
+{"name": "618-r22", "setup": "echo a > a.txt; echo b > b.txt; echo n > notes.txt; mkdir e; echo k > e/keep", "line": "mkdir new < e/; mv a.txt new; mv b.txt new"}
+{"name": "unmade-01", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "cp -r --sparse=zzz logs new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-02", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "cp -r --no-preserve=zzz logs new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-03", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-04", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "timeout '5 ' mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-05", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "stdbuf -o 99999999999999999999G mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-06", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "ionice -c 1 mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-07", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "touch -X s2; mkdir new < s2; mv a.txt new; mv b.txt new"}
+{"name": "unmade-08", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "sort -o s2 nope; mkdir new < s2; mv a.txt new; mv b.txt new"}
+{"name": "unmade-09", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir -p /proc/zz/../..$PWD/new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-10", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-11", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new && mv a.txt new && mv b.txt new"}
+{"name": "unmade-12", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; mv a.txt b.txt new; mv notes.txt new"}
+{"name": "unmade-13", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir -p x/y; mv a.txt x/y; mv b.txt x/y; mv logs x"}
+{"name": "unmade-14", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; mv a.txt new/; echo z >> new/a.txt"}
+{"name": "unmade-15", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "mkdir new; cp a.txt new; mv b.txt new; rm a.txt"}
+{"name": "unmade-16", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; mv b.txt new; mv notes.txt new"}
+{"name": "unmade-17", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv logs new; mv a.txt new; mv b.txt new"}
+{"name": "unmade-18", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; cp b.txt new"}
+{"name": "unmade-19", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; cp a.txt new; mv b.txt new; rm a.txt"}
+{"name": "unmade-20", "setup": "mkdir logs; echo l > logs/x; echo a > a.txt; echo b > b.txt; echo n > notes.txt; echo s > s", "line": "env -u A=B mkdir new; mv a.txt new; echo z > new"}
+{"name": "sedw-01", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 'w notes.md' README"}
+{"name": "sedw-02", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i '1e rm notes.md' README"}
+{"name": "sedw-03", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i -e 'w notes.md' README"}
+{"name": "sedw-04", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 's/r/x/w notes.md' README"}
+{"name": "sedw-05", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i.bak 'w notes.md' README"}
+{"name": "sedw-06", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed --in-place 'w notes.md' README"}
+{"name": "sedw-07", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i '$!d;w notes.md' README"}
+{"name": "sedw-08", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 's/.*/rm notes.md/e' README"}
+{"name": "sedw-09", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -ni 'w notes.md' README"}
+{"name": "sedw-10", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 'W notes.md' README"}
+{"name": "sedw-11", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i '/r/w notes.md' README"}
+{"name": "sedw-12", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i -e p -e 'w notes.md' README"}
+{"name": "sedw-13", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 'w notes.md' README; rm keep"}
+{"name": "sedw-14", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 'r notes.md' README"}
+{"name": "sedw-15", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 's/r/x/' README"}
+{"name": "sedw-16", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i '1d' README notes.md"}
+{"name": "sedw-17", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 's/w/e/' README"}
+{"name": "sedw-18", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 's/a w b/c/' README"}
+{"name": "sedw-19", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i '/where/d' README"}
+{"name": "sedw-20", "setup": "echo r > README; echo n > notes.md; echo k > keep", "line": "sed -i 'y/we/ab/' README"}
+{"name": "find-exec-01", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec chmod 755 {} \\; -exec echo '+' \\;"}
+{"name": "find-exec-02", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec echo '+' \\; -exec chmod 755 {} \\;"}
+{"name": "find-exec-03", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec chmod 755 {} \\; -exec echo + \\; -exec touch -d 2001-01-01 {} \\;"}
+{"name": "find-exec-04", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec echo + \\; -exec chmod 700 {} \\; -exec echo + {} \\;"}
+{"name": "find-exec-05", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec rm {} \\; -exec echo '+' \\;"}
+{"name": "find-exec-06", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec echo '+' \\; -exec rm {} \\;"}
+{"name": "find-exec-07", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec echo + \\; -delete"}
+{"name": "find-exec-08", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec chmod 755 {} \\; -exec chown \"$(id -u):$(id -g)\" {} \\; -exec echo + \\;"}
+{"name": "find-exec-09", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec chmod 755 {} +"}
+{"name": "find-exec-10", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec echo + {} \\; -exec chmod 755 {} +"}
+{"name": "find-exec-11", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec chmod 755 {} + -exec echo '+' \\;"}
+{"name": "find-exec-12", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec chmod 755 {} + -exec rm {} +"}
+{"name": "find-exec-13", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec echo + {} + -exec rm {} \\;"}
+{"name": "find-exec-14", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -execdir chmod 755 {} \\; -execdir echo + \\;"}
+{"name": "find-exec-15", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -execdir echo + \\; -execdir rm {} \\;"}
+{"name": "find-exec-16", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -execdir chmod 755 {} +"}
+{"name": "find-exec-17", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -execdir rm {} + -exec echo + \\;"}
+{"name": "find-exec-18", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec grep -q . {} \\; -exec rm {} \\;"}
+{"name": "find-exec-19", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec test -f {} \\; -exec chmod 755 {} \\;"}
+{"name": "find-exec-20", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . \\( -name 'a.php' -o -name 'c.txt' \\) -exec chmod 600 {} \\; -exec echo + \\;"}
+{"name": "find-exec-21", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -ok chmod 755 {} \\; -exec echo + \\;"}
+{"name": "find-exec-22", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -ok rm {} + \\;"}
+{"name": "find-exec-23", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -okdir rm {} \\; -exec echo + \\;"}
+{"name": "find-exec-24", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "yes | find . -name '*.php' -ok rm {} \\; -exec echo + \\;"}
+{"name": "find-exec-25", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec grep -q zzz {} \\; -exec rm {} \\;"}
+{"name": "find-exec-26", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec false \\; -exec chmod 755 {} \\;"}
+{"name": "find-exec-27", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find sub -maxdepth 1 -name 'b.php' -execdir cp -t bak {} +"}
+{"name": "find-exec-28", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find sub -maxdepth 1 -name 'b.php' -execdir cp {} bak/ \\;"}
+{"name": "find-exec-29", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec chmod 755 x{} + \\;"}
+{"name": "find-exec-30", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec chmod 755 {} {} +"}
+{"name": "find-exec-31", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec chmod 755 {} \\; -exec echo {} + \\;"}
+{"name": "find-exec-32", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "touch ./-print && find . -name -print -delete"}
+{"name": "find-exec-33", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name -delete"}
+{"name": "find-exec-34", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . nosuch -name '*.php' -exec rm {} \\; -exec echo + \\;"}
+{"name": "find-exec-35", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec mv {} {}.bak \\; -exec echo + \\;"}
+{"name": "find-exec-36", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec sed -i s/a/A/ {} \\; -exec echo + \\;"}
+{"name": "find-exec-37", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec sh -c 'echo x > \"$1\"' _ {} \\; -exec echo + \\;"}
+{"name": "find-exec-38", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' ! -exec grep -q zzz {} \\; -exec rm {} \\;"}
+{"name": "find-exec-39", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -not -exec grep -q zzz {} \\; -delete"}
+{"name": "find-exec-40", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' ! \\( -exec grep -q zzz {} \\; \\) -exec chmod 755 {} +"}
+{"name": "find-exec-41", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec grep -q zzz {} \\; -o -exec rm {} \\;"}
+{"name": "find-exec-42", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -type f -exec grep -q zzz {} \\; -or -delete"}
+{"name": "find-exec-43", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -type f -execdir test -e {}.keep \\; -o -execdir rm {} \\;"}
+{"name": "find-exec-44", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -type d -exec test -e {}/keep.txt \\; -prune -o -name '*.php' -exec rm {} \\;"}
+{"name": "find-exec-45", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec rm {} \\; -o -type d -exec test -e {}/keep.txt \\; -prune"}
+{"name": "find-exec-46", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -type d -exec test -e {}/keep.txt \\; -prune -o -name '*.php' -delete"}
+{"name": "find-exec-47", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec grep -q a {} \\; -quit -o -name '*.txt' -delete"}
+{"name": "find-execdir-01", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "cd w && find . -type d -execdir rm -f junk {} +"}
+{"name": "find-execdir-02", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "cd w && find . -maxdepth 0 -execdir rm -f junk {} +"}
+{"name": "find-execdir-03", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "cd w && find . -type d -execdir chmod 600 keep {} +"}
+{"name": "find-execdir-04", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "cd w && find . -type d -execdir rm -f junk \\;"}
+{"name": "find-execdir-05", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "find w/. -maxdepth 0 -execdir rm -f junk \\;"}
+{"name": "find-execdir-06", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "cd w/sub && find .. -maxdepth 0 -execdir rm -f junk {} +"}
+{"name": "find-execdir-07", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "find w/sub/.. -maxdepth 0 -execdir rm -f junk \\;"}
+{"name": "find-execdir-08", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "find w x/. -maxdepth 0 -execdir rm -f junk {} +"}
+{"name": "find-stale-01", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -exec touch {} \\; -newer ref -delete"}
+{"name": "find-stale-02", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -exec touch {} \\; -mmin -5 -delete"}
+{"name": "find-stale-03", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -exec chmod u+x {} \\; -executable -delete"}
+{"name": "find-stale-04", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -exec touch d/sub/c.txt \\; -newer ref -delete"}
+{"name": "find-stale-05", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -exec truncate -s 0 {} \\; -empty -delete"}
+{"name": "find-stale-06", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -execdir touch {} \\; -newer ref -execdir rm {} \\;"}
+{"name": "find-stale-07", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "chmod 555 ro && find ro -depth -delete -o -exec chmod 000 {} \\;"}
+{"name": "find-stale-08", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -delete -o -quit"}
+{"name": "find-stale-09", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/sub/c.txt && chmod 600 d/a.txt && touch d/a.txt", "line": "find d -type f -newer ref -exec touch d/sub/c.txt \\; -delete"}
+{"name": "find-stale-10", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/sub/c.txt && chmod 600 d/a.txt && touch d/a.txt", "line": "find d -type f -newer ref -exec touch {} d/sub/c.txt \\; -delete"}
+{"name": "find-stale-11", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/sub/c.txt && chmod 600 d/a.txt && touch d/a.txt", "line": "find d -type f -perm 600 -exec chmod 600 d/sub/c.txt \\; -delete"}
+{"name": "find-stale-12", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/sub/c.txt && chmod 600 d/a.txt && touch d/a.txt", "line": "find d -type f -newer ref -exec env touch d/sub/c.txt \\; -delete"}
+{"name": "find-stale-13", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/a.txt && chmod 600 d/sub/c.txt && touch d/sub/c.txt", "line": "find d -type f -newer ref -exec touch d/a.txt \\; -delete"}
+{"name": "find-stale-14", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/a.txt && chmod 600 d/sub/c.txt && touch d/sub/c.txt", "line": "find d -type f -newer ref -exec touch {} d/a.txt \\; -delete"}
+{"name": "find-stale-15", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/a.txt && chmod 600 d/sub/c.txt && touch d/sub/c.txt", "line": "find d -type f -perm 600 -exec chmod 600 d/a.txt \\; -delete"}
+{"name": "find-stale-16", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/a.txt && chmod 600 d/sub/c.txt && touch d/sub/c.txt", "line": "find d -type f -newer ref -exec env touch d/a.txt \\; -delete"}
+{"name": "sed-script-01", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i 's/a/z/ w b' a"}
+{"name": "sed-script-02", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i 's!a!z!w b' a"}
+{"name": "sed-script-03", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i s_a_z_gw\\ b a"}
+{"name": "sed-script-04", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i 's%a%z%w b' a"}
+{"name": "sed-script-05", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i '1,/a/w b' a"}
+{"name": "sed-script-06", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '/a/,/b/w b' a"}
+{"name": "sed-script-07", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '\\,a,w b' a"}
+{"name": "sed-script-08", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '1~2w b' a"}
+{"name": "sed-script-09", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '0,/a/w b' a"}
+{"name": "sed-script-10", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '/a/Iw b' a"}
+{"name": "sed-script-11", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '1,+2w b' a"}
+{"name": "sed-script-12", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '1 !w b' a"}
+{"name": "sed-script-13", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '/a/,$w b' a"}
+{"name": "sed-script-14", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n 'bx;:x w b' a"}
+{"name": "sed-script-15", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed 's/a/cp a b/ e' a"}
+{"name": "sed-script-16", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed '1~1e cp a b' a"}
+{"name": "sed-script-17", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed 's!a!cp a b!e' a"}
+{"name": "sed-script-18", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "find . -name a -exec sed -n '1~2w b' {} \\;"}
+{"name": "sed-script-19", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "cat a | sed -n '1~2w b'"}
+{"name": "sed-script-20", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n -e '$!{/a/w b' -e '}' a"}
+{"name": "sed-script-21", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "printf 'w b\\n' > s && sed -i -f s a"}
+{"name": "sed-script-22", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i -e 1d -e 's/b/y/g' a"}
+{"name": "sed-script-23", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i -E 's/[[:alpha:]]+$/w/g' a"}
+{"name": "trace-prompt-01", "setup": "echo A > a && echo B > b", "line": "PS4='$(mv a b)'; set -x; true"}
+{"name": "trace-prompt-02", "setup": "echo A > a && echo B > b", "line": "PS4='$(mv a b)' bash -xc true"}
+{"name": "trace-prompt-03", "setup": "echo A > a && echo B > b", "line": "PS4='$(mv a b)'; set -o xtrace; true"}
+{"name": "trace-prompt-04", "setup": "echo A > a && echo B > b", "line": "PS4='`mv a b`'; set -x; true"}
+{"name": "trace-prompt-05", "setup": "echo A > a && echo B > b", "line": "PS4='\\044(mv a b)'; set -x; true"}
+{"name": "trace-prompt-06", "setup": "echo A > a && echo B > b", "line": "export PS4='$(mv a b)'; bash -xc true"}
+{"name": "trace-prompt-07", "setup": "echo A > a && echo B > b", "line": "env PS4='$(mv a b)' bash -xc true"}
+{"name": "trace-prompt-08", "setup": "echo A > a && echo B > b", "line": "declare 'PS4[0]=$(mv a b)'; set -x; true"}
+{"name": "trace-prompt-09", "setup": "echo A > a && echo B > b", "line": "mapfile PS4 <<< '$(mv a b)'; set -x; true"}
+{"name": "trace-prompt-10", "setup": "echo A > a && echo B > b", "line": "for PS4 in '$(mv a b)'; do set -x; true; done"}
+{"name": "trace-prompt-11", "setup": "echo A > a && echo B > b", "line": "v='PS4=$(mv a b)'; export \"$v\"; set -x; true"}
+{"name": "trace-prompt-12", "setup": "echo A > a && echo B > b", "line": "p='PS4=$(mv a b)'; env \"$p\" bash -xc true"}
+{"name": "trace-prompt-13", "setup": "echo A > a && echo B > b", "line": "n=PS4; printf -v \"$n\" '%s' '$(mv a b)'; set -x; true"}
+{"name": "trace-prompt-14", "setup": "echo A > a && echo B > b", "line": "n=PS4; read -r \"$n\" <<< '$(mv a b)'; set -x; true"}
+{"name": "trace-prompt-15", "setup": "echo A > a && echo B > b", "line": "PS4='+ '; set -x; rm a"}
+{"name": "trace-prompt-16", "setup": "echo A > a && echo B > b", "line": "env PS4='+ ' bash -xc 'echo C > a'"}

@@ -1,6 +1,6 @@
 ## Overview
 
-SynapseBot is an internal web page the thesis team uses during the defense to answer panelists' questions on the spot, with answers drawn only from the thesis's own documents, each claim footnoted with a link to the file and section it came from. It is hosted on Vercel as a static, book-styled page plus one Node function: it searches a keyword index of the allowlisted repository files and sends the best-matching sections to Claude Sonnet 5.5 as citable search results. The bot reads only what `sources.txt` lists, and the build refuses to publish anything shaped like an email address or API key. Access is gated by a shared team passphrase, a per-visitor rate limit, and your Anthropic spend cap, and search engines are told not to index it. This directory is self-contained: it has its own Node toolchain and its own CI job, and neither touches the Go prototype.
+Recoverability Analysis Q&A is an internal web page the thesis team uses during the defense to answer panelists' questions on the spot, with answers drawn only from the thesis's own documents, each claim numbered and linked to the file and section it came from. The thesis is "Recoverability Analysis of Language-Model-Generated Shell Commands"; SynapseOS is the platform it is demonstrated on, and this tool was first named SynapseBot after it, which is why the folder is still `synapsebot/` (Name, below). It is hosted on Vercel as a plain static page plus one Node function: it searches a keyword index of the allowlisted repository files and sends the best-matching sections to Claude Sonnet 5.5 as citable search results. The bot reads only what `sources.txt` lists, and the build refuses to publish anything shaped like an email address or API key. Access is gated by a shared team passphrase, a per-visitor rate limit, and your Anthropic spend cap, and search engines are told not to index it. This directory is self-contained: it has its own Node toolchain and its own CI job, and neither touches the Go prototype.
 
 ## Table of Contents
 
@@ -13,6 +13,7 @@ SynapseBot is an internal web page the thesis team uses during the defense to an
   - [Automatic deploys](#automatic-deploys)
 - [Keeping it current](#keeping-it-current)
 - [Privacy and cost](#privacy-and-cost)
+- [Name](#name)
 - [Design direction](#design-direction)
 
 ## Layout
@@ -23,8 +24,8 @@ synapsebot/
 ├── ingest/                build step: sources -> section chunks -> src/generated/corpus.json
 ├── src/                   the API: request checks, BM25 search, prompt, streaming answers
 ├── api/                   the Vercel function that serves src/ at /api/*
-├── dev/                   local server: the page and the same API on one port
-├── public/                the page: HTML, CSS, vanilla JS, self-hosted fonts, icons, link-preview image
+├── dev/                   local server: the page and the same API on one port; `npm run brand`
+├── public/                the page: HTML, CSS, vanilla JS, icons, link-preview image
 ├── test/                  unit tests plus the retrieval eval over the real corpus
 ├── eval/                  professor-style questions; run.ts is the paid answer eval
 └── vercel.json            build command, function limits, security headers
@@ -35,14 +36,14 @@ synapsebot/
 1. `npm run index` reads the files matched by `sources.txt` and splits them into sections at their headings. The paper's HTML is split at its `h2`/`h3` ids. The build records the commit, and the function ships with the result.
 2. A question is searched with BM25 over those sections. The previous question counts at half weight, so a follow-up like "why?" keeps its topic. Up to eight sections, capped at about 24,000 characters, are sent along with the orientation section (`docs/vision.md` Overview).
 3. The sections go to `claude-sonnet-5-5` as `search_result` blocks with citations on, using adaptive thinking at `low` effort. Server-side refusal fallback (`fallbacks: "default"`) is enabled.
-4. Claude answers in two parts, separated by a `[[practice]]` marker that the server turns into a section break. **In principle** is at most two sentences at the highest level, with no file, tool, or decision names, and is always shown. **In practice** gives the concrete mechanism and is folded until the reader opens it. Off-topic or uncovered questions get a single short reply.
-5. The answer streams back to the page. Each citation becomes a numbered footnote that links to the file on GitHub at the exact commit the corpus was built from.
+4. Claude answers in two parts, separated by a `[[practice]]` marker that the server turns into a section break. The first part, labelled **Short answer** on the page, is at most two sentences at the highest level, with no file, tool, or decision names, and is always shown. The second, labelled **Details**, gives the concrete mechanism and is folded until the reader opens it. The marker keeps the word `practice` from the parts' first names, In principle and In practice; the server and the page both parse it, so it changes only with both ends and their tests. Off-topic or uncovered questions get a single short reply.
+5. The answer streams back to the page. Each citation becomes a numbered entry under **Sources** that links to the file on GitHub at the exact commit the corpus was built from.
 
 If nothing in the corpus matches, the bot answers with a fixed message and makes no API call.
 
-**Quick and Study modes.** A switch by the question box picks the answer style, remembered per browser. **Quick** (the default) is for the live defense: two plain sentences, then a folded two-to-four-sentence In practice, at low effort with up to 2,000 output tokens. **Study** is for teammates learning the work, often the algorithm, and is free form: no In principle / In practice split and no fixed sections. It opens with a plain sentence or two, then goes as deep as the question asks, usually 80–250 words, on the principle that less is more. It uses a numbered list, a small table, a heading, or a text diagram in a code block only when that explains better than prose, or when the reader asks for a visual. It runs at medium effort, with up to 6,000 output tokens and more retrieved context (12 sections, about 40,000 characters). Both prompts share the voice and accuracy rules in `src/prompt.ts`, so the modes can't drift apart on what they're allowed to claim. The page renders headings and tables in the book style.
+**Brief and Detailed modes.** A switch by the question box picks the answer style, remembered per browser. The page labels the two **Brief** and **Detailed**; the code, the request and the prompts call them `quick` and `study`. **Brief** (the default) is for the live defense: two plain sentences, then a folded two-to-four-sentence Details part, at low effort with up to 2,000 output tokens. **Detailed** is for teammates learning the work, often the algorithm, and is free form: no two-part split and no fixed sections. It opens with a plain sentence or two, then goes as deep as the question asks, usually 80–250 words, on the principle that less is more. It uses a numbered list, a small table, a heading, or a text diagram in a code block only when that explains better than prose, or when the reader asks for a visual. It runs at medium effort, with up to 6,000 output tokens and more retrieved context (12 sections, about 40,000 characters). Both prompts share the voice and accuracy rules in `src/prompt.ts`, so the modes can't drift apart on what they're allowed to claim. Both ask for plain, direct academic prose with no figures of speech.
 
-**Copy Q&A.** Each finished answer has a Copy Q&A button that puts the question, the answer and its sources on the clipboard in two forms at once. Plain text, for chat apps, has footnotes as `[1]` and the source links listed at the end. HTML, for Docs or Word, has a bold question and real links. Both end with the mode and the thesis commit the answer came from. Copying is client-side only (`public/share.js`), so nothing is stored or sent anywhere. Shareable links are deliberately not offered, because they would require storing questions server-side.
+**Copy Q&A.** Each finished answer has a Copy Q&A button that puts the question, the answer and its sources on the clipboard in two forms at once. Plain text, for chat apps, has source numbers as `[1]` and the source links listed at the end. HTML, for Docs or Word, has a bold question and real links. Both end with a line naming the tool, the mode and the thesis commit the answer came from. Copying is client-side only (`public/share.js`), so nothing is stored or sent anywhere. Shareable links are deliberately not offered, because they would require storing questions server-side.
 
 ## Running it
 
@@ -99,20 +100,28 @@ When the bot misses a question it should answer, add the question to `eval/quest
 
 ## Privacy and cost
 
-- **Visitor data.** No accounts. Questions are sent to the Anthropic API to be answered and are not stored by SynapseBot. Anthropic retains API data under its commercial terms, so the page footer tells visitors their questions go to Anthropic. The visitor's IP is used only as the rate-limit key, held in memory for at most a minute. The one log line per answer holds counts and cited section ids, never question text.
-- **The page.** No analytics or third-party requests. Fonts are self-hosted, because loading Google Fonts would send every visitor's IP to Google, which is a GDPR problem. A strict Content-Security-Policy is set in `vercel.json`.
+- **Visitor data.** No accounts. Questions are sent to the Anthropic API to be answered and are not stored by this tool. Anthropic retains API data under its commercial terms, so the page footer tells visitors their questions go to Anthropic. The visitor's IP is used only as the rate-limit key, held in memory for at most a minute. The one log line per answer holds counts and cited section ids, never question text.
+- **The page.** No analytics or third-party requests. It downloads no font: text is set in faces the visitor's system already has, and loading a hosted font such as Google Fonts would send every visitor's IP to its host, which is a GDPR problem. A strict Content-Security-Policy is set in `vercel.json`, and it allows no font source at all.
 - **What is published.** Only allowlisted files. Kept out on purpose: the GPL-3.0 NL2Bash data, other authors' papers under `research-methods/*/references`, `docs/notes`, `docs/retrospective.md`, and anything with study-participant data. Keep participant data out of `sources.txt` for good: it falls under the study's ethics approval and data-protection law.
 - **Cost.** A typical question sends about 8–10k input tokens and gets a few hundred output tokens: roughly $0.02–0.03 on Sonnet 5.5. The rate limit is 8 questions per minute per visitor. It is counted per function instance, so it's a brake rather than a guarantee, and the Anthropic spend limit is the hard cap.
 
+## Name
+
+The tool's name and the thesis's title are written once, in `src/brand.ts`. The server reads them from there: the system prompt's description of itself, and the messages a visitor sees. The static page and the manifest must carry them as plain text, since a link preview reads the page's tags without running any script, so `npm run brand` writes them in, and `test/brand.test.ts` fails when either file is out of step. To rename the tool, change `NAME` in `src/brand.ts`, then run `npm run brand -- --images`, which also redraws the link-preview image (it carries the name and the title; the icons carry a question mark and no name). Redrawing needs Python with Pillow and the DejaVu Sans fonts.
+
+"Recoverability Analysis Q&A" is the name since 2026-12-30, chosen to say which thesis the page is about; it may still change.
+
+Left for the repository's migration, on purpose, because the team's link must keep working: the folder name `synapsebot/`, the workflow `.github/workflows/synapsebot.yml`, the `name` in `package.json`, the Vercel project and its address `synapsebot-thesis.vercel.app` (the canonical and preview-image links in `public/index.html`), and the browser storage keys (`synapsebot.theme`, `synapsebot.mode`, `synapsebot.access-code`), which keep a visitor's theme, mode and access code across the rename.
+
 ## Design direction
 
-The owner's standing preference: **the page reads like a book, because the subject is academic.** Keep it clean, professional, and sophisticated, with typewriter accents. In practice:
+The owner's direction since 2026-12-30: **a plain, conventional page, the way a university tool or a reference page reads**, for academic readers. It replaces the earlier book-like page (a serif reading face, typewriter labels, justified text), which the owner set aside as too literary for what the tool is. In practice:
 
-- EB Garamond for reading text: justified, hyphenated, old-style numerals, indented follow-on paragraphs.
-- Courier Prime (typewriter) for the reader's own voice and for apparatus: questions, labels, running heads, file paths, footnote numbers.
-- Warm paper and a single ink, with one oxblood accent. A dark "night reading" variant follows the system setting until the reader picks one with the moon/sun toggle; the choice is remembered in that browser only.
-- Answers as "In principle" (always visible) and "In practice" (folded, opened with "read more"), labelled in the typewriter apparatus voice. These terms replace "high level / low level" on purpose.
-- Book furniture instead of app chrome: a running head, a one-line italic context note, and footnotes under each answer. No chat bubbles, avatars, or cards.
-- Straight to the point: the page is an internal tool for team members, so there is no introduction or starter-question list: one context line, the question box focused on load, and a two-line footer. Search engines are asked not to index it (`robots` meta and `X-Robots-Tag`).
+- One typeface for all text, the sans-serif face the visitor's own system uses for its interface (`system-ui` and its fallbacks). It is drawn for screens and small sizes, every device already has one, and nothing is downloaded, so there is no flash of a fallback face and no request to a font host. A monospace face is used only for code and file paths.
+- Left-aligned text at an ordinary size, lining numerals, no justification or hyphenation, no capitals-and-letterspacing labels.
+- Ordinary headings and form controls: a bordered question box, a filled Ask button, two joined buttons for the mode.
+- A white page with dark text and one blue for links and the main button; a dark theme that follows the system setting until the visitor picks one with the toggle, remembered in that browser only.
+- Labels say what they are: **Short answer** and **Details** for an answer's two parts, **Sources** for the numbered list under it, **Brief** and **Detailed** for the mode switch.
+- Straight to the point: the page is an internal tool for team members, so there is no introduction or starter-question list: the name, the thesis's title, one line saying what the page does, the question box focused on load, and a two-line footer. No chat bubbles, avatars, or cards. Search engines are asked not to index it (`robots` meta and `X-Robots-Tag`).
 
 Keep future UI changes within this direction.

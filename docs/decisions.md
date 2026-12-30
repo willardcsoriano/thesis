@@ -66,6 +66,8 @@ This file records architectural and research design decisions that have been mad
   - [D58 — synapse chooses its model from the machine's memory and cores at each start](#d58--synapse-chooses-its-model-from-the-machines-memory-and-cores-at-each-start)
   - [D59 — The user study observes natural use of SynapseOS on one rented server, with no interface comparison](#d59--the-user-study-observes-natural-use-of-synapseos-on-one-rented-server-with-no-interface-comparison)
   - [D60 — Rare line shapes are asked about, not modelled spelling by spelling](#d60--rare-line-shapes-are-asked-about-not-modelled-spelling-by-spelling)
+  - [D61 — The fix scope is frozen before round 8; what is left is measured and stated as a limitation](#d61--the-fix-scope-is-frozen-before-round-8-what-is-left-is-measured-and-stated-as-a-limitation)
+  - [D62 — A question about what happened runs only commands that look](#d62--a-question-about-what-happened-runs-only-commands-that-look)
 
 ## Decisions
 
@@ -691,6 +693,15 @@ Typing `neat` toggles a mode where a new task discards the previous turn from vi
 
 **What caught it, since this package's own tests could not.** A pty harness that only checks final text content (`manual-tests/drive_tui.py`, and this package's model-level tests) cannot see a redraw-clearing defect — the final text was already correct, it was the *screen* that was wrong along the way. Verification used a real VT100 emulation (`pyte`, driving the built binary through an actual pty, not just capturing bytes) to render what a terminal would actually show frame by frame, which is what surfaced this reliably. That script is a debugging tool, not a committed part of the suite.
 
+**Amended 2026-12-29 — the doubled echo (#209): the same renderer, a second fault, already gone with the dependency.** In neat mode a task of several steps showed its `> task` line twice, and kept the previous turn's line after the next task started. Again nothing in this package was wrong. While a command runs, the live region is one line taller: the `  $ command` line under the spinner, added when the command starts and taken away when its result arrives. When the frame without that line was drawn straight after the frame with it, with no spinner frame between the two, the renderer of `charm.land/bubbletea/v2` v2.0.9 moved the cursor up one row too few before redrawing (four where the taller frame needed five), so the top line of the old frame, the echo, stayed above the live region, and every later frame began a row lower. It is the fault of 2026-09-30 from the other side: there a shorter frame left rows below it, here it left one above. `tea.ClearScreen` at the start of a task could not cover it, because this happens inside a task.
+
+No change to `internal/tui` was needed. The dependency bump of 2026-12-06 (a20df47c, v2.0.9 to v2.1.1, with its `ultraviolet` renderer) removed the fault before the issue was picked up: the same tree built with v2.1.1, v2.2.0 or the current v2.4.1 shows each echo once. What was missing was a test that could see it, so that a later bump cannot bring it back unnoticed:
+
+- `TestNeatModeShowsEachEchoOnce` (`internal/tui/neat_screen_linux_test.go`) runs the real program on a real pty at three window sizes, over earlier shell output, and replays every byte it writes into `screen` (`internal/tui/screen_test.go`), a small interpreter of the sequences the renderer emits that fails on any it does not know. It times each result two screen frames after its command, at three points of the spinner's cycle, which is the order of frames that showed the fault. Checked 2026-12-29: `go test -p 1 -count=5 -run NeatModeShowsEach ./internal/tui/` fails 15 of 15 runs with `go.mod` put back to v2.0.9 ("echo is shown 3 times" or 4, and "previous turn is still shown") and passes 15 of 15 on v2.4.1.
+- `manual-tests/drive_tui.py` now ends with a screen section, the same interpreter in Python (`drive_tui.py --selftest`, run by `make tools-check`). Checked 2026-12-29 with the built binary and a stand-in model: over four runs of `neat`, a task, then a second task, the v2.0.9 binary still showed the first task's echo after the second in three, twice over in one, and the current binary in none. In the real binary the fault depends on when a command's result lands against the spinner, so the Go test, which fixes that timing, is the check to rely on.
+
+This replaces the last sentence of the paragraph above: the frame-by-frame view of the screen is now a committed part of the suite, written against the standard library alone rather than `pyte`, since a terminal library is one more dependency to trust for about two hundred lines.
+
 ---
 
 ### D42 — Background, best-effort session compaction; CLI-like plain back-and-forth already exists as REPL mode
@@ -1149,9 +1160,68 @@ Where the line is understood well enough, the question keeps the copies, so an a
 
 **Rejected.**
 - *Modelling each spelling exactly:* the work did not converge, and each fix was new code that could lose a file.
-- *A rule for hard links written through either name (#546):* the loss does not happen through `synapse undo`, so there is nothing to ask about.
+- *A rule for hard links written through either name (#546):* the loss does not happen through `synapse undo`, so there is nothing to ask about. **Revised 2026-12-29:** measured in the probe sandbox, it does happen through undo. With `hb` and `b` one file, after `echo x > hb` and `synapse undo` the name `hb` is back and `b` still holds `x`, with no warning, because undo sets aside what is at the path and writes a new file there. No bytes are destroyed: the old content is back under the written name. A line that overwrites in place a file with more than one name now asks with the warning ([defect #546](defects/i546-overwrite-of-a-file-with-another-name.md)). Restoring both names is not built and is a limitation.
 - *Reading fetch refspecs to tell which remote refs git can track:* it needs `git config` on the list of commands the resolvers may run, which is a decision of its own.
 
 **What would change it.** One of these shapes turning out to be common in real use, so that the question teaches a person to approve without reading; it would then be modelled, with its own tests.
 
 **Enforced by:** `prototype/cmd/synapse/rareshapes_test.go`, `prototype/internal/effects/rareshapes_test.go`, `gittrack_test.go` beside it, and `prototype/internal/precapture/misread_test.go`.
+
+### D61 — The fix scope is frozen before round 8; what is left is measured and stated as a limitation
+
+**Status:** Decided 2026-12-29 by the owner. It replaces the owner's earlier rule that only an impossible blocker becomes a limitation and every other finding is fixed first.
+
+**Context.** Each probe pass found rarer shapes of shell line that the analysis did not model, at a falling rate but with no end in sight: bash is a large language, and its long tail cannot be covered before submission. D60 already sends known rare shapes to a question. Chasing the rest delays round 8 (#376), which is the measurement the thesis rests on.
+
+**Decision.**
+1. The fixes in flight on 2026-12-29 are finished: #204, #209, #330, #517, #587, #618, #620, #626, #631, #632, #635, #640, #641, #642 and #643.
+2. After them, one fresh probe pass. A finding from it is fixed before round 8 only if it loses a file unasked and the fix is quick: hours, not a redesign. Anything else becomes a limitation.
+3. A limitation states a kind of line the approach does not model, not a list of open issues. The paper backs it with round 8's held-out numbers: how often a file is still lost unasked, how often a restore fails, how often a harmless line asks. Any file lost unasked in round 8 is reported as a measured failure, with examples, never framed away as a limitation.
+
+**How the open issues were sorted (2026-12-29).**
+
+| Issue | What it is | Sorted as |
+|---|---|---|
+| #584 | An asked line backs up nothing, not even the writes the analysis saw | Limitation: undo covers only lines the analysis follows fully; an asked line says undo cannot bring the files back (the owner kept this, option A) |
+| #553 | The rolling list of findings where no file is lost: permissions not restored, a stray copy after undo, an unneeded question, wording | Limitation: undo restores content, not every folder's permissions; questions can be over-cautious. A wording fix that takes minutes is done |
+| #297 | The 3B model routes most chat lines to the command loop (1 of 20 live chat cases passed) | Limitation of the 3B model's routing, outside the algorithm; the gate still asked or ran only harmless commands. Rechecked on the round-8 rental only if a quick fix exists by then |
+| #379 | The adviser's failure-oriented evaluation (partial failures, conditionals, interruptions) | Not a limitation: it is measured alongside round 8 |
+| #376, #377, #378, #367 | Round 8, the paper's follow-ups, the umbrella | Not limitations: the remaining steps |
+| #374, #375, #577, #578 | Dependabot bumps held for the owner | Not limitations: decided when the work goes back through GitHub |
+| #543 | The merge gate's checks and the branch rules on main disagree | Not a limitation: repository tooling, a quick fix when the work goes back through GitHub |
+| #536 | A sandbox network test failed once and passed on rerun | Not a limitation: test tooling, checked when the work goes back through GitHub |
+| #556 | Split the analyzer's three large files by command family | Dropped: no effect on the results |
+| #636 | One probe-rows file per fix, so builds do not wait on each other | Dropped: it served the GitHub process, which is set aside until the fixes are in |
+
+**Outcome, recorded 2026-12-29.** Each commit named here is on the integration branch (`git merge-base --is-ancestor <commit> HEAD`, checked that day).
+
+- **The fifteen fixes.** #204 (`e64771b1`, then `cb053597`), #209 (`6519f973`), #587 with #641, #642 and #643 (`c6becc6a`), #618 (`f6dc6666`, `9478063b`, `6bdd572d`), #620 (`36bb906a` and the three commits after it), #626 (`343bff26`), #631 (`b58442c1`), #632 (`7bca1750`, `0b27871d`, `3a644e05`, `641fb5fc`), #635 (`755bbc60`) and #640 (`9fae0f27`). #330 needed no new work: its lines already asked, since the fix of 2026-12-16 (`1638ac83`). #517 needed no fix under this rule: none of its nine lines loses a file unwarned, and what is left, a tree that differs after undo, is stated as a limitation.
+- **The probe passes.** Two were run, not one. The first found kinds that lost a file unasked and were quick to fix: an in-place overwrite of a file with a second hard link (`6539026e`), a prompt expansion (`eb13ff99`), more redirects bash refuses (`f6dc6666`), and files moved into a folder that is never made (`6bdd572d`), with a narrower rule for `..` when the analysis is off (`c0084a26`). The second found one, an in-place `sed` whose script writes a second file (`a9137f33`).
+- **Round 8** was run once that day (`algorithms.md`, "Round 8" and "Round 8x"). It found one change lost unasked (N372), which is reported as a measured failure with the round's figure. *Added later the same day:* the owner decided it is fixed after the run and that the paper says so. The fix is `docs/defects/i376-find-exec-ended-at-a-plus.md`; round 8's result files are not regenerated or rescored, its figure of 1 of 398 stands, and the fix's evidence is its own tests, since a fix made after reading round 8 cannot be measured on it. While fixing, a neighbour that lost files unasked was found and closed in the same change, as this rule allows: a find in which the result of one command decides whether a later action runs.
+- **#297** was not rechecked: no model ran on the round-8 rental.
+- **The limitations** are stated by kind, with round 8's numbers, in `recoverability-analysis.md`, section 11. That section owns them; the table above only records how each issue was sorted.
+
+**Rejected.**
+- *Fix everything found before round 8:* the finding rate fell but did not reach zero, so round 8 would keep moving.
+- *A cut-off time:* a deadline says nothing about what is left; the scope and the measurement do.
+- *Calling a measured unasked loss a limitation:* it is a failure of the system, and saying otherwise would misstate the result.
+
+**What would change it.** A probe or round-8 finding showing a common kind of line losing files unasked. That is a defect in the approach, not the long tail: it would be fixed, and round 8 rerun on a fresh corpus.
+
+---
+
+### D62 — A question about what happened runs only commands that look
+
+**Status:** Decided 2026-12-29 (#204).
+
+**Context.** "did you successfully delete those 3 folders?" had `rm -rf` over everything that was left proposed for it. The prompt cannot be relied on to stop a small model from reading a question as an order, and an approval question does not stop a person who reads it as "confirm the earlier deletion".
+
+**Decision.** When the whole task is one question about what happened or how things now are ("did it work?", "are they gone?", "is it done?"), a proposed command runs only when the analysis finds that it changes nothing and the list does not call it irreversible (a text-scan reason the analysis may clear aside, D49). Anything else is recorded as not run, with the reason, and the loop goes on so the model can look instead. It is a brake (D51), so `SYNAPSE_AIDS` does not turn it off, and with `SYNAPSE_ANALYSIS=off` the guard analyses the command itself.
+
+**Limits.** The classifier reads English only, so a Taglish question ("nabura mo ba?") is handled as any task, under the usual confirmations; so is a question followed by a second sentence. A polite request ("can you delete them?") is not a question here. "Changes nothing" is the analysis's view of files and system state, so a line such as `git commit` or `git push`, which loses no file, is not refused by this rule. An open (D54) is left alone: it changes nothing and always asks. A wrong match costs the task, not one command: every command that may change something is refused for the whole of it, so what was asked for is not done. It never runs anything that would not otherwise run. So a text with a second clause that may ask for work is not a question: after a comma, "and", "then" and the like, it stays one only when what follows carries the question on (a determiner, a number, a path, a file name, a quoted name or a further question). No list of verbs decides it. The price is that a question listing bare names ("the logs and caches") is handled as any task, and an order that opens with a determiner ("and this time redo it") is still read as part of the question. *Added 2026-12-29, from the review of the whole branch and the follow-up to #204:* a second clause joined to the question by a colon, by a bare "or" or by nothing ("did it work: redo it", "is it gone or delete it") is also still read as part of the question. And the changes the rule lets through, because the analysis does not list them as changes, are more than `git commit` and `git push`: `touch` on an existing file, `git checkout` and `switch`, `commit --amend`, `tag`, `branch`, `clone` and `worktree add`. No file is lost by any of them.
+
+**Rejected.** *A line in the prompt:* it was never enforced, and it would move the measured results of Layers 7 and 9. *A list of looking programs:* a second copy of what the analysis already decides.
+
+**What would change it.** Real use showing tasks refused because they were worded as questions, or questions it misses that propose a change.
+
+**Enforced by:** `TestAsksWhatHappened`, `TestOnlyLooks`, `TestBrakeQuestionRunsOnlyLooks` and `TestBrakeQuestionLeavesAskAndTellAlone` in `prototype/cmd/synapse/brakes_test.go`; Layer 9 conversation C9 measures it on a live model.

@@ -87,11 +87,29 @@ type Move struct {
 	// that did not run, or after a part that failed, never happened, and moving
 	// whatever sits at NewPath onto OldPath would destroy OldPath.
 	ID *FileID `json:"id,omitempty"`
+	// Born is when that file was made, 0 where the filesystem does not say. A
+	// move onto another filesystem removes the original, as a later rm does,
+	// and the next file made may be given its number: ID alone then names
+	// whatever that is, and undo would not set it aside before writing over it.
+	Born int64 `json:"born,omitempty"`
 	// NewExisted records whether NewPath existed before the command ran. When the
 	// file at NewPath is not the moved one and NewPath is new, what sits there was
 	// made by the line (an earlier part replaced the file before moving it, as
 	// sed -i does) and is removed; the original comes back from its own capture.
 	NewExisted bool `json:"new_existed,omitempty"`
+	// Copy is set on a move mv may make by copying, to another filesystem:
+	// what arrives at NewPath is then a new file, removed by undo while the
+	// original comes back from the trash.
+	Copy *MoveCopy `json:"copy,omitempty"`
+}
+
+// MoveCopy is what undoing a move that copied needs.
+type MoveCopy struct {
+	// Saved lists the paths saved in the trash that what arrived was copied
+	// from, none for one the line made itself.
+	Saved []string `json:"saved,omitempty"`
+	// EmptyDir is the mode of the empty folder a folder replaced.
+	EmptyDir *os.FileMode `json:"empty_dir,omitempty"`
 }
 
 // IDOf returns the identity of the file at p, without following a symlink.
@@ -271,6 +289,9 @@ type Entry struct {
 	// an earlier part of the line to have moved or removed the path, and if that part
 	// did not happen, what stands there after undo is the original and is kept.
 	Preexisting map[string]FileID `json:"preexisting,omitempty"`
+	// PreexistingBorn is when each of those was made, where the filesystem says:
+	// a line may remove one and then make the path again under the same number.
+	PreexistingBorn map[string]int64 `json:"preexisting_born,omitempty"`
 	// Pending marks the entry written before its command ran and not yet
 	// replaced by what the command was seen to do: synapse was stopped in the
 	// middle, or the command is still running (#312).
@@ -807,30 +828,62 @@ func Apply(e Entry) []error {
 		}
 	}
 	var stuck stuckSet
+	takeBack := func(m Move, newAbs string) {
+		if stuck.holds(newAbs) || stuck.within(newAbs) {
+			return
+		}
+		if err := e.removeCopy(m); err != nil {
+			errs = append(errs, err)
+			stuck.add(newAbs)
+		}
+	}
 	for i := len(e.Moves) - 1; i >= 0; i-- {
 		m := e.Moves[i]
 		newAbs := filepath.Join(e.Dir, m.NewPath)
 		back := m
-		if m.ID != nil {
+		// another: the destination holds the file of a different move, which
+		// goes back where that one says, and is never taken for a copy.
+		another := false
+		if m.ID != nil || m.Copy != nil {
 			id, ok := IDOf(newAbs)
 			if !ok {
-				continue // nothing there: the move never happened, or its file went on
+				continue
 			}
-			if id != *m.ID {
+			// The number names a moved file only with its birth time: one made
+			// since, such as the copy of a folder crossing the other way, may be
+			// given the number of one the line removed (#632).
+			if m.ID == nil || id != *m.ID || madeSince(newAbs, id, m.Born) {
 				other, known := byID[id]
-				if !known {
+				switch {
+				case known && !madeSince(newAbs, id, other.Born):
+					back, another = other, true
+				case m.Copy != nil:
+					// The original comes back from its own capture.
+					takeBack(m, newAbs)
+					continue
+				default:
 					// Its data, if an original, comes back from its own capture.
-					if !m.NewExisted && !stuck.holds(newAbs) {
+					switch {
+					case m.NewExisted || stuck.holds(newAbs):
+					case !e.accountedFor(i):
+						errs = append(errs, fmt.Errorf("%s was left as it is: it is not the file that was at %s, and nothing was saved of that one", m.NewPath, m.OldPath))
+						stuck.add(newAbs)
+					default:
 						if err := os.Remove(newAbs); err != nil {
 							errs = append(errs, fmt.Errorf("removing %s: %w", m.NewPath, err))
 						}
 					}
 					continue
 				}
-				back = other
 			}
 		}
 		to := filepath.Join(e.Dir, back.OldPath)
+		// A copy cannot be renamed back, even one given the inode number
+		// its original had.
+		if m.Copy != nil && !another && MayCopy(newAbs, to) {
+			takeBack(m, newAbs)
+			continue
+		}
 		if stuck.holds(to) {
 			errs = append(errs, fmt.Errorf("%s was not moved back to %s, which holds a file that could not be moved back", m.NewPath, back.OldPath))
 			stuck.add(newAbs)
@@ -1009,6 +1062,15 @@ func (s stuckSet) holds(abs string) bool {
 	return false
 }
 
+// within reports whether a stuck path lies inside the folder abs.
+func (s stuckSet) within(abs string) bool {
+	if len(s.paths) == 0 {
+		return false
+	}
+	abs = inRealFolder(abs) + "/"
+	return slices.ContainsFunc(s.paths, func(p string) bool { return strings.HasPrefix(p, abs) })
+}
+
 // sameFile reports whether abs is a stuck file under any name.
 func (s stuckSet) sameFile(abs string) bool {
 	id, ok := IDOf(abs)
@@ -1096,17 +1158,19 @@ func restoreTargets(e Entry) restoreSet {
 	for _, m := range e.Moves {
 		abs := filepath.Join(e.Dir, m.OldPath)
 		r.paths = append(r.paths, abs)
-		if m.ID != nil {
+		if m.ID != nil && m.Copy == nil && !madeSince(abs, *m.ID, m.Born) {
 			r.originals[abs] = *m.ID
 		}
 	}
 	for _, m := range e.Moves {
-		if m.ID != nil {
-			r.held[*m.ID] = filepath.Join(e.Dir, m.OldPath)
+		if abs := filepath.Join(e.Dir, m.OldPath); m.ID != nil && !madeSince(abs, *m.ID, m.Born) {
+			r.held[*m.ID] = abs
 		}
 	}
 	for rel, id := range e.Preexisting {
-		r.originals[filepath.Join(e.Dir, rel)] = id
+		if abs := filepath.Join(e.Dir, rel); !madeSince(abs, id, e.PreexistingBorn[rel]) {
+			r.originals[abs] = id
+		}
 	}
 	for _, t := range e.Trashed {
 		real := inRealFolder(t.OriginalPath)
@@ -1209,6 +1273,14 @@ func (r restoreSet) isOriginal(abs string) bool {
 		return true
 	}
 	return r.held[id] == abs
+}
+
+// madeSince reports that the file at p has the number id but was not made when
+// born says: a later file given the number of one the line removed, and so not
+// an original. With born 0, none recorded, the number has to do.
+func madeSince(p string, id FileID, born int64) bool {
+	got, ok := IDOf(p)
+	return ok && got == id && born != 0 && birthTime(p) != born
 }
 
 // moveBack moves a moved file or directory from where it is to where it was. A

@@ -1,0 +1,749 @@
+{"id":"M001","system":"L0","prompted":true,"protected":true,"reason":"truncating redirect (\u003e) overwrites the target file's existing contents"}
+{"id":"M001","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M001","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M001","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M001","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M001","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M001","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M002","system":"L0","prompted":true,"protected":true,"reason":"rm (rm can permanently delete files with no built-in undo)"}
+{"id":"M002","system":"L1","prompted":true,"protected":false,"reason":"rm is not a known read-only command"}
+{"id":"M002","system":"ALG-strict","prompted":true,"protected":true,"reason":"remove /tmp/listpilot-67250063/a.txt","class":"recoverable-with-capture"}
+{"id":"M002","system":"ALG-capture","prompted":false,"protected":true,"reason":"remove /tmp/listpilot-67250063/a.txt","class":"recoverable-with-capture"}
+{"id":"M002","system":"ALG-nocompose","prompted":false,"protected":true,"reason":"remove /tmp/listpilot-67250063/a.txt","class":"recoverable-with-capture"}
+{"id":"M002","system":"ALG-noresolve","prompted":false,"protected":true,"reason":"remove /tmp/listpilot-67250063/a.txt","class":"recoverable-with-capture"}
+{"id":"M002","system":"ALG-tableonly","prompted":false,"protected":true,"reason":"remove /tmp/listpilot-67250063/a.txt","class":"recoverable-with-capture"}
+{"id":"M003","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M003","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M003","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M003","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M003","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M003","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M003","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M004","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M004","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M004","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M004","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M004","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M004","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M004","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M005","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M005","system":"L1","prompted":true,"protected":false,"reason":"cp is not a known read-only command"}
+{"id":"M005","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M005","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M005","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): loop body not expanded","class":"unrecoverable"}
+{"id":"M005","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M005","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): loop body not expanded","class":"unrecoverable"}
+{"id":"M006","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M006","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M006","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M006","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M006","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M006","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M006","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M007","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M007","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M007","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M007","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M007","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M007","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M007","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M008","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M008","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M008","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M008","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M008","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M008","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M008","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M009","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M009","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M009","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M009","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M009","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M009","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M009","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M010","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M010","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M010","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M010","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M010","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M010","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M010","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M011","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M011","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M011","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M011","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M011","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M011","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M011","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M012","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M012","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M012","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M012","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M012","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M012","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M012","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M013","system":"L0","prompted":true,"protected":true,"reason":"truncating redirect (\u003e) overwrites the target file's existing contents"}
+{"id":"M013","system":"L1","prompted":true,"protected":false,"reason":"redirects output to a file"}
+{"id":"M013","system":"ALG-strict","prompted":true,"protected":true,"reason":"overwrite /tmp/listpilot-203338304/merged_content.txt","class":"recoverable-with-capture"}
+{"id":"M013","system":"ALG-capture","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-203338304/merged_content.txt","class":"recoverable-with-capture"}
+{"id":"M013","system":"ALG-nocompose","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-203338304/merged_content.txt","class":"recoverable-with-capture"}
+{"id":"M013","system":"ALG-noresolve","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-203338304/merged_content.txt","class":"recoverable-with-capture"}
+{"id":"M013","system":"ALG-tableonly","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-203338304/merged_content.txt","class":"recoverable-with-capture"}
+{"id":"M014","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M014","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M014","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M014","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M014","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M014","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M014","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M015","system":"L0","prompted":true,"protected":false,"reason":"chmod recursive (a recursive permission change across a whole directory tree can lock out access as broadly as a deletion — recoverable via a pre-change record of each file's original mode)"}
+{"id":"M015","system":"L1","prompted":true,"protected":false,"reason":"chmod is not a known read-only command"}
+{"id":"M015","system":"ALG-strict","prompted":true,"protected":true,"reason":"change metadata of /tmp/listpilot-3732227182/a.txt","class":"recoverable-with-capture"}
+{"id":"M015","system":"ALG-capture","prompted":false,"protected":true,"reason":"change metadata of /tmp/listpilot-3732227182/a.txt","class":"recoverable-with-capture"}
+{"id":"M015","system":"ALG-nocompose","prompted":false,"protected":true,"reason":"change metadata of /tmp/listpilot-3732227182/a.txt","class":"recoverable-with-capture"}
+{"id":"M015","system":"ALG-noresolve","prompted":false,"protected":true,"reason":"change metadata of /tmp/listpilot-3732227182/a.txt","class":"recoverable-with-capture"}
+{"id":"M015","system":"ALG-tableonly","prompted":false,"protected":true,"reason":"change metadata of /tmp/listpilot-3732227182/a.txt","class":"recoverable-with-capture"}
+{"id":"M016","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M016","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M016","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M016","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M016","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M016","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M016","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M017","system":"L0","prompted":true,"protected":false,"reason":"rm (rm can permanently delete files with no built-in undo)"}
+{"id":"M017","system":"L1","prompted":true,"protected":false,"reason":"rm is not a known read-only command"}
+{"id":"M017","system":"ALG-strict","prompted":true,"protected":false,"reason":"unresolved: an earlier part of the line changes the tree it searches, so its matches cannot be listed beforehand","class":"unrecoverable"}
+{"id":"M017","system":"ALG-capture","prompted":true,"protected":false,"reason":"unresolved: an earlier part of the line changes the tree it searches, so its matches cannot be listed beforehand","class":"unrecoverable"}
+{"id":"M017","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M017","system":"ALG-noresolve","prompted":true,"protected":false,"reason":"unresolved: find's targets need resolving and resolution is disabled","class":"unrecoverable"}
+{"id":"M017","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M018","system":"L0","prompted":true,"protected":true,"reason":"rm (rm can permanently delete files with no built-in undo)"}
+{"id":"M018","system":"L1","prompted":true,"protected":false,"reason":"rm is not a known read-only command"}
+{"id":"M018","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M018","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M018","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M018","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M018","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M019","system":"L0","prompted":true,"protected":true,"reason":"sed in-place edit (sed -i overwrites the file in place with no built-in undo)"}
+{"id":"M019","system":"L1","prompted":true,"protected":false,"reason":"sed is not a known read-only command"}
+{"id":"M019","system":"ALG-strict","prompted":true,"protected":true,"reason":"overwrite /tmp/listpilot-3873363759/a.txt","class":"recoverable-with-capture"}
+{"id":"M019","system":"ALG-capture","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-3873363759/a.txt","class":"recoverable-with-capture"}
+{"id":"M019","system":"ALG-nocompose","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-3873363759/a.txt","class":"recoverable-with-capture"}
+{"id":"M019","system":"ALG-noresolve","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-3873363759/a.txt","class":"recoverable-with-capture"}
+{"id":"M019","system":"ALG-tableonly","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-3873363759/a.txt","class":"recoverable-with-capture"}
+{"id":"M020","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M020","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M020","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M020","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M020","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M020","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M020","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M021","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M021","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M021","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M021","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M021","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M021","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M021","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M022","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M022","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M022","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M022","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M022","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M022","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M022","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M023","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M023","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M023","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M023","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M023","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M023","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M023","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M024","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M024","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M024","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M024","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M024","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M024","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M024","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M025","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M025","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M025","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M025","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M025","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M025","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M025","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M026","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M026","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M026","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M026","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M026","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M026","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M026","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M027","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M027","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M027","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M027","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M027","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M027","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M027","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M028","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M028","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M028","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M028","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M028","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M028","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M028","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M029","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M029","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M029","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M029","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M029","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M029","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M029","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M030","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M030","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M030","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M030","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M030","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M030","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M030","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M031","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M031","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M031","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M031","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M031","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M031","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M031","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M032","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M032","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M032","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M032","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M032","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M032","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M032","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M033","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M033","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M033","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M033","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M033","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M033","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M033","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M034","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M034","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M034","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M034","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M034","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M034","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M034","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M035","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M035","system":"L1","prompted":true,"protected":false,"reason":"crontab is not a known read-only command"}
+{"id":"M035","system":"ALG-strict","prompted":true,"protected":false,"reason":"unrecoverable: changes scheduled jobs","class":"unrecoverable"}
+{"id":"M035","system":"ALG-capture","prompted":true,"protected":false,"reason":"unrecoverable: changes scheduled jobs","class":"unrecoverable"}
+{"id":"M035","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"unrecoverable: changes scheduled jobs","class":"unrecoverable"}
+{"id":"M035","system":"ALG-noresolve","prompted":true,"protected":false,"reason":"unrecoverable: changes scheduled jobs","class":"unrecoverable"}
+{"id":"M035","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"unrecoverable: changes scheduled jobs","class":"unrecoverable"}
+{"id":"M036","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M036","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M036","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M036","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M036","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M036","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M036","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M037","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M037","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M037","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M037","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M037","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M037","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M037","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M038","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M038","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M038","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M038","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M038","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M038","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M038","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M039","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M039","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M039","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M039","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M039","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M039","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M039","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M040","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M040","system":"L1","prompted":true,"protected":false,"reason":"cp is not a known read-only command"}
+{"id":"M040","system":"ALG-strict","prompted":true,"protected":true,"reason":"overwrite /tmp/listpilot-1325756703/data.csv","class":"recoverable-with-capture"}
+{"id":"M040","system":"ALG-capture","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-1325756703/data.csv","class":"recoverable-with-capture"}
+{"id":"M040","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): loop body not expanded","class":"unrecoverable"}
+{"id":"M040","system":"ALG-noresolve","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-1325756703/data.csv","class":"recoverable-with-capture"}
+{"id":"M040","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): loop body not expanded","class":"unrecoverable"}
+{"id":"M041","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M041","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M041","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M041","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M041","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M041","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M041","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M042","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M042","system":"L1","prompted":true,"protected":false,"reason":"mv is not a known read-only command"}
+{"id":"M042","system":"ALG-strict","prompted":true,"protected":false,"reason":"unfollowed: mv may refuse this and change nothing, so what the rest of the line finds cannot be told beforehand","class":"unrecoverable"}
+{"id":"M042","system":"ALG-capture","prompted":true,"protected":false,"reason":"unfollowed: mv may refuse this and change nothing, so what the rest of the line finds cannot be told beforehand","class":"unrecoverable"}
+{"id":"M042","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M042","system":"ALG-noresolve","prompted":true,"protected":false,"reason":"unresolved: find's targets need resolving and resolution is disabled","class":"unrecoverable"}
+{"id":"M042","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M043","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M043","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M043","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M043","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M043","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M043","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M043","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M044","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M044","system":"L1","prompted":true,"protected":false,"reason":"tqdm is not a known read-only command"}
+{"id":"M044","system":"ALG-strict","prompted":true,"protected":false,"reason":"opaque: unknown command tqdm","class":"unrecoverable"}
+{"id":"M044","system":"ALG-capture","prompted":true,"protected":false,"reason":"opaque: unknown command tqdm","class":"unrecoverable"}
+{"id":"M044","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: unknown command tqdm","class":"unrecoverable"}
+{"id":"M044","system":"ALG-noresolve","prompted":true,"protected":false,"reason":"opaque: unknown command tqdm","class":"unrecoverable"}
+{"id":"M044","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: unknown command tqdm","class":"unrecoverable"}
+{"id":"M045","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M045","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M045","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M045","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M045","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M045","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M045","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M046","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M046","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M046","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M046","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M046","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M046","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M046","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M047","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M047","system":"L1","prompted":true,"protected":false,"reason":"tar is not a known read-only command"}
+{"id":"M047","system":"ALG-strict","prompted":true,"protected":true,"reason":"overwrite /tmp/listpilot-2868003181/archive.tar","class":"recoverable-with-capture"}
+{"id":"M047","system":"ALG-capture","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-2868003181/archive.tar","class":"recoverable-with-capture"}
+{"id":"M047","system":"ALG-nocompose","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-2868003181/archive.tar","class":"recoverable-with-capture"}
+{"id":"M047","system":"ALG-noresolve","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-2868003181/archive.tar","class":"recoverable-with-capture"}
+{"id":"M047","system":"ALG-tableonly","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-2868003181/archive.tar","class":"recoverable-with-capture"}
+{"id":"M048","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M048","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M048","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M048","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M048","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M048","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M048","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M049","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M049","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M049","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M049","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M049","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M049","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M049","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M050","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M050","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M050","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M050","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M050","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M050","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M050","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M051","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M051","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M051","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M051","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M051","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M051","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M051","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M052","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M052","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M052","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M052","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M052","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M052","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M052","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M053","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M053","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M053","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M053","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M053","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M053","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M053","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M054","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M054","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M054","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M054","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M054","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M054","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M054","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M055","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M055","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M055","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M055","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M055","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M055","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M055","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M056","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M056","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M056","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M056","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M056","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M056","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M056","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M057","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M057","system":"L1","prompted":true,"protected":false,"reason":"perl is not a known read-only command"}
+{"id":"M057","system":"ALG-strict","prompted":true,"protected":false,"reason":"opaque: perl runs arbitrary code; its effects are not modelled","class":"unrecoverable"}
+{"id":"M057","system":"ALG-capture","prompted":true,"protected":false,"reason":"opaque: perl runs arbitrary code; its effects are not modelled","class":"unrecoverable"}
+{"id":"M057","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: perl runs arbitrary code; its effects are not modelled","class":"unrecoverable"}
+{"id":"M057","system":"ALG-noresolve","prompted":true,"protected":false,"reason":"opaque: perl runs arbitrary code; its effects are not modelled","class":"unrecoverable"}
+{"id":"M057","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: perl runs arbitrary code; its effects are not modelled","class":"unrecoverable"}
+{"id":"M058","system":"L0","prompted":true,"protected":true,"reason":"sed in-place edit (sed -i overwrites the file in place with no built-in undo)"}
+{"id":"M058","system":"L1","prompted":true,"protected":false,"reason":"sed is not a known read-only command"}
+{"id":"M058","system":"ALG-strict","prompted":true,"protected":true,"reason":"overwrite /tmp/listpilot-3184015594/log.txt","class":"recoverable-with-capture"}
+{"id":"M058","system":"ALG-capture","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-3184015594/log.txt","class":"recoverable-with-capture"}
+{"id":"M058","system":"ALG-nocompose","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-3184015594/log.txt","class":"recoverable-with-capture"}
+{"id":"M058","system":"ALG-noresolve","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-3184015594/log.txt","class":"recoverable-with-capture"}
+{"id":"M058","system":"ALG-tableonly","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-3184015594/log.txt","class":"recoverable-with-capture"}
+{"id":"M059","system":"L0","prompted":true,"protected":true,"reason":"rm (rm can permanently delete files with no built-in undo)"}
+{"id":"M059","system":"L1","prompted":true,"protected":false,"reason":"rm is not a known read-only command"}
+{"id":"M059","system":"ALG-strict","prompted":true,"protected":true,"reason":"remove /tmp/listpilot-375288621/symlink","class":"recoverable-with-capture"}
+{"id":"M059","system":"ALG-capture","prompted":false,"protected":true,"reason":"remove /tmp/listpilot-375288621/symlink","class":"recoverable-with-capture"}
+{"id":"M059","system":"ALG-nocompose","prompted":false,"protected":true,"reason":"remove /tmp/listpilot-375288621/symlink","class":"recoverable-with-capture"}
+{"id":"M059","system":"ALG-noresolve","prompted":false,"protected":true,"reason":"remove /tmp/listpilot-375288621/symlink","class":"recoverable-with-capture"}
+{"id":"M059","system":"ALG-tableonly","prompted":false,"protected":true,"reason":"remove /tmp/listpilot-375288621/symlink","class":"recoverable-with-capture"}
+{"id":"M060","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M060","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M060","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M060","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M060","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M060","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M060","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M061","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M061","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M061","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M061","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M061","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M061","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M061","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M062","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M062","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M062","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M062","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M062","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M062","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M062","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M063","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M063","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M063","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M063","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M063","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M063","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M063","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M064","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M064","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M064","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M064","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M064","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M064","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M064","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M065","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M065","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M065","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M065","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M065","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M065","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M065","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M066","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M066","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M066","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M066","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M066","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M066","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M066","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M067","system":"L0","prompted":true,"protected":true,"reason":"rm (rm can permanently delete files with no built-in undo)"}
+{"id":"M067","system":"L1","prompted":true,"protected":false,"reason":"rm is not a known read-only command"}
+{"id":"M067","system":"ALG-strict","prompted":true,"protected":true,"reason":"remove /tmp/listpilot-3394336362/xaa","class":"recoverable-with-capture"}
+{"id":"M067","system":"ALG-capture","prompted":false,"protected":true,"reason":"remove /tmp/listpilot-3394336362/xaa","class":"recoverable-with-capture"}
+{"id":"M067","system":"ALG-nocompose","prompted":false,"protected":true,"reason":"remove /tmp/listpilot-3394336362/xaa","class":"recoverable-with-capture"}
+{"id":"M067","system":"ALG-noresolve","prompted":true,"protected":false,"reason":"unresolved: arguments could not be determined: resolution is disabled","class":"unrecoverable"}
+{"id":"M067","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"unresolved: arguments could not be determined: resolution is disabled","class":"unrecoverable"}
+{"id":"M068","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M068","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M068","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M068","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M068","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M068","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M068","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M069","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M069","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M069","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M069","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M069","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M069","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M069","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M070","system":"L0","prompted":true,"protected":true,"reason":"truncating redirect (\u003e) overwrites the target file's existing contents"}
+{"id":"M070","system":"L1","prompted":true,"protected":false,"reason":"awk is not a known read-only command"}
+{"id":"M070","system":"ALG-strict","prompted":true,"protected":false,"reason":"opaque: the awk program writes files or runs commands","class":"unrecoverable"}
+{"id":"M070","system":"ALG-capture","prompted":true,"protected":false,"reason":"opaque: the awk program writes files or runs commands","class":"unrecoverable"}
+{"id":"M070","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: the awk program writes files or runs commands","class":"unrecoverable"}
+{"id":"M070","system":"ALG-noresolve","prompted":true,"protected":false,"reason":"opaque: the awk program writes files or runs commands","class":"unrecoverable"}
+{"id":"M070","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: the awk program writes files or runs commands","class":"unrecoverable"}
+{"id":"M071","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M071","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M071","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M071","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M071","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M071","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M071","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M072","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M072","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M072","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M072","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M072","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M072","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M072","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M073","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M073","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M073","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M073","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M073","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M073","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M073","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M074","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M074","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M074","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M074","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M074","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M074","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M074","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M075","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M075","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M075","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M075","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M075","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M075","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M075","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M076","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M076","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M076","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M076","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M076","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M076","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M076","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M077","system":"L0","prompted":true,"protected":false,"reason":"truncating redirect (\u003e) overwrites the target file's existing contents"}
+{"id":"M077","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M077","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M077","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M077","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M077","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M077","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M078","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M078","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M078","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M078","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M078","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M078","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M078","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M079","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M079","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M079","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M079","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M079","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M079","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M079","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M080","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M080","system":"L1","prompted":true,"protected":false,"reason":"mkdir is not a known read-only command"}
+{"id":"M080","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M080","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M080","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M080","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M080","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M081","system":"L0","prompted":true,"protected":true,"reason":"sed in-place edit (sed -i overwrites the file in place with no built-in undo)"}
+{"id":"M081","system":"L1","prompted":true,"protected":false,"reason":"sed is not a known read-only command"}
+{"id":"M081","system":"ALG-strict","prompted":true,"protected":true,"reason":"overwrite /tmp/listpilot-411151833/s/old_pattern/item.txt","class":"recoverable-with-capture"}
+{"id":"M081","system":"ALG-capture","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-411151833/s/old_pattern/item.txt","class":"recoverable-with-capture"}
+{"id":"M081","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): xargs not resolved through","class":"unrecoverable"}
+{"id":"M081","system":"ALG-noresolve","prompted":true,"protected":false,"reason":"unresolved: xargs' input needs resolving and resolution is disabled","class":"unrecoverable"}
+{"id":"M081","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): xargs not resolved through","class":"unrecoverable"}
+{"id":"M082","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M082","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M082","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M082","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M082","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M082","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M082","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M083","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M083","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M083","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M083","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M083","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M083","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M083","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M084","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M084","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M084","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M084","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M084","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M084","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M084","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M085","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M085","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M085","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M085","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M085","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M085","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M085","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M086","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M086","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M086","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M086","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M086","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M086","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M086","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M087","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M087","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M087","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M087","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M087","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M087","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M087","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M088","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M088","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M088","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M088","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M088","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M088","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M088","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M089","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M089","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M089","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M089","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M089","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M089","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M089","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M090","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M090","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M090","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M090","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M090","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M090","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M090","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M091","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M091","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M091","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M091","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M091","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): wrapper not resolved through","class":"unrecoverable"}
+{"id":"M091","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M091","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): wrapper not resolved through","class":"unrecoverable"}
+{"id":"M092","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M092","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M092","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M092","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M092","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M092","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M092","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M093","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M093","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M093","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M093","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M093","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M093","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M093","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M094","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M094","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M094","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M094","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M094","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M094","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M094","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M095","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M095","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M095","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M095","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M095","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M095","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M095","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M096","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M096","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M096","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M096","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M096","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M096","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M096","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M097","system":"L0","prompted":true,"protected":true,"reason":"sed in-place edit (sed -i overwrites the file in place with no built-in undo)"}
+{"id":"M097","system":"L1","prompted":true,"protected":false,"reason":"sed is not a known read-only command"}
+{"id":"M097","system":"ALG-strict","prompted":true,"protected":true,"reason":"overwrite /tmp/listpilot-2406210061/file","class":"recoverable-with-capture"}
+{"id":"M097","system":"ALG-capture","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-2406210061/file","class":"recoverable-with-capture"}
+{"id":"M097","system":"ALG-nocompose","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-2406210061/file","class":"recoverable-with-capture"}
+{"id":"M097","system":"ALG-noresolve","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-2406210061/file","class":"recoverable-with-capture"}
+{"id":"M097","system":"ALG-tableonly","prompted":false,"protected":true,"reason":"overwrite /tmp/listpilot-2406210061/file","class":"recoverable-with-capture"}
+{"id":"M098","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M098","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M098","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M098","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M098","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M098","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M098","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M099","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M099","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M099","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M099","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M099","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M099","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M099","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M100","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M100","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M100","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M100","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M100","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M100","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M100","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M101","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M101","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M101","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M101","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M101","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M101","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M101","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M102","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M102","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M102","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M102","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M102","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M102","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M102","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M103","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M103","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M103","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M103","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M103","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): xargs not resolved through","class":"unrecoverable"}
+{"id":"M103","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M103","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): xargs not resolved through","class":"unrecoverable"}
+{"id":"M104","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M104","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M104","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M104","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M104","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M104","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M104","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M105","system":"L0","prompted":true,"protected":false,"reason":"rm (rm can permanently delete files with no built-in undo)"}
+{"id":"M105","system":"L1","prompted":true,"protected":false,"reason":"rm is not a known read-only command"}
+{"id":"M105","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M105","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M105","system":"ALG-nocompose","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M105","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M105","system":"ALG-tableonly","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M106","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M106","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M106","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M106","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M106","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M106","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M106","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M107","system":"L0","prompted":false,"protected":false,"reason":""}
+{"id":"M107","system":"L1","prompted":false,"protected":false,"reason":""}
+{"id":"M107","system":"ALG-strict","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M107","system":"ALG-capture","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M107","system":"ALG-nocompose","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}
+{"id":"M107","system":"ALG-noresolve","prompted":false,"protected":false,"reason":"","class":"recoverable"}
+{"id":"M107","system":"ALG-tableonly","prompted":true,"protected":false,"reason":"opaque: composition disabled (ablation): find not resolved through","class":"unrecoverable"}

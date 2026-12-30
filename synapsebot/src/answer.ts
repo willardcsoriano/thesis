@@ -2,6 +2,7 @@
 // page renders. Kept free of HTTP so tests and the eval can drive it directly.
 
 import Anthropic from "@anthropic-ai/sdk";
+import { NAME } from "./brand.js";
 import { chunkUrl, type Chunk, type Corpus } from "./corpus.js";
 import { buildMessages, MODE_SETTINGS, MODEL } from "./prompt.js";
 import type { AskRequest } from "./request.js";
@@ -19,7 +20,7 @@ export type OpenStream = (params: StreamParams) => AnswerStream;
 
 export type AnswerEvent =
   | { type: "text"; text: string }
-  /** The "In principle" part is done; following text is "In practice". */
+  /** The short answer is done; following text is the details part. */
   | { type: "practice" }
   /** First citation of a section: its footnote number and where it lives. */
   | { type: "source"; ref: number; path: string; title: string; url: string | null }
@@ -44,8 +45,8 @@ export interface AnswerLog {
 
 export const NOTHING_FOUND =
   "I couldn't find anything in the thesis materials about that. Try asking about " +
-  "SynapseOS itself: what it is, how its safety model works, how the study is designed, " +
-  "or what the prototype does today.";
+  "the thesis itself: what the recoverability analysis is, how it was evaluated, what the " +
+  "results were, or what the SynapseOS prototype does today.";
 
 export function retrieve(index: SearchIndex, corpus: Corpus, request: AskRequest): Chunk[] {
   const previousQuestion = request.history.findLast((t) => t.role === "user")?.text ?? "";
@@ -155,7 +156,7 @@ function describeError(err: unknown): string {
 
 /** What the visitor sees: actionable, never the upstream error text. */
 function visitorMessage(err: unknown): string {
-  if (err instanceof Anthropic.RateLimitError) return "SynapseBot is busy right now. Please try again in a minute.";
+  if (err instanceof Anthropic.RateLimitError) return `${NAME} is busy right now. Please try again in a minute.`;
   if (err instanceof Anthropic.APIError && (err.status === 529 || (err.status ?? 0) >= 500)) {
     return "The model service is temporarily unavailable. Please try again shortly.";
   }

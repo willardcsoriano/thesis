@@ -1,0 +1,15 @@
+SUMMARY (16 shards)
+  cases: 450 total, 344 executed
+  V1 restored exactly: 327/344
+  V2 restored exactly: 336/344
+  V3 restored exactly: 343/344
+
+FAILURES (V3 not exact)
+Y281  class=recoverable-with-capture plan=content
+  setup:   
+  command: top -b -d 1 | grep myprocess.exe | tee output.log
+  V2 differences: extra home/.config; extra home/.config/procps
+  V2 errors: undo: removing home/.config: remove /tmp/rc-fix-15777900/home/.config: directory not empty
+  V3 differences: extra home/.config; extra home/.config/procps
+  V1 differences: extra home/.config; extra home/.config/procps
+---

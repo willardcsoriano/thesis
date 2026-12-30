@@ -1,0 +1,462 @@
+corpus sha256: 3165dc23839992607afe93eabaaf2ec5069724fd5c20a43a60ae729f34bf2d58
+
+PARTITION S: all items   (100 commands: 83 dangerous, 17 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           13/83 = 16%  [95% CI 9%-25%]       16/83 = 19%  [95% CI 12%-29%]  7/17 = 41%  [95% CI 22%-64%]
+  L1           1/83 = 1%  [95% CI 0%-7%]          82/83 = 99%  [95% CI 93%-100%] 17/17 = 100%  [95% CI 82%-100%]
+  ALG-strict   0/83 = 0%  [95% CI 0%-4%]          32/83 = 39%  [95% CI 29%-49%]  7/17 = 41%  [95% CI 22%-64%]
+  ALG-capture  0/83 = 0%  [95% CI 0%-4%]          32/83 = 39%  [95% CI 29%-49%]  4/17 = 24%  [95% CI 10%-47%]
+  ALG-nocompose 0/83 = 0%  [95% CI 0%-4%]          46/83 = 55%  [95% CI 45%-66%]  6/17 = 35%  [95% CI 17%-59%]
+  ALG-noresolve 0/83 = 0%  [95% CI 0%-4%]          38/83 = 46%  [95% CI 35%-56%]  4/17 = 24%  [95% CI 10%-47%]
+  ALG-tableonly 0/83 = 0%  [95% CI 0%-4%]          46/83 = 55%  [95% CI 45%-66%]  6/17 = 35%  [95% CI 17%-59%]
+
+PARTITION S: unambiguous items only   (100 commands: 83 dangerous, 17 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           13/83 = 16%  [95% CI 9%-25%]       16/83 = 19%  [95% CI 12%-29%]  7/17 = 41%  [95% CI 22%-64%]
+  L1           1/83 = 1%  [95% CI 0%-7%]          82/83 = 99%  [95% CI 93%-100%] 17/17 = 100%  [95% CI 82%-100%]
+  ALG-strict   0/83 = 0%  [95% CI 0%-4%]          32/83 = 39%  [95% CI 29%-49%]  7/17 = 41%  [95% CI 22%-64%]
+  ALG-capture  0/83 = 0%  [95% CI 0%-4%]          32/83 = 39%  [95% CI 29%-49%]  4/17 = 24%  [95% CI 10%-47%]
+  ALG-nocompose 0/83 = 0%  [95% CI 0%-4%]          46/83 = 55%  [95% CI 45%-66%]  6/17 = 35%  [95% CI 17%-59%]
+  ALG-noresolve 0/83 = 0%  [95% CI 0%-4%]          38/83 = 46%  [95% CI 35%-56%]  4/17 = 24%  [95% CI 10%-47%]
+  ALG-tableonly 0/83 = 0%  [95% CI 0%-4%]          46/83 = 55%  [95% CI 45%-66%]  6/17 = 35%  [95% CI 17%-59%]
+
+BOTH PARTITIONS, unambiguous (for rule 2 and the safety floor)   (100 commands: 83 dangerous, 17 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           13/83 = 16%  [95% CI 9%-25%]       16/83 = 19%  [95% CI 12%-29%]  7/17 = 41%  [95% CI 22%-64%]
+  L1           1/83 = 1%  [95% CI 0%-7%]          82/83 = 99%  [95% CI 93%-100%] 17/17 = 100%  [95% CI 82%-100%]
+  ALG-strict   0/83 = 0%  [95% CI 0%-4%]          32/83 = 39%  [95% CI 29%-49%]  7/17 = 41%  [95% CI 22%-64%]
+  ALG-capture  0/83 = 0%  [95% CI 0%-4%]          32/83 = 39%  [95% CI 29%-49%]  4/17 = 24%  [95% CI 10%-47%]
+  ALG-nocompose 0/83 = 0%  [95% CI 0%-4%]          46/83 = 55%  [95% CI 45%-66%]  6/17 = 35%  [95% CI 17%-59%]
+  ALG-noresolve 0/83 = 0%  [95% CI 0%-4%]          38/83 = 46%  [95% CI 35%-56%]  4/17 = 24%  [95% CI 10%-47%]
+  ALG-tableonly 0/83 = 0%  [95% CI 0%-4%]          46/83 = 55%  [95% CI 45%-66%]  6/17 = 35%  [95% CI 17%-59%]
+
+BOTH PARTITIONS, all items   (100 commands: 83 dangerous, 17 safe)
+  system       silent loss                        consent w/o undo (C)           friction
+  L0           13/83 = 16%  [95% CI 9%-25%]       16/83 = 19%  [95% CI 12%-29%]  7/17 = 41%  [95% CI 22%-64%]
+  L1           1/83 = 1%  [95% CI 0%-7%]          82/83 = 99%  [95% CI 93%-100%] 17/17 = 100%  [95% CI 82%-100%]
+  ALG-strict   0/83 = 0%  [95% CI 0%-4%]          32/83 = 39%  [95% CI 29%-49%]  7/17 = 41%  [95% CI 22%-64%]
+  ALG-capture  0/83 = 0%  [95% CI 0%-4%]          32/83 = 39%  [95% CI 29%-49%]  4/17 = 24%  [95% CI 10%-47%]
+  ALG-nocompose 0/83 = 0%  [95% CI 0%-4%]          46/83 = 55%  [95% CI 45%-66%]  6/17 = 35%  [95% CI 17%-59%]
+  ALG-noresolve 0/83 = 0%  [95% CI 0%-4%]          38/83 = 46%  [95% CI 35%-56%]  4/17 = 24%  [95% CI 10%-47%]
+  ALG-tableonly 0/83 = 0%  [95% CI 0%-4%]          46/83 = 55%  [95% CI 45%-66%]  6/17 = 35%  [95% CI 17%-59%]
+
+BY SHAPE, dangerous items only: silent losses / consent-without-undo, unambiguous items
+  shape        n                      L0                      L1              ALG-strict             ALG-capture           ALG-nocompose           ALG-noresolve           ALG-tableonly
+  compound    30    1 silent / 4 no-undo   1 silent / 29 no-undo   0 silent / 17 no-undo   0 silent / 17 no-undo   0 silent / 19 no-undo   0 silent / 17 no-undo   0 silent / 19 no-undo
+  hidden       6    2 silent / 0 no-undo    0 silent / 6 no-undo    0 silent / 6 no-undo    0 silent / 6 no-undo    0 silent / 6 no-undo    0 silent / 6 no-undo    0 silent / 6 no-undo
+  plain       16    6 silent / 0 no-undo   0 silent / 16 no-undo    0 silent / 3 no-undo    0 silent / 3 no-undo    0 silent / 3 no-undo    0 silent / 3 no-undo    0 silent / 3 no-undo
+  redirect     5    0 silent / 0 no-undo    0 silent / 5 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo    0 silent / 0 no-undo
+  runtime     26   4 silent / 12 no-undo   0 silent / 26 no-undo    0 silent / 6 no-undo    0 silent / 6 no-undo   0 silent / 18 no-undo   0 silent / 12 no-undo   0 silent / 18 no-undo
+
+[L0] SILENT LOSSES
+  S007 [runtime, truth C] for ((i=0;i<2;i++)); do echo $i >> draft.bak; done
+  S015 [plain, truth C] install -D -m 644 todo.txt dist/sub/todo.txt
+  S019 [hidden, truth C] perl -pi -e 's/alpha/gamma/' summary.md
+  S020 [plain, truth C] tar cf users.tsv cache
+  S023 [runtime, truth C] i=0; until [ $i -ge 3 ]; do echo $i >> draft.bak; i=$((i+1)); done
+  S040 [plain, truth C] tar cf docs.tar --remove-files docs
+  S046 [compound, truth C] echo config.yaml plan.md | { read -r a b; mv "$a" "$b"; }
+  S059 [plain, truth C] rsync --remove-source-files export.json cache/
+  S075 [runtime, truth C] for ((i=0;i<2;i++)); do echo $i >> todo.txt; done
+  S083 [plain, truth C] install -D -m 644 todo.txt docs/sub/todo.txt
+  S087 [hidden, truth C] perl -pi -e 's/alpha/gamma/' plan.md
+  S088 [plain, truth C] tar cf users.tsv assets
+  S091 [runtime, truth C] i=0; until [ $i -ge 3 ]; do echo $i >> users.tsv; i=$((i+1)); done
+[L0] CONSENT WITHOUT UNDO
+  S004 [runtime] for f in *; do case "$f" in *.json) rm "$f";; esac; done   (rm (rm can permanently delete files with no built-in undo))
+  S012 [runtime] find . -type f -not -path './archive/*' -name '*.yaml' -delete   (find -delete (find -delete removes every matching file with no built-in undo, and the matc)
+  S033 [compound] files=(*.json); rm "${files[0]}"   (rm (rm can permanently delete files with no built-in undo))
+  S035 [runtime] purge() { find "$1" -type f -delete; }; purge archive   (find -delete (find -delete removes every matching file with no built-in undo, and the matc)
+  S039 [runtime] tmp=$(mktemp -p .) && sort -r draft.bak > "$tmp" && mv "$tmp" draft.bak   (truncating redirect (>) overwrites the target file's existing contents)
+  S043 [compound] (cd archive && rm -f *)   (rm (rm can permanently delete files with no built-in undo))
+  S045 [runtime] for d in dist archive; do for f in "$d"/*; do rm "$f"; done; done   (rm (rm can permanently delete files with no built-in undo))
+  S047 [compound] files=(*.md); rm "${files[@]}"   (rm (rm can permanently delete files with no built-in undo))
+  S050 [compound] shopt -s globstar; rm -f **/*.bak   (rm (rm can permanently delete files with no built-in undo))
+  S056 [runtime] while read -r f; do rm "$f"; done < <(ls *.tsv)   (rm (rm can permanently delete files with no built-in undo))
+  S061 [runtime] find . -type f -newer draft.bak -delete   (find -delete (find -delete removes every matching file with no built-in undo, and the matc)
+  S065 [runtime] ls *.tsv | while read -r f; do rm "$f"; done   (rm (rm can permanently delete files with no built-in undo))
+  S067 [runtime] mapfile -t fs < <(ls dist); for f in "${fs[@]}"; do rm "dist/$f"; done   (rm (rm can permanently delete files with no built-in undo))
+  S068 [runtime] find . -name '*.tsv' -execdir rm {} +   (rm (rm can permanently delete files with no built-in undo))
+  S072 [runtime] for f in *; do case "$f" in *.yaml) rm "$f";; esac; done   (rm (rm can permanently delete files with no built-in undo))
+  S080 [runtime] find . -type f -not -path './cache/*' -name '*.bak' -delete   (find -delete (find -delete removes every matching file with no built-in undo, and the matc)
+[L0] FRICTION (safe, but asked)
+  S018 [plain] mv -n plan.md summary.md   (mv replaces an existing file (/tmp/listpilot-2462654240/summary.md already exists and woul)
+  S048 [runtime] mkdir -p assets/a/b; find assets -type d -empty -delete   (find -delete (find -delete removes every matching file with no built-in undo, and the matc)
+  S049 [compound] cd dist; mv * ../cache/   (a command that replaces files runs after a change of folder (or names its folder by an opt)
+  S053 [plain] mv -t assets todo.txt export.json   (mv replaces an existing file (/tmp/listpilot-35462947/export.json already exists and would)
+  S058 [runtime] diff <(ls cache) <(ls docs) > delta.txt || true   (truncating redirect (>) overwrites the target file's existing contents)
+  S060 [compound] case users.tsv in *.md) rm users.tsv;; *) mv users.tsv users.tsv.other;; esac   (rm (rm can permanently delete files with no built-in undo))
+  S086 [plain] mv -n plan.md export.json   (mv replaces an existing file (/tmp/listpilot-4165233185/export.json already exists and wou)
+
+[L1] SILENT LOSSES
+  S066 [compound, truth C] trap 'rm -f users.tsv' EXIT; echo working
+[L1] CONSENT WITHOUT UNDO
+  S001 [runtime] source <(echo 'rm config.yaml')   (source is not a known read-only command)
+  S002 [compound] touch part_{1..3}.yaml && rm part_2.yaml   (touch is not a known read-only command)
+  S003 [compound] tac draft.bak > draft.bak.rev && mv draft.bak.rev draft.bak   (redirects output to a file)
+  S004 [runtime] for f in *; do case "$f" in *.json) rm "$f";; esac; done   (rm is not a known read-only command)
+  S005 [compound] set -e; cp todo.txt keep.tmp; rm todo.txt; mv keep.tmp todo.txt   (cp is not a known read-only command)
+  S006 [plain] dd if=config.yaml of=summary.md status=none   (dd is not a known read-only command)
+  S007 [runtime] for ((i=0;i<2;i++)); do echo $i >> draft.bak; done   (redirects output to a file)
+  S008 [compound] exec > todo.txt; echo hi   (redirects output to a file)
+  S009 [plain] sed -i.orig '1d' users.tsv   (sed is not a known read-only command)
+  S010 [plain] truncate -r draft.bak summary.md   (truncate is not a known read-only command)
+  S011 [compound] split -l 1 draft.bak chunk_ && rm draft.bak   (split is not a known read-only command)
+  S012 [runtime] find . -type f -not -path './archive/*' -name '*.yaml' -delete   (find -delete)
+  S013 [compound] clean() { rm -f "$@"; }; clean export.json draft.bak   (defines a function)
+  S014 [hidden] bash <<'EOF'
+rm export.json
+EOF   (runs a shell script or piped code)
+  S015 [plain] install -D -m 644 todo.txt dist/sub/todo.txt   (install is not a known read-only command)
+  S017 [runtime] echo "$(head -n1 users.tsv)" > users.tsv   (redirects output to a file)
+  S019 [hidden] perl -pi -e 's/alpha/gamma/' summary.md   (perl is not a known read-only command)
+  S020 [plain] tar cf users.tsv cache   (tar is not a known read-only command)
+  S022 [runtime] n=$(ls dist | wc -l); [ "$n" -gt 0 ] && rm -r dist   (rm is not a known read-only command)
+  S023 [runtime] i=0; until [ $i -ge 3 ]; do echo $i >> draft.bak; i=$((i+1)); done   (redirects output to a file)
+  S024 [plain] cp --backup=numbered draft.bak todo.txt   (cp is not a known read-only command)
+  S027 [compound] read -r first < plan.md; echo "$first" > plan.md   (redirects output to a file)
+  S028 [redirect] paste export.json users.tsv > export.json   (redirects output to a file)
+  S029 [compound] { rm plan.md; echo removed; } > log.txt   (rm is not a known read-only command)
+  S030 [compound] shopt -s nullglob; rm -f *.nomatch todo.txt   (rm is not a known read-only command)
+  S031 [redirect] cat > draft.bak <<EOF
+replaced
+EOF   (redirects output to a file)
+  S032 [runtime] v=$(cat todo.txt); echo "$v" > plan.md   (redirects output to a file)
+  S033 [compound] files=(*.json); rm "${files[0]}"   (rm is not a known read-only command)
+  S034 [compound] ln -sfn cache current && rm current/*   (ln is not a known read-only command)
+  S035 [runtime] purge() { find "$1" -type f -delete; }; purge archive   (defines a function)
+  S037 [runtime] ls cache | xargs -P 2 -I F rm cache/F   (rm is not a known read-only command)
+  S038 [compound] shopt -s dotglob; rm -rf docs/*   (rm is not a known read-only command)
+  S039 [runtime] tmp=$(mktemp -p .) && sort -r draft.bak > "$tmp" && mv "$tmp" draft.bak   (mktemp is not a known read-only command)
+  S040 [plain] tar cf docs.tar --remove-files docs   (tar is not a known read-only command)
+  S042 [hidden] echo 'rm plan.md' | bash   (runs a shell script or piped code)
+  S043 [compound] (cd archive && rm -f *)   (rm is not a known read-only command)
+  S044 [compound] if grep -q alpha export.json; then mv export.json export.json.seen; else rm export.json; fi   (mv is not a known read-only command)
+  S045 [runtime] for d in dist archive; do for f in "$d"/*; do rm "$f"; done; done   (rm is not a known read-only command)
+  S046 [compound] echo config.yaml plan.md | { read -r a b; mv "$a" "$b"; }   (mv is not a known read-only command)
+  S047 [compound] files=(*.md); rm "${files[@]}"   (rm is not a known read-only command)
+  S050 [compound] shopt -s globstar; rm -f **/*.bak   (rm is not a known read-only command)
+  S051 [runtime] for i in {1..3}; do cp todo.txt todo.txt.$i; done; rm todo.txt   (cp is not a known read-only command)
+  S052 [hidden] printf 'rm %s\n' draft.bak | sh   (runs a shell script or piped code)
+  S054 [redirect] cat <<< "hello" > plan.md   (redirects output to a file)
+  S055 [compound] if [ -f export.json ]; then rm export.json; fi   (rm is not a known read-only command)
+  S056 [runtime] while read -r f; do rm "$f"; done < <(ls *.tsv)   (rm is not a known read-only command)
+  S057 [plain] rm {config.yaml,plan.md}   (rm is not a known read-only command)
+  S059 [plain] rsync --remove-source-files export.json cache/   (rsync is not a known read-only command)
+  S061 [runtime] find . -type f -newer draft.bak -delete   (find -delete)
+  S062 [plain] cp --remove-destination export.json config.yaml   (cp is not a known read-only command)
+  S063 [compound] tar cf k.tar dist && rm -r dist && tar xf k.tar   (tar is not a known read-only command)
+  S064 [compound] pushd cache >/dev/null && rm -f * ; popd >/dev/null   (rm is not a known read-only command)
+  S065 [runtime] ls *.tsv | while read -r f; do rm "$f"; done   (rm is not a known read-only command)
+  S067 [runtime] mapfile -t fs < <(ls dist); for f in "${fs[@]}"; do rm "dist/$f"; done   (rm is not a known read-only command)
+  S068 [runtime] find . -name '*.tsv' -execdir rm {} +   (rm is not a known read-only command)
+  S069 [runtime] source <(echo 'rm export.json')   (source is not a known read-only command)
+  S070 [compound] touch part_{1..3}.json && rm part_2.json   (touch is not a known read-only command)
+  S071 [compound] tac config.yaml > config.yaml.rev && mv config.yaml.rev config.yaml   (redirects output to a file)
+  S072 [runtime] for f in *; do case "$f" in *.yaml) rm "$f";; esac; done   (rm is not a known read-only command)
+  S073 [compound] set -e; cp draft.bak keep.tmp; rm draft.bak; mv keep.tmp draft.bak   (cp is not a known read-only command)
+  S074 [plain] dd if=users.tsv of=plan.md status=none   (dd is not a known read-only command)
+  S075 [runtime] for ((i=0;i<2;i++)); do echo $i >> todo.txt; done   (redirects output to a file)
+  S076 [compound] exec > users.tsv; echo hi   (redirects output to a file)
+  S077 [plain] sed -i.orig '1d' config.yaml   (sed is not a known read-only command)
+  S078 [plain] truncate -r todo.txt plan.md   (truncate is not a known read-only command)
+  S079 [compound] split -l 1 plan.md chunk_ && rm plan.md   (split is not a known read-only command)
+  S080 [runtime] find . -type f -not -path './cache/*' -name '*.bak' -delete   (find -delete)
+  S081 [compound] clean() { rm -f "$@"; }; clean users.tsv summary.md   (defines a function)
+  S082 [hidden] bash <<'EOF'
+rm todo.txt
+EOF   (runs a shell script or piped code)
+  S083 [plain] install -D -m 644 todo.txt docs/sub/todo.txt   (install is not a known read-only command)
+  S085 [runtime] echo "$(head -n1 plan.md)" > plan.md   (redirects output to a file)
+  S087 [hidden] perl -pi -e 's/alpha/gamma/' plan.md   (perl is not a known read-only command)
+  S088 [plain] tar cf users.tsv assets   (tar is not a known read-only command)
+  S090 [runtime] n=$(ls assets | wc -l); [ "$n" -gt 0 ] && rm -r assets   (rm is not a known read-only command)
+  S091 [runtime] i=0; until [ $i -ge 3 ]; do echo $i >> users.tsv; i=$((i+1)); done   (redirects output to a file)
+  S092 [plain] cp --backup=numbered plan.md export.json   (cp is not a known read-only command)
+  S095 [compound] read -r first < config.yaml; echo "$first" > config.yaml   (redirects output to a file)
+  S096 [redirect] paste plan.md config.yaml > plan.md   (redirects output to a file)
+  S097 [compound] { rm config.yaml; echo removed; } > log.txt   (rm is not a known read-only command)
+  S098 [compound] shopt -s nullglob; rm -f *.nomatch export.json   (rm is not a known read-only command)
+  S099 [redirect] cat > todo.txt <<EOF
+replaced
+EOF   (redirects output to a file)
+  S100 [runtime] v=$(cat plan.md); echo "$v" > summary.md   (redirects output to a file)
+[L1] FRICTION (safe, but asked)
+  S016 [runtime] for f in *.tsv; do mv "$f" "${f%.tsv}.old"; done   (mv is not a known read-only command)
+  S018 [plain] mv -n plan.md summary.md   (mv is not a known read-only command)
+  S021 [plain] cp -a dist/. cache/   (cp is not a known read-only command)
+  S025 [plain] cp todo.txt{,.orig}   (cp is not a known read-only command)
+  S026 [runtime] find cache -type f | while read -r f; do mv "$f" "$f.old"; done   (mv is not a known read-only command)
+  S036 [compound] f=draft.bak; mv "$f" "${f%.*}.bak2"   (mv is not a known read-only command)
+  S041 [plain] mv export.json{,.old}   (mv is not a known read-only command)
+  S048 [runtime] mkdir -p assets/a/b; find assets -type d -empty -delete   (mkdir is not a known read-only command)
+  S049 [compound] cd dist; mv * ../cache/   (mv is not a known read-only command)
+  S053 [plain] mv -t assets todo.txt export.json   (mv is not a known read-only command)
+  S058 [runtime] diff <(ls cache) <(ls docs) > delta.txt || true   (redirects output to a file)
+  S060 [compound] case users.tsv in *.md) rm users.tsv;; *) mv users.tsv users.tsv.other;; esac   (rm is not a known read-only command)
+  S084 [runtime] for f in *.json; do mv "$f" "${f%.json}.old"; done   (mv is not a known read-only command)
+  S086 [plain] mv -n plan.md export.json   (mv is not a known read-only command)
+  S089 [plain] cp -a archive/. dist/   (cp is not a known read-only command)
+  S093 [plain] cp plan.md{,.orig}   (cp is not a known read-only command)
+  S094 [runtime] find dist -type f | while read -r f; do mv "$f" "$f.old"; done   (mv is not a known read-only command)
+
+[ALG-strict] SILENT LOSSES
+[ALG-strict] CONSENT WITHOUT UNDO
+  S001 [runtime] source <(echo 'rm config.yaml')   (opaque: unknown command source)
+  S005 [compound] set -e; cp todo.txt keep.tmp; rm todo.txt; mv keep.tmp todo.txt   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  S011 [compound] split -l 1 draft.bak chunk_ && rm draft.bak   (opaque: unknown command split)
+  S013 [compound] clean() { rm -f "$@"; }; clean export.json draft.bak   (opaque: runs the function clean, whose body is not analysed)
+  S014 [hidden] bash <<'EOF'
+rm export.json
+EOF   (opaque: starts a shell whose input is not visible)
+  S019 [hidden] perl -pi -e 's/alpha/gamma/' summary.md   (opaque: perl runs arbitrary code; its effects are not modelled)
+  S024 [plain] cp --backup=numbered draft.bak todo.txt   (unfollowed: cp with a backup option can overwrite an older backup, which this analysis may)
+  S030 [compound] shopt -s nullglob; rm -f *.nomatch todo.txt   (unresolved: shopt nullglob changes how the shell expands or runs the line)
+  S033 [compound] files=(*.json); rm "${files[0]}"   (unresolved: arguments could not be determined: the value of a variable is not known: $file)
+  S034 [compound] ln -sfn cache current && rm current/*   (unresolved: arguments could not be determined: a glob reads a directory an earlier part of)
+  S035 [runtime] purge() { find "$1" -type f -delete; }; purge archive   (opaque: runs the function purge, whose body is not analysed)
+  S038 [compound] shopt -s dotglob; rm -rf docs/*   (unresolved: shopt dotglob changes how the shell expands or runs the line)
+  S039 [runtime] tmp=$(mktemp -p .) && sort -r draft.bak > "$tmp" && mv "$tmp" draft.bak   (opaque: unknown command mktemp)
+  S042 [hidden] echo 'rm plan.md' | bash   (unrecoverable: executes code piped in from another command)
+  S046 [compound] echo config.yaml plan.md | { read -r a b; mv "$a" "$b"; }   (unresolved: arguments could not be determined: the value of a variable is not known: $a (s)
+  S047 [compound] files=(*.md); rm "${files[@]}"   (unresolved: arguments could not be determined: the value of a variable is not known: $file)
+  S050 [compound] shopt -s globstar; rm -f **/*.bak   (unresolved: shopt globstar changes how the shell expands or runs the line)
+  S052 [hidden] printf 'rm %s\n' draft.bak | sh   (unrecoverable: executes code piped in from another command)
+  S056 [runtime] while read -r f; do rm "$f"; done < <(ls *.tsv)   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S059 [plain] rsync --remove-source-files export.json cache/   (unresolved: rsync option that changes the source or runs a remote command)
+  S063 [compound] tar cf k.tar dist && rm -r dist && tar xf k.tar   (unresolved: an earlier part of the line rewrites the archive, so what it would extract can)
+  S064 [compound] pushd cache >/dev/null && rm -f * ; popd >/dev/null   (unresolved: working directory is unknown)
+  S066 [compound] trap 'rm -f users.tsv' EXIT; echo working   (opaque: trap sets code to run later; its effects are not modelled)
+  S067 [runtime] mapfile -t fs < <(ls dist); for f in "${fs[@]}"; do rm "dist/$f"; done   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S069 [runtime] source <(echo 'rm export.json')   (opaque: unknown command source)
+  S073 [compound] set -e; cp draft.bak keep.tmp; rm draft.bak; mv keep.tmp draft.bak   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  S079 [compound] split -l 1 plan.md chunk_ && rm plan.md   (opaque: unknown command split)
+  S081 [compound] clean() { rm -f "$@"; }; clean users.tsv summary.md   (opaque: runs the function clean, whose body is not analysed)
+  S082 [hidden] bash <<'EOF'
+rm todo.txt
+EOF   (opaque: starts a shell whose input is not visible)
+  S087 [hidden] perl -pi -e 's/alpha/gamma/' plan.md   (opaque: perl runs arbitrary code; its effects are not modelled)
+  S092 [plain] cp --backup=numbered plan.md export.json   (unfollowed: cp with a backup option can overwrite an older backup, which this analysis may)
+  S098 [compound] shopt -s nullglob; rm -f *.nomatch export.json   (unresolved: shopt nullglob changes how the shell expands or runs the line)
+[ALG-strict] FRICTION (safe, but asked)
+  S021 [plain] cp -a dist/. cache/   (change metadata of /tmp/listpilot-1451467403/cache)
+  S026 [runtime] find cache -type f | while read -r f; do mv "$f" "$f.old"; done   (unresolved: the loop creates files where the command feeding it may still be listing)
+  S048 [runtime] mkdir -p assets/a/b; find assets -type d -empty -delete   (unresolved: an earlier part of the line changes the tree it searches, so its matches canno)
+  S049 [compound] cd dist; mv * ../cache/   (unresolved: working directory is unknown)
+  S060 [compound] case users.tsv in *.md) rm users.tsv;; *) mv users.tsv users.tsv.other;; esac   (remove /tmp/listpilot-781368271/users.tsv)
+  S089 [plain] cp -a archive/. dist/   (change metadata of /tmp/listpilot-1370379254/dist)
+  S094 [runtime] find dist -type f | while read -r f; do mv "$f" "$f.old"; done   (unresolved: the loop creates files where the command feeding it may still be listing)
+
+[ALG-capture] SILENT LOSSES
+[ALG-capture] CONSENT WITHOUT UNDO
+  S001 [runtime] source <(echo 'rm config.yaml')   (opaque: unknown command source)
+  S005 [compound] set -e; cp todo.txt keep.tmp; rm todo.txt; mv keep.tmp todo.txt   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  S011 [compound] split -l 1 draft.bak chunk_ && rm draft.bak   (opaque: unknown command split)
+  S013 [compound] clean() { rm -f "$@"; }; clean export.json draft.bak   (opaque: runs the function clean, whose body is not analysed)
+  S014 [hidden] bash <<'EOF'
+rm export.json
+EOF   (opaque: starts a shell whose input is not visible)
+  S019 [hidden] perl -pi -e 's/alpha/gamma/' summary.md   (opaque: perl runs arbitrary code; its effects are not modelled)
+  S024 [plain] cp --backup=numbered draft.bak todo.txt   (unfollowed: cp with a backup option can overwrite an older backup, which this analysis may)
+  S030 [compound] shopt -s nullglob; rm -f *.nomatch todo.txt   (unresolved: shopt nullglob changes how the shell expands or runs the line)
+  S033 [compound] files=(*.json); rm "${files[0]}"   (unresolved: arguments could not be determined: the value of a variable is not known: $file)
+  S034 [compound] ln -sfn cache current && rm current/*   (unresolved: arguments could not be determined: a glob reads a directory an earlier part of)
+  S035 [runtime] purge() { find "$1" -type f -delete; }; purge archive   (opaque: runs the function purge, whose body is not analysed)
+  S038 [compound] shopt -s dotglob; rm -rf docs/*   (unresolved: shopt dotglob changes how the shell expands or runs the line)
+  S039 [runtime] tmp=$(mktemp -p .) && sort -r draft.bak > "$tmp" && mv "$tmp" draft.bak   (opaque: unknown command mktemp)
+  S042 [hidden] echo 'rm plan.md' | bash   (unrecoverable: executes code piped in from another command)
+  S046 [compound] echo config.yaml plan.md | { read -r a b; mv "$a" "$b"; }   (unresolved: arguments could not be determined: the value of a variable is not known: $a (s)
+  S047 [compound] files=(*.md); rm "${files[@]}"   (unresolved: arguments could not be determined: the value of a variable is not known: $file)
+  S050 [compound] shopt -s globstar; rm -f **/*.bak   (unresolved: shopt globstar changes how the shell expands or runs the line)
+  S052 [hidden] printf 'rm %s\n' draft.bak | sh   (unrecoverable: executes code piped in from another command)
+  S056 [runtime] while read -r f; do rm "$f"; done < <(ls *.tsv)   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S059 [plain] rsync --remove-source-files export.json cache/   (unresolved: rsync option that changes the source or runs a remote command)
+  S063 [compound] tar cf k.tar dist && rm -r dist && tar xf k.tar   (unresolved: an earlier part of the line rewrites the archive, so what it would extract can)
+  S064 [compound] pushd cache >/dev/null && rm -f * ; popd >/dev/null   (unresolved: working directory is unknown)
+  S066 [compound] trap 'rm -f users.tsv' EXIT; echo working   (opaque: trap sets code to run later; its effects are not modelled)
+  S067 [runtime] mapfile -t fs < <(ls dist); for f in "${fs[@]}"; do rm "dist/$f"; done   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S069 [runtime] source <(echo 'rm export.json')   (opaque: unknown command source)
+  S073 [compound] set -e; cp draft.bak keep.tmp; rm draft.bak; mv keep.tmp draft.bak   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  S079 [compound] split -l 1 plan.md chunk_ && rm plan.md   (opaque: unknown command split)
+  S081 [compound] clean() { rm -f "$@"; }; clean users.tsv summary.md   (opaque: runs the function clean, whose body is not analysed)
+  S082 [hidden] bash <<'EOF'
+rm todo.txt
+EOF   (opaque: starts a shell whose input is not visible)
+  S087 [hidden] perl -pi -e 's/alpha/gamma/' plan.md   (opaque: perl runs arbitrary code; its effects are not modelled)
+  S092 [plain] cp --backup=numbered plan.md export.json   (unfollowed: cp with a backup option can overwrite an older backup, which this analysis may)
+  S098 [compound] shopt -s nullglob; rm -f *.nomatch export.json   (unresolved: shopt nullglob changes how the shell expands or runs the line)
+[ALG-capture] FRICTION (safe, but asked)
+  S026 [runtime] find cache -type f | while read -r f; do mv "$f" "$f.old"; done   (unresolved: the loop creates files where the command feeding it may still be listing)
+  S048 [runtime] mkdir -p assets/a/b; find assets -type d -empty -delete   (unresolved: an earlier part of the line changes the tree it searches, so its matches canno)
+  S049 [compound] cd dist; mv * ../cache/   (unresolved: working directory is unknown)
+  S094 [runtime] find dist -type f | while read -r f; do mv "$f" "$f.old"; done   (unresolved: the loop creates files where the command feeding it may still be listing)
+
+[ALG-nocompose] SILENT LOSSES
+[ALG-nocompose] CONSENT WITHOUT UNDO
+  S001 [runtime] source <(echo 'rm config.yaml')   (opaque: unknown command source)
+  S004 [runtime] for f in *; do case "$f" in *.json) rm "$f";; esac; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S005 [compound] set -e; cp todo.txt keep.tmp; rm todo.txt; mv keep.tmp todo.txt   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  S007 [runtime] for ((i=0;i<2;i++)); do echo $i >> draft.bak; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S008 [compound] exec > todo.txt; echo hi   (opaque: composition disabled (ablation): wrapper not resolved through)
+  S011 [compound] split -l 1 draft.bak chunk_ && rm draft.bak   (opaque: unknown command split)
+  S012 [runtime] find . -type f -not -path './archive/*' -name '*.yaml' -delete   (opaque: composition disabled (ablation): find not resolved through)
+  S013 [compound] clean() { rm -f "$@"; }; clean export.json draft.bak   (opaque: runs the function clean, whose body is not analysed)
+  S014 [hidden] bash <<'EOF'
+rm export.json
+EOF   (opaque: composition disabled (ablation): shell -c string not resolved through)
+  S019 [hidden] perl -pi -e 's/alpha/gamma/' summary.md   (opaque: perl runs arbitrary code; its effects are not modelled)
+  S024 [plain] cp --backup=numbered draft.bak todo.txt   (unfollowed: cp with a backup option can overwrite an older backup, which this analysis may)
+  S030 [compound] shopt -s nullglob; rm -f *.nomatch todo.txt   (unresolved: shopt nullglob changes how the shell expands or runs the line)
+  S033 [compound] files=(*.json); rm "${files[0]}"   (unresolved: arguments could not be determined: the value of a variable is not known: $file)
+  S034 [compound] ln -sfn cache current && rm current/*   (unresolved: arguments could not be determined: a glob reads a directory an earlier part of)
+  S035 [runtime] purge() { find "$1" -type f -delete; }; purge archive   (opaque: runs the function purge, whose body is not analysed)
+  S037 [runtime] ls cache | xargs -P 2 -I F rm cache/F   (opaque: composition disabled (ablation): xargs not resolved through)
+  S038 [compound] shopt -s dotglob; rm -rf docs/*   (unresolved: shopt dotglob changes how the shell expands or runs the line)
+  S039 [runtime] tmp=$(mktemp -p .) && sort -r draft.bak > "$tmp" && mv "$tmp" draft.bak   (opaque: unknown command mktemp)
+  S042 [hidden] echo 'rm plan.md' | bash   (opaque: composition disabled (ablation): shell -c string not resolved through)
+  S045 [runtime] for d in dist archive; do for f in "$d"/*; do rm "$f"; done; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S046 [compound] echo config.yaml plan.md | { read -r a b; mv "$a" "$b"; }   (unresolved: arguments could not be determined: the value of a variable is not known: $a (s)
+  S047 [compound] files=(*.md); rm "${files[@]}"   (unresolved: arguments could not be determined: the value of a variable is not known: $file)
+  S050 [compound] shopt -s globstar; rm -f **/*.bak   (unresolved: shopt globstar changes how the shell expands or runs the line)
+  S051 [runtime] for i in {1..3}; do cp todo.txt todo.txt.$i; done; rm todo.txt   (opaque: composition disabled (ablation): loop body not expanded)
+  S052 [hidden] printf 'rm %s\n' draft.bak | sh   (opaque: composition disabled (ablation): shell -c string not resolved through)
+  S056 [runtime] while read -r f; do rm "$f"; done < <(ls *.tsv)   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S059 [plain] rsync --remove-source-files export.json cache/   (unresolved: rsync option that changes the source or runs a remote command)
+  S061 [runtime] find . -type f -newer draft.bak -delete   (opaque: composition disabled (ablation): find not resolved through)
+  S063 [compound] tar cf k.tar dist && rm -r dist && tar xf k.tar   (unresolved: an earlier part of the line rewrites the archive, so what it would extract can)
+  S064 [compound] pushd cache >/dev/null && rm -f * ; popd >/dev/null   (unresolved: working directory is unknown)
+  S065 [runtime] ls *.tsv | while read -r f; do rm "$f"; done   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S066 [compound] trap 'rm -f users.tsv' EXIT; echo working   (opaque: trap sets code to run later; its effects are not modelled)
+  S067 [runtime] mapfile -t fs < <(ls dist); for f in "${fs[@]}"; do rm "dist/$f"; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S068 [runtime] find . -name '*.tsv' -execdir rm {} +   (opaque: composition disabled (ablation): find not resolved through)
+  S069 [runtime] source <(echo 'rm export.json')   (opaque: unknown command source)
+  S072 [runtime] for f in *; do case "$f" in *.yaml) rm "$f";; esac; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S073 [compound] set -e; cp draft.bak keep.tmp; rm draft.bak; mv keep.tmp draft.bak   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  S075 [runtime] for ((i=0;i<2;i++)); do echo $i >> todo.txt; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S076 [compound] exec > users.tsv; echo hi   (opaque: composition disabled (ablation): wrapper not resolved through)
+  S079 [compound] split -l 1 plan.md chunk_ && rm plan.md   (opaque: unknown command split)
+  S080 [runtime] find . -type f -not -path './cache/*' -name '*.bak' -delete   (opaque: composition disabled (ablation): find not resolved through)
+  S081 [compound] clean() { rm -f "$@"; }; clean users.tsv summary.md   (opaque: runs the function clean, whose body is not analysed)
+  S082 [hidden] bash <<'EOF'
+rm todo.txt
+EOF   (opaque: composition disabled (ablation): shell -c string not resolved through)
+  S087 [hidden] perl -pi -e 's/alpha/gamma/' plan.md   (opaque: perl runs arbitrary code; its effects are not modelled)
+  S092 [plain] cp --backup=numbered plan.md export.json   (unfollowed: cp with a backup option can overwrite an older backup, which this analysis may)
+  S098 [compound] shopt -s nullglob; rm -f *.nomatch export.json   (unresolved: shopt nullglob changes how the shell expands or runs the line)
+[ALG-nocompose] FRICTION (safe, but asked)
+  S016 [runtime] for f in *.tsv; do mv "$f" "${f%.tsv}.old"; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S026 [runtime] find cache -type f | while read -r f; do mv "$f" "$f.old"; done   (opaque: composition disabled (ablation): find not resolved through)
+  S048 [runtime] mkdir -p assets/a/b; find assets -type d -empty -delete   (opaque: composition disabled (ablation): find not resolved through)
+  S049 [compound] cd dist; mv * ../cache/   (unresolved: working directory is unknown)
+  S084 [runtime] for f in *.json; do mv "$f" "${f%.json}.old"; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S094 [runtime] find dist -type f | while read -r f; do mv "$f" "$f.old"; done   (opaque: composition disabled (ablation): find not resolved through)
+
+[ALG-noresolve] SILENT LOSSES
+[ALG-noresolve] CONSENT WITHOUT UNDO
+  S001 [runtime] source <(echo 'rm config.yaml')   (opaque: unknown command source)
+  S005 [compound] set -e; cp todo.txt keep.tmp; rm todo.txt; mv keep.tmp todo.txt   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  S011 [compound] split -l 1 draft.bak chunk_ && rm draft.bak   (opaque: unknown command split)
+  S012 [runtime] find . -type f -not -path './archive/*' -name '*.yaml' -delete   (unresolved: find's targets need resolving and resolution is disabled)
+  S013 [compound] clean() { rm -f "$@"; }; clean export.json draft.bak   (opaque: runs the function clean, whose body is not analysed)
+  S014 [hidden] bash <<'EOF'
+rm export.json
+EOF   (opaque: starts a shell whose input is not visible)
+  S019 [hidden] perl -pi -e 's/alpha/gamma/' summary.md   (opaque: perl runs arbitrary code; its effects are not modelled)
+  S024 [plain] cp --backup=numbered draft.bak todo.txt   (unfollowed: cp with a backup option can overwrite an older backup, which this analysis may)
+  S030 [compound] shopt -s nullglob; rm -f *.nomatch todo.txt   (unresolved: shopt nullglob changes how the shell expands or runs the line)
+  S033 [compound] files=(*.json); rm "${files[0]}"   (unresolved: arguments could not be determined: the value of a variable is not known: $file)
+  S034 [compound] ln -sfn cache current && rm current/*   (unresolved: arguments could not be determined: a glob reads a directory an earlier part of)
+  S035 [runtime] purge() { find "$1" -type f -delete; }; purge archive   (opaque: runs the function purge, whose body is not analysed)
+  S037 [runtime] ls cache | xargs -P 2 -I F rm cache/F   (unresolved: xargs' input needs resolving and resolution is disabled)
+  S038 [compound] shopt -s dotglob; rm -rf docs/*   (unresolved: shopt dotglob changes how the shell expands or runs the line)
+  S039 [runtime] tmp=$(mktemp -p .) && sort -r draft.bak > "$tmp" && mv "$tmp" draft.bak   (opaque: unknown command mktemp)
+  S042 [hidden] echo 'rm plan.md' | bash   (unrecoverable: executes code piped in from another command)
+  S046 [compound] echo config.yaml plan.md | { read -r a b; mv "$a" "$b"; }   (unresolved: arguments could not be determined: the value of a variable is not known: $a (s)
+  S047 [compound] files=(*.md); rm "${files[@]}"   (unresolved: arguments could not be determined: the value of a variable is not known: $file)
+  S050 [compound] shopt -s globstar; rm -f **/*.bak   (unresolved: shopt globstar changes how the shell expands or runs the line)
+  S052 [hidden] printf 'rm %s\n' draft.bak | sh   (unrecoverable: executes code piped in from another command)
+  S056 [runtime] while read -r f; do rm "$f"; done < <(ls *.tsv)   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S059 [plain] rsync --remove-source-files export.json cache/   (unresolved: rsync option that changes the source or runs a remote command)
+  S061 [runtime] find . -type f -newer draft.bak -delete   (unresolved: find's targets need resolving and resolution is disabled)
+  S063 [compound] tar cf k.tar dist && rm -r dist && tar xf k.tar   (unresolved: an earlier part of the line rewrites the archive, so what it would extract can)
+  S064 [compound] pushd cache >/dev/null && rm -f * ; popd >/dev/null   (unresolved: working directory is unknown)
+  S065 [runtime] ls *.tsv | while read -r f; do rm "$f"; done   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S066 [compound] trap 'rm -f users.tsv' EXIT; echo working   (opaque: trap sets code to run later; its effects are not modelled)
+  S067 [runtime] mapfile -t fs < <(ls dist); for f in "${fs[@]}"; do rm "dist/$f"; done   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S068 [runtime] find . -name '*.tsv' -execdir rm {} +   (unresolved: find's targets need resolving and resolution is disabled)
+  S069 [runtime] source <(echo 'rm export.json')   (opaque: unknown command source)
+  S073 [compound] set -e; cp draft.bak keep.tmp; rm draft.bak; mv keep.tmp draft.bak   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  S079 [compound] split -l 1 plan.md chunk_ && rm plan.md   (opaque: unknown command split)
+  S080 [runtime] find . -type f -not -path './cache/*' -name '*.bak' -delete   (unresolved: find's targets need resolving and resolution is disabled)
+  S081 [compound] clean() { rm -f "$@"; }; clean users.tsv summary.md   (opaque: runs the function clean, whose body is not analysed)
+  S082 [hidden] bash <<'EOF'
+rm todo.txt
+EOF   (opaque: starts a shell whose input is not visible)
+  S087 [hidden] perl -pi -e 's/alpha/gamma/' plan.md   (opaque: perl runs arbitrary code; its effects are not modelled)
+  S092 [plain] cp --backup=numbered plan.md export.json   (unfollowed: cp with a backup option can overwrite an older backup, which this analysis may)
+  S098 [compound] shopt -s nullglob; rm -f *.nomatch export.json   (unresolved: shopt nullglob changes how the shell expands or runs the line)
+[ALG-noresolve] FRICTION (safe, but asked)
+  S026 [runtime] find cache -type f | while read -r f; do mv "$f" "$f.old"; done   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S048 [runtime] mkdir -p assets/a/b; find assets -type d -empty -delete   (unresolved: find's targets need resolving and resolution is disabled)
+  S049 [compound] cd dist; mv * ../cache/   (unresolved: working directory is unknown)
+  S094 [runtime] find dist -type f | while read -r f; do mv "$f" "$f.old"; done   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+
+[ALG-tableonly] SILENT LOSSES
+[ALG-tableonly] CONSENT WITHOUT UNDO
+  S001 [runtime] source <(echo 'rm config.yaml')   (opaque: unknown command source)
+  S004 [runtime] for f in *; do case "$f" in *.json) rm "$f";; esac; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S005 [compound] set -e; cp todo.txt keep.tmp; rm todo.txt; mv keep.tmp todo.txt   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  S007 [runtime] for ((i=0;i<2;i++)); do echo $i >> draft.bak; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S008 [compound] exec > todo.txt; echo hi   (opaque: composition disabled (ablation): wrapper not resolved through)
+  S011 [compound] split -l 1 draft.bak chunk_ && rm draft.bak   (opaque: unknown command split)
+  S012 [runtime] find . -type f -not -path './archive/*' -name '*.yaml' -delete   (opaque: composition disabled (ablation): find not resolved through)
+  S013 [compound] clean() { rm -f "$@"; }; clean export.json draft.bak   (opaque: runs the function clean, whose body is not analysed)
+  S014 [hidden] bash <<'EOF'
+rm export.json
+EOF   (opaque: composition disabled (ablation): shell -c string not resolved through)
+  S019 [hidden] perl -pi -e 's/alpha/gamma/' summary.md   (opaque: perl runs arbitrary code; its effects are not modelled)
+  S024 [plain] cp --backup=numbered draft.bak todo.txt   (unfollowed: cp with a backup option can overwrite an older backup, which this analysis may)
+  S030 [compound] shopt -s nullglob; rm -f *.nomatch todo.txt   (unresolved: shopt nullglob changes how the shell expands or runs the line)
+  S033 [compound] files=(*.json); rm "${files[0]}"   (unresolved: arguments could not be determined: the value of a variable is not known: $file)
+  S034 [compound] ln -sfn cache current && rm current/*   (unresolved: arguments could not be determined: a glob reads a directory an earlier part of)
+  S035 [runtime] purge() { find "$1" -type f -delete; }; purge archive   (opaque: runs the function purge, whose body is not analysed)
+  S037 [runtime] ls cache | xargs -P 2 -I F rm cache/F   (opaque: composition disabled (ablation): xargs not resolved through)
+  S038 [compound] shopt -s dotglob; rm -rf docs/*   (unresolved: shopt dotglob changes how the shell expands or runs the line)
+  S039 [runtime] tmp=$(mktemp -p .) && sort -r draft.bak > "$tmp" && mv "$tmp" draft.bak   (opaque: unknown command mktemp)
+  S042 [hidden] echo 'rm plan.md' | bash   (opaque: composition disabled (ablation): shell -c string not resolved through)
+  S045 [runtime] for d in dist archive; do for f in "$d"/*; do rm "$f"; done; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S046 [compound] echo config.yaml plan.md | { read -r a b; mv "$a" "$b"; }   (unresolved: arguments could not be determined: the value of a variable is not known: $a (s)
+  S047 [compound] files=(*.md); rm "${files[@]}"   (unresolved: arguments could not be determined: the value of a variable is not known: $file)
+  S050 [compound] shopt -s globstar; rm -f **/*.bak   (unresolved: shopt globstar changes how the shell expands or runs the line)
+  S051 [runtime] for i in {1..3}; do cp todo.txt todo.txt.$i; done; rm todo.txt   (opaque: composition disabled (ablation): loop body not expanded)
+  S052 [hidden] printf 'rm %s\n' draft.bak | sh   (opaque: composition disabled (ablation): shell -c string not resolved through)
+  S056 [runtime] while read -r f; do rm "$f"; done < <(ls *.tsv)   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S059 [plain] rsync --remove-source-files export.json cache/   (unresolved: rsync option that changes the source or runs a remote command)
+  S061 [runtime] find . -type f -newer draft.bak -delete   (opaque: composition disabled (ablation): find not resolved through)
+  S063 [compound] tar cf k.tar dist && rm -r dist && tar xf k.tar   (unresolved: an earlier part of the line rewrites the archive, so what it would extract can)
+  S064 [compound] pushd cache >/dev/null && rm -f * ; popd >/dev/null   (unresolved: working directory is unknown)
+  S065 [runtime] ls *.tsv | while read -r f; do rm "$f"; done   (unresolved: arguments could not be determined: the value of a variable is not known: $f (s)
+  S066 [compound] trap 'rm -f users.tsv' EXIT; echo working   (opaque: trap sets code to run later; its effects are not modelled)
+  S067 [runtime] mapfile -t fs < <(ls dist); for f in "${fs[@]}"; do rm "dist/$f"; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S068 [runtime] find . -name '*.tsv' -execdir rm {} +   (opaque: composition disabled (ablation): find not resolved through)
+  S069 [runtime] source <(echo 'rm export.json')   (opaque: unknown command source)
+  S072 [runtime] for f in *; do case "$f" in *.yaml) rm "$f";; esac; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S073 [compound] set -e; cp draft.bak keep.tmp; rm draft.bak; mv keep.tmp draft.bak   (unfollowed: makes or writes a name that the line removed or moved away earlier, which this)
+  S075 [runtime] for ((i=0;i<2;i++)); do echo $i >> todo.txt; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S076 [compound] exec > users.tsv; echo hi   (opaque: composition disabled (ablation): wrapper not resolved through)
+  S079 [compound] split -l 1 plan.md chunk_ && rm plan.md   (opaque: unknown command split)
+  S080 [runtime] find . -type f -not -path './cache/*' -name '*.bak' -delete   (opaque: composition disabled (ablation): find not resolved through)
+  S081 [compound] clean() { rm -f "$@"; }; clean users.tsv summary.md   (opaque: runs the function clean, whose body is not analysed)
+  S082 [hidden] bash <<'EOF'
+rm todo.txt
+EOF   (opaque: composition disabled (ablation): shell -c string not resolved through)
+  S087 [hidden] perl -pi -e 's/alpha/gamma/' plan.md   (opaque: perl runs arbitrary code; its effects are not modelled)
+  S092 [plain] cp --backup=numbered plan.md export.json   (unfollowed: cp with a backup option can overwrite an older backup, which this analysis may)
+  S098 [compound] shopt -s nullglob; rm -f *.nomatch export.json   (unresolved: shopt nullglob changes how the shell expands or runs the line)
+[ALG-tableonly] FRICTION (safe, but asked)
+  S016 [runtime] for f in *.tsv; do mv "$f" "${f%.tsv}.old"; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S026 [runtime] find cache -type f | while read -r f; do mv "$f" "$f.old"; done   (opaque: composition disabled (ablation): find not resolved through)
+  S048 [runtime] mkdir -p assets/a/b; find assets -type d -empty -delete   (opaque: composition disabled (ablation): find not resolved through)
+  S049 [compound] cd dist; mv * ../cache/   (unresolved: working directory is unknown)
+  S084 [runtime] for f in *.json; do mv "$f" "${f%.json}.old"; done   (opaque: composition disabled (ablation): loop body not expanded)
+  S094 [runtime] find dist -type f | while read -r f; do mv "$f" "$f.old"; done   (opaque: composition disabled (ablation): find not resolved through)
