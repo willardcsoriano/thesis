@@ -14,7 +14,11 @@ Families of defects in what runs unasked or is promised back by undo, recorded o
   - [Words the copy reads differently, with the analysis off](#words-the-copy-reads-differently-with-the-analysis-off)
   - [Names and folders git reads differently from the disk](#names-and-folders-git-reads-differently-from-the-disk)
   - [Shortened curl options](#shortened-curl-options)
+  - [A value expanded as a prompt](#a-value-expanded-as-a-prompt)
   - [Round 7 rerun](#round-7-rerun)
+  - [An in-place sed script that writes or runs](#an-in-place-sed-script-that-writes-or-runs)
+  - [A sed script whose write or run was spelled another way](#a-sed-script-whose-write-or-run-was-spelled-another-way)
+  - [PS4 expanded as a prompt while tracing](#ps4-expanded-as-a-prompt-while-tracing)
 
 ## Details
 
@@ -144,3 +148,43 @@ Found by the last fresh probe pass on 2026-12-29 and confirmed in the probe sand
 **Cost:** `-i` changes where sed's output goes, not what its script may do: `w` and `W` write another file and `e` runs a command. The rule asked about such a script only without `-i`; with it the line was read as editing the named file alone, ran with only that file saved, and the other file was overwritten or removed with no copy.
 
 **Now:** the line asks with the warning that undo will not bring everything back, and the plan stands, so the file edited is still restored (`TestInPlaceSedThatWritesElsewhereAsks`, `TestInPlaceSedThatWritesElsewhereKeepsThePlan`). An ordinary in-place edit, and a script whose `w` or `e` is only text inside `s` or `y`, run as before. Landed 2026-12-29, `a9137f33`. The second file the script writes is warned about, not saved (`recoverability-analysis.md`, section 11, limitation 3).
+
+### A sed script whose write or run was spelled another way
+
+Found by a read-only review of the analyzer on 2026-12-30: the ask above, and the older one for a script without `-i`, looked for the spellings of `w`, `W`, `e` and the `w` and `e` flags of `s` with patterns, and most spellings were not among them.
+
+**Command shape:** with `-i`, only the edited file saved and the other overwritten: `sed -i 's/a/z/ w b' a`, `'s!a!z!w b'`, `s_a_z_gw b`, `'1,/a/w b'`. Without `-i`, read as harmless: `sed -n '/a/,/b/w b' a`, `'\,a,w b'`, `'1~2w b'`, `'0,/a/w b'`, `'/a/Iw b'`, `'1 !w b'`, `'bx;:x w b'`. A command run unseen: `sed 's/a/cp a b/ e' a`, `'1~1e cp a b'`, `'s!a!cp a b!e'`. The same through `find -exec` and a pipe.
+
+**Cost:** the line ran with no question and a file other than the one named was overwritten, or a command ran, with no copy.
+
+**Fix:** the question is turned round. A script is safe only when it is read, command by command as sed 4.9 compiles it, and found free of `w`, `W`, `e` and those flags; anything else, including a script the reader does not follow, counts as one that writes (`prototype/internal/effects/sedscript.go`). Several `-e` are read as the one script sed makes of them. With `-f` the first operand is now a file sed edits, not the script, so it is listed and saved. `{}` alone as a script asks, since find puts a name there.
+
+**Not covered:** the question's wording still says the script writes or runs when it was only not read. A `{}` inside a script given through `find -exec` is judged before find puts the name in; an odd enough path could change what the script does (read from the code, not run). What the script writes is warned about, not saved, as before.
+
+**Tests:** `TestSedScriptReadAsSafeIsSafeToSed` in `prototype/internal/effects/sedwrites_test.go` gives 1,500 generated scripts the reader accepts to `sed --sandbox`, which refuses `e`, `r` and `w` without running anything. `prototype/cmd/recoverycheck/sedwrites_test.go` runs, in the sandbox, 23 lines that must ask, 12 ordinary edits that must run and be restored, 12 that must do one or the other, and 45 further spellings held out from development that must ask. Of the 45, 40 are recorded as asked on their first run; the other 5 were misspelled lines that sed itself refuses (the first quoted word before an `-e` is a file name), corrected without a change to the reader. Rows `sed-script-01` to `23` of the probe table.
+
+```
+cd prototype && go test ./internal/effects -run 'Sed' && go test ./cmd/recoverycheck -run 'Sed'
+```
+
+Last passed 2026-12-30.
+
+### PS4 expanded as a prompt while tracing
+
+Found by the same review on 2026-12-30: PS4 under tracing is the hidden command of "A value expanded as a prompt" above, by another door.
+
+**Command shape:** `PS4='$(mv a b)'; set -x; true`, `PS4='$(mv a b)' bash -xc true`, `set -o xtrace`, the backtick form; `export`, `declare`, `env PS4=…`, `for PS4 in …`, `${PS4:=…}`, `read`, `mapfile` and `printf -v` into it; and the name held in a variable (`v='PS4=$(mv a b)'; export "$v"`).
+
+**Cost:** while tracing, bash expands PS4 as a prompt before every command, which runs any command the value holds. The value was data to the analysis, so the line was classed recoverable with nothing saved and the file was lost.
+
+**Fix:** a line that gives PS4 a value holding `$`, a backtick or a backslash asks, whether or not the line turns tracing on, since a child script or an inherited option can (`prototype/internal/effects/promptexpand.go`). A backslash counts because prompt decoding turns `\044` into `$`. `read`, `mapfile` and `printf -v` into PS4 ask whatever the value. Two checks do this: one reads the line's words, and one looks, at each command, at what the line has made PS4 hold, which sees a name that was itself in a variable. A value that is only its text (`PS4='+ '`) does not ask.
+
+**Not covered:** what the value runs is not listed, so undo does not bring it back; the question says so. `PS0`, `PS1`, `PS2` and `PROMPT_COMMAND`, which belong to an interactive shell, were not examined.
+
+**Tests:** `TestTracePromptValueIsAsked` in `prototype/internal/effects/promptexpand_test.go`. `prototype/cmd/recoverycheck/traceprompt_test.go` runs 45 lines that must ask and 6 harmless ones that must run and be restored or ask; 32 of the 45 were written after the first check and are recorded as all asked on their first run; they were written by the same hand as the check, so they are not a blind test. For the name held in a variable, 4 known lines must ask and 14 held-out ones must ask or be restored; all 14 did on their first run. Rows `trace-prompt-01` to `16` of the probe table.
+
+```
+cd prototype && go test ./internal/effects -run 'Prompt' && go test ./cmd/recoverycheck -run 'TracePrompt'
+```
+
+Last passed 2026-12-30.

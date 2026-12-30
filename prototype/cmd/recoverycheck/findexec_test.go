@@ -127,3 +127,134 @@ func TestFindActionDecidedByACommandIsAsked(t *testing.T) {
 		`find . -name '*.php' -exec grep -q a {} \; -quit -o -name '*.txt' -delete`,
 	})
 }
+
+// execdirSetup has a file named junk beside w, in it and under it, so that a
+// command run one folder too high removes another file than the one find's run
+// removes.
+const execdirSetup = "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk" +
+	" && echo X > x/junk && chmod 644 w/keep w/junk"
+
+// find runs an -execdir command inside a start folder written as `.`, `..` or
+// `x/.`. The batch form modelled it one folder up, so w/junk was removed with
+// nothing saved (a regression of the fix for N372); the `;` form always had.
+func TestExecdirOnTheStartFolderRunsAndRestores(t *testing.T) {
+	ranAndRestored(t, execdirSetup, []string{
+		`cd w && find . -type d -execdir rm -f junk {} +`,
+		`cd w && find . -maxdepth 0 -execdir rm -f junk {} +`,
+		`cd w && find . -type d -execdir chmod 600 keep {} +`,
+		`find w/. -maxdepth 0 -execdir rm -f junk \;`,
+		`cd w && find . -maxdepth 0 -execdir rm -f junk {} \;`,
+	})
+}
+
+// Spellings that were not used while the fix was written.
+func TestExecdirOnTheStartFolderRestoresOrAsks(t *testing.T) {
+	askOrRestore(t, execdirSetup, []string{
+		`cd w && find . -type d -execdir rm -f junk \;`,
+		`cd w/sub && find .. -maxdepth 0 -execdir rm -f junk {} +`,
+		`cd w/sub && find .. -maxdepth 0 -execdir rm -f junk \;`,
+		`find w/sub/.. -maxdepth 0 -execdir rm -f junk {} +`,
+		`cd w && find ./ -maxdepth 0 -execdir rm -f junk {} +`,
+		`find w/ -maxdepth 0 -execdir rm -f junk {} +`,
+		`find w x/. -maxdepth 0 -execdir rm -f junk {} +`,
+		`find w/./sub/. -maxdepth 0 -execdir rm -f junk \;`,
+		`cd w && find . -execdir rm -f junk {} +`,
+		`cd w && find . -depth -type d -execdir chmod 600 junk {} +`,
+		`cd w && find . -maxdepth 0 -okdir rm -f junk {} \;`,
+		`cd w && find . -maxdepth 0 -execdir mv junk kept {} +`,
+		`cd w && find . sub/. -maxdepth 0 -execdir rm -f junk {} +`,
+		`cd w && find "$PWD/." -maxdepth 0 -execdir rm -f junk {} +`,
+		`cd w && find . -maxdepth 0 -execdir sh -c 'rm -f junk' \;`,
+		`cd w && find . -maxdepth 0 -execdir rm -f junk {} + -execdir rm -f keep {} +`,
+	})
+}
+
+// staleSetup has two files older than ref, one of them owner-only, and a folder
+// that cannot be written, with a file in it.
+const staleSetup = "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k" +
+	" && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt"
+
+// A test after an action reads what the action changed, and the matches are listed
+// before anything has changed: these removed files with nothing saved.
+func TestFindTestAfterAChangeIsAsked(t *testing.T) {
+	asked(t, staleSetup, []string{
+		`find d -type f -exec touch {} \; -newer ref -delete`,
+		`find d -type f -exec touch {} \; -mmin -5 -delete`,
+		`find d -type f -exec chmod u+x {} \; -executable -delete`,
+		`find d -type f -exec touch d/sub/c.txt \; -newer ref -delete`,
+	})
+}
+
+// Spellings that were not used while the fix was written. Each loses a file, or
+// changes one, that the listing made beforehand does not show.
+func TestFindTestAfterAChangeRestoresOrAsks(t *testing.T) {
+	askOrRestore(t, staleSetup, []string{
+		`find d -type f -exec touch {} \; -newermt 2020-01-01 -delete`,
+		`find d -type f -exec touch {} \; -mtime -1 -exec rm {} \;`,
+		`find d -type f -exec chmod 777 {} \; -perm 777 -delete`,
+		`find d -type f -exec chmod a+x {} \; -perm -111 -exec rm {} +`,
+		`find d -type f -exec truncate -s 0 {} \; -empty -delete`,
+		`find d -type f -exec sh -c ': > "$1"' _ {} \; -size 0 -delete`,
+		`find d -type f -exec touch -a {} \; -amin -5 -delete`,
+		`find d -type f -execdir touch {} \; -newer ref -execdir rm {} \;`,
+		`find d -type f -ok touch {} \; -newer ref -delete`,
+		`find d -type f \( -exec touch {} \; , -newer ref \) -delete`,
+		`find d -type f -newer ref -delete -o -exec touch d/sub/c.txt \;`,
+		`find d -type f -newer ref -exec touch d/a.txt d/sub/c.txt \; -delete`,
+		`find d -depth -type f -exec touch ref2 \; -newer ref -delete`,
+		`find d -type f -exec chmod 000 {} \; ! -readable -delete`,
+		`find d -type f -exec ln -f {} {}.l \; -links +1 -delete`,
+		`find d -type f -exec chgrp "$(id -g)" {} \; -group "$(id -gn)" -newer ref -delete`,
+		// -delete fails in a folder that cannot be written, and the other side runs.
+		`chmod 555 ro && find ro -depth -delete -o -exec chmod 000 {} \;`,
+		`chmod 555 ro && find ro -type f -delete -o -type f -exec chmod 600 {} +`,
+		`find d -name '*.txt' -delete -quit`,
+		`find d -type f -delete -o -quit`,
+	})
+}
+
+// The test stands before the command here, and the command changes a file find
+// may have yet to reach: NEW is newer than ref and owner-only, OLD is neither, and
+// the listing made beforehand names NEW alone. Which of two files find reaches
+// first is the filesystem's choice, so every line is run with each of them as NEW.
+// Spellings not used while the fix was written.
+func TestFindCommandThatChangesAnotherFileRestoresOrAsks(t *testing.T) {
+	for _, pair := range [][2]string{{"d/a.txt", "d/sub/c.txt"}, {"d/sub/c.txt", "d/a.txt"}} {
+		fill := strings.NewReplacer("NEW", pair[0], "OLD", pair[1])
+		var cmds []string
+		for _, cmd := range []string{
+			`find d -type f -newer ref -exec touch OLD \; -delete`,
+			`find d -type f -newer ref -exec touch {} OLD \; -delete`,
+			`find d -type f -newer ref -exec touch -c OLD \; -exec rm {} \;`,
+			`find d -type f -mmin -5 -exec touch -r {} OLD \; -delete`,
+			`find d -type f -perm 600 -exec chmod 600 OLD \; -delete`,
+			`find d -type f -perm 600 -exec chmod --reference={} OLD \; -exec rm -f {} +`,
+			`find d -type f -newer ref -exec sh -c 'touch d/*.txt d/sub/*' \; -delete`,
+			`find d -type f -newer ref -exec cp -p {} OLD \; -delete`,
+			`find d -type f -newer ref -exec env touch OLD \; -delete`,
+			`find d -type f -newer ref -exec touch OLD \; -print0 | xargs -0 rm -f`,
+			`find d -type f -newer ref -execdir touch "$PWD/OLD" \; -delete`,
+			`cd d && find . -type f -newer ../ref -exec touch ../OLD \; -delete`,
+			`find d -type f -newer ref -delete -o -name '*.txt' -exec touch OLD {} +`,
+		} {
+			cmds = append(cmds, fill.Replace(cmd))
+		}
+		askOrRestore(t, fill.Replace(staleSetup+" && chmod 644 OLD && chmod 600 NEW && touch NEW"), cmds)
+	}
+}
+
+// -delete makes find visit a folder's contents before the folder (-depth), which
+// leaves -prune without effect and changes which file a -quit stops at. The
+// listing is made in that order, so it never names fewer files than find removes.
+func TestFindDeleteVisitsContentsFirst(t *testing.T) {
+	askOrRestore(t, "mkdir -p skip/in other && echo k > skip/keep.txt && echo i > skip/in/i.txt && echo o > other/o.txt && echo r > r.txt", []string{
+		`find . -name skip -prune -o -type f -delete`,
+		`find . -path ./skip -prune -o -name '*.txt' -delete`,
+		`find . -type d -name skip -prune -false -o -type f -delete`,
+		`find . \( -name skip -prune \) -o \( -type f -delete \)`,
+		`find other skip -name skip -prune -o -type f -delete`,
+		`find . -type f -delete -o -quit`,
+		`find . -name '*.txt' -delete -quit`,
+		`find . -name in -prune -o -name '*.txt' -exec rm {} \; -o -name other -delete`,
+	})
+}

@@ -43,6 +43,12 @@ func otherFilesystem(t *testing.T, dir string) string {
 // Each line is run for real, with OTHER a folder on a second filesystem, and
 // both trees are compared with the ones taken before.
 func TestMoveToAnotherFilesystemRoundTrip(t *testing.T) {
+	// `mv -n` onto a file that is there keeps it on every version of coreutils,
+	// and reports it differently: silently and with status 0 before 9.2 and
+	// from 9.5, with "not replacing" and status 1 in between (Ubuntu 24.04 has
+	// 9.4). Nothing here or in undo reads that status, so the case is held to
+	// the same comparison of both trees whichever it is.
+	statusVaries := map[string]bool{"kept from overwriting": true}
 	cases := []struct {
 		name, cmd string
 		fails     bool // the line is expected to exit non-zero
@@ -171,7 +177,7 @@ func TestMoveToAnotherFilesystemRoundTrip(t *testing.T) {
 			}
 			run := exec.Command("bash", "-c", cmd)
 			run.Dir = dir
-			if out, err := run.CombinedOutput(); (err != nil) != c.fails {
+			if out, err := run.CombinedOutput(); (err != nil) != c.fails && !statusVaries[c.name] {
 				t.Fatalf("running %q: %v\n%s", cmd, err, out)
 			}
 			entry = entry.KeepObserved()

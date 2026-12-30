@@ -23,7 +23,7 @@ var ruleNotes = map[string]string{
 	"chmod":    "changes the mode of each operand, and with -R of everything under it (captured as a metadata record); an octal mode equal to the current one is no change",
 	"chown":    "changes ownership of each operand, recursively with -R (metadata record)",
 	"chgrp":    "as chown",
-	"sed":      "-i overwrites each file, and -i.SUF also leaves a backup; a script with w, W, or e is opaque, and with -i it asks while the files edited are still saved; otherwise read-only",
+	"sed":      "-i overwrites each file, and -i.SUF also leaves a backup; a script not read as free of w, W, e and the w and e flags of s is opaque, and with -i it asks while the files edited are still saved; otherwise read-only",
 	"awk":      "-i inplace overwrites each file; a program with system(), a redirected print, or a piped getline is opaque; otherwise read-only",
 	"gawk":     "as awk",
 	"mawk":     "as awk",

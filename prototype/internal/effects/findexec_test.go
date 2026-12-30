@@ -4,8 +4,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Round 8's one silent loss (N372): `find . -name '*.php' -exec chmod 755 {} \;
@@ -280,4 +282,160 @@ func issueText(a *Analysis) string {
 		b.WriteByte('\n')
 	}
 	return b.String()
+}
+
+// execdirFixture is top/w/sub with a file named junk in every folder a command find
+// runs for a start folder could land in, and returns top/w.
+func execdirFixture(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	for _, d := range []string{"top", "top/w", "top/w/sub"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, d, "junk"), []byte("j\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return filepath.Join(root, "top", "w")
+}
+
+// -execdir runs its command in the folder that holds the match, read from the path
+// as it is written. The folder the analysis names is compared with the one find
+// itself reports for each way of writing a start folder: `.`, `..` and `x/.` are
+// run inside the folder, not above it.
+func TestExecdirRunsWhereFindRunsIt(t *testing.T) {
+	need(t, "find")
+	wd := execdirFixture(t)
+	compared, asked := 0, []string{}
+	for _, start := range []string{
+		".", "..", "sub", "sub/", "sub/.", "./sub", "./", "sub/..", ".//sub", "../w", "../w/.", "../.", "sub/../sub/.",
+		wd, wd + "/.", wd + "/sub/", wd + "/sub/..",
+	} {
+		real := exec.Command("find", start, "-maxdepth", "0", "-execdir", "pwd", "-P", ";")
+		real.Dir = wd
+		out, err := real.Output()
+		if err != nil {
+			t.Fatalf("find %s: %v", start, err)
+		}
+		want := "remove " + filepath.Join(strings.TrimSpace(string(out)), "junk")
+		for _, end := range []string{`\;`, `{} +`} {
+			cmd := "find " + start + " -maxdepth 0 -execdir rm -f junk " + end
+			a := analyze(t, wd, cmd, true)
+			if len(a.Issues) != 0 {
+				// Asking is never the defect; naming another folder's file is.
+				asked = append(asked, cmd)
+				continue
+			}
+			compared++
+			var got []string
+			for _, e := range a.Effects {
+				if filepath.Base(e.Path) == "junk" {
+					got = append(got, e.Kind.String()+" "+e.Path)
+				}
+			}
+			if len(got) != 1 || got[0] != want {
+				t.Errorf("%s\n  lists %v, and find runs it where it would %s", cmd, got, want)
+			}
+		}
+	}
+	// The comparison must not pass by asking about everything.
+	if compared < 24 {
+		t.Errorf("only %d lines were listed and compared; asked about: %v", compared, asked)
+	}
+	t.Logf("%d lines compared with find, %d asked about: %v", compared, len(asked), asked)
+}
+
+// The line the batch form lost (a regression of the per-folder batching): the start
+// folder matches, and the command runs inside it.
+func TestExecdirOnTheStartFolderIsListed(t *testing.T) {
+	need(t, "find")
+	wd := filepath.Dir(execdirFixture(t))
+	for cmd, want := range map[string]string{
+		`cd w && find . -maxdepth 0 -type d -execdir rm -f junk {} +`:  "remove w/junk",
+		`cd w && find . -maxdepth 0 -execdir rm -f junk {} +`:          "remove w/junk",
+		`cd w && find . -maxdepth 0 -type d -execdir rm -f junk {} \;`: "remove w/junk",
+		`find w/. -maxdepth 0 -execdir rm -f junk \;`:                  "remove w/junk",
+		`cd w/sub && find .. -maxdepth 0 -execdir rm -f junk {} +`:     "remove w/sub/junk",
+		`cd w && find . -type d -execdir chmod 600 junk {} +`:          "metadata w,metadata w/junk,metadata w/sub",
+	} {
+		a := analyze(t, wd, cmd, true)
+		got := rel(wd, a)
+		// rm is given `./.` too, which it refuses; only the named file is compared.
+		var named []string
+		for _, e := range got {
+			if strings.HasSuffix(e, "junk") || strings.HasPrefix(e, "metadata") {
+				named = append(named, e)
+			}
+		}
+		wantSorted := strings.Split(want, ",")
+		sort.Strings(wantSorted)
+		if strings.Join(named, ",") != strings.Join(wantSorted, ",") || len(a.Issues) != 0 {
+			t.Errorf("%s\n  effects %v, want %v; issues %v", cmd, got, wantSorted, a.Issues)
+		}
+	}
+}
+
+// A test that stands after an action is answered, when the matches are listed, as
+// the file was before the action: `-exec touch {} \; -newer ref -delete` lists
+// nothing and then deletes every file. Such a line is asked about, and so is one
+// where -delete's own failure lets another action run.
+func TestFindTestAfterAChangeAsks(t *testing.T) {
+	need(t, "find")
+	wd := findFixture(t)
+	old := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, p := range []string{"a.php", "sub/b.php", "sub/bak/b.php", "c.txt"} {
+		if err := os.Chtimes(filepath.Join(wd, p), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// a.php alone is newer than c.txt.
+	recent := old.Add(24 * time.Hour)
+	if err := os.Chtimes(filepath.Join(wd, "a.php"), recent, recent); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{
+		`find . -type f -exec touch {} \; -newer c.txt -delete`,
+		`find . -type f -exec touch {} \; -mmin -5 -delete`,
+		`find . -type f -exec chmod u+x {} \; -executable -delete`,
+		`find . -type f -exec touch sub/b.php \; -newer c.txt -delete`,
+		// The test stands before the command, which changes a file find has yet to
+		// reach: with and without {} among its arguments, and in the batch form.
+		`find . -type f -newer c.txt -exec touch sub/b.php \; -delete`,
+		`find . -type f -newer c.txt -exec touch {} sub/b.php \; -delete`,
+		`find . -type f -newer c.txt -delete -o -name a.php -exec touch sub/b.php {} +`,
+		`find sub -depth -delete -o -exec chmod 000 {} \;`,
+		`find . -name '*.php' -delete -quit`,
+	} {
+		a := analyze(t, wd, cmd, true)
+		if a.Verdict().Class != Unrecoverable || !strings.Contains(issueText(a), "find may act on more files") {
+			t.Errorf("%s: %s, want an ask; effects %v issues %v", cmd, a.Verdict().Class, rel(wd, a), a.Issues)
+		}
+		// What could be listed is still saved for a line that is approved.
+		if !a.PlanStands() {
+			t.Errorf("%s: the ask drops the plan; issues %v", cmd, a.Issues)
+		}
+	}
+	// A test before the action, a test of the name after it, and the batch form,
+	// whose command runs after a file's tests are answered, are listed as before.
+	for cmd, want := range map[string]string{
+		`find . -type f -newer sub -exec touch {} \;`:                "",
+		`find . -type f -newer c.txt -exec cp {} {}.bak \;`:          "",
+		`find . -type f -newer c.txt -exec mv {} sub/moved \;`:       "",
+		`find . -name 'a.php' -exec touch sub/b.php \;`:              "",
+		`find . -type f -name '*.php' -exec chmod 600 {} \; -delete`: "metadata a.php,metadata sub/b.php,metadata sub/bak/b.php,remove a.php,remove sub/b.php,remove sub/bak/b.php",
+		`find . -exec chmod 600 {} \; -name 'a.php' -delete`:         "",
+		`find . -name '*.php' -exec chmod 600 {} + -type f -delete`:  "metadata a.php,metadata sub/b.php,metadata sub/bak/b.php,remove a.php,remove sub/b.php,remove sub/bak/b.php",
+		`find . -name '*.php' -type f -delete`:                       "remove a.php,remove sub/b.php,remove sub/bak/b.php",
+		`find . -name '*.php' -exec chmod 600 {} \; -print`:          "metadata a.php,metadata sub/b.php,metadata sub/bak/b.php",
+	} {
+		a := analyze(t, wd, cmd, true)
+		got := strings.Join(rel(wd, a), ",")
+		if want != "" && (got != want || len(a.Issues) != 0) {
+			t.Errorf("%s\n  effects %q, want %q; issues %v", cmd, got, want, a.Issues)
+		}
+		if want == "" && a.Verdict().Class == Unrecoverable && strings.Contains(issueText(a), "find may act on more files") {
+			t.Errorf("%s: asked about a test that reads nothing the action changed: %v", cmd, a.Issues)
+		}
+	}
 }
