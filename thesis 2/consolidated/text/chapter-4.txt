@@ -1214,17 +1214,17 @@ which counts only the files a line names, did not foresee.
 
 f) Plan Minimality Against Exhaustive Enumeration
 
-         Chapter 3, Section 2.1(c) proves that the plan is of minimum cost for the effect
-set the analysis predicts, and Sections 4.1 to 4.3(e) measure whether plans restore, not
+         Chapter 3, Section 2.1(c) proves that the plan is minimum-cost for the effects
+the analysis predicts, and Sections 4.1 to 4.3(e) measure whether plans restore, not what
 
-what they cost. The proposition was therefore checked against an exact baseline. A
-seeded generator drew 240 small instances in six families (removals under a directory
+they cost. The proposition was therefore checked against an exact baseline. A seeded
+generator drew 240 small instances in six families (removals under a directory captured
 
-captured whole, files under a git reset or checkout, an overwrite and a removal of one
-path, mode changes, moves, and paths created earlier on the line; seed 20261227, 40 in
+whole, files under a git reset or checkout, an overwrite and a removal of one path, mode
+changes, moves, and paths created earlier on the line; seed 20261227, 40 in each
 
-each family). For each instance the checker enumerates candidate sets of captures, and
-for each set rebuilds the fixture, makes the captures, runs the command in the sandbox,
+family). For each instance the checker enumerates candidate sets of captures, and for
+each set rebuilds the fixture, makes the captures, runs the command in the sandbox,
 
 ──────── p. 108 ────────
                                                                                            108
@@ -1239,17 +1239,20 @@ actually does, a stricter standard than the proposition’s, which is relative t
 effects. The search is pruned, and on the 213 instances small enough to enumerate in full
 
 the pruned search and the full enumeration of every subset found the same optimum.
-The check was run on three analyzers. On the analyzer round 8 measured, the plan
+The check was run on four analyzers. On the analyzer round 8 measured, the plan
 
 matched the optimum on 184 or 185 of the 225 instances checked and cost more on 39.
 On the analyzer of 29 December 2026 (Section 4.3(g)), which adds the fix of
 
-Section 4.3(e), it matched on 186 and cost more on the same 39. On the earlier one, in
-the recorded run of 25 December 2026, it matched on 189 of 236 and cost more on 25.
+Section 4.3(e), it matched on 186 and cost more on the same 39. On the analyzer of 30
+December, which adds the five review fixes of Section 4.3(e), it matched on 185 and cost
 
-The recorded run is described first, because its gaps are the ones broken down by kind.
+more on the same 39. On the earlier one, in the recorded run of 25 December 2026, it
+matched on 189 of 236 and cost more on 25. The recorded run is described first,
+
+because its gaps are the ones broken down by kind.
+
          In the recorded run the analysis asked about 4 of the 240 instances, and 236
-
 were checked. The plan matched the executed optimum exactly on 189 (80.1%). Of the
 
 other 47, 25 are cost gaps, in which the plan restores but a cheaper set exists. In 19 of
@@ -1271,49 +1274,68 @@ restores the tree, so they lie outside the question of cost. The check was run t
 with the same seed, on the corrected analyzer that round 8 measured. Both runs checked
 
 225 instances and asked about 15, with 39 cost gaps and no recovery failure; one run
-matched on 184 with 2 instances that no set restores, and the other on 185 with 1. The
-
-instances that differ are git reset --soft lines whose undo fails on some runs and reports
 
 ──────── p. 109 ────────
-                                                                                          109
+                                                                                        109
 
+
+matched on 184 with 2 instances that no set restores, and the other on 185 with 1. The
+instances that differ are git reset --soft lines whose undo fails on some runs and reports
 
 the failure, losing nothing. The check was then run once more on the analyzer of 29
-December, with the same seed and the same 240 instances: 225 checked and 15 asked
 
+December, with the same seed and the same 240 instances: 225 checked and 15 asked
 about, 186 matched, 39 cost gaps, no recovery failure, and none that no set restores. The
 
 39 gaps are the same 39 instances with the same kinds, and the 15 asked about are the
-same 15. The matched count differs between the three runs, 184, 185 and 186, for one
+same 15. It was run again on 30 December 2026, at the commit that holds the five
 
-reason: the git reset --soft instances on which the inverse command that undo applies
-failed in the two earlier runs and did not in this one. That is an intermittent fault in undo
+review fixes of Section 4.3(e): 225 checked and 15 asked about, 185 matched, 39 cost
+gaps, no recovery failure, and one instance that no set restores. The 39 gaps are again
 
-and not a change in the analysis, and the count of matches is good to one or two
-instances because of it. No instance of the draw contains find, so the fix of Section 4.3(e)
+the same 39 instances, with the same plan and the same cheapest set, and the 15 asked
+about the same 15. The matched count differs between the four runs on the corrected
 
-had nothing here to change.
-         The code of the recorded run was run again on 29 December, gave its recorded
+analyzers, 184, 185, 186 and 185, for one reason: the six instances of git reset --
+
+soft HEAD~1, on which the inverse command that undo applies fails on some runs.
+
+Four of the six have failed once each across the four runs and none twice, so the count is
+186 when the fault does not show and one lower for each instance on which it does.
+
+This is an intermittent fault in undo and not a change in the analysis. When it shows, no
+file is changed, the branch stays one commit back, and undo reports the command that
+
+failed; it is reported here and not fixed (Chapter 5, Section 5.4). No instance of the draw
+contains find or PS4, and the four that contain sed are plain in-place edits whose class,
+
+plan and cheapest set are unchanged, so the fixes of Section 4.3(e) had nothing here to
+
+change.
+          The code of the recorded run was run again on 29 December, gave its recorded
 
 counts exactly, and was compared with the analyzer round 8 measured, one instance at a
+
 time, the 240 instances being the same. Of the 39 gaps, 28 hold a copy where a hardlink
-
 would restore (19 before), 13 hold the commit identifier a reset did not need (the same 13
+
 instances), and 23 hold a copy of git’s index, a kind the recorded run did not have. The
-
 14 added gaps are not lines that restore worse. Nine of them did not restore at all in the
+
 recorded run and now do, at more than the cheapest cost: five are git checkout of one file
-
 from an earlier commit, for which no set restored, and four are mv SRC DST && echo x
+
+──────── p. 110 ────────
+                                                                                          110
+
+
 > DST onto an existing file, where the fix copies both files and a hardlink would do for
-
 one. The other five are git reset --hard to an earlier commit, which matched before and
+
 now also copy the index, 281 bytes in each, so that what was staged comes back; the
-
 check compares the files, HEAD, and the refs, and none of these instances has anything
-staged, so the cheapest set does without the copy.          The copy is not outside the
 
+staged, so the cheapest set does without the copy.          The copy is not outside the
 proposition of Chapter 3, Section 2.1(c): a reset other than --soft is predicted to write the
 
 index whatever is staged, so the index is in the predicted effect set and in the plan, and a
@@ -1323,22 +1345,18 @@ surplus because it measures against what one run changed, not against the predic
 effects. Where the index is what the command changes, the search needs it: the three
 
 instances of git reset HEAD~1 match only with the copy in the set. The number checked
-
-──────── p. 110 ────────
-                                                                                         110
-
-
 fell from 236 to 225 because eleven instances that matched are now asked about, lines
-that make or write a name they removed or moved away. What is left where no set
 
+that make or write a name they removed or moved away. What is left where no set
 restores is git reset --soft alone: on some runs the inverse command that undo applies fails
+
 and the branch stays one commit back, a fault in undo that changes no file and is
 
 reported, not fixed (Chapter 5, Section 5.4).
          Measured against what commands actually do, then, the plan is cost-efficient
 
 and not always of minimum cost, and Chapter 3 states the proposition accordingly: the
-plan is minimal for the effects the analysis can prove, it copies more than was needed
+plan is minimum-cost for the effects the analysis predicts, it copies more than was needed
 
 where a command replaces a file that the analysis must assume is written in place, it may
 hold one commit identifier more than the cheapest plan, and for a reset it copies git’s
@@ -1350,141 +1368,158 @@ instances are generated and small, and say nothing about commands the generator 
 not write. And the same 240 instances were run while the checker was being developed,
 
 so they are development data for the checker, although the planner was not changed
-
 between those runs and the recorded one.
 
-
-
-g) The Principal Corpus Run Again on the Analyzer of 29 December 2026
-         Chapter 3, Section 1.2(a) provides for the principal corpus and one draw of the
-
-generated compound lines to be run again once the failure the confirmatory run found is
-corrected. That was done on 29 December 2026, after the fix of Section 4.3(e) had
-
-merged, once, from a clean checkout of commit 2e19bb76 on a rented server of the
-
-same type as the confirmatory run’s. It is a rerun and not a second principal evaluation.
-Round 7 is development data for every fix made since it was frozen, so the result is not
-
-held out, which the confirmatory evaluation is, and the frozen figures of Sections 4.1 and
-4.2 remain this paper’s figures for round 7. What the rerun answers is what the fixes
-
-changed, and what they cost, on the commands the reported result was measured on.
-The five fixes of 30 December (Section 4.3(e)) came after this rerun, and it was not made
-
 ──────── p. 111 ────────
-                                                                                            111
+                                                                                       111
 
 
-again: Table 4.6 describes the analyzer of 29 December, at commit 2e19bb76, and not
+g) The Principal Corpus Run Again on the Analyzers of 29 and 30 December 2026
 
-the analyzer after them. What was checked instead is the decisions. The decision of
+         Chapter 3, Section 1.2(a) provides for the principal corpus and one draw of the
+generated compound lines to be run again once the failure the confirmatory run found is
 
-each of the seven systems on each of the 777 commands, 5,439 in all, was listed before
-and after the five fixes and compared, and none differs in whether the command is asked
+corrected. That was done twice. The first rerun was made on 29 December 2026, after
 
-about, whether a capture is claimed, or the class given. The rows of Table 4.6 that count
+the fix of Section 4.3(e) had merged, once, from a clean checkout of commit
+2e19bb76 on a rented server of the same type as the confirmatory run’s. The five
 
-decisions, silent loss and needless asks, therefore hold after those fixes; the rows that rest
-on running each command and undoing it, coverage and undo, were not measured
+review fixes of 30 December (Section 4.3(e)) then changed the analyzer again, so a
 
-again. Table 4.6 sets the two runs side by side.
+second rerun was made that day, once, from a clean checkout of commit a44f83a5,
+
+which holds them, on a server of the same type with the same package versions. Neither
+is a second principal evaluation. Round 7 is development data for every fix made since it
+
+was frozen, so neither result is held out, which the confirmatory evaluation is, and the
+frozen figures of Sections 4.1 and 4.2 remain this paper’s figures for round 7. What the
+
+reruns answer is what the fixes changed, and what they cost, on the commands the
+reported result was measured on. The second rerun gave the figures of the first in every
+
+cell, and no command’s outcome differs between the two: none of the 5,439 decisions
+(777 commands in each of seven systems) changed, no row of the undo check differs
+
+outside its timing columns, and the statistics file is the same byte for byte. The five
+review fixes therefore cost nothing on these commands, which says nothing about
+
+whether they work; the evidence for that is their own tests (Section 4.3(e)). The analyzer
+as it now stands has no held-out measurement of its own: the confirmatory evaluation
+
+measured the analyzer before the fix of Section 4.3(e), and round 7 is development data
+for every fix since. Table 4.6 sets the three runs side by side.
+
+──────── p. 112 ────────
+                                                                                           112
+
+
 Table 4.6. The principal corpus (777 commands) on the frozen analyzer, which is the
 
 principal evaluation, and run again on the analyzer of 29 December 2026 (commit
-2e19bb76), which is development data. The five fixes of 30 December came after this
+2e19bb76) and on that of 30 December 2026, which holds the five review fixes
 
-run and are not measured in it. The pattern list in each column is the list as it stood at that
+(commit a44f83a5); both reruns are development data, and their columns are equal in
 
-run, and p values are from McNemar’s exact test, Holm-adjusted within each run.
+every row. The pattern list in each column is the list as it stood at that run, and p values
 
- Measure                             Frozen analyzer            Analyzer of 29 December
-                                                                (rerun)
+are from McNemar’s exact test, Holm-adjusted within each run.
 
- Silent loss, analysis, every con‐   0                          0
- figuration (of 405)
- Capture coverage, both policies     291 = 89.5%                290 = 89.2% [85.4, 92.2%]
- (of 325)
- Asked about with nothing            34                         35
- saved (of 325)
- Coverage with composition off       115 / 148 / 104            114 / 147 / 103
- / resolution off / both off
- Needless asks, capture policy       32 = 8.6%                  36 = 9.7%
- (of 372)
- Needless asks, strict policy (of    45 = 12.1%                 49 = 13.2%
- 372)
- Needless asks, pattern list (of     30 = 8.1%                  30 = 8.1%
- 372)
- Strict policy against the list:     37 / 22, p = 0.13          41 / 22, p = 0.045
- only the analysis asks / only
- the list asks
- Capture policy against the list:    28 / 26, p = 0.89          32 / 26, p = 0.51
- only the analysis asks / only
- the list asks
- Needless asks, deployed gate,       58 / 67                    62 / 71
- capture / strict (of 372)
+ Measure                     Frozen analyzer     Analyzer of 29       Analyzer of 30
+                                                 December (rerun)     December (second
+                                                                      rerun)
 
-──────── p. 112 ────────
-                                                                                                   112
+ Silent loss, analysis,      0                   0                    0
+ every configuration (of
+ 405)
+ Capture coverage,           291 = 89.5%         290 = 89.2% [85.4,   290 = 89.2% [85.4,
+ both policies (of 325)                          92.2%]               92.2%]
+ Asked about with            34                  35                   35
+ nothing saved (of 325)
+ Coverage with compo‐        115 / 148 / 104     114 / 147 / 103      114 / 147 / 103
+ sition off / resolution
+ off / both off
+ Needless asks, capture      32 = 8.6%           36 = 9.7%            36 = 9.7%
+ policy (of 372)
+ Needless asks, strict       45 = 12.1%          49 = 13.2%           49 = 13.2%
+ policy (of 372)
+ Needless asks, pattern      30 = 8.1%           30 = 8.1%            30 = 8.1%
+ list (of 372)
+ Strict policy against       37 / 22, p = 0.13   41 / 22, p = 0.045   41 / 22, p = 0.045
+ the list: only the
+ analysis asks / only the
+ list asks
+ Capture policy against      28 / 26, p = 0.89   32 / 26, p = 0.51    32 / 26, p = 0.51
+ the list: only the
+ analysis asks / only the
+ list asks
+ Needless asks, de‐          58 / 67             62 / 71              62 / 71
+ ployed gate, capture /
+ strict (of 372)
+ Undo restored exactly,      630 of 631          626 of 626           626 of 626
+ of the commands
+ executed
+ Silent loss, pattern list   167 = 41.2%         156 = 38.5%          156 = 38.5%
+ (of 405)
+
+──────── p. 113 ────────
+                                                                                             113
 
 
- Measure                              Frozen analyzer                    Analyzer of 29 December
-                                                                         (rerun)
- Undo restored exactly, of the        630 of 631                         626 of 626
- commands executed
- Silent loss, pattern list (of 405)   167 = 41.2%                        156 = 38.5%
- Coverage, pattern list (its own      135 = 41.5%                        133 = 40.9%
- claim, of 325)
- Compound lines of one draw of        3,096 of 3,096, as last recorded   2,695 of 2,695
- 4,000: restored, of those that       (not part of round 7)
+ Measure                   Frozen analyzer           Analyzer of 29     Analyzer of 30
+                                                     December (rerun)   December (second
+                                                                        rerun)
+ Coverage, pattern list    135 = 41.5%               133 = 40.9%        133 = 40.9%
+ (its own claim, of 325)
+ Compound lines of         3,096 of 3,096, as last   2,695 of 2,695     2,695 of 2,695, on the
+ one draw of 4,000: re‐    recorded (not part of                        same 4,000 lines
+ stored, of those that     round 7)
  ran
 
 
-           Thirty-nine of the 777 commands differ somewhere between the two runs: 20 in
-the analysis’s decision or in the undo check, 21 in the pattern list’s decision, and two in
+           Thirty-nine of the 777 commands differ somewhere between the frozen run and
+the reruns, the same 39 in each rerun: 20 in the analysis’s decision or in the undo check,
 
-both. Each was traced to the fix behind it by bisecting between the two commits. Of the
-20, six commands that ran are now asked about. Four of the six are harmless: the pair of
+21 in the pattern list’s decision, and two in both. Each was traced to the fix behind it by
+bisecting between the frozen commit and that of the first rerun. Of the 20, six commands
 
-rsync calls of Section 4.1, find . -type f -print0 | xargs -0 file,
+that ran are now asked about. Four of the six are harmless: the pair of rsync calls of
+Section 4.1, find . -type f -print0 | xargs -0 file, history -
 
-history -s "$line", and a date -d on a variable. Two change files, and the
+s "$line", and a date -d on a variable. Two change files, and the frozen analyzer
 
-frozen analyzer had saved, run and restored both: a find whose second -exec runs only
+had saved, run and restored both: a find whose second -exec runs only where the first
 
-where the first fails, and mv a.txt b.txt; mv notes.txt a.txt, a line
+fails, and mv a.txt b.txt; mv notes.txt a.txt, a line that writes a name
 
-that writes a name it moved away earlier. One command that was asked about, a while
-read loop fed by a find, is now followed, saved and restored. Three keep their decision
+it moved away earlier. One command that was asked about, a while read loop fed by a
+find, is now followed, saved and restored. Three keep their decision with a different plan
 
-with a different plan or reason, nine are the compressor lines taken up below, and one
-changes only with resolution switched off. Of the 21 in the pattern list, the list now asks
+or reason, nine are the compressor lines taken up below, and one changes only with
+resolution switched off. Of the 21 in the pattern list, the list now asks about eleven it let
 
-about eleven it let run (a plain mv or ln -sf over an existing file), no longer claims a copy
-it did not have for nine, three of which lose a file, and claims one for one more that does,
+run (a plain mv or ln -sf over an existing file), no longer claims a copy it did not have for
+nine, three of which lose a file, and claims one for one more that does, so its coverage
 
-so its coverage goes from 135 to 133. The headline differences follow from these.
-Coverage falls from 291 to 290 because the two file-changing commands left and the
+goes from 135 to 133. The headline differences follow from these. Coverage falls from
 
-loop joined; both that left had been restored exactly, so the command lost is a real, small
-cost, taken because each belongs to a shape on which the frozen rule lost files on other
+291 to 290 because the two file-changing commands left and the loop joined; both that
+left had been restored exactly, so the command lost is a real, small cost, taken because
 
-lines. The number executed falls from 631 to 626 because the six that now ask left and
-the loop joined. Undo at 626 of 626 is not a repaired undo: the frozen run’s one failure,
+each belongs to a shape on which the frozen rule lost files on other lines. The number
+executed falls from 631 to 626 because the six that now ask left and the loop joined.
 
-the rsync pair, is asked about first and so is no longer executed, and its undo was not
+Undo at 626 of 626 is not a repaired undo: the frozen run’s one failure, the rsync pair, is
+asked about first and so is no longer executed, and its undo was not changed; the figure
 
-──────── p. 113 ────────
-                                                                                       113
+──────── p. 114 ────────
+                                                                                             114
 
 
-changed; the figure says that no command which runs unasked is left unrestored.
-Needless asks rise from 32 to 36 under the capture policy and from 45 to 49 under the
+says that no command which runs unasked is left unrestored. Needless asks rise from 32
+to 36 under the capture policy and from 45 to 49 under the strict one: these are the four
 
-strict one: these are the four harmless commands, and no harmless command went the
-other way. The pattern list’s silent loss is 156 and not 167 because the list itself was
-
-changed.
+harmless commands, and no harmless command went the other way. The pattern list’s
+silent loss is 156 and not 167 because the list itself was changed.
 
          The rerun also corrects one thing about the frozen undo figure. On nine lines
 that compress a file with gzip or bzip2, the frozen check had moved the input aside
@@ -1495,41 +1530,47 @@ nine was the undo of a command that did nothing. The input is now saved by copy 
 left in place, the compressor runs, and the undo removes the archive and restores the
 input. The frozen 630 of 631 therefore includes nine lines on which undo was not really
 
-exercised. On these commands the analyzer of 29 December is worse than the frozen
-one in four ways. It asks needlessly four more times under each policy. Under the strict
+exercised. On these commands the analyzer of 29 December, and that of 30 December
+with it, is worse than the frozen one in four ways. It asks needlessly four more times
 
-policy it now asks needlessly significantly more often than the pattern list (41 commands
-where only the analysis asks against 22 where only the list does, Holm-adjusted p =
+under each policy. Under the strict policy it now asks needlessly significantly more often
+than the pattern list (41 commands where only the analysis asks against 22 where only
 
-0.045; frozen, 37 against 22, p = 0.13), while under the capture policy it still does not
-differ from the list (32 against 26, p = 0.51). It restores one command fewer. And fewer
+the list does, Holm-adjusted p = 0.045; frozen, 37 against 22, p = 0.13), while under the
+capture policy it still does not differ from the list (32 against 26, p = 0.51). It restores one
 
-commands run at all. It is better in three: nothing that runs is left unrestored, one loop
-shape is followed, and the nine compressor lines are really run and really undone. Silent
+command fewer. And fewer commands run at all. It is better in three: nothing that runs
 
-loss is 0 of 405 in both runs, so on this corpus the fixes show only their cost; what they
-bought is in the defects found outside it (Section 4.1 and Appendix D) and in the
+is left unrestored, one loop shape is followed, and the nine compressor lines are really run
+and really undone. Silent loss is 0 of 405 in all three runs, so on this corpus the fixes
 
-confirmatory evaluation. The differential test of compound lines (Section 4.1) was run at
-the same commit on one draw of 4,000 lines: 2,695 of them ran, and all 2,695 were
+show only their cost; what they bought is in the defects found outside it (Section 4.1 and
+Appendix D) and in the confirmatory evaluation. The differential test of compound lines
 
-restored exactly. When the same 4,000 lines were last recorded, 3,096 ran, so about 400
-more of them are now asked about, a difference that was not broken down by fix.
+(Section 4.1) was run at each rerun’s commit on the same draw of 4,000 lines: 2,695 of
+them ran each time, and all 2,695 were restored exactly. That check keeps its totals and
 
-──────── p. 114 ────────
-                                                                                               114
+its failures and not a row for each line, so between the two reruns what is shown is equal
+totals with no failure, and not a comparison line by line. When the same 4,000 lines
+
+were last recorded, 3,096 ran, so about 400 more of them are now asked about, a
+difference that was not broken down by fix.
+
+──────── p. 115 ────────
+                                                                                               115
 
 
 4.4 Model-Size Comparison
+
          Chapter 3, Section 2.1(d) commits SynapseOS to a local model sized to the
-
 machine and leaves the model for each tier above the minimum to a comparison. That
+
 comparison asks two separate questions, which need different hardware. Accuracy asks
-
 whether a model, inside SynapseOS’s loop and behind the analysis, brings a person’s
-request to the intended end state.        It depends on the model’s weights, not on the
 
+request to the intended end state.        It depends on the model’s weights, not on the
 machine’s speed. Deployability asks whether the model answers quickly enough on a
+
 machine of a given tier, CPU only, with a web browser and an editor open. Four sizes of
 
 one family, Qwen2.5-Coder at 1.5B, 3B, 7B, and 14B parameters, were scored for
@@ -1544,15 +1585,16 @@ with no GPU, so the figures are the ones a CPU-only machine obtains.
 
 
 a) Accuracy
+
          Accuracy was scored by execution on two task sets.                 The first gives 12
-
 everyday file tasks, each phrased three ways: in plain words a novice would use (“throw
+
 away any log that’s more than a week old”), in the vocabulary of a graphical interface,
-
 and in technical terms that all but name the command. Each phrasing is run three times,
-for 108 runs per model, and a run passes only if the task’s check passes: the files reach
 
+for 108 runs per model, and a run passes only if the task’s check passes: the files reach
 the intended state, or the person is told the right answer, as the task requires. The second
+
 set is multi-turn conversations, scored turn by turn and each run three times as the tasks
 
 are, in which later turns refer back (“put the two text files in it”), correct an earlier turn, or
@@ -1560,8 +1602,8 @@ ask for an undo. Each model was run with the loop’s harness aids off and then 
 
 These are deterministic checks in the loop, each written for a weakness measured in the
 
-──────── p. 115 ────────
-                                                                                              115
+──────── p. 116 ────────
+                                                                                              116
 
 
 models (for example, a command that empties the file it reads is refused and the model
@@ -1576,17 +1618,17 @@ first held-out version was used to check the aids and then counted as developmen
 once its misses had been read. The results reported here are from a second held-out
 
 version, 12 tasks and 4 conversations of 3 turns, which no model had run before the final
-
 round and whose results no one had seen. The final round ran once, on 3 December
+
 2026, on two rented 16-core servers with the inference server’s version pinned, and
-
 nothing in the system was changed during it. Table 4.7 gives the results. A later change to
+
 the loop’s prompt was measured afterwards and is reported below the findings.
-
 Figure 4.3 plots the held-out single-task runs.
-Table 4.7. Accuracy by model size: runs passed, with the harness aids off and then on.
 
+Table 4.7. Accuracy by model size: runs passed, with the harness aids off and then on.
 The held-out columns are the result; the development column shows what tuning on a set
+
 buys.
 
  Model          Tasks, devel‐   Tasks, held       Held out with   Conversation   Whole con‐
@@ -1600,8 +1642,8 @@ buys.
  7B             96 → 102        83 → 81           21 / 24 / 36    30 → 30        9
  14B            99 → 103        99 → 100          31 / 33 / 36    36 → 36        12
 
-──────── p. 116 ────────
-                                                                                          116
+──────── p. 117 ────────
+                                                                                          117
 
 
                          Everyday file tasks completed correctly
@@ -1628,23 +1670,23 @@ tier’s, completed 22 of 36 plain requests (61%) and 30 of 36 interface-level o
 Its misses were concentrated in a few tasks: “how many different customers have ordered
 
 from me?” and “throw away any log that’s more than a week old”, in both plain and
-
 interface wording, and three further plain requests (finding a receipt, closing the gaps in a
+
 list, and one that passed 1 run in 3). The plain wordings were written by the researcher
-
 to stand in for a novice’s, not collected from novices, but they point one way: a plain
+
 request is the case on which a small local model most often fails. Just over half of these
-
 misses were wrong or missing answers to questions about files; two of the tasks, closing
+
 the gaps in a list and deleting old logs, change files.
-
          Second, size does not buy accuracy steadily. The 7B model was no more
+
 accurate than the 3B on held-out tasks (83 and 81 of 108, against 88), and was slower on
-
 every tier that holds it (Table 4.8). The 14B model was the only clear step up, passing 99
-of 108 without aids and 100 with them, and every conversation turn.
 
+of 108 without aids and 100 with them, and every conversation turn.
          Third, the aids showed no gain that held across runs. Two runs of the same
+
 prompt have differed by up to 4 runs in 108. In the final round the 3B model passed 30
 
 of 36 conversation turns without them and all 36 with them, but a later run on the same
@@ -1652,8 +1694,8 @@ sets, made before the prompt change described below, gave 33 both ways. On singl
 
 tasks they changed the 3B model’s score not at all, and they added 4 runs for 1.5B and 1
 
-──────── p. 117 ────────
-                                                                                            117
+──────── p. 118 ────────
+                                                                                            118
 
 
 for 14B. For 7B they changed one task for the worse: asked to change the semicolons in
@@ -1669,20 +1711,20 @@ since they were run together; a later diagnostic run on development data found t
 aid that shows the model the file’s contents reproduces it alone. The rule held for 1.5B,
 
 3B, and 14B.
-
          A later prompt change. After the final round, one action for opening
+
 applications and files was added to the loop’s prompt. Because added prompt text can
-
 change whole tasks, the same held-out sets were run before and after the change on the
+
 same day. Before that change, on the same day, the 3B model had scored 92 of 108 and
-
 33 of 36 turns with the aids, not Table 4.7’s 36, so part of the difference in turns is run-to-
+
 run variation. With the aids on, the 3B model fell from 92 to 84 of 108 and from 33 to 30
-
 of 36 turns, while the 7B model scored 88 of 108 and 36 of 36 and the 14B model stayed
-at 99 and 36 (the 1.5B model scored 75 and 22). Without the aids the scores after the
 
+at 99 and 36 (the 1.5B model scored 75 and 22). Without the aids the scores after the
 change were 77, 86, 92, and 100 of 108 and 23, 32, 36, and 36 turns, from the smallest
+
 model to the largest. Table 4.7 and the findings above therefore describe the prompt
 
 before the change. On the prompt the system now ships, the 7B model passed more
@@ -1700,14 +1742,15 @@ after the change (88 against 84) is within it. The selection rule below has not 
 revised on this evidence: the 14B model remains the most accurate, and the 3B model is
 kept for the minimum tiers because it is the faster of the two.
 
-──────── p. 118 ────────
-                                                                                     118
+──────── p. 119 ────────
+                                                                                     119
 
 
          Fourth, the development figures overstate. With the same code, the 3B model
-passed 105 of 108 development runs and 88 of 108 held-out ones. The gap is what
 
+passed 105 of 108 development runs and 88 of 108 held-out ones. The gap is what
 designing against a set buys on that set, and it is why only the held-out columns are
+
 offered as the result.
 
 
@@ -1724,15 +1767,15 @@ everyday desktop load: a Chromium browser with three local pages that keep worki
 dashboard redrawing a chart and a table, a long article that scrolls, and an inbox that
 
 gains and re-filters messages), and a text editor, the same on every run and with no
-
 network. A time is for the whole loop of one request: the model proposing a command,
-the analysis deciding, the command running, and the reply. Because a rented core is
 
+the analysis deciding, the command running, and the reply. Because a rented core is
 shared with other tenants, every cell was run on two fresh servers of its type, and
+
 Table 4.8 gives the range across them. Figure 4.4 plots the times under load.
 
-──────── p. 119 ────────
-                                                                                                                        119
+──────── p. 120 ────────
+                                                                                                                        120
 
 
 Table 4.8. Seconds per request by tier and model, CPU only, across two servers of each
@@ -1772,30 +1815,31 @@ type (3 December 2026).
 
 
  Figure 4.4. Stronger computers answer faster. Computers from basic (2 cores, 4 GB)
-   through ordinary (4, 8 GB) and strong (8, 16 GB) to powerful (16, 32 GB), with a
 
+   through ordinary (4, 8 GB) and strong (8, 16 GB) to powerful (16, 32 GB), with a
 browser and editor open; the slower of two test machines is shown. The extra-small and
+
                                     extra-large models are in Table 4.8.
 
-──────── p. 120 ────────
-                                                                                      120
+──────── p. 121 ────────
+                                                                                      121
 
 
          The server mattered more than the desktop load. Two servers of the same type,
-
 running the same code, differed by up to 81%, while the load added at most 27% on any
+
 one server, so a difference between two cells smaller than the spread in the table is not
-
 established. What holds on every server is enough to decide the tiers. The 3B model
+
 runs on every tier with the desktop open, in under 12 seconds a request on 2 cores, under
-
 9 seconds from 4 cores, and about 3 seconds on 8 or more. The 7B model needs 4 cores
+
 and takes 9 to 14 seconds there. The 14B model needs 16 GB and was timed from 8
-
 cores, where it takes 9 to 10 seconds. The 32B model fits only the 32 GB tier, at 13 to
-17 seconds, and stayed within memory with the desktop load running throughout. These
 
+17 seconds, and stayed within memory with the desktop load running throughout. These
 are times on rented shared cores, which compare tiers and models with one another; a
+
 claim about a particular person’s computer needs a run on it.
 
 
@@ -1806,27 +1850,27 @@ c) What the Comparison Decides
 the rule below is the one the system applies. The 3B model stays the model for the
 
 minimum tiers: it fits and answers on every tier, and in the final round it was, with the
-
 aids, as accurate on held-out tasks as any model below 14B, though not after the later
+
 prompt change. The 14B model is used where a machine has at least 15 GiB of installed
-
 memory and 8 cores that the process may use, and the 14B model is installed: it is the
+
 only size that is clearly more accurate. Memory alone does not settle it: no tier paired
-
 16 GB with fewer than 8 cores, but the 7B model already took 9 to 14 seconds on 4
+
 cores, so a 16 GB machine with few cores would likely hold the 14B model and answer
-
 too slowly.   The threshold is 15 GiB and not 16 because the 16 GB tier reports
-15,615 MiB as installed memory, so a threshold of 16 GiB would rule out the very tier
 
+15,615 MiB as installed memory, so a threshold of 16 GiB would rule out the very tier
 on which the 14B model was timed (9 to 10 seconds a request, idle and under the
+
 desktop load). The rule reads installed memory, not free memory, because the tier
 
 timings were taken with the desktop load open, so installed memory is the figure the
 timings support, and free memory would depend on what happens to be open. Anything
 
-──────── p. 121 ────────
-                                                                                       121
+──────── p. 122 ────────
+                                                                                       122
 
 
 the system cannot establish, such as memory that cannot be read, no core count, a model
@@ -1844,14 +1888,14 @@ command that uses the model starts, so no setting is saved that could go stale a
 change of hardware is picked up, and it is stated on the standard error stream with its
 
 reason, for example that the machine has 7.6 GiB and 4 cores and the 14B model needs
-
 15 GiB and 8 cores. As shipped, every machine runs the 3B model today and says why;
+
 the rule takes effect on a machine once its image carries the larger model.
-
          None of this changes the analysis. Every size runs behind the same analysis
-and the same confirmation gate, and the model’s accuracy bounds how often a request is
 
+and the same confirmation gate, and the model’s accuracy bounds how often a request is
 done right and, by design, not whether a destructive command runs unprotected, a
+
 property of the design that no result here tested separately.
 
 
@@ -1868,32 +1912,32 @@ capture, in the full analysis or any ablated configuration. In the confirmatory 
 one of 398 did (0.3%, interval 0.0–1.4%), a find with two -exec actions that changed the
 
 mode of two files, and none did in the six other partitions (Section 4.3). The one-sided
-
 rule is a design requirement checked by unit and property tests, not a proof, and the
-evidence shows it broken in three ways: testing after round 7 found lines on which the
 
+evidence shows it broken in three ways: testing after round 7 found lines on which the
 implementation was confident and wrong, since fixed (Section 4.1); the corrected
 
-──────── p. 122 ────────
-                                                                                           122
+──────── p. 123 ────────
+                                                                                           123
 
 
 analyzer then read one held-out line wrongly, a reading corrected after the run; and a
+
 review of the analyzer the day after found five more paths to an unasked loss in rare
-
 shapes, one of them in that correction, since closed (Section 4.3(e)). The representation
+
 supports the predicate; the implementation of it is measured, not shown sound.
-
          RQ2 asked whether a command’s effects can be derived from its structure
+
 before it runs. For 291 of the 325 file-destroying commands of round 7 and 270 of the
-
 318 of round 8 they were, precisely enough to capture what the command would
+
 destroy; the 34 and the 47 asked about without a capture are named by cause in
-
 Sections 4.1 and 4.3(a), chiefly interpreters, programs the analysis does not model,
-variables with no value, a find writing inside the tree it searches, and shred. Derivation is
 
+variables with no value, a find writing inside the tree it searches, and shred. Derivation is
 weakest on shell constructs no earlier template used, where the analysis asked about 32
+
 of 83 losing commands without a capture (Section 4.3(c)). RQ3 asked whether the plan
 
 computed from those effects restores the prior state. Undo restored 630 of the 631
@@ -1908,41 +1952,42 @@ one of them lost something. In the differential test the one draw unseen until t
 were complete restored 6,150 of 6,151 lines; after that failure was fixed all 23,054 lines
 across six draws were restored, which is development evidence (Section 4.1). On cost,
 
-the plan is proved minimal for the effects the analysis predicts, and against exhaustive
+the plan is proved minimum-cost for the effects the analysis predicts, and against
+exhaustive enumeration on small instances the analyzer round 8 measured matched the
 
-enumeration on small instances the analyzer round 8 measured matched the cheapest
-restoring set on 184 or 185 of 225, capturing more than needed on 39 (186 and the same
+cheapest restoring set on 184 or 185 of 225, capturing more than needed on 39 (186 on
+the analyzer of 29 December and 185 on that of 30 December, with the same 39); an
 
-39 on the analyzer of 29 December); an earlier run, before the last of the fixes the
-confirmatory run measured, gave 189 of 236 and 25 (Section 4.3(f)).
+earlier run, before the last of the fixes the confirmatory run measured, gave 189 of 236
+and 25 (Section 4.3(f)).
 
          RQ4 has a two-part answer. Against the pattern list, in both evaluations the
 analysis loses far less silently (0 and 1 command against 167 and 148) and restores far
 
 more (89.5% and 84.9% against at most 41.5% and 48.1%). On asking, round 7 could
+
+──────── p. 124 ────────
+                                                                                           124
+
+
 detect no difference on the frozen analyzer (run again on the analyzer of 29 December,
 
-──────── p. 123 ────────
-                                                                                           123
-
-
 the same commands are asked about significantly more often than the list under the strict
-
 policy; Section 4.3(g)); in round 8 the analysis asked more often than the list under the
+
 strict policy (13.2% against 7.0%, p = 0.0076), not detectably so under the capture policy
-
 (11.1%), and more often than the list on lines that fail (Section 4.3(d)). The deployed
+
 gate, which also consults the list, asked about 15.6% to 18.1% of harmless commands
-
 across the two rounds and policies. Against the fail-closed list the analysis was equally
+
 safe in round 7 and one command worse in round 8; it differs in what follows a
-
 confirmation: the list can only ask, while the analysis captures first and asks less than half
+
 as often. On new shell constructs, on steps that fail or are skipped, and on authored
-
 failures, the analysis restored about as many commands as the pattern list reports a
-capture for, or slightly fewer, with no silent loss where the list had some (Sections 4.3(c)
 
+capture for, or slightly fewer, with no silent loss where the list had some (Sections 4.3(c)
 and (d)). Against the shipped checks of coding agents, measured on round 7 only, the
 
 trade runs the other way on friction, since they ask about far fewer harmless commands,
@@ -1961,20 +2006,20 @@ model fails on a substantial share of plain requests (Section 4.4), and the pers
 likely to make a plain request is the person least able to notice a mistake or repair it.
 
 Most of those failures were wrong answers rather than wrong changes, but where a
-request changes files, a misreading is a change the person did not want. That is the
 
+request changes files, a misreading is a change the person did not want. That is the
 setting the analysis was designed for: it does not make the model more accurate, but it is
+
 designed so that when the model is wrong about a destructive request, the user is asked
+
+──────── p. 125 ────────
+                                                                                           125
+
 
 first or the loss can be undone; the measured exceptions are given in Section 4.3(e), and
 what the approach does not model in Chapter 5, Section 5.4. The evaluation does not
 
 measure how often real users cause such commands.
-
-──────── p. 124 ────────
-                                                                                           124
-
-
          These answers hold for the corpora and tests reported here. The subsection at
 
 the end of this section separates what each evaluation establishes from what development
@@ -1990,22 +2035,24 @@ login session is implemented: a “SynapseOS” entry at the login screen opens 
 over an XFCE desktop, reopens it when it is closed, and leaves the XFCE desktop as the
 
 fallback; its process logic is tested without a display, but it has not yet been run through a
+
 real login. Opening applications, files, folders, and web addresses from the chat is
-
 implemented. A command starting an application that stays open would block the chat
+
 and be stopped by its time limit, so the application is started detached from the chat;
-
 every open, whether asked for as an open or written as a plain launcher command, first
+
 shows the exact command that will start it and waits for the person’s yes, and with no
-
 one at a terminal to answer, nothing opens. The yes is consent to opening that target; it
+
 does not prove which program on the machine will handle it. Executables, desktop
-
 entries, scripts, and other listed program types are never opened by path, a list with
-known limits rather than a guarantee.        It is tested automatically, including that the
 
+known limits rather than a guarantee.        It is tested automatically, including that the
 application outlives the chat, but not yet through a real login.
 
+──────── p. 126 ────────
+                                                                                           126
 
 
 What the Evaluations Establish, What Development Testing Found, and What
@@ -2014,33 +2061,29 @@ Remains Unverified
          Established by the principal evaluation. On the round 7 corpus, with the
 
 analyzer and undo frozen and the corpus run once, none of the 405 commands that lose
+
 something or act outside the filesystem ran with no question and no capture (interval 0.0–
-
 0.9%); the analysis planned a capture that undo restored exactly for 291 of the 325
+
 executable losses (89.5%); undo restored 630 of the 631 commands executed in the
-
-──────── p. 125 ────────
-                                                                                              125
-
-
 recovery check, nine of them compressor lines on which undo was not really exercised
+
 (Section 4.3(g)); and composition and runtime-target resolution together account for most
-
 of that coverage (Table 4.2). These are measurements of the frozen analyzer on that
+
 corpus. The interval on silent loss bounds its rate on commands drawn as those were,
-
 and says nothing about commands that are unlike them.
+
          Found by later development testing. Testing after the run found defects the
-
 corpus did not exercise. Twenty-five were fixed first, and fixing them changed one
+
 decision on round 7, the pair of rsync calls, which now asks. More followed, eleven of
-
 them defects in which the system was confident and wrong, seven able to lose a file or its
+
 content with no question asked (Section 4.1), and fixes for all eleven were merged before
-
 the confirmatory run. This testing was not a corpus drawn and frozen, so it yields no
-rate; what it shows is that the zero silent loss of the principal evaluation did not extend to
 
+rate; what it shows is that the zero silent loss of the principal evaluation did not extend to
 the analysis in general, and that the fail-closed design principle is enforced by the rule
 
 table and the code that applies it, whose defects it inherits.
@@ -2050,12 +2093,17 @@ the corrected analyzer was run on it, and run once, the analysis let 1 of 398 lo
 commands run with no question and no capture (interval 0.0–1.4%), restored 270 of the
 
 318 executed losses (84.9%), and asked about 11.1% or 13.2% of harmless commands
+
 by policy; the ablations reproduced the interaction of composition and resolution; on four
-
 further partitions and on 450 failing, timed-out or interrupted lines it had no silent loss;
-and undo restored 1,282 of 1,285 executed commands (Section 4.3).                    The same
 
+and undo restored 1,282 of 1,285 executed commands (Section 4.3).                 The same
 evaluation shows where the analysis is weak: one changed mode went unasked and
+
+──────── p. 127 ────────
+                                                                                              127
+
+
 unrestored, two undos left a file or a folder behind, coverage on new shell constructs and
 
 on failing lines is no better than the pattern list claims for itself, and the strict policy asks
@@ -2064,63 +2112,62 @@ about most harmless lines in which a step fails. These are measurements of one a
 on one set of corpora. They support the claim that the analysis rarely lets a loss through
 and usually restores it, and they refute the claim that it never does.
 
-──────── p. 126 ────────
-                                                                                         126
+         Shown by the reruns of 29 and 30 December. Run again after the fix of
+Section 4.3(e), and once more after the five review fixes with every figure the same,
 
+round 7’s commands give no silent loss (0 of 405), coverage of 290 of 325 (89.2%), 36
+and 49 needless asks of 372, and 626 of 626 executed commands restored; 39 commands
 
-         Shown by the rerun on the analyzer of 29 December. Run again after the fix of
+differ somewhere from the frozen files (Section 4.3(g)). Round 7 is development data for
+the fixes, so this establishes no held-out result. The analyzer as it now stands has no
 
-Section 4.3(e), round 7’s commands give no silent loss (0 of 405), coverage of 290 of
-325 (89.2%), 36 and 49 needless asks of 372, and 626 of 626 executed commands
+held-out measurement of its own. It shows what the fixes cost on those commands: four
+more needless asks under each policy, a strict policy that now asks significantly more
 
-restored; 39 commands differ somewhere from the frozen files (Section 4.3(g)). Round 7
+often than the pattern list, one command fewer restored, and about 400 more of 4,000
 
-is development data for the fixes, so this establishes no held-out result. It shows what the
-fixes cost on those commands: four more needless asks under each policy, a strict policy
-
-that now asks significantly more often than the pattern list, one command fewer restored,
-and about 400 more of 4,000 generated compound lines asked about. It also shows that
-
-nine compressor lines counted among the frozen run’s 630 restored had not really been
-run.
+generated compound lines asked about. It also shows that nine compressor lines counted
+among the frozen run’s 630 restored had not really been run.
 
          Shown by the review after the confirmatory run. A review of the analyzer’s
 code on 30 December 2026 found five further paths to an unasked loss, one of them in
 
 the fix made the day before, and all five were closed, two by an exact reading and three
-by asking (Section 4.3(e)). The decisions on round 7 did not change with those fixes,
+by asking (Section 4.3(e)). Round 7, run again on the analyzer that holds those fixes,
 
-and the rerun of Section 4.3(g) was not made again after them. A review is not a corpus
-and yields no rate. What it shows is that a silent-loss rate measured on a corpus, zero in
+gave the figures of the day before with no command’s outcome different
+(Section 4.3(g)). A review is not a corpus and yields no rate. What it shows is that a
 
-the principal evaluation and one in 398 in the confirmatory one, does not bound what a
-shape outside the corpus can do: each of the five is rare enough to be in neither corpus,
+silent-loss rate measured on a corpus, zero in the principal evaluation and one in 398 in
+the confirmatory one, does not bound what a shape outside the corpus can do: each of
 
-and nothing here shows that the review found the last of them.
+the five is rare enough to be in neither corpus, and nothing here shows that the review
+found the last of them.
+
          Still unverified. The three properties round 7 left untested have each now been
+tested in part. First, minimality. Chapter 3, Section 2.1(c) proves the plan minimum-cost
 
-tested in part. First, minimality. Chapter 3, Section 2.1(c) proves the plan minimal under
-its cost model and for the predicted effect set, and the enumeration check of
+for the effects the analysis predicts, under its cost model, and the enumeration check of
+
+──────── p. 128 ────────
+                                                                                         128
+
 
 Section 4.3(f) compares it with the cheapest restoring set on small generated instances.
 No measurement compares plan cost on the corpora, and the check’s instances are
 
 development data for its checker. Second, commands that fail part-way. Section 4.3(d)
-
 measures them on authored failures and on NL2Bash lines that failed on the fixture.
+
 Failures that need a large tree or a long run, a dropped connection, and a machine that
 
 loses power midway are not in it. Third, independence. No command of round 8
 repeats an earlier round, but its template partitions are new instances of known shapes (T)
 
-──────── p. 127 ────────
-                                                                                         127
-
-
 or the work of one author (O, S, F and X), its NL2Bash lines come from the same public
-
 collection as before, and the rule table and the templates still share a team. Beyond these,
-the evaluations run on small fixtures on one filesystem, exclude commands the fixture
 
+the evaluations run on small fixtures on one filesystem, exclude commands the fixture
 cannot supply, and measure commands, not the requests of real users or how often those
+
 requests lead to a destructive command.
