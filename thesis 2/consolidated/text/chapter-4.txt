@@ -1214,17 +1214,17 @@ which counts only the files a line names, did not foresee.
 
 f) Plan Minimality Against Exhaustive Enumeration
 
-         Chapter 3, Section 2.1(c) proves that the plan is of minimum cost for the effect
-set the analysis predicts, and Sections 4.1 to 4.3(e) measure whether plans restore, not
+         Chapter 3, Section 2.1(c) proves that the plan is minimum-cost for the effects
+the analysis predicts, and Sections 4.1 to 4.3(e) measure whether plans restore, not what
 
-what they cost. The proposition was therefore checked against an exact baseline. A
-seeded generator drew 240 small instances in six families (removals under a directory
+they cost. The proposition was therefore checked against an exact baseline. A seeded
+generator drew 240 small instances in six families (removals under a directory captured
 
-captured whole, files under a git reset or checkout, an overwrite and a removal of one
-path, mode changes, moves, and paths created earlier on the line; seed 20261227, 40 in
+whole, files under a git reset or checkout, an overwrite and a removal of one path, mode
+changes, moves, and paths created earlier on the line; seed 20261227, 40 in each
 
-each family). For each instance the checker enumerates candidate sets of captures, and
-for each set rebuilds the fixture, makes the captures, runs the command in the sandbox,
+family). For each instance the checker enumerates candidate sets of captures, and for
+each set rebuilds the fixture, makes the captures, runs the command in the sandbox,
 
 ──────── p. 108 ────────
                                                                                            108
@@ -1338,7 +1338,7 @@ reported, not fixed (Chapter 5, Section 5.4).
          Measured against what commands actually do, then, the plan is cost-efficient
 
 and not always of minimum cost, and Chapter 3 states the proposition accordingly: the
-plan is minimal for the effects the analysis can prove, it copies more than was needed
+plan is minimum-cost for the effects the analysis predicts, it copies more than was needed
 
 where a command replaces a file that the analysis must assume is written in place, it may
 hold one commit identifier more than the cheapest plan, and for a reset it copies git’s
@@ -1908,13 +1908,13 @@ one of them lost something. In the differential test the one draw unseen until t
 were complete restored 6,150 of 6,151 lines; after that failure was fixed all 23,054 lines
 across six draws were restored, which is development evidence (Section 4.1). On cost,
 
-the plan is proved minimal for the effects the analysis predicts, and against exhaustive
+the plan is proved minimum-cost for the effects the analysis predicts, and against
 
-enumeration on small instances the analyzer round 8 measured matched the cheapest
-restoring set on 184 or 185 of 225, capturing more than needed on 39 (186 and the same
+exhaustive enumeration on small instances the analyzer round 8 measured matched the
+cheapest restoring set on 184 or 185 of 225, capturing more than needed on 39 (186 and
 
-39 on the analyzer of 29 December); an earlier run, before the last of the fixes the
-confirmatory run measured, gave 189 of 236 and 25 (Section 4.3(f)).
+the same 39 on the analyzer of 29 December); an earlier run, before the last of the fixes
+the confirmatory run measured, gave 189 of 236 and 25 (Section 4.3(f)).
 
          RQ4 has a two-part answer. Against the pattern list, in both evaluations the
 analysis loses far less silently (0 and 1 command against 167 and 148) and restores far
@@ -2099,8 +2099,8 @@ shape outside the corpus can do: each of the five is rare enough to be in neithe
 and nothing here shows that the review found the last of them.
          Still unverified. The three properties round 7 left untested have each now been
 
-tested in part. First, minimality. Chapter 3, Section 2.1(c) proves the plan minimal under
-its cost model and for the predicted effect set, and the enumeration check of
+tested in part. First, minimality. Chapter 3, Section 2.1(c) proves the plan minimum-cost
+for the effects the analysis predicts, under its cost model, and the enumeration check of
 
 Section 4.3(f) compares it with the cheapest restoring set on small generated instances.
 No measurement compares plan cost on the corpora, and the check’s instances are

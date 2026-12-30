@@ -347,10 +347,11 @@ it adds is composition over the table, read-only resolution of run-time targets,
 capture that lets a command run and still be undone. The study therefore claims what the
 analysis adds to the fail-closed list, not the verdict alone: capturing what would be lost so
 that undo restores it, and asking far less often, both made possible by composition and
-resolution. Determining recoverability over a composed command, and computing the
-minimal information needed to reverse it, is the open problem this study takes up (RQ1–
+resolution. Determining recoverability over a composed command, and computing, for
+the effects the analysis predicts, the minimum-cost set of pre-images needed to reverse it,
 
-RQ3), and it separates the present work from the guardrail designs surveyed above.
+is the open problem this study takes up (RQ1–RQ3), and it separates the present work
+from the guardrail designs surveyed above.
          Risk in tool-executing agents has also been studied by evaluation rather than
 guarding. ToolEmu emulates tool execution with a language model so that agents’
 failures, including destructive actions, can be found before deployment [48]. It measures
@@ -366,16 +367,16 @@ performs abstract interpretation over bash’s variable-expansion semantics to c
 common expansion bugs, with taint tracking, but it does not consider what a script’s
 commands would do to the filesystem if executed correctly. Smoosh [12] gives the
 POSIX shell a mechanized, executable small-step operational semantics which, run
-against the POSIX and Modernish test suites and its authors’ own, proved more
 
 ──────── p. 29 ────────
                                                                                            29
 
 
+against the POSIX and Modernish test suites and its authors’ own, proved more
 conformant to the standard than seven widely used shells: exactly the kind of ground-
 truth semantics against which a static effect analysis would need to be checked, though
-Smoosh defines the semantics rather than analyzing programs written in it. One close
 
+Smoosh defines the semantics rather than analyzing programs written in it. One close
 work is CoLiS [4], which applies symbolic execution to the more than twenty-seven
 thousand POSIX-shell maintainer scripts in the Debian package archive, scripts that run
 as root during install, upgrade, and removal, to find violations of properties Debian
@@ -385,8 +386,8 @@ rf /var/cache/pkg is idempotent, since a second run does no more damage, and
 destructive on its first run, since nothing restores what it removes unless that was
 captured beforehand; conversely, a command can be recoverable without being
 idempotent, if each run produces a new, independently reversible effect. CoLiS, an early
-application of static effect reasoning to shell scripts, therefore stops short of the present
 
+application of static effect reasoning to shell scripts, therefore stops short of the present
 question: verifying that re-execution is safe does not determine whether the first
 execution can be undone.
          The closest static analysis is SaSh [24], which analyzes a shell program before it
@@ -397,22 +398,22 @@ finder for the author of a script. It analyzes optimistically, passing over comm
 which it has no specification, and it neither captures state nor restores it. The present
 study asks of one generated command line whether everything it may destroy can be
 recovered, so it must be conservative where SaSh is optimistic, treating what it cannot
-determine as a reason to ask, and it derives what to capture so that undo works.
 
+determine as a reason to ask, and it derives what to capture so that undo works.
 Waghmare and Sufi classify the reversibility of an agent’s tool calls before they execute,
 by declared rules for each tool of a set of servers, not by deriving the effects of a shell
 command [55]. POLAR also judges a tool call before it runs: it derives a candidate
 sequence of inverse actions from a hand-written ontology of the tools’ actions and blocks
-a call whose score falls below a threshold; its authors call the sequence a hypothesis
 
 ──────── p. 30 ────────
                                                                                           30
 
 
+a call whose score falls below a threshold; its authors call the sequence a hypothesis
 rather than proof that recovery will succeed, and evaluate it by the agent’s task reward,
 not by what can be restored [21]. CARE, a static-first verifier for single shell commands,
-weighs evidence about a command’s syntax, paths, and provenance to judge its risk
 
+weighs evidence about a command’s syntax, paths, and provenance to judge its risk
 before it runs [29], and Caper runs a command in a snapshotted sandbox, has a separate
 approver judge a report of its observed effects, and commits or rolls it back [61]. Neither
 derives, before the command runs, what undo must capture. No work identified in this
@@ -430,8 +431,8 @@ how to recover what was destroyed. Three kinds of mechanism are relevant.
          Filesystem snapshots are the most widely deployed, and one shipped natural-
 language shell relies on them: ANOLISA’s checkpoint tool snapshots an agent’s
 workspace at file level before key operations or after each round of conversation, and
-rolls back to any snapshot [2]. A copy-on-write filesystem such as btrfs snapshots a
 
+rolls back to any snapshot [2]. A copy-on-write filesystem such as btrfs snapshots a
 whole subvolume cheaply, because a snapshot shares its blocks with the live filesystem
 until they are modified [47], so snapshots can be taken on a schedule or before system
 updates; without copy-on-write, as on the ext4 on which this study is conducted, a
@@ -440,17 +441,17 @@ snapshot needs no knowledge of the command it protects against, which is both it
 strength and its limit: restoring one returns the whole subvolume to an earlier moment,
 discarding every later change along with the unwanted one, and it cannot tell the user
 beforehand whether a command will lose anything. Versioning file systems, the second
-kind, keep old versions of individual files: the Elephant file system retains them under
 
 ──────── p. 31 ────────
                                                                                          31
 
 
+kind, keep old versions of individual files: the Elephant file system retains them under
 per-file policies that decide when an old version may be forgotten [49]. Recovery is then
 per file and needs no foresight, but storage is paid for on every change, mistaken or not,
 and obtaining it means replacing the filesystem.
-         The third kind, undo at the level of a service or the operating system, makes
 
+         The third kind, undo at the level of a service or the operating system, makes
 recovery a property of the system’s design. Operator Undo intercepts and logs users’
 interactions with an e-mail service before they reach it, so an operator can rewind the
 service’s state, repair it, and replay what users did since [6].          Operating system
@@ -461,8 +462,8 @@ are kept [11]. Each restores more completely than any list can, but each require
 this study’s setting lacks: a service built to be undoable, a kernel and programs that use
 transactions, or continuous logging of all system activity.
          Recent work moves recovery into the filesystem an agent uses. YoloFS, a
-Linux kernel filesystem, holds an agent’s changes in a staging area until the user commits
 
+Linux kernel filesystem, holds an agent’s changes in a staging area until the user commits
 them, takes a snapshot around each command so that its effects can be inspected and
 undone, and gates access to files [69]. Its authors reach this study’s diagnosis, that
 neither users nor agents can reliably tell what a command will do to the filesystem, and
@@ -472,24 +473,23 @@ over the ordinary one. The present study predicts the effects from the command b
 runs, with no such layer, at the price of having to ask when it cannot.
          A different route learns a command’s effects by running it where they are
 contained. The try utility runs a command in a semisolate over the current environment,
-built from Linux namespaces and a union filesystem, captures its effects on the
 
+built from Linux namespaces and a union filesystem, captures its effects on the
 filesystem, and lets the user inspect them and apply, discard, or apply part of them [23].
 Its authors motivate it with cases this study shares, among them a language-model-
 suggested find -exec that deletes a user’s files. It is the closest prior work to the
-
-analysis’s dry runs, but its knowledge comes from elsewhere. try executes the command
 
 ──────── p. 32 ────────
                                                                                         32
 
 
+analysis’s dry runs, but its knowledge comes from elsewhere. try executes the command
 itself, and shows its effects to a user who must judge them; it can cut off network access
 on request but does not by default, and an effect that has left the machine cannot be
 discarded. By contrast, the present study runs only commands it has first proven read-
 only, decides from the command’s structure what it would destroy, and captures exactly
-that beforehand. For the same reason, try is not scored as a baseline in Chapter 3: it
 
+that beforehand. For the same reason, try is not scored as a baseline in Chapter 3: it
 decides nothing about a command, since it runs every command and leaves what to keep
 to the user.
           The present study takes a narrower path between these literatures. Like a guard,
