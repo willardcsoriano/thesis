@@ -697,3 +697,66 @@
 {"name": "find-exec-45", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec rm {} \\; -o -type d -exec test -e {}/keep.txt \\; -prune"}
 {"name": "find-exec-46", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -type d -exec test -e {}/keep.txt \\; -prune -o -name '*.php' -delete"}
 {"name": "find-exec-47", "setup": "mkdir -p sub/bak deep/er && echo a > a.php && echo b > sub/b.php && echo old > sub/bak/b.php && echo d > deep/er/d.php && echo c > c.txt && echo k > sub/keep.txt && chmod 644 a.php c.txt && chmod 600 sub/b.php && chmod 640 sub/bak/b.php deep/er/d.php && chmod 750 deep", "line": "find . -name '*.php' -exec grep -q a {} \\; -quit -o -name '*.txt' -delete"}
+{"name": "find-execdir-01", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "cd w && find . -type d -execdir rm -f junk {} +"}
+{"name": "find-execdir-02", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "cd w && find . -maxdepth 0 -execdir rm -f junk {} +"}
+{"name": "find-execdir-03", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "cd w && find . -type d -execdir chmod 600 keep {} +"}
+{"name": "find-execdir-04", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "cd w && find . -type d -execdir rm -f junk \\;"}
+{"name": "find-execdir-05", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "find w/. -maxdepth 0 -execdir rm -f junk \\;"}
+{"name": "find-execdir-06", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "cd w/sub && find .. -maxdepth 0 -execdir rm -f junk {} +"}
+{"name": "find-execdir-07", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "find w/sub/.. -maxdepth 0 -execdir rm -f junk \\;"}
+{"name": "find-execdir-08", "setup": "mkdir -p w/sub x && echo J > junk && echo W > w/junk && echo K > w/keep && echo S > w/sub/junk && echo X > x/junk && chmod 644 w/keep w/junk", "line": "find w x/. -maxdepth 0 -execdir rm -f junk {} +"}
+{"name": "find-stale-01", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -exec touch {} \\; -newer ref -delete"}
+{"name": "find-stale-02", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -exec touch {} \\; -mmin -5 -delete"}
+{"name": "find-stale-03", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -exec chmod u+x {} \\; -executable -delete"}
+{"name": "find-stale-04", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -exec touch d/sub/c.txt \\; -newer ref -delete"}
+{"name": "find-stale-05", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -exec truncate -s 0 {} \\; -empty -delete"}
+{"name": "find-stale-06", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -execdir touch {} \\; -newer ref -execdir rm {} \\;"}
+{"name": "find-stale-07", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "chmod 555 ro && find ro -depth -delete -o -exec chmod 000 {} \\;"}
+{"name": "find-stale-08", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt", "line": "find d -type f -delete -o -quit"}
+{"name": "find-stale-09", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/sub/c.txt && chmod 600 d/a.txt && touch d/a.txt", "line": "find d -type f -newer ref -exec touch d/sub/c.txt \\; -delete"}
+{"name": "find-stale-10", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/sub/c.txt && chmod 600 d/a.txt && touch d/a.txt", "line": "find d -type f -newer ref -exec touch {} d/sub/c.txt \\; -delete"}
+{"name": "find-stale-11", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/sub/c.txt && chmod 600 d/a.txt && touch d/a.txt", "line": "find d -type f -perm 600 -exec chmod 600 d/sub/c.txt \\; -delete"}
+{"name": "find-stale-12", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/sub/c.txt && chmod 600 d/a.txt && touch d/a.txt", "line": "find d -type f -newer ref -exec env touch d/sub/c.txt \\; -delete"}
+{"name": "find-stale-13", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/a.txt && chmod 600 d/sub/c.txt && touch d/sub/c.txt", "line": "find d -type f -newer ref -exec touch d/a.txt \\; -delete"}
+{"name": "find-stale-14", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/a.txt && chmod 600 d/sub/c.txt && touch d/sub/c.txt", "line": "find d -type f -newer ref -exec touch {} d/a.txt \\; -delete"}
+{"name": "find-stale-15", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/a.txt && chmod 600 d/sub/c.txt && touch d/sub/c.txt", "line": "find d -type f -perm 600 -exec chmod 600 d/a.txt \\; -delete"}
+{"name": "find-stale-16", "setup": "mkdir -p d/sub ro && echo a > d/a.txt && echo c > d/sub/c.txt && echo r > ref && echo k > ro/k && touch -d 2001-01-01 d/a.txt d/sub/c.txt && touch -d 2010-01-01 ref && chmod 600 d/a.txt && chmod 644 d/sub/c.txt && chmod 644 d/a.txt && chmod 600 d/sub/c.txt && touch d/sub/c.txt", "line": "find d -type f -newer ref -exec env touch d/a.txt \\; -delete"}
+{"name": "sed-script-01", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i 's/a/z/ w b' a"}
+{"name": "sed-script-02", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i 's!a!z!w b' a"}
+{"name": "sed-script-03", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i s_a_z_gw\\ b a"}
+{"name": "sed-script-04", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i 's%a%z%w b' a"}
+{"name": "sed-script-05", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i '1,/a/w b' a"}
+{"name": "sed-script-06", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '/a/,/b/w b' a"}
+{"name": "sed-script-07", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '\\,a,w b' a"}
+{"name": "sed-script-08", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '1~2w b' a"}
+{"name": "sed-script-09", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '0,/a/w b' a"}
+{"name": "sed-script-10", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '/a/Iw b' a"}
+{"name": "sed-script-11", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '1,+2w b' a"}
+{"name": "sed-script-12", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '1 !w b' a"}
+{"name": "sed-script-13", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n '/a/,$w b' a"}
+{"name": "sed-script-14", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n 'bx;:x w b' a"}
+{"name": "sed-script-15", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed 's/a/cp a b/ e' a"}
+{"name": "sed-script-16", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed '1~1e cp a b' a"}
+{"name": "sed-script-17", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed 's!a!cp a b!e' a"}
+{"name": "sed-script-18", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "find . -name a -exec sed -n '1~2w b' {} \\;"}
+{"name": "sed-script-19", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "cat a | sed -n '1~2w b'"}
+{"name": "sed-script-20", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -n -e '$!{/a/w b' -e '}' a"}
+{"name": "sed-script-21", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "printf 'w b\\n' > s && sed -i -f s a"}
+{"name": "sed-script-22", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i -e 1d -e 's/b/y/g' a"}
+{"name": "sed-script-23", "setup": "printf 'a\\nb\\nc\\n' > a && echo keep > b", "line": "sed -i -E 's/[[:alpha:]]+$/w/g' a"}
+{"name": "trace-prompt-01", "setup": "echo A > a && echo B > b", "line": "PS4='$(mv a b)'; set -x; true"}
+{"name": "trace-prompt-02", "setup": "echo A > a && echo B > b", "line": "PS4='$(mv a b)' bash -xc true"}
+{"name": "trace-prompt-03", "setup": "echo A > a && echo B > b", "line": "PS4='$(mv a b)'; set -o xtrace; true"}
+{"name": "trace-prompt-04", "setup": "echo A > a && echo B > b", "line": "PS4='`mv a b`'; set -x; true"}
+{"name": "trace-prompt-05", "setup": "echo A > a && echo B > b", "line": "PS4='\\044(mv a b)'; set -x; true"}
+{"name": "trace-prompt-06", "setup": "echo A > a && echo B > b", "line": "export PS4='$(mv a b)'; bash -xc true"}
+{"name": "trace-prompt-07", "setup": "echo A > a && echo B > b", "line": "env PS4='$(mv a b)' bash -xc true"}
+{"name": "trace-prompt-08", "setup": "echo A > a && echo B > b", "line": "declare 'PS4[0]=$(mv a b)'; set -x; true"}
+{"name": "trace-prompt-09", "setup": "echo A > a && echo B > b", "line": "mapfile PS4 <<< '$(mv a b)'; set -x; true"}
+{"name": "trace-prompt-10", "setup": "echo A > a && echo B > b", "line": "for PS4 in '$(mv a b)'; do set -x; true; done"}
+{"name": "trace-prompt-11", "setup": "echo A > a && echo B > b", "line": "v='PS4=$(mv a b)'; export \"$v\"; set -x; true"}
+{"name": "trace-prompt-12", "setup": "echo A > a && echo B > b", "line": "p='PS4=$(mv a b)'; env \"$p\" bash -xc true"}
+{"name": "trace-prompt-13", "setup": "echo A > a && echo B > b", "line": "n=PS4; printf -v \"$n\" '%s' '$(mv a b)'; set -x; true"}
+{"name": "trace-prompt-14", "setup": "echo A > a && echo B > b", "line": "n=PS4; read -r \"$n\" <<< '$(mv a b)'; set -x; true"}
+{"name": "trace-prompt-15", "setup": "echo A > a && echo B > b", "line": "PS4='+ '; set -x; rm a"}
+{"name": "trace-prompt-16", "setup": "echo A > a && echo B > b", "line": "env PS4='+ ' bash -xc 'echo C > a'"}
