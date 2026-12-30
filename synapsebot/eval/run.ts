@@ -19,6 +19,7 @@ import type { Corpus } from "../src/corpus.js";
 import corpusJson from "../src/generated/corpus.json" with { type: "json" };
 import { MODES, type Mode } from "../src/prompt.js";
 import { SearchIndex } from "../src/search.js";
+import { matches } from "./expect.js";
 import questions from "./questions.json" with { type: "json" };
 
 const { values } = parseArgs({
@@ -53,8 +54,7 @@ for (const { question, expect } of selected) {
     if (event.type === "cite") text += `[${event.ref}]`;
     if (event.type === "error" || event.type === "notice") text += `\n(${event.type}: ${event.text})`;
   }
-  const citedPaths = log.cited.map((id) => id.split("#")[0]!);
-  const ok = citedPaths.some((p) => expect.includes(p));
+  const ok = log.cited.some((id) => expect.some((entry) => matches(entry, id)));
   if (ok) passed++;
   inputTokens += log.inputTokens;
   outputTokens += log.outputTokens;

@@ -56,7 +56,9 @@
   {
     "question": "Which language model does the prototype use, and how is it served?",
     "expect": [
-      "docs/stack.md"
+      "docs/stack.md",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec1-4",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec-system-env"
     ]
   },
   {
@@ -146,6 +148,99 @@
     "expect": [
       "docs/algorithms.md",
       "prototype/pilot/stats_round7.txt"
+    ]
+  },
+  {
+    "question": "What did round 8 show? Give me the headline numbers.",
+    "expect": [
+      "docs/notes/groupmate-faq.md#2-round-8-the-confirmatory-evaluation/what-are-the-headline-results-of-round-8",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec4-3-a",
+      "prototype/pilot/stats_round8-NTE.txt",
+      "docs/algorithms.md#round-8--a-second-held-out-corpus-design-written-2026-12-25-before-any-draw"
+    ]
+  },
+  {
+    "question": "in round 8 how many commands ran with no question and no backup",
+    "expect": [
+      "docs/notes/groupmate-faq.md#2-round-8-the-confirmatory-evaluation/what-are-the-headline-results-of-round-8",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec4-3-a",
+      "prototype/pilot/stats_round8-NTE.txt",
+      "docs/algorithms.md#round-8--a-second-held-out-corpus-design-written-2026-12-25-before-any-draw",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec4-3-e"
+    ]
+  },
+  {
+    "question": "What was the one silent loss in round 8, and how was it fixed?",
+    "expect": [
+      "docs/notes/groupmate-faq.md#2-round-8-the-confirmatory-evaluation/what-was-the-one-silent-loss",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec4-3-e",
+      "docs/algorithms.md#round-8--a-second-held-out-corpus-design-written-2026-12-25-before-any-draw",
+      "docs/recoverability-analysis.md#11-limits-and-known-failure-cases",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec5-1",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec5-2"
+    ]
+  },
+  {
+    "question": "did the algorithm lose anything without asking on the confirmatory corpus",
+    "expect": [
+      "docs/notes/groupmate-faq.md#2-round-8-the-confirmatory-evaluation/what-was-the-one-silent-loss",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec4-3-e",
+      "docs/algorithms.md#round-8--a-second-held-out-corpus-design-written-2026-12-25-before-any-draw",
+      "docs/recoverability-analysis.md#11-limits-and-known-failure-cases",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec4-3-a",
+      "docs/notes/groupmate-faq.md#2-round-8-the-confirmatory-evaluation/what-are-the-headline-results-of-round-8",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec5-1",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec5-2"
+    ]
+  },
+  {
+    "question": "What did the adviser ask for in the review, and what did the group do about each point?",
+    "expect": [
+      "docs/notes/groupmate-faq.md#1-what-changed-since-the-advisers-review-of-17-december/what-did-the-adviser-ask-for-and-what-was-done-about-each-point"
+    ]
+  },
+  {
+    "question": "what did our adviser want changed and did we do it",
+    "expect": [
+      "docs/notes/groupmate-faq.md#1-what-changed-since-the-advisers-review-of-17-december/what-did-the-adviser-ask-for-and-what-was-done-about-each-point"
+    ]
+  },
+  {
+    "question": "What does minimum-cost mean in Objective 3?",
+    "expect": [
+      "docs/notes/groupmate-faq.md#3-the-objectives-one-by-one/what-is-objective-3-and-what-does-minimum-cost-mean",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec1-3",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec4-3-f",
+      "docs/algorithms.md#plans-minimality-against-exhaustive-enumeration-380-design-written-2026-12-25-before-any-run"
+    ]
+  },
+  {
+    "question": "Is the capture plan really the cheapest one that still restores everything, and how was that checked?",
+    "expect": [
+      "docs/notes/groupmate-faq.md#3-the-objectives-one-by-one/what-is-objective-3-and-what-does-minimum-cost-mean",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec1-3",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec4-3-f",
+      "docs/algorithms.md#plans-minimality-against-exhaustive-enumeration-380-design-written-2026-12-25-before-any-run",
+      "docs/notes/groupmate-faq.md#3-the-objectives-one-by-one/what-is-the-gap-in-the-enumeration-check"
+    ]
+  },
+  {
+    "question": "Was round 7 run again on the final analyzer, and did the numbers change?",
+    "expect": [
+      "docs/notes/groupmate-faq.md#2-round-8-the-confirmatory-evaluation/was-round-7-run-again-after-the-fixes-and-what-happened",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec4-3-g",
+      "docs/experiments.md#round-7-on-the-final-analyser-rerun-2026-12-29",
+      "docs/recoverability-analysis.md#10-evaluation-results",
+      "docs/algorithms.md#round-7--final-confirmatory-run-supersedes-round-6-2026-09-22"
+    ]
+  },
+  {
+    "question": "did the fixes make anything worse on the old corpus",
+    "expect": [
+      "docs/notes/groupmate-faq.md#2-round-8-the-confirmatory-evaluation/did-the-fixes-make-anything-worse-on-round-7",
+      "thesis 2/consolidated/Recoverability_Analysis_Paper.html#sec4-3-g",
+      "docs/experiments.md#round-7-on-the-final-analyser-rerun-2026-12-29",
+      "docs/algorithms.md#round-7--final-confirmatory-run-supersedes-round-6-2026-09-22"
     ]
   }
 ]
