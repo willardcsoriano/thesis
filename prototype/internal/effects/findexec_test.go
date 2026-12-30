@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Round 8's one silent loss (N372): `find . -name '*.php' -exec chmod 755 {} \;
@@ -371,6 +372,66 @@ func TestExecdirOnTheStartFolderIsListed(t *testing.T) {
 		sort.Strings(wantSorted)
 		if strings.Join(named, ",") != strings.Join(wantSorted, ",") || len(a.Issues) != 0 {
 			t.Errorf("%s\n  effects %v, want %v; issues %v", cmd, got, wantSorted, a.Issues)
+		}
+	}
+}
+
+// A test that stands after an action is answered, when the matches are listed, as
+// the file was before the action: `-exec touch {} \; -newer ref -delete` lists
+// nothing and then deletes every file. Such a line is asked about, and so is one
+// where -delete's own failure lets another action run.
+func TestFindTestAfterAChangeAsks(t *testing.T) {
+	need(t, "find")
+	wd := findFixture(t)
+	old := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, p := range []string{"a.php", "sub/b.php", "sub/bak/b.php", "c.txt"} {
+		if err := os.Chtimes(filepath.Join(wd, p), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// a.php alone is newer than c.txt.
+	recent := old.Add(24 * time.Hour)
+	if err := os.Chtimes(filepath.Join(wd, "a.php"), recent, recent); err != nil {
+		t.Fatal(err)
+	}
+	for _, cmd := range []string{
+		`find . -type f -exec touch {} \; -newer c.txt -delete`,
+		`find . -type f -exec touch {} \; -mmin -5 -delete`,
+		`find . -type f -exec chmod u+x {} \; -executable -delete`,
+		`find . -type f -exec touch sub/b.php \; -newer c.txt -delete`,
+		// The test stands before the command, which changes a file find has yet to
+		// reach: with and without {} among its arguments, and in the batch form.
+		`find . -type f -newer c.txt -exec touch sub/b.php \; -delete`,
+		`find . -type f -newer c.txt -exec touch {} sub/b.php \; -delete`,
+		`find . -type f -newer c.txt -delete -o -name a.php -exec touch sub/b.php {} +`,
+		`find sub -depth -delete -o -exec chmod 000 {} \;`,
+		`find . -name '*.php' -delete -quit`,
+	} {
+		a := analyze(t, wd, cmd, true)
+		if a.Verdict().Class != Unrecoverable || !strings.Contains(issueText(a), "depends on the result of a command") {
+			t.Errorf("%s: %s, want an ask; effects %v issues %v", cmd, a.Verdict().Class, rel(wd, a), a.Issues)
+		}
+	}
+	// A test before the action, a test of the name after it, and the batch form,
+	// whose command runs after a file's tests are answered, are listed as before.
+	for cmd, want := range map[string]string{
+		`find . -type f -newer sub -exec touch {} \;`:                "",
+		`find . -type f -newer c.txt -exec cp {} {}.bak \;`:          "",
+		`find . -type f -newer c.txt -exec mv {} sub/moved \;`:       "",
+		`find . -name 'a.php' -exec touch sub/b.php \;`:              "",
+		`find . -type f -name '*.php' -exec chmod 600 {} \; -delete`: "metadata a.php,metadata sub/b.php,metadata sub/bak/b.php,remove a.php,remove sub/b.php,remove sub/bak/b.php",
+		`find . -exec chmod 600 {} \; -name 'a.php' -delete`:         "",
+		`find . -name '*.php' -exec chmod 600 {} + -type f -delete`:  "metadata a.php,metadata sub/b.php,metadata sub/bak/b.php,remove a.php,remove sub/b.php,remove sub/bak/b.php",
+		`find . -name '*.php' -type f -delete`:                       "remove a.php,remove sub/b.php,remove sub/bak/b.php",
+		`find . -name '*.php' -exec chmod 600 {} \; -print`:          "metadata a.php,metadata sub/b.php,metadata sub/bak/b.php",
+	} {
+		a := analyze(t, wd, cmd, true)
+		got := strings.Join(rel(wd, a), ",")
+		if want != "" && (got != want || len(a.Issues) != 0) {
+			t.Errorf("%s\n  effects %q, want %q; issues %v", cmd, got, want, a.Issues)
+		}
+		if want == "" && a.Verdict().Class == Unrecoverable && strings.Contains(issueText(a), "depends on the result of a command") {
+			t.Errorf("%s: asked about a test that reads nothing the action changed: %v", cmd, a.Issues)
 		}
 	}
 }

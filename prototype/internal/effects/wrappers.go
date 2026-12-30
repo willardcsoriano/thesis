@@ -271,6 +271,10 @@ type findAct struct {
 	// guarded reports that whether this action runs on a file depends on the result
 	// of a command find runs first, in a way the rewritten expression cannot show.
 	guarded bool
+	// watched reports that the expression has a test of a file's state, so a
+	// command that changes a file other than the one it is run for may change
+	// which files the expression goes on to match.
+	watched bool
 }
 
 // findArgTests are find's tests and options that take one argument. The argument is
@@ -352,7 +356,19 @@ func rewriteFind(expr []string) (out []string, acts []findAct, files []string, e
 		decides   bool   // a command whose failure lets later actions run has been read
 		cond      bool   // a command whose result is not known has been read
 		cutsShort bool   // a -prune or -quit follows such a command
+		changed   bool   // an action that changes files has been read
+		stale     bool   // a test after it reads what the action may have changed
+		readsFile bool   // some test reads a file's state, wherever it stands
 	)
+	// test notes a test or option t: one that reads the state of a file, after an
+	// action that changes files, is answered at listing time as the file was before.
+	test := func(t string) {
+		if findReadsNoFile[t] {
+			return
+		}
+		readsFile = true
+		stale = stale || changed
+	}
 	negated := func() bool { return neg || slices.Contains(groups, true) }
 	for j := 0; j < len(expr); j++ {
 		t := expr[j]
@@ -372,6 +388,7 @@ func rewriteFind(expr []string) (out []string, acts []findAct, files []string, e
 		neg = false
 		switch {
 		case findTakesArg(t):
+			test(t)
 			out = append(out, t)
 			if j+1 < len(expr) {
 				j++
@@ -385,7 +402,11 @@ func rewriteFind(expr []string) (out []string, acts []findAct, files []string, e
 			out = append(out, t)
 		case t == "-delete":
 			out = append(out, "-printf", fmt.Sprintf("%d\\t%%p\\0", len(acts)))
-			acts = append(acts, findAct{kind: "delete", guarded: decides})
+			acts = append(acts, findAct{kind: "delete", guarded: decides || stale})
+			// -delete is false where the removal fails (a folder that is not empty
+			// or cannot be written), and find then takes the other side of an -o.
+			changed, cond = true, true
+			decides = decides || wasNeg
 		case t == "-exec" || t == "-execdir" || t == "-ok" || t == "-okdir":
 			k, plus, e := findExecEnd(expr, j+1, t == "-exec" || t == "-execdir")
 			if e != nil {
@@ -396,7 +417,12 @@ func rewriteFind(expr []string) (out []string, acts []findAct, files []string, e
 				kind = "execdir"
 			}
 			out = append(out, "-printf", fmt.Sprintf("%d\\t%%p\\0", len(acts)))
-			acts = append(acts, findAct{kind: kind, inner: expr[j+1 : k], plus: plus, guarded: decides})
+			acts = append(acts, findAct{kind: kind, inner: expr[j+1 : k], plus: plus, guarded: decides || stale})
+			if inner := expr[j+1 : k]; !readOnlyForm(inner[0], inner[1:], true) {
+				// With + the command runs later, on files whose tests have all
+				// been answered, so no test after it reads what it changed.
+				changed = changed || !plus
+			}
 			// With + the command runs once for many files and find always goes on.
 			if !plus {
 				cond = true
@@ -423,20 +449,29 @@ func rewriteFind(expr []string) (out []string, acts []findAct, files []string, e
 			out = append(out, "-true")
 			j++
 		default:
+			test(t)
 			out = append(out, t)
 		}
 	}
-	if cutsShort {
-		for i := range acts {
-			acts[i].guarded = true
-		}
+	for i := range acts {
+		acts[i].guarded = acts[i].guarded || cutsShort
+		acts[i].watched = readsFile
 	}
 	return out, acts, files, nil
 }
 
 // findGuardedWhy is the reason given when an action's run depends on a command's
-// result.
+// result, or on a test of what a command or a removal before it has changed.
 const findGuardedWhy = "whether find acts on a file depends on the result of a command it runs first, so what it changes cannot be listed beforehand"
+
+// findReadsNoFile are the words of a find expression that read nothing an action
+// can change: its operators and constants, the options that set how it walks, and
+// the tests of a file's name as find holds it. Every other test or option is taken
+// to read a file's state (its times, mode, owner, size, kind, contents or links),
+// so a new or unknown one is read as the cautious case.
+var findReadsNoFile = setOf("( ) , ! -not -a -and -o -or -true -false -depth -d -maxdepth -mindepth -xdev -mount " +
+	"-daystart -noleaf -warn -nowarn -ignore_readdir_race -noignore_readdir_race -regextype " +
+	"-name -iname -path -ipath -wholename -iwholename -regex -iregex")
 
 func (st *state) findLiterallyReadOnly(c *call) bool {
 	for _, w := range c.words {
@@ -635,7 +670,9 @@ func (st *state) findExec(c *call, act findAct, ms []string) {
 				sub.sc = c.sc.clone()
 				sub.sc.wd = dirs[i]
 			}
-			st.dispatch(sub)
+			if st.findRun(c, act, sub, ms) {
+				return
+			}
 		}
 		return
 	}
@@ -651,7 +688,64 @@ func (st *state) findExec(c *call, act findAct, ms []string) {
 		}
 		sub := c.sub(argv)
 		sub.sc = sc
+		if st.findRun(c, act, sub, []string{m}) {
+			return
+		}
+	}
+}
+
+// findRun reads one run of an action's command, given for the matches own, and
+// reports whether it asked. Where the expression tests a file's state, a command
+// that changes a file that is there and is not one it was run for can change what
+// the tests say of a file find has yet to reach, on either side of the command:
+// `-newer ref -exec touch {} other \; -delete` deletes other, which was not newer
+// when the matches were listed. Such a file is one the command's effects name, or
+// one its own words name, since a change of times alone is no effect (touch). A
+// folder named as a destination and a file made anew are not such files.
+func (st *state) findRun(c *call, act findAct, sub *call, own []string) bool {
+	if !act.watched {
 		st.dispatch(sub)
+		return false
+	}
+	var others []string
+	outer := st.virt.findNamed
+	st.virt.findNamed = &others
+	n := len(st.an.Effects)
+	st.dispatch(sub)
+	st.virt.findNamed = outer
+	for _, e := range st.an.Effects[min(n, len(st.an.Effects)):] {
+		if _, err := os.Lstat(e.Path); err == nil {
+			others = append(others, e.Path)
+		}
+	}
+	for _, p := range others {
+		mine := false
+		for _, m := range own {
+			abs := c.abs(m)
+			mine = mine || p == abs || strings.HasPrefix(p, strings.TrimSuffix(abs, "/")+"/")
+		}
+		if !mine {
+			st.unresolved(c, findGuardedWhy)
+			return true
+		}
+	}
+	return false
+}
+
+// noteFindNamed gathers, while a command find runs is read, the files that are
+// there which c names, unless c only reads. It sees a command behind a wrapper or
+// in a shell's text as well, since each is dispatched in its turn.
+func (st *state) noteFindNamed(c *call) {
+	if st.virt.findNamed == nil || readOnlyForm(c.name, c.args, c.aerr == nil) {
+		return
+	}
+	for _, w := range c.args {
+		if strings.HasPrefix(w, "-") {
+			continue
+		}
+		if fi, err := os.Lstat(c.abs(w)); err == nil && !fi.IsDir() {
+			*st.virt.findNamed = append(*st.virt.findNamed, c.abs(w))
+		}
 	}
 }
 

@@ -82,6 +82,12 @@ type pendingDemotion struct {
 }
 
 type overlay struct {
+	// findNamed is set while a command find runs is read, and gathers the files
+	// that are there which the command, or one it wraps or gives to a shell,
+	// names (see findRun). It is kept here because a shell's text is read by a
+	// state of its own, which shares the line's overlay.
+	findNamed *[]string
+
 	created map[string]bool // path -> is a directory
 	// removed maps a path an earlier part of the line removes or moves away to whether
 	// that removal is certain to have happened by now. It is certain only across &&;
@@ -2949,6 +2955,7 @@ func (c *call) sub(argv []string) *call {
 var stdBinDirs = map[string]bool{"/bin": true, "/usr/bin": true, "/sbin": true, "/usr/sbin": true, "/usr/local/bin": true}
 
 func (st *state) dispatch(c *call) {
+	st.noteFindNamed(c)
 	if strings.Contains(c.name, "/") {
 		if !stdBinDirs[filepath.Dir(c.name)] {
 			st.opaque(c, "runs "+c.name+" by path, which is not modelled")
