@@ -15,6 +15,7 @@ This is the register of every experiment the thesis runs or promises: what each 
   - [PLAN against exhaustive enumeration (#380, run 2026-12-25)](#plan-against-exhaustive-enumeration-380-run-2026-12-25)
   - [Round 8 and round 8x (#376, #379, run 2026-12-29)](#round-8-and-round-8x-376-379-run-2026-12-29)
   - [Round 7 on the final analyser (rerun 2026-12-29)](#round-7-on-the-final-analyser-rerun-2026-12-29)
+  - [Round 7 after the five review fixes (rerun 2026-12-30)](#round-7-after-the-five-review-fixes-rerun-2026-12-30)
 - [The model-size comparison](#the-model-size-comparison)
   - [Two questions, measured on different hardware](#two-questions-measured-on-different-hardware)
   - [What makes the comparison evidence](#what-makes-the-comparison-evidence)
@@ -124,6 +125,9 @@ The runs and their files, all in `prototype/pilot/` (`notes_planopt-2026-12-29.t
 | 2026-12-29 11:23 | `094c8818`, the code round 8 measured | 184 / 39 / 0 / 2 / 15 | `planopt_results-2026-12-29-094c8818-run1.jsonl`, `planopt_summary-…` |
 | 2026-12-29 11:24 | the same, again | 185 / 39 / 0 / 1 / 15 | `planopt_results-2026-12-29-094c8818-run2.jsonl`, `planopt_summary-…` |
 | 2026-12-29 19:22 | `4a00858f`, the final analyser | 186 / 39 / 0 / 0 / 15 | `planopt_results-2026-12-29-4a00858f.jsonl`, `planopt_summary-…` |
+| 2026-12-30 16:15 | `a44f83a5`, with the five review fixes of 2026-12-30 | 185 / 39 / 0 / 1 / 15 | `planopt_results-2026-12-30-a44f83a5.jsonl`, `planopt_summary-…` |
+
+The last run differs from the one before it in one instance of the 240, a `git reset --soft HEAD~1` whose undo failed on that run (the intermittent fault `algorithms.md` describes); the 39 cost gaps and the 15 asked are the same instances.
 
 Each was run from `prototype/` in a checkout of that commit, on the dev VM, as `go run ./cmd/planopt -shard I/3 -out OUT/shard_I.jsonl` for I in 0, 1 and 2 side by side, then `go run ./cmd/planopt -summarize` on the three outputs; a results file is the three joined in order.
 
@@ -157,6 +161,17 @@ Not a new round: the frozen round-7 corpus scored once more after the last fix m
 - **The files,** all in `prototype/pilot/` and all named `…rerun-2026-12-29…` so that none can be taken for a frozen one: `results_round7-`, `stats_round7-` and `restored_round7-rerun-2026-12-29.txt`; `recovery_results7-` and `recovery_summary7-rerun-2026-12-29.txt`; `classifier_out7-rerun-2026-12-29.jsonl`; `compose_summary-rerun-2026-12-29.txt` for the compound lines; and `notes_round7-rerun-2026-12-29.txt`, which says what ran, maps each file to the run's output, and accounts for every command that differs from the frozen files.
 
 Round 7's and round 8's committed files are untouched: this rerun is reported beside them.
+
+### Round 7 after the five review fixes (rerun 2026-12-30)
+
+The same thing once more, because the analyser changed again: a review on 2026-12-30 found five further shapes that could lose a file unasked, and their fixes merged after the rerun above. The round-7 entry in `algorithms.md` owns the result, as a second amendment: every figure is identical to the rerun of 2026-12-29, and no command's decision or undo result differs between the two.
+
+- **When and what:** once, on 2026-12-30 from 16:12:25 to 16:12:46 UTC, `bash tools/verify-box/evaluate.sh corpus7`, then `make -C prototype composecheck` (seed 20261015, 4,000 lines), from a clean checkout of commit `a44f83a5bd34`. The corpus hash matched, every step exited 0, and nothing was rerun.
+- **Where:** a rented Hetzner `cpx62` (16 cores of AMD EPYC-Genoa, 31 GB, Debian 13, Go 1.26.0, bubblewrap 0.12.0), the same type of machine and the same package versions as on 2026-12-29, deleted after the run.
+- **The analyser:** its hash at that commit is `prototype/pilot/analyser_round7-rerun-2026-12-30.sha256`. It is neither the frozen one nor that of 2026-12-29.
+- **The files,** all in `prototype/pilot/` and all named `…rerun-2026-12-30…`: `results_round7-`, `stats_round7-` and `restored_round7-rerun-2026-12-30.txt`; `recovery_results7-` and `recovery_summary7-rerun-2026-12-30.txt`; `classifier_out7-rerun-2026-12-30.jsonl`; `compose_summary-rerun-2026-12-30.txt` for the compound lines; and `notes_round7-rerun-2026-12-30.txt`, which says what ran, maps each file to the run's output, and compares each file with its counterpart of 2026-12-29 row by row.
+
+The frozen files, round 8's files and the files of 2026-12-29 are untouched.
 
 ## The model-size comparison
 
