@@ -52,6 +52,8 @@ After #88 the sandboxed recovery check on the corpus is identical, row for row, 
 
 Later fixes do change round-7 decisions. On 2026-12-29, after the last of them, round 7 was run again on the final analyser and compared command by command with the frozen files: 39 of the 777 commands differ somewhere (20 in the analysis or the undo check, 21 in the pattern list). The round-7 entry in [`algorithms.md`](algorithms.md) names each and the fix behind it, and `prototype/pilot/notes_round7-rerun-2026-12-29.txt` sits beside the result files. The frozen files are unchanged.
 
+That analyser was changed once more, by the five fixes a review found on 2026-12-30, and round 7 was run a second time on it that day, at commit `a44f83a5`. Those five change no round-7 decision: every figure is identical to the rerun of 2026-12-29, and no command's decision or undo result differs between the two reruns (`prototype/pilot/notes_round7-rerun-2026-12-30.txt` has the comparison, row by row). So the 39 commands above are still the whole difference from the frozen files.
+
 ## Why there were seven
 
 - **The testing pointed at the rules, and the rules held.** The corpus, the rule tests, the property test, and mutation testing all exercise what one command does. Four of the first five defects are single-command rule gaps, found when coverage was pushed into rules the corpus never failed.
