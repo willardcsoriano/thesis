@@ -95,3 +95,57 @@ To read a committed run again:
 
 To compare two runs, match rows by family, setup and cmd, which are the same
 240 in every file, and compare kind, plan_captures and opt_set.
+
+
+ADDED 2026-12-30: A SIXTH RUN, ON THE ANALYSER WITH THE FIVE REVIEW FIXES
+
+Everything above is as written on 2026-12-29. On 2026-12-30 a review found
+five more shapes of line that could lose a file unasked, and their fixes
+changed the analyser (prototype/internal/effects) after the run of 4a00858f.
+So the check was run once more at a44f83a5, the merge that brought them to
+main: same seed, same 240 instances, on the dev VM, three shards side by
+side, from 16:15:18 to 16:15:40 UTC. cmd/planopt itself is unchanged since
+4a00858f (`git diff 4a00858f a44f83a5 -- prototype/cmd/planopt` prints
+nothing).
+
+  results file                                     run (UTC)             code                      match cost recovery unrestorable asked
+  planopt_results-2026-12-30-a44f83a5.jsonl        2026-12-30 16:15      a44f83a5                    185   39     0         1         15
+
+Its summary is planopt_summary-2026-12-30-a44f83a5.txt. Summarizing the
+results file prints that summary byte for byte (checked with cmp on
+2026-12-30).
+
+Exactly as typed, in prototype/ of a clean checkout of a44f83a5 (T is a
+scratch folder under /var/tmp, also used as TMPDIR):
+
+  export PATH="$HOME/.local/go/bin:$PATH" GOTOOLCHAIN=local SYNAPSE_REQUIRE_SANDBOX=1 TMPDIR=$T
+  for i in 0 1 2; do (timeout 20m go run ./cmd/planopt -shard $i/3 -out $T/planoptG_$i.jsonl > $T/planoptG_$i.log 2>&1; echo "shard $i exit $?" >> $T/planoptG-exit.txt) & done; wait
+  go run ./cmd/planopt -summarize $T/planoptG_0.jsonl $T/planoptG_1.jsonl $T/planoptG_2.jsonl > $T/planoptG-summary.txt 2>&1
+
+All three shards exited 0.
+
+Compared with the run of 4a00858f, row by row on kind, plan_captures and
+opt_set: one instance of the 240 differs, and it is one of the six of
+`git reset --soft HEAD~1`. It matched on 4a00858f and has no restoring set
+here, because undo's inverse command exited 128 on this run. That is the
+fault that comes and goes, described above, and it showed in this run. The
+39 cost gaps are the same 39 instances, with the same plan and the same
+cheapest set, and the 15 asked are the same 15. PLAN's own plan restored the
+files on 224 of the 225 checked; the one it did not is that instance.
+
+Across the four runs on the code of 2026-12-29 and later, the six instances
+of `git reset --soft HEAD~1` came out as follows (m match, U no set restores
+because the inverse command exited 128), in the order of the results file of
+4a00858f:
+
+                      094c8818 run 1   094c8818 run 2   4a00858f   a44f83a5
+  1st of the six      U                m                m          m
+  2nd                 U                m                m          m
+  3rd                 m                m                m          U
+  4th                 m                m                m          m
+  5th                 m                U                m          m
+  6th                 m                m                m          m
+
+So four of the six have failed at least once and none has failed twice. The
+count of matches is 186 when the fault does not show and one lower for each
+instance where it does: 184, 185, 186 and 185 in these four runs.

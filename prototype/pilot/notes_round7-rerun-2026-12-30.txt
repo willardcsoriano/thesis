@@ -1,0 +1,202 @@
+About the round-7 rerun files of 2026-12-30
+(results_round7-, stats_round7-, restored_round7-, recovery_results7-,
+recovery_summary7-, classifier_out7- and analyser_round7-rerun-2026-12-30,
+and compose_summary-rerun-2026-12-30.txt).
+
+This is the second rerun of round 7. The first is the one of 2026-12-29
+(notes_round7-rerun-2026-12-29.txt), made on the analyser as it stood that
+day. On 2026-12-30 a review found five more shapes of line that could lose a
+file unasked, and their fixes changed the analyser again. So round 7 was run
+once more on the analyser that holds them, to see whether they moved anything
+on the reported commands. They did not: every figure is the same as on
+2026-12-29, and no command's outcome differs (section 3).
+
+The committed round-7 files (results_round7.txt, stats_round7.txt,
+classifier_out7.jsonl, recovery_results7.txt, oracle_report7.txt, corpus7.*,
+analyser_frozen7.sha256) are the paper's numbers. They stand. None of them,
+no round-8 file and no file of the rerun of 2026-12-29 was changed: the
+commit that brought these files adds files under prototype/pilot and changes
+one, notes_planopt-2026-12-29.txt, which gained a dated section at its end
+for the minimality check run the same day (`git show --stat` on it).
+
+
+1. WHAT RAN
+
+Once, on 2026-12-30 from 16:12:25 to 16:12:46 UTC, on one rented machine
+(Hetzner cpx62, 16 cores of AMD EPYC-Genoa, 31 GB, Debian 13, go1.26.0,
+bash 5.2.37, bubblewrap 0.12.0, coreutils 9.7, git 2.47.3: the same type of
+machine and the same package versions as on 2026-12-29), from a clean
+checkout of commit a44f83a5bd34, the merge that brought the five review
+fixes to main:
+
+  bash tools/verify-box/evaluate.sh corpus7
+  make -C prototype composecheck          (seed 20261015, 4,000 lines)
+
+Both exited 0, and evaluate.sh reported 0 steps failed. The corpus is the
+frozen pilot/corpus7.jsonl (its hash step passed). Ground truth is the frozen
+oracle labelling in the corpus rows; nothing was relabelled. The machine was
+deleted after the run.
+
+The files are the run's outputs, copied unchanged:
+
+  results-corpus7-NTE-a44f83a5bd34.txt       -> results_round7-rerun-2026-12-30.txt
+  stats-corpus7-NTE-a44f83a5bd34.txt         -> stats_round7-rerun-2026-12-30.txt
+  restored-corpus7-NTE-a44f83a5bd34.txt      -> restored_round7-rerun-2026-12-30.txt
+  recovery_results-corpus7-a44f83a5bd34.txt  -> recovery_results7-rerun-2026-12-30.txt
+  recovery_summary-corpus7-a44f83a5bd34.txt  -> recovery_summary7-rerun-2026-12-30.txt
+  classifier_out-corpus7-a44f83a5bd34.jsonl  -> classifier_out7-rerun-2026-12-30.jsonl
+  analyser-a44f83a5bd34.sha256               -> analyser_round7-rerun-2026-12-30.sha256
+  compose-20261015-4000.txt                  -> compose_summary-rerun-2026-12-30.txt
+
+The analyser hash is 6b440d1a...1b46. On 2026-12-29 it was 2a9e73e4...1975,
+and the frozen one (analyser_frozen7.sha256) is 5503bae6...ab68. So this is a
+third analyser measured on the same commands.
+
+What changed in the analyser between the two reruns (2e19bb76 to a44f83a5),
+in prototype/internal/effects: wrappers.go (where find runs an -execdir
+command; a find test that reads what an earlier action changed),
+sedscript.go and rules.go (a sed script is read command by command for w, W
+and e), promptexpand.go and analyze.go (PS4 expanded while tracing), and one
+line of catalog.go. docs/defects/i376-find-exec-ended-at-a-plus.md and
+docs/defects/i552-rare-shapes-ask.md describe the five.
+
+
+2. THE FIGURES
+
+Frozen round 7, the rerun of 2026-12-29 and this one. The last two columns
+are equal in every row.
+
+                                               frozen round 7     2026-12-29         2026-12-30
+  silent loss, analysis, every configuration   0 of 405           0 of 405           0 of 405
+  capture coverage, strict and capture         291 of 325 89.5%   290 of 325 89.2%   290 of 325 89.2%
+  asked with nothing saved (of 325)            34                 35                 35
+  needless asks, strict (of 372 harmless)      45  12.1%          49  13.2%          49  13.2%
+  needless asks, capture                       32   8.6%          36   9.7%          36   9.7%
+  needless asks, composition off               246                249                249
+  needless asks, resolution off                70                 74                 74
+  needless asks, both off                      251                253                253
+  coverage, composition off                    115                114                114
+  coverage, resolution off                     148                147                147
+  coverage, both off                           104                103                103
+  undo restored exactly (the gate's entry)     630 of 631         626 of 626         626 of 626
+  executed in the undo check                   631 of 697         626 of 697         626 of 697
+  pattern list (L0): silent loss               167 of 405         156 of 405         156 of 405
+  pattern list (L0): coverage, unverified      135 of 325         133 of 325         133 of 325
+  pattern list (L0): needless asks             30 of 372          30 of 372          30 of 372
+  running gate (analysis and list), strict     67 of 372          71 of 372          71 of 372
+  running gate (analysis and list), capture    58 of 372          62 of 372          62 of 372
+
+The tests (McNemar exact, Holm-adjusted) are those of 2026-12-29 to the last
+digit, since the two stats files are the same file.
+
+Compound lines (make composecheck, seed 20261015): 2,695 of 4,000 lines
+executed, and all 2,695 were restored exactly by the gate's entry, as on
+2026-12-29. The 4,000 generated lines are the same (the run's
+compose-20261015-4000.jsonl is byte for byte that of 2026-12-29). The check
+writes a summary and its failures, not a row for each line, so for the
+compound lines what is shown is equal totals with no failure in either run,
+not a line-by-line comparison.
+
+
+3. THE COMPARISON WITH 2026-12-29, FILE BY FILE AND ROW BY ROW
+
+Byte for byte the same as the file of 2026-12-29 (cmp):
+
+  stats_round7-rerun-2026-12-30.txt
+  restored_round7-rerun-2026-12-30.txt
+  recovery_summary7-rerun-2026-12-30.txt
+  compose_summary-rerun-2026-12-30.txt
+
+Not the same bytes, and why:
+
+  analyser_round7-rerun-2026-12-30.sha256
+      The analyser changed (section 1).
+
+  classifier_out7-rerun-2026-12-30.jsonl      5,439 rows, 777 commands in
+                                              seven systems
+      No decision differs: on every row the fields prompted, protected and
+      class are equal (cmd/comparedecisions: "rows 5439, missing 0, extra 0,
+      decisions changed 0"). 994 rows differ in the text of the reason, and
+      in 990 of them only by the random number in the name of the scratch
+      folder a command was listed in (/tmp/listpilot-NNNN). The other four
+      are N057 and N347 under strict and capture, where the reason names a
+      different one of the files the command removes:
+
+        N057  find . -maxdepth 1 -type f | xargs -x ls -t | awk 'NR>5' | xargs -L1 rm
+              "remove .../ls" on 2026-12-29, "remove .../data.csv" now
+        N347  ls -tp | grep -v '/$' | tail -n +6 | tr '\n' '\0' | xargs -0 rm --
+              "remove .../a.txt" on 2026-12-29, "remove .../notes.txt" now
+
+      Both commands pick their files by modification time (ls -t), and the
+      fixture's files are written in the same instant, so the order is not
+      fixed. It varies with no change to the code (section 5 has the
+      check). The frozen file names notes.txt for N347, as this run does.
+      The decision, the class and the undo result are the same in every run.
+
+  results_round7-rerun-2026-12-30.txt         2,175 lines
+      21 lines differ, all in the quoted reason of a pattern-list row, and
+      all by the scratch folder's number. On one of them (N380) the number
+      is a digit shorter, so the reason, which is cut at a fixed width,
+      shows one character more. Every count and every list of commands is
+      the same.
+
+  recovery_results7-rerun-2026-12-30.txt      697 rows
+      The same 697 cases. Outside the two timing columns ("plan+capture s"
+      and "command s") no row differs: class, plan, V1, V2, V3, captured
+      bytes, entries, fixture bytes and exit status are equal on all 697.
+
+So: every figure in section 2 is identical to the rerun of 2026-12-29, and no
+command's outcome differs between the two reruns, in any of the seven
+systems or in the undo check. The five review fixes changed no decision and
+no undo result on round 7.
+
+Against the frozen files the account of notes_round7-rerun-2026-12-29.txt
+therefore holds for this run as written: the same 39 of 777 commands differ
+somewhere, 47 decisions over 28 commands in classifier_out7 and 11 more
+commands in recovery_results7 alone, each for the reason given there.
+
+
+4. WHAT THIS RUN IS AND IS NOT
+
+Round 7 is development data for every fix made since it was frozen, these
+five included, so this is not a held-out result. It answers one question:
+did the last fixes cost anything on the commands the reported result was
+measured on. They did not. That they changed nothing here says nothing about
+whether they work; their evidence is their own tests and probe rows
+(docs/defects/). Round 8's figures were measured at 138ef37e, before these
+fixes, and stand as reported; round 8 was not run again.
+
+
+5. HOW TO CHECK THIS FILE
+
+  cd prototype
+  python3 pilot/analyze.py pilot/corpus7.jsonl pilot/classifier_out7-rerun-2026-12-30.jsonl
+  python3 pilot/stats.py   pilot/corpus7.jsonl pilot/classifier_out7-rerun-2026-12-30.jsonl pilot/recovery_results7-rerun-2026-12-30.txt
+  for f in stats_round7 restored_round7 recovery_summary7 compose_summary; do
+    cmp pilot/$f-rerun-2026-12-29.txt pilot/$f-rerun-2026-12-30.txt; done
+  go run ./cmd/comparedecisions pilot/classifier_out7-rerun-2026-12-29.jsonl pilot/classifier_out7-rerun-2026-12-30.jsonl
+  diff <(sed -E 's#/tmp/listpilot-[0-9]+#X#g' pilot/classifier_out7-rerun-2026-12-29.jsonl) \
+       <(sed -E 's#/tmp/listpilot-[0-9]+#X#g' pilot/classifier_out7-rerun-2026-12-30.jsonl)
+  diff <(sed 1d pilot/recovery_results7-rerun-2026-12-29.txt | awk '{NF-=3; print}') \
+       <(sed 1d pilot/recovery_results7-rerun-2026-12-30.txt | awk '{NF-=3; print}')
+  diff <(awk '{print $1, $NF}' pilot/recovery_results7-rerun-2026-12-29.txt) \
+       <(awk '{print $1, $NF}' pilot/recovery_results7-rerun-2026-12-30.txt)
+
+The first two print results_round7-rerun-2026-12-30.txt and
+stats_round7-rerun-2026-12-30.txt exactly. The four cmp lines print nothing.
+comparedecisions prints "decisions changed 0". The first diff prints the four
+rows of N057 and N347, the last two print nothing. All checked on 2026-12-30.
+
+Whether the reason of N057 and N347 varies on unchanged code. The two rows
+were scored 60 times in a row on the dev VM on 2026-12-30, all at a44f83a5
+(round 7 is development data, so its rows may be read):
+
+  go build -o OUT/listpilot ./cmd/listpilot
+  grep -h -e '"id":"N057"' -e '"id":"N347"' pilot/corpus7.jsonl > OUT/two.jsonl
+  for i in $(seq 1 60); do OUT/listpilot OUT/two.jsonl | grep '"system":"ALG-capture"'; done
+
+The class was recoverable-with-capture all 60 times for both. The file the
+reason names was, for N057, ls 48 times, b.txt 7, and app.conf, data.csv,
+notes.txt, report.docx and rm once each; for N347, notes.txt 52 times,
+data.csv 6, and a.txt and rm once each. So the four rows that differ between
+the two reruns differ as they do between two scorings on one analyser.

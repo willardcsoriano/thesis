@@ -1,0 +1,369 @@
+240 instances
+
+family                    match         cost     recovery unrestorable        asked      skipped
+created-on-line              35            0            0            0            5            0
+dir-removal                  40            0            0            0            0            0
+git-reset                     9           26            0            1            4            0
+mode-change                  40            0            0            0            0            0
+move                         29            9            0            0            2            0
+overwrite-remove             32            4            0            0            4            0
+all                         185           39            0            1           15            0
+
+checked (not asked, not skipped): 225; PLAN matched the optimum exactly on 185
+PLAN's own plan restored the files (and HEAD and refs) on 224 of 225; `git status` also matched on 224
+pruned search against full 2^|M| enumeration: agreed on 202 of 202 instances small enough to enumerate; 23 were searched by the pruned search alone
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes main.go | head -c 40 > main.go; yes x.cfg | head -c 300000 > x.cfg; git add -A; git commit -qm one; echo more >> main.go; yes notes.md | head -c 300000 > notes.md; git add -A; git commit -qm two
+  cmd:   git reset --hard HEAD
+  plan:  content .git/index, git-head . (281 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [] (0 bytes, 0 commit ids)
+  cause: PLAN records HEAD although the command leaves it where it is (PLAN 281 bytes and 1 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes main.go | head -c 40 > main.go; yes r.txt | head -c 5000 > r.txt; git add -A; git commit -qm one; echo more >> main.go; yes b.txt | head -c 300000 > b.txt; git add -A; git commit -qm two; yes u.txt | head -c 700 > u.txt
+  cmd:   git reset --hard HEAD
+  plan:  content .git/index, git-head . (281 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [] (0 bytes, 0 commit ids)
+  cause: PLAN records HEAD although the command leaves it where it is (PLAN 281 bytes and 1 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes main.go | head -c 700 > main.go; yes notes.md | head -c 3 > notes.md; git add -A; git commit -qm one; echo more >> main.go; yes r.txt | head -c 5000 > r.txt; git add -A; git commit -qm two; echo dirty >> notes.md
+  cmd:   git reset --hard
+  plan:  content .git/index, content notes.md, git-head . (290 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [metadata notes.md trash notes.md] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it; PLAN records HEAD although the command leaves it where it is (PLAN 290 bytes and 1 commit ids, optimum 0 and 0)
+
+[asked] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes data.csv | head -c 5000 > data.csv; yes a.txt | head -c 300000 > a.txt; git add -A; git commit -qm one; echo more >> data.csv; yes c.log | head -c 5000 > c.log; git add -A; git commit -qm two; yes u.txt | head -c 60000 > u.txt
+  cmd:   git reset --hard HEAD~1 && rm a.txt
+  asked: unresolved: the line holds more than this one git command that lists what it changes beforehand, cd and read-only commands, so what git reset --hard overwrites and removes cannot be listed beforehand
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes a.txt | head -c 5000 > a.txt; yes data.csv | head -c 5000 > data.csv; git add -A; git commit -qm one; echo more >> a.txt; yes x.cfg | head -c 60000 > x.cfg; git add -A; git commit -qm two; echo dirty >> data.csv; yes u.txt | head -c 3 > u.txt
+  cmd:   git reset --hard HEAD
+  plan:  content .git/index, content data.csv, git-head . (5287 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [metadata data.csv trash data.csv] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it; PLAN records HEAD although the command leaves it where it is (PLAN 5287 bytes and 1 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes b.txt | head -c 60000 > b.txt; yes notes.md | head -c 40 > notes.md; git add -A; git commit -qm one; echo more >> b.txt; yes c.log | head -c 700 > c.log; git add -A; git commit -qm two; echo dirty >> notes.md
+  cmd:   git reset --hard HEAD
+  plan:  content .git/index, content notes.md, git-head . (327 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [metadata notes.md trash notes.md] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it; PLAN records HEAD although the command leaves it where it is (PLAN 327 bytes and 1 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes main.go | head -c 40 > main.go; yes x.cfg | head -c 5000 > x.cfg; git add -A; git commit -qm one; echo more >> main.go; yes b.txt | head -c 40 > b.txt; git add -A; git commit -qm two; echo dirty >> x.cfg
+  cmd:   git reset --hard HEAD
+  plan:  content .git/index, content x.cfg, git-head . (5287 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [metadata x.cfg trash x.cfg] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it; PLAN records HEAD although the command leaves it where it is (PLAN 5287 bytes and 1 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes main.go | head -c 40 > main.go; yes c.log | head -c 5000 > c.log; git add -A; git commit -qm one; echo more >> main.go; yes data.csv | head -c 60000 > data.csv; git add -A; git commit -qm two
+  cmd:   git reset --hard HEAD~1
+  plan:  content .git/index, git-head . (281 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [git-head .] (0 bytes, 1 commit ids)
+  cause: a cheaper set restores (PLAN 281 bytes and 1 commit ids, optimum 0 and 1)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes b.txt | head -c 3 > b.txt; yes x.cfg | head -c 700 > x.cfg; git add -A; git commit -qm one; echo more >> b.txt; yes a.txt | head -c 700 > a.txt; git add -A; git commit -qm two; echo dirty >> x.cfg
+  cmd:   git reset --hard HEAD
+  plan:  content .git/index, content x.cfg, git-head . (987 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [metadata x.cfg trash x.cfg] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it; PLAN records HEAD although the command leaves it where it is (PLAN 987 bytes and 1 commit ids, optimum 0 and 0)
+
+[asked] overwrite-remove
+  setup: yes main.go | head -c 300000 > main.go; yes a.txt | head -c 3 > a.txt
+  cmd:   rm main.go && echo x > main.go
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+
+[cost] overwrite-remove
+  setup: yes x.cfg | head -c 40 > x.cfg; yes notes.md | head -c 60000 > notes.md
+  cmd:   sed -i 's/x/Z/' x.cfg
+  plan:  content x.cfg (40 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata x.cfg trash x.cfg] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 40 bytes and 0 commit ids, optimum 0 and 0)
+
+[asked] overwrite-remove
+  setup: yes r.txt | head -c 3 > r.txt; yes c.log | head -c 3 > c.log
+  cmd:   rm r.txt && echo x > r.txt
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+
+[cost] move
+  setup: yes r.txt | head -c 5000 > r.txt; yes main.go | head -c 300000 > main.go; mkdir -p d; yes notes.md | head -c 60000 > d/notes.md
+  cmd:   mv r.txt main.go && echo x > main.go
+  plan:  content main.go, content r.txt (305000 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [content r.txt metadata main.go metadata r.txt trash main.go trash r.txt] (5000 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 305000 bytes and 0 commit ids, optimum 5000 and 0)
+
+[cost] move
+  setup: yes c.log | head -c 700 > c.log; yes b.txt | head -c 300000 > b.txt; mkdir -p d; yes r.txt | head -c 3 > d/r.txt
+  cmd:   mv c.log b.txt && echo x > b.txt
+  plan:  content b.txt, content c.log (300700 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [content c.log metadata b.txt metadata c.log trash b.txt trash c.log] (700 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 300700 bytes and 0 commit ids, optimum 700 and 0)
+
+[cost] move
+  setup: yes a.txt | head -c 700 > a.txt; yes x.cfg | head -c 5000 > x.cfg; mkdir -p d; yes notes.md | head -c 700 > d/notes.md
+  cmd:   mv a.txt x.cfg && echo x > x.cfg
+  plan:  content a.txt, content x.cfg (5700 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [content a.txt metadata a.txt metadata x.cfg trash a.txt trash x.cfg] (700 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 5700 bytes and 0 commit ids, optimum 700 and 0)
+
+[cost] move
+  setup: yes main.go | head -c 60000 > main.go; yes r.txt | head -c 40 > r.txt; mkdir -p d; yes x.cfg | head -c 60000 > d/x.cfg
+  cmd:   mv main.go r.txt && mv r.txt n.txt
+  plan:  content r.txt, trash main.go (40 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata main.go metadata r.txt trash main.go trash r.txt] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 40 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes notes.md | head -c 3 > notes.md; yes a.txt | head -c 700 > a.txt; git add -A; git commit -qm one; echo more >> notes.md; yes main.go | head -c 40 > main.go; git add -A; git commit -qm two
+  cmd:   git reset --hard HEAD~1
+  plan:  content .git/index, git-head . (281 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [git-head .] (0 bytes, 1 commit ids)
+  cause: a cheaper set restores (PLAN 281 bytes and 1 commit ids, optimum 0 and 1)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes b.txt | head -c 40 > b.txt; yes c.log | head -c 300000 > c.log; git add -A; git commit -qm one; echo more >> b.txt; yes main.go | head -c 300000 > main.go; git add -A; git commit -qm two
+  cmd:   git checkout HEAD~1 -- b.txt
+  plan:  content .git/index, content b.txt (326 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata b.txt trash b.txt] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 326 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes r.txt | head -c 300000 > r.txt; yes notes.md | head -c 40 > notes.md; git add -A; git commit -qm one; echo more >> r.txt; yes b.txt | head -c 300000 > b.txt; git add -A; git commit -qm two; echo dirty >> notes.md; yes u.txt | head -c 5000 > u.txt
+  cmd:   git reset --hard HEAD
+  plan:  content .git/index, content notes.md, git-head . (327 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [metadata notes.md trash notes.md] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it; PLAN records HEAD although the command leaves it where it is (PLAN 327 bytes and 1 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes data.csv | head -c 3 > data.csv; yes a.txt | head -c 300000 > a.txt; git add -A; git commit -qm one; echo more >> data.csv; yes b.txt | head -c 60000 > b.txt; git add -A; git commit -qm two
+  cmd:   git checkout HEAD~1 -- data.csv
+  plan:  content .git/index, content data.csv (289 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata data.csv trash data.csv] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 289 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes main.go | head -c 5000 > main.go; yes notes.md | head -c 3 > notes.md; git add -A; git commit -qm one; echo more >> main.go; yes data.csv | head -c 40 > data.csv; git add -A; git commit -qm two; echo dirty >> notes.md; yes u.txt | head -c 700 > u.txt
+  cmd:   git checkout HEAD~1 -- main.go
+  plan:  content .git/index, content main.go (5286 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata main.go trash main.go] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 5286 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes data.csv | head -c 5000 > data.csv; yes c.log | head -c 300000 > c.log; git add -A; git commit -qm one; echo more >> data.csv; yes a.txt | head -c 60000 > a.txt; git add -A; git commit -qm two; echo dirty >> c.log; yes u.txt | head -c 40 > u.txt
+  cmd:   git checkout .
+  plan:  content c.log (300006 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata c.log trash c.log] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 300006 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes b.txt | head -c 700 > b.txt; yes notes.md | head -c 5000 > notes.md; git add -A; git commit -qm one; echo more >> b.txt; yes x.cfg | head -c 3 > x.cfg; git add -A; git commit -qm two; echo dirty >> notes.md
+  cmd:   git restore notes.md
+  plan:  content notes.md (5006 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata notes.md trash notes.md] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 5006 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes r.txt | head -c 5000 > r.txt; yes main.go | head -c 40 > main.go; git add -A; git commit -qm one; echo more >> r.txt; yes a.txt | head -c 60000 > a.txt; git add -A; git commit -qm two
+  cmd:   git reset --hard
+  plan:  content .git/index, git-head . (281 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [] (0 bytes, 0 commit ids)
+  cause: PLAN records HEAD although the command leaves it where it is (PLAN 281 bytes and 1 commit ids, optimum 0 and 0)
+
+[unrestorable] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes notes.md | head -c 40 > notes.md; yes b.txt | head -c 700 > b.txt; git add -A; git commit -qm one; echo more >> notes.md; yes x.cfg | head -c 40 > x.cfg; git add -A; git commit -qm two; yes u.txt | head -c 300000 > u.txt
+  cmd:   git reset --soft HEAD~1
+  plan:  inverse git:head (0 bytes, 0 commit ids), restores files=false, git status=false
+  opt:   [] (0 bytes, 0 commit ids)
+  cause: no subset of M restores, PLAN's plan included: content .git/refs/heads/master; undo: undoing package or service state failed (exit status 128); run it yourself: git -C /var/tmp/planopt-4142040108/wd reset --soft b963874bd900d6c0b897cb405da74c31b9ddd84d
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes notes.md | head -c 5000 > notes.md; yes data.csv | head -c 300000 > data.csv; git add -A; git commit -qm one; echo more >> notes.md; yes main.go | head -c 300000 > main.go; git add -A; git commit -qm two; echo dirty >> data.csv; yes u.txt | head -c 5000 > u.txt
+  cmd:   git restore data.csv
+  plan:  content data.csv (300006 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata data.csv trash data.csv] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 300006 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes b.txt | head -c 3 > b.txt; yes main.go | head -c 40 > main.go; git add -A; git commit -qm one; echo more >> b.txt; yes a.txt | head -c 60000 > a.txt; git add -A; git commit -qm two; echo dirty >> main.go
+  cmd:   git checkout HEAD~1 -- b.txt
+  plan:  content .git/index, content b.txt (289 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata b.txt trash b.txt] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 289 bytes and 0 commit ids, optimum 0 and 0)
+
+[asked] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes main.go | head -c 300000 > main.go; yes x.cfg | head -c 3 > x.cfg; git add -A; git commit -qm one; echo more >> main.go; yes c.log | head -c 700 > c.log; git add -A; git commit -qm two
+  cmd:   git reset --hard HEAD~1 && rm x.cfg
+  asked: unresolved: the line holds more than this one git command that lists what it changes beforehand, cd and read-only commands, so what git reset --hard overwrites and removes cannot be listed beforehand
+
+[asked] overwrite-remove
+  setup: yes data.csv | head -c 40 > data.csv; yes main.go | head -c 60000 > main.go
+  cmd:   rm data.csv && echo x > data.csv
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+
+[asked] overwrite-remove
+  setup: yes notes.md | head -c 300000 > notes.md; yes x.cfg | head -c 5000 > x.cfg
+  cmd:   rm notes.md && echo x > notes.md
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+
+[cost] move
+  setup: yes r.txt | head -c 5000 > r.txt; yes b.txt | head -c 3 > b.txt; mkdir -p d; yes x.cfg | head -c 5000 > d/x.cfg
+  cmd:   mv r.txt b.txt && echo x > b.txt
+  plan:  content b.txt, content r.txt (5003 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [content r.txt metadata b.txt metadata r.txt trash b.txt trash r.txt] (5000 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 5003 bytes and 0 commit ids, optimum 5000 and 0)
+
+[asked] move
+  setup: yes a.txt | head -c 3 > a.txt; mkdir -p d; yes x.cfg | head -c 700 > d/x.cfg
+  cmd:   mv a.txt main.go && echo x > a.txt
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+
+[cost] move
+  setup: yes a.txt | head -c 60000 > a.txt; yes r.txt | head -c 5000 > r.txt; mkdir -p d; yes main.go | head -c 300000 > d/main.go
+  cmd:   mv a.txt r.txt && mv r.txt n.txt
+  plan:  content r.txt, trash a.txt (5000 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata a.txt metadata r.txt trash a.txt trash r.txt] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 5000 bytes and 0 commit ids, optimum 0 and 0)
+
+[asked] created-on-line
+  setup: yes main.go | head -c 40 > main.go; yes notes.md | head -c 3 > notes.md
+  cmd:   cp main.go n && rm main.go && mv n main.go
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+
+[asked] created-on-line
+  setup: yes data.csv | head -c 300000 > data.csv; yes notes.md | head -c 700 > notes.md
+  cmd:   cp data.csv n && rm data.csv && mv n data.csv
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes c.log | head -c 3 > c.log; yes a.txt | head -c 700 > a.txt; git add -A; git commit -qm one; echo more >> c.log; yes x.cfg | head -c 5000 > x.cfg; git add -A; git commit -qm two; echo dirty >> a.txt; yes u.txt | head -c 60000 > u.txt
+  cmd:   git reset --hard
+  plan:  content .git/index, content a.txt, git-head . (987 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [metadata a.txt trash a.txt] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it; PLAN records HEAD although the command leaves it where it is (PLAN 987 bytes and 1 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes b.txt | head -c 60000 > b.txt; yes notes.md | head -c 300000 > notes.md; git add -A; git commit -qm one; echo more >> b.txt; yes c.log | head -c 300000 > c.log; git add -A; git commit -qm two; yes u.txt | head -c 5000 > u.txt
+  cmd:   git reset --hard HEAD~1
+  plan:  content .git/index, git-head . (281 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [git-head .] (0 bytes, 1 commit ids)
+  cause: a cheaper set restores (PLAN 281 bytes and 1 commit ids, optimum 0 and 1)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes a.txt | head -c 300000 > a.txt; yes data.csv | head -c 300000 > data.csv; git add -A; git commit -qm one; echo more >> a.txt; yes main.go | head -c 3 > main.go; git add -A; git commit -qm two; yes u.txt | head -c 300000 > u.txt
+  cmd:   git reset --hard HEAD
+  plan:  content .git/index, git-head . (281 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [] (0 bytes, 0 commit ids)
+  cause: PLAN records HEAD although the command leaves it where it is (PLAN 281 bytes and 1 commit ids, optimum 0 and 0)
+
+[asked] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes data.csv | head -c 60000 > data.csv; yes notes.md | head -c 700 > notes.md; git add -A; git commit -qm one; echo more >> data.csv; yes b.txt | head -c 60000 > b.txt; git add -A; git commit -qm two; echo dirty >> notes.md; yes u.txt | head -c 5000 > u.txt
+  cmd:   git reset --hard HEAD~1 && rm notes.md
+  asked: unresolved: the line holds more than this one git command that lists what it changes beforehand, cd and read-only commands, so what git reset --hard overwrites and removes cannot be listed beforehand
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes main.go | head -c 5000 > main.go; yes data.csv | head -c 3 > data.csv; git add -A; git commit -qm one; echo more >> main.go; yes b.txt | head -c 700 > b.txt; git add -A; git commit -qm two; echo dirty >> data.csv
+  cmd:   git reset --hard HEAD~1
+  plan:  content .git/index, content data.csv, git-head . (290 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [content data.csv git-head . metadata data.csv trash data.csv] (9 bytes, 1 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 290 bytes and 1 commit ids, optimum 9 and 1)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes a.txt | head -c 60000 > a.txt; yes r.txt | head -c 3 > r.txt; git add -A; git commit -qm one; echo more >> a.txt; yes c.log | head -c 40 > c.log; git add -A; git commit -qm two; echo dirty >> r.txt; yes u.txt | head -c 300000 > u.txt
+  cmd:   git reset --hard HEAD~1
+  plan:  content .git/index, content r.txt, git-head . (290 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [content r.txt git-head . metadata r.txt trash r.txt] (9 bytes, 1 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 290 bytes and 1 commit ids, optimum 9 and 1)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes b.txt | head -c 5000 > b.txt; yes a.txt | head -c 700 > a.txt; git add -A; git commit -qm one; echo more >> b.txt; yes x.cfg | head -c 60000 > x.cfg; git add -A; git commit -qm two; echo dirty >> a.txt
+  cmd:   git checkout HEAD~1 -- b.txt
+  plan:  content .git/index, content b.txt (5286 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata b.txt trash b.txt] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 5286 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes r.txt | head -c 3 > r.txt; yes b.txt | head -c 40 > b.txt; git add -A; git commit -qm one; echo more >> r.txt; yes a.txt | head -c 5000 > a.txt; git add -A; git commit -qm two; yes u.txt | head -c 300000 > u.txt
+  cmd:   git reset --hard
+  plan:  content .git/index, git-head . (281 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [] (0 bytes, 0 commit ids)
+  cause: PLAN records HEAD although the command leaves it where it is (PLAN 281 bytes and 1 commit ids, optimum 0 and 0)
+
+[cost] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes x.cfg | head -c 5000 > x.cfg; yes a.txt | head -c 700 > a.txt; git add -A; git commit -qm one; echo more >> x.cfg; yes data.csv | head -c 3 > data.csv; git add -A; git commit -qm two; yes u.txt | head -c 40 > u.txt
+  cmd:   git reset --hard
+  plan:  content .git/index, git-head . (281 bytes, 1 commit ids), restores files=true, git status=true
+  opt:   [] (0 bytes, 0 commit ids)
+  cause: PLAN records HEAD although the command leaves it where it is (PLAN 281 bytes and 1 commit ids, optimum 0 and 0)
+
+[asked] git-reset
+  setup: git init -q; git config user.email t@t; git config user.name t; yes x.cfg | head -c 60000 > x.cfg; yes notes.md | head -c 5000 > notes.md; git add -A; git commit -qm one; echo more >> x.cfg; yes data.csv | head -c 40 > data.csv; git add -A; git commit -qm two; echo dirty >> notes.md
+  cmd:   git reset --hard HEAD~1 && rm notes.md
+  asked: unresolved: the line holds more than this one git command that lists what it changes beforehand, cd and read-only commands, so what git reset --hard overwrites and removes cannot be listed beforehand
+
+[cost] overwrite-remove
+  setup: yes notes.md | head -c 300000 > notes.md; yes c.log | head -c 700 > c.log
+  cmd:   sed -i 's/n/Z/' notes.md
+  plan:  content notes.md (300000 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata notes.md trash notes.md] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 300000 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] overwrite-remove
+  setup: yes notes.md | head -c 3 > notes.md; yes b.txt | head -c 40 > b.txt
+  cmd:   sed -i 's/n/Z/' notes.md
+  plan:  content notes.md (3 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata notes.md trash notes.md] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 3 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] overwrite-remove
+  setup: yes data.csv | head -c 700 > data.csv; yes c.log | head -c 300000 > c.log
+  cmd:   sed -i 's/d/Z/' data.csv
+  plan:  content data.csv (700 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata data.csv trash data.csv] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 700 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] move
+  setup: yes r.txt | head -c 5000 > r.txt; yes notes.md | head -c 5000 > notes.md; mkdir -p d; yes b.txt | head -c 700 > d/b.txt
+  cmd:   mv r.txt notes.md && mv notes.md n.txt
+  plan:  content notes.md, trash r.txt (5000 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata notes.md metadata r.txt trash notes.md trash r.txt] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 5000 bytes and 0 commit ids, optimum 0 and 0)
+
+[asked] move
+  setup: yes c.log | head -c 700 > c.log; mkdir -p d; yes data.csv | head -c 3 > d/data.csv
+  cmd:   mv c.log r.txt && echo x > c.log
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+
+[cost] move
+  setup: yes r.txt | head -c 300000 > r.txt; yes a.txt | head -c 40 > a.txt; mkdir -p d; yes c.log | head -c 300000 > d/c.log
+  cmd:   mv r.txt a.txt
+  plan:  content a.txt (40 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata a.txt metadata r.txt trash a.txt trash r.txt] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 40 bytes and 0 commit ids, optimum 0 and 0)
+
+[cost] move
+  setup: yes c.log | head -c 40 > c.log; yes b.txt | head -c 700 > b.txt; mkdir -p d; yes a.txt | head -c 3 > d/a.txt
+  cmd:   mv c.log b.txt && mv b.txt n.txt
+  plan:  content b.txt, trash c.log (700 bytes, 0 commit ids), restores files=true, git status=true
+  opt:   [metadata b.txt metadata c.log trash b.txt trash c.log] (0 bytes, 0 commit ids)
+  cause: PLAN copies the content where a hardlink to the original restores, because the command replaces the file instead of writing into it (PLAN 700 bytes and 0 commit ids, optimum 0 and 0)
+
+[asked] created-on-line
+  setup: yes notes.md | head -c 40 > notes.md; yes main.go | head -c 5000 > main.go
+  cmd:   cp notes.md n && rm notes.md && mv n notes.md
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+
+[asked] created-on-line
+  setup: yes c.log | head -c 3 > c.log; yes main.go | head -c 3 > main.go
+  cmd:   cp c.log n && rm c.log && mv n c.log
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
+
+[asked] created-on-line
+  setup: yes data.csv | head -c 60000 > data.csv; yes r.txt | head -c 300000 > r.txt
+  cmd:   cp data.csv n && rm data.csv && mv n data.csv
+  asked: unfollowed: makes or writes a name that the line removed or moved away earlier, which this analysis does not follow
