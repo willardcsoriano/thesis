@@ -408,8 +408,12 @@ func TestFindTestAfterAChangeAsks(t *testing.T) {
 		`find . -name '*.php' -delete -quit`,
 	} {
 		a := analyze(t, wd, cmd, true)
-		if a.Verdict().Class != Unrecoverable || !strings.Contains(issueText(a), "depends on the result of a command") {
+		if a.Verdict().Class != Unrecoverable || !strings.Contains(issueText(a), "find may act on more files") {
 			t.Errorf("%s: %s, want an ask; effects %v issues %v", cmd, a.Verdict().Class, rel(wd, a), a.Issues)
+		}
+		// What could be listed is still saved for a line that is approved.
+		if !a.PlanStands() {
+			t.Errorf("%s: the ask drops the plan; issues %v", cmd, a.Issues)
 		}
 	}
 	// A test before the action, a test of the name after it, and the batch form,
@@ -430,7 +434,7 @@ func TestFindTestAfterAChangeAsks(t *testing.T) {
 		if want != "" && (got != want || len(a.Issues) != 0) {
 			t.Errorf("%s\n  effects %q, want %q; issues %v", cmd, got, want, a.Issues)
 		}
-		if want == "" && a.Verdict().Class == Unrecoverable && strings.Contains(issueText(a), "depends on the result of a command") {
+		if want == "" && a.Verdict().Class == Unrecoverable && strings.Contains(issueText(a), "find may act on more files") {
 			t.Errorf("%s: asked about a test that reads nothing the action changed: %v", cmd, a.Issues)
 		}
 	}

@@ -271,6 +271,10 @@ type findAct struct {
 	// guarded reports that whether this action runs on a file depends on the result
 	// of a command find runs first, in a way the rewritten expression cannot show.
 	guarded bool
+	// stale reports that a test of a file's state stands between an action that
+	// changes files and this one, so the files listed for it beforehand are those
+	// the test passed before that change, and find may act on others.
+	stale bool
 	// watched reports that the expression has a test of a file's state, so a
 	// command that changes a file other than the one it is run for may change
 	// which files the expression goes on to match.
@@ -359,6 +363,9 @@ func rewriteFind(expr []string) (out []string, acts []findAct, files []string, e
 		changed   bool   // an action that changes files has been read
 		stale     bool   // a test after it reads what the action may have changed
 		readsFile bool   // some test reads a file's state, wherever it stands
+		delFails  bool   // a -delete, which is false where the removal fails, has been read
+		staleAll  bool   // a -prune or -quit follows a -delete
+		deletes   bool   // the expression has a -delete
 	)
 	// test notes a test or option t: one that reads the state of a file, after an
 	// action that changes files, is answered at listing time as the file was before.
@@ -396,17 +403,21 @@ func rewriteFind(expr []string) (out []string, acts []findAct, files []string, e
 			}
 		case t == "-o" || t == "-or":
 			decides = decides || cond
+			stale = stale || delFails
 			out = append(out, t)
 		case t == "-prune" || t == "-quit":
 			cutsShort = cutsShort || cond
+			staleAll = staleAll || delFails
 			out = append(out, t)
 		case t == "-delete":
 			out = append(out, "-printf", fmt.Sprintf("%d\\t%%p\\0", len(acts)))
-			acts = append(acts, findAct{kind: "delete", guarded: decides || stale})
+			acts = append(acts, findAct{kind: "delete", guarded: decides, stale: stale})
 			// -delete is false where the removal fails (a folder that is not empty
-			// or cannot be written), and find then takes the other side of an -o.
-			changed, cond = true, true
-			decides = decides || wasNeg
+			// or cannot be written): find then takes the other side of an -o, and
+			// does not reach a -quit after it. What is listed is still removed, so
+			// this makes what follows unsure, not unknown.
+			changed, delFails, deletes = true, true, true
+			stale = stale || wasNeg
 		case t == "-exec" || t == "-execdir" || t == "-ok" || t == "-okdir":
 			k, plus, e := findExecEnd(expr, j+1, t == "-exec" || t == "-execdir")
 			if e != nil {
@@ -417,7 +428,7 @@ func rewriteFind(expr []string) (out []string, acts []findAct, files []string, e
 				kind = "execdir"
 			}
 			out = append(out, "-printf", fmt.Sprintf("%d\\t%%p\\0", len(acts)))
-			acts = append(acts, findAct{kind: kind, inner: expr[j+1 : k], plus: plus, guarded: decides || stale})
+			acts = append(acts, findAct{kind: kind, inner: expr[j+1 : k], plus: plus, guarded: decides, stale: stale})
 			if inner := expr[j+1 : k]; !readOnlyForm(inner[0], inner[1:], true) {
 				// With + the command runs later, on files whose tests have all
 				// been answered, so no test after it reads what it changed.
@@ -455,13 +466,26 @@ func rewriteFind(expr []string) (out []string, acts []findAct, files []string, e
 	}
 	for i := range acts {
 		acts[i].guarded = acts[i].guarded || cutsShort
+		acts[i].stale = acts[i].stale || staleAll
 		acts[i].watched = readsFile
+	}
+	// -delete makes find visit a folder's contents before the folder. The listing
+	// is made in that order too: a -quit then stops at the same file, and a -prune
+	// is without effect, as it is for find (which refuses the pair unless -depth is
+	// written out, so the listing can only name more than is removed).
+	if deletes && !slices.Contains(out, "-depth") && !slices.Contains(out, "-d") {
+		out = append([]string{"-depth"}, out...)
 	}
 	return out, acts, files, nil
 }
 
+// findStaleWhy is the reason given when a test reads what an action of the same
+// find may have changed by then. The files listed are still saved; find may reach
+// others.
+const findStaleWhy = "a test in the find expression reads what a command or a removal find runs before it may change, so find may act on more files than could be listed beforehand"
+
 // findGuardedWhy is the reason given when an action's run depends on a command's
-// result, or on a test of what a command or a removal before it has changed.
+// result.
 const findGuardedWhy = "whether find acts on a file depends on the result of a command it runs first, so what it changes cannot be listed beforehand"
 
 // findReadsNoFile are the words of a find expression that read nothing an action
@@ -498,10 +522,10 @@ func (st *state) find(c *call) {
 	for _, f := range files {
 		st.writeTo(c, c.abs(f))
 	}
-	needRun, sends, guarded := false, false, false
+	needRun, sends, guarded, stale := false, false, false, false
 	for _, a := range acts {
 		if a.kind == "delete" || len(a.inner) == 0 || !readOnlyForm(a.inner[0], a.inner[1:], true) {
-			needRun, guarded = true, guarded || a.guarded
+			needRun, guarded, stale = true, guarded || a.guarded, stale || a.stale
 			continue
 		}
 		sends = sends || a.inner[0] == "wget" && wgetSends(wgetOpts(a.inner[1:]))
@@ -516,6 +540,10 @@ func (st *state) find(c *call) {
 	if guarded {
 		st.unresolved(c, findGuardedWhy)
 		return
+	}
+	if stale {
+		// What is listed is still what to save: the line may go on to more.
+		st.issue(IssueUnfollowed, c.src, findStaleWhy)
 	}
 	if !needRun {
 		// The inner command is not analysed, so its send is asked about here (#581).
@@ -670,9 +698,7 @@ func (st *state) findExec(c *call, act findAct, ms []string) {
 				sub.sc = c.sc.clone()
 				sub.sc.wd = dirs[i]
 			}
-			if st.findRun(c, act, sub, ms) {
-				return
-			}
+			st.findRun(c, act, sub, ms)
 		}
 		return
 	}
@@ -688,24 +714,22 @@ func (st *state) findExec(c *call, act findAct, ms []string) {
 		}
 		sub := c.sub(argv)
 		sub.sc = sc
-		if st.findRun(c, act, sub, []string{m}) {
-			return
-		}
+		st.findRun(c, act, sub, []string{m})
 	}
 }
 
-// findRun reads one run of an action's command, given for the matches own, and
-// reports whether it asked. Where the expression tests a file's state, a command
+// findRun reads one run of an action's command, given for the matches own. Where the expression tests a file's state, a command
 // that changes a file that is there and is not one it was run for can change what
 // the tests say of a file find has yet to reach, on either side of the command:
 // `-newer ref -exec touch {} other \; -delete` deletes other, which was not newer
 // when the matches were listed. Such a file is one the command's effects name, or
 // one its own words name, since a change of times alone is no effect (touch). A
-// folder named as a destination and a file made anew are not such files.
-func (st *state) findRun(c *call, act findAct, sub *call, own []string) bool {
+// folder named as a destination and a file made anew are not such files. The line
+// is asked about and what is listed is still saved.
+func (st *state) findRun(c *call, act findAct, sub *call, own []string) {
 	if !act.watched {
 		st.dispatch(sub)
-		return false
+		return
 	}
 	var others []string
 	outer := st.virt.findNamed
@@ -725,11 +749,12 @@ func (st *state) findRun(c *call, act findAct, sub *call, own []string) bool {
 			mine = mine || p == abs || strings.HasPrefix(p, strings.TrimSuffix(abs, "/")+"/")
 		}
 		if !mine {
-			st.unresolved(c, findGuardedWhy)
-			return true
+			if n := len(st.an.Issues); n == 0 || st.an.Issues[n-1].Reason != findStaleWhy {
+				st.issue(IssueUnfollowed, c.src, findStaleWhy)
+			}
+			return
 		}
 	}
-	return false
 }
 
 // noteFindNamed gathers, while a command find runs is read, the files that are

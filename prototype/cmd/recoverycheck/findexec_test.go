@@ -242,3 +242,19 @@ func TestFindCommandThatChangesAnotherFileRestoresOrAsks(t *testing.T) {
 		askOrRestore(t, fill.Replace(staleSetup+" && chmod 644 OLD && chmod 600 NEW && touch NEW"), cmds)
 	}
 }
+
+// -delete makes find visit a folder's contents before the folder (-depth), which
+// leaves -prune without effect and changes which file a -quit stops at. The
+// listing is made in that order, so it never names fewer files than find removes.
+func TestFindDeleteVisitsContentsFirst(t *testing.T) {
+	askOrRestore(t, "mkdir -p skip/in other && echo k > skip/keep.txt && echo i > skip/in/i.txt && echo o > other/o.txt && echo r > r.txt", []string{
+		`find . -name skip -prune -o -type f -delete`,
+		`find . -path ./skip -prune -o -name '*.txt' -delete`,
+		`find . -type d -name skip -prune -false -o -type f -delete`,
+		`find . \( -name skip -prune \) -o \( -type f -delete \)`,
+		`find other skip -name skip -prune -o -type f -delete`,
+		`find . -type f -delete -o -quit`,
+		`find . -name '*.txt' -delete -quit`,
+		`find . -name in -prune -o -name '*.txt' -exec rm {} \; -o -name other -delete`,
+	})
+}
