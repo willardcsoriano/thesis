@@ -1,0 +1,7 @@
+SUMMARY (16 shards)
+  cases: 4000 total, 2695 executed
+  V1 restored exactly: 1939/2695
+  V2 restored exactly: 2608/2695
+  V3 restored exactly: 2695/2695
+
+FAILURES (V3 not exact)
