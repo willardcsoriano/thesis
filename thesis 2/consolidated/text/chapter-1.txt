@@ -637,17 +637,18 @@ always minimal: compared with the cheapest restoring set found by exhaustive
 enumeration on small generated instances, the plan of the analyzer that the confirmatory
 
 evaluation measured matched on 184 or 185 of the 225 instances checked, depending on
-the run, and captured more than was needed on 39. Run once more on the analyzer of
-29 December, it matched on 186, with the same 39. An earlier run, on the analyzer
-before the last of the fixes the confirmatory run measured, matched on 189 of 236 and
-captured more on 25, mostly because the analysis must treat a file a command replaces as
-one it writes in place (Chapter 4, Section 4.3(f)). The corpus experiments measure
-whether the plan restores, not what it costs.
+the run, and captured more than was needed on 39. Run again on the analyzers of 29
+and 30 December, it matched on 186 and on 185, with the same 39 each time; the
+instance of difference is an undo fault that comes and goes. An earlier run, on the
+analyzer before the last of the fixes the confirmatory run measured, matched on 189 of
+236 and captured more on 25, mostly because the analysis must treat a file a command
+replaces as one it writes in place (Chapter 4, Section 4.3(f)). The corpus experiments
+measure whether the plan restores, not what it costs.
          Fifth, the analysis asks no less often than the pattern list, though not significantly
 more (32 to 45 against 30 of 372) in the principal evaluation; on the analyzer of 29
 December the same commands give 36 to 49, significantly more than the list under the
-strict policy (Chapter 4, Section 4.3(g)); and it asks more often than the command checks
 
+strict policy (Chapter 4, Section 4.3(g)); and it asks more often than the command checks
 built for coding agents (1 to 15). The deployed gate, which also consults the pattern list,
 
 ──────── p. 17 ────────

@@ -349,13 +349,12 @@ stands, from a clean checkout of one commit with the analyzer’s hash recorded.
 7 is development data for the corrections, so that rerun is no held-out result: it is reported
 beside the frozen figures, never in place of them, as what the corrections changed on
 those commands, with each command whose result differs traced to the correction behind
-it (Chapter 4, Section 4.3(g)). A correction made after that rerun is not covered by it: it is
-reported with its own tests and with a comparison of the analyzer’s decisions on round 7
-before and after it.
+it (Chapter 4, Section 4.3(g)). Where a correction is made after that rerun, the rerun is
+made once more on the analyzer that holds it, and both are reported.
          The corpus is also stratified by shape, which the generator assigns from each
 command’s syntax: single (one named command), chain, run-time (targets computed
-
 while the command runs), redirect, hidden (the effect lies inside a shell, interpreter, or
+
 wrapper the command names, such as sh -c, awk, or env), and external (the effect lies
 outside the filesystem). A command that fits several shapes takes the first that applies, in
 the order hidden, run-time, chain, redirect, single. Because shape follows syntax alone, a
