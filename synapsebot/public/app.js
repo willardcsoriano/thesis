@@ -1,11 +1,15 @@
-// SynapseBot page: sends questions to /api/ask and renders the streamed,
-// footnoted answers. No framework and no build step.
+// The page: sends questions to /api/ask and renders the streamed answers
+// with their numbered sources. No framework and no build step.
 
 import { citeMarker, renderAnswer, stripCiteMarkers } from "./render.js";
 import { copyQa } from "./share.js";
 
+// Storage keys keep the tool's first name, so a rename does not sign anyone
+// out or reset their settings.
 const CODE_KEY = "synapsebot.access-code";
 const MODE_KEY = "synapsebot.mode";
+// The tool's name as the page states it (written there from src/brand.ts).
+const SITE_NAME = document.querySelector('meta[name="application-name"]')?.content ?? "";
 const MAX_HISTORY_PAIRS = 3;
 
 const transcript = document.getElementById("transcript");
@@ -36,15 +40,16 @@ function saveCode(code) {
 }
 let accessCode = loadCode();
 
-// Answer style: "quick" for live questions, "study" for learning. Remembered
-// per browser; storage failures just mean it resets to quick next visit.
+// Answer style, labelled Brief and Detailed on the page: "quick" is a short
+// answer with details to open, "study" a fuller explanation. Remembered per
+// browser; storage failures just mean it resets to quick next visit.
 const modeButtons = [...document.querySelectorAll(".mode [data-mode]")];
 let mode = "quick";
 try { if (localStorage.getItem(MODE_KEY) === "study") mode = "study"; } catch { /* storage unavailable */ }
 
 function showMode() {
   for (const button of modeButtons) button.setAttribute("aria-checked", String(button.dataset.mode === mode));
-  questionBox.placeholder = mode === "study" ? "What do you want to understand?" : "Type the question…";
+  questionBox.placeholder = mode === "study" ? "Type a question to have explained" : "Type a question";
 }
 
 for (const button of modeButtons) {
@@ -114,28 +119,34 @@ function newEntry(question) {
   const entry = el("article", "entry");
   entry.id = id;
   entry.append(el("p", "question", question));
-  // An answer has an "In principle" part, always shown, and an optional
-  // "In practice" part, folded until the reader opens it. Each part is
-  // re-rendered on its own so opening the fold mid-stream stays open.
+  // An answer has a short part, always shown, and an optional details part,
+  // folded until the reader opens it. (The server's stream calls them
+  // "principle" and "practice"; the names below follow the stream.) Each part
+  // is re-rendered on its own so opening the fold mid-stream stays open.
   const answer = el("div", "answer pending");
-  const principleLabel = el("p", "part-label", "In principle");
+  const principleLabel = el("p", "part-label", "Short answer");
   principleLabel.hidden = true;
   const principle = el("div", "part");
   const practice = el("details", "practice");
   practice.hidden = true;
   const practiceBody = el("div", "part");
-  practice.append(el("summary", "part-label", "In practice"), practiceBody);
+  practice.append(el("summary", "part-label", "Details"), practiceBody);
   answer.append(principleLabel, principle, practice);
-  const notes = el("ol", "footnotes");
-  notes.hidden = true;
+  const sourcesLabel = el("p", "part-label", "Sources");
+  sourcesLabel.id = `${id}-sources`;
+  const notes = el("ol", "sources");
+  notes.setAttribute("aria-labelledby", sourcesLabel.id);
+  const sourcesBlock = el("div", "sources-block");
+  sourcesBlock.append(sourcesLabel, notes);
+  sourcesBlock.hidden = true;
   const status = el("p", "notice");
   status.hidden = true;
   const copy = el("button", "copy", "Copy Q&A");
   copy.type = "button";
   copy.hidden = true;
-  entry.append(answer, status, notes, copy);
+  entry.append(answer, status, sourcesBlock, copy);
   transcript.append(entry);
-  return { id, entry, answer, principleLabel, principle, practice, practiceBody, notes, status, copy, sources: [] };
+  return { id, entry, answer, principleLabel, principle, practice, practiceBody, notes, sourcesBlock, status, copy, sources: [] };
 }
 
 function addFootnote(view, source) {
@@ -152,7 +163,7 @@ function addFootnote(view, source) {
   body.append(title, el("span", "path", source.path));
   item.append(body);
   view.notes.append(item);
-  view.notes.hidden = false;
+  view.sourcesBlock.hidden = false;
   view.sources.push(source);
 }
 
@@ -187,7 +198,7 @@ async function ask(question) {
     part = "practice";
     view.principleLabel.hidden = false;
     view.practice.hidden = false;
-    // Study answers are the point of asking, so they arrive unfolded.
+    // A detailed answer is the point of asking for one, so it arrives unfolded.
     if (askedMode === "study") view.practice.open = true;
   };
   const clearAnswer = () => {
@@ -198,7 +209,7 @@ async function ask(question) {
     view.principleLabel.hidden = true;
     view.practice.hidden = true;
     view.notes.replaceChildren();
-    view.notes.hidden = true;
+    view.sourcesBlock.hidden = true;
     view.sources.length = 0;
   };
   const say = (message) => {
@@ -278,7 +289,7 @@ function enableCopy(view, qa) {
   let reset;
   view.copy.addEventListener("click", async () => {
     try {
-      await copyQa({ ...qa, sources: view.sources, commit: thesisCommit });
+      await copyQa({ ...qa, sources: view.sources, commit: thesisCommit, name: SITE_NAME });
       view.copy.textContent = "Copied";
     } catch {
       view.copy.textContent = "Couldn't copy";
@@ -301,7 +312,7 @@ async function loadProvenance() {
     commit.textContent = meta.commit.slice(0, 7);
     if (meta.repoUrl) commit.href = `${meta.repoUrl}/tree/${meta.commit}`;
     line.append(commit, `${meta.dirty ? " (with uncommitted edits)" : ""} · ${date}`);
-  } catch { /* the colophon keeps its generic line */ }
+  } catch { /* the footer keeps its generic line */ }
 }
 
 // Light/dark toggle. theme.js has already applied a saved choice; with none,

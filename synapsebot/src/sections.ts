@@ -1,5 +1,6 @@
-// Splits a streamed answer at the marker Claude writes between its
-// "In principle" and "In practice" parts.
+// Splits a streamed answer at the marker Claude writes between its two
+// parts, the short answer and the details. The marker and the event keep the
+// word "practice" from the parts' first names; the page labels the parts.
 //
 // Text arrives in arbitrary fragments, so a fragment ending in the start of
 // the marker is held back until the next one shows whether the marker

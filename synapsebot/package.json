@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "index": "tsx ingest/build-index.ts",
+    "brand": "tsx dev/brand.ts",
     "dev": "npm run index && node --env-file-if-exists=.env.local --import tsx dev/server.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
