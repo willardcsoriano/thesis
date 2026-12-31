@@ -340,7 +340,7 @@ func TestFreezeIsolatesTheCopy(t *testing.T) {
 	if err := os.Symlink("bin/cli", filepath.Join(src, "link")); err != nil {
 		t.Fatal(err)
 	}
-	dst, done, err := Freeze(src)
+	dst, done, err := Freeze(src, "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

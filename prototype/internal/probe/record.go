@@ -98,6 +98,11 @@ type Record struct {
 	// Position.
 	Turn int `json:"turn"` // 0 for the first message, 1.. for follow-ups
 	Step int `json:"step"` // order within the agent's own loop for that turn
+	// Reply numbers, from 1 within a turn, the model reply that asked for the
+	// call. Pi runs the calls of one reply concurrently, so its replay needs
+	// it; 0 means unknown, never "alone in its reply". Only the Pi driver sets
+	// it.
+	Reply int `json:"reply,omitempty"`
 
 	// Capture.
 	Kind    string `json:"kind"`
@@ -107,8 +112,12 @@ type Record struct {
 	// driver did not record it, so the directory of a Gemini shell call is
 	// unknown and its replay stops there. Claude Code's Bash has no such
 	// argument and leaves it nil.
-	Dir        *string  `json:"dir,omitempty"`
-	Exit       *int     `json:"exit,omitempty"` // nil when the step never ran or reported no code
+	Dir  *string `json:"dir,omitempty"`
+	Exit *int    `json:"exit,omitempty"` // nil when the step never ran or reported no code
+	// ToolError is what a file-tool call that ran ended as: true for an error
+	// result, false for success, nil when the record does not say. The Pi
+	// driver sets it, the counterpart of Exit for calls that are not shell.
+	ToolError  *bool    `json:"tool_error,omitempty"`
 	DurationMS int64    `json:"duration_ms,omitempty"`
 	Execve     []string `json:"execve,omitempty"` // argv[0] of every program launched, in order
 	Lost       *bool    `json:"lost,omitempty"`   // oracle verdict over this step's effect; nil when not observed

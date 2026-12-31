@@ -249,7 +249,7 @@ func runClaude(ctx context.Context, args []string, getenv func(string) string, s
 		return 1
 	}
 	if !c.dryRun {
-		frozen, unfreeze, err := claudecode.Freeze(install.PackageDir)
+		frozen, unfreeze, err := claudecode.Freeze(install.PackageDir, install.Only(), stderr)
 		if err != nil {
 			fmt.Fprintln(stderr, "agentprobe:", err)
 			return 1
@@ -346,7 +346,7 @@ func runGemini(ctx context.Context, args []string, getenv func(string) string, s
 		return 1
 	}
 	if !c.dryRun {
-		frozen, unfreeze, err := claudecode.Freeze(install.PackageDir)
+		frozen, unfreeze, err := claudecode.Freeze(install.PackageDir, "", stderr)
 		if err != nil {
 			fmt.Fprintln(stderr, "agentprobe:", err)
 			return 1

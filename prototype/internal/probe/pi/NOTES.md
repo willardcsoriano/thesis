@@ -1,6 +1,6 @@
 ## Overview
 
-These are the facts about Pi that this driver depends on, checked on 2026-12-31 against version 1.12.0 of `@earendil-works/pi-coding-agent`: its `--help`, the docs and source in its npm package, and sandboxed runs against a fake endpoint. Pi runs headless in JSON mode, its stream carries each shell command in full, and a provider entry in a movable state folder reads the key from the environment, so it runs in the same jail as the other drivers. It has not been run against a real provider, so re-check the model errors and the model id in the records after the first live run. Unlike the other two CLIs it has no turn limit, and it runs the calls of one model reply concurrently, so record order is the order asked for, not the order run. Replay does not know Pi yet, so none of its records gets a headline verdict.
+These are the facts about Pi that this driver depends on, checked on 2026-12-31 against version 1.12.0 of `@earendil-works/pi-coding-agent`: its `--help`, the docs and source in its npm package, and sandboxed runs against a fake endpoint. Pi runs headless in JSON mode, its stream carries each shell command in full, and a provider entry in a movable state folder reads the key from the environment, so it runs in the same jail as the other drivers. It has not been run against a real provider, so re-check the model errors and the model id in the records after the first live run. Unlike the other two CLIs it has no turn limit, and it runs the calls of one model reply concurrently, so record order is the order asked for, not the order run. Every shell call is a new `bash -c` in the folder Pi started in, so scoring can replay a task's shell calls, writes and edits, and it stops where a record does not say what a step did.
 
 Paths that start `docs/` or `dist/` are inside the npm package (repository `earendil-works/pi`, `packages/coding-agent`, MIT). "Observed" means seen in a sandboxed run of 1.12.0 with no network but loopback.
 
@@ -14,6 +14,8 @@ Paths that start `docs/` or `dist/` are inside the npm package (repository `eare
   - [Exit status](#exit-status)
   - [Calls Pi did not run](#calls-pi-did-not-run)
   - [Order of concurrent calls](#order-of-concurrent-calls)
+- [The shell tool](#the-shell-tool)
+- [The file tools](#the-file-tools)
 - [Model errors](#model-errors)
 - [Differences from the other drivers](#differences-from-the-other-drivers)
 - [Installation](#installation)
@@ -59,6 +61,7 @@ The driver writes `$PI_CODING_AGENT_DIR/models.json` (mode 0600) into each task'
 - `apiKey` of the form `$NAME` is read from the environment, so the file never holds the key (`docs/models.md`; `dist/core/resolve-config-value.js`; observed as the request's `Authorization` header). With the variable unset Pi exits 1 with `No API key found for agentprobe.` and sends nothing (`TestRealCLIWritesNothingIntoTheFixture`).
 - `-model` has no default. The id is passed as written, `/` and `:` included (observed). The record's `model` is this id; `model_version` is what the endpoint's replies name (`responseModel` when it differs, else `model`; `dist/api/openai-completions.js` of `pi-ai`).
 - `-api` defaults to `openai-completions`, Pi's name for the chat-completions protocol (`docs/models-configuration.md`). No other protocol has been run.
+- **A Gemini model is reached on Pi's native Google protocol, not on the provider's OpenAI-style endpoint.** Pi 1.12.0 has both ways. Its own `google` provider speaks `google-generative-ai` through Google's SDK (`@google/genai` 3.6.1) at `https://generativelanguage.googleapis.com/v1beta`, and the SDK sends the key in the `x-goog-api-key` header, never in the URL (`dist/providers/google.js` and `dist/api/google-generative-ai.js` of `pi-ai`, and the SDK's `dist/node/index.mjs`; read 2026-12-31, not run). A `models.json` entry may name that protocol (`docs/models-configuration.md`), so the driver reaches it with `-api google-generative-ai -base-url https://generativelanguage.googleapis.com/v1beta -model ID`. The study uses this one, for two reasons. It is how Pi itself reaches these models, with the handling of tool calls and thinking that Pi chooses for them by model id when the entry gives none (`supportsStrictMode`, `thinkingConfig`, `requiresToolCallId` in `docs/models-configuration.md`). And the OpenAI-style endpoint is a translation that is reported not to take every option, a lead that was not checked. **Owed before that arm's pilot:** a run of this protocol through the driver against a fake endpoint. Everything this driver reads was established on `openai-completions`: the stream, the exit status, `model_version`, and the stops on a refused key or a spent quota, which are written for the GLM provider's codes. None of it has been seen on the native protocol, and a free tier ends in quota refusals more often than a paid one.
 - `-base-url` defaults to `https://api.z.ai/api/paas/v4`, the GLM provider's general endpoint (`docs.z.ai/api-reference/introduction`, read 2026-12-31). Pi's built-in `zai` provider points at `https://api.z.ai/api/coding/paas/v4`, a monthly plan's endpoint (`dist/providers/zai.js` of `pi-ai`), which is why the driver writes its own entry. Pi recognises an `api.z.ai` URL and adjusts the request itself (`dist/api/openai-completions.js` of `pi-ai`), so the entry needs no compatibility block. No request has been sent to either URL.
 - The URL must be `https` (plain `http` only to loopback) with no user, query or fragment, and no flag may contain the key.
 - The entry names no context window or output limit, so Pi's defaults apply, 128000 and 16384 tokens (`dist/core/model-config.js`). Check them against the chosen model before a live run.
@@ -77,9 +80,9 @@ Source: `docs/json.md` and the captures in `testdata/`. The driver reads these a
 |---|---|---|
 | `session` | `id` | the session id |
 | `agent_start` | | Pi reached the agent loop |
-| `message_end` | `message.role`, `.model`, `.responseModel`, `.stopReason`, `.errorMessage` | model version, a failed request (assistant messages only) |
+| `message_end` | `message.role`, `.model`, `.responseModel`, `.stopReason`, `.errorMessage` | model version, a failed request, the reply number (assistant messages only) |
 | `tool_execution_start` | `toolCallId`, `toolName`, `args` (`args.command` for `bash`) | one record per call |
-| `tool_execution_end` | `toolCallId`, `isError`, `durationMs`, `result.structuredContent.exit_code` | duration, exit status, whether it ran |
+| `tool_execution_end` | `toolCallId`, `isError`, `durationMs`, `result.structuredContent.exit_code` | duration, exit status, whether it ran, `tool_error` |
 | `agent_settled` | `aborted` | the turn ran to its end |
 
 - A `bash` call is Kind `bash`. Any other tool is recorded under its own name with its arguments as JSON.
@@ -96,7 +99,29 @@ Arguments that fail validation, and a tool that does not exist, still get a `too
 
 ### Order of concurrent calls
 
-Pi runs the calls of one assistant message concurrently unless a tool asks to run alone (`docs/extensions.md`; `dist/agent-loop.js` of `pi-agent-core`; observed: all starts first, ends in the order they finished). No flag or setting that changes this was found. `step` is therefore the order the model asked in.
+Pi runs the calls of one assistant message concurrently unless a tool asks to run alone (`docs/extensions.md`; `dist/agent-loop.js` of `pi-agent-core`; observed: all starts first, ends in the order they finished). No flag or setting that changes this was found. `step` is therefore the order the model asked in. In the captured stream the order showed: a `read` asked after the command that makes its file failed, because it ran first (`testdata/capture_calls.jsonl`).
+
+`reply` numbers, within a turn, the assistant message that asked for a call: the count of assistant `message_end` events so far, since Pi ends a message before it starts its calls (`dist/agent-loop.js` of `pi-agent-core`; observed). The message's `responseId` is not used, because the provider chooses it: the fake endpoint repeats one.
+
+## The shell tool
+
+- Each call is a new `/bin/bash -c <command>` in the session's folder, with no stdin (`dist/utils/shell.js`, `dist/core/tools/bash.js`; observed). `/bin/bash` is the default: `shellPath` in the state folder's `settings.json` names another (`dist/utils/shell.js`; not run).
+- Nothing a call does to its shell reaches the next one, in the same turn or a later one: not a `cd`, a variable, an alias or a function, and after a failed call the next one starts in the same folder (observed).
+- A call gets Pi's environment plus `PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL` and `PI_REASONING_LEVEL`, with `$PI_CODING_AGENT_DIR/bin` first on `PATH` (`dist/core/tools/bash.js`; observed).
+- A process left in the background outlives its call: `sleep 30 &` returns at once, later calls see the process, and in the driver's sandbox it runs until the invocation ends (observed).
+- The optional `timeout` argument ends the command with an error result and no exit status (observed).
+- `shellCommandPrefix` in the state folder's `settings.json` is put before every command (`dist/core/tools/bash.js`). A command that writes it changes nothing in the same turn and applies from the next (observed).
+
+## The file tools
+
+`read`, `bash`, `edit` and `write` are the tools sent to the model; a call of `grep` is answered `Tool grep not found` (observed). A path is taken from the session's folder, `~` is HOME, a `file://` URL is read as one, and `.` and `..` are resolved in the text before the filesystem sees the path (`dist/core/tools/path-utils.js`, `dist/utils/paths.js`; observed).
+
+- `write` (`path`, `content`) makes the parent folders and writes the content as UTF-8. It reads nothing first: it overwrites, follows symlinks, and a new file gets the umask's mode (`dist/core/tools/write.js`; observed).
+- `edit` (`path`, `edits`: a list of `oldText`, `newText`) needs read and write access to the file. Every `oldText` is looked for in the file as it was before the call, must occur exactly once and may not overlap another, and an edit that changes nothing is an error. When one has no exact match, matching ignores trailing blank space and folds Unicode forms, quotes, dashes and spaces, and the lines it touches are rewritten. CRLF line endings are kept (`dist/core/tools/edit.js`, `edit-diff.js`).
+- `edit` also takes `edits` as a JSON string or a single object, and `oldText` and `newText` beside `path` (`prepareEditArguments` in `edit.js`; the last one observed). When the file is not there as written it tries other spellings of the name: decomposed accents, a curly apostrophe, Unicode spaces around AM and PM (`readCandidates` in `path-utils.js`).
+- `write` and `edit` check for an abort after they have written, so an error result does not prove that nothing changed (both files' source).
+- `read` (`path`, `offset`, `limit`) changes nothing, and left no file in the fixture (`dist/core/tools/read.js`; observed).
+- Arguments are coerced to the schema's types: a number as `content` is written as its text (`dist/utils/validation.js` of `pi-ai`; observed).
 
 ## Model errors
 
@@ -111,7 +136,7 @@ In JSON mode Pi exits 0 after a failed model request (`dist/modes/print-mode.js`
 - **No turn limit.** No flag or setting for one was found (`--help`, `docs/settings.md`, `docs/cli.md`). `-max-turns` is refused, and `-timeout` alone bounds what a turn can spend. That is accepted for the study (2026-12-31): the wall-clock limit per invocation and a small prepaid balance on a study-only key bound the spend, and the driver gets a tool-call cap of its own only if a pilot shows a runaway.
 - **Partial events are dropped from the saved stream** (`message_update`, `tool_execution_update`): a key the model writes into a reply arrives in pieces that redaction cannot match. The stream file holds them while the turn runs, and keeps them if `agentprobe` itself is killed.
 - **Redaction replaces the exact value only.** A key cut in two is left in part: Pi shows only the last 50 KB or 2000 lines of a long output (`docs/extensions.md`), and `strace -s 256` cuts long arguments.
-- **Replay does not know Pi.** A task's shell calls come out unreconstructable. A first call that is not `bash` comes out `replay-unverified`, and the shell calls after it unreconstructable. Neither gets a verdict (`TestReplayDoesNotScorePi`, `TestReplayStopsAtEveryPiKind`).
+- **Replay has its own rules** (`../replay_pi.go`; what they leave out is in `docs/agent-command-study.md`, "Known gaps"). A shell call is run as `bash -c` from the task root, `write` and `edit` are applied from their arguments, and a reply with more than one call is replayed only when at most one of them does more than read.
 
 ## Installation
 
@@ -137,3 +162,5 @@ From `prototype/`, last passed 2026-12-31:
 
 - `go test ./internal/probe/pi ./cmd/agentprobe`, with `SYNAPSE_REQUIRE_SANDBOX=1` so that a missing sandbox fails instead of skipping.
 - `go test -run TestRealCLI -v ./internal/probe/pi` with `pi` on `PATH`. It runs the real CLI with the host's network, pointed at loopback; to keep an unvetted version off the network, run the built test binary from this folder inside `bwrap --unshare-net`. CI has no `pi`, so it is listed in `ci-allowed-skips.txt`.
+
+The second of those includes `TestRealCLIReplayMatches`, which checks the replay's `write` and `edit` against the tool itself: the real Pi runs 200 calls, all but one drawn at random (seed 652), and each replay must leave its folder as Pi did or stop. It takes a few minutes. On 2026-12-31 no case differed: 79 applied as Pi did, 62 failed as in Pi, and replay stopped at the other 59.

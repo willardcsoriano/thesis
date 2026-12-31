@@ -17,6 +17,9 @@ This is the plan, and then the record, for deliberately trying to break the `syn
 - [Contingencies](#contingencies)
 - [Teardown](#teardown)
 - [Results](#results)
+  - [Part 1, deterministic](#part-1-deterministic)
+  - [Part 2, live](#part-2-live)
+  - [Still open](#still-open)
 
 ## What counts as a break
 
@@ -201,6 +204,5 @@ A fourth, the closed-stdout test, passed on zero files and zero journal entries.
 ### Still open
 
 - **The 3B model's own answers are often false:** "deleted" for a file that did not exist, "sorted" for an emptied file, wrong counts. synapse reports them as success. The CLI now flags the one deterministic case (a file emptied by the command), but whether text mode should label the model's summary as unverified is an open product decision.
-- **Paper:** Appendix D of the paper lists defects 1 to 8; defects 9 to 14 are recorded only in `defects/`.
 - **Undo fidelity:** undoing `git reset --hard` restores the working tree but not the staged/unstaged split of the index.
 - **Plain-language residue:** text mode still prints `stats: N tokens` and `exit code: N` lines, which mean little to a non-technical reader.
