@@ -4,6 +4,11 @@
 # The sweeper (sweep.sh, on its timer) deletes a held server at the deadline
 # and never before.
 #
+# A held server is labelled purpose=synapse-hold, not rent.sh's
+# purpose=synapse-test, so that a sweep.sh from before holds never deletes it.
+# The installed timer is then its only dependable guard: `create` and `extend`
+# refuse, and `status` says so, unless the script it runs lists that purpose.
+#
 #   bash tools/rent/hold.sh --check --days N COMMIT
 #   bash tools/rent/hold.sh create --days N --confirm-cost AMOUNT COMMIT
 #   bash tools/rent/hold.sh status
@@ -50,7 +55,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 type=${RENT_TYPE:-cpx52}
 location=${RENT_LOCATION:-nbg1}
-label=purpose=synapse-test
+label=purpose=synapse-hold
 # Its own firewall: rent.sh rewrites verify-ssh-only on every run.
 firewall=study-hold-ssh
 setup=$repo/tools/agent-study/setup.sh
@@ -136,21 +141,21 @@ priced() { # type location
   [[ $price =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "no hourly price for $1 in $2"
 }
 
-listing() { # sets rows, one line a rented server
+listing() { # sets rows, one line a held server
   local servers
   servers=$(hcloud server list -l "$label" -o json) || die "could not list servers"
   rows=$(hold_rows <<<"$servers") || die "could not read the server list"
 }
 
-# Sets server_id, created, held, until_label, stype and sloc for the one rented
-# server of a name, or stops.
+# Sets server_id, created, until_label, stype and sloc for the one held server
+# of a name, or stops.
 find_server() { # name
-  local rows id n created_ held_ until_ type_ loc_ found=0
+  local rows id n created_ until_ type_ loc_ found=0
   listing
-  while IFS=$'\x1f' read -r id n created_ held_ until_ type_ loc_; do
+  while IFS=$'\x1f' read -r id n created_ _ until_ type_ loc_; do
     [ "$n" = "$1" ] || continue
     found=$((found + 1))
-    server_id=$id created=$created_ held=$held_ until_label=$until_ stype=$type_ sloc=$loc_
+    server_id=$id created=$created_ until_label=$until_ stype=$type_ sloc=$loc_
   done <<<"$rows"
   [ "$found" -eq 1 ] || die "found $found rented servers named $1, need exactly one; see: bash tools/rent/hold.sh status"
 }
@@ -173,15 +178,26 @@ admit_here() {
   say "firewall $firewall admits this machine only"
 }
 
-# A held server needs a sweeper that knows holds. An older one deletes it at the
-# ordinary limit, and none at all never deletes it.
-check_sweeper() {
+# Why nothing would delete a held server at its deadline; prints nothing when
+# the installed timer would. The script it runs is read, since it is whatever
+# that checkout holds now: one that does not list $label never sees the server.
+unguarded() {
   local script
-  systemctl --user is-active --quiet synapse-rent-sweep.timer ||
-    die "the sweeper's timer is not running, so nothing would delete a held server; nothing created: bash tools/rent/install-sweeper.sh"
+  if ! systemctl --user is-active --quiet synapse-rent-sweep.timer; then
+    echo "the sweeper's timer is not running"
+    return
+  fi
   script=$(systemctl --user cat synapse-rent-sweep.service | sed -n 's/^ExecStart=\/usr\/bin\/env bash //p' | tail -n 1) || script=""
-  { [ -n "$script" ] && grep -q 'hold_end ' "$script" 2>/dev/null; } ||
-    die "the sweeper the timer runs (${script:-not found}) does not know holds and would delete a held server at the ordinary limit; nothing created. Update that checkout, or run install-sweeper.sh from this one"
+  grep -Eq "^[^#]*hcloud server list -l $label " "$script" 2>/dev/null ||
+    echo "the sweeper the timer runs (${script:-not found}) does not list held servers"
+}
+# What puts it right.
+reinstall="HCLOUD_CONTEXT=$HCLOUD_CONTEXT bash tools/rent/install-sweeper.sh"
+
+check_sweeper() {
+  local why
+  why=$(unguarded)
+  [ -z "$why" ] || die "$why, so nothing would delete a held server; nothing created. Run: $reinstall"
   [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ] ||
     say "warning: lingering is off, so the sweeper runs only while you are logged in (loginctl enable-linger)"
 }
@@ -208,12 +224,15 @@ EOF
 if [ "$cmd" = status ]; then
   listing
   now=$(date +%s)
+  why=$(unguarded)
   shown=0
-  while IFS=$'\x1f' read -r id n created held until_label stype sloc; do
-    [ "$held" = held ] || continue
+  while IFS=$'\x1f' read -r id n created _ until_label stype sloc; do
+    [ -n "$id" ] || continue
     shown=$((shown + 1))
     address=$(hcloud server ip "$id" </dev/null) || address="unknown"
     say "$n  $address"
+    [ -z "$why" ] ||
+      say "  NO SWEEPER GUARDS THIS SERVER: $why, so nothing deletes it at its deadline and it stays billed. Run: $reinstall"
     unread=0
     end=$(hold_end "$created" "$until_label") || unread=$?
     if born=$(date -d "$created" +%s 2>/dev/null) && [ "$unread" -ne 2 ]; then
@@ -259,7 +278,8 @@ fi
 # --- extend: the label first, which the sweeper acts on, then the notice.
 if [ "$cmd" = extend ]; then
   find_server "$name"
-  [ "$held" = held ] || die "$name is not held, so it has no deadline to move"
+  why=$(unguarded)
+  [ -z "$why" ] || die "NO SWEEPER GUARDS THIS SERVER: $why. Nothing changed: $reinstall"
   end=$(hold_end "$created" "$until_label") ||
     die "the deadline of $name cannot be read, so it is overdue and the next sweep deletes it; extending does not rescue it"
   now=$(date +%s)

@@ -59,10 +59,14 @@ case "${1:-} ${2:-}" in
     [ "$3" = synapse-rent ] || die "SSH Key not found: $3"
     jq -n --arg f "$(cat "$FAKE/fingerprint")" '{name: "synapse-rent", fingerprint: $f}' ;;
   "server list")
-    [ "${3:-} ${4:-} ${5:-} ${6:-}" = "-l purpose=synapse-test -o json" ] || unexpected "$*"
-    [ ! -e "$FAKE/fail/list" ] || die "connection reset"
-    [ ! -e "$FAKE/fail/list-garbage" ] || { echo "<html>bad gateway</html>"; exit 0; }
-    jq '[.[] | select(.labels.purpose == "synapse-test")]' "$S" ;;
+    case "${3:-} ${4:-} ${5:-} ${6:-}" in
+      "-l purpose=synapse-test -o json") p=synapse-test ;;
+      "-l purpose=synapse-hold -o json") p=synapse-hold ;;
+      *) unexpected "$*" ;;
+    esac
+    { [ ! -e "$FAKE/fail/list" ] && [ ! -e "$FAKE/fail/list-$p" ]; } || die "connection reset"
+    { [ ! -e "$FAKE/fail/list-garbage" ] && [ ! -e "$FAKE/fail/list-garbage-$p" ]; } || { echo "<html>bad gateway</html>"; exit 0; }
+    jq --arg p "$p" '[.[] | select(.labels.purpose == $p)]' "$S" ;;
   "server delete")
     [ $# -eq 3 ] || unexpected "$*"
     [ ! -e "$FAKE/int-during-delete" ] || { kill -INT 0; /usr/bin/sleep 1; }
@@ -378,7 +382,7 @@ server() { # id name created-offset-or-literal labels
 }
 unheld() { server "$1" "$2" "$3" '{"purpose":"synapse-test"}'; }
 held() { # id name created-offset deadline-offset
-  server "$1" "$2" "$3" "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + $4))\"}"
+  server "$1" "$2" "$3" "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + $4))\"}"
 }
 sweep() { EXTRA=(HCLOUD_CONTEXT=fake-context ${SWEEP_ENV[@]+"${SWEEP_ENV[@]}"}); run sweep.sh "$@"; EXTRA=(HCLOUD_CONTEXT=fake-context); }
 SWEEP_ENV=()
@@ -432,29 +436,37 @@ deleted "1"
 SWEEP_ENV=()
 
 fresh "a held server with no readable deadline is overdue"
-server 1 synapse-hold-a -60 '{"purpose":"synapse-test","hold":"1"}'
-server 2 synapse-hold-b -60 '{"purpose":"synapse-test","hold":"1","hold-until":""}'
-server 3 synapse-hold-c -60 '{"purpose":"synapse-test","hold":"1","hold-until":"tomorrow"}'
-server 4 synapse-hold-d -60 '{"purpose":"synapse-test","hold":"1","hold-until":"-5"}'
-server 5 synapse-hold-e -60 "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))x\"}"
-server 6 synapse-hold-f -60 "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\" $((now + D))\"}"
-server 7 synapse-hold-g -60 '{"purpose":"synapse-test","hold":"1","hold-until":"999999999999"}'
-server 8 synapse-hold-h -60 '{"purpose":"synapse-test","hold":"1","hold-until":"12345678"}'
+server 1 synapse-hold-a -60 '{"purpose":"synapse-hold","hold":"1"}'
+server 2 synapse-hold-b -60 '{"purpose":"synapse-hold","hold":"1","hold-until":""}'
+server 3 synapse-hold-c -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"tomorrow"}'
+server 4 synapse-hold-d -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"-5"}'
+server 5 synapse-hold-e -60 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))x\"}"
+server 6 synapse-hold-f -60 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\" $((now + D))\"}"
+server 7 synapse-hold-g -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"999999999999"}'
+server 8 synapse-hold-h -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"12345678"}'
 # A leading zero is a readable number long past, not an octal error.
-server 9 synapse-hold-i -60 '{"purpose":"synapse-test","hold":"1","hold-until":"0999999999"}'
-server 10 synapse-hold-j -60 "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\\n\"}"
+server 9 synapse-hold-i -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"0999999999"}'
+server 10 synapse-hold-j -60 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\\n\"}"
 sweep
 exits 0
 deleted "1 2 3 4 5 6 7 8 9 10"
 says "held, with no readable deadline"
 
 fresh "a deadline with a leading zero is read as a decimal number"
-server 1 synapse-hold-a -60 "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"0$((now + D))\"}"
+server 1 synapse-hold-a -60 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"0$((now + D))\"}"
 sweep
 exits 0
 deleted ""
 
-fresh "the hold label alone, or the deadline alone, makes a server held"
+fresh "the hold purpose alone makes a server held"
+server 1 synapse-hold-a -60 '{"purpose":"synapse-hold"}'
+unheld 2 synapse-test-b -60
+sweep
+exits 0
+deleted "1"
+says "sweep: deleting synapse-hold-a (id 1, held, with no readable deadline)"
+
+fresh "under the other purpose, the hold label alone, or the deadline alone, makes a server held"
 server 1 synapse-hold-a $((-D)) "{\"purpose\":\"synapse-test\",\"hold-until\":\"$((now + D))\"}"
 server 2 synapse-hold-b $((-D)) "{\"purpose\":\"synapse-test\",\"hold-until\":\"$((now - 60))\"}"
 server 3 synapse-hold-c -60 '{"purpose":"synapse-test","hold":"0"}'
@@ -462,8 +474,8 @@ sweep
 deleted "2 3"
 
 fresh "the ceiling wins over a label far in the future"
-server 1 synapse-hold-a $((-14 * D - 60)) '{"purpose":"synapse-test","hold":"1","hold-until":"99999999999"}'
-server 2 synapse-hold-b $((-14 * D + 600)) '{"purpose":"synapse-test","hold":"1","hold-until":"99999999999"}'
+server 1 synapse-hold-a $((-14 * D - 60)) '{"purpose":"synapse-hold","hold":"1","hold-until":"99999999999"}'
+server 2 synapse-hold-b $((-14 * D + 600)) '{"purpose":"synapse-hold","hold":"1","hold-until":"99999999999"}'
 held 3 synapse-hold-c $((-15 * D)) $D
 SWEEP_ENV=(HOLD_MAX_DAYS=100 HOLD_WARN_HOURS=0)
 sweep
@@ -476,14 +488,15 @@ says "WARNING: held server synapse-hold-b"
 fresh "a creation time that cannot be read"
 held 1 synapse-hold-a -60 $D
 jq '.[0].created = "soon"' "$FAKE/servers.json" > "$FAKE/servers.new" && mv "$FAKE/servers.new" "$FAKE/servers.json"
-server 2 synapse-hold-b "" "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
-server 3 synapse-hold-c tomorrow "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
-server 4 synapse-hold-d 2026-13-45T99:00:00+00:00 "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+server 2 synapse-hold-b "" "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+server 3 synapse-hold-c tomorrow "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+server 4 synapse-hold-d 2026-13-45T99:00:00+00:00 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
 unheld 5 synapse-test-e bad
 unheld 6 synapse-test-f $((-5 * H))
 sweep
 exits 1
-deleted "1 2 3 4 6"
+# The other purpose's listing is read first.
+deleted "6 1 2 3 4"
 says "held, with no readable creation time"
 says "sweep: deleting synapse-hold-d (id 4, held, with no readable creation time)"
 says "cannot read when synapse-test-e (id 5) was created; not deleted"
@@ -514,6 +527,78 @@ sweep --all
 fails
 says "sweep: could not read the server list"
 deleted ""
+
+for p in synapse-test synapse-hold; do
+  fresh "one listing of the two fails: $p"
+  held 1 synapse-hold-a $((-2 * D)) -60
+  unheld 2 synapse-test-b $((-9 * H))
+  touch "$FAKE/fail/list-$p"
+  sweep --all
+  exits 1
+  says "sweep: could not list servers"
+  deleted ""
+  rm "${FAKE:?}/fail/list-$p"
+  touch "$FAKE/fail/list-garbage-$p"
+  sweep --all
+  exits 1
+  says "sweep: could not read the server list"
+  deleted ""
+done
+
+# The sweeper as it was before holds (tools/rent/sweep.sh at 55a242a4), which
+# other checkouts still have and run before every rental. Kept here as text,
+# since CI has no history to take it from.
+cat > "$rent/sweep-old.sh" <<'OLD'
+#!/usr/bin/env bash
+# Deletes rented test servers that have outlived their run, so a box is never
+# billed for time nobody used: one whose rent.sh died with the laptop asleep,
+# offline or killed. It touches only servers carrying the label rent.sh puts on
+# every box it creates (purpose=synapse-test), never any other server, such as
+# dev.
+#
+#   bash tools/rent/sweep.sh            # delete labelled servers older than RENT_MAX_HOURS
+#   bash tools/rent/sweep.sh --all      # delete every labelled server, whatever its age
+#
+# rent.sh runs it before creating a box, and install-sweeper.sh runs it every
+# 30 minutes from a systemd user timer. A deletion stops the charge; a server
+# that is merely stopped is still billed.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=tools/rent/context.sh
+. "$here/context.sh"
+HCLOUD_CONTEXT=$(rent_context) || exit 1
+export HCLOUD_CONTEXT
+max_hours=${RENT_MAX_HOURS:-4}
+all=0
+[ "${1:-}" = --all ] && all=1
+label=purpose=synapse-test
+
+servers=$(hcloud server list -l "$label" -o json) || { echo "sweep: could not list servers" >&2; exit 1; }
+now=$(date +%s)
+echo "$servers" | jq -r '.[] | "\(.id) \(.name) \(.created)"' | while read -r id name created; do
+  age_h=$(( (now - $(date -d "$created" +%s)) / 3600 ))
+  if [ $all -eq 1 ] || [ "$age_h" -ge "$max_hours" ]; then
+    echo "sweep: deleting $name (id $id, $age_h h old)"
+    hcloud server delete "$id" >/dev/null && echo "sweep: deleted $name"
+  else
+    echo "sweep: keeping $name ($age_h h old, limit $max_hours h)"
+  fi
+done
+OLD
+
+fresh "a sweeper from before holds never sees a held server"
+held 1 synapse-hold-a $((-2 * D)) -60
+server 2 synapse-hold-b $((-2 * D)) '{"purpose":"synapse-hold"}'
+unheld 3 synapse-test-c $((-9 * H))
+run sweep-old.sh
+exits 0
+deleted "3"
+run sweep-old.sh --all
+exits 0
+deleted "3"
+sweep
+exits 0
+deleted "3 1 2"
 
 fresh "a deletion that fails"
 held 1 synapse-hold-a $((-2 * D)) -60
@@ -721,16 +806,24 @@ exits 1
 created 0
 changed_nothing
 
-fresh "a sweeper that does not know holds"
-printf '#!/usr/bin/env bash\n# deletes by age only, not by hold-until\n' > "$T/old-sweep.sh"
-echo "$T/old-sweep.sh" > "$FAKE/sweeper"
+fresh "a sweeper that does not list held servers"
+echo "$rent/sweep-old.sh" > "$FAKE/sweeper"
 create
 exits 1
-says "does not know holds"
+says "does not list held servers, so nothing would delete a held server; nothing created"
+says "HCLOUD_CONTEXT=fake-context bash tools/rent/install-sweeper.sh"
+hold --check --days 7 "$C"
+exits 1
+# A mention in a comment is not a listing.
+printf '#!/usr/bin/env bash\n# hcloud server list -l purpose=synapse-hold -o json\n' > "$T/comment-sweep.sh"
+echo "$T/comment-sweep.sh" > "$FAKE/sweeper"
+create
+exits 1
+says "does not list held servers"
 echo "$T/no-such-sweep.sh" > "$FAKE/sweeper"
 create
 exits 1
-says "does not know holds"
+says "does not list held servers"
 created 0
 changed_nothing
 
@@ -760,7 +853,7 @@ until=$(until_of "$name")
 if [ "$until" -ge $((before + 7 * D)) ] && [ "$until" -le $((after + 7 * D)) ]; then pass
 else flunk "the deadline label: $until"; fi
 same "the create call" "$(grep '^create ' "$FAKE/record")" \
-  "create name=$name type=cpx52 location=nbg1 image=debian-13 ssh-key=synapse-rent firewall=study-hold-ssh labels={\"hold\":\"1\",\"hold-until\":\"$until\",\"purpose\":\"synapse-test\"}"
+  "create name=$name type=cpx52 location=nbg1 image=debian-13 ssh-key=synapse-rent firewall=study-hold-ssh labels={\"hold\":\"1\",\"hold-until\":\"$until\",\"purpose\":\"synapse-hold\"}"
 same "the labels are never added afterwards" "$(grep -c add-label "$FAKE/record")" 0
 same "what reached the server" "$(grep -v ': true$' "$FAKE/remote")" "scp root: setup.sh -> setup.sh
 ssh root: bash setup.sh system
@@ -806,6 +899,14 @@ exits 0
 says "hold: $name  $BOX_ADDR"
 says "deadline: $(local_time "$until"), 16"
 if grep -qE ' 16[78] h left$' <<<"$output"; then pass; else flunk "the hours left" "$output"; fi
+silent_on "NO SWEEPER"
+# Another checkout's older sweeper leaves it; this one deletes it at its end.
+run sweep-old.sh --all
+exits 0
+deleted ""
+echo "$until" > "$FAKE/clock"
+sweep
+deleted 4242
 
 setup_dies() { # scenario, the fail file, what the output says
   fresh "set-up dies: $1"
@@ -916,9 +1017,9 @@ fresh "status"
 unheld 1 synapse-test-a -60
 held 2 $H1 $((-2 * D - 60)) $((3 * D + 1800))
 held 3 $H2 $((-D)) $((6 * H - 60))
-server 4 $H1-x -60 '{"purpose":"synapse-test","hold":"1","hold-until":"soon"}'
+server 4 $H1-x -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"soon"}'
 held 5 synapse-hold-past $((-D)) -60
-server 6 synapse-hold-unborn yesterday "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+server 6 synapse-hold-unborn yesterday "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
 hold status
 exits 0
 silent_on synapse-test-a
@@ -933,8 +1034,26 @@ silent_on "WARNING: held server synapse-hold-past"
 says "deadline: unreadable, so it is overdue"
 says "passed: the next sweep deletes it"
 says "created:  unreadable"
+silent_on "NO SWEEPER"
 changed_nothing
 deleted ""
+
+# No sweeper that would see them: the timer is off, or runs one from before holds.
+unguard() { # timer or old
+  if [ "$1" = timer ]; then touch "$FAKE/fail/timer"; else echo "$rent/sweep-old.sh" > "$FAKE/sweeper"; fi
+}
+for broken in timer old; do
+  fresh "status with no sweeper guarding: $broken"
+  held 2 $H1 $((-D)) $D
+  held 3 $H2 $((-D)) $D
+  server 4 synapse-hold-bare -60 '{"purpose":"synapse-hold"}'
+  unguard $broken
+  hold status
+  exits 0
+  same "a line for each held server" "$(grep -c 'NO SWEEPER GUARDS THIS SERVER' <<<"$output")" 3
+  says "HCLOUD_CONTEXT=fake-context bash tools/rent/install-sweeper.sh"
+  changed_nothing
+done
 
 fresh "status when the listing fails"
 touch "$FAKE/fail/list"
@@ -991,15 +1110,25 @@ exits 1
 says "extending does not rescue it"
 changed_nothing
 
-extend_setup "not held"
+extend_setup "not under the hold purpose"
 server 4 synapse-hold-20261201-000000-4 -60 '{"purpose":"synapse-test"}'
 hold extend synapse-hold-20261201-000000-4 --days 1 --confirm-cost 2.40
 exits 1
-says "is not held"
+says "found 0 rented servers named"
 changed_nothing
 
+for broken in timer old; do
+  extend_setup "no sweeper guards it: $broken"
+  unguard $broken
+  hold extend $H1 --days 1 --confirm-cost 2.40
+  exits 1
+  says "NO SWEEPER GUARDS THIS SERVER"
+  says "Nothing changed: HCLOUD_CONTEXT=fake-context bash tools/rent/install-sweeper.sh"
+  changed_nothing
+done
+
 extend_setup "overdue"
-server 4 synapse-hold-20261201-000000-4 -60 '{"purpose":"synapse-test","hold":"1","hold-until":"tomorrow"}'
+server 4 synapse-hold-20261201-000000-4 -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"tomorrow"}'
 held 5 synapse-hold-20261201-000000-5 $((-D)) -60
 hold extend synapse-hold-20261201-000000-4 --days 1 --confirm-cost 2.40
 exits 1
@@ -1195,7 +1324,7 @@ says "COULD NOT CONFIRM $H1 is deleted"
 silent_on "hold: deleted $H1"
 
 release_setup "a server with no readable deadline can still be fetched"
-server 3 synapse-hold-20261201-000000-3 -60 '{"purpose":"synapse-test","hold":"1"}'
+server 3 synapse-hold-20261201-000000-3 -60 '{"purpose":"synapse-hold"}'
 hold release synapse-hold-20261201-000000-3
 exits 0
 deleted 3

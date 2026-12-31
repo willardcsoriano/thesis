@@ -2,8 +2,10 @@
 # Sourced by sweep.sh and hold.sh: how long a held server may live, and the one
 # reading of its labels that both act on.
 #
-# A held server carries the labels hold=1 and hold-until=<Unix seconds>, given
-# to it when it is created (hold.sh).
+# A held server carries the labels purpose=synapse-hold, hold=1 and
+# hold-until=<Unix seconds>, given to it when it is created (hold.sh). Its
+# purpose is not rent.sh's, so that a sweep.sh from before holds, in another
+# checkout, never lists it and cannot delete it at the ordinary limit.
 
 # Constants, never read from the environment: a variable that could raise the
 # ceiling would be a way round the cost guard.
@@ -15,11 +17,12 @@ HOLD_WARN_HOURS=6  # the sweeper warns this long before a held server's end
 # The servers of `hcloud server list -o json` on stdin, one a line, the fields
 # separated by the unit separator (an empty field stays a field):
 # id, name, created, held or unheld, hold-until, server type, location.
-# Held means it has a hold label or a hold-until label, whatever their values.
+# Held means its purpose is synapse-hold, or it has a hold label or a
+# hold-until label, whatever their values.
 hold_rows() {
   jq -r '.[] | (.labels // {}) as $l
     | [.id, .name, .created,
-       (if ($l | has("hold") or has("hold-until")) then "held" else "unheld" end),
+       (if $l.purpose == "synapse-hold" or ($l | has("hold") or has("hold-until")) then "held" else "unheld" end),
        $l["hold-until"], .server_type.name, (.location.name // .datacenter.location.name)]
     | map(. // "" | tostring | gsub("[\u0000-\u001f]"; " "))
     | join("\u001f")'

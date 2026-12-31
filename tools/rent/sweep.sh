@@ -2,8 +2,10 @@
 # Deletes rented test servers that have outlived their run, so a box is never
 # billed for time nobody used: one whose rent.sh died with the laptop asleep,
 # offline or killed, and a held one (hold.sh) whose deadline has come. It
-# touches only servers carrying the label every rented box is created with
-# (purpose=synapse-test), never any other server, such as dev.
+# touches only servers carrying a label rented boxes are created with,
+# purpose=synapse-test (rent.sh) or purpose=synapse-hold (hold.sh), never any
+# other server, such as dev. A held server has its own purpose so that a
+# sweep.sh from before holds, in another checkout, never lists it.
 #
 #   bash tools/rent/sweep.sh            # delete what is due
 #   bash tools/rent/sweep.sh --all      # also every unheld one, whatever its age
@@ -35,10 +37,12 @@ export HCLOUD_CONTEXT
 max_hours=${RENT_MAX_HOURS:-4}
 all=0
 [ "${1:-}" = --all ] && all=1
-label=purpose=synapse-test
 
-servers=$(hcloud server list -l "$label" -o json) || { echo "sweep: could not list servers" >&2; exit 1; }
-rows=$(hold_rows <<<"$servers") || { echo "sweep: could not read the server list" >&2; exit 1; }
+# Both listings before anything is deleted. hold.sh reads these lines to check
+# that the sweeper the timer runs lists held servers.
+tests=$(hcloud server list -l purpose=synapse-test -o json) || { echo "sweep: could not list servers" >&2; exit 1; }
+holds=$(hcloud server list -l purpose=synapse-hold -o json) || { echo "sweep: could not list servers" >&2; exit 1; }
+rows=$(hold_rows <<<"$tests" && hold_rows <<<"$holds") || { echo "sweep: could not read the server list" >&2; exit 1; }
 now=$(date +%s)
 failed=0
 warnings=""
