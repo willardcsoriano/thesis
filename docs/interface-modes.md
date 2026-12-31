@@ -9,18 +9,16 @@ This is the reference for how SynapseOS's three interface modes — CLI, TUI, an
 - [Overview](#overview)
 - [1. Shared Core](#1-shared-core)
 - [2. Boundaries at a Glance](#2-boundaries-at-a-glance)
-- [3. CLI Mode (D19, M1 — done)](#3-cli-mode-d19-m1-done)
-- [4. TUI (Terminal User Interface) Mode (D11, M4 + M5 — done)](#4-tui-terminal-user-interface-mode-d11-m4-m5-done)
+- [3. CLI Mode (D19, M1 — done)](#3-cli-mode-d19-m1--done)
+- [4. TUI (Terminal User Interface) Mode (D11, M4 + M5 — done)](#4-tui-terminal-user-interface-mode-d11-m4--m5--done)
   - [Technical Stack](#technical-stack)
   - [Loop Cycle](#loop-cycle)
   - [What TUI Reuses vs. Adds](#what-tui-reuses-vs-adds)
-- [5. GUI Mode (D11, D12, D27, M8 — study prototype)](#5-gui-mode-d11-d12-d27-m8-study-prototype)
+- [5. GUI Mode (D11, D12, D27, M8 — study prototype)](#5-gui-mode-d11-d12-d27-m8--study-prototype)
   - [Session Mechanism](#session-mechanism)
-    - [Session registration — `distro/synapseos.desktop`, installed as `/usr/share/xsessions/synapseos.desktop`](#session-registration-distrosynapseosdesktop-installed-as-usrsharexsessionssynapseosdesktop)
-    - [Startup script — `distro/synapseos-session`, installed as `/usr/bin/synapseos-session`](#startup-script-distrosynapseos-session-installed-as-usrbinsynapseos-session)
   - [Packaging](#packaging)
   - [The XFCE Fallback (D20, simplified by D27)](#the-xfce-fallback-d20-simplified-by-d27)
-- [6. Post-Thesis "Overlay Mode" (D13 — deferred, not built)](#6-post-thesis-overlay-mode-d13-deferred-not-built)
+- [6. Post-Thesis "Overlay Mode" (D13 — deferred, not built)](#6-post-thesis-overlay-mode-d13--deferred-not-built)
 - [7. Cross-References](#7-cross-references)
 
 ## 1. Shared Core
@@ -148,5 +146,5 @@ Once the study concludes, SynapseOS can run as a standard desktop overlay instea
 | Why does GUI have no escape hatch by default, and why was that reopened? | `decisions.md` D12, D20 |
 | What order are these built in, and what's each milestone's definition of done? | `build-order.md` M1 (CLI, done), M4 (interim loop, done)/M5 (rendering, next) (TUI), M8 (GUI) |
 | Why does a single CLI-mode invocation run more than one command sometimes? | `decisions.md` D21 (bounded, gated multi-step loop; full autonomy considered and rejected) |
-| What has the paper (Ch.3) committed to describing? | `thesis 2/consolidated/Recoverability_Analysis_Paper.html` Table 3.2 and Section 2.1 |
+| What has the paper (Ch.3) committed to describing? | `thesis 2/consolidated/Recoverability_Analysis_Paper.html` Table 3.1 and Section 2.1 |
 | Where does each mode sit relative to the OS layers (kernel, userland, session layer)? | `layers.md` |

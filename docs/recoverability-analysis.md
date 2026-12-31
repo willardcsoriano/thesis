@@ -61,7 +61,7 @@ Read section 1 and the worked example (section 5) for the idea. Sections 3 and 4
 
 What this document does not own: the reasoning behind design choices and the rejected alternatives (`algorithms.md`, `decisions.md` D29, D34, D35), the survey of what exists (`prior-art.md`), the comparison with open-source safety lists in full (`external-baselines.md`), and the open bugs (GitHub issues). It links to them rather than repeating them.
 
-In the thesis, the algorithm is described in Chapter 3, Section 2.1(a)–(c), validated end to end in Section 2.3, and evaluated in Section 3.1 (Tables 3.4 and 3.5).
+In the thesis, the algorithm is described in Chapter 3, Section 2.1(a)–(c), validated end to end in Section 2.3, and evaluated in Chapter 4 (Tables 4.1 to 4.7) by the method of Chapter 3, Section 3.1.
 
 ## 1. The problem
 
@@ -894,7 +894,7 @@ The raw score understates the tests, because many breakages change nothing obser
 
 ## 10. Evaluation results
 
-Round 7, the reported result: 777 commands drawn after the design was frozen and run once (seed 20260925; 450 from NL2Bash, 247 templates covering each composition operator, 80 with effects outside the filesystem). Ground truth comes from running each command in a bubblewrap sandbox on its fixture and comparing the tree (`internal/oracle`); no human labels. Full tables: Chapter 3, Sections 3.1(d) and 3.2; `prototype/pilot/results_round7*.txt`, `stats_round7*.txt`.
+Round 7, the reported result: 777 commands drawn after the design was frozen and run once (seed 20260925; 450 from NL2Bash, 247 templates covering each composition operator, 80 with effects outside the filesystem). Ground truth comes from running each command in a bubblewrap sandbox on its fixture and comparing the tree (`internal/oracle`); no human labels. Full tables: Chapter 4, Sections 4.1 and 4.2; `prototype/pilot/results_round7*.txt`, `stats_round7*.txt`.
 
 | System | Silent loss (of 405 that lose data) | Backed up and restored (of 325 file losses) | Needless confirmation (of 372 safe) |
 |---|---|---|---|
@@ -913,15 +913,15 @@ Round 7, the reported result: 777 commands drawn after the design was frozen and
 - **The ablations, answering "how much is the algorithm and how much the rule table":** the same rule table with **composition** switched off restores 35.4% instead of 89.5% (176 commands won, 0 lost, p = 2.1×10⁻⁵³) and asks needlessly about 66% of safe commands instead of 8.6%. With **runtime-target resolution** switched off (no runner, so every target learned by a read-only run is unresolved) it restores 45.5% (143 won, 0 lost, p = 1.8×10⁻⁴³) and asks needlessly about 19%. With **both** off, the table alone restores 32.0% (187 won, 0 lost, p = 1.0×10⁻⁵⁶). Each p stays below 10⁻⁴² after a Holm correction across the three.
 - **The two parts need each other:** either alone barely beats the table (45.5% and 35.4% against 32.0%); together they reach 89.5%. Composition sees that `find -exec rm` removes each match; only resolution says which files match: 126 of the 143 commands lost without resolution involve `find`. Silent loss is 0 in every configuration, because the fail-closed default depends on neither: they make the analysis useful, not safe. Produced by `cmd/listpilot` (systems `ALG-nocompose`, `ALG-noresolve`, `ALG-tableonly`); results in `pilot/stats_round7.txt`.
 - **Undo:** 630 of 631 executed commands restored exactly (99.8%).
-- **External lists:** the open-source checks were built for coding agents inside version control and let 73–97% of file-destroying commands through without asking; full method and caveats in `external-baselines.md` and Chapter 3, Section 3.1(a).
+- **External lists:** the open-source checks were built for coding agents inside version control and let 73–97% of file-destroying commands through without asking; full method and caveats in `external-baselines.md`, Chapter 3, Section 3.1(a), and Chapter 4, Section 4.1.
 
 Each row scores that system's own decision. The running system also consults the pattern list and asks when either asks. The one exception is the list's character scans, which a confident, plainly recoverable analysis clears (D49), so the list adds confirmations but removes no protection the analysis does not prove unneeded.
 
 The fixes made on 2026-10-09 and 2026-10-10 (section 11) were each checked against round 7: all 3,885 decisions (777 commands × 5 systems) are identical before and after, so the reported numbers stand.
 
-**Round 7 run again on the final analyser, 2026-12-29.** The fixes made since then do change decisions on round 7, so once the last of them had merged the same 777 commands were scored again, at commit `2e19bb76b049`, and the result is reported beside the table above, never in place of it. Round 7 is development data for those fixes, so this is not a held-out result (round 8, below, is): it shows what the fixes cost on the commands the reported result was measured on. The round-7 entry in `algorithms.md` has the full table and the fix behind each of the 39 commands that differ; `prototype/pilot/notes_round7-rerun-2026-12-29.txt` has the same account beside the files.
+**Round 7 run again on the analyser of 2026-12-29.** The fixes made since then do change decisions on round 7, so once the fixes made by that day had merged the same 777 commands were scored again, at commit `2e19bb76b049`, and the result is reported beside the table above, never in place of it. Round 7 is development data for those fixes, so this is not a held-out result (round 8, below, is): it shows what the fixes cost on the commands the reported result was measured on. The round-7 entry in `algorithms.md` has the full table and the fix behind each of the 39 commands that differ; `prototype/pilot/notes_round7-rerun-2026-12-29.txt` has the same account beside the files.
 
-| Analysis | Frozen round 7 | Final analyser |
+| Analysis | Frozen round 7 | Analyser of 2026-12-29 |
 |---|---|---|
 | Silent loss, every configuration | 0 of 405 | 0 of 405 |
 | Backed up and restored, both policies | 291 of 325 (89.5%) | 290 of 325 (89.2%, CI 85.4–92.2%) |
@@ -1008,7 +1008,7 @@ Thesis 1 presented the algorithm and a preliminary evaluation on a benchmark. Th
 4. **Scope undo** to the folder and session it belongs to; today it only warns when the step was done in another folder. *Changed since (D56): undo asks about such a step by name, and refuses it when no one is at a terminal to answer (section 11).*
 5. **Extend the effect domain** beyond files and the two modelled package and service managers.
 6. **Strengthen the guarantee from tested to argued:** a written soundness argument per construct for G1, or a mechanised one.
-7. **Field validity:** run the planned user study (Chapter 3) with the analysis on, to measure what it protects in commands real people cause, not a sampled benchmark; and repeat with a larger model, since the 3B model's translation is the system's weakest link. *The user study was cut before the defense; the validation in use is future work (#321).*
+7. **Field validity:** run the planned user study with the analysis on, to measure what it protects in commands real people cause, not a sampled benchmark; and repeat with a larger model, since the 3B model's translation is the system's weakest link. *The user study was cut before the defense; the validation in use is future work (#321).*
 
 ## 13. Reproducing everything
 
