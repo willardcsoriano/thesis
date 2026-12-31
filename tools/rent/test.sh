@@ -135,6 +135,10 @@ echo "ssh $who: $cmd" >> "$FAKE/remote"
 [ ! -e "$FAKE/fail/unreachable" ] || { echo "ssh: connect to host: Connection timed out" >&2; exit 255; }
 case $cmd in
   true) ;;
+  "command -v rsync >/dev/null")
+    [ "$who" = study ] || unexpected "$who: $cmd"
+    [ ! -e "$FAKE/fail/rsync-check-drops" ] || exit 255
+    [ ! -e "$FAKE/fail/no-remote-rsync" ] ;;
   "bash setup.sh system")
     [ "$who" = root ] || unexpected "$who: $cmd"
     [ ! -e "$FAKE/hang" ] || { touch "$FAKE/hanging"; /usr/bin/sleep 20; }
@@ -1271,6 +1275,21 @@ not_released "cannot reach $H1 over ssh"
 says "bash tools/rent/hold.sh admit $H1"
 says "To delete it WITHOUT its results: HCLOUD_CONTEXT=fake-context hcloud server delete $H1."
 gone "$got"
+
+release_setup "the server has no rsync"
+touch "$FAKE/fail/no-remote-rsync"
+hold release $H1
+not_released "the server has no rsync, which the fetch needs. Install it, then release again:"
+says "hold:   ssh -i $keyfile -o UserKnownHostsFile=$rent/out/$H1/known_hosts root@$BOX_ADDR 'apt-get update && apt-get install -y rsync'"
+same "no fetch was tried" "$(grep -c '^rsync ' "$FAKE/remote")" 0
+same "no staging left" "$(find "$rent/out/$H1" -maxdepth 1 -name 'fetch.*' | wc -l)" 0
+gone "$got"
+
+release_setup "the connection drops before the fetch"
+touch "$FAKE/fail/rsync-check-drops"
+hold release $H1
+not_released "lost the connection to $H1; release again."
+silent_on "has no rsync"
 
 for status in 23 24 1; do
   release_setup "rsync exits $status"

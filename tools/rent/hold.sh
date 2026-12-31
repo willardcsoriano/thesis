@@ -318,6 +318,19 @@ if [ "$cmd" = release ]; then
   on study true ||
     kept "cannot reach $name over ssh. If this machine's address changed: bash tools/rent/hold.sh admit $name. To delete it WITHOUT its results: HCLOUD_CONTEXT=$HCLOUD_CONTEXT hcloud server delete $name."
 
+  # Asked first: without it the fetch fails with a message that names nothing to do.
+  r=0
+  on study 'command -v rsync >/dev/null' || r=$?
+  case $r in
+    0) ;;
+    255) kept "lost the connection to $name; release again." ;;
+    *)
+      say "the server has no rsync, which the fetch needs. Install it, then release again:"
+      say "  ssh -i $key_file -o UserKnownHostsFile=$out/known_hosts root@$box 'apt-get update && apt-get install -y rsync'"
+      kept "rsync is missing on $name."
+      ;;
+  esac
+
   remote=/home/study/thesis/prototype/runs
   dest=$out/runs
   staging=$(mktemp -d "$out/fetch.XXXXXX")
