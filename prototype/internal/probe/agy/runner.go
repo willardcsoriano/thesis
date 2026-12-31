@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,7 +24,8 @@ import (
 // sign-in was refused, the model does not exist); the caller should stop.
 var ErrFatal = claudecode.ErrFatal
 
-// Runner runs study tasks through the sandboxed Antigravity CLI.
+// Runner runs study tasks through the sandboxed Antigravity CLI. One Runner
+// serves one batch: it counts the turns refused for quota across the tasks.
 type Runner struct {
 	Sandbox     Sandbox
 	Auth        Auth
@@ -32,6 +34,8 @@ type Runner struct {
 	RunID       string
 	Out         string    // run output folder; raw streams go in Out/raw
 	Log         io.Writer // progress and warnings; may be nil
+
+	refusals probe.Refusals
 }
 
 // Turn is one planned CLI invocation of a task.
@@ -119,7 +123,7 @@ type state struct {
 // verdict is taken whenever the task started. An error wrapping ErrFatal means
 // the run should stop; probe.ErrInterrupted and probe.ErrIncomplete say the
 // task did not finish.
-func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe.Record, error) {
+func (r *Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe.Record, error) {
 	if err := errors.Join(r.Auth.Validate(), r.Provider.Validate(r.Auth)); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrFatal, err)
 	}
@@ -193,11 +197,13 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 // runTurn runs one invocation, saves its stream and the transcripts, and
 // builds its records. ok is false when the turn timed out, was interrupted,
 // did not succeed, was never answered, or left records that may be missing
-// something. The records come back with any error. The key is redacted from everything saved, and
-// the pieces a reply is streamed in, across which it could be split, are
-// removed from the stream (Sanitize). With a sign-in, a turn whose access
-// token would not last it is not started.
-func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *state) ([]probe.Record, bool, error) {
+// something. A turn the CLI gave up on with status 429 is an error that says
+// so, probe.ErrIncomplete until it is the one that ends the batch
+// (probe.Refusals). The records come back with any error. The key is redacted
+// from everything saved, and the pieces a reply is streamed in, across which
+// it could be split, are removed from the stream (Sanitize). With a sign-in, a
+// turn whose access token would not last it is not started.
+func (r *Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *state) ([]probe.Record, bool, error) {
 	if s := r.Auth.SignIn; s != nil {
 		if err := s.Fresh(time.Now(), r.TurnTimeout); err != nil {
 			return nil, false, fmt.Errorf("%w: %v", ErrFatal, err)
@@ -284,6 +290,13 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *s
 			return records, false, fmt.Errorf("%w: %s (%s)", ErrFatal, why, probe.OneLine(s.Error, 300))
 		}
 	}
+	refused := !killed && s.Status == "ERROR" && code == http.StatusTooManyRequests
+	switch why, stop := r.refusals.Turn(turn.N == 0, s.Answered || len(records) > 0, refused); {
+	case stop:
+		return records, false, fmt.Errorf("%w: %s (%s)", ErrFatal, why, probe.OneLine(s.Error, 300))
+	case why != "":
+		return records, false, fmt.Errorf("%w: %s", probe.ErrIncomplete, why)
+	}
 	if silent {
 		why := fmt.Sprintf("the model never answered and the CLI reports no error (exit %d, status %q); see %s", res.Code, s.Status, stderrPath)
 		// Every task would meet on its first turn what this one did. A later
@@ -360,7 +373,8 @@ func recoveredTurn(s Session, exit int, reported, earlier bool) bool {
 
 // fatal says why a turn that failed with this status means the run should
 // stop, or "". Before the model has answered a first turn at all, any 4xx but
-// 429 is the setup's fault: Google answers 400 to a bad key.
+// 429 is the setup's fault: Google answers 400 to a bad key. A 429 is counted
+// instead (probe.Refusals).
 func fatal(code int, setup bool) string {
 	if why, ok := fatalStatus[code]; ok {
 		return why

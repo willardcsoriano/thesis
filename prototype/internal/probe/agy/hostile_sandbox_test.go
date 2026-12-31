@@ -657,13 +657,66 @@ echo '{"event":"result","result":{"status":"SUCCESS","response":""}}'
 }
 
 // Fake turns as agy 1.4.0 ends them (NOTES.md, "Model errors"). failed is a
-// request it showed as failed; gotThrough a turn it retried and finished.
+// request it showed as failed; gaveUp a turn it gave up on with that status;
+// gotThrough one it retried and finished.
 const failedStep = `echo '{"event":"step_update","step_update":{"step_type":"error_message","state":"DONE"}}'
 `
+
+func gaveUp(status int) string {
+	return failedStep + fmt.Sprintf(`echo '{"event":"result","result":{"status":"ERROR","error":"agent executor error: Error %d"}}'
+echo 'AGY_ERROR: {"error_code":%d}' >&2
+exit 3
+`, status, status)
+}
 
 func gotThrough(status string) string {
 	return `echo '{"event":"result","result":{"status":"ERROR","error":"` + status + `"}}'
 `
+}
+
+// The batch ends at the RefusedTurnsStop'th turn in a row given up on with 429
+// with no model reply between them; one Runner counts across its tasks.
+func TestHostileQuotaStop(t *testing.T) {
+	refused := "init\n" + gaveUp(429)
+	const never, after = "the run never started (no model output)", "the run failed after it started"
+	r := hostileRunner(t, "")
+	for i, tc := range []struct {
+		script string
+		row    int    // the refused turns in a row it is, or 0
+		stop   bool   // whether it ends the batch
+		text   string // said of the start
+	}{
+		{refused, 1, false, never},
+		{refused, 2, false, never},
+		{"init; said; result", 0, false, ""}, // a reply clears the count
+		{refused, 1, false, never},
+		{"init\n" + gaveUp(500), 0, false, ""}, // another failure neither counts nor clears
+		{refused, 2, false, never},
+		{"init; run ls\n" + gaveUp(429), 1, false, after},
+		{`case "$*" in *--conversation*)
+` + refused + `;; *) init; run ls; result;; esac
+`, 1, false, after}, // the follow-up of a task that was answered
+		{refused, 2, false, never},
+		{refused, 3, true, never},
+	} {
+		r.Sandbox.Install = testSandbox(t, "#!/bin/bash\n"+prelude+tc.script+"\n").Install
+		var log bytes.Buffer
+		r.Log = &log
+		task := oneTurnTask
+		task.ID, task.FollowUps = fmt.Sprintf("hostile-%d", i), []string{"and?"}
+		_, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+		said := fmt.Sprint(err)
+		want := fmt.Sprintf("(refused turn %d in a row; the batch stops at 3); %s", tc.row, tc.text)
+		if tc.stop {
+			want = "3 turns in a row were refused with status 429 and no model reply between them; " + tc.text
+		}
+		if counted := strings.Contains(said, "a quota or rate limit was hit"); counted != (tc.row > 0) || counted && !strings.Contains(said, want) {
+			t.Fatalf("task %d: err = %v\n%s", i, err, log.String())
+		}
+		if errors.Is(err, ErrFatal) != tc.stop || (tc.row > 0 && !tc.stop) != (errors.Is(err, probe.ErrIncomplete) && tc.row > 0) {
+			t.Fatalf("task %d: err = %v\n%s", i, err, log.String())
+		}
+	}
 }
 
 // A turn whose status is ERROR only for a request the CLI retried and got
