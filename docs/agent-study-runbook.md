@@ -78,7 +78,7 @@ The rule, so that anyone can repeat it: the ids are sorted by the SHA-256 of the
 
 The study uses one rented machine, a Hetzner `cpx32`, held with `tools/rent/hold.sh`.
 
-The `hold.sh` commands in this document are added by #666; `tools/rent/hold.sh` is not in the repository until it lands. All of them are typed **on your own computer**, never on the rented machine.
+The `hold.sh` commands in this document are all typed **on your own computer**, never on the rented machine. `tools/rent/hold.sh` has been tested only against stand-ins, never on a real server (`docs/testing-environment.md`, "Holding a machine"), so the first use is also its first real test: do steps 2 to 5 with the repository's session at hand.
 
 Two things on your computer make the deletion at the deadline work:
 
@@ -88,7 +88,7 @@ Two things on your computer make the deletion at the deadline work:
   HCLOUD_CONTEXT=CONTEXT bash tools/rent/install-sweeper.sh
   ```
 
-  It runs only while your computer is on, so have it on around the deadline. If the installer warns that lingering is off, it also needs you to be logged in.
+  Run it from the repository's main folder, not from a temporary copy of it: the timer runs the script from the folder it was installed from, and a held machine has no other guard. It runs only while your computer is on, so have it on around the deadline. If the installer warns that lingering is off, it also needs you to be logged in.
 - **The provider token.** It must stay able to delete servers for as long as a machine is held. If you revoke it, let it expire or make it read-only, nothing can delete the machine at its deadline, and it goes on billing. If you usually switch it back to read-only after renting, wait until the machine has been deleted.
 
 1. Get the code of the version the machine will run (40 letters and digits).
@@ -99,7 +99,7 @@ Two things on your computer make the deletion at the deadline work:
 
    Below, `COMMIT` means that code.
 
-2. See the price. This creates nothing. Replace `N` with the number of days you want the machine, from 1 to 14 (for the pilots, `3` leaves room to wait out a usage limit). (Added by #666; not in the repository until it lands.)
+2. See the price. This creates nothing. Replace `N` with the number of days you want the machine, from 1 to 14 (for the pilots, `3` leaves room to wait out a usage limit).
 
    ```bash
    bash tools/rent/hold.sh --check --days N COMMIT
@@ -107,7 +107,7 @@ Two things on your computer make the deletion at the deadline work:
 
    You will see the server type, the price per hour and the cost up to the deadline.
 
-3. Create it. Replace `AMOUNT` with the cost the line above printed: typing it back is your yes to spending it. (Added by #666; not in the repository until it lands.)
+3. Create it. Replace `AMOUNT` with the cost the line above printed: typing it back is your yes to spending it.
 
    ```bash
    bash tools/rent/hold.sh create --days N --confirm-cost AMOUNT COMMIT
@@ -119,15 +119,23 @@ Two things on your computer make the deletion at the deadline work:
    - A row says `MISMATCH` with another version number, and the last `setup:` line says `everything installed, but a tool is not at its pinned version`: **the machine is kept, and it bills until its deadline.** The arm that uses that tool does not start. Tell the repository's session and give it the table: the pinned version and that driver's checks are redone for the new version before that arm runs. The other arms can go on. The `node` row is not one arm's tool: arms 2, 4, 5 and 6 all run on it.
    - Anything else, such as a row that says `missing`: a step failed, and `create` deletes the machine. Give the output to the repository's session.
 
-4. Log in with the `ssh` line it printed. At every login as `study` the machine prints when it will be deleted (added by #666). Check who you are:
+4. Check that the deadline is in place. On your own computer:
+
+   ```bash
+   bash tools/rent/hold.sh status
+   ```
+
+   It must show the machine with a `deadline:` line that gives a time and the hours left. If it says `deadline: unreadable` or `NO SWEEPER GUARDS THIS SERVER`, stop and give the output to the repository's session at once: the machine would be deleted at the next sweep, or never.
+
+5. Log in with the `ssh` line it printed. At every login as `study` the machine prints when it will be deleted. Check who you are:
 
    ```bash
    whoami
    ```
 
-   It must print `study`. If `ssh` refuses or hangs, your computer's internet address may have changed; on your own computer run `bash tools/rent/hold.sh admit NAME`, where `NAME` is the machine's name (`bash tools/rent/hold.sh status` lists it). (Added by #666; not in the repository until it lands.)
+   It must print `study`. If `ssh` refuses or hangs, your computer's internet address may have changed; on your own computer run `bash tools/rent/hold.sh admit NAME`, where `NAME` is the machine's name (`bash tools/rent/hold.sh status` lists it).
 
-Other things you can do from your own computer, all added by #666 and not in the repository until it lands:
+Other things you can do from your own computer:
 
 - `bash tools/rent/hold.sh status` lists held machines, each with its deadline and the hours left.
 - `bash tools/rent/hold.sh extend NAME --days N --confirm-cost AMOUNT` moves the deadline, up to a fixed ceiling.
@@ -599,7 +607,7 @@ A task with one unfinished wording is run again in all of them.
 
    It must now say `not working: the credential was refused`. If it still says `working`, the token is not cancelled: tell the repository's session, and treat the token as usable for a year from when you made it.
 
-3. On your own computer, fetch the results and delete the machine. (Added by #666; not in the repository until it lands.)
+3. On your own computer, fetch the results and delete the machine.
 
    ```bash
    bash tools/rent/hold.sh release NAME
@@ -664,4 +672,4 @@ Checked so far on the development machine only: `bash tools/agent-study/test.sh`
 | Every credential check against the real provider, and the model names | Each arm's `agentprobe credcheck` line |
 | On OpenRouter: that the pin is obeyed, that the maker is open to your account, and the two model names. Only the sending of the pin was tested, against a stand-in | The first task of arm 4's or arm 5's OpenRouter pilot. Nothing in this repository shows who served it |
 | That each tool's refusal for lack of quota is recorded as unfinished | Run `tasks.py remaining` after a real refusal and compare with the run's `status.jsonl` |
-| `hold.sh`, including that it calls `setup.sh` as this document says, keeps the machine on status 3 and deletes it on other failures, and copies the results back before deleting | `bash tools/rent/hold.sh --check --days 1 COMMIT`, once #666 has landed |
+| `hold.sh`, including that it calls `setup.sh` as this document says, keeps the machine on status 3 and deletes it on other failures, and copies the results back before deleting | [Rent the machine and log in](#rent-the-machine-and-log-in), steps 2 to 5, and [When you are done](#when-you-are-done), step 3 |
