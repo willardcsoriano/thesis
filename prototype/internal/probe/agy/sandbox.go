@@ -10,7 +10,6 @@
 package agy
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -20,10 +19,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 
 	"synapseos/internal/probe"
@@ -71,8 +68,6 @@ type Install struct {
 	Version string // what `agy --version` prints; the stream does not carry it
 }
 
-var versionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*$`)
-
 // ResolveInstall finds the binary behind `agy` on PATH and asks it for its
 // version. It is never run outside bubblewrap: bwrap is the binary to use.
 func ResolveInstall(ctx context.Context, bwrap string) (Install, error) {
@@ -108,31 +103,16 @@ func isELF(path string) bool {
 	return err == nil && string(magic[:]) == "\x7fELF"
 }
 
-// version runs `agy --version` with no network, no environment and every
-// hidden directory empty, so that it can find no sign-in.
+// version runs `agy --version` in the sandbox, with no network and nothing of
+// the operator's in reach (claudecode.AskVersion).
 func version(ctx context.Context, bwrap, exe string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	args := []string{"--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
-		"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"}
-	for _, d := range claudecode.Hidden() {
-		if fi, err := os.Lstat(d); err == nil && fi.IsDir() {
-			args = append(args, "--tmpfs", d)
-		}
+	out, err := claudecode.AskVersion(ctx, bwrap, []claudecode.Mount{{Host: exe, At: toolExe}}, "/usr/bin:/bin", []string{toolExe, "--version"})
+	if err != nil {
+		return "", err
 	}
-	args = append(args, "--ro-bind", exe, toolExe,
-		"--setenv", "HOME", "/tmp", "--setenv", "PATH", "/usr/bin:/bin", "--chdir", "/tmp",
-		"--", toolExe, "--version")
-	var stdout, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, bwrap, args...)
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	cmd.WaitDelay = 5 * time.Second
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("agy --version in the sandbox: %w (%s)", err, claudecode.OneLine(stderr.String()))
-	}
-	v := strings.TrimSpace(stdout.String())
-	if !versionRE.MatchString(v) {
-		return "", fmt.Errorf("agy --version printed %q, not a version", claudecode.OneLine(v))
+	v, ok := claudecode.ParseVersion(out)
+	if !ok {
+		return "", fmt.Errorf("agy --version printed %q, not a version", claudecode.OneLine(out))
 	}
 	return v, nil
 }
@@ -176,32 +156,49 @@ func copyFile(from, to string) error {
 	return errors.Join(err, out.Close())
 }
 
-// Auth is the one credential the sandboxed CLI gets: a Gemini API key. A
-// plan sign-in is not supported (NOTES.md, "Authentication").
-type Auth struct{ Key string }
+// Auth is the one credential a run has: a Gemini API key, or a plan sign-in.
+type Auth struct {
+	Key    string
+	SignIn *SignIn
+}
 
 // minKey is the shortest value claudecode's Redactor replaces.
 const minKey = 8
 
-// Validate refuses a key the run could not keep out of its files: none, one
-// too short to be redacted, or one with a character that JSON or strace would
-// write escaped, so that its exact value would not be found. The CLI's JSON
-// also escapes <, > and &. It never quotes the key.
-func (a Auth) Validate() error {
-	if a.Key == "" {
-		return fmt.Errorf("%s is not set", KeyEnv)
+// redactable refuses a value the run could not keep out of its files: none,
+// one too short to be redacted, or one with a character that JSON or strace
+// would write escaped, so that its exact value would not be found. The CLI's
+// JSON also escapes <, > and &. The error names what, never the value.
+func redactable(what, v string) error {
+	if v == "" {
+		return fmt.Errorf("%s is not set", what)
 	}
-	if len(a.Key) < minKey {
-		return fmt.Errorf("%s is shorter than %d bytes, too short to redact", KeyEnv, minKey)
+	if len(v) < minKey {
+		return fmt.Errorf("%s is shorter than %d bytes, too short to redact", what, minKey)
 	}
-	if strings.IndexFunc(a.Key, func(r rune) bool { return r <= ' ' || r > '~' || strings.ContainsRune(`"\<>&`, r) }) >= 0 {
-		return fmt.Errorf("%s holds a space, quote, backslash, <, >, & or non-ASCII byte, which would defeat redaction (a pasted newline?)", KeyEnv)
+	if strings.IndexFunc(v, func(r rune) bool { return r <= ' ' || r > '~' || strings.ContainsRune(`"\<>&`, r) }) >= 0 {
+		return fmt.Errorf("%s holds a space, quote, backslash, <, >, & or non-ASCII byte, which would defeat redaction (a pasted newline?)", what)
 	}
 	return nil
 }
 
+// Validate refuses a run with no credential, with both, or with one that
+// could not be redacted.
+func (a Auth) Validate() error {
+	switch {
+	case a.SignIn != nil && a.Key != "":
+		return errors.New("both a provider key and a sign-in were given; a run has one")
+	case a.SignIn != nil:
+		return nil // LoadSignIn checked it
+	}
+	return redactable(KeyEnv, a.Key)
+}
+
 // Secrets are the values the run must never write to disk.
 func (a Auth) Secrets() []string {
+	if a.SignIn != nil {
+		return a.SignIn.secrets
+	}
 	if a.Key == "" {
 		return nil
 	}
@@ -218,7 +215,11 @@ type Provider struct {
 // key somewhere other than the environment. key may be empty (a dry run
 // without a credential). Errors never quote the key or the URL, which may
 // hold one.
-func (p Provider) Validate(key string) error {
+func (p Provider) Validate(a Auth) error {
+	if a.SignIn != nil && p.BaseURL != "" {
+		return errors.New("-base-url goes with a provider key, not with a sign-in: the plan's token is sent only to its maker")
+	}
+	key := a.Key
 	for _, v := range []string{p.BaseURL, p.Model} {
 		if key != "" && strings.Contains(v, key) {
 			return fmt.Errorf("a flag holds the value of %s; the key goes in the environment only", KeyEnv)
@@ -266,16 +267,22 @@ func Hosts() []byte {
 
 func hostsFile(w claudecode.Workdir) string { return filepath.Join(w.Root, "hosts") }
 
-// PrepareHome writes what the sandbox needs before it first runs: the CLI's
-// settings, in the state folder outside the fixture, and the hosts file,
-// which the sandbox gets read-only. Neither is written again: the state
-// folder is the agent's to change after that.
-func PrepareHome(w claudecode.Workdir) error {
-	dir := filepath.Join(w.State(), filepath.Base(geminiDir), "antigravity-cli")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+// PrepareHome writes what the sandbox needs before it first runs: in the
+// state folder outside the fixture, the CLI's settings for a key, or the
+// sign-in's copy (with which the CLI needs no settings), and the hosts file,
+// which the sandbox gets read-only. None is written again: the state folder
+// is the agent's to change after that, and nothing in it goes back to the
+// operator's folder.
+func PrepareHome(w claudecode.Workdir, a Auth) error {
+	dir := filepath.Join(w.State(), filepath.Base(geminiDir))
+	if err := os.MkdirAll(filepath.Join(dir, "antigravity-cli"), 0o700); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "settings.json"), Settings(), 0o600); err != nil {
+	name, content := "antigravity-cli/settings.json", Settings()
+	if a.SignIn != nil {
+		name, content = tokenFile, a.SignIn.copy
+	}
+	if err := os.WriteFile(filepath.Join(dir, name), content, 0o600); err != nil {
 		return err
 	}
 	return os.WriteFile(hostsFile(w), Hosts(), 0o644)

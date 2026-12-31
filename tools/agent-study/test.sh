@@ -196,7 +196,7 @@ mkdir -p "$root/root/.ssh"
 echo "made-up public key" >"$root/root/.ssh/authorized_keys"
 : >"$log"
 check "system succeeds on a fresh server" system
-for pkg in bubblewrap passt strace util-linux ripgrep python3 git curl tmux rsync; do
+for pkg in bubblewrap passt strace util-linux ripgrep python3 git curl tmux rsync dbus-daemon; do
 	check "  it installs $pkg" grep -qE "^apt-get install .* $pkg( |$)" "$log"
 done
 check "  it creates the user with no password" has "$log" "useradd -m -d /home/study -s /bin/bash -p * study"

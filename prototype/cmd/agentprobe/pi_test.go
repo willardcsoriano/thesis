@@ -27,10 +27,16 @@ func piArgs(out string, extra ...string) []string {
 // out, and a "node" that runs its entry script with bash.
 func fakePi(t *testing.T, script string) string {
 	t.Helper()
+	return fakePiAt(t, pi.TestedVersion, script)
+}
+
+// fakePiAt is fakePi at a given version.
+func fakePiAt(t *testing.T, version, script string) string {
+	t.Helper()
 	root := t.TempDir()
 	bin, pkg := filepath.Join(root, "bin"), filepath.Join(root, "pi-coding-agent")
 	for p, body := range map[string]string{
-		filepath.Join(pkg, "package.json"): `{"name":"@earendil-works/pi-coding-agent","version":"0.0.0-test"}`,
+		filepath.Join(pkg, "package.json"): `{"name":"@earendil-works/pi-coding-agent","version":"` + version + `"}`,
 		filepath.Join(pkg, "cli.js"):       "#!/usr/bin/env node\n" + script,
 		filepath.Join(bin, "node"):         "#!/bin/sh\nf=$1\nshift\nexec /bin/bash \"$f\" \"$@\"\n",
 	} {

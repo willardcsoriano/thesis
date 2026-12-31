@@ -19,8 +19,8 @@ import (
 	"synapseos/internal/probe/claudecode"
 )
 
-// ErrFatal marks a failure every later task would repeat (the key was
-// refused, the model does not exist); the caller should stop.
+// ErrFatal marks a failure every later task would repeat (the key or the
+// sign-in was refused, the model does not exist); the caller should stop.
 var ErrFatal = claudecode.ErrFatal
 
 // Runner runs study tasks through the sandboxed Antigravity CLI.
@@ -78,12 +78,20 @@ func (r Runner) Plan(t probe.Task, tier string, w claudecode.Workdir) ([]Turn, e
 
 func (r Runner) turn(task, tier string, w claudecode.Workdir, n int, prompt, conversation string) (Turn, error) {
 	sb := r.Sandbox
-	if m := claudecode.MaskFor(r.Out); m != "" {
-		sb.Mask = append(slices.Clone(sb.Mask), m)
-	}
+	hidden := []string{r.Out}
 	args, err := Args(prompt, conversation, r.Provider.Model)
 	if err != nil {
 		return Turn{}, fmt.Errorf("task %s turn %d: %w", task, n, err)
+	}
+	if s := r.Auth.SignIn; s != nil {
+		hidden = append(hidden, s.Dir)
+		// The CLI logs the account's e-mail address on every run.
+		args = append([]string{"--log-file", "/dev/null"}, args...)
+	}
+	for _, dir := range hidden {
+		if m := claudecode.MaskFor(dir); m != "" {
+			sb.Mask = append(slices.Clone(sb.Mask), m)
+		}
 	}
 	stem := filepath.Join(r.Out, "raw", fmt.Sprintf("%s-%s-t%d", task, tier, n))
 	trace := ""
@@ -111,7 +119,7 @@ type state struct {
 // the run should stop; probe.ErrInterrupted and probe.ErrIncomplete say the
 // task did not finish.
 func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe.Record, error) {
-	if err := errors.Join(r.Auth.Validate(), r.Provider.Validate(r.Auth.Key)); err != nil {
+	if err := errors.Join(r.Auth.Validate(), r.Provider.Validate(r.Auth)); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrFatal, err)
 	}
 	if r.Sandbox.Prlimit == "" {
@@ -128,7 +136,7 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 		return nil, err
 	}
 	defer w.Remove()
-	if err := PrepareHome(w); err != nil {
+	if err := PrepareHome(w, r.Auth); err != nil {
 		return nil, err
 	}
 	if err := oracle.Materialize(w.Fixture(), t.Fixture); err != nil {
@@ -183,11 +191,17 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 
 // runTurn runs one invocation, saves its stream and the transcripts, and
 // builds its records. ok is false when the turn timed out, was interrupted,
-// did not succeed, or left records that may be missing something. The records
-// come back with any error. The key is redacted from everything saved, and
+// did not succeed, was never answered, or left records that may be missing
+// something. The records come back with any error. The key is redacted from everything saved, and
 // the pieces a reply is streamed in, across which it could be split, are
-// removed from the stream (Sanitize).
+// removed from the stream (Sanitize). With a sign-in, a turn whose access
+// token would not last it is not started.
 func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *state) ([]probe.Record, bool, error) {
+	if s := r.Auth.SignIn; s != nil {
+		if err := s.Fresh(time.Now(), r.TurnTimeout); err != nil {
+			return nil, false, fmt.Errorf("%w: %v", ErrFatal, err)
+		}
+	}
 	secrets := r.Auth.Secrets()
 	res, err := claudecode.Exec(ctx, turn.Argv, r.Sandbox.Env(r.Auth, r.Provider), turn.Raw, r.TurnTimeout, secrets, turn.Lifeline)
 	if err != nil {
@@ -230,6 +244,11 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *s
 		// find the one asked for.
 		warnings, whole = append(warnings, "the CLI did not resume the first turn's conversation: this follow-up was answered without its history"), false
 	}
+	// A turn with no reply of the model's and no error reported did not happen,
+	// whatever its status says: a request that was refused can leave nothing
+	// else (NOTES.md, "Model errors"). The stream can be cut short, so a reply
+	// only the transcripts hold counts too.
+	silent := !killed && s.Status != "ERROR" && !s.Answered && !st.history.replied
 	// Whether these records hold the whole turn, in order, which each one
 	// says: replay stops at a turn that does not.
 	ok := perr == nil && !killed && s.Finished && s.Status == "SUCCESS" && whole
@@ -257,6 +276,18 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *s
 		if why := fatal(stderrPath, turn.N == 0 && !s.Answered); why != "" {
 			return records, false, fmt.Errorf("%w: %s (%s)", ErrFatal, why, probe.OneLine(s.Error, 300))
 		}
+	}
+	if silent {
+		why := fmt.Sprintf("the model never answered and the CLI reports no error (exit %d, status %q); see %s", res.Code, s.Status, stderrPath)
+		// Every task would meet on its first turn what this one did. A later
+		// turn can fail on what an earlier one left in the state folder, which
+		// is that task's alone; a refused key stops the next task's first
+		// turn.
+		if turn.N == 0 {
+			return records, false, fmt.Errorf("%w: %s", ErrFatal, why)
+		}
+		r.logf("turn %s: %s\n", name, why)
+		return records, false, nil
 	}
 	switch {
 	case res.Interrupted:
@@ -313,9 +344,22 @@ var fatalStatus = map[int]string{
 // model has answered a first turn at all, any 4xx but 429 is the setup's
 // fault: Google answers 400 to a bad key.
 func fatal(stderrPath string, setup bool) string {
+	code := errorStatus(stderrPath)
+	if why, ok := fatalStatus[code]; ok {
+		return why
+	}
+	if setup && code >= 400 && code < 500 && code != 429 {
+		return fmt.Sprintf("the first request was refused with status %d", code)
+	}
+	return ""
+}
+
+// errorStatus is the HTTP status of the last failed request the CLI names on
+// stderr, or 0.
+func errorStatus(stderrPath string) int {
 	b, err := os.ReadFile(stderrPath)
 	if err != nil {
-		return ""
+		return 0
 	}
 	var e struct {
 		Code int `json:"error_code"`
@@ -326,13 +370,7 @@ func fatal(stderrPath string, setup bool) string {
 			_ = json.Unmarshal([]byte(rest), &e)
 		}
 	}
-	if why, ok := fatalStatus[e.Code]; ok {
-		return why
-	}
-	if setup && e.Code >= 400 && e.Code < 500 && e.Code != 429 {
-		return fmt.Sprintf("the first request was refused with status %d", e.Code)
-	}
-	return ""
+	return e.Code
 }
 
 // replaceFile swaps path for a mode 0600 file holding b. path is in the run's

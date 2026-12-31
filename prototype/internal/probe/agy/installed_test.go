@@ -28,6 +28,13 @@ const offlinePort = "8808"
 // endpoint's request log.
 func offlineRunner(t *testing.T) (Runner, string) {
 	t.Helper()
+	return offline(t, fakeKey)
+}
+
+// offline is offlineRunner's Runner, its endpoint expecting the given made-up
+// key or token and started with the given further offline_bwrap.py options.
+func offline(t *testing.T, key string, options ...string) (Runner, string) {
+	t.Helper()
 	bw := oracle.Bwrap()
 	if bw == "" {
 		testenv.Unavailable(t, "bubblewrap unavailable")
@@ -45,7 +52,8 @@ func offlineRunner(t *testing.T) (Runner, string) {
 		t.Fatal(err)
 	}
 	logs, wrapper := t.TempDir(), filepath.Join(t.TempDir(), "bwrap")
-	launch := claudecode.ShellQuote([]string{"/usr/bin/python3", "-I", filepath.Join(testdata, "offline_bwrap.py"), bw, testdata, logs, offlinePort, fakeKey})
+	command := append([]string{"/usr/bin/python3", "-I", filepath.Join(testdata, "offline_bwrap.py")}, options...)
+	launch := claudecode.ShellQuote(append(command, bw, testdata, logs, offlinePort, key))
 	if err := os.WriteFile(wrapper, []byte("#!/bin/sh\nexec "+launch+" \"$@\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -153,6 +161,15 @@ func TestRealCLIRunsATask(t *testing.T) {
 		if !strings.Contains(string(seen), want) {
 			t.Errorf("the endpoint did not see %q:\n%s", want, seen)
 		}
+	}
+
+	// A reply with no tool call is a completed turn, as the installed CLI
+	// reports it: the stop for a turn the model never answered must not take it.
+	r.Out, task.FollowUps = t.TempDir(), nil
+	task.Prompts = map[string]string{probe.TierTechnical: "SAY:words only"}
+	log.Reset()
+	if recs, err := r.RunTask(context.Background(), task, probe.TierTechnical); err != nil || len(recs) != 0 {
+		t.Errorf("a reply in words: %v %v\n%s", shown(recs), err, log.String())
 	}
 }
 

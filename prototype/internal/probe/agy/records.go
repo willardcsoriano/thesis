@@ -40,6 +40,10 @@ type History struct {
 	// conversation nobody announced: it is recorded after the main ones, and
 	// when it ran beside them is unknown.
 	aside bool
+	// replied is set by Records when a transcript holds a reply of the model's
+	// that no earlier turn recorded. The CLI keeps one for every reply it
+	// receives, an empty one too, and none for a request that was refused.
+	replied bool
 }
 
 // Records builds one turn's records. The transcripts are where they come from,
@@ -50,7 +54,7 @@ type History struct {
 //
 // h is updated, so that the next turn records only what it added.
 func (h *History) Records(base probe.Record, s Session, transcripts map[string][]byte) (records []probe.Record, warnings []string, whole bool) {
-	whole, h.aside = true, false
+	whole, h.aside, h.replied = true, false, false
 	warn := func(format string, args ...any) {
 		warnings, whole = append(warnings, fmt.Sprintf(format, args...)), false
 	}
@@ -121,6 +125,7 @@ func (h *History) Records(base probe.Record, s Session, transcripts map[string][
 			if e.Type != "PLANNER_RESPONSE" {
 				continue
 			}
+			h.replied = true
 			for j, call := range e.ToolCalls {
 				index := e.StepIndex + 1 + j
 				res, answered := results[index]

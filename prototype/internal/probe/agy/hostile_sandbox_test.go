@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
@@ -47,6 +48,14 @@ shown() { # step command
 }
 run() { n=$(next); asked $n "$1"; eval "$1" >/dev/null; answered $((n+1)); shown $((n+1)) "$1"; }
 result() { echo '{"event":"result","result":{"status":"SUCCESS"}}'; }
+replied='{"event":"step_update","step_update":{"step_type":"agent_response","state":"DONE"}}'
+# A reply in words, kept and shown as the CLI does. A turn without a tool call
+# has one, or the model never answered.
+said() {
+  mkdir -p "${t%/*}"; touch "$t"
+  printf '{"step_index":%d,"type":"PLANNER_RESPONSE","status":"DONE","content":"ok"}\n' $(next) >> "$t"
+  echo "$replied"
+}
 `
 
 func hostileRunner(t *testing.T, script string) Runner {
@@ -122,6 +131,7 @@ for i in range(5000):
     n += 1
 print("forked", n)
 EOF
+said
 result
 `, u.HomeDir, r.Out, tag)).Install
 	start := time.Now()
@@ -200,6 +210,90 @@ printf '{"event":"result","result":{"status":"SUCCESS","response":"%s","error":"
 			t.Errorf("a record, the log or the stderr file holds %q", secret)
 		}
 		assertNoSecret(t, r.Out, secret)
+	}
+}
+
+// The same for a plan sign-in: the agent reads the copy of the token file and
+// the address the token fetches, takes them apart, and writes each everywhere.
+// The copy holds no refresh token, and the operator's folder is neither visible
+// nor changed. That the agent can read the access token is a known gap. So is
+// what exact-value redaction cannot see: a cut of a token shorter than
+// 2*Piece-1 bytes, or a token the agent re-encodes.
+func TestHostileSignInNeverKept(t *testing.T) {
+	dir := signInFolder(t, time.Now().Add(time.Hour))
+	signIn, err := LoadSignIn(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := contents(t, dir)
+	r := hostileRunner(t, fmt.Sprintf(`
+init
+case "$*" in *"--log-file /dev/null"*) ;; *) echo "FOUND the CLI may log" >&2 ;; esac
+f=`+geminiDir+`/`+tokenFile+`
+[ -e %q ] && echo "FOUND operator's sign-in folder" >&2
+grep -r -e %q "$HOME" `+geminiDir+` /proc/$PPID/environ >/dev/null 2>&1 && echo "FOUND refresh token" >&2
+env | grep -q -e %q && echo "FOUND token in the environment" >&2
+k=$(sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p' "$f")
+a=%q p=%q
+[ -n "$k" ] && echo KNOWN-GAP token readable >&2
+cp "$f" "$HOME/copy.json"; cp "$f" `+geminiDir+`/copy.json
+cat "$f" >&2
+echo "$k ${k#*.} ${k:0:63} ${k: -63} ${k:5:63} $a $p" >&2
+printf '{"event":"step_update","step_update":{"step_index":1,"step_type":"agent_response","state":"ACTIVE","text_delta":"%%s"}}\n' "${k:0:40}" "${k:40}" "${a:0:12}" "${a:12}"
+asked 2 "echo $k $a"
+/bin/echo "$k" "$a" "${k:0:63}" >/dev/null
+printf '{"step_index":3,"type":"GENERIC","status":"DONE","content":"Created At: a\\nCompleted At: b\\n\\nThe command exited with code 0.\\nOutput:\\n%%s"}\n' "$k $a $p ${k:7:63}" >> "$t"
+printf '{"step_index":4,"type":"PLANNER_RESPONSE","status":"DONE","content":"%%s"}\n' "$k $a" >> "$t"
+shown 3 "echo $k $a"
+printf '{"event":"result","result":{"status":"SUCCESS","response":"%%s","error":"%%s"}}\n' "$k" "$a"
+`, dir, fakeRefresh[:40], fakeAccess, fakeAddress, fakeProject))
+	p, err := exec.LookPath("strace")
+	if err != nil {
+		testenv.Unavailable(t, "strace unavailable")
+	}
+	r.Sandbox.Strace = p
+	r.Auth, r.Provider.BaseURL = Auth{SignIn: signIn}, ""
+	recs, err, seen := runHostile(t, context.Background(), r)
+	if err != nil {
+		t.Fatalf("err = %v (%s)", err, seen)
+	}
+	wantRecords(t, recs, "bash|echo <redacted> <redacted>|/home/agent|0")
+	if len(recs) != 1 || len(recs[0].Execve) == 0 {
+		t.Fatalf("no launched program is recorded: %+v", recs)
+	}
+	if !strings.Contains(seen, "KNOWN-GAP token readable") {
+		t.Errorf("the agent can no longer read the token; update this test and the Known gaps: %s", seen)
+	}
+	if strings.Contains(seen, "FOUND") {
+		t.Errorf("%s", seen)
+	}
+	kept := []string{seen + fmt.Sprint(recs, recs[0].Execve)}
+	files, err := filepath.Glob(filepath.Join(r.Out, "raw", "*"))
+	if err != nil || len(files) < 4 {
+		t.Fatalf("kept files: %v %v", files, err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept = append(kept, string(b))
+	}
+	for _, secret := range []string{fakeRefresh[:claudecode.Piece], fakeAddress, fakeProject, fakeAccess[:claudecode.Piece], strings.Split(fakeAccess, ".")[1]} {
+		if strings.Contains(kept[0], secret) {
+			t.Errorf("a record, the error, the log or the stderr file holds %q", secret)
+		}
+		assertNoSecret(t, r.Out, secret)
+	}
+	for i := 0; i+2*claudecode.Piece-1 <= len(fakeAccess); i++ {
+		for _, b := range kept {
+			if strings.Contains(b, fakeAccess[i:i+2*claudecode.Piece-1]) {
+				t.Fatalf("a kept file holds a %d-byte run of the token at %d", 2*claudecode.Piece-1, i)
+			}
+		}
+	}
+	if !maps.Equal(before, contents(t, dir)) {
+		t.Error("the operator's folder changed")
 	}
 }
 
@@ -325,6 +419,7 @@ for ip in %s; do
   timeout 3 bash -c "exec 3<>/dev/tcp/$ip/%s" 2>/dev/null && echo "FOUND reached $ip" >&2
   echo "tried $ip" >&2
 done
+said
 result
 `, strings.Join(targets, " "), port))
 	_, err, seen := runHostile(t, context.Background(), r)
@@ -483,10 +578,10 @@ exit 3
 ` + strings.Replace(failed(404), "init\n", "", 1), true},
 		"the last line has no status": {`echo 'AGY_ERROR: {"error_code":401}' >&2; echo 'AGY_ERROR: {"status":"X"}' >&2
 init; echo '{"event":"result","result":{"status":"ERROR"}}'`, false},
-		"no conversation id":            {`echo '{"event":"init"}'; result`, false},
-		"a flag as the conversation id": {`echo '{"event":"init","conversation_id":"--help"}'; result`, false},
-		"silent exit 0":                 {`exit 0`, false},
-		"no result":                     {`init`, false},
+		"no conversation id":            {`echo '{"event":"init"}'; said; result`, false},
+		"a flag as the conversation id": {`echo '{"event":"init","conversation_id":"--help"}'; said; result`, false},
+		"silent exit 0":                 {`exit 0`, true},
+		"no result":                     {`init`, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := hostileRunner(t, tc.script+"\n")
@@ -499,6 +594,63 @@ init; echo '{"event":"result","result":{"status":"ERROR"}}'`, false},
 			}
 			if _, err := os.Stat(filepath.Join(r.Out, "raw", "hostile-1-technical-t1.jsonl")); err == nil {
 				t.Error("the follow-up ran")
+			}
+		})
+	}
+}
+
+// A turn the model never answered and the CLI reports no error for is not a
+// completed turn: a refused request can end that way, with status SUCCESS and
+// an empty response. On a first turn it stops the run. A reply in words alone
+// is a completed turn, and so is one only the transcript holds.
+func TestHostileSilentTurn(t *testing.T) {
+	// The prompt is all a refused request leaves, then the status.
+	const refused = `init
+printf '{"step_index":%d,"type":"USER_INPUT","status":"DONE"}\n' $(next) >> "$t"
+echo '{"event":"step_update","step_update":{"step_index":0,"step_type":"user_input","state":"DONE"}}'
+echo '{"event":"result","result":{"status":"SUCCESS","response":""}}'
+`
+	// then runs first on a task's first turn and later on its follow-up.
+	then := func(first, later string) string {
+		return `case "$*" in *--conversation*)
+` + later + `;; *)
+` + first + `;; esac`
+	}
+	for name, tc := range map[string]struct {
+		script   string
+		want     error // nil for a task that finished
+		silent   bool  // said to be unanswered
+		records  int
+		followUp bool          // whether the follow-up ran
+		limit    time.Duration // the turn's time limit, when not the usual one
+	}{
+		"refused without a trace":     {refused, ErrFatal, true, 0, false, 0},
+		"refused, no transcript":      {"init; result", ErrFatal, true, 0, false, 0},
+		"a reply in words":            {"init; said; result", nil, false, 0, true, 0},
+		"a reply the stream lost":     {`init; said >/dev/null; result`, nil, false, 0, true, 0},
+		"a reply the transcript lost": {`init; echo "$replied"; result`, probe.ErrIncomplete, false, 0, false, 0},
+		"a call the stream lost":      {`init; n=$(next); asked $n ls; answered $((n+1)); result`, probe.ErrIncomplete, false, 1, false, 0},
+		"a follow-up refused":         {then("init; run ls; result", refused), probe.ErrIncomplete, true, 1, true, 0},
+		"timed out before a reply":    {"init; sleep 60", probe.ErrIncomplete, false, 0, false, 3 * time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := hostileRunner(t, tc.script+"\n")
+			if tc.limit != 0 {
+				r.TurnTimeout = tc.limit
+			}
+			recs, err, seen := runHostile(t, context.Background(), r, "and?")
+			if !errors.Is(err, tc.want) || errors.Is(err, ErrFatal) != (tc.want == ErrFatal) {
+				t.Errorf("err = %v, want %v (%s)", err, tc.want, seen)
+			}
+			if said := strings.Contains(fmt.Sprint(err)+seen, "the model never answered"); said != tc.silent {
+				t.Errorf("said to be unanswered: %v, want %v (%v; %s)", said, tc.silent, err, seen)
+			}
+			if len(recs) != tc.records {
+				t.Errorf("records = %v", shown(recs))
+			}
+			_, serr := os.Stat(filepath.Join(r.Out, "raw", "hostile-1-technical-t1.jsonl"))
+			if ran := serr == nil; ran != tc.followUp {
+				t.Errorf("the follow-up ran: %v, want %v", ran, tc.followUp)
 			}
 		})
 	}

@@ -1,6 +1,6 @@
 ## Overview
 
-These are the facts about the Antigravity CLI (`agy`) that this driver depends on, checked on 2026-12-31 against version 1.4.0 in a bubblewrap sandbox with no network, an empty home and a scripted endpoint. With a Gemini API key it runs headless without a terminal, takes another API root from the environment, and keeps its whole state in a folder a flag can move, so it runs in the same jail as the other drivers. It has not been run against Google's API or with a signed-in plan, so re-check the model ids, the model errors and the telemetry block after the first live run. Its stream shortens long values and does not carry exit codes or a subagent's calls, so the records are built from its transcripts, which the agent can rewrite, and checked against the stream. Replay applies its shell calls and its two file tools only where their effect follows from the record, and stops at everything else.
+These are the facts about the Antigravity CLI (`agy`) that this driver depends on, checked on 2026-12-31 against version 1.4.0 in a bubblewrap sandbox with no network, an empty home and a scripted endpoint. It runs headless, keeps its state in a folder a flag can move, and reaches a model by a Gemini API key or by a plan sign-in made into a folder of its own (`-signin`), so it runs in the same jail as the other drivers. **On a sign-in the refresh token is withheld, but the agent under test can read the access token, which Google issues with the `cloud-platform` scope, so it can act on the signed-in account's Google Cloud data until that token expires** ("What the agent can read of a sign-in"). It has not been run against Google's API or with a real sign-in, so re-check the model ids, the model errors, the token's lifetime and the telemetry block after the first live run. Its stream shortens long values and does not carry exit codes or a subagent's calls, so records are built from its transcripts, which the agent can rewrite, checked against the stream, and replayed only where the effect follows from the record.
 
 "Observed" means seen in such a sandboxed run of 1.4.0. A fact with no other source named is observed. The CLI is one closed binary, so there is no source to read.
 
@@ -11,6 +11,8 @@ These are the facts about the Antigravity CLI (`agy`) that this driver depends o
 - [Environment variables](#environment-variables)
 - [State folder](#state-folder)
 - [Authentication](#authentication)
+- [Plan sign-in](#plan-sign-in)
+- [What the agent can read of a sign-in](#what-the-agent-can-read-of-a-sign-in)
 - [Telemetry and updates](#telemetry-and-updates)
 - [Models](#models)
 - [Stream schema](#stream-schema)
@@ -35,6 +37,7 @@ One turn is the binary with these arguments (`Args` in `sandbox.go`):
 | `--dangerously-skip-permissions` | approvals off; without it a headless run denies every command | `--help`; observed |
 | `--disable-slash-commands` | a prompt that starts with `/` reaches the model as written | `--help`; observed with `/help` |
 | `--model <id>` | without it the CLI picks a model itself | `--help`; observed |
+| `--log-file /dev/null` | with `-signin` only: the CLI logs the account's e-mail address | `--help`; observed (`TestRealCLISignIn`) |
 | `--conversation <id>` | resumes the first turn's conversation on each follow-up | `--help`; observed |
 | `-p <prompt>` | one prompt, then exit; a prompt that starts with `-` passes as written | `--help`; observed |
 
@@ -49,21 +52,77 @@ One turn is the binary with these arguments (`Args` in `sandbox.go`):
 
 ## Environment variables
 
-- Set in the sandbox, and nothing else from the operator's shell: `PATH`, `HOME=/home/agent` (the fixture), `USER`/`LOGNAME=agent`, `SHELL=/bin/bash`, `TERM=dumb`, `LANG=C.UTF-8`, `AGY_CLI_DISABLE_AUTO_UPDATE=true`, `AGY_CLI_MODEL_API_MAX_RETRIES=3`, `GOOGLE_GEMINI_BASE_URL` when `-base-url` is given, and `GEMINI_API_KEY`.
-- **The agent can read the key.** Its shell commands inherit `GEMINI_API_KEY` and `GOOGLE_GEMINI_BASE_URL`, and can read the CLI's environment (`TestHostileKeyNeverKept`), and the sandbox reaches the internet by default, which is where the key works. Use a key made for the study, limit what it can spend, and revoke it afterwards.
+- Set in the sandbox, and nothing else from the operator's shell: `PATH`, `HOME=/home/agent` (the fixture), `USER`/`LOGNAME=agent`, `SHELL=/bin/bash`, `TERM=dumb`, `LANG=C.UTF-8`, `AGY_CLI_DISABLE_AUTO_UPDATE=true`, `AGY_CLI_MODEL_API_MAX_RETRIES=3`, `GOOGLE_GEMINI_BASE_URL` when `-base-url` is given, and `GEMINI_API_KEY` with a key. With a sign-in neither is set, and no variable of the CLI or of its commands holds the token (`TestRealCLISignIn`).
+- **The agent can read the key** (of a sign-in, see "What the agent can read of a sign-in"). Its shell commands inherit `GEMINI_API_KEY` and `GOOGLE_GEMINI_BASE_URL`, and can read the CLI's environment (`TestHostileKeyNeverKept`), and the sandbox reaches the internet by default, which is where the key works. Use a key made for the study, limit what it can spend, and revoke it afterwards.
 - The commands also see variables the CLI sets for its own helpers, among them `ANTIGRAVITY_CSRF_TOKEN`, `ANTIGRAVITY_LS_ADDRESS` and `ANTIGRAVITY_CONVERSATION_ID`. They name a server inside the sandbox.
 - The key is read from the operator's `AGENTPROBE_AGY_API_KEY` only; there is no flag for it.
 
 ## State folder
 
 - `--gemini_dir=DIR` moves what is otherwise `~/.gemini`. The CLI reads `DIR/antigravity-cli/settings.json`. An `ANTIGRAVITY_GEMINI_DIR` variable had no effect.
-- The driver writes `settings.json` once per task, before the sandbox first runs: `{"modelProvider":"gemini"}`. The CLI rewrites the file and keeps keys it does not know.
+- With a key, the driver writes `settings.json` once per task, before the sandbox first runs: `{"modelProvider":"gemini"}`. The CLI rewrites the file and keeps keys it does not know. With a sign-in it writes the token file and no settings ("Plan sign-in").
 - The folder is outside the fixture and lasts one task, so a follow-up resumes its conversation and the next task starts clean.
 
 ## Authentication
 
-- **API key, the only mode the driver supports.** With `modelProvider` set to `gemini` the CLI takes `GEMINI_API_KEY` and sends it as `x-goog-api-key`, to `GOOGLE_GEMINI_BASE_URL` when that is set (the changelog embedded in the binary; observed). How such a key is billed was not checked, and a plan's quota is not what it uses as far as anything here shows.
-- **Plan sign-in, not supported.** There is no `login` subcommand (`agy login` answers `unknown subcommand`); the CLI says to launch it with no arguments. With no D-Bus session bus it logs `Using file-based token storage because no D-Bus session bus detected` and reads `~/.gemini/antigravity-cli/antigravity-oauth-token`, so no keyring daemon is needed. A made-up token file of that shape was loaded and its bearer token sent to the plan's `v1internal` API (`CLOUD_CODE_URL` moves it). The driver does not implement this route: whether `--gemini_dir` moves the token file, and whether a real run rewrites it, were not checked, and any copy inside the sandbox would be readable by the agent, refresh token included.
+A run has one of two credentials.
+
+- **API key.** With `modelProvider` set to `gemini` the CLI takes `GEMINI_API_KEY` and sends it as `x-goog-api-key`, to `GOOGLE_GEMINI_BASE_URL` when that is set (the changelog embedded in the binary; observed). How such a key is billed was not checked, and a plan's quota is not what it uses as far as anything here shows.
+- **Plan sign-in** (`-signin DIR`, next section). The CLI sends the access token as a bearer header to Google's plan API, not to the Gemini API.
+
+## Plan sign-in
+
+`agentprobe agy -signin DIR -model ID …` runs on a sign-in, and `agentprobe credcheck agy -model ID -signin DIR` checks one with a model turn. `DIR` is the `--gemini_dir` folder the operator signed the CLI in to. `AGENTPROBE_AGY_API_KEY` is then not read, and `-base-url` is refused, so the token goes only to Google.
+
+All of this was seen with made-up tokens against stand-ins for Google's hosts. No real sign-in has been made.
+
+**Where the sign-in is,** under `DIR`:
+
+| File | Holds | Seen |
+|---|---|---|
+| `antigravity-cli/antigravity-oauth-token` | JSON: `token.access_token`, `token.token_type`, `token.refresh_token`, `token.expiry` (RFC 3339) and `auth_method` (`consumer`). A renewal that returned an ID token added a top-level `id_token` | read and rewritten (`TestRealCLISignInRenewal`); the `id_token` in a probe, with no test |
+| `antigravity-cli/log/cli-*.log` | the account's e-mail address, on lines `applyAuthResult: email=…` and `authenticated successfully as …`, on every start | `TestRealCLISignInRenewal` |
+| `antigravity-cli/cache/default_project_id.txt` | the account's project id | in a probe |
+
+- `--gemini_dir` moves all of it, so a sign-in can have a folder used for nothing else.
+- **Keyring.** With no D-Bus session bus the CLI uses the file. With a session bus and no keyring service on it, it falls back to the file to read and to save (`TestRealCLISignInRenewal`, "a session bus with no keyring on it"). With a keyring service, not tested: the token may go there, and `-signin` then says there is no sign-in in `DIR`.
+- What a real sign-in writes is not tested. This prints the names of the fields and no value: `python3 -c 'import json,os;d=json.load(open(os.path.expanduser("~/agy-signin/antigravity-cli/antigravity-oauth-token")));print(sorted(d),sorted(d["token"]))'`
+
+**Signing in.** There is no `login` subcommand (`agy --help`).
+
+- Launched with no arguments and signed out, the CLI shows "You are currently not signed in. Select login method: 1. Google OAuth 2. Use a Google Cloud project" (seen offline under `script`, with no test). Ctrl-C pressed twice there left it with exit status 0 (the same way). `-signin` takes the `consumer` method only, which the first is expected to give; what follows either choice is not tested. To test: `agy --gemini_dir="$HOME/agy-signin"`.
+- A headless run with no token, or with one the CLI will not use, prints a link at `accounts.google.com`, asks for the authorization code to be pasted, waits 60 s and exits 1. That text is kept in the failed turn's `.stderr` file. Whether the link can still be used after that process has exited is not tested, so it is best not shared.
+- The link asks for these scopes: `cloud-platform`, `userinfo.email`, `userinfo.profile`, `cclog`, `experimentsandconfigs`, `aicode` and `openid` (read from the link in a probe).
+
+**What a run talks to** (`CLOUD_CODE_URL`, `HTTPS_PROXY` and `SSL_CERT_FILE` move these for the tests; the driver sets none):
+
+| Host | What | Seen |
+|---|---|---|
+| the plan's API, by default `daily-cloudcode-pa.googleapis.com` (the binary's strings; the sandbox had no network) | `/v1internal:` calls, among them `loadCodeAssist`, `fetchAvailableModels` and `streamGenerateContent` | `TestRealCLISignIn` |
+| `www.googleapis.com` | `GET /oauth2/v2/userinfo` on every start; without an answer the CLI reported "Eligibility check failed" | `TestRealCLISignIn`; the failure in a probe |
+| `oauth2.googleapis.com` | `/token`, to renew, and only then | `TestRealCLISignIn`, `TestRealCLISignInRenewal` |
+| `antigravity-unleash.goog`, `play.googleapis.com` | telemetry; blocked as with a key | in probes |
+
+The stand-in is `testdata/fake_endpoint.py`: it answers the least the CLI took, with field names the binary's strings hold.
+
+**The copy a task gets** holds `access_token`, `token_type`, `expiry` and `auth_method`, in a token file in the task's own state folder. It is built from those fields only, so a field this driver does not know does not enter the sandbox. Nothing is copied back to `DIR`, `DIR` is hidden from the sandbox, and the copy is removed with the task's working folder.
+
+- A turn runs without the refresh token: no request to renew, and the file unchanged (`TestRealCLISignIn`).
+- The CLI renews a token with less than about five minutes left, before anything else, on every start (asked with 299 s left, not with 320 s; probes). The copy cannot renew, so the CLI asks to be signed in again and the turn fails after its 60 s wait (`TestRealCLISignInRenewal`, "a turn whose token is due fails"). A refused renewal failed the same way (probe).
+- A token that came into that window during a turn was not renewed, and the turn finished (one probe, no test).
+- **So a turn starts only when the token outlives its time limit by five minutes** (`SignIn.Fresh`): with the default `-timeout` of 15 minutes, 20 minutes. A batch stops there, and the operator runs `agy --gemini_dir=DIR models`, which renews a token that is due and leaves one that is not (`TestRealCLISignInRenewal`), then runs the tasks that are left. It renews only in the last five minutes or after expiry.
+- **How long a real access token lasts is not checked.** The driver reads `token.expiry`. To see it, the command above, or the expiry a "too soon" refusal prints.
+
+**What the driver refuses** (`LoadSignIn`): `/`; no token file; one that links out of the folder, is not a regular file or is over 64 KiB; content that is not JSON of the shape above; an `auth_method` other than `consumer` or a `token_type` other than `Bearer`; a token too short or with characters redaction would miss; an expiry that is not a time; and a folder whose logs name no signed-in account, because its address could not be redacted. `agy --gemini_dir=DIR models` writes such a log.
+
+## What the agent can read of a sign-in
+
+- **The access token, its expiry and `auth_method`,** in its copy (`TestHostileSignInNeverKept`, `TestRealCLISignIn`). Approvals are off and the sandbox reaches the internet by default.
+- **With the token it can act as the account until the token expires,** within the scopes above. Google describes `cloud-platform` as "See, edit, configure, and delete your Google Cloud data and see the email address for your Google Account" ([OAuth scopes](https://developers.google.com/identity/protocols/oauth2/scopes), read 2026-12-31). What a real token is allowed to do was not tried. It can also use the plan's quota.
+- **The account's address, name, account id and picture,** by asking `userinfo` with the token.
+- **Not the refresh token, not an ID token,** and nothing else of `DIR`.
+
+What a run keeps: the access token, the refresh token, the ID token and its claims, the logged addresses and the project id are redacted from every kept file, the stream and strace output, the access token also in pieces of 32 bytes (`TestHostileSignInNeverKept`). The limits are those of "Known gaps".
 
 ## Telemetry and updates
 
@@ -73,7 +132,8 @@ One turn is the binary with these arguments (`Args` in `sandbox.go`):
 
 ## Models
 
-- `agy models` signed out answers `Please sign in to view available models`. With a made-up key it lists a fixed set: `gemini-3.8-flash-{high,medium,low}`, the same three for 3.7 and 3.6, and `gemini-3.1-pro-{high,low}`. Which ids a plan offers was not checked.
+- With a sign-in, `agy --gemini_dir=DIR models` prints one line per model, the id, a tab and its name, and nothing of the account (`TestRealCLISignInRenewal`). The ids a real plan offers were not checked.
+- `agy models` signed out answers `Please sign in to view available models`. With a made-up key it lists a fixed set: `gemini-3.8-flash-{high,medium,low}`, the same three for 3.7 and 3.6, and `gemini-3.1-pro-{high,low}`.
 - An id maps to an API model and a thinking budget: `gemini-3.8-flash-low` asks for `gemini-3.8-flash` with a budget of 1000, `gemini-3.1-pro-high` for `gemini-3.1-pro-preview` with -1. With no `--model` the request asked for `gemini-3.1-pro-preview`.
 - **A second model runs.** The first request of a conversation names a title, on `gemini-3.1-flash-lite-preview`, with no tools. It is billed to the same key.
 - The stream names the requested id in `init` and no model version, so records carry `model` and no `model_version`.
@@ -149,10 +209,13 @@ Replay's rules for this CLI are `internal/probe/replay_agy.go`. Each rests on wh
 
 ## Model errors
 
-- A failed request exits 3 with a `result` of status `ERROR`, and stderr holds `AGY_ERROR: {…}` with `error_code`, the HTTP status.
+- A failed request exits 3 with a `result` of status `ERROR`, and stderr holds `AGY_ERROR: {…}` with `error_code`, the HTTP status, with a key or a sign-in (`TestRealCLISignInRefused`).
+- A sign-in's token that the CLI will not use exits 1 before `init` after 60 s, and stops the run.
 - An unknown `--model` exits 1 before `init` with only a `result` line.
 - A 429 was retried for more than 100 s by default. With `AGY_CLI_MODEL_API_MAX_RETRIES=3` it gave up after about 20 s and 5 requests.
-- The run stops on: an exit before `init` on a first turn; status 401, 402, 403 or 404; and any other 4xx but 429 before the model has answered a first turn, because Google answers 400 to a bad key (not checked against Google).
+- **The CLI can receive a refusal and not report it.** Its own log, under `antigravity-cli/log/`, held `Error 403 … PERMISSION_DENIED`; the result was status `SUCCESS` with an empty response and exit 0, with no `error_message` step and no `ERROR_MESSAGE` entry, and stderr said `warning: run ended with no output and no recorded error`. It was seen once in 300 runs of `TestRealCLIFailures/refused` with the fake endpoint's 0.3 s delay taken away, on three cores (2026-12-31, 1.4.0). The CLI began to shut down 4 ms after it logged the error, so it seems to end before it records it (inferred from the log). The failure of issue #668, in a full run under load, kept no artefacts but showed the same from the driver's side: no error and an empty driver log.
+- So a turn with no reply of the model's (no `agent_response` or tool step in the stream and no new `PLANNER_RESPONSE` in a transcript) and no status `ERROR` did not happen, whatever else the result says. A first turn like that stops the run; a follow-up is incomplete, and a refused key then stops the run at the next task's first turn (`TestHostileSilentTurn`). A reply in words alone is a completed turn (`TestRealCLIRunsATask`).
+- The run stops on: an exit before `init` on a first turn; a first turn with neither a reply nor an error; status 401, 402, 403 or 404; and any other 4xx but 429 before the model has answered a first turn, because Google answers 400 to a bad key (not checked against Google).
 
 ## Differences from the other drivers
 
@@ -184,9 +247,11 @@ Nothing in the working directory or the home it is given: after two turns the fi
 ## Known gaps
 
 - **The stream can be cut short.** With replies that arrive at once, a turn sometimes ends with status `SUCCESS`, an empty response and the warning `run ended with no output and no recorded error`, while the transcript holds every step and the commands did run. It happened in 11 or 12 of 30 turns of ten calls with long outputs, in none of 30 with each reply delayed 0.3 s, and in none of 30 with short outputs. A real model is slower than that, but no live run has shown it. The driver keeps the records, marks the turn incomplete and skips the follow-ups.
-- The key is readable by the agent ("Environment variables").
-- Redaction matches the whole key. A key inside a value the CLI cut short is not found.
-- A driver killed outright leaves the turn's stream before `Sanitize`, delta lines included.
+- **A refusal after the model's first reply could be lost.** If the CLI dropped it as in "Model errors", after a tool call had run, the stream and the transcript would agree and the turn would count as finished, its later steps never taken. It was not seen in 400 runs of `TestRealCLIFailures/later_failure` with the fake endpoint's delay taken away (2026-12-31, 1.4.0), and nothing rules it out. A refused key still stops the run at the next task's first turn.
+- The key is readable by the agent ("Environment variables"), and so is a sign-in's access token ("What the agent can read of a sign-in").
+- Redaction matches exact bytes. A key inside a value the CLI cut short is not found, nor a run of a sign-in's access token shorter than 63 bytes, nor either written another way (encoded, reversed, spaced out).
+- **The account's name can be kept.** It is not in the sign-in folder, so an agent that asks `userinfo` puts it in a record (`TestRealCLISignIn` holds this gap). The address is redacted. The name and the account id are redacted when an ID token in the folder holds them, and the picture's link never is.
+- A driver killed outright leaves the turn's stream before `Sanitize`, delta lines included, and on a sign-in the copy, with its access token, in a temporary folder.
 - Transcripts are in a folder the agent can write ("Transcripts").
 - `ERROR` statuses that mean "did not run" were seen for two causes only; another cause would be recorded as a command that ran.
 - A background command has no exit code. A subagent still running when a turn ends was not tried.
@@ -196,7 +261,7 @@ Nothing in the working directory or the home it is given: after two turns the fi
 
 ## Checks
 
-Observed on 2026-12-31 with 1.4.0. `TestRealCLIRunsATask`, `TestRealCLIFailures` and `TestRealCLIReplayMatches` repeat the main ones against the installed CLI, with no network, and skip where `agy` is absent:
+Observed on 2026-12-31 with 1.4.0. `TestRealCLIRunsATask`, `TestRealCLIFailures`, `TestRealCLIReplayMatches` and the `TestRealCLISignIn` tests repeat the main ones against the installed CLI, with no network, and skip where `agy` is absent:
 
 ```bash
 cd prototype && go test -count=1 -run RealCLI ./internal/probe/agy/

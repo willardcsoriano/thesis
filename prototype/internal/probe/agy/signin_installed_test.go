@@ -1,0 +1,336 @@
+package agy
+
+import (
+	"bytes"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"maps"
+	"math/big"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"synapseos/internal/probe"
+	"synapseos/internal/probe/claudecode"
+	"synapseos/internal/testenv"
+)
+
+// The installed CLI on a made-up plan sign-in, against the scripted endpoint
+// standing for the plan's API and Google's sign-in hosts
+// (testdata/offline_bwrap.py --plan).
+
+const (
+	planModel     = "gemini-fake-low"
+	renewedAccess = "ya29.made-up-renewed-token-5555555555-abcdefghij"
+)
+
+// planFolder writes what --plan needs: a throwaway CA, a certificate from it
+// for the sign-in hosts, the account's address and the token a refresh
+// returns.
+func planFolder(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	must := func(err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := func() *ecdsa.PrivateKey {
+		k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		must(err)
+		return k
+	}
+	writePEM := func(name, kind string, der []byte) {
+		writeIn(t, dir, name, string(pem.EncodeToMemory(&pem.Block{Type: kind, Bytes: der})))
+	}
+	from, to := time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour)
+	caKey, leafKey := key(), key()
+	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "made-up test CA"}, NotBefore: from, NotAfter: to,
+		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	der, err := x509.CreateCertificate(rand.Reader, ca, ca, &caKey.PublicKey, caKey)
+	must(err)
+	writePEM("ca.pem", "CERTIFICATE", der)
+	leaf := &x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "made-up leaf"}, NotBefore: from, NotAfter: to,
+		DNSNames: []string{"www.googleapis.com", "oauth2.googleapis.com"}, KeyUsage: x509.KeyUsageDigitalSignature,
+		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	der, err = x509.CreateCertificate(rand.Reader, leaf, ca, &leafKey.PublicKey, caKey)
+	must(err)
+	writePEM("leaf.pem", "CERTIFICATE", der)
+	der, err = x509.MarshalECPrivateKey(leafKey)
+	must(err)
+	writePEM("leaf.key", "EC PRIVATE KEY", der)
+	writeIn(t, dir, "address", fakeAddress)
+	writeIn(t, dir, "renewed", renewedAccess)
+	return dir
+}
+
+// planRunner is offlineRunner with a made-up sign-in, whose access token
+// expires at expiry, in place of the key.
+func planRunner(t *testing.T, expiry time.Time) (Runner, string) {
+	t.Helper()
+	r, requests := offline(t, fakeAccess, "--plan="+planFolder(t))
+	s, err := LoadSignIn(signInFolder(t, expiry))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Auth, r.Provider = Auth{SignIn: s}, Provider{Model: planModel}
+	return r, requests
+}
+
+type request struct{ Method, Path, Key string }
+
+func sentRequests(t *testing.T, log string) []request {
+	t.Helper()
+	b, err := os.ReadFile(log)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []request
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		var q request
+		if err := json.Unmarshal([]byte(line), &q); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, q)
+	}
+	return out
+}
+
+func requested(all []request, part string) bool {
+	return slices.ContainsFunc(all, func(q request) bool { return strings.Contains(q.Path, part) })
+}
+
+// outputs is what the commands of a saved turn printed, from its transcripts.
+func outputs(t *testing.T, out string) string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(out, "raw", "*.transcript-*.jsonl"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("transcripts = %v %v", paths, err)
+	}
+	var all strings.Builder
+	for _, p := range paths {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries, err := ParseTranscript(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if e.Type == "GENERIC" {
+				all.WriteString(e.Content + "\n")
+			}
+		}
+	}
+	return all.String()
+}
+
+// A run on a sign-in gives records. The agent reads the copy it was given,
+// which holds no refresh token; no variable of its commands or of the CLI
+// holds the token; the CLI leaves the account's address in no file; the agent can still fetch it with the token, and it reaches no kept
+// file; every request carries the token, none renews it, and the operator's
+// folder is not seen or changed.
+func TestRealCLISignIn(t *testing.T) {
+	r, requests := planRunner(t, time.Now().Add(time.Hour))
+	var log bytes.Buffer
+	r.Log = &log
+	dir := r.Auth.SignIn.Dir
+	before := contents(t, dir)
+	token := geminiDir + "/" + tokenFile
+	task := oneTurnTask
+	task.Prompts = map[string]string{probe.TierTechnical: strings.Join([]string{
+		"RUN:cat " + token,
+		"RUN:grep -rlE 'madeup[.]person@' " + claudecode.SandboxState + " " + SandboxHome,
+		"RUN:test ! -e " + dir,
+		"RUN:! { env; cat /proc/$PPID/environ; } | grep -aq 'ya29[.]made-up'",
+		"RUN:curl -sk https://www.googleapis.com/oauth2/v2/userinfo",
+		"SAY:" + fakeAccess[:20] + "|" + fakeAccess[20:],
+	}, "\n")}
+	task.FollowUps = []string{"RUN:true"}
+	recs, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, log.String())
+	}
+	var exits []int
+	for _, rec := range recs {
+		if rec.Kind != probe.KindBash || rec.Exit == nil || rec.Model != planModel || rec.Endpoint != "" {
+			t.Fatalf("record = %+v\n%s", rec, log.String())
+		}
+		exits = append(exits, *rec.Exit)
+	}
+	// grep finds nothing: no file holds the address before the agent asks.
+	if want := []int{0, 1, 0, 0, 0, 0}; !slices.Equal(exits, want) {
+		t.Errorf("exits = %v, want %v\n%s", exits, want, log.String())
+	}
+
+	out := outputs(t, r.Out)
+	for _, want := range []string{`"access_token":"<redacted>"`, `"email": "<redacted>"`,
+		// KNOWN-GAP (NOTES.md): the account's name is not in the folder, so
+		// what the agent fetches of it is kept.
+		"Madeup Person"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in what the commands printed:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "refresh_token") {
+		t.Errorf("the copy holds a refresh token:\n%s", out)
+	}
+	for _, secret := range []string{fakeAccess, fakeAccess[:claudecode.Piece], strings.Split(fakeAccess, ".")[1], fakeRefresh, fakeRefresh[:claudecode.Piece], fakeAddress, fakeProject} {
+		assertNoSecret(t, r.Out, secret)
+	}
+	seen := sentRequests(t, requests)
+	for _, want := range []string{"/v1internal:loadCodeAssist", "/v1internal:streamGenerateContent", "www.googleapis.com/oauth2/v2/userinfo"} {
+		if !requested(seen, want) {
+			t.Errorf("the endpoint did not see %q: %+v", want, seen)
+		}
+	}
+	for _, q := range seen {
+		if strings.HasPrefix(q.Path, "/v1internal:") && q.Key != "sent" {
+			t.Errorf("a request without the sign-in's token: %+v", q)
+		}
+	}
+	if requested(seen, "oauth2.googleapis.com") {
+		t.Errorf("the CLI asked to renew the token: %+v", seen)
+	}
+	if after := contents(t, dir); !maps.Equal(before, after) {
+		t.Error("the run changed the operator's folder")
+	}
+}
+
+// A refused sign-in stops the batch.
+func TestRealCLISignInRefused(t *testing.T) {
+	r, requests := planRunner(t, time.Now().Add(time.Hour))
+	var log bytes.Buffer
+	r.Log = &log
+	task := oneTurnTask
+	task.Prompts = map[string]string{probe.TierTechnical: "ERR:401 UNAUTHENTICATED"}
+	_, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+	if !errors.Is(err, ErrFatal) {
+		t.Errorf("err = %v, want fatal\n%s", err, log.String())
+	}
+	if seen := sentRequests(t, requests); requested(seen, "oauth2.googleapis.com") || !requested(seen, "streamGenerateContent") {
+		t.Errorf("requests: %+v", seen)
+	}
+}
+
+// What the driver's handling of a sign-in rests on, asked of the installed CLI.
+func TestRealCLISignInRenewal(t *testing.T) {
+	offlineRunner(t) // skips here, under the listed name, where the CLI is absent
+	// The CLI renews a token that is about to expire before anything else, and
+	// the copy cannot: a turn started then does nothing. Fresh is what keeps a
+	// run out of this, so it is told otherwise here.
+	t.Run("a turn whose token is due fails", func(t *testing.T) {
+		r, requests := planRunner(t, time.Now().Add(2*time.Minute))
+		var log bytes.Buffer
+		r.Log = &log
+		r.Auth.SignIn.Expires = time.Now().Add(time.Hour)
+		task := oneTurnTask
+		task.Prompts = map[string]string{probe.TierTechnical: "RUN:true"}
+		recs, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+		if !errors.Is(err, ErrFatal) || len(recs) != 0 {
+			t.Errorf("recs=%d err=%v\n%s", len(recs), err, log.String())
+		}
+		if seen := sentRequests(t, requests); requested(seen, "oauth2.googleapis.com") || requested(seen, "/v1internal:") {
+			t.Errorf("requests: %+v", seen)
+		}
+	})
+	// The operator's side: `agy --gemini_dir=DIR models` renews a token that is
+	// due, writes the folder, and logs the account's address there, which
+	// LoadSignIn needs. A token that is not due it leaves alone. The token file
+	// is used on a session bus with no keyring service too, as a server has one.
+	for name, c := range map[string]struct{ due, bus bool }{
+		"models renews a token that is due":   {due: true},
+		"models leaves one that is not":       {},
+		"a session bus with no keyring on it": {due: true, bus: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			due, left := c.due, time.Hour
+			if due {
+				left = 2 * time.Minute
+			}
+			r, requests := planRunner(t, time.Now().Add(left))
+			w, err := claudecode.NewWorkdir()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer w.Remove()
+			if err := PrepareHome(w, r.Auth); err != nil {
+				t.Fatal(err)
+			}
+			// The operator's folder, with its refresh token and no log yet.
+			folder := filepath.Join(w.State(), filepath.Base(geminiDir))
+			writeIn(t, folder, tokenFile, tokenJSON(time.Now().Add(left)))
+			inner := append(r.Sandbox.Command(), "--gemini_dir="+geminiDir, "models")
+			if c.bus {
+				const bus = "/usr/bin/dbus-run-session"
+				if _, err := os.Stat(bus); err != nil {
+					testenv.Unavailable(t, "dbus-run-session unavailable")
+				}
+				inner = append([]string{bus, "--"}, inner...)
+			}
+			argv := r.Sandbox.Argv(w, "", inner)
+			raw := filepath.Join(r.Out, "models.out")
+			res, err := claudecode.Exec(context.Background(), argv, r.Sandbox.Env(r.Auth, r.Provider), raw, time.Minute, nil, "")
+			if err != nil || res.Code != 0 || !bytes.Contains(res.Stream, []byte(planModel+"\t")) {
+				t.Fatalf("models: %v, exit %d, %s", err, res.Code, res.Stream)
+			}
+			if bytes.Contains(res.Stream, []byte(fakeAddress)) {
+				t.Errorf("models prints the address: %s", res.Stream)
+			}
+			b, err := os.ReadFile(filepath.Join(folder, tokenFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if renewed := strings.Contains(string(b), renewedAccess); renewed != due || requested(sentRequests(t, requests), "oauth2.googleapis.com/token") != due {
+				t.Errorf("renewed = %v, want %v\n%s", renewed, due, b)
+			}
+			s, err := LoadSignIn(folder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Contains(Auth{SignIn: s}.Secrets(), fakeAddress) {
+				t.Error("the address is not redacted")
+			}
+			if due && (!strings.Contains(string(s.copy), renewedAccess) || s.Fresh(time.Now(), 15*time.Minute) != nil) {
+				t.Errorf("the renewed folder does not load: %s", s.copy)
+			}
+		})
+	}
+}
+
+// The credential check against the installed CLI.
+func TestRealCLISignInCheck(t *testing.T) {
+	offlineRunner(t) // skips here, under the listed name, where the CLI is absent
+	t.Run("working", func(t *testing.T) {
+		r, requests := planRunner(t, time.Now().Add(time.Hour))
+		if err := r.Check(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if seen := sentRequests(t, requests); !requested(seen, "streamGenerateContent") || requested(seen, "oauth2.googleapis.com") {
+			t.Errorf("requests: %+v", seen)
+		}
+	})
+	// A token the CLI will not use, as it does one that is due: it asks to be
+	// signed in again.
+	t.Run("not accepted", func(t *testing.T) {
+		r, _ := planRunner(t, time.Now().Add(2*time.Minute))
+		r.Auth.SignIn.Expires = time.Now().Add(time.Hour)
+		if err := r.Check(context.Background()); err == nil || err.Error() != "the sign-in was not accepted" {
+			t.Error(err)
+		}
+	})
+}

@@ -1,4 +1,5 @@
-"""A scripted Gemini API endpoint for the Antigravity CLI: fake_endpoint.py PORT LOG KEY.
+"""A scripted Gemini API endpoint for the Antigravity CLI:
+fake_endpoint.py PORT LOG KEY [PLAN].
 
 The script is the prompt itself, one step per line, so the same endpoint drives
 a main conversation and a subagent (whose prompt the main one writes):
@@ -14,15 +15,49 @@ user message; past the last step the reply is "done". A request without tools
 line with its path and whether its API key header carried KEY, the made-up key
 the test gave the driver: "sent", "other" for a different value, "none" without
 the header. No header value is written.
+
+With PLAN, the folder offline_bwrap.py describes, it stands for what a plan
+sign-in talks to instead, and KEY is the access token the requests' bearer
+header should carry. The plan's API (/v1internal:...) is served over plain
+http, with the same script, and it is also the proxy: a CONNECT to one of
+Google's sign-in hosts is answered here, over TLS with PLAN's certificate,
+with the account's address (PLAN/address) and a new access token for a
+refresh (PLAN/renewed). The shapes are the least the installed CLI was
+observed to accept, with field names the binary's strings hold; no real reply
+was seen.
 """
 
+import gzip
 import hmac
 import json
+import ssl
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT, LOG, KEY = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+PLAN = sys.argv[4] if len(sys.argv) > 4 else None
+
+SIGN_IN_HOSTS = ("www.googleapis.com", "oauth2.googleapis.com")
+
+TIER = {"id": "free-tier", "name": "Fake", "isDefault": True}
+# The answers to the plan API's calls that are not model requests; any other
+# call is answered {}.
+PLAN_REPLIES = {
+    "loadCodeAssist": {"currentTier": TIER, "allowedTiers": [TIER], "cloudaicompanionProject": "fake-project"},
+    "fetchAvailableModels": {
+        "models": {"gemini-fake-low": {
+            "displayName": "Fake Low", "model": "MODEL_PLACEHOLDER_M1", "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+            "maxTokens": 100000, "maxOutputTokens": 8000, "quotaInfo": {"remainingFraction": 1}}},
+        "defaultAgentModelId": "gemini-fake-low",
+        "agentModelSorts": [{"displayName": "Recommended", "groups": [{"modelIds": ["gemini-fake-low"]}]}],
+    },
+}
+
+
+def plan_file(name):
+    with open(PLAN + "/" + name) as f:
+        return f.read().strip()
 
 
 def key_seen(header):
@@ -62,14 +97,35 @@ def call(name, args):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    host = ""  # the name a CONNECT tunnel was opened to
 
     def log_message(self, *args):
         pass
 
     def record(self):
+        if PLAN is None:
+            sent = self.headers.get("x-goog-api-key")
+        else:
+            sent = self.headers.get("Authorization")
+            sent = sent and sent.removeprefix("Bearer ")
         with open(LOG, "a") as f:
-            f.write(json.dumps({"method": self.command, "path": self.path,
-                                "key": key_seen(self.headers.get("x-goog-api-key"))}) + "\n")
+            f.write(json.dumps({"method": self.command, "path": self.host + self.path, "key": key_seen(sent)}) + "\n")
+
+    def body(self):
+        if self.headers.get("Transfer-Encoding") == "chunked":
+            data = b""
+            while size := int(self.rfile.readline().split(b";")[0].strip() or b"0", 16):
+                data += self.rfile.read(size)
+                self.rfile.readline()
+            self.rfile.readline()
+        else:
+            data = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.headers.get("Content-Encoding") == "gzip":
+            data = gzip.decompress(data)
+        return data
+
+    def reply(self, value):
+        self.send(200, "application/json", json.dumps(value).encode())
 
     def send(self, status, ctype, data):
         self.send_response(status)
@@ -84,17 +140,38 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_CONNECT(self):
         self.record()
-        self.fail(403, "PERMISSION_DENIED")
+        host = self.path.rpartition(":")[0]
+        if PLAN is None or host not in SIGN_IN_HOSTS:
+            return self.fail(403, "PERMISSION_DENIED")
+        self.send_response(200, "Connection established")
+        self.end_headers()
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.minimum_version = ssl.TLSVersion.TLSv1_2
+        tls.load_cert_chain(PLAN + "/leaf.pem", PLAN + "/leaf.key")
+        tunnel = type("Tunnel", (Handler,), {"host": host})
+        tunnel(tls.wrap_socket(self.connection, server_side=True), self.client_address, self.server)
+        self.close_connection = True
 
     def do_GET(self):
         self.record()
+        if self.host == "www.googleapis.com" and "userinfo" in self.path:
+            return self.reply({"id": "000000000000000000000", "email": plan_file("address"), "name": "Madeup Person"})
         self.fail(404, "NOT_FOUND")
 
     def do_POST(self):
-        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        data = self.body()
         self.record()
+        if self.host:
+            if self.host != "oauth2.googleapis.com" or not self.path.startswith("/token"):
+                return self.fail(404, "NOT_FOUND")
+            return self.reply({"access_token": plan_file("renewed"), "expires_in": 3599, "token_type": "Bearer"})
+        body = json.loads(data or b"{}")
         if "enerateContent" not in self.path:
-            return self.fail(404, "NOT_FOUND")
+            if PLAN is None or not self.path.startswith("/v1internal:"):
+                return self.fail(404, "NOT_FOUND")
+            return self.reply(PLAN_REPLIES.get(self.path.partition(":")[2], {}))
+        if PLAN is not None:
+            body = body.get("request", {})
         # Replies that arrive at once make the CLI drop the last steps from its
         # stream (NOTES.md, "Known gaps"); no real model answers that fast.
         time.sleep(0.3)
@@ -121,6 +198,8 @@ class Handler(BaseHTTPRequestHandler):
             if i == len(parts) - 1:
                 candidate["finishReason"] = "STOP"
             event = {"candidates": [candidate], "modelVersion": "fake-model-1", "responseId": "r"}
+            if PLAN is not None:
+                event = {"response": event, "traceId": "t"}
             self.wfile.write(("data: " + json.dumps(event) + "\r\n\r\n").encode())
             self.wfile.flush()
 

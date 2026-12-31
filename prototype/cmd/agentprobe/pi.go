@@ -74,6 +74,9 @@ func runPi(ctx context.Context, args []string, getenv func(string) string, stdou
 		fmt.Fprintln(stderr, "agentprobe:", err)
 		return 1
 	}
+	if code := c.checkVersion("pi", install.Version, nil, stderr); code != 0 {
+		return code
+	}
 	if !c.dryRun {
 		frozen, unfreeze, err := claudecode.Freeze(install.PackageDir, "", stderr)
 		if err != nil {
@@ -105,7 +108,7 @@ func runPi(ctx context.Context, args []string, getenv func(string) string, stdou
 		return dry(stdout, notes, pi.Redacted(sb.Env(auth)), files, tasks, tiers, plan)
 	}
 	stop := func(err error) bool { return errors.Is(err, pi.ErrFatal) }
-	return runTasks(ctx, r.RunTask, s.out, tasks, tiers, stop, stderr)
+	return runTasks(ctx, c.stamp(r.RunTask), s.out, tasks, tiers, stop, stderr)
 }
 
 func onLoopback(baseURL string) bool {

@@ -81,8 +81,8 @@ func runCodex(ctx context.Context, args []string, getenv func(string) string, st
 		fmt.Fprintln(stderr, "agentprobe:", err)
 		return 1
 	}
-	if install.Version != codex.TestedVersion {
-		fmt.Fprintf(stderr, "agentprobe: warning: codex %s; the driver and its replay rules were checked on %s only\n", install.Version, codex.TestedVersion)
+	if code := c.checkVersion("codex", install.Version, nil, stderr); code != 0 {
+		return code
 	}
 	if !c.dryRun {
 		frozen, unfreeze, err := claudecode.Freeze(install.Dir, "", stderr)
@@ -120,7 +120,7 @@ func runCodex(ctx context.Context, args []string, getenv func(string) string, st
 	}
 	// A refused credential or a used-up plan would repeat for every task.
 	stop := func(err error) bool { return errors.Is(err, codex.ErrFatal) }
-	return runTasks(ctx, r.RunTask, s.out, tasks, tiers, stop, stderr)
+	return runTasks(ctx, c.stamp(r.RunTask), s.out, tasks, tiers, stop, stderr)
 }
 
 const codexKeyHelp = `To run with a provider key:

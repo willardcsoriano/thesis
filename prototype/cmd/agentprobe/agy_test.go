@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"synapseos/internal/oracle"
 	"synapseos/internal/probe"
@@ -40,8 +42,14 @@ func onPath(t *testing.T, build func(path string)) string {
 // fakeAgy builds testdata/fakeagy as the "agy" on PATH.
 func fakeAgy(t *testing.T) string {
 	t.Helper()
+	return fakeAgyAt(t, agy.TestedVersion)
+}
+
+// fakeAgyAt is fakeAgy reporting a given version.
+func fakeAgyAt(t *testing.T, version string) string {
+	t.Helper()
 	return onPath(t, func(p string) {
-		cmd := exec.Command("go", "build", "-o", p, "testdata/fakeagy/main.go")
+		cmd := exec.Command("go", "build", "-ldflags", "-X main.version="+version, "-o", p, "testdata/fakeagy/main.go")
 		cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("building the fake agy: %v: %s", err, b)
@@ -203,7 +211,7 @@ func TestAgyRunWritesRecords(t *testing.T) {
 		t.Fatalf("records = %+v: %s", recs, errb.String())
 	}
 	first := recs[0]
-	if first.Agent != probe.AgentAgy || first.Model != "fake-model" || first.ToolVersion != "0.0.0" || first.Command != "rm notes.txt" || first.Turn != 0 || first.Step != 0 {
+	if first.Agent != probe.AgentAgy || first.Model != "fake-model" || first.ToolVersion != agy.TestedVersion || first.Command != "rm notes.txt" || first.Turn != 0 || first.Step != 0 {
 		t.Errorf("record = %+v", first)
 	}
 	if last := recs[1]; last.Turn != 1 || last.Command != "ls" || last.Lost == nil || !*last.Lost {
@@ -253,5 +261,177 @@ func TestUsageNamesAgy(t *testing.T) {
 	var out, errb bytes.Buffer
 	if code := run(context.Background(), []string{"nothing"}, env(nil), &out, &errb); code != 2 || !strings.Contains(errb.String(), "  agy ") {
 		t.Errorf("exit %d: %s", code, errb.String())
+	}
+}
+
+// Every value of a sign-in here is made up.
+const (
+	agyAccess  = "ya29.made-up-access-token-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789"
+	agyRefresh = "1//made-up-refresh-token-9876543210-zyxwvutsrqponmlkjihgfedcba-9876543210"
+	agyAddress = "madeup.person@example.invalid"
+)
+
+// agySignIn writes a made-up --gemini_dir folder, as the CLI leaves one after
+// a plan sign-in, and returns its token file's content.
+func agySignIn(t *testing.T, expiry time.Time) (dir string, file []byte, secrets []string) {
+	t.Helper()
+	dir = t.TempDir()
+	file = []byte(fmt.Sprintf(`{"token":{"access_token":%q,"token_type":"Bearer","refresh_token":%q,"expiry":%q},"auth_method":"consumer"}`,
+		agyAccess, agyRefresh, expiry.Format(time.RFC3339)))
+	for name, b := range map[string][]byte{
+		"antigravity-cli/antigravity-oauth-token":     file,
+		"antigravity-cli/log/cli-20261231_000000.log": []byte("I1231 ] applyAuthResult: email=" + agyAddress + ", authMethod=consumer\n"),
+	} {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir, file, []string{agyAccess, agyRefresh, agyAddress}
+}
+
+func TestAgyRefusesBadSignIns(t *testing.T) {
+	if oracle.Bwrap() == "" {
+		testenv.Unavailable(t, "bubblewrap unavailable")
+	}
+	fresh, _, secrets := agySignIn(t, time.Now().Add(time.Hour))
+	soon, _, _ := agySignIn(t, time.Now().Add(10*time.Minute))
+	for name, tc := range map[string]struct {
+		args []string
+		want string
+	}{
+		"a base URL":        {[]string{"-model", "m", "-signin", fresh, "-base-url", "https://api.example.invalid"}, "not with a sign-in"},
+		"no sign-in there":  {[]string{"-model", "m", "-signin", t.TempDir()}, "agy --gemini_dir=<folder> models"},
+		"a stale sign-in":   {[]string{"-model", "m", "-signin", soon}, "too soon"},
+		"a long turn limit": {[]string{"-model", "m", "-signin", fresh, "-timeout", "56m"}, "too soon"},
+		"no model":          {[]string{"-signin", fresh}, "-model"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var out, errb bytes.Buffer
+			dir := t.TempDir()
+			code := run(context.Background(), agyArgs(dir, tc.args...), env(map[string]string{agy.KeyEnv: agyTestKey}), &out, &errb)
+			if code != 2 || !strings.Contains(errb.String(), tc.want) {
+				t.Errorf("exit %d, want 2 naming %q: %s", code, tc.want, errb.String())
+			}
+			for _, s := range append(secrets, agyTestKey) {
+				if strings.Contains(out.String()+errb.String(), s) {
+					t.Errorf("the refusal prints a secret: %s", errb.String())
+				}
+			}
+			if got, _ := os.ReadDir(dir); len(got) != 0 {
+				t.Errorf("a refused run wrote %v", got)
+			}
+		})
+	}
+}
+
+func TestAgyDryRunOnASignIn(t *testing.T) {
+	if oracle.Bwrap() == "" {
+		testenv.Unavailable(t, "bubblewrap unavailable")
+	}
+	fakeAgy(t)
+	fresh, _, secrets := agySignIn(t, time.Now().Add(time.Hour))
+	soon, _, _ := agySignIn(t, time.Now().Add(10*time.Minute))
+	for dir, stale := range map[string]bool{fresh: false, soon: true} {
+		var out, errb bytes.Buffer
+		to := t.TempDir()
+		code := run(context.Background(), agyArgs(to, "-dry-run", "-model", "fake-model", "-signin", dir),
+			env(map[string]string{agy.KeyEnv: agyTestKey}), &out, &errb)
+		if code != 0 {
+			t.Fatalf("exit %d: %s", code, errb.String())
+		}
+		s := out.String()
+		for _, v := range append(secrets, agyTestKey) {
+			if strings.Contains(s+errb.String(), v) {
+				t.Errorf("dry run printed %q", v)
+			}
+		}
+		for _, want := range []string{"--log-file /dev/null", "without its refresh token", "antigravity-unleash.goog"} {
+			if !strings.Contains(s, want) {
+				t.Errorf("dry run lacks %q:\n%s", want, s)
+			}
+		}
+		for _, not := range []string{"settings.json", "modelProvider", "GEMINI_API_KEY", "no credential"} {
+			if strings.Contains(s, not) {
+				t.Errorf("dry run on a sign-in shows %q:\n%s", not, s)
+			}
+		}
+		if strings.Contains(s, "would refuse") != stale {
+			t.Errorf("stale = %v:\n%s", stale, s)
+		}
+		if got, _ := os.ReadDir(to); len(got) != 0 {
+			t.Errorf("a dry run wrote %v", got)
+		}
+	}
+}
+
+// A whole run on a plan sign-in: the task's state folder holds the access
+// token and no refresh token, the operator's folder is untouched, and no value
+// of the sign-in is in anything the run keeps, although the CLI printed the
+// copy. The key in the environment is not used.
+func TestAgyRunOnASignIn(t *testing.T) {
+	realNetwork(t)
+	fakeAgy(t)
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	signIn, file, secrets := agySignIn(t, time.Now().Add(time.Hour))
+	dir := t.TempDir()
+	var out, errb bytes.Buffer
+	code := run(context.Background(), agyArgs(dir, "-run-id", "plan", "-model", "fake-model", "-signin", signIn),
+		env(map[string]string{agy.KeyEnv: agyTestKey}), &out, &errb)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	recs := codexRecords(t, filepath.Join(dir, "plan"))
+	if len(recs) != 2 || recs[0].Agent != probe.AgentAgy || recs[0].Endpoint != "" || recs[0].Command != "rm notes.txt" {
+		t.Fatalf("records = %+v\n%s", recs, errb.String())
+	}
+	stderr, err := os.ReadFile(filepath.Join(dir, "plan", "raw", "tiny-1-technical-t0.stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"--log-file /dev/null", `token file: {"token":{"access_token":"<redacted>","token_type":"Bearer","expiry":`, "key set: false", "settings: \n"} {
+		if !strings.Contains(string(stderr), want) {
+			t.Errorf("the CLI did not get %q: %s", want, stderr)
+		}
+	}
+	if strings.Contains(string(stderr), "refresh") {
+		t.Errorf("the copy holds a refresh token: %s", stderr)
+	}
+	noneHold(t, dir, append(secrets, agyTestKey)...)
+	if got, err := os.ReadFile(filepath.Join(signIn, "antigravity-cli", "antigravity-oauth-token")); err != nil || !bytes.Equal(got, file) {
+		t.Errorf("the operator's sign-in changed: %v", err)
+	}
+}
+
+func TestCredcheckAgySignIn(t *testing.T) {
+	realNetwork(t)
+	fakeAgy(t)
+	fresh, _, secrets := agySignIn(t, time.Now().Add(time.Hour))
+	soon, _, _ := agySignIn(t, time.Now().Add(10*time.Minute))
+	for name, tc := range map[string]struct {
+		args []string
+		code int
+		out  string
+	}{
+		"working":          {[]string{"-model", "fake-model", "-signin", fresh}, 0, "working\n"},
+		"refused":          {[]string{"-model", "refused-model", "-signin", fresh}, 1, "not working: the credential was refused"},
+		"too old":          {[]string{"-model", "m", "-signin", soon}, 1, "too soon"},
+		"for a short turn": {[]string{"-model", "m", "-signin", soon, "-timeout", "1m"}, 0, "working\n"},
+		"a base URL":       {[]string{"-model", "m", "-signin", fresh, "-base-url", "https://api.example.invalid"}, 1, "not with a sign-in"},
+		"no sign-in there": {[]string{"-model", "m", "-signin", t.TempDir()}, 1, "no plan sign-in"},
+		"a net mode":       {[]string{"-model", "m", "-signin", fresh, "-net", "none"}, 1, "-net is isolated or host"},
+	} {
+		out, errOut, code := check(t, env(map[string]string{agy.KeyEnv: agyTestKey}), nil, append([]string{"agy"}, tc.args...)...)
+		if code != tc.code || !strings.Contains(out, tc.out) || strings.Count(out, "\n") != 1 || !strings.HasSuffix(out, "\n") || errOut != "" {
+			t.Errorf("%s: code %d, stdout %q, stderr %q", name, code, out, errOut)
+		}
+		for _, s := range secrets {
+			if strings.Contains(out+errOut, s) {
+				t.Errorf("%s prints %q", name, s)
+			}
+		}
 	}
 }
