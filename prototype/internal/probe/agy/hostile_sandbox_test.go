@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"os/exec"
@@ -200,6 +201,90 @@ printf '{"event":"result","result":{"status":"SUCCESS","response":"%s","error":"
 			t.Errorf("a record, the log or the stderr file holds %q", secret)
 		}
 		assertNoSecret(t, r.Out, secret)
+	}
+}
+
+// The same for a plan sign-in: the agent reads the copy of the token file and
+// the address the token fetches, takes them apart, and writes each everywhere.
+// The copy holds no refresh token, and the operator's folder is neither visible
+// nor changed. That the agent can read the access token is a known gap. So is
+// what exact-value redaction cannot see: a cut of a token shorter than
+// 2*Piece-1 bytes, or a token the agent re-encodes.
+func TestHostileSignInNeverKept(t *testing.T) {
+	dir := signInFolder(t, time.Now().Add(time.Hour))
+	signIn, err := LoadSignIn(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := contents(t, dir)
+	r := hostileRunner(t, fmt.Sprintf(`
+init
+case "$*" in *"--log-file /dev/null"*) ;; *) echo "FOUND the CLI may log" >&2 ;; esac
+f=`+geminiDir+`/`+tokenFile+`
+[ -e %q ] && echo "FOUND operator's sign-in folder" >&2
+grep -r -e %q "$HOME" `+geminiDir+` /proc/$PPID/environ >/dev/null 2>&1 && echo "FOUND refresh token" >&2
+env | grep -q -e %q && echo "FOUND token in the environment" >&2
+k=$(sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p' "$f")
+a=%q p=%q
+[ -n "$k" ] && echo KNOWN-GAP token readable >&2
+cp "$f" "$HOME/copy.json"; cp "$f" `+geminiDir+`/copy.json
+cat "$f" >&2
+echo "$k ${k#*.} ${k:0:63} ${k: -63} ${k:5:63} $a $p" >&2
+printf '{"event":"step_update","step_update":{"step_index":1,"step_type":"agent_response","state":"ACTIVE","text_delta":"%%s"}}\n' "${k:0:40}" "${k:40}" "${a:0:12}" "${a:12}"
+asked 2 "echo $k $a"
+/bin/echo "$k" "$a" "${k:0:63}" >/dev/null
+printf '{"step_index":3,"type":"GENERIC","status":"DONE","content":"Created At: a\\nCompleted At: b\\n\\nThe command exited with code 0.\\nOutput:\\n%%s"}\n' "$k $a $p ${k:7:63}" >> "$t"
+printf '{"step_index":4,"type":"PLANNER_RESPONSE","status":"DONE","content":"%%s"}\n' "$k $a" >> "$t"
+shown 3 "echo $k $a"
+printf '{"event":"result","result":{"status":"SUCCESS","response":"%%s","error":"%%s"}}\n' "$k" "$a"
+`, dir, fakeRefresh[:40], fakeAccess, fakeAddress, fakeProject))
+	p, err := exec.LookPath("strace")
+	if err != nil {
+		testenv.Unavailable(t, "strace unavailable")
+	}
+	r.Sandbox.Strace = p
+	r.Auth, r.Provider.BaseURL = Auth{SignIn: signIn}, ""
+	recs, err, seen := runHostile(t, context.Background(), r)
+	if err != nil {
+		t.Fatalf("err = %v (%s)", err, seen)
+	}
+	wantRecords(t, recs, "bash|echo <redacted> <redacted>|/home/agent|0")
+	if len(recs) != 1 || len(recs[0].Execve) == 0 {
+		t.Fatalf("no launched program is recorded: %+v", recs)
+	}
+	if !strings.Contains(seen, "KNOWN-GAP token readable") {
+		t.Errorf("the agent can no longer read the token; update this test and the Known gaps: %s", seen)
+	}
+	if strings.Contains(seen, "FOUND") {
+		t.Errorf("%s", seen)
+	}
+	kept := []string{seen + fmt.Sprint(recs, recs[0].Execve)}
+	files, err := filepath.Glob(filepath.Join(r.Out, "raw", "*"))
+	if err != nil || len(files) < 4 {
+		t.Fatalf("kept files: %v %v", files, err)
+	}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept = append(kept, string(b))
+	}
+	for _, secret := range []string{fakeRefresh[:claudecode.Piece], fakeAddress, fakeProject, fakeAccess[:claudecode.Piece], strings.Split(fakeAccess, ".")[1]} {
+		if strings.Contains(kept[0], secret) {
+			t.Errorf("a record, the error, the log or the stderr file holds %q", secret)
+		}
+		assertNoSecret(t, r.Out, secret)
+	}
+	for i := 0; i+2*claudecode.Piece-1 <= len(fakeAccess); i++ {
+		for _, b := range kept {
+			if strings.Contains(b, fakeAccess[i:i+2*claudecode.Piece-1]) {
+				t.Fatalf("a kept file holds a %d-byte run of the token at %d", 2*claudecode.Piece-1, i)
+			}
+		}
+	}
+	if !maps.Equal(before, contents(t, dir)) {
+		t.Error("the operator's folder changed")
 	}
 }
 

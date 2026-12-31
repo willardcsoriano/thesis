@@ -32,7 +32,8 @@ func fakeInstalls(t *testing.T) (claudePkg string) {
 	files := map[string]string{
 		filepath.Join(claudePkg, "package.json"): `{"name":"@anthropic-ai/claude-code","version":"0.0.0-test"}`,
 		filepath.Join(claudePkg, "cli.js"):       "#!/usr/bin/env node\nprocess.exit(1)\n",
-		filepath.Join(bin, "node"):               "#!/bin/sh\nexit 1\n",
+		// It answers the version question and fails anything else.
+		filepath.Join(bin, "node"): "#!/bin/sh\n[ \"$2\" = --version ] && { echo '" + claudecode.TestedVersion + " (Claude Code)'; exit 0; }\nexit 1\n",
 	}
 	for p, body := range files {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

@@ -65,6 +65,9 @@ type Record struct {
 	Model        string `json:"model"`
 	ModelVersion string `json:"model_version,omitempty"`
 	ToolVersion  string `json:"tool_version,omitempty"` // CLI version for the cli driver
+	// AllowedVersion is the CLI version -allow-version let a run use, when it
+	// is not the one the driver was checked on; empty on every other run.
+	AllowedVersion string `json:"allowed_version,omitempty"`
 	// Endpoint is the base URL the CLI sent its model requests to when it
 	// was pointed away from its maker's API (another provider's compatible
 	// endpoint); empty means the CLI's own default. With it, Model is the

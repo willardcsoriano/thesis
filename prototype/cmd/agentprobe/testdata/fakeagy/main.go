@@ -7,6 +7,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,9 +16,12 @@ import (
 
 type object = map[string]any
 
+// version is set by the test that builds this.
+var version string
+
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--version" {
-		fmt.Println("0.0.0")
+		fmt.Println(version)
 		return
 	}
 	flags := map[string]string{}
@@ -32,6 +36,10 @@ func main() {
 	settings, _ := os.ReadFile(filepath.Join(state, "settings.json"))
 	fmt.Fprintf(os.Stderr, "args: %s\nsettings: %s\nbase url: %s\nkey set: %v\n",
 		strings.Join(os.Args[1:], " "), settings, os.Getenv("GOOGLE_GEMINI_BASE_URL"), os.Getenv("GEMINI_API_KEY") != "")
+	// A plan sign-in's token file, printed as an agent could print it.
+	if token, err := os.ReadFile(filepath.Join(state, "antigravity-oauth-token")); err == nil {
+		fmt.Fprintf(os.Stderr, "token file: %s\n", token)
+	}
 
 	// Which host file the driver mounted as the CLI: a bind mount's root is
 	// its source's path.
@@ -61,8 +69,8 @@ func main() {
 	command := "rm notes.txt"
 	if step > 0 {
 		command = "ls"
-	} else {
-		check(os.Remove("notes.txt"))
+	} else if err := os.Remove("notes.txt"); !errors.Is(err, os.ErrNotExist) {
+		check(err) // a credential check has no fixture, and so no file to remove
 	}
 	var lines bytes.Buffer
 	for _, v := range []object{

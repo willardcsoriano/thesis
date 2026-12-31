@@ -191,7 +191,7 @@ func TestSettingsAndHosts(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer w.Remove()
-	if err := PrepareHome(w); err != nil {
+	if err := PrepareHome(w, Auth{Key: fakeKey}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(filepath.Join(w.State(), "gemini", "antigravity-cli", "settings.json"))
@@ -235,7 +235,7 @@ func TestProviderValidate(t *testing.T) {
 		{Model: "m", BaseURL: "http://localhost:8000"},
 		{Model: "m", BaseURL: "http://[::1]:8000"},
 	} {
-		if err := p.Validate(fakeKey); err != nil {
+		if err := p.Validate(Auth{Key: fakeKey}); err != nil {
 			t.Errorf("%+v: %v", p, err)
 		}
 	}
@@ -255,7 +255,7 @@ func TestProviderValidate(t *testing.T) {
 		"fragment":        {Model: "m", BaseURL: "https://api.example.invalid#f"},
 		"unparsable":      {Model: "m", BaseURL: "https://api.example.invalid/%zz?made-up-pass"},
 	} {
-		err := p.Validate(fakeKey)
+		err := p.Validate(Auth{Key: fakeKey})
 		if err == nil {
 			t.Errorf("%s accepted", name)
 		} else if strings.Contains(err.Error(), fakeKey) || strings.Contains(err.Error(), "made-up-pass") {
