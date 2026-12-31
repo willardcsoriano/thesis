@@ -40,6 +40,7 @@ type Result struct {
 	Errors   []string `json:"errors,omitempty"`
 	Text     string   `json:"result,omitempty"` // the final message; for an error, what went wrong
 	Denials  int      `json:"-"`                // tool calls the CLI refused (permission_denials)
+	Status   int      `json:"-"`                // the HTTP status the provider refused with, or 0 (api_error_status, seen on 2.1.358)
 }
 
 // event is the subset of a stream-json line this package reads. Unknown
@@ -58,6 +59,7 @@ type event struct {
 	Errors         []string        `json:"errors"`
 	ResultText     string          `json:"result"`
 	Denials        []any           `json:"permission_denials"`
+	APIStatus      json.RawMessage `json:"api_error_status"`
 }
 
 type message struct {
@@ -213,6 +215,8 @@ func (s *Session) consume(raw []byte, base probe.Record, pending map[string][]in
 		}
 		s.Result = &Result{Subtype: ev.Subtype, IsError: ev.IsError, NumTurns: ev.NumTurns, Errors: ev.Errors,
 			Text: ev.ResultText, Denials: len(ev.Denials)}
+		// Absent and null leave 0.
+		s.Result.Status, _ = strconv.Atoi(string(ev.APIStatus))
 	}
 	return nil
 }
