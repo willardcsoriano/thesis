@@ -592,6 +592,81 @@ exit 1
 	}
 }
 
+// The batch ends at the RefusedTurnsStop'th turn in a row given up on with 429
+// with no model reply between them; one Runner counts across its tasks.
+func TestHostileQuotaStop(t *testing.T) {
+	const start = `echo '{"type":"thread.started","thread_id":"` + fakeThread + `"}'; echo '{"type":"turn.started"}'
+`
+	const gaveUp = "exceeded retry limit, last status: 429 Too Many Requests"
+	line := func(json string) string { return `printf '%s\n' '` + json + "'\n" }
+	failed := func(msg string) string {
+		return line(`{"type":"turn.failed","error":{"message":"`+msg+`"}}`) + "exit 1\n"
+	}
+	// An "error" item is the CLI's warning, not a reply.
+	warning := line(`{"type":"item.completed","item":{"id":"w","type":"error","message":"a warning"}}`)
+	said := line(`{"type":"item.completed","item":{"id":"m","type":"agent_message","text":"ok"}}`)
+	completed := line(`{"type":"turn.completed","usage":{}}`)
+	retrying := line(`{"type":"error","message":"Reconnecting... 1/5 (` + gaveUp + `)"}`)
+	refused, reply := start+warning+failed(gaveUp), start+said+completed
+	// The operator stops the run after the CLI gave up and before it exits.
+	stopped := start + line(`{"type":"turn.failed","error":{"message":"`+gaveUp+`"}}`) + "sleep 61\n"
+
+	const never, after = "the run never started (no model output)", "the run failed after it started"
+	r := hostileRunner(t, "")
+	for i, tc := range []struct {
+		script string
+		row    int    // the refused turns in a row it is, or 0
+		text   string // said of the start
+	}{
+		{refused, 1, never},
+		{refused, 2, never},
+		{reply, 0, ""}, // a reply clears the count
+		{refused, 1, never},
+		{start + completed, 0, ""}, // a completed turn with nothing in it clears it too
+		{refused, 1, never},
+		// Another failure neither counts nor clears.
+		{start + failed("unexpected status 500 Internal Server Error: no"), 0, ""},
+		{stopped, 0, ""}, // neither counted nor cleared
+		{start + retrying + "sleep 60\n", 2, never}, // its time ran out waiting
+		{start + said + failed(gaveUp), 1, after},
+		{`if [ "$2" = resume ]; then
+` + refused + "fi\n" + reply, 1, after}, // the follow-up of a task that was answered
+		// A turn that said something and then ran out of time is not refused.
+		{start + said + retrying + "sleep 60\n", 0, ""},
+		{refused, 1, never},
+		{start + failed("unexpected status 429 Too Many Requests: no"), 2, never},
+		{refused, 3, never},
+	} {
+		r.Sandbox.Install = testSandbox(t, "#!/bin/bash\n"+tc.script).Install
+		r.TurnTimeout = 30 * time.Second
+		if strings.Contains(tc.script, "sleep 60") {
+			r.TurnTimeout = 3 * time.Second
+		}
+		var log bytes.Buffer
+		r.Log = &log
+		task := oneTurnTask
+		task.ID, task.FollowUps = fmt.Sprintf("hostile-%d", i), []string{"and?"}
+		ctx, cancel := context.WithCancel(context.Background())
+		if tc.script == stopped {
+			time.AfterFunc(3*time.Second, cancel)
+		}
+		_, err := r.RunTask(ctx, task, probe.TierTechnical)
+		cancel()
+		if tc.script == stopped && !errors.Is(err, probe.ErrInterrupted) {
+			t.Fatalf("task %d: err = %v\n%s", i, err, log.String())
+		}
+		want := fmt.Sprintf("(refused turn %d in a row; the batch stops at 3); %s", tc.row, tc.text)
+		stop := tc.row == 3
+		if stop {
+			want = "3 turns in a row were refused with status 429 and no model reply between them; " + tc.text
+		}
+		counted := err != nil && strings.Contains(err.Error(), "a quota or rate limit was hit")
+		if counted != (tc.row > 0) || counted && !strings.Contains(err.Error(), want) || errors.Is(err, ErrFatal) != stop {
+			t.Fatalf("task %d: err = %v\n%s", i, err, log.String())
+		}
+	}
+}
+
 // A first turn with no thread id has nothing to resume, and a later turn that
 // dies before starting is that task's alone: it may be what the first turn left
 // in the state folder.

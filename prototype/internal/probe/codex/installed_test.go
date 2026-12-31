@@ -447,6 +447,75 @@ func TestRealCLIModelErrors(t *testing.T) {
 	}
 }
 
+// A quota that does not clear: every model request answers 429, which the CLI
+// does not retry where the answer names no wait, and the batch ends at the
+// RefusedTurnsStop'th such turn in a row. A reply between them clears the
+// count.
+func TestRealCLIQuotaStop(t *testing.T) {
+	signIn := testSignIn(t)
+	r, requests, ok := realRunner(t, signInKnown(t, signIn)...)
+	if !ok {
+		return
+	}
+	asked := func() (n int) {
+		for _, e := range requestLog(t, requests) {
+			if e["method"] == "POST" && strings.HasSuffix(e["path"].(string), "/responses") {
+				n++
+			}
+		}
+		return n
+	}
+	tasks := 0
+	// turn runs a task of two turns and returns its error and its log.
+	turn := func(script string) (error, string) {
+		t.Helper()
+		tasks++
+		task := loadTiny(t)
+		task.ID, task.Prompts, task.FollowUps = fmt.Sprintf("quota-%d", tasks), map[string]string{probe.TierTechnical: script}, []string{"RUN:ls"}
+		var log strings.Builder
+		r.Log = &log
+		_, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+		return err, log.String()
+	}
+	refused := func(script string, row int) {
+		t.Helper()
+		before := 0
+		if tasks > 0 {
+			before = asked()
+		}
+		err, log := turn(script)
+		want := fmt.Sprintf("(refused turn %d in a row; the batch stops at %d); the run never started (no model output)", row, probe.RefusedTurnsStop)
+		stop := row == probe.RefusedTurnsStop
+		if stop {
+			want = fmt.Sprintf("a quota or rate limit was hit: %d turns in a row were refused with status 429 and no model reply between them; the run never started (no model output)", row)
+		}
+		if err == nil || !strings.Contains(err.Error(), want) || errors.Is(err, ErrFatal) != stop || errors.Is(err, probe.ErrIncomplete) == stop {
+			t.Fatalf("%s: %v\n%s", script, err, log)
+		}
+		if n := asked() - before; n != 1 {
+			t.Errorf("%s: %d requests for the refused turn; the CLI is said not to retry it", script, n)
+		}
+	}
+	refused("ERR:429 made_up", 1)
+	refused("ERR:429 rate_limit_exceeded", 2)
+	if err, log := turn("RUN:ls"); err != nil {
+		t.Fatalf("%v\n%s", err, log)
+	}
+	for row := 1; row <= probe.RefusedTurnsStop; row++ {
+		refused("ERR:429 made_up", row)
+	}
+	// The plan sign-in route words it the same way.
+	r.refusals = probe.Refusals{}
+	r.testAPI = strings.TrimSuffix(r.Provider.BaseURL, "/v1")
+	r.Provider.BaseURL, r.Auth = "", Auth{SignIn: signIn}
+	tasks++
+	task := loadTiny(t)
+	task.ID, task.Prompts = "quota-plan", map[string]string{probe.TierTechnical: "ERR:429 made_up"}
+	if _, err := r.RunTask(context.Background(), task, probe.TierTechnical); !errors.Is(err, probe.ErrIncomplete) || !strings.Contains(err.Error(), "refused turn 1 in a row") {
+		t.Errorf("plan sign-in: %v", err)
+	}
+}
+
 // What the CLI ran at once, left running or ran on a terminal is recorded as
 // not replayable.
 func TestRealCLIUnplaceableSteps(t *testing.T) {

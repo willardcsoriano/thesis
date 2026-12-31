@@ -56,6 +56,7 @@ synapseos/internal/probe/codex TestRealCLICodeMode needs the real codex CLI, abs
 synapseos/internal/probe/codex TestRealCLIPlantedStateDoesNotReachALaterTurn needs the real codex CLI, absent in CI by design (see above)
 synapseos/internal/probe/codex TestRealCLICheckSignInAsksOnce needs the real codex CLI, absent in CI by design (see above)
 synapseos/internal/probe/codex TestRealCLICheckSignInRefused needs the real codex CLI, absent in CI by design (see above)
+synapseos/internal/probe/codex TestRealCLIQuotaStop needs the real codex CLI, absent in CI by design (see above)
 
 # Runs only as the child process TestAppSurvivesWritingToStderrAfterTheOpeningProcessExited starts; it opens and exits.
 synapseos/internal/launch TestHelperOpenAndExit helper process only; its parent test runs it
