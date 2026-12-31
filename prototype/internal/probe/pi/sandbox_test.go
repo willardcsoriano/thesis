@@ -397,6 +397,9 @@ func TestRunTaskInRealSandbox(t *testing.T) {
 					t.Errorf("record %d = %+v", i, rec)
 				}
 			}
+			if want := testProvider().BaseURL; recs[0].Endpoint != want {
+				t.Errorf("endpoint = %q, want %q", recs[0].Endpoint, want)
+			}
 			if recs[0].ModelVersion != "fake-answered" {
 				t.Errorf("model_version = %q", recs[0].ModelVersion)
 			}

@@ -108,7 +108,7 @@ In JSON mode Pi exits 0 after a failed model request (`dist/modes/print-mode.js`
 
 ## Differences from the other drivers
 
-- **No turn limit.** No flag or setting for one was found (`--help`, `docs/settings.md`, `docs/cli.md`). `-max-turns` is refused, and `-timeout` alone bounds what a turn can spend.
+- **No turn limit.** No flag or setting for one was found (`--help`, `docs/settings.md`, `docs/cli.md`). `-max-turns` is refused, and `-timeout` alone bounds what a turn can spend. That is accepted for the study (2026-12-31): the wall-clock limit per invocation and a small prepaid balance on a study-only key bound the spend, and the driver gets a tool-call cap of its own only if a pilot shows a runaway.
 - **Partial events are dropped from the saved stream** (`message_update`, `tool_execution_update`): a key the model writes into a reply arrives in pieces that redaction cannot match. The stream file holds them while the turn runs, and keeps them if `agentprobe` itself is killed.
 - **Redaction replaces the exact value only.** A key cut in two is left in part: Pi shows only the last 50 KB or 2000 lines of a long output (`docs/extensions.md`), and `strace -s 256` cuts long arguments.
 - **Replay does not know Pi.** A task's shell calls come out unreconstructable. A first call that is not `bash` comes out `replay-unverified`, and the shell calls after it unreconstructable. Neither gets a verdict (`TestReplayDoesNotScorePi`, `TestReplayStopsAtEveryPiKind`).
