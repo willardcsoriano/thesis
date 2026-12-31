@@ -162,6 +162,15 @@ func TestRealCLIRunsATask(t *testing.T) {
 			t.Errorf("the endpoint did not see %q:\n%s", want, seen)
 		}
 	}
+
+	// A reply with no tool call is a completed turn, as the installed CLI
+	// reports it: the stop for a turn the model never answered must not take it.
+	r.Out, task.FollowUps = t.TempDir(), nil
+	task.Prompts = map[string]string{probe.TierTechnical: "SAY:words only"}
+	log.Reset()
+	if recs, err := r.RunTask(context.Background(), task, probe.TierTechnical); err != nil || len(recs) != 0 {
+		t.Errorf("a reply in words: %v %v\n%s", shown(recs), err, log.String())
+	}
 }
 
 // What the driver stops a run on, and what it does not, as the installed CLI

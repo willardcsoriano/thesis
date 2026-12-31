@@ -336,6 +336,7 @@ Found while building. Each one is settled before the suite is frozen or before t
 
 **Antigravity CLI** (2026-12-31; the full list is in `internal/probe/agy/NOTES.md`)
 - Its stream can be cut short while the turn reports success: seen with a fake endpoint that answers at once, not with replies 0.3 s apart, and never run against a real model. The driver marks such a turn incomplete.
+- It can receive a refused request and report success with nothing (seen with a fake endpoint, #668). The driver counts a turn with neither a model reply nor an error as not done, and stops the run on a task's first turn. A refusal after the model's first reply, lost the same way, would pass as a finished turn; that was not seen.
 - The records come from transcripts the agent can rewrite. A shell call of the main conversation is checked against the stream, a subagent's is not.
 - The agent can read the API key, or a sign-in's access token, as with the other drivers' credentials. The account's name, which an agent can fetch with that token, is not redacted.
 - Replay reproduces its shell calls and two file tools only ("Pre-step state is replayed"). How often a real model's runs use a subagent, a background task or an edit with several matches, each of which costs the task run its headline verdicts, is not known before the pilot.
