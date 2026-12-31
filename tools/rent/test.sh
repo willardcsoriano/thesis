@@ -139,10 +139,13 @@ case $cmd in
     [ "$who" = root ] || unexpected "$who: $cmd"
     [ ! -e "$FAKE/hang" ] || { touch "$FAKE/hanging"; /usr/bin/sleep 20; }
     echo "setup: system ready"
+    [ ! -e "$FAKE/fail/setup-system-3" ] || exit 3
     [ ! -e "$FAKE/fail/setup-system" ] ;;
   "bash setup.sh user '"*"'")
     [ "$who" = study ] || unexpected "$who: $cmd"
-    [ ! -e "$FAKE/fail/setup-user" ] || { echo "agy 1.0.0 9.9.9 MISMATCH" >&2; exit 1; }
+    [ ! -e "$FAKE/fail/setup-user" ] || { echo "agy did not install" >&2; exit 1; }
+    # setup.sh's status when every step succeeded and only a version differs.
+    [ ! -e "$FAKE/fail/mismatch" ] || { echo "agy 1.0.0 9.9.9 MISMATCH" >&2; exit 3; }
     echo "setup: ready" ;;
   "bash setup.sh --copied") [ ! -e "$FAKE/fail/setup-copied" ] && echo "sandbox ok" ;;
   "cd /home/study/thesis/prototype/runs && find "*)
@@ -168,6 +171,10 @@ rest=${dest#*@}
 path=${rest#*:}
 [ "${rest%%:*}" = "$BOX_ADDR" ] || unexpected "to $dest"
 echo "scp $who: ${1##*/} -> ${path:-home}" >> "$FAKE/remote"
+# The set-up log can no longer be written, from the second step on.
+if [ -e "$FAKE/fail/log-in-the-way" ] && [ "$who" = study ]; then
+  for f in "$FAKE"/../repo/tools/rent/out/synapse-hold-*/setup.log; do rm "${f:?}" && mkdir "$f"; done
+fi
 [ ! -e "$FAKE/fail/unreachable" ] || exit 255
 home=$FAKE/fs/root
 [ "$who" = root ] || home=$FAKE/fs/home/$who
@@ -923,10 +930,45 @@ setup_dies() { # scenario, the fail file, what the output says
 setup_dies "at the root step" setup-system "set-up as root failed"
 setup_dies "at the user step" setup-user "set-up as study failed"
 # Why it failed is read on the screen: the server it happened on is gone.
-says "agy 1.0.0 9.9.9 MISMATCH"
+says "agy did not install"
+# 3 means a version mismatch from the user step only.
+setup_dies "at the root step, with status 3" setup-system-3 "set-up as root failed"
+setup_dies "the set-up log cannot be written" log-in-the-way "set-up as study failed"
 setup_dies "copying the script" scp "could not copy setup.sh"
 setup_dies "installing the notice" notice "could not install the login notice"
 setup_dies "ssh never answers" unreachable "the server never accepted SSH"
+
+fresh "a tool's version differs from its pin: the server is kept"
+touch "$FAKE/fail/mismatch"
+create
+exits 3
+name=$(new_name)
+until=$(until_of "$name")
+deleted ""
+same "servers left" "$(names_left)" "$name"
+same "the deadline on the server" "$(cat "$FAKE/fs/etc/study-hold-deadline")" "$until"
+says "agy 1.0.0 9.9.9 MISMATCH"
+says "hold: sign in:  ssh -i $keyfile study@$BOX_ADDR"
+says "hold: deadline: $(local_time "$until")"
+says "bash tools/rent/hold.sh release $name"
+silent_on "deleting the server"
+silent_on "is set up and"
+same "the last line" "$(tail -n 1 <<<"$output")" \
+  "hold: $name is KEPT but NOT READY: a tool's version differs from its pin (the table above, and $rent/out/$name/setup.log)"
+# The sweeper takes it at its deadline like any other.
+sweep
+deleted ""
+echo "$until" > "$FAKE/clock"
+sweep
+deleted 4242
+
+fresh "a version differs and the notice cannot be installed"
+touch "$FAKE/fail/mismatch" "$FAKE/fail/notice"
+create
+exits 1
+says "could not install the login notice"
+silent_on "KEPT"
+deleted 4242
 
 fresh "the create call fails and nothing is made"
 touch "$FAKE/fail/create"

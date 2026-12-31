@@ -30,7 +30,9 @@
 #             Runs tools/agent-study/setup.sh on it (`system` as root, then
 #             `user COMMIT` as study), showing its output. Any failure before
 #             the set-up has finished deletes the server; after it, the server
-#             is left running.
+#             is left running. One exception: `user` exits 3 when every step
+#             succeeded and only a tool's version differs from its pin. The
+#             server is then kept with its notice, and create exits 3.
 #   extend    Moves the deadline N days later, within the ceiling.
 #   admit     Points the hold firewall at this machine's current address.
 #   release   Fetches /home/study/thesis/prototype/runs to
@@ -432,13 +434,20 @@ ssh_setup "$key_file" "$out/known_hosts"
 for _ in $(seq 60); do on root true 2>/dev/null && break; sleep 5; done
 on root true || die "the server never accepted SSH"
 
+mismatch=0
 # --foreground keeps ssh in this process group, so Ctrl+C reaches it.
 step() { # user, remote command
   say "set-up as $1: $2"
   timeout --foreground 300 scp -q "${ssh_opts[@]}" "$setup" "$1@$box:setup.sh" || die "could not copy setup.sh"
   # Shown as well as kept: the set-up ends with its table of versions, and why
   # it failed is wanted when the server it failed on is gone.
-  timeout --foreground 2700 ssh -n "${ssh_opts[@]}" "$1@$box" "$2" 2>&1 | tee -a "$out/setup.log" ||
+  local codes=(0 0)
+  timeout --foreground 2700 ssh -n "${ssh_opts[@]}" "$1@$box" "$2" 2>&1 | tee -a "$out/setup.log" || codes=("${PIPESTATUS[@]}")
+  # 3 from the user step: every step succeeded and a version differs. One tool
+  # cannot be installed at a named version, so deleting for that would delete
+  # every new server from the day its vendor releases another.
+  if [ "$1" = study ] && [ "${codes[0]}" -eq 3 ]; then mismatch=1; return 0; fi
+  [ "${codes[*]}" = "0 0" ] ||
     die "set-up as $1 failed or took over 45 minutes; its output is above and in $out/setup.log"
 }
 step root "bash setup.sh system"
@@ -446,7 +455,15 @@ step study "bash setup.sh user '$commit'"
 write_notice "$name" "$until_new" || die "could not install the login notice"
 armed=0
 
-say "$name is set up and LEFT RUNNING on purpose; it is billed until it is deleted."
+if [ "$mismatch" = 0 ]; then
+  say "$name is set up and LEFT RUNNING on purpose; it is billed until it is deleted."
+else
+  say "$name is LEFT RUNNING and billed until it is deleted, but it is not ready."
+fi
 say "sign in:  ssh -i $key_file study@$box"
 say "deadline: $(hold_when "$until_new"), when it is deleted with everything on it"
 say "fetch the results and delete it: bash tools/rent/hold.sh release $name"
+[ "$mismatch" = 0 ] || {
+  say "$name is KEPT but NOT READY: a tool's version differs from its pin (the table above, and $out/setup.log)"
+  exit 3
+}
