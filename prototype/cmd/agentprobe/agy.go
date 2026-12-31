@@ -77,6 +77,9 @@ func runAgy(ctx context.Context, args []string, getenv func(string) string, stdo
 		fmt.Fprintln(stderr, "agentprobe:", err)
 		return 1
 	}
+	if code := c.checkVersion("agy", install.Version, nil, stderr); code != 0 {
+		return code
+	}
 	if !c.dryRun {
 		frozen, unfreeze, err := agy.Freeze(install.Exe)
 		if err != nil {
@@ -119,7 +122,7 @@ func runAgy(ctx context.Context, args []string, getenv func(string) string, stdo
 		return dry(stdout, notes, agy.Redacted(sb.Env(auth, provider)), files, tasks, tiers, plan)
 	}
 	stop := func(err error) bool { return errors.Is(err, agy.ErrFatal) }
-	return runTasks(ctx, r.RunTask, s.out, tasks, tiers, stop, stderr)
+	return runTasks(ctx, c.stamp(r.RunTask), s.out, tasks, tiers, stop, stderr)
 }
 
 const agySignInHelp = `To sign in (once per run machine, in a terminal, into a folder used for nothing else):

@@ -37,6 +37,7 @@ synapseos/internal/probe/claudecode TestRealCLISendsTheEndpointItsModelAndKey ne
 synapseos/internal/probe/claudecode TestEndpointModelVariablesAreTheCLIs needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLIRunsFromItsFrozenCopy needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLICheckAsksOnce needs the real claude CLI, absent in CI by design (see above)
+synapseos/internal/probe/claudecode TestRealCLIInstalledVersion needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIWritesNothingIntoTheFixture needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIReplayMatches needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIGoogleProtocol needs the real pi CLI, absent in CI by design (see above)

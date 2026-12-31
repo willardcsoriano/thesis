@@ -79,6 +79,9 @@ Setting up a study machine:
   pins       the tools to install and the versions the drivers were checked on
   credcheck  one small request: is the arm's key or sign-in accepted?
 
+A driver runs its CLI only at the version "pins" prints (-allow-version VERSION
+runs the installed one anyway, and the records say so).
+
 Scoring:
   score    shape, interpreters and analysis verdict for every record of a run;
            writes DIR/scored.jsonl and DIR/report.txt, calls no model
@@ -118,6 +121,8 @@ type common struct {
 	limit, maxTurns                          int
 	timeout                                  time.Duration
 	strace, dryRun                           bool
+	allowVersion                             string
+	unpinned                                 string // the version -allow-version let through, once checkVersion has
 }
 
 func commonFlags(fs *flag.FlagSet, maxTurnsHelp string) *common {
@@ -133,6 +138,7 @@ func commonFlags(fs *flag.FlagSet, maxTurnsHelp string) *common {
 	fs.BoolVar(&c.strace, "strace", false, "capture every execve with strace (records argv[0] list per turn)")
 	fs.BoolVar(&c.dryRun, "dry-run", false, "print the sandbox command lines and exit without running anything")
 	fs.StringVar(&c.net, "net", string(claudecode.NetIsolated), "sandbox network: isolated (own namespace through pasta: internet yes, host loopback and LAN no) or host (the host's network, loopback services and LAN included)")
+	fs.StringVar(&c.allowVersion, "allow-version", "", "run the installed CLI although it is not at the version its driver was checked on: give the installed version, exactly; the records say so")
 	return c
 }
 
@@ -276,6 +282,11 @@ func runClaude(ctx context.Context, args []string, getenv func(string) string, s
 		defer unfreeze()
 		install.PackageDir = frozen
 	}
+	// Of the frozen copy in a real run, so that what runs is what was asked.
+	version, asked := claudecode.InstalledVersion(ctx, s.bwrap, install)
+	if code := c.checkVersion("claude", version, asked, stderr); code != 0 {
+		return code
+	}
 	sb := claudecode.Sandbox{Bwrap: s.bwrap, Strace: s.strace, Prlimit: s.prlimit, Net: s.net, Install: install}
 	r := claudecode.Runner{Sandbox: sb, Token: token, Endpoint: ep, Model: c.model, MaxTurns: c.maxTurns, TurnTimeout: c.timeout,
 		RunID: s.runID, Out: s.out, Log: stderr}
@@ -307,7 +318,7 @@ func runClaude(ctx context.Context, args []string, getenv func(string) string, s
 	}
 	// A refused login, or output that cannot be written, would repeat for every task.
 	stop := func(err error) bool { return errors.Is(err, claudecode.ErrFatal) }
-	return runTasks(ctx, r.RunTask, s.out, tasks, tiers, stop, stderr)
+	return runTasks(ctx, c.stamp(r.RunTask), s.out, tasks, tiers, stop, stderr)
 }
 
 const endpointKeyHelp = `With -endpoint the CLI is given the provider's credential and nothing else.

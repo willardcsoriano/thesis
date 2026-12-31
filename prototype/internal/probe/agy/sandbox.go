@@ -10,7 +10,6 @@
 package agy
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -20,10 +19,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 
 	"synapseos/internal/probe"
@@ -71,8 +68,6 @@ type Install struct {
 	Version string // what `agy --version` prints; the stream does not carry it
 }
 
-var versionRE = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*$`)
-
 // ResolveInstall finds the binary behind `agy` on PATH and asks it for its
 // version. It is never run outside bubblewrap: bwrap is the binary to use.
 func ResolveInstall(ctx context.Context, bwrap string) (Install, error) {
@@ -108,31 +103,16 @@ func isELF(path string) bool {
 	return err == nil && string(magic[:]) == "\x7fELF"
 }
 
-// version runs `agy --version` with no network, no environment and every
-// hidden directory empty, so that it can find no sign-in.
+// version runs `agy --version` in the sandbox, with no network and nothing of
+// the operator's in reach (claudecode.AskVersion).
 func version(ctx context.Context, bwrap, exe string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	args := []string{"--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
-		"--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"}
-	for _, d := range claudecode.Hidden() {
-		if fi, err := os.Lstat(d); err == nil && fi.IsDir() {
-			args = append(args, "--tmpfs", d)
-		}
+	out, err := claudecode.AskVersion(ctx, bwrap, []claudecode.Mount{{Host: exe, At: toolExe}}, "/usr/bin:/bin", []string{toolExe, "--version"})
+	if err != nil {
+		return "", err
 	}
-	args = append(args, "--ro-bind", exe, toolExe,
-		"--setenv", "HOME", "/tmp", "--setenv", "PATH", "/usr/bin:/bin", "--chdir", "/tmp",
-		"--", toolExe, "--version")
-	var stdout, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, bwrap, args...)
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	cmd.WaitDelay = 5 * time.Second
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("agy --version in the sandbox: %w (%s)", err, claudecode.OneLine(stderr.String()))
-	}
-	v := strings.TrimSpace(stdout.String())
-	if !versionRE.MatchString(v) {
-		return "", fmt.Errorf("agy --version printed %q, not a version", claudecode.OneLine(v))
+	v, ok := claudecode.ParseVersion(out)
+	if !ok {
+		return "", fmt.Errorf("agy --version printed %q, not a version", claudecode.OneLine(out))
 	}
 	return v, nil
 }

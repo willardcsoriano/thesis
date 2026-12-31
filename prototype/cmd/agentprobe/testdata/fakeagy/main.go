@@ -16,9 +16,12 @@ import (
 
 type object = map[string]any
 
+// version is set by the test that builds this.
+var version string
+
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--version" {
-		fmt.Println("0.0.0")
+		fmt.Println(version)
 		return
 	}
 	flags := map[string]string{}

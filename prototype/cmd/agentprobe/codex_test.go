@@ -33,6 +33,12 @@ func codexArgs(out string, extra ...string) []string {
 // platform package lays it out, whose "native binary" is a bash script.
 func fakeCodex(t *testing.T, script string) string {
 	t.Helper()
+	return fakeCodexAt(t, codex.TestedVersion, script)
+}
+
+// fakeCodexAt is fakeCodex at a given version.
+func fakeCodexAt(t *testing.T, version, script string) string {
+	t.Helper()
 	root := t.TempDir()
 	bin, vendor := filepath.Join(root, "bin"), filepath.Join(root, "vendor", "target")
 	triple := "x86_64-unknown-linux-musl"
@@ -40,7 +46,7 @@ func fakeCodex(t *testing.T, script string) string {
 		triple = "aarch64-unknown-linux-musl"
 	}
 	for p, body := range map[string]string{
-		filepath.Join(vendor, "codex-package.json"): `{"version":"0.0.0-test","target":"` + triple + `"}`,
+		filepath.Join(vendor, "codex-package.json"): `{"version":"` + version + `","target":"` + triple + `"}`,
 		filepath.Join(vendor, "bin", "codex"):       "#!/bin/bash\n" + script,
 	} {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -199,7 +205,7 @@ func TestCodexDryRunRedactsAndRunsNothing(t *testing.T) {
 	if oracle.Bwrap() == "" {
 		testenv.Unavailable(t, "bubblewrap unavailable")
 	}
-	vendor := fakeCodex(t, "exit 1\n")
+	vendor := fakeCodexAt(t, "0.0.0-test", "exit 1\n")
 	fresh, _, secrets := codexSignIn(t, time.Now().Add(24*time.Hour))
 	soon, _, more := codexSignIn(t, time.Now().Add(10*time.Minute))
 	secrets = append(append(secrets, more...), codexTestKey)

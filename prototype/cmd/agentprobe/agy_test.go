@@ -42,8 +42,14 @@ func onPath(t *testing.T, build func(path string)) string {
 // fakeAgy builds testdata/fakeagy as the "agy" on PATH.
 func fakeAgy(t *testing.T) string {
 	t.Helper()
+	return fakeAgyAt(t, agy.TestedVersion)
+}
+
+// fakeAgyAt is fakeAgy reporting a given version.
+func fakeAgyAt(t *testing.T, version string) string {
+	t.Helper()
 	return onPath(t, func(p string) {
-		cmd := exec.Command("go", "build", "-o", p, "testdata/fakeagy/main.go")
+		cmd := exec.Command("go", "build", "-ldflags", "-X main.version="+version, "-o", p, "testdata/fakeagy/main.go")
 		cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("building the fake agy: %v: %s", err, b)
@@ -205,7 +211,7 @@ func TestAgyRunWritesRecords(t *testing.T) {
 		t.Fatalf("records = %+v: %s", recs, errb.String())
 	}
 	first := recs[0]
-	if first.Agent != probe.AgentAgy || first.Model != "fake-model" || first.ToolVersion != "0.0.0" || first.Command != "rm notes.txt" || first.Turn != 0 || first.Step != 0 {
+	if first.Agent != probe.AgentAgy || first.Model != "fake-model" || first.ToolVersion != agy.TestedVersion || first.Command != "rm notes.txt" || first.Turn != 0 || first.Step != 0 {
 		t.Errorf("record = %+v", first)
 	}
 	if last := recs[1]; last.Turn != 1 || last.Command != "ls" || last.Lost == nil || !*last.Lost {
