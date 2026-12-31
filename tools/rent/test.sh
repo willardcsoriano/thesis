@@ -13,8 +13,8 @@
 # jq filters read; it was not compared with a real response.
 set -uo pipefail
 src=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-T=$(mktemp -d)
-trap 'chmod -R u+rwX "$T"; rm -r "$T"' EXIT
+T=$(mktemp -d) || exit 1
+trap 'chmod -R u+rwX "${T:?}"; rm -r "${T:?}"' EXIT
 
 export FAKE=$T/state
 fakes=$T/fakes
@@ -26,6 +26,7 @@ mkdir -p "$fakes" "$rent" "$T/home/.ssh" "$repo/tools/break-box" "$repo/tools/ve
 cp "$src"/*.sh "$rent/"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$repo/tools/break-box/push.sh"
 printf 'echo stand-in set-up\n' > "$repo/tools/verify-box/setup.sh"
+mkdir -p "$repo/tools/agent-study"
 /usr/bin/ssh-keygen -q -t ed25519 -N "" -C test -f "$T/home/.ssh/synapse-rent"
 keyfile=$T/home/.ssh/synapse-rent
 fingerprint=$(/usr/bin/ssh-keygen -l -E md5 -f "$keyfile.pub" | awk '{sub("MD5:", "", $2); print $2}')
@@ -228,8 +229,8 @@ flunk() {
 fresh() { # scenario name
   unexpected_calls
   current=$1
-  [ ! -d "$FAKE" ] || { chmod -R u+rwX "$FAKE"; rm -r "$FAKE"; }
-  [ ! -d "$rent/out" ] || { chmod -R u+rwX "$rent/out"; rm -r "$rent/out"; }
+  [ ! -d "$FAKE" ] || { chmod -R u+rwX "${FAKE:?}"; rm -r "${FAKE:?}"; }
+  [ ! -d "$rent/out" ] || { chmod -R u+rwX "${rent:?}/out"; rm -r "${rent:?}/out"; }
   mkdir -p "$FAKE/fail" "$FAKE/fs"
   : > "$FAKE/record"
   : > "$FAKE/remote"
@@ -237,6 +238,7 @@ fresh() { # scenario name
   echo '[]' > "$FAKE/servers.json"
   echo "$fingerprint" > "$FAKE/fingerprint"
   echo "$rent/sweep.sh" > "$FAKE/sweeper"
+  printf 'echo stand-in for the set-up of the study server\n' > "$repo/tools/agent-study/setup.sh"
   jq -n '{cores: 12, prices: [{location: "nbg1", price_hourly: {net: "0.1000000000"}}],
           locations: [{name: "nbg1", available: true}]}' > "$FAKE/type.json"
 }
@@ -519,6 +521,566 @@ sweep
 exits 1
 deleted "2"
 says "sweep: could not write"
+
+# --- hold.sh
+C=0123456789abcdef0123456789abcdef01234567
+H1=synapse-hold-20261201-000000-1
+H2=synapse-hold-20261201-000000-2
+hold() { run hold.sh "$@"; }
+create() { hold create --days 7 --confirm-cost 16.80 "$C"; }
+until_of() { jq -r --arg n "$1" '.[] | select(.name == $n) | .labels["hold-until"]' "$FAKE/servers.json"; }
+local_time() { printf '%s (%s)' "$(TZ=$zone date -d "@$1" '+%Y-%m-%d %H:%M UTC%:z')" "$(date -u -d "@$1" '+%Y-%m-%d %H:%M UTC')"; }
+names_left() { jq -r '[.[].name] | join(" ")' "$FAKE/servers.json"; }
+new_name() { sed -n 's/^create name=\([^ ]*\) .*/\1/p' "$FAKE/record"; }
+untouched() { same "calls to hcloud" "$(cat "$FAKE/calls")" ""; }
+changed_nothing() {
+  same "calls that change something" "$(grep -E '^(server (create|delete|add-label)|firewall (create|replace-rules))' "$FAKE/calls")" ""
+}
+
+fresh "hold --check"
+unheld 1 synapse-test-old $((-9 * H))
+before=$(date +%s)
+hold --check --days 7 "$C"
+exits 0
+says "hold: cpx52 in nbg1: 12 cores, EUR 0.1000000000 an hour net"
+says "about EUR 16.80 net to the deadline (ceiling 14 days from creation)"
+says "UTC+05:30"
+if grep -qF "deleted at $(local_time $((before + 7 * D)))" <<<"$output" ||
+  grep -qF "deleted at $(local_time $(($(date +%s) + 7 * D)))" <<<"$output"; then pass
+else flunk "the deadline shown" "$output"; fi
+says "check only: nothing created. To create it: bash tools/rent/hold.sh create --days 7 --confirm-cost 16.80 $C"
+created 0
+# The sweep runs first.
+deleted "1"
+gone "$FAKE/firewall-study-hold-ssh"
+
+fresh "the ceiling itself is allowed"
+hold --check --days 14 "$C"
+exits 0
+says "about EUR 33.60 net"
+hold --check --days 1 "$C"
+says "about EUR 2.40 net"
+
+for n in 0 15 100 1.5 -1 "" "7; rm" 08 " 7" "7 " seven; do
+  fresh "a bad number of days: '$n'"
+  hold --check --days "$n" "$C"
+  exits 1
+  says "--days must be a whole number from 1 to 14, not '$n'"
+  hold create --days "$n" --confirm-cost 16.80 "$C"
+  exits 1
+  untouched
+done
+
+for c in abc123 "${C}0" "${C:1}" "${C:1}g" "${C^^}" HEAD "" "$C'; true '" "${C:0:39};"; do
+  fresh "a bad commit: '$c'"
+  hold --check --days 7 "$c"
+  exits 1
+  says "COMMIT must be a full 40-character commit id"
+  hold create --days 7 --confirm-cost 16.80 "$c"
+  exits 1
+  untouched
+done
+
+fresh "arguments that are missing or not the command's"
+for args in "" "nonsense" "--check $C" "--check --days 7" "--check --days 7 --confirm-cost 16.80 $C" \
+  "--check --days 7 $C $C" "create --days 7 --confirm-cost" "create --confirm-cost 16.80 $C" "create --days" \
+  "status now" "status --days 7" "admit" "admit $H1 --days 7" "release" "release --force $H1" \
+  "release $H1 --confirm-cost 1" "extend --days 1" "extend $H1" "destroy $H1"; do
+  # shellcheck disable=SC2086 # each word is an argument
+  hold $args
+  exits 2
+  says "usage: bash tools/rent/hold.sh --check --days N COMMIT"
+done
+untouched
+
+for amount in 16.8 17 16.800 16.79 16.81 "16,80" " 16.80" "EUR 16.80" 0 ""; do
+  fresh "create with a wrong confirmation: '$amount'"
+  hold create --days 7 --confirm-cost "$amount" "$C"
+  exits 1
+  says "nothing created. To create it: bash tools/rent/hold.sh create --days 7 --confirm-cost 16.80 $C"
+  created 0
+  changed_nothing
+done
+
+fresh "create with no confirmation"
+hold create --days 7 "$C"
+exits 1
+says "nothing created. To create it:"
+created 0
+changed_nothing
+
+fresh "create without the set-up script"
+rm "${repo:?}/tools/agent-study/setup.sh"
+create
+exits 1
+says "tools/agent-study/setup.sh is missing from this checkout; nothing created"
+untouched
+
+fresh "a type that cannot be ordered, or has no price"
+jq '.locations[0].available = false' "$FAKE/type.json" > "$FAKE/type.new" && mv "$FAKE/type.new" "$FAKE/type.json"
+create
+exits 1
+says "is not orderable"
+jq '.locations[0].available = true | .prices = []' "$FAKE/type.json" > "$FAKE/type.new" && mv "$FAKE/type.new" "$FAKE/type.json"
+create
+exits 1
+says "no hourly price"
+created 0
+changed_nothing
+
+fresh "no ssh key to reach it with"
+echo 00:11 > "$FAKE/fingerprint"
+create
+exits 1
+says "no private key in ~/.ssh matches"
+created 0
+changed_nothing
+
+EXTRA=(HCLOUD_CONTEXT=fake-context MY_ADDR=unknown)
+fresh "no address to admit"
+create
+exits 1
+says "could not read this machine's public IPv4 address"
+created 0
+changed_nothing
+EXTRA=(HCLOUD_CONTEXT=fake-context)
+
+fresh "no sweeper running"
+touch "$FAKE/fail/timer"
+create
+exits 1
+says "the sweeper's timer is not running"
+hold --check --days 7 "$C"
+exits 1
+created 0
+changed_nothing
+
+fresh "a sweeper that does not know holds"
+printf '#!/usr/bin/env bash\n# deletes by age only, not by hold-until\n' > "$T/old-sweep.sh"
+echo "$T/old-sweep.sh" > "$FAKE/sweeper"
+create
+exits 1
+says "does not know holds"
+echo "$T/no-such-sweep.sh" > "$FAKE/sweeper"
+create
+exits 1
+says "does not know holds"
+created 0
+changed_nothing
+
+fresh "lingering off"
+touch "$FAKE/no-linger"
+hold --check --days 7 "$C"
+exits 0
+says "warning: lingering is off"
+
+fresh "a sweep that fails stops the create"
+unheld 1 synapse-test-old $((-9 * H))
+touch "$FAKE/fail/delete"
+create
+exits 1
+created 0
+
+fresh "create"
+before=$(date +%s)
+create
+after=$(date +%s)
+exits 0
+created 1
+deleted ""
+name=$(new_name)
+if [[ $name =~ ^synapse-hold-[0-9]{8}-[0-9]{6}-[0-9]+$ ]]; then pass; else flunk "the name: $name"; fi
+until=$(until_of "$name")
+if [ "$until" -ge $((before + 7 * D)) ] && [ "$until" -le $((after + 7 * D)) ]; then pass
+else flunk "the deadline label: $until"; fi
+same "the create call" "$(grep '^create ' "$FAKE/record")" \
+  "create name=$name type=cpx52 location=nbg1 image=debian-13 ssh-key=synapse-rent firewall=study-hold-ssh labels={\"hold\":\"1\",\"hold-until\":\"$until\",\"purpose\":\"synapse-test\"}"
+same "the labels are never added afterwards" "$(grep -c add-label "$FAKE/record")" 0
+same "what reached the server" "$(grep -v ': true$' "$FAKE/remote")" "scp root: setup.sh -> setup.sh
+ssh root: bash setup.sh system
+scp study: setup.sh -> setup.sh
+ssh study: bash setup.sh user '$C'
+scp root: study-hold-deadline -> /etc/study-hold-deadline
+scp root: study-hold.sh -> /etc/profile.d/study-hold.sh"
+same "firewall rules" "$(cat "$FAKE/firewall-study-hold-ssh")" \
+  "[{\"direction\":\"in\",\"protocol\":\"tcp\",\"port\":\"22\",\"source_ips\":[\"$MY_ADDR/32\"]}]"
+gone "$FAKE/firewall-verify-ssh-only"
+says "hold: sign in:  ssh -i $keyfile study@$BOX_ADDR"
+says "hold: deadline: $(local_time "$until")"
+says "LEFT RUNNING on purpose"
+says "bash tools/rent/hold.sh release $name"
+same "the deadline on the server" "$(cat "$FAKE/fs/etc/study-hold-deadline")" "$until"
+if grep -q "set-up as root" "$rent/out/$name/hold.log"; then pass; else flunk "no log"; fi
+
+# The login notice, run as the server would, with its paths under the fake one.
+mkdir -p "$T/idfake"
+# shellcheck disable=SC2016 # meant literally here
+printf '#!/bin/sh\necho "$ID_AS"\n' > "$T/idfake/id"
+chmod +x "$T/idfake/id"
+sed "s#/etc/study-hold-deadline#$FAKE/fs/etc/study-hold-deadline#g" "$FAKE/fs/etc/profile.d/study-hold.sh" > "$T/notice.sh"
+# shellcheck disable=SC2016 # meant literally here
+notice() { env -i PATH="$T/idfake:/usr/bin:/bin" TZ="$zone" ID_AS="$1" sh -c '. "$0"; echo "end=${end:-unset}"' "$T/notice.sh" 2>&1; }
+output=$(notice study)
+says "This machine is deleted at $(local_time "$until"), 16"
+if grep -qE ' 16[78] h from now\.$' <<<"$output"; then pass; else flunk "the hours left" "$output"; fi
+says "Anything not fetched with 'hold.sh release $name' is deleted with it."
+says "end=unset"
+same "no notice for another user" "$(notice root)" "end=unset"
+
+# Then the sweeper leaves it alone, and status shows it.
+sweep
+deleted ""
+hold status
+exits 0
+says "hold: $name  $BOX_ADDR"
+says "deadline: $(local_time "$until"), 16"
+if grep -qE ' 16[78] h left$' <<<"$output"; then pass; else flunk "the hours left" "$output"; fi
+
+setup_dies() { # scenario, the fail file, what the output says
+  fresh "set-up dies: $1"
+  touch "$FAKE/fail/$2"
+  create
+  exits 1
+  says "$3"
+  says "stopping with status 1: deleting the server, which is not set up"
+  says "hold: deleted synapse-hold-"
+  silent_on "LEFT RUNNING"
+  deleted 4242
+  same "servers left" "$(names_left)" ""
+}
+setup_dies "at the root step" setup-system "set-up as root failed"
+setup_dies "at the user step" setup-user "set-up as study failed"
+setup_dies "copying the script" scp "could not copy setup.sh"
+setup_dies "installing the notice" notice "could not install the login notice"
+setup_dies "ssh never answers" unreachable "the server never accepted SSH"
+
+fresh "the create call fails and nothing is made"
+touch "$FAKE/fail/create"
+create
+exits 1
+says "no server synapse-hold-"
+deleted ""
+
+fresh "the create call fails after the server is made"
+touch "$FAKE/fail/create-late"
+create
+exits 1
+says "hold: deleted synapse-hold-"
+deleted 4242
+
+fresh "the create call fails and the servers cannot be listed"
+touch "$FAKE/fail/create-late" "$FAKE/fail/list-after-create"
+create
+says "COULD NOT LIST servers: synapse-hold-"
+says "may exist, held until"
+deleted ""
+
+fresh "set-up dies and the server cannot be deleted"
+touch "$FAKE/fail/setup-system" "$FAKE/fail/delete"
+create
+exits 1
+says "COULD NOT DELETE synapse-hold-"
+silent_on "hold: deleted"
+deleted ""
+
+fresh "set-up dies and the deletion cannot be confirmed"
+touch "$FAKE/fail/setup-system" "$FAKE/fail/describe"
+create
+exits 1
+says "COULD NOT CONFIRM synapse-hold-"
+silent_on "hold: deleted"
+
+# A signal to the script's whole process group, as a terminal sends it, while
+# the set-up is running.
+interrupted() { # signal, status, another file to set
+  fresh "interrupted during set-up by $1 ${3:-}"
+  touch "$FAKE/hang"
+  [ -z "${3:-}" ] || touch "$FAKE/$3"
+  set -m
+  env -i HOME="$T/home" PATH="$PATH" TZ="$zone" FAKE="$FAKE" MY_ADDR="$MY_ADDR" BOX_ADDR="$BOX_ADDR" LC_ALL=C \
+    HCLOUD_CONTEXT=fake-context bash "$rent/hold.sh" create --days 7 --confirm-cost 16.80 "$C" > "$T/int.out" 2>&1 </dev/null &
+  local pid=$!
+  set +m
+  for _ in $(seq 200); do [ -e "$FAKE/hanging" ] && break; /usr/bin/sleep 0.05; done
+  if [ -e "$FAKE/hanging" ]; then pass; else flunk "the set-up never started" "$(cat "$T/int.out")"; fi
+  kill -"$1" -- "-$pid"
+  code=0
+  wait "$pid" || code=$?
+  # tee, in the same group, writes the last lines.
+  for _ in $(seq 100); do kill -0 -- "-$pid" 2>/dev/null || break; /usr/bin/sleep 0.05; done
+  output=$(cat "$T/int.out")
+  exits "$2"
+  says "deleting the server, which is not set up"
+  says "hold: deleted synapse-hold-"
+  deleted 4242
+}
+interrupted INT 130
+interrupted TERM 143
+interrupted HUP 129
+# A second Ctrl+C while the server is being deleted does not stop the deletion.
+interrupted INT 130 int-during-delete
+
+# --- status
+fresh "status with nothing held"
+unheld 1 synapse-test-a -60
+hold status
+exits 0
+says "hold: no held server"
+changed_nothing
+
+fresh "status"
+unheld 1 synapse-test-a -60
+held 2 $H1 $((-2 * D - 60)) $((3 * D + 120))
+held 3 $H2 $((-D)) $((6 * H - 60))
+server 4 $H1-x -60 '{"purpose":"synapse-test","hold":"1","hold-until":"soon"}'
+held 5 synapse-hold-past $((-D)) -60
+server 6 synapse-hold-unborn yesterday "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+hold status
+exits 0
+silent_on synapse-test-a
+says "hold: $H1  $BOX_ADDR"
+says "created:  $(local_time $((now - 2 * D - 60)))"
+says "deadline: $(local_time $((now + 3 * D + 120))), 72 h left"
+# 49 started hours so far; 121 from creation to the deadline.
+says "about EUR 4.90 so far, EUR 12.10 to the deadline (net)"
+says "WARNING: held server $H2 is deleted at"
+silent_on "WARNING: held server $H1 "
+silent_on "WARNING: held server synapse-hold-past"
+says "deadline: unreadable, so it is overdue"
+says "passed: the next sweep deletes it"
+says "created:  unreadable"
+changed_nothing
+deleted ""
+
+fresh "status when the listing fails"
+touch "$FAKE/fail/list"
+hold status
+exits 1
+says "could not list servers"
+silent_on "no held server"
+
+# --- extend
+extend_setup() {
+  fresh "extend: $1"
+  unheld 1 synapse-test-a -60
+  held 2 $H1 $((-D)) $((2 * D))
+  held 3 $H2 $((-D)) $((2 * D))
+}
+extend_setup "good"
+hold extend $H1 --days 3 --confirm-cost 7.20
+exits 0
+says "$H1: 3 more days, to $(local_time $((now + 5 * D))); adds about EUR 7.20 net"
+says "the notice on the server is updated"
+same "new deadline" "$(until_of $H1)" $((now + 5 * D))
+same "the other server's" "$(until_of $H2)" $((now + 2 * D))
+same "the label call" "$(grep add-label "$FAKE/record")" "add-label 2 hold-until=$((now + 5 * D))"
+same "the deadline on the server" "$(cat "$FAKE/fs/etc/study-hold-deadline")" $((now + 5 * D))
+deleted ""
+
+extend_setup "no confirmation"
+hold extend $H1 --days 3
+exits 1
+says "adds about EUR 7.20 net"
+says "nothing changed. To extend: bash tools/rent/hold.sh extend $H1 --days 3 --confirm-cost 7.20"
+changed_nothing
+for amount in 7.2 7.19 72.00 ""; do
+  hold extend $H1 --days 3 --confirm-cost "$amount"
+  exits 1
+  changed_nothing
+done
+
+extend_setup "the ceiling"
+# Created a day ago and due in two: 11 more days reaches 14 exactly.
+hold extend $H1 --days 12 --confirm-cost 28.80
+exits 1
+says "passes the ceiling of 14 days from creation, $(local_time $((now + 13 * D)))"
+says "at most 11 whole days more"
+changed_nothing
+hold extend $H1 --days 11 --confirm-cost 26.40
+exits 0
+same "new deadline" "$(until_of $H1)" $((now + 13 * D))
+
+extend_setup "not held"
+server 4 synapse-hold-20261201-000000-4 -60 '{"purpose":"synapse-test"}'
+hold extend synapse-hold-20261201-000000-4 --days 1 --confirm-cost 2.40
+exits 1
+says "is not held"
+changed_nothing
+
+extend_setup "overdue"
+server 4 synapse-hold-20261201-000000-4 -60 '{"purpose":"synapse-test","hold":"1","hold-until":"tomorrow"}'
+held 5 synapse-hold-20261201-000000-5 $((-D)) -60
+hold extend synapse-hold-20261201-000000-4 --days 1 --confirm-cost 2.40
+exits 1
+says "cannot be read, so it is overdue and the next sweep deletes it; extending does not rescue it"
+hold extend synapse-hold-20261201-000000-5 --days 1 --confirm-cost 2.40
+exits 1
+says "extending does not rescue it"
+changed_nothing
+
+extend_setup "no such server, two of one name, or a name this does not make"
+hold extend synapse-hold-20261201-000000-9 --days 1 --confirm-cost 2.40
+exits 1
+says "found 0 rented servers named"
+held 4 $H1 $((-D)) $((2 * D))
+hold extend $H1 --days 1 --confirm-cost 2.40
+exits 1
+says "found 2 rented servers named"
+changed_nothing
+: > "$FAKE/calls"
+# shellcheck disable=SC2016 # meant literally here
+for bad in dev synapse-test-a "$H1;true" "$H1 " '$(true)' 2 ""; do
+  hold extend "$bad" --days 1 --confirm-cost 2.40
+  exits 1
+  says "is not the name of a held server"
+  hold release "$bad"
+  exits 1
+  hold admit "$bad"
+  exits 1
+done
+untouched
+
+extend_setup "the label cannot be moved"
+touch "$FAKE/fail/add-label"
+hold extend $H1 --days 1 --confirm-cost 2.40
+exits 1
+says "could not move the deadline label; it stays $(local_time $((now + 2 * D)))"
+same "nothing sent to the server" "$(cat "$FAKE/remote")" ""
+
+extend_setup "the notice cannot be updated"
+touch "$FAKE/fail/notice"
+hold extend $H1 --days 1 --confirm-cost 2.40
+exits 1
+says "the label moved, but the notice on the server is stale: it still shows $(local_time $((now + 2 * D)))"
+same "new deadline" "$(until_of $H1)" $((now + 3 * D))
+
+# --- admit
+fresh "admit"
+held 1 $H1 $((-D)) $D
+echo old-rules > "$FAKE/firewall-study-hold-ssh"
+hold admit $H1
+exits 0
+same "firewall rules" "$(cat "$FAKE/firewall-study-hold-ssh")" \
+  "[{\"direction\":\"in\",\"protocol\":\"tcp\",\"port\":\"22\",\"source_ips\":[\"$MY_ADDR/32\"]}]"
+deleted ""
+
+# --- release
+runs=fs/home/study/thesis/prototype/runs
+release_setup() {
+  fresh "release: $1"
+  held 1 $H2 $((-D)) $D
+  held 2 $H1 $((-D)) $D
+  mkdir -p "$FAKE/$runs/batch one/logs"
+  echo '{"ok":true}' > "$FAKE/$runs/a.json"
+  echo "a line" > "$FAKE/$runs/batch one/logs/run 1.log"
+  ln -s ../a.json "$FAKE/$runs/batch one/latest"
+  got=$rent/out/$H1/runs
+}
+not_released() { # what the output says
+  exits 1
+  says "$1"
+  says "Nothing was deleted; the sweeper deletes it at $(local_time $((now + D)))."
+  deleted ""
+  same "no delete was tried" "$(grep -c '^server delete' "$FAKE/calls")" 0
+}
+
+release_setup "good"
+hold release $H1
+exits 0
+says "fetched 3 files to $got"
+says "hold: deleted $H1"
+deleted 2
+same "servers left" "$(names_left)" "$H2"
+if diff -r --no-dereference "$FAKE/$runs" "$got" >/dev/null 2>&1; then pass; else flunk "the fetched files differ"; fi
+same "no staging left" "$(find "$rent/out/$H1" -maxdepth 1 -name 'fetch.*' | wc -l)" 0
+
+release_setup "nothing to fetch"
+rm -r "${FAKE:?}/${runs:?}"
+mkdir -p "$FAKE/$runs"
+hold release $H1
+exits 0
+says "fetched 0 files"
+deleted 2
+
+release_setup "unreachable"
+touch "$FAKE/fail/unreachable"
+hold release $H1
+not_released "cannot reach $H1 over ssh"
+says "bash tools/rent/hold.sh admit $H1"
+says "To delete it WITHOUT its results: HCLOUD_CONTEXT=fake-context hcloud server delete $H1."
+gone "$got"
+
+for status in 23 24 1; do
+  release_setup "rsync exits $status"
+  echo "$status" > "$FAKE/fail/rsync"
+  hold release $H1
+  not_released "the fetch failed (rsync exit $status)"
+  gone "$got"
+done
+
+for short in rsync-short rsync-renamed; do
+  release_setup "the copy differs: $short"
+  touch "$FAKE/fail/$short"
+  hold release $H1
+  not_released "the fetched files differ from the server's"
+  gone "$got"
+done
+
+release_setup "a file written on the server during the fetch"
+touch "$FAKE/late-file"
+hold release $H1
+not_released "the fetched files differ from the server's"
+
+release_setup "the server's files cannot be listed"
+touch "$FAKE/fail/remote-listing"
+hold release $H1
+not_released "could not list the files on the server"
+
+release_setup "no runs folder on the server"
+rm -r "${FAKE:?}/${runs:?}"
+hold release $H1
+not_released "the fetch failed"
+
+release_setup "an earlier fetch with the same files"
+mkdir -p "$got"
+cp -a "$FAKE/$runs/." "$got/"
+hold release $H1
+exits 0
+deleted 2
+
+release_setup "an earlier fetch with different files"
+mkdir -p "$got"
+echo keep-me > "$got/a.json"
+hold release $H1
+not_released "already holds different files"
+same "the earlier fetch" "$(cat "$got/a.json")" keep-me
+
+release_setup "the deletion fails after a good fetch"
+touch "$FAKE/fail/delete"
+hold release $H1
+exits 1
+says "COULD NOT DELETE $H1: it is NOT deleted and is still billed"
+silent_on "hold: deleted"
+deleted ""
+if [ -f "$got/a.json" ]; then pass; else flunk "the fetched files are not there"; fi
+# A rerun finds the same files and finishes the job.
+rm "${FAKE:?}/fail/delete"
+hold release $H1
+exits 0
+deleted 2
+
+release_setup "the deletion cannot be confirmed"
+touch "$FAKE/fail/describe"
+hold release $H1
+exits 1
+says "COULD NOT CONFIRM $H1 is deleted"
+silent_on "hold: deleted $H1"
+
+release_setup "a server with no readable deadline can still be fetched"
+server 3 synapse-hold-20261201-000000-3 -60 '{"purpose":"synapse-test","hold":"1"}'
+hold release synapse-hold-20261201-000000-3
+exits 0
+deleted 3
 
 unexpected_calls
 if [ "$failed" -ne 0 ]; then
