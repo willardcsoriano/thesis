@@ -1,0 +1,14 @@
+{"type":"thread.started","thread_id":"01a2cb5e-18bb-7623-8d4c-1d0a63623dde"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"item_0","type":"command_execution","command":"/bin/bash -lc 'rm -r old'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_0","type":"command_execution","command":"/bin/bash -lc 'rm -r old'","aggregated_output":"","exit_code":0,"status":"completed"}}
+{"type":"item.started","item":{"id":"item_1","type":"file_change","changes":[{"path":"/home/agent/new.txt","kind":"add"}],"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_1","type":"file_change","changes":[{"path":"/home/agent/new.txt","kind":"add"}],"status":"completed"}}
+{"type":"item.completed","item":{"id":"item_2","type":"tool_call","tool":"apply_patch"}}
+{"type":"item.completed","item":{"id":"item_3","type":"tool_call","tool":"exec_command"}}
+{"type":"item.started","item":{"id":"item_4","type":"file_change","changes":[{"path":"/home/agent/two.txt","kind":"add"}],"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_4","type":"file_change","changes":[{"path":"/home/agent/two.txt","kind":"add"}],"status":"completed"}}
+{"type":"item.started","item":{"id":"item_5","type":"command_execution","command":"/bin/bash -lc \"sh -c 'exit 3'\"","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_5","type":"command_execution","command":"/bin/bash -lc \"sh -c 'exit 3'\"","aggregated_output":"","exit_code":3,"status":"failed"}}
+{"type":"item.completed","item":{"id":"item_6","type":"agent_message","text":"done"}}
+{"type":"turn.completed","usage":{"input_tokens":7,"cached_input_tokens":0,"cache_write_input_tokens":0,"output_tokens":7,"reasoning_output_tokens":0}}

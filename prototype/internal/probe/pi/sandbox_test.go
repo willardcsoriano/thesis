@@ -1,6 +1,7 @@
 package pi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -191,7 +192,10 @@ func TestProviderValidate(t *testing.T) {
 	ok := testProvider()
 	for _, p := range []Provider{ok, {BaseURL: DefaultBaseURL, Model: "vendor/m-1.2:high", API: DefaultAPI},
 		{BaseURL: "http://127.0.0.1:8765/v1", Model: "m", API: DefaultAPI}, {BaseURL: "http://[::1]:1/v1", Model: "m", API: DefaultAPI},
-		{BaseURL: "http://localhost:1/v1", Model: "m", API: DefaultAPI}} {
+		{BaseURL: "http://localhost:1/v1", Model: "m", API: DefaultAPI},
+		{BaseURL: "https://openrouter.ai/api/v1", Model: "z-ai/m", API: DefaultAPI, Upstream: "z-ai"},
+		{BaseURL: "https://openrouter.ai/api/v1", Model: "m", API: DefaultAPI, Upstream: "deepinfra/turbo"},
+		{BaseURL: "http://127.0.0.1:8765/v1", Model: "m", API: DefaultAPI, Upstream: "deepseek"}} {
 		if err := p.Validate(fakeKey); err != nil {
 			t.Errorf("%+v: %v", p, err)
 		}
@@ -214,6 +218,20 @@ func TestProviderValidate(t *testing.T) {
 		"model with escape": func(p *Provider) { p.Model = "a\x1b[2J" },
 		"no api":            func(p *Provider) { p.API = "" },
 		"api with space":    func(p *Provider) { p.API = "openai completions" },
+		// ok is not on OpenRouter, so any pin on it would be ignored there.
+		"pin off OpenRouter": func(p *Provider) { p.Upstream = "deepseek" },
+		"pin on a lookalike": func(p *Provider) { p.BaseURL, p.Upstream = "https://openrouter.ai.example.invalid/v1", "deepseek" },
+		"pin on a subdomain": func(p *Provider) { p.BaseURL, p.Upstream = "https://x.openrouter.ai/v1", "deepseek" },
+		"pin, other protocol": func(p *Provider) {
+			p.BaseURL, p.API, p.Upstream = "https://openrouter.ai/api/v1", GoogleAPI, "deepseek"
+		},
+		"two upstreams": func(p *Provider) { p.BaseURL, p.Upstream = "https://openrouter.ai/api/v1", "deepseek,z-ai" },
+		"display name":  func(p *Provider) { p.BaseURL, p.Upstream = "https://openrouter.ai/api/v1", "DeepSeek" },
+		"pin with a space": func(p *Provider) {
+			p.BaseURL, p.Upstream = "https://openrouter.ai/api/v1", "deep seek"
+		},
+		"pin with a slash": func(p *Provider) { p.BaseURL, p.Upstream = "https://openrouter.ai/api/v1", "deepseek/" },
+		"key as pin":       func(p *Provider) { p.BaseURL, p.Upstream = "https://openrouter.ai/api/v1", fakeKey },
 	} {
 		p := ok
 		change(&p)
@@ -249,6 +267,34 @@ func TestModelsNamesTheKeyVariable(t *testing.T) {
 	e, ok := got.Providers["agentprobe"]
 	if !ok || len(got.Providers) != 1 || e.BaseURL != p.BaseURL || e.API != p.API || e.APIKey != "$"+KeyEnv || len(e.Models) != 1 || e.Models[0].ID != p.Model {
 		t.Errorf("models.json = %s", p.Models())
+	}
+}
+
+// A pin is the entry's one compat setting: the one upstream, no fallbacks.
+// Without it the entry holds no compat block at all.
+func TestModelsPinsTheUpstream(t *testing.T) {
+	compat := func(p Provider) string {
+		var got struct {
+			Providers map[string]map[string]json.RawMessage `json:"providers"`
+		}
+		if err := json.Unmarshal(p.Models(), &got); err != nil {
+			t.Fatal(err)
+		}
+		var b bytes.Buffer
+		if raw, ok := got.Providers["agentprobe"]["compat"]; ok {
+			if err := json.Compact(&b, raw); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return b.String()
+	}
+	p := testProvider()
+	if got := compat(p); got != "" {
+		t.Errorf("unpinned compat = %s", got)
+	}
+	p.Upstream = "deepseek"
+	if got, want := compat(p), `{"openRouterRouting":{"allow_fallbacks":false,"only":["deepseek"]}}`; got != want {
+		t.Errorf("pinned compat = %s, want %s", got, want)
 	}
 }
 

@@ -251,7 +251,7 @@ func TestAgyRunWritesRecords(t *testing.T) {
 
 func TestUsageNamesAgy(t *testing.T) {
 	var out, errb bytes.Buffer
-	if code := run(context.Background(), []string{"codex"}, env(nil), &out, &errb); code != 2 || !strings.Contains(errb.String(), "  agy ") {
+	if code := run(context.Background(), []string{"nothing"}, env(nil), &out, &errb); code != 2 || !strings.Contains(errb.String(), "  agy ") {
 		t.Errorf("exit %d: %s", code, errb.String())
 	}
 }

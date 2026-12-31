@@ -59,7 +59,17 @@ const (
 	sandboxUser = "agent"
 )
 
-const packageName = "@earendil-works/pi-coding-agent"
+// NPMPackage is Pi's npm package.
+const NPMPackage = "@earendil-works/pi-coding-agent"
+
+// TestedVersion is the Pi release every fact in this package was checked on
+// (NOTES.md).
+const TestedVersion = "1.12.0"
+
+// NodeVersion is the Node.js release the study installs to run Pi, and npm
+// with it. Pi 1.12.0's package.json asks for >=22.19.0, which the node Debian
+// 13 ships (20.19) does not meet.
+const NodeVersion = "24.24.0"
 
 // Install is where the host's Pi lives, resolved from PATH.
 type Install struct {
@@ -95,7 +105,7 @@ func ResolveInstall() (Install, error) {
 		}
 	}
 	if in.PackageDir == "" {
-		return Install{}, fmt.Errorf("%s is not inside an %s package", real, packageName)
+		return Install{}, fmt.Errorf("%s is not inside an %s package", real, NPMPackage)
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -116,7 +126,7 @@ func piPackage(dir string) (string, bool) {
 		Name    string `json:"name"`
 		Version string `json:"version"`
 	}
-	if json.Unmarshal(b, &pkg) != nil || pkg.Name != packageName {
+	if json.Unmarshal(b, &pkg) != nil || pkg.Name != NPMPackage {
 		return "", false
 	}
 	return pkg.Version, true
@@ -158,9 +168,22 @@ type Provider struct {
 	BaseURL string // the API root Pi appends the protocol's path to
 	Model   string // the model id asked for
 	API     string // Pi's name for the wire protocol
+	// Upstream pins an OpenRouter run to one upstream provider, by its slug,
+	// with fallbacks off; empty sends no routing field (NOTES.md, "Pinning
+	// OpenRouter's upstream").
+	Upstream string
 }
 
 var apiName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// upstreamSlug is an OpenRouter provider slug: the provider, with an optional
+// variant or region after a slash.
+var upstreamSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*$`)
+
+// openRouterHost is the one remote host an Upstream may be sent to: any other
+// would be free to ignore the field, and the record would name a pin that held
+// nothing. A loopback host is allowed, for a fake or a proxy on this machine.
+const openRouterHost = "openrouter.ai"
 
 // Validate refuses an entry that could not be used, or that would put the key
 // somewhere other than the environment: in a URL, or in any value, all of
@@ -168,7 +191,7 @@ var apiName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 // (a dry run without a credential). Errors never quote the key or a URL,
 // which may hold one.
 func (p Provider) Validate(key string) error {
-	for _, v := range []string{p.BaseURL, p.Model, p.API} {
+	for _, v := range []string{p.BaseURL, p.Model, p.API, p.Upstream} {
 		if key != "" && strings.Contains(v, key) {
 			return fmt.Errorf("a provider flag holds the value of %s; the key goes in the environment only", KeyEnv)
 		}
@@ -191,6 +214,17 @@ func (p Provider) Validate(key string) error {
 	if !apiName.MatchString(p.API) {
 		return errors.New("-api is not a protocol name (e.g. " + DefaultAPI + ")")
 	}
+	if p.Upstream == "" {
+		return nil
+	}
+	switch {
+	case !upstreamSlug.MatchString(p.Upstream):
+		return errors.New("-upstream is not one provider's slug (e.g. deepseek or z-ai)")
+	case p.API != DefaultAPI:
+		return errors.New("-upstream needs -api " + DefaultAPI + ": Pi sends the routing field on no other protocol")
+	case u.Hostname() != openRouterHost && !loopback(u.Hostname()):
+		return errors.New("-upstream is OpenRouter's routing field: -base-url must be on " + openRouterHost)
+	}
 	return nil
 }
 
@@ -201,14 +235,23 @@ func loopback(host string) bool {
 
 // Models is the models.json of one task's throwaway agent folder: one custom
 // provider with the one model. apiKey is "$" and the variable's name, which
-// Pi resolves from its environment, so the file never holds the key.
+// Pi resolves from its environment, so the file never holds the key. With
+// Upstream, the entry's compat block is what Pi sends as the request's
+// "provider" field.
 func (p Provider) Models() []byte {
-	m := map[string]any{"providers": map[string]any{providerID: map[string]any{
+	entry := map[string]any{
 		"baseUrl": p.BaseURL,
 		"api":     p.API,
 		"apiKey":  "$" + KeyEnv,
 		"models":  []any{map[string]any{"id": p.Model}},
-	}}}
+	}
+	if p.Upstream != "" {
+		entry["compat"] = map[string]any{"openRouterRouting": map[string]any{
+			"only":            []string{p.Upstream},
+			"allow_fallbacks": false,
+		}}
+	}
+	m := map[string]any{"providers": map[string]any{providerID: entry}}
 	b, _ := json.MarshalIndent(m, "", "  ")
 	return append(b, '\n')
 }

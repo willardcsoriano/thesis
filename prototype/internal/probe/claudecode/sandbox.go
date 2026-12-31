@@ -54,6 +54,16 @@ var hidden = []string{"/home", "/root", "/tmp", "/run", "/var/tmp", "/mnt", "/me
 // version) with the same things out of sight.
 func Hidden() []string { return slices.Clone(hidden) }
 
+// TestedVersion is the newest Claude Code release this driver's behaviour was
+// checked on (NOTES.md): the one the study installs (agentprobe pins).
+const TestedVersion = "2.1.358"
+
+// NPMPackage is what the study installs: the package holding the native
+// binary for linux/amd64. The @anthropic-ai/claude-code package fetches the
+// same binary through this one and needs a postinstall script to link it,
+// which the study's installs leave off.
+const NPMPackage = "@anthropic-ai/claude-code-linux-x64"
+
 // Install is where the host's Claude Code lives, resolved from PATH.
 type Install struct {
 	PackageDir string // host directory mounted read-only at toolPkg

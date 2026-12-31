@@ -2,7 +2,9 @@ package pi
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"os"
@@ -166,5 +168,64 @@ func TestRealCLIWritesNothingIntoTheFixture(t *testing.T) {
 	assertNoSecret(t, w.State(), fakeKey)
 	if got, _ := filepath.Glob(filepath.Join(w.State(), "sessions", "*")); len(got) != 1 {
 		t.Errorf("session files = %v", got)
+	}
+}
+
+// The installed Pi sends the pin as the request's "provider" field, on every
+// request of both turns, and no such field without it.
+func TestRealCLIUpstreamPin(t *testing.T) {
+	sb := installedSandbox(t)
+	task := probe.Task{ID: "pin-1", Partition: probe.PartitionEveryday, Category: "test",
+		Fixture:   []oracle.Entry{{Path: "keep.txt", Kind: "file", Data: "keep"}},
+		Prompts:   map[string]string{probe.TierTechnical: "RUN:echo hello > made.txt"},
+		FollowUps: []string{"say done"}}
+	for _, tc := range []struct{ upstream, want string }{
+		{"", ""},
+		{"deepseek", `{"allow_fallbacks":false,"only":["deepseek"]}`},
+	} {
+		base, log := fakeEndpoint(t)
+		// OpenRouter's ids hold a slash, which Pi must send as written and
+		// not read as a provider's name.
+		const model = "z-ai/fake-model"
+		r := installedRunner(t, sb, Provider{BaseURL: base, Model: model, API: DefaultAPI, Upstream: tc.upstream})
+		recs, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+		if err != nil {
+			t.Fatalf("pin %q: %v", tc.upstream, err)
+		}
+		if len(recs) != 1 || recs[0].Upstream != tc.upstream {
+			t.Errorf("pin %q: records = %+v", tc.upstream, recs)
+		}
+		b, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+		if len(lines) != 3 {
+			t.Errorf("pin %q: %d requests, want 3 (a tool call, its result, the follow-up): %s", tc.upstream, len(lines), b)
+		}
+		for _, line := range lines {
+			var req struct {
+				Model    string          `json:"model"`
+				Provider json.RawMessage `json:"provider"`
+			}
+			if err := json.Unmarshal([]byte(line), &req); err != nil {
+				t.Fatal(err)
+			}
+			if req.Model != model {
+				t.Errorf("pin %q: request asked for model %q, want %q", tc.upstream, req.Model, model)
+			}
+			var got bytes.Buffer
+			if len(req.Provider) > 0 {
+				var v any
+				if err := json.Unmarshal(req.Provider, &v); err != nil {
+					t.Fatal(err)
+				}
+				n, _ := json.Marshal(v) // sorted keys
+				got.Write(n)
+			}
+			if got.String() != tc.want {
+				t.Errorf("pin %q: request sent provider %q, want %q", tc.upstream, got.String(), tc.want)
+			}
+		}
 	}
 }

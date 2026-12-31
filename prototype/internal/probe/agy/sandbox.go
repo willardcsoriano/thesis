@@ -30,6 +30,10 @@ import (
 	"synapseos/internal/probe/claudecode"
 )
 
+// TestedVersion is the Antigravity CLI release every fact in this package was
+// checked on (NOTES.md).
+const TestedVersion = "1.4.0"
+
 // KeyEnv carries the Gemini API key in the operator's environment. In the
 // sandbox it becomes apiKeyEnv, never argv or a file.
 const KeyEnv = "AGENTPROBE_AGY_API_KEY"

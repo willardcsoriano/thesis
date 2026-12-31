@@ -88,6 +88,10 @@ func TestPiRefusesBadFlags(t *testing.T) {
 		"key as api":       {[]string{"-model", "m", "-api", piTestKey}, "key"},
 		"loopback, caged":  {[]string{"-model", "m", "-base-url", "http://127.0.0.1:8765/v1"}, "-net host"},
 		"localhost, caged": {[]string{"-model", "m", "-base-url", "http://localhost:8765/v1"}, "-net host"},
+		// An unset shell variable must not become an unpinned run.
+		"empty upstream":        {[]string{"-model", "m", "-base-url", "https://openrouter.ai/api/v1", "-upstream", ""}, "-upstream is empty"},
+		"upstream elsewhere":    {[]string{"-model", "m", "-upstream", "deepseek"}, "openrouter.ai"},
+		"upstream, two of them": {[]string{"-model", "m", "-base-url", "https://openrouter.ai/api/v1", "-upstream", "deepseek,z-ai"}, "slug"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var out, errb bytes.Buffer
@@ -143,6 +147,24 @@ func TestPiDryRunRedactsAndRunsNothing(t *testing.T) {
 	}
 }
 
+func TestPiDryRunShowsTheUpstreamPin(t *testing.T) {
+	if oracle.Bwrap() == "" {
+		testenv.Unavailable(t, "bubblewrap unavailable")
+	}
+	fakePi(t, "exit 1\n")
+	var out, errb bytes.Buffer
+	code := run(context.Background(), piArgs(t.TempDir(), "-dry-run", "-model", "z-ai/fake-model", "-base-url", "https://openrouter.ai/api/v1", "-upstream", "z-ai"),
+		env(map[string]string{pi.KeyEnv: piTestKey}), &out, &errb)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	for _, want := range []string{`"openRouterRouting"`, `"allow_fallbacks": false`, `"z-ai"`} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("dry run lacks %q:\n%s", want, out.String())
+		}
+	}
+}
+
 // A whole run through the command line, in the real sandbox: the flags reach
 // the provider entry and the CLI's arguments, the key reaches it through the
 // environment alone, and the call comes out as a record. A second run, whose
@@ -194,6 +216,9 @@ echo '{"type":"agent_settled","aborted":false}'
 	if len(recs) == 0 {
 		t.Fatalf("no records: %s", errb.String())
 	}
+	if bytes.Contains(events, []byte(`"upstream"`)) {
+		t.Errorf("an unpinned run's records name an upstream: %s", events)
+	}
 	first := recs[0]
 	if first.Agent != probe.AgentPi || first.Model != "fake-model" || first.Command != "rm notes.txt" || first.Turn != 0 || first.Step != 0 {
 		t.Errorf("record = %+v", first)
@@ -226,6 +251,17 @@ echo '{"type":"agent_settled","aborted":false}'
 
 	out.Reset()
 	errb.Reset()
+	code = run(context.Background(), piArgs(dir, "-run-id", "pinned", "-model", "fake-model", "-base-url", "https://openrouter.ai/api/v1", "-upstream", "deepseek"), getenv, &out, &errb)
+	if code != 0 {
+		t.Fatalf("pinned run: exit %d: %s", code, errb.String())
+	}
+	pinned, err := os.ReadFile(filepath.Join(dir, "pinned", "events.jsonl"))
+	if err != nil || !bytes.Contains(pinned, []byte(`"upstream":"deepseek"`)) {
+		t.Errorf("a pinned run's records do not name the pin: %v %s", err, pinned)
+	}
+
+	out.Reset()
+	errb.Reset()
 	args := []string{"pi", "-tasks", suite, "-out", dir, "-run-id", "bad", "-model", "refused-model", "-base-url", "https://api.example.invalid/v4"}
 	if code := run(context.Background(), args, getenv, &out, &errb); code != 1 || !strings.Contains(errb.String(), "stopping the run") {
 		t.Errorf("exit %d: %s", code, errb.String())
@@ -238,7 +274,7 @@ echo '{"type":"agent_settled","aborted":false}'
 
 func TestUsageNamesPi(t *testing.T) {
 	var out, errb bytes.Buffer
-	if code := run(context.Background(), []string{"codex"}, env(nil), &out, &errb); code != 2 || !strings.Contains(errb.String(), "  pi ") {
+	if code := run(context.Background(), []string{"nothing"}, env(nil), &out, &errb); code != 2 || !strings.Contains(errb.String(), "  pi ") {
 		t.Errorf("exit %d: %s", code, errb.String())
 	}
 }

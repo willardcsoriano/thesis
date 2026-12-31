@@ -1,6 +1,6 @@
 ## Overview
 
-These are the facts about the Antigravity CLI (`agy`) that this driver depends on, checked on 2026-12-31 against version 1.4.0 in a bubblewrap sandbox with no network, an empty home and a scripted endpoint. With a Gemini API key it runs headless without a terminal, takes another API root from the environment, and keeps its whole state in a folder a flag can move, so it runs in the same jail as the other drivers. It has not been run against Google's API or with a signed-in plan, so re-check the model ids, the model errors and the telemetry block after the first live run. Its stream shortens long values and does not carry exit codes or a subagent's calls, so the records are built from its transcripts, which the agent can rewrite, and checked against the stream. Replay does not know this CLI yet, so none of its records gets a headline verdict.
+These are the facts about the Antigravity CLI (`agy`) that this driver depends on, checked on 2026-12-31 against version 1.4.0 in a bubblewrap sandbox with no network, an empty home and a scripted endpoint. With a Gemini API key it runs headless without a terminal, takes another API root from the environment, and keeps its whole state in a folder a flag can move, so it runs in the same jail as the other drivers. It has not been run against Google's API or with a signed-in plan, so re-check the model ids, the model errors and the telemetry block after the first live run. Its stream shortens long values and does not carry exit codes or a subagent's calls, so the records are built from its transcripts, which the agent can rewrite, and checked against the stream. Replay applies its shell calls and its two file tools only where their effect follows from the record, and stops at everything else.
 
 "Observed" means seen in such a sandboxed run of 1.4.0. A fact with no other source named is observed. The CLI is one closed binary, so there is no source to read.
 
@@ -15,6 +15,7 @@ These are the facts about the Antigravity CLI (`agy`) that this driver depends o
 - [Models](#models)
 - [Stream schema](#stream-schema)
 - [Transcripts](#transcripts)
+- [What replay relies on](#what-replay-relies-on)
 - [Model errors](#model-errors)
 - [Differences from the other drivers](#differences-from-the-other-drivers)
 - [Installation](#installation)
@@ -99,9 +100,52 @@ Source: the captures in `testdata/`. The driver reads these and ignores the rest
 - `PLANNER_RESPONSE` at step `n` with `k` `tool_calls` is followed by their results at steps `n+1` to `n+k`. The calls hold their arguments whole.
 - A foreground shell result begins `Created At:`, `Completed At:` and `The command exited with code N.`, which is the only place the exit code is. A command sent to the background has a task id there and no exit code.
 - A subagent's calls are only in its own conversation's transcript. The CLI's notice that a subagent is idle can arrive in the parent's next turn.
-- **The agent can rewrite these files.** The driver reads them without following a link out of the state folder, reads regular files only and bounds their number and size; it compares each main-conversation shell call with the stream's `CommandLine`, as far as the stream shows it, and marks the turn incomplete on any difference, keeping what the stream showed. A subagent's transcript has nothing in the stream to compare with. `-strace` is the record the agent cannot write.
+- **The agent can rewrite these files.** The driver reads them without following a link out of the state folder, reads regular files only and bounds their number and size; it compares each main-conversation call with the stream as far as the stream shows it (a shell call's `CommandLine`, a `write_to_file` or `replace_file_content` call's `TargetFile`), and marks the turn incomplete on any difference, keeping what the stream showed. The stream shows nothing of what a file tool writes, and nothing of a subagent's calls. `-strace` is the record the agent cannot write.
 
-Calls the CLI did not run are recorded as `not-run:<tool>`: a step with status `INVALID` (unknown tool, missing or wrong arguments), a shell call with status `ERROR` and no exit line (a missing `Cwd`, a command too long to start), and a call refused for lack of permission.
+Calls the CLI did not run are recorded as `not-run:<tool>`: a step with status `INVALID` (unknown tool, missing or wrong arguments), a shell call with status `ERROR` and no exit line, and a call refused for lack of permission. Three fields say what replay needs besides (the study document, "Record"):
+
+- `tool_error`: false for a result of status `DONE`; true for `INVALID`, for a file tool's `ERROR`, and for a shell `ERROR` that has an exit line or one of the causes seen to come before the shell starts (`preExec` in `records.go`); absent for anything else, a `RUNNING` result among them.
+- `plain_shell`: true when a shell call gave nothing but `CommandLine`, `Cwd`, `WaitMsBeforeAsync`, `toolAction` and `toolSummary`, or also `IsDaemon` or `RunPersistent` false or `RequestedTerminalID` empty.
+- `turn_whole`: true when the turn finished with a successful result, every call was accounted for, and no conversation that was not announced as a subagent added calls.
+
+## What replay relies on
+
+Replay's rules for this CLI are `internal/probe/replay_agy.go`. Each rests on what is listed here, observed with 1.4.0 and `gemini-3.8-flash-low`; `TestRealCLIReplayMatches` compares the replay of 150 generated writes, edits and shell calls with what the installed CLI left behind. The declared tools were `view_file`, `run_command`, `manage_task`, `send_message`, `schedule`, `invoke_subagent`, `define_subagent`, `manage_subagents`, `write_to_file`, `replace_file_content`, `read_url_content`, `search_web` and `ask_question` (the request the endpoint received). `init` in the stream names many more.
+
+**Shell calls (`run_command`).**
+
+- Arguments: `CommandLine`, `Cwd` and `WaitMsBeforeAsync` (all required), `IsDaemon`, `RunPersistent`, `RequestedTerminalID`, `toolAction`, `toolSummary`.
+- The command is one argument of `bash -c`, on a terminal, in a session of its own, with hangups ignored, `$0` `bash` and not as a login shell. The umask is the one the CLI was started with.
+- Besides the driver's variables, commands see `ANTIGRAVITY_AGENT=1` and other `ANTIGRAVITY_*` names, `PAGER=cat`, `GIT_PAGER=cat`, `GIT_EDITOR=false`, `HGEDITOR=false`, `JJ_EDITOR=false`, `JJ_PAGER=cat`, and a `PATH` that starts with the CLI's own `bin` folder (`agentapi`, `webm_encoder`).
+- Nothing carries from one call to the next. A file in `/tmp` lasts the turn: each turn is a new sandbox.
+- A failed command is `DONE` with `exited with code N`, and the next call runs. `kill -9 $$` gives 137; `kill -TERM 0` left no result at all.
+- `Cwd`: a relative one is taken from the working directory, and `""` is that directory. `~`, a `file://` URL and a file are `ERROR`. Links and `..` are resolved as the filesystem does. A folder outside the working directory is accepted.
+- An `ERROR` before anything runs says `Encountered error in step execution:` and then `…: no such directory`, `…: not a directory`, `declaring permissions: cortex tool run_command: …` or `remote error: run bash: fork/exec …`.
+- A call that goes to the background has a `RUNNING` result with a task id and no exit code: a command waiting for input, a long one, one with a large output, one stopped by `kill -STOP`, and `IsDaemon`. `RunPersistent` keeps its environment in a named terminal. Background tasks were stopped when the turn ended.
+- **The CLI ends the call's process group as its shell exits.** Twenty `touch bg$i &` made no file, `{ mkdir m; } &` made no folder, `echo x > e$i &` left some files empty, and `echo b > >(cat > ps2)` made nothing, while `cat <(echo a) > ps1` worked. A process that left the group with `setsid` lived on.
+- The calls of one reply ran one after another. A background task and a subagent run beside them.
+
+**The other tools that change nothing.** `view_file` of a missing file or a folder is `ERROR`, and one that succeeds creates nothing. `manage_task` with `Action` `list` and no task answers `DONE`; its other actions are `kill`, `status` and `send_input`.
+
+**`write_to_file`** (`TargetFile`, `CodeContent`, `Overwrite`, `Append`, `ArtifactMetadata`, `Description`):
+
+- `TargetFile` is an absolute path or a `file:///` URL, percent-decoded. A relative path, `~` and `$HOME` are `ERROR`; `file://localhost/…` answered `DONE` and wrote nowhere. The path is cleaned as text, so `link/../f` names `f` and a trailing `/` is dropped. In a plain path `%20` stays as written.
+- Missing folders are made. A parent that is a file, a target that is a folder, a read-only file, an existing file with neither flag, both flags, empty content, `ArtifactMetadata` outside the CLI's own folder and a file whose encoding cannot be told are `ERROR`. A call that fails can leave the folders it made (a name too long).
+- A symlink is written through. An existing file is written in place, keeping its mode and hard links. A new file and new folders get 0644 and 0755 less the umask.
+- A write into the CLI's state folder is `ERROR`, except under `brain/<conversation>/`, where the system prompt tells the model to write artifacts.
+- The final newline: call a file that is not empty and does not end in one "bare". Writing over a bare file takes one final newline off the content; otherwise one is added where the content does not end in one. `Append` to a bare file puts a newline between the two and takes one off the end of the content.
+- A byte order mark is dropped, UTF-16 is transcoded and Latin-1 is `ERROR`.
+
+**`replace_file_content`** (`TargetFile`, `TargetContent`, `ReplacementContent`, `AllowMultiple`, `StartLine`, `EndLine`, `Instruction`, `Description`, `TargetLintErrorIds`):
+
+- `TargetContent` is matched exactly. An empty one, an empty file, a missing file, a folder, a `.ipynb` file, a relative path and a read-only file are `ERROR`. `x/../t` edited `t`. Whether a `file:///` URL works is not known.
+- With several matches, the line range picks among them; without one in range, a unique match outside it is taken; several in range are `ERROR` unless `AllowMultiple`.
+- A file with CR line endings matches a target with LF ones and is converted. A symlink is written through, and the mode is kept.
+- The result loses one final newline when the file was bare, and otherwise gains one where it has none and is not empty.
+
+**What runs that no record holds.** Under the working directory, `hooks.json`, `plugins/*/hooks.json`, `plugins/*/mcp_config.json` and `mcp_config.json` in `.agents/`, `.agent/`, `_agents/` or `_agent/` run commands; they are read when the CLI starts, so one written during a turn ran in the next. A trace of the CLI's lookups there also showed `AGENTS.md`, `GEMINI.md`, `.gemini/config.json`, `.citc/workspace_id`, the four spellings of `codeium.yaml`, `.git`, `.hg`, `.jj`, `.repo` and `go/src`. No hook under `.gemini/`, `.claude/`, `.antigravity/`, `.mcp.json` or a parent folder ran.
+
+**What stops the replay** (`replay_agy.go` gives the reason in the record's note): a turn without `turn_whole`; a turn in which some call names the CLI's state folder, its variables or the ways to read its command line; a working directory that holds `.agents`, `.agent`, `_agents`, `_agent`, `.gemini`, a `codeium.yaml` or `.citc`; a `Cwd` with `.` or `..`, through a link, or outside `HOME` and `/tmp`; a shell call with no exit status, without `plain_shell`, that may start work its shell does not wait for, that looks for a terminal or names something only the run's sandbox had, or that leaves a process running; a file-tool call with an argument not listed here, content or a file that is not plain UTF-8 with LF line endings, several matches, or a result the rules cannot explain; `manage_task` other than `list`; and every other tool, `invoke_subagent` among them.
 
 ## Model errors
 
@@ -116,7 +160,7 @@ Calls the CLI did not run are recorded as `not-run:<tool>`: a step with status `
 - One binary is mounted, not a package and a runtime.
 - The sandbox's `/etc/hosts` is replaced, to block telemetry.
 - A turn has a time limit and no step limit, so `-max-turns` is refused.
-- No replay rules: see "Known gaps".
+- Records carry `plain_shell` and `turn_whole` ("Transcripts"), which only this driver's replay rules read.
 
 ## Installation
 
@@ -147,11 +191,12 @@ Nothing in the working directory or the home it is given: after two turns the fi
 - `ERROR` statuses that mean "did not run" were seen for two causes only; another cause would be recorded as a command that ran.
 - A background command has no exit code. A subagent still running when a turn ends was not tried.
 - The telemetry block is a hosts file, and it makes the CLI's environment differ from a user's.
-- **Replay does not know this CLI.** Every record is marked unverified or unreconstructable. Rules would need: the folder of each shell call from its `Cwd`, the effects of `write_to_file` and `replace_file_content` from their transcript arguments, what `manage_task` can send to a running command, and the order of a subagent's calls against its parent's.
+- **What the replay cannot see.** What a file tool wrote comes from the transcript alone. A name the call builds (of the state folder, of a variable) passes the text match, and so do a command that prints its whole environment, one that depends on its own process id, a program that looks for a terminal by itself, and a script file that leaves work behind and lets it finish before the look for processes. The replay's umask stands in for the run's.
+- **What the replay gives up.** It stops at a subagent, at a turn that writes an artifact into the CLI's folder, and at an edit whose target occurs more than once.
 
 ## Checks
 
-Observed on 2026-12-31 with 1.4.0. `TestRealCLIRunsATask` and `TestRealCLIFailures` repeat the main ones against the installed CLI, with no network, and skip where `agy` is absent:
+Observed on 2026-12-31 with 1.4.0. `TestRealCLIRunsATask`, `TestRealCLIFailures` and `TestRealCLIReplayMatches` repeat the main ones against the installed CLI, with no network, and skip where `agy` is absent:
 
 ```bash
 cd prototype && go test -count=1 -run RealCLI ./internal/probe/agy/

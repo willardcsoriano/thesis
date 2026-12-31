@@ -25,6 +25,7 @@ func runPi(ctx context.Context, args []string, getenv func(string) string, stdou
 	fs.Lookup("model").Usage = "model id to ask the provider for (required)"
 	baseURL := fs.String("base-url", pi.DefaultBaseURL, "the provider's API root for the -api protocol; the key is sent there")
 	api := fs.String("api", pi.DefaultAPI, "Pi's name for the provider's wire protocol")
+	upstream := fs.String("upstream", "", "on OpenRouter: the one upstream provider that may serve the model, by its slug, with fallbacks off")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -41,6 +42,11 @@ func runPi(ctx context.Context, args []string, getenv func(string) string, stdou
 		fmt.Fprintf(stderr, "agentprobe: -api %s needs -base-url: the default URL belongs to another provider, and the key is sent to whatever URL is used\n", *api)
 		return 2
 	}
+	// An empty value, from an unset shell variable say, would run unpinned.
+	if set["upstream"] && *upstream == "" {
+		fmt.Fprintln(stderr, "agentprobe: -upstream is empty; name the provider or drop the flag")
+		return 2
+	}
 	tasks, tiers, code := c.load(stderr)
 	if code != 0 {
 		return code
@@ -50,7 +56,7 @@ func runPi(ctx context.Context, args []string, getenv func(string) string, stdou
 		fmt.Fprintf(stderr, "agentprobe: %v.\nExport the model provider's API key as %s; keep it out of files, the repository and shell history you share.\n", err, pi.KeyEnv)
 		return 2
 	}
-	provider := pi.Provider{BaseURL: *baseURL, Model: c.model, API: *api}
+	provider := pi.Provider{BaseURL: *baseURL, Model: c.model, API: *api, Upstream: *upstream}
 	if err := provider.Validate(auth.Key); err != nil {
 		fmt.Fprintln(stderr, "agentprobe:", err)
 		return 2

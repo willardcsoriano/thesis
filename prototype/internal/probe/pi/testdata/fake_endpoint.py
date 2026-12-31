@@ -46,9 +46,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         messages = request["messages"]
+        entry = {"path": self.path, "model": request.get("model"), "roles": [m["role"] for m in messages]}
+        if "provider" in request:  # OpenRouter's routing field
+            entry["provider"] = request["provider"]
         with open(sys.argv[2], "a") as log:
-            log.write(json.dumps({"path": self.path, "model": request.get("model"),
-                                  "roles": [m["role"] for m in messages]}) + "\n")
+            log.write(json.dumps(entry) + "\n")
         last = text_of(messages[-1]) if messages[-1]["role"] == "user" else ""
         for line in last.splitlines():
             if line.startswith("ERR:"):
