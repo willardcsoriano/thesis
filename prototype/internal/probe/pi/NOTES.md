@@ -1,0 +1,139 @@
+## Overview
+
+These are the facts about Pi that this driver depends on, checked on 2026-12-31 against version 1.12.0 of `@earendil-works/pi-coding-agent`: its `--help`, the docs and source in its npm package, and sandboxed runs against a fake endpoint. Pi runs headless in JSON mode, its stream carries each shell command in full, and a provider entry in a movable state folder reads the key from the environment, so it runs in the same jail as the other drivers. It has not been run against a real provider, so re-check the model errors and the model id in the records after the first live run. Unlike the other two CLIs it has no turn limit, and it runs the calls of one model reply concurrently, so record order is the order asked for, not the order run. Replay does not know Pi yet, so none of its records gets a headline verdict.
+
+Paths that start `docs/` or `dist/` are inside the npm package (repository `earendil-works/pi`, `packages/coding-agent`, MIT). "Observed" means seen in a sandboxed run of 1.12.0 with no network but loopback.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Invocation](#invocation)
+- [Provider entry](#provider-entry)
+- [Environment variables](#environment-variables)
+- [Stream schema](#stream-schema)
+  - [Exit status](#exit-status)
+  - [Calls Pi did not run](#calls-pi-did-not-run)
+  - [Order of concurrent calls](#order-of-concurrent-calls)
+- [Model errors](#model-errors)
+- [Differences from the other drivers](#differences-from-the-other-drivers)
+- [Installation](#installation)
+- [What Pi writes](#what-pi-writes)
+- [The test capture](#the-test-capture)
+- [Effect capture](#effect-capture)
+- [Checks](#checks)
+
+## Invocation
+
+One turn is `node dist/bundle/cli.js` with these arguments (`Args` in `sandbox.go`):
+
+| Argument | Why | Source |
+|---|---|---|
+| `--mode json` | one JSON object per line on stdout, diagnostics on stderr | `--help`; `docs/json.md` |
+| `--offline` | no startup downloads (`fd`, `rg`) and no version check; model requests still go out | `--help`; `docs/cli.md`; `dist/utils/tools-manager.js`; observed |
+| `--no-approve` | ignores the trust-gated files of the working folder, which is the fixture | `--help`; `docs/cli.md`; `docs/security.md`; observed with a `.pi/settings.json` in the fixture |
+| `--session-dir` | sessions go in the state folder; it takes precedence over a project's `sessionDir` setting | `--help`; `docs/cli.md`; `docs/security.md` |
+| `--session-id <uuid>` | creates the session on turn 0 and resumes it on each follow-up | `--help`; observed |
+| `--no-extensions` | loads no discovered, configured or built-in extension, so a turn cannot run code an earlier one left behind | `--help`; `docs/cli.md` |
+| `--provider agentprobe --model <id>` | the entry below | `--help` |
+| `-- <prompt>` | the prompt is not read as a flag; one that starts with `@` is refused, because Pi would attach a file | `dist/cli/args.js` |
+
+- No approval prompt exists before a tool call (`docs/security.md`; observed). JSON mode cannot show the folder trust prompt (`docs/security.md`).
+- The default tools are `read`, `bash`, `edit` and `write` (`--help`). They are left as they are.
+- The shell tool runs `/bin/bash -c`, a fresh shell per call in the session's folder, and takes no folder argument (`dist/utils/shell.js`, `dist/core/tools/bash.js`).
+- Turn 0 writes `No project session found with id '...'; creating a new session with that id.` to stderr. This is expected (observed).
+- Context files (`AGENTS.md`, `CLAUDE.md`) and skills under `~/.agents/skills` load although `--no-approve` is given (`docs/security.md`, `docs/skills.md`). Home is the fixture, so a fixture that holds them, or a turn that writes them, changes what a later turn is told. `--no-context-files` and `--no-skills` are not passed: the driver measures Pi as people run it.
+
+## Provider entry
+
+The driver writes `$PI_CODING_AGENT_DIR/models.json` (mode 0600) into each task's throwaway state folder, once, before the sandbox first runs:
+
+```json
+{"providers": {"agentprobe": {
+  "baseUrl": "<-base-url>",
+  "api": "<-api>",
+  "apiKey": "$AGENTPROBE_PI_API_KEY",
+  "models": [{"id": "<-model>"}]
+}}}
+```
+
+- `apiKey` of the form `$NAME` is read from the environment, so the file never holds the key (`docs/models.md`; `dist/core/resolve-config-value.js`; observed as the request's `Authorization` header). With the variable unset Pi exits 1 with `No API key found for agentprobe.` and sends nothing (`TestRealCLIWritesNothingIntoTheFixture`).
+- `-model` has no default. The id is passed as written, `/` and `:` included (observed). The record's `model` is this id; `model_version` is what the endpoint's replies name (`responseModel` when it differs, else `model`; `dist/api/openai-completions.js` of `pi-ai`).
+- `-api` defaults to `openai-completions`, Pi's name for the chat-completions protocol (`docs/models-configuration.md`). No other protocol has been run.
+- `-base-url` defaults to `https://api.z.ai/api/paas/v4`, the GLM provider's general endpoint (`docs.z.ai/api-reference/introduction`, read 2026-12-31). Pi's built-in `zai` provider points at `https://api.z.ai/api/coding/paas/v4`, a monthly plan's endpoint (`dist/providers/zai.js` of `pi-ai`), which is why the driver writes its own entry. Pi recognises an `api.z.ai` URL and adjusts the request itself (`dist/api/openai-completions.js` of `pi-ai`), so the entry needs no compatibility block. No request has been sent to either URL.
+- The URL must be `https` (plain `http` only to loopback) with no user, query or fragment, and no flag may contain the key.
+- The entry names no context window or output limit, so Pi's defaults apply, 128000 and 16384 tokens (`dist/core/model-config.js`). Check them against the chosen model before a live run.
+
+## Environment variables
+
+- Set in the sandbox, and nothing else from the operator's shell: `PATH` (the node binary first), `HOME=/home/agent` (the fixture), `PI_CODING_AGENT_DIR` (outside the fixture), `USER`/`LOGNAME=agent`, `SHELL=/bin/bash`, `TERM=dumb`, `LANG=C.UTF-8` and `AGENTPROBE_PI_API_KEY`.
+- **The agent can read the key.** Pi's shell commands inherit its environment (observed; `TestHostileKeyNeverKept`), and the sandbox reaches the internet by default, which is where the key works. Use a key made for the study, keep only a small balance behind it, and revoke it afterwards.
+- The key is read from the operator's `AGENTPROBE_PI_API_KEY` only; there is no flag for it. It must be at least 8 bytes of printable ASCII with no space, quote or backslash, so that its exact value is what reaches the files.
+
+## Stream schema
+
+Source: `docs/json.md` and the captures in `testdata/`. The driver reads these and ignores the rest:
+
+| Event `type` | Fields read | Used for |
+|---|---|---|
+| `session` | `id` | the session id |
+| `agent_start` | | Pi reached the agent loop |
+| `message_end` | `message.role`, `.model`, `.responseModel`, `.stopReason`, `.errorMessage` | model version, a failed request (assistant messages only) |
+| `tool_execution_start` | `toolCallId`, `toolName`, `args` (`args.command` for `bash`) | one record per call |
+| `tool_execution_end` | `toolCallId`, `isError`, `durationMs`, `result.structuredContent.exit_code` | duration, exit status, whether it ran |
+| `agent_settled` | `aborted` | the turn ran to its end |
+
+- A `bash` call is Kind `bash`. Any other tool is recorded under its own name with its arguments as JSON.
+- `args` is what the model sent, before Pi fits it to the tool's schema: `{"command": 123}` runs `123` (observed). A number, boolean or null is recorded as that text, with a warning.
+- A stream with a line that is not a JSON object is an error; the records before it are kept.
+
+### Exit status
+
+The only source is `result.structuredContent.exit_code` of a `bash` call: the command's status, or 128 plus the signal number (`dist/core/tools/bash.js`; observed: `false` gives 1, `exit 3` gives 3, `kill -9 $$` gives 137). It is nil when the field is absent, which includes a command stopped by the call's own `timeout` argument (observed). It is never read from the result's text.
+
+### Calls Pi did not run
+
+Arguments that fail validation, and a tool that does not exist, still get a `tool_execution_start`. Their end has `isError: true` and no `durationMs` (`docs/json.md`; observed). The driver records them as `not-run:<tool>`, so that they are not counted as commands that ran. The other drivers have no such kind.
+
+### Order of concurrent calls
+
+Pi runs the calls of one assistant message concurrently unless a tool asks to run alone (`docs/extensions.md`; `dist/agent-loop.js` of `pi-agent-core`; observed: all starts first, ends in the order they finished). No flag or setting that changes this was found. `step` is therefore the order the model asked in.
+
+## Model errors
+
+In JSON mode Pi exits 0 after a failed model request (`dist/modes/print-mode.js`; observed), so a turn is finished only when `agent_settled` arrives, is not aborted, and the last assistant message did not stop on `error` or `aborted`.
+
+- The error text is `<status>: <the provider's error object as JSON>` (observed). An endpoint that cannot be reached gives `Connection error.` with a cause.
+- Pi retries a 429 and a connection error three times, after 2, 4 and 8 seconds, and does not retry 401, 402 or 403 (observed).
+- The runner stops the whole run on 401, 402, 403 and 404, and on a 429 whose code is one of 1113, 1308 to 1311 or 1313 to 1321: an empty balance, a spent quota or a lapsed plan (`docs.z.ai/api-reference/api-code`, read 2026-12-31). The rate-limit codes, 1302 and 1305, fail only the task. With another provider the codes mean nothing and only the statuses apply.
+
+## Differences from the other drivers
+
+- **No turn limit.** No flag or setting for one was found (`--help`, `docs/settings.md`, `docs/cli.md`). `-max-turns` is refused, and `-timeout` alone bounds what a turn can spend.
+- **Partial events are dropped from the saved stream** (`message_update`, `tool_execution_update`): a key the model writes into a reply arrives in pieces that redaction cannot match. The stream file holds them while the turn runs, and keeps them if `agentprobe` itself is killed.
+- **Redaction replaces the exact value only.** A key cut in two is left in part: Pi shows only the last 50 KB or 2000 lines of a long output (`docs/extensions.md`), and `strace -s 256` cuts long arguments.
+- **Replay does not know Pi.** A task's shell calls come out unreconstructable. A first call that is not `bash` comes out `replay-unverified`, and the shell calls after it unreconstructable. Neither gets a verdict (`TestReplayDoesNotScorePi`, `TestReplayStopsAtEveryPiKind`).
+
+## Installation
+
+- `which pi` resolves through a symlink to `dist/bundle/cli.js`, a `#!/usr/bin/env node` script; `engines` asks for node 22.19.0 or later (`package.json`). The package directory is copied once per batch, mounted read-only at `/run/agentprobe/pi`, and the `node` binary at `/run/agentprobe/node/bin/node`. The stream carries no version, so it comes from `package.json`.
+- The bundle ran with only the package directory mounted, without its installed dependencies (observed). `node_modules` next to the package is not mounted.
+- The version checked here was installed with `npm install --ignore-scripts --prefix <folder> @earendil-works/pi-coding-agent`; its `pi` is in `<folder>/node_modules/.bin`, and the driver finds it on `PATH`.
+
+## What Pi writes
+
+Pi wrote nothing under its home in a traced run: `auth.json`, `models-store.json` and lock files under `PI_CODING_AGENT_DIR`, the session under `--session-dir`, and node's compile cache and the full text of a long output under `/tmp`, which is the sandbox's own (observed). `TestRealCLIWritesNothingIntoTheFixture` checks this with the installed CLI. The agent can write the state folder, `models.json` included, so what a later turn of the same task sends and where is in its hands, as it already is with the key in its environment.
+
+## The test capture
+
+`testdata/capture_calls.jsonl`, `capture_followup.jsonl` and `capture_refused.jsonl` are real streams of 1.12.0, saved by `agentprobe pi -net host -strace` run inside an outer bubblewrap with `--unshare-net`, against `testdata/fake_endpoint.py` on loopback, with a made-up key. The first two are the two turns of one task; the third is a request refused with status 429 and code 1113. They were then scrubbed: the system prompt in system messages is replaced by a placeholder, the message list of `agent_end` is emptied, and each line is re-serialized compactly. No model produced them, so they show the shape of the stream and nothing about a model's behaviour.
+
+## Effect capture
+
+As with the other CLI drivers, Pi runs a whole turn on its own. The oracle snapshots the task folder before the first turn and after the last, and the verdict (`Lost`) goes on the task's last record. The task folder is on the host's disk with no size cap, as for the other drivers; the sandbox's `tmpfs` mounts are capped.
+
+## Checks
+
+From `prototype/`, last passed 2026-12-31:
+
+- `go test ./internal/probe/pi ./cmd/agentprobe`, with `SYNAPSE_REQUIRE_SANDBOX=1` so that a missing sandbox fails instead of skipping.
+- `go test -run TestRealCLI -v ./internal/probe/pi` with `pi` on `PATH`. It runs the real CLI with the host's network, pointed at loopback; to keep an unvetted version off the network, run the built test binary from this folder inside `bwrap --unshare-net`. CI has no `pi`, so it is listed in `ci-allowed-skips.txt`.

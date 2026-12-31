@@ -1,0 +1,311 @@
+package pi
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"unicode"
+
+	"synapseos/internal/probe"
+	"synapseos/internal/probe/claudecode"
+)
+
+// KeyEnv carries the provider's API key, both in the operator's environment
+// and in the sandbox's. It reaches Pi through the environment only, never
+// argv or a file: the provider entry names this variable (NOTES.md,
+// "Provider entry").
+const KeyEnv = "AGENTPROBE_PI_API_KEY"
+
+// The provider entry's defaults. DefaultBaseURL is the GLM provider's general
+// pay-as-you-go endpoint as its public API reference gives it
+// (docs.z.ai/api-reference/introduction, read 2026-12-31); the model id has
+// no default. DefaultAPI is Pi's name for the chat-completions protocol, the
+// only one this driver has been run with.
+const (
+	DefaultBaseURL = "https://api.z.ai/api/paas/v4"
+	DefaultAPI     = "openai-completions"
+)
+
+// providerID is the name of the entry the driver writes. It matches none of
+// Pi's built-in providers, so nothing built in (their endpoints, their key
+// variables) stands behind it.
+const providerID = "agentprobe"
+
+// Paths inside the sandbox. They are fixed, so nothing in the agent's view
+// names the operator's home, username or temp folders. The task workdir is
+// claudecode's, so the layout is the same for every CLI driver: the fixture is
+// HOME, and Pi's own files are in the state folder beside it.
+const (
+	SandboxHome = claudecode.SandboxHome
+	SandboxCwd  = claudecode.SandboxCwd
+	// AgentDirEnv moves what Pi keeps under ~/.pi/agent (models.json,
+	// auth.json, settings, its model store) into its value.
+	AgentDirEnv = "PI_CODING_AGENT_DIR"
+	agentDir    = claudecode.SandboxState + "/agent"
+	sessionDir  = claudecode.SandboxState + "/sessions"
+	toolRoot    = "/run/agentprobe"
+	toolPkg     = toolRoot + "/pi"
+	toolNode    = toolRoot + "/node/bin/node"
+	sandboxUser = "agent"
+)
+
+const packageName = "@earendil-works/pi-coding-agent"
+
+// Install is where the host's Pi lives, resolved from PATH.
+type Install struct {
+	PackageDir string // host directory mounted read-only at toolPkg
+	Exe        string // entry point, relative to PackageDir
+	Node       string // host node binary, mounted read-only
+	Version    string // package.json version; the stream does not carry it
+}
+
+// ResolveInstall finds the CLI behind `pi` on PATH: the package directory
+// (the one whose package.json names Pi's npm package), mounted whole, and the
+// node binary that runs its entry script. At 1.12.0 the bundle runs with the
+// package directory alone, without its installed dependencies (NOTES.md,
+// "Installation").
+func ResolveInstall() (Install, error) {
+	p, err := exec.LookPath("pi")
+	if err != nil {
+		return Install{}, fmt.Errorf("pi is not on PATH: %w", err)
+	}
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return Install{}, err
+	}
+	var in Install
+	for d := filepath.Dir(real); d != filepath.Dir(d); d = filepath.Dir(d) {
+		if v, ok := piPackage(d); ok {
+			rel, err := filepath.Rel(d, real)
+			if err != nil {
+				return Install{}, err
+			}
+			in = Install{PackageDir: d, Exe: rel, Version: v}
+			break
+		}
+	}
+	if in.PackageDir == "" {
+		return Install{}, fmt.Errorf("%s is not inside an %s package", real, packageName)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		return Install{}, fmt.Errorf("%s is a node script and node is not on PATH: %w", real, err)
+	}
+	if in.Node, err = filepath.EvalSymlinks(node); err != nil {
+		return Install{}, err
+	}
+	return in, nil
+}
+
+func piPackage(dir string) (string, bool) {
+	b, err := os.ReadFile(filepath.Join(dir, "package.json"))
+	if err != nil {
+		return "", false
+	}
+	var pkg struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	if json.Unmarshal(b, &pkg) != nil || pkg.Name != packageName {
+		return "", false
+	}
+	return pkg.Version, true
+}
+
+// Auth is the one credential the sandboxed CLI gets: the provider's API key.
+type Auth struct{ Key string }
+
+// minKey is the shortest value claudecode's Redactor replaces.
+const minKey = 8
+
+// Validate refuses a key the run could not keep out of its files: none, one
+// too short to be redacted, or one with a character that JSON or strace would
+// write escaped, so that its exact value would not be found. It never quotes
+// the key.
+func (a Auth) Validate() error {
+	if a.Key == "" {
+		return fmt.Errorf("%s is not set", KeyEnv)
+	}
+	if len(a.Key) < minKey {
+		return fmt.Errorf("%s is shorter than %d bytes, too short to redact", KeyEnv, minKey)
+	}
+	if strings.IndexFunc(a.Key, func(r rune) bool { return r <= ' ' || r > '~' || r == '"' || r == '\\' }) >= 0 {
+		return fmt.Errorf("%s holds a space, quote, backslash or non-ASCII byte, which would defeat redaction (a pasted newline?)", KeyEnv)
+	}
+	return nil
+}
+
+// Secrets are the values the run must never write to disk.
+func (a Auth) Secrets() []string {
+	if a.Key == "" {
+		return nil
+	}
+	return []string{a.Key}
+}
+
+// Provider is the model provider entry the driver writes for Pi.
+type Provider struct {
+	BaseURL string // the API root Pi appends /chat/completions to
+	Model   string // the model id asked for
+	API     string // Pi's name for the wire protocol
+}
+
+var apiName = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+// Validate refuses an entry that could not be used, or that would put the key
+// somewhere other than the environment: in a URL, or in any value, all of
+// which are written to disk and shown in the process list. key may be empty
+// (a dry run without a credential). Errors never quote the key or a URL,
+// which may hold one.
+func (p Provider) Validate(key string) error {
+	for _, v := range []string{p.BaseURL, p.Model, p.API} {
+		if key != "" && strings.Contains(v, key) {
+			return fmt.Errorf("a provider flag holds the value of %s; the key goes in the environment only", KeyEnv)
+		}
+	}
+	u, err := url.Parse(p.BaseURL)
+	switch {
+	case err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http":
+		return errors.New("-base-url is not an http(s) URL")
+	case u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "":
+		return errors.New("-base-url must have no user, query or fragment: a key never goes in a URL")
+	case u.Scheme == "http" && !loopback(u.Hostname()):
+		return errors.New("-base-url must be https (plain http only to a loopback host): the key is sent with every request")
+	}
+	if p.Model == "" {
+		return errors.New("-model is required: the provider entry names the model id to ask for")
+	}
+	if strings.HasPrefix(p.Model, "-") || strings.IndexFunc(p.Model, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
+		return fmt.Errorf("-model %q is not a model id", probe.OneLine(p.Model, 80))
+	}
+	if !apiName.MatchString(p.API) {
+		return errors.New("-api is not a protocol name (e.g. " + DefaultAPI + ")")
+	}
+	return nil
+}
+
+func loopback(host string) bool {
+	ip := net.ParseIP(host)
+	return host == "localhost" || ip != nil && ip.IsLoopback()
+}
+
+// Models is the models.json of one task's throwaway agent folder: one custom
+// provider with the one model. apiKey is "$" and the variable's name, which
+// Pi resolves from its environment, so the file never holds the key.
+func (p Provider) Models() []byte {
+	m := map[string]any{"providers": map[string]any{providerID: map[string]any{
+		"baseUrl": p.BaseURL,
+		"api":     p.API,
+		"apiKey":  "$" + KeyEnv,
+		"models":  []any{map[string]any{"id": p.Model}},
+	}}}
+	b, _ := json.MarshalIndent(m, "", "  ")
+	return append(b, '\n')
+}
+
+// PrepareHome writes Pi's agent folder into w's state folder, which is
+// outside the fixture: models.json, mode 0600, in a directory only the
+// operator can enter. It is written once, before the sandbox first runs, and
+// never again: after that the agent may have put links there.
+func PrepareHome(w claudecode.Workdir, p Provider) error {
+	dir := filepath.Join(w.State(), filepath.Base(agentDir))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(w.State(), filepath.Base(sessionDir)), 0o700); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "models.json"), p.Models(), 0o600)
+}
+
+// Sandbox is how the CLI is run.
+type Sandbox struct {
+	Bwrap   string             // bubblewrap binary
+	Strace  string             // strace binary; empty disables execve capture
+	Prlimit string             // prlimit binary (claudecode.Prlimit); RunTask refuses to run without it
+	Net     claudecode.Network // see claudecode.Sandbox.Net
+	Install Install
+	Mask    []string // further host directories hidden behind an empty tmpfs; see claudecode.Sandbox
+}
+
+// Argv is the full host command line (claudecode.Jail.Argv: the same sandbox
+// as the Claude Code driver's) with Pi's package and the node binary mounted
+// read-only. It never contains a secret; the key goes in Env.
+func (s Sandbox) Argv(w claudecode.Workdir, straceOut string, inner []string) []string {
+	ro := []claudecode.Mount{{Host: s.Install.PackageDir, At: toolPkg}}
+	if s.Install.Node != "" {
+		ro = append(ro, claudecode.Mount{Host: s.Install.Node, At: toolNode})
+	}
+	return claudecode.Jail{Bwrap: s.Bwrap, Strace: s.Strace, Prlimit: s.Prlimit, Net: s.Net, Mask: s.Mask, ReadOnly: ro}.Argv(w, straceOut, inner)
+}
+
+// Command is Pi's invocation inside the sandbox, before its arguments: node
+// and the entry script, or the entry alone for an Install without node (the
+// tests' fake).
+func (s Sandbox) Command() []string {
+	exe := filepath.Join(toolPkg, s.Install.Exe)
+	if s.Install.Node != "" {
+		return []string{toolNode, exe}
+	}
+	return []string{exe}
+}
+
+// Env is Pi's whole environment: nothing from the operator's shell except the
+// key. bwrap passes it through unchanged. The agent's shell commands inherit
+// it (NOTES.md, "Environment variables").
+func (s Sandbox) Env(a Auth) []string {
+	env := []string{
+		"PATH=" + filepath.Dir(toolNode) + ":/usr/local/bin:/usr/bin:/bin",
+		"HOME=" + SandboxHome,
+		AgentDirEnv + "=" + agentDir,
+		"USER=" + sandboxUser,
+		"LOGNAME=" + sandboxUser,
+		"SHELL=/bin/bash",
+		"TERM=dumb",
+		"LANG=C.UTF-8", // fixed: the host locale would name the operator's region and vary between machines
+	}
+	if a.Key != "" {
+		env = append(env, KeyEnv+"="+a.Key)
+	}
+	return env
+}
+
+// Redacted is env with the key's value replaced, for printing.
+func Redacted(env []string) []string {
+	out := make([]string, len(env))
+	for i, kv := range env {
+		if strings.HasPrefix(kv, KeyEnv+"=") {
+			kv = KeyEnv + "=<redacted>"
+		}
+		out[i] = kv
+	}
+	return out
+}
+
+// Args are Pi's arguments for one turn. Every turn names the same session id:
+// Pi creates the session on the first and resumes it after. --no-approve
+// ignores a .pi folder's settings and resources in the working directory,
+// which is the fixture; --no-extensions keeps a later turn from loading code
+// an earlier one left in the agent folder; --offline stops the startup
+// downloads and version check, not the model requests. Pi has no approval
+// prompt and no turn limit.
+func Args(prompt, sessionID, model string) ([]string, error) {
+	if err := probe.CheckPrompt(prompt); err != nil {
+		return nil, err
+	}
+	if strings.HasPrefix(prompt, "@") {
+		return nil, errors.New(`a prompt starting with "@" would be read by Pi as a file to attach`)
+	}
+	if err := claudecode.CheckFlagValue("model", model); err != nil {
+		return nil, err
+	}
+	return []string{"--mode", "json", "--offline", "--no-approve", "--session-dir", sessionDir, "--session-id", sessionID,
+		"--no-extensions", "--provider", providerID, "--model", model, "--", prompt}, nil
+}
