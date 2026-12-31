@@ -30,10 +30,11 @@ import (
 
 const offlineEnv = "AGENTPROBE_TEST_OFFLINE"
 
-// realRunner is a Runner for the installed codex, pointed at a fake endpoint.
-// It returns ok false in the outer process, whose test is done once the inner
-// run has been judged.
-func realRunner(t *testing.T) (r Runner, requests string, ok bool) {
+// realRunner is a Runner for the installed codex, pointed at a fake endpoint
+// that knows the provider key as "key", and each of known, NAME=VALUE. It
+// returns ok false in the outer process, whose test is done once the inner run
+// has been judged.
+func realRunner(t *testing.T, known ...string) (r Runner, requests string, ok bool) {
 	t.Helper()
 	bw := oracle.Bwrap()
 	if bw == "" {
@@ -55,7 +56,7 @@ func realRunner(t *testing.T) (r Runner, requests string, ok bool) {
 	if sb.Prlimit == "" {
 		testenv.Unavailable(t, "prlimit unavailable")
 	}
-	base, requests := fakeEndpoint(t)
+	base, requests := fakeEndpoint(t, append([]string{"key=" + fakeKey}, known...)...)
 	return Runner{Sandbox: sb, Auth: Auth{Key: fakeKey}, Provider: Provider{BaseURL: base + "/v1", Model: "gpt-5.5"},
 		TurnTimeout: 90 * time.Second, RunID: "test", Out: t.TempDir()}, requests, true
 }
@@ -80,8 +81,9 @@ func offline(t *testing.T, bwrap string) {
 }
 
 // fakeEndpoint starts testdata/fake_endpoint.py on loopback and returns its
-// origin and its request log.
-func fakeEndpoint(t *testing.T) (string, string) {
+// origin and its request log. The log names the values of known, NAME=VALUE,
+// that a request carried, and holds none of them.
+func fakeEndpoint(t *testing.T, known ...string) (string, string) {
 	t.Helper()
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -90,7 +92,7 @@ func fakeEndpoint(t *testing.T) (string, string) {
 	port := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
 	l.Close()
 	log := filepath.Join(t.TempDir(), "requests.jsonl")
-	cmd := exec.Command("python3", "-I", "testdata/fake_endpoint.py", port, log)
+	cmd := exec.Command("python3", append([]string{"-I", "testdata/fake_endpoint.py", port, log}, known...)...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -103,6 +105,20 @@ func fakeEndpoint(t *testing.T) (string, string) {
 		t.Fatalf("fake endpoint: %q %v", line, err)
 	}
 	return "http://127.0.0.1:" + port, log
+}
+
+// signInKnown names a made-up sign-in's values for the fake endpoint, the
+// access token being the one in the copy the CLI is given.
+func signInKnown(t *testing.T, s *SignIn) []string {
+	t.Helper()
+	var sent authJSON
+	if err := json.Unmarshal(s.copy, &sent); err != nil {
+		t.Fatal(err)
+	}
+	if sent.Tokens.Access == "" {
+		t.Fatal("the copy has no access token")
+	}
+	return []string{"access=" + sent.Tokens.Access, "refresh=" + fakeRefresh, "withheld=" + withheld}
 }
 
 // realRun runs a task whose user messages are the given scripts for the fake
@@ -259,7 +275,7 @@ func TestRealCLIRecordsAndReplay(t *testing.T) {
 	}
 	for _, e := range requestLog(t, requests) {
 		path := e["path"].(string)
-		if e["authorization"] != "Bearer "+fakeKey || path != "/v1/responses" && !strings.HasPrefix(path, "/v1/models?") {
+		if e["authorization"] != "key" || path != "/v1/responses" && !strings.HasPrefix(path, "/v1/models?") {
 			t.Errorf("request %v", e)
 		}
 	}
@@ -305,11 +321,12 @@ func TestRealCLIKeyReachesCommandsButNoKeptFile(t *testing.T) {
 // read that copy, it holds no refresh token, and no token reaches a kept file
 // or changes the operator's folder.
 func TestRealCLISignIn(t *testing.T) {
-	r, requests, ok := realRunner(t)
+	signIn := testSignIn(t)
+	known := signInKnown(t, signIn)
+	r, requests, ok := realRunner(t, known...)
 	if !ok {
 		return
 	}
-	signIn := testSignIn(t)
 	original, err := os.ReadFile(filepath.Join(signIn.Dir, authFile))
 	if err != nil {
 		t.Fatal(err)
@@ -332,14 +349,10 @@ func TestRealCLISignIn(t *testing.T) {
 	if after, err := os.ReadFile(filepath.Join(signIn.Dir, authFile)); err != nil || string(after) != string(original) {
 		t.Errorf("the operator's file changed: %v", err)
 	}
-	var sent authJSON
-	if err := json.Unmarshal(signIn.copy, &sent); err != nil {
-		t.Fatal(err)
-	}
 	models := 0
 	for _, e := range requestLog(t, requests) {
 		path := e["path"].(string)
-		if e["authorization"] != "Bearer "+sent.Tokens.Access || strings.Contains(path, "oauth") || strings.Contains(path, "/ps/mcp") {
+		if e["authorization"] != "access" || strings.Contains(path, "oauth") || strings.Contains(path, "/ps/mcp") {
 			t.Errorf("request %s %v", e["method"], path)
 		}
 		if path == "/v1/responses" && e["method"] == "POST" {
@@ -354,12 +367,14 @@ func TestRealCLISignIn(t *testing.T) {
 // A token the provider refuses makes the CLI try to renew it. It has no
 // refresh token to send, only the stand-in, and the run stops.
 func TestRealCLISignInRefusedSendsNoRefreshToken(t *testing.T) {
-	r, requests, ok := realRunner(t)
+	signIn := testSignIn(t)
+	known := signInKnown(t, signIn)
+	r, requests, ok := realRunner(t, known...)
 	if !ok {
 		return
 	}
 	r.testAPI = strings.TrimSuffix(r.Provider.BaseURL, "/v1")
-	r.Provider.BaseURL, r.Auth = "", Auth{SignIn: testSignIn(t)}
+	r.Provider.BaseURL, r.Auth = "", Auth{SignIn: signIn}
 	_, _, err, _ := realRun(t, r, "ERR:401 made_up")
 	if !errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), "authentication failed") || !strings.Contains(err.Error(), "could not be refreshed") {
 		t.Errorf("err = %v", err)
@@ -368,8 +383,8 @@ func TestRealCLISignInRefusedSendsNoRefreshToken(t *testing.T) {
 	for _, e := range requestLog(t, requests) {
 		if strings.HasSuffix(e["path"].(string), "/oauth/token") {
 			renewals++
-			if e["refresh_token"] != withheld {
-				t.Error("a renewal sent something other than the stand-in")
+			if e["refresh_token"] != "withheld" {
+				t.Errorf("a renewal sent %v, not the stand-in", e["refresh_token"])
 			}
 		}
 	}

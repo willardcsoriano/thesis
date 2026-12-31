@@ -186,7 +186,7 @@ Observed against the fake endpoint, with the text in `turn.failed`:
 
 ## The test captures
 
-`testdata/capture/` holds the stream and session file of a two-turn run of codex-cli 0.180.0 against the fake endpoint on 2026-12-31, the session file cut to its calls, outputs and items. `testdata/fake_endpoint.py` is that endpoint: `python3 -I fake_endpoint.py PORT REQUEST_LOG`, with the model's replies scripted by `RUN:`, `CALL:`, `CUSTOM:`, `ERR:` and `QUOTA:` lines in the user message.
+`testdata/capture/` holds the stream and session file of a two-turn run of codex-cli 0.180.0 against the fake endpoint on 2026-12-31, the session file cut to its calls, outputs and items. `testdata/fake_endpoint.py` is that endpoint: `python3 -I fake_endpoint.py PORT REQUEST_LOG [NAME=VALUE ...]`, with the model's replies scripted by `RUN:`, `CALL:`, `CUSTOM:`, `ERR:` and `QUOTA:` lines in the user message. Its log writes no header or token: it names which of the given values a request carried.
 
 ## Checks
 

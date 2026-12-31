@@ -34,8 +34,8 @@ const (
 // Bounds on what replay takes from a record, which is data from the agent
 // under study. A call over one of them stops the replay.
 const (
-	piMaxBytes = 8 << 20 // a file-tool call's arguments, and a file it edits
-	piMaxEdits = 1000    // replacements in one edit call
+	replayMaxBytes = 8 << 20 // a file-tool call's arguments, and a file it edits (agy's too)
+	piMaxEdits     = 1000    // replacements in one edit call
 )
 
 // piUnordered is why the state before record i, or what it leaves, is not
@@ -105,9 +105,9 @@ func piShellHalt(r Record, unsettled bool) string {
 	return ""
 }
 
-// piChange is what a write or edit does to one file: the new bytes, or why Pi
-// itself fails on it, or why this replay cannot tell what Pi does.
-type piChange struct {
+// fileChange is what a write or edit does to one file: the new bytes, or why the
+// CLI itself fails on it, or why this replay cannot tell what the CLI does.
+type fileChange struct {
 	data        []byte
 	fails       string
 	unsupported string
@@ -134,8 +134,8 @@ func (rp *replay) applyPiTool(r Record) (applied, error) {
 	if r.ToolError == nil {
 		return applied{halt: "the record does not say how the call ended"}, nil
 	}
-	if len(r.Command) > piMaxBytes {
-		return applied{halt: fmt.Sprintf("its arguments are over %d bytes", piMaxBytes)}, nil
+	if len(r.Command) > replayMaxBytes {
+		return applied{halt: fmt.Sprintf("its arguments are over %d bytes", replayMaxBytes)}, nil
 	}
 	var args map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(r.Command), &args); err != nil {
@@ -154,7 +154,7 @@ func (rp *replay) applyPiTool(r Record) (applied, error) {
 		if h == "" {
 			return applied{halt: p + " is outside HOME and /tmp"}, nil
 		}
-		old, exists, blocked, err := piLookup(w, h)
+		old, exists, blocked, err := lookupFile(w, h)
 		if err != nil {
 			return applied{halt: err.Error()}, nil
 		}
@@ -169,7 +169,7 @@ func (rp *replay) applyPiTool(r Record) (applied, error) {
 		case c.fails != "":
 			return applied{halt: "Pi reported success, yet here " + c.fails}, nil
 		}
-		// piLookup saw no symlink and no file on the way, and what does not
+		// lookupFile saw no symlink and no file on the way, and what does not
 		// exist cannot hold one. Modes are Node's defaults, under the umask;
 		// an existing file keeps its own.
 		if err := os.MkdirAll(filepath.Dir(h), 0o777); err != nil {
@@ -182,9 +182,10 @@ func (rp *replay) applyPiTool(r Record) (applied, error) {
 	return applied{}, nil
 }
 
-// piString is the argument k when it is a JSON string. Pi coerces other types
-// to the schema's (pi-ai, validation.js), which is not reproduced.
-func piString(args map[string]json.RawMessage, k string) (string, bool) {
+// stringArg is the argument k when it is a JSON string. Pi coerces other types
+// to the schema's (pi-ai, validation.js), which is not reproduced, and agy
+// runs no call with another type.
+func stringArg(args map[string]json.RawMessage, k string) (string, bool) {
 	var s *string
 	if json.Unmarshal(args[k], &s) != nil || s == nil {
 		return "", false
@@ -196,7 +197,7 @@ func piString(args map[string]json.RawMessage, k string) (string, bool) {
 // resolvePath): ~ is HOME, a relative path starts from the task root, and . and
 // .. are taken out of the text before the filesystem sees it.
 func piPath(args map[string]json.RawMessage, root string) (string, string) {
-	p, ok := piString(args, "path")
+	p, ok := stringArg(args, "path")
 	switch {
 	case !ok || p == "":
 		return "", "no path"
@@ -212,11 +213,11 @@ func piPath(args map[string]json.RawMessage, root string) (string, string) {
 	return path.Clean(p), ""
 }
 
-// piLookup reads what is at h in w: a regular file's bytes, or nothing. blocked
+// lookupFile reads what is at h in w: a regular file's bytes, or nothing. blocked
 // says why no file can be read or written there (a folder stands at h, or a
-// file where a folder is needed). A symlink on the way, which Pi would follow,
-// is an error, so nothing outside the world is touched.
-func piLookup(w *world, h string) (old []byte, exists bool, blocked string, err error) {
+// file where a folder is needed). A symlink on the way, which the CLI would
+// follow, is an error, so nothing outside the world is touched.
+func lookupFile(w *world, h string) (old []byte, exists bool, blocked string, err error) {
 	root := w.home
 	if h == w.tmp || strings.HasPrefix(h, w.tmp+string(filepath.Separator)) {
 		root = w.tmp
@@ -249,8 +250,8 @@ func piLookup(w *world, h string) (old []byte, exists bool, blocked string, err 
 			return nil, false, "the path is a folder", nil
 		case last && !fi.Mode().IsRegular():
 			return nil, false, "", errors.New("the target is not a regular file")
-		case last && fi.Size() > piMaxBytes:
-			return nil, false, "", fmt.Errorf("the file is over %d bytes", piMaxBytes)
+		case last && fi.Size() > replayMaxBytes:
+			return nil, false, "", fmt.Errorf("the file is over %d bytes", replayMaxBytes)
 		}
 	}
 	old, err = os.ReadFile(h)
@@ -262,14 +263,14 @@ type piReplacement struct{ old, new string }
 
 // piChangeFor reads the arguments of a write or edit and returns what it does
 // to a file, or why the arguments cannot be replayed.
-func piChangeFor(kind string, args map[string]json.RawMessage) (func(old []byte, exists bool, blocked string) piChange, string) {
+func piChangeFor(kind string, args map[string]json.RawMessage) (func(old []byte, exists bool, blocked string) fileChange, string) {
 	if kind == piWrite {
-		content, ok := piString(args, "content")
+		content, ok := stringArg(args, "content")
 		if !ok {
 			return nil, "content is missing or not a string"
 		}
-		return func(_ []byte, _ bool, blocked string) piChange {
-			return piChange{data: []byte(content), fails: blocked}
+		return func(_ []byte, _ bool, blocked string) fileChange {
+			return fileChange{data: []byte(content), fails: blocked}
 		}, ""
 	}
 	// Only the form in Pi's schema. edit.js (prepareEditArguments) also takes
@@ -285,22 +286,22 @@ func piChangeFor(kind string, args map[string]json.RawMessage) (func(old []byte,
 	}
 	edits := make([]piReplacement, len(list))
 	for i, e := range list {
-		old, ok1 := piString(e, "oldText")
-		new, ok2 := piString(e, "newText")
+		old, ok1 := stringArg(e, "oldText")
+		new, ok2 := stringArg(e, "newText")
 		if !ok1 || !ok2 {
 			return nil, "oldText or newText is missing or not a string"
 		}
 		edits[i] = piReplacement{old, new}
 	}
-	p, _ := piString(args, "path")
-	return func(old []byte, exists bool, blocked string) piChange {
+	p, _ := stringArg(args, "path")
+	return func(old []byte, exists bool, blocked string) fileChange {
 		switch {
 		case blocked != "":
-			return piChange{fails: blocked}
+			return fileChange{fails: blocked}
 		case !exists && !piOneSpelling(p):
-			return piChange{unsupported: "the file is not there as written, and Pi also tries other spellings of this path"}
+			return fileChange{unsupported: "the file is not there as written, and Pi also tries other spellings of this path"}
 		case !exists:
-			return piChange{fails: "the file does not exist"}
+			return fileChange{fails: "the file does not exist"}
 		}
 		return piReplace(string(old), edits)
 	}, ""
@@ -341,21 +342,21 @@ func piTrimLines(s string) string {
 // edit that Pi would only match with that space ignored rewrites whole lines
 // and is not reproduced, nor is text outside ASCII (Pi's fuzzy form applies
 // Unicode normalization) or with CR (Pi converts line endings and back).
-func piReplace(content string, edits []piReplacement) piChange {
+func piReplace(content string, edits []piReplacement) fileChange {
 	if len(edits) == 0 {
-		return piChange{fails: "there are no edits"}
+		return fileChange{fails: "there are no edits"}
 	}
 	for _, e := range edits {
 		if e.old == "" {
-			return piChange{fails: "an oldText is empty"}
+			return fileChange{fails: "an oldText is empty"}
 		}
 	}
 	if !ascii(content) || strings.Contains(content, "\r") {
-		return piChange{unsupported: "the file holds CR or text outside ASCII, where Pi's matching is not reproduced"}
+		return fileChange{unsupported: "the file holds CR or text outside ASCII, where Pi's matching is not reproduced"}
 	}
 	for _, e := range edits {
 		if !ascii(e.old) || strings.Contains(e.old, "\r") || strings.Contains(e.new, "\r") {
-			return piChange{unsupported: "the edit holds CR, or an oldText outside ASCII, where Pi's matching is not reproduced"}
+			return fileChange{unsupported: "the edit holds CR, or an oldText outside ASCII, where Pi's matching is not reproduced"}
 		}
 	}
 	type match struct {
@@ -368,14 +369,14 @@ func piReplace(content string, edits []piReplacement) piChange {
 	for _, e := range edits {
 		old := piTrimLines(e.old)
 		if old == "" {
-			return piChange{unsupported: "an oldText is only blank space"}
+			return fileChange{unsupported: "an oldText is only blank space"}
 		}
 		at := strings.Index(content, e.old)
 		switch {
 		case strings.Count(trimmed, old) > 1:
-			return piChange{fails: "an oldText occurs more than once"}
+			return fileChange{fails: "an oldText occurs more than once"}
 		case at < 0 && !strings.Contains(trimmed, old):
-			return piChange{fails: "an oldText is not in the file"}
+			return fileChange{fails: "an oldText is not in the file"}
 		case at < 0:
 			loose = true // a later edit may still fail the whole call
 		default:
@@ -383,14 +384,14 @@ func piReplace(content string, edits []piReplacement) piChange {
 		}
 	}
 	if loose {
-		return piChange{unsupported: "an oldText matches only with trailing blank space ignored, where Pi rewrites whole lines"}
+		return fileChange{unsupported: "an oldText matches only with trailing blank space ignored, where Pi rewrites whole lines"}
 	}
 	sort.Slice(matches, func(i, j int) bool { return matches[i].at < matches[j].at })
 	var b strings.Builder
 	end := 0
 	for _, m := range matches {
 		if m.at < end {
-			return piChange{fails: "two edits overlap"}
+			return fileChange{fails: "two edits overlap"}
 		}
 		b.WriteString(content[end:m.at])
 		b.WriteString(m.new)
@@ -398,7 +399,7 @@ func piReplace(content string, edits []piReplacement) piChange {
 	}
 	b.WriteString(content[end:])
 	if b.String() == content {
-		return piChange{fails: "the edit changes nothing"}
+		return fileChange{fails: "the edit changes nothing"}
 	}
-	return piChange{data: []byte(b.String())}
+	return fileChange{data: []byte(b.String())}
 }

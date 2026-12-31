@@ -47,7 +47,7 @@ The columns are `kind name probe required purpose`, tab-separated. `probe` is th
 | Role | Who needs it | In the image |
 |---|---|---|
 | `runtime:` | `synapse` itself: the analysis and its resolvers, undo, the package and service models, the GUI session (XFCE, lightdm, X), the model and Ollama | yes |
-| `study:` | the agent command study (`cmd/agentprobe`: passt, iproute2, util-linux, Node, Claude Code, Gemini CLI) and the corpus oracle's commands | on study machines only |
+| `study:` | the agent command study (`cmd/agentprobe`: passt, iproute2, util-linux, Node, Claude Code, Pi) and the corpus oracle's commands | on study machines only |
 | `build:` | compiling and testing (Go, its modules, make, gcc), hoarding (curl, jq), and the paper (Chromium, poppler-utils, the `tools/venv` pip packages) | no |
 
 `required` is `yes` only for runtime essentials; `check.sh` exits 1 when one of those is missing. The image's Debian package set is the runtime apt rows:
@@ -56,7 +56,7 @@ The columns are `kind name probe required purpose`, tab-separated. `probe` is th
 awk -F'\t' '$1=="apt" && $5 ~ /^runtime:/ {print $2}' distro/manifest.tsv | sort -u
 ```
 
-`hoard.sh --debs` still collects every apt row, so one hoard serves the image, a study machine and an offline build. The kinds are `apt` (a Debian package), `toolchain` (the Go tarball), `gomod` (a module `go.mod` requires directly; the indirect ones come with `go mod download all`), `pip` (a top-level name in `tools/requirements.txt`, installed into `tools/venv`, because Playwright has no Debian package and the venv does not see Debian's `python3-pypdf` or `python3-reportlab`), `model` (an Ollama model) and `binary` (installed by its own installer, named in its purpose: Ollama, and Claude Code from `https://claude.ai/install.sh`, a native binary that needs no Node; Gemini CLI comes from `npm install -g @google/gemini-cli` and runs on Debian's `nodejs`).
+`hoard.sh --debs` still collects every apt row, so one hoard serves the image, a study machine and an offline build. The kinds are `apt` (a Debian package), `toolchain` (the Go tarball), `gomod` (a module `go.mod` requires directly; the indirect ones come with `go mod download all`), `pip` (a top-level name in `tools/requirements.txt`, installed into `tools/venv`, because Playwright has no Debian package and the venv does not see Debian's `python3-pypdf` or `python3-reportlab`), `model` (an Ollama model) and `binary` (installed by its own installer, named in its purpose: Ollama, and Claude Code from `https://claude.ai/install.sh`, a native binary that needs no Node).
 
 ## Layout of the hoard
 

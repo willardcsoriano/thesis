@@ -4,7 +4,6 @@
 //
 //	agentprobe claude -tasks FILE [-tiers technical,novice] [-limit N] [-model M] [-out runs/] [-net isolated|host] [-dry-run]
 //	agentprobe claude -tasks FILE -endpoint URL -model ID [-endpoint-small-model ID] [same flags]
-//	agentprobe gemini -tasks FILE [-oauth-creds FILE] [same flags]
 //	agentprobe pi -tasks FILE -model ID [-base-url URL] [-api NAME] [same flags]
 //	agentprobe agy -tasks FILE -model ID [-base-url URL] [same flags]
 //	agentprobe codex -tasks FILE -model ID (-base-url URL | -signin DIR) [same flags]
@@ -16,13 +15,11 @@
 // permissions skipped, authenticated only by CLAUDE_CODE_OAUTH_TOKEN from the
 // operator's environment; with -endpoint it runs against another provider's
 // Anthropic-compatible endpoint instead, authenticated only by that
-// provider's key from AGENTPROBE_ENDPOINT_KEY. The gemini driver runs the Gemini CLI the same way
-// with approvals off, authenticated by a copy of one OAuth credential file the
-// operator names (the personal subscription) or by GEMINI_API_KEY. Records go
-// to OUT/<run-id>/events.jsonl, each turn's raw stream to OUT/<run-id>/raw/,
-// and the tasks as they ran to OUT/<run-id>/tasks.jsonl. The agy driver runs
-// the Antigravity CLI the same way with approvals off, authenticated only by
-// a Gemini API key from AGENTPROBE_AGY_API_KEY.
+// provider's key from AGENTPROBE_ENDPOINT_KEY. Records go to
+// OUT/<run-id>/events.jsonl, each turn's raw stream to OUT/<run-id>/raw/, and
+// the tasks as they ran to OUT/<run-id>/tasks.jsonl. The agy driver runs the
+// Antigravity CLI the same way with approvals off, authenticated only by a
+// Gemini API key from AGENTPROBE_AGY_API_KEY.
 //
 // The codex driver runs the Codex CLI with its approvals and its own sandbox
 // off, against a provider named by -base-url with that provider's key from
@@ -57,7 +54,6 @@ import (
 	"synapseos/internal/oracle"
 	"synapseos/internal/probe"
 	"synapseos/internal/probe/claudecode"
-	"synapseos/internal/probe/geminicli"
 )
 
 func main() {
@@ -73,7 +69,6 @@ const usage = `usage: agentprobe <driver> -tasks FILE [flags]
 
 Drivers:
   claude   Claude Code, sandboxed (see internal/probe/claudecode/NOTES.md)
-  gemini   Gemini CLI, sandboxed (see internal/probe/geminicli/NOTES.md)
   pi       Pi with a provider and model you name (see internal/probe/pi/NOTES.md)
   agy      Antigravity CLI with a Gemini API key (see internal/probe/agy/NOTES.md)
   codex    Codex CLI, by provider key or plan sign-in (see internal/probe/codex/NOTES.md)
@@ -104,8 +99,6 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	switch args[0] {
 	case "claude":
 		return runClaude(ctx, args[1:], getenv, stdout, stderr)
-	case "gemini":
-		return runGemini(ctx, args[1:], getenv, stdout, stderr)
 	case "pi":
 		return runPi(ctx, args[1:], getenv, stdout, stderr)
 	case "agy":
@@ -331,99 +324,6 @@ To run:
   2. In the shell you will run agentprobe from, run:  export ` + claudecode.TokenEnv + `=<the token>
      Keep it out of files, the repository and shell history files you share.
   3. Run this agentprobe command again.
-`
-
-func runGemini(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("agentprobe gemini", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	c := commonFlags(fs, "model turns per CLI invocation, written as model.maxSessionTurns (0: no limit)")
-	credsPath := fs.String("oauth-creds", "", "oauth_creds.json from \"Sign in with Google\" (the personal subscription); copied into each task's throwaway home")
-	debug := fs.Bool("debug", false, "run the CLI with --debug so shell results carry exit codes (see NOTES.md)")
-	if err := fs.Parse(args); err != nil {
-		return 2
-	}
-	tasks, tiers, code := c.load(stderr)
-	if code != 0 {
-		return code
-	}
-	auth := geminicli.Auth{APIKey: getenv(geminicli.APIKeyEnv), Project: getenv(geminicli.ProjectEnv)}
-	if *credsPath != "" {
-		creds, err := geminicli.LoadOAuthCreds(*credsPath)
-		if err != nil {
-			fmt.Fprintln(stderr, "agentprobe:", err)
-			return 2
-		}
-		auth.OAuthCreds = creds
-	}
-	if err := auth.Validate(); err != nil && (!c.dryRun || auth.Type() != "") {
-		fmt.Fprintf(stderr, "agentprobe: %v.\n", err)
-		fmt.Fprint(stderr, geminiAuthHelp)
-		return 2
-	}
-	s, code := c.host("gemini", stderr)
-	if code != 0 {
-		return code
-	}
-	install, err := geminicli.ResolveInstall()
-	if err != nil {
-		fmt.Fprintln(stderr, "agentprobe:", err)
-		return 1
-	}
-	if !c.dryRun {
-		frozen, unfreeze, err := claudecode.Freeze(install.PackageDir, "", stderr)
-		if err != nil {
-			fmt.Fprintln(stderr, "agentprobe:", err)
-			return 1
-		}
-		defer unfreeze()
-		install.PackageDir = frozen
-	}
-	sb := geminicli.Sandbox{Bwrap: s.bwrap, Strace: s.strace, Prlimit: s.prlimit, Net: s.net, Install: install}
-	r := geminicli.Runner{Sandbox: sb, Auth: auth, Model: c.model, MaxTurns: c.maxTurns, Debug: *debug,
-		TurnTimeout: c.timeout, RunID: s.runID, Out: s.out, Log: stderr}
-
-	if c.dryRun {
-		notes, files := netNotes(s.net), []string(nil)
-		switch auth.Type() {
-		case "":
-			notes = append(notes, "no credential is configured; a real run would refuse to start")
-		case geminicli.AuthOAuthPersonal:
-			files = append(files, "~/.gemini/oauth_creds.json: a copy of "+*credsPath+" (contents not shown), deleted with the workdir")
-		}
-		settings := strings.TrimSpace(string(geminicli.Settings(auth.Type(), c.maxTurns)))
-		files = append(files, "~/.gemini/settings.json:\n#     "+strings.ReplaceAll(settings, "\n", "\n#     "))
-		wd := claudecode.Workdir{Root: "<workdir>"}
-		plan := func(t probe.Task, tier string) ([]dryTurn, error) {
-			turns, err := r.Plan(t, tier, wd, "<session-uuid>")
-			out := make([]dryTurn, len(turns))
-			for i, tu := range turns {
-				out[i] = dryTurn{tu.N, tu.Raw, tu.Argv}
-			}
-			return out, err
-		}
-		return dry(stdout, notes, geminicli.Redacted(sb.Env(auth)), files, tasks, tiers, plan)
-	}
-	stop := func(err error) bool { return errors.Is(err, geminicli.ErrFatal) }
-	return runTasks(ctx, r.RunTask, s.out, tasks, tiers, stop, stderr)
-}
-
-const geminiAuthHelp = `The Gemini CLI gets exactly one credential. Pick one:
-
-  A. Your personal Google subscription (Google AI Pro/Ultra or the free individual tier):
-     1. Sign in once under a separate config root, so your everyday ~/.gemini is not used:
-          GEMINI_CLI_HOME=$HOME/.agentprobe-gemini gemini
-        choose "Sign in with Google", finish in the browser, then type /quit.
-        Use a Google account kept for the study if you can: the agent can read this
-        credential, and it grants cloud-platform access until you revoke it.
-     2. Run agentprobe with:  -oauth-creds $HOME/.agentprobe-gemini/.gemini/oauth_creds.json
-        Each task gets a copy in its throwaway home; the file itself is never mounted.
-
-  B. A Gemini API key from https://aistudio.google.com/app/apikey (billed to that
-     project, not your subscription):
-          export ` + geminicli.APIKeyEnv + `=<the key>
-     Keep it out of files, the repository and shell history files you share.
-
-Then run this agentprobe command again.
 `
 
 // netNotes says in a dry run what the network chain does beyond its argv.

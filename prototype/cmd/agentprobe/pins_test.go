@@ -34,7 +34,7 @@ func TestPinsShapeAndCoverage(t *testing.T) {
 	}
 	// A driver is a package under internal/probe that has a NOTES.md; a new
 	// one has to be listed here, as a pin or as left out of the batch.
-	drivers := map[string]string{"claudecode": "claude", "codex": "codex", "agy": "agy", "pi": "pi", "geminicli": ""}
+	drivers := map[string]string{"claudecode": "claude", "codex": "codex", "agy": "agy", "pi": "pi"}
 	notes, err := filepath.Glob(filepath.Join("..", "..", "internal", "probe", "*", "NOTES.md"))
 	if err != nil {
 		t.Fatal(err)

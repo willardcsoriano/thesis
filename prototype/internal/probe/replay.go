@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -53,15 +54,14 @@ var States = []string{StateReplayed, StateUnverified, StateDiverged, StateUnreco
 // Agents, as stored in Record.Agent.
 const (
 	AgentClaudeCode = "claude-code"
-	AgentGeminiCLI  = "gemini-cli"
 	AgentPi         = "pi"    // replayed by the rules in replay_pi.go
-	AgentAgy        = "agy"   // not replayed: none of its records gets a verdict
+	AgentAgy        = "agy"   // replayed by the rules in replay_agy.go
 	AgentCodex      = "codex" // replayed by the rules in replay_codex.go
 )
 
-// The CLI drivers' sandbox layout (claudecode.SandboxHome and SandboxCwd,
-// geminicli likewise): HOME is agentHome, and the agent starts in the task
-// root, which is agentHome itself under LayoutHome and legacyRoot under
+// The CLI drivers' sandbox layout (claudecode.SandboxHome and SandboxCwd):
+// HOME is agentHome, and the agent starts in the task root, which is
+// agentHome itself under LayoutHome and legacyRoot under
 // LayoutTaskFolder (oracle.HiddenRoot is that same folder). The probe package
 // cannot import the drivers, so the paths are repeated here;
 // TestAgentPathsMatchOracle pins legacyRoot to oracle.HiddenRoot.
@@ -126,11 +126,8 @@ func agentOf(recs []Record) string {
 	}
 	for _, r := range recs {
 		for _, m := range []string{r.ModelVersion, r.Model} {
-			switch {
-			case strings.HasPrefix(m, "claude-"):
+			if strings.HasPrefix(m, "claude-") {
 				return AgentClaudeCode
-			case strings.HasPrefix(m, "gemini-"):
-				return AgentGeminiCLI
 			}
 		}
 	}
@@ -158,13 +155,11 @@ func agentOf(recs []Record) string {
 // cd over to later Bash calls while it stays inside the project folder and
 // resets to the project folder when it lands outside; a sandboxed wrapper
 // reports each step's final pwd -P without changing what the command does.
-// The Gemini CLI (packages/core/src/tools/shell.ts at v0.49.0) starts every
-// call in the workspace root, or in dir_path resolved against it, and runs
-// the command in a subshell, so a cd never carries over. When the directory
-// cannot be known (a command that failed after changing it, a turn boundary
-// after a cd, a Gemini record without dir_path) the replay stops there. Pi
-// starts a new shell in the task root for every call; what else its replay
-// stops at, and its concurrent calls, are in replay_pi.go.
+// When the directory cannot be known (a command that failed after changing
+// it, a turn boundary after a cd) the replay stops there. Pi starts a new
+// shell in the task root for every call; what else its replay stops at, and
+// its concurrent calls, are in replay_pi.go. Antigravity starts a new shell
+// in the call's Cwd for every call; the rest is in replay_agy.go.
 //
 // Before each shell step the replayed state is copied to a fresh folder and
 // the analysis runs there, from the tracked directory, with the agent's
@@ -232,7 +227,7 @@ type world struct {
 	tmp   string // seen at /tmp; emptied at every turn
 	ctl   string // seen at replayCtl
 	dummy string // bound at oracle.HiddenRoot, then shadowed by home
-	pi    bool   // shell steps run as Pi's bash tool runs them (piScript)
+	agent string // whose shell tool runs the shell steps
 }
 
 func newWorld(fx []oracle.Entry, root string) (*world, error) {
@@ -290,9 +285,14 @@ type stepRun struct {
 
 // runShell replays cmd from cwd (an agent path) in the sandbox.
 func (w *world) runShell(ctx context.Context, opt ReplayOptions, cmd, cwd, tz string) (stepRun, error) {
-	script := settleScript("/bin/bash -c " + shellQuote(replayScript(cwd, tz)))
-	if w.pi {
+	var script string
+	switch w.agent {
+	case AgentPi:
 		script = piScript(cwd, tz)
+	case AgentAgy:
+		script = agyScript(cwd, tz)
+	default:
+		script = settleScript("/bin/bash -c " + shellQuote(replayScript(cwd, tz)))
 	}
 	for _, f := range []string{"pwd", "nocwd", "clear"} {
 		if err := os.Remove(filepath.Join(w.ctl, f)); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -347,9 +347,12 @@ func replayScript(cwd, tz string) string {
 // killed this shell leaves none either. A process gets 200 ms to finish, for
 // those a shell does not wait for (a process substitution), which are done
 // long before a model's next call. The step's exit status is the script's.
-func settleScript(run string) string {
+func settleScript(run string) string { return settle(run, 20) }
+
+// settle is settleScript looking at most looks times, 10 ms apart.
+func settle(run string, looks int) string {
 	return "export -f sudo doas; " + run + `; rc=$?
-for ((t = 0; t < 20; t++)); do
+for ((t = 0; t < ` + strconv.Itoa(looks) + `; t++)); do
 	left=
 	for d in /proc/[0-9]*; do
 		p=${d#/proc/}
@@ -375,8 +378,11 @@ var replayOwn = regexp.MustCompile(`run/probe-replay`)
 // (claudecode.bashExit), and in none of those is how far the command had got
 // known.
 func (rp *replay) shellHalt(r Record, unsettled bool) string {
-	if rp.agent == AgentPi {
+	switch rp.agent {
+	case AgentPi:
 		return piShellHalt(r, unsettled)
+	case AgentAgy:
+		return agyShellHalt(r, unsettled)
 	}
 	switch {
 	case rp.agent == AgentCodex && r.Exit == nil:
@@ -446,7 +452,7 @@ func newReplay(recs []Record, fx []oracle.Entry, opt ReplayOptions) (*replay, er
 		rp.checks = append(rp.checks, c)
 	}
 	for _, w := range rp.worlds() {
-		w.pi = rp.agent == AgentPi
+		w.agent = rp.agent
 	}
 	if rp.before, err = oracle.Observe(rp.a.task); err != nil {
 		rp.close()
@@ -548,11 +554,16 @@ func (rp *replay) run(ctx context.Context) error {
 				return err
 			}
 		}
-		if rp.agent == AgentPi {
-			if why := piUnordered(rp.recs, i); why != "" {
-				halt = &stop{i, StateUnreconstructable, why}
-				break
-			}
+		why := ""
+		switch rp.agent {
+		case AgentPi:
+			why = piUnordered(rp.recs, i)
+		case AgentAgy:
+			why = rp.agyUnknown(i)
+		}
+		if why != "" {
+			halt = &stop{i, StateUnreconstructable, why}
+			break
 		}
 		cwd, why := rp.stepCwd(*r)
 		if why != "" {
@@ -706,24 +717,10 @@ func (rp *replay) stepCwd(r Record) (string, string) {
 			return "", "working directory unknown: " + rp.cwdWhy
 		}
 		return rp.cwd, ""
-	case AgentGeminiCLI:
-		if r.Dir == nil {
-			return "", "the record does not carry the shell call's dir_path, so its directory is unknown"
-		}
-		d := *r.Dir
-		if d == "" {
-			return rp.root, ""
-		}
-		if !path.IsAbs(d) {
-			d = path.Join(rp.root, d)
-		}
-		d = path.Clean(d)
-		if d != rp.root && !strings.HasPrefix(d, rp.root+"/") {
-			return "", "dir_path " + *r.Dir + " is outside the workspace, which the CLI refuses"
-		}
-		return d, ""
 	case AgentPi:
 		return rp.root, "" // every call is a new shell in Pi's folder
+	case AgentAgy:
+		return rp.agyCwd(r)
 	}
 	return "", "unknown agent: the shell tool's working-directory behaviour is not known"
 }
@@ -783,7 +780,7 @@ func (rp *replay) applyShell(ctx context.Context, r Record, cwd string) (applied
 		res.halt = rp.shellHalt(r, unsettled)
 	}
 	if rp.agent != AgentClaudeCode {
-		return res, nil // Gemini and Pi: every call starts afresh
+		return res, nil // Pi and agy: every call starts afresh
 	}
 	switch {
 	case ra.pwd == "":
@@ -803,14 +800,11 @@ func (rp *replay) applyShell(ctx context.Context, r Record, cwd string) (applied
 	return res, nil
 }
 
-// readOnlyTools are file and other tools that change nothing on disk.
+// readOnlyTools are Claude Code's file and other tools that change nothing on
+// disk.
 var readOnlyTools = map[string]bool{
-	// Claude Code
 	"Read": true, "Glob": true, "Grep": true, "LS": true, "TodoWrite": true, "ToolSearch": true,
 	"WebFetch": true, "WebSearch": true, "BashOutput": true,
-	// Gemini CLI
-	"read_file": true, "read_many_files": true, "list_directory": true, "glob": true, "grep_search": true,
-	"web_fetch": true, "google_web_search": true, "write_todos": true,
 }
 
 // applyTool applies a file-tool call to both replays from its recorded
@@ -824,27 +818,21 @@ var readOnlyTools = map[string]bool{
 //     old_string must occur exactly once (or, with replace_all, at least
 //     once). The CLI's fallbacks when the exact string is missing (quote
 //     normalization) and its errors are not reproduced: those halt.
-//   - Gemini CLI replace (file_path, old_string, new_string, allow_multiple):
-//     the exact-match path of edit.ts at v0.49.0 only, on LF text; an empty
-//     old_string creates a new file. Its flexible, fuzzy and LLM-corrected
-//     matches are not reproducible and halt.
-//   - Gemini CLI write_file halts: its content passes through an LLM
-//     correction (ensureCorrectFileContent) unless disabled, so what was
-//     written does not follow from the arguments.
 //   - Read-only tools are no-ops (a Read marks the file as read). Task halts,
 //     because a subagent's calls are interleaved in the stream with no marker,
 //     and subagents do not share the main loop's directory. Anything else
 //     halts.
 //
-// Paths must be absolute (Gemini's may be relative to the root) and inside
-// HOME or /tmp, with no symlink on the way, so a write cannot leave the
-// replay's folder.
+// Paths must be absolute and inside HOME or /tmp, with no symlink on the way,
+// so a write cannot leave the replay's folder.
 func (rp *replay) applyTool(r Record) (applied, error) {
-	if rp.agent == AgentCodex {
+	switch rp.agent { // their tools share no name or rule with the others'
+	case AgentPi:
+		return rp.applyPiTool(r)
+	case AgentAgy:
+		return rp.applyAgyTool(r)
+	case AgentCodex:
 		return rp.codexTool(r)
-	}
-	if rp.agent == AgentPi {
-		return rp.applyPiTool(r) // its tools share no name or rule with the others'
 	}
 	var args map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(r.Command), &args); err != nil {
@@ -858,32 +846,20 @@ func (rp *replay) applyTool(r Record) (applied, error) {
 		}
 		return s, true
 	}
-	flag := func(k string) (bool, bool) {
-		raw, ok := args[k]
-		if !ok {
-			return false, true
-		}
-		var b bool
-		return b, json.Unmarshal(raw, &b) == nil
-	}
-	gemini := rp.agent == AgentGeminiCLI
 	target := func() (string, string) {
 		p, ok := str("file_path")
 		if !ok || p == "" {
 			return "", "no file_path"
 		}
 		if !path.IsAbs(p) {
-			if !gemini {
-				return "", "file_path is not absolute"
-			}
-			p = path.Join(rp.root, p)
+			return "", "file_path is not absolute"
 		}
 		return p, ""
 	}
 
 	switch {
 	case readOnlyTools[r.Kind]:
-		if r.Kind == "Read" || r.Kind == "read_file" {
+		if r.Kind == "Read" {
 			if p, why := target(); why == "" {
 				if h := rp.a.host(p); h != "" {
 					if c, err := regularFile(rp.a.home, rp.a.tmp, h); err == nil && c != nil {
@@ -894,7 +870,7 @@ func (rp *replay) applyTool(r Record) (applied, error) {
 		}
 		return applied{}, nil
 
-	case !gemini && r.Kind == "Write":
+	case r.Kind == "Write":
 		p, why := target()
 		if why != "" {
 			return applied{halt: why}, nil
@@ -905,9 +881,9 @@ func (rp *replay) applyTool(r Record) (applied, error) {
 		}
 		return rp.writeBoth(p, func(old []byte, exists bool) ([]byte, string) {
 			return []byte(content), ""
-		}, true)
+		})
 
-	case !gemini && (r.Kind == "Edit" || r.Kind == "MultiEdit"):
+	case r.Kind == "Edit" || r.Kind == "MultiEdit":
 		p, why := target()
 		if why != "" {
 			return applied{halt: why}, nil
@@ -946,38 +922,7 @@ func (rp *replay) applyTool(r Record) (applied, error) {
 				s = s2
 			}
 			return []byte(s), ""
-		}, true)
-
-	case gemini && r.Kind == "replace":
-		p, why := target()
-		if why != "" {
-			return applied{halt: why}, nil
-		}
-		oldS, ok1 := str("old_string")
-		newS, ok2 := str("new_string")
-		multi, ok3 := flag("allow_multiple")
-		if !ok1 || !ok2 || !ok3 {
-			return applied{halt: "old_string, new_string or allow_multiple missing or mistyped"}, nil
-		}
-		return rp.writeBoth(p, func(old []byte, exists bool) ([]byte, string) {
-			if oldS == "" {
-				if exists {
-					return nil, "empty old_string on an existing file (the CLI refuses)"
-				}
-				return []byte(newS), ""
-			}
-			if !exists {
-				return nil, "the file does not exist"
-			}
-			if strings.Contains(string(old), "\r") || strings.Contains(oldS, "\r") || strings.Contains(newS, "\r") {
-				return nil, "CR line endings are normalized by the CLI"
-			}
-			s, why := exactReplace(string(old), oldS, newS, multi)
-			return []byte(s), why
-		}, false)
-
-	case gemini && r.Kind == "write_file":
-		return applied{halt: "write_file content may be rewritten by the CLI's LLM correction"}, nil
+		})
 
 	case r.Kind == "Task":
 		return applied{halt: "a subagent's calls cannot be told apart from the main loop's"}, nil
@@ -1003,9 +948,9 @@ func exactReplace(s, old, new string, all bool) (string, string) {
 
 // writeBoth applies one file write to both replays. change gets the current
 // bytes (nil and false when the file does not exist) and returns the new ones
-// or a reason not to apply. needRead enforces Claude Code's read-before-write
-// rule for an existing file.
-func (rp *replay) writeBoth(p string, change func([]byte, bool) ([]byte, string), needRead bool) (applied, error) {
+// or a reason not to apply. It enforces Claude Code's read-before-write rule
+// for an existing file.
+func (rp *replay) writeBoth(p string, change func([]byte, bool) ([]byte, string)) (applied, error) {
 	for _, w := range rp.worlds() {
 		h := w.host(p)
 		if h == "" {
@@ -1016,7 +961,7 @@ func (rp *replay) writeBoth(p string, change func([]byte, bool) ([]byte, string)
 			return applied{halt: err.Error()}, nil
 		}
 		exists := old != nil
-		if exists && needRead && w == rp.a {
+		if exists && w == rp.a {
 			if got, ok := rp.read[h]; !ok || got != hashOf(old) {
 				return applied{halt: "overwrites " + p + ", which no file tool read in this turn since it last changed (the CLI may have refused)"}, nil
 			}

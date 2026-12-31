@@ -405,43 +405,30 @@ func TestReplayTurnBoundaryAfterCd(t *testing.T) {
 	}
 }
 
-func TestReplayGeminiDirPerCall(t *testing.T) {
+// TestReplayAgentWithNoRules: a run of an agent the replay has no rules for,
+// such as one the retired Gemini CLI driver wrote, is not reconstructed past
+// its first call, whichever names the record gives the agent by.
+func TestReplayAgentWithNoRules(t *testing.T) {
 	t.Parallel()
-	fx := []oracle.Entry{{Path: "a.txt", Kind: "file", Data: "a\n"}, {Path: "d/a.txt", Kind: "file", Data: "da\n"}}
-	gem := func(lost *bool, recs ...Record) []Record {
-		recs = claudeRun(lost, recs...)
-		for i := range recs {
-			recs[i].Model, recs[i].Agent = "", AgentGeminiCLI
+	fx := []oracle.Entry{{Path: "a.txt", Kind: "file", Data: "a\n"}}
+	for _, agent := range []string{"gemini-cli", ""} {
+		run := func(recs ...Record) []Record {
+			recs = claudeRun(ptr(false), recs...)
+			for i := range recs {
+				recs[i].Model, recs[i].Agent = "gemini-2.5-pro", agent
+			}
+			return replayRun(t, fx, recs)
 		}
-		return recs
+		recs := run(bash("ls", 0), bash("cat a.txt", 0))
+		wantStep(t, recs[0], StateUnreconstructable, "", "")
+		wantStep(t, recs[1], StateUnreconstructable, "", "-")
+
+		// Its file tools are not Claude Code's: none is applied.
+		for _, name := range []string{"replace", "write_file", "read_file"} {
+			recs = run(tool(name, map[string]any{"file_path": "/home/agent/task/a.txt", "content": "b\n", "old_string": "a\n", "new_string": "b\n"}), bash("cat a.txt", 0))
+			wantStep(t, recs[1], StateUnreconstructable, "", "-")
+		}
 	}
-	withDir := func(r Record, d string) Record { r.Dir = &d; return r }
-	recs := replayRun(t, fx, gem(ptr(true),
-		withDir(bash("cd d", 0), ""),
-		withDir(bash("rm a.txt", 0), ""), // a cd never carries over: the root's a.txt
-		withDir(bash("cat a.txt", 0), "d"),
-		withDir(bash("ls", 0), "/home/agent/task/d"),
-	))
-	wantStep(t, recs[1], StateReplayed, AnalysisCaptured, legacyRoot)
-	wantStep(t, recs[2], StateReplayed, AnalysisRecoverable, legacyRoot+"/d")
-	wantStep(t, recs[3], StateReplayed, AnalysisRecoverable, legacyRoot+"/d")
-
-	// No dir_path recorded, or one outside the workspace: unknown.
-	recs = replayRun(t, fx, gem(ptr(false), bash("ls", 0)))
-	wantStep(t, recs[0], StateUnreconstructable, "", "")
-	recs = replayRun(t, fx, gem(ptr(false), withDir(bash("ls", 0), "..")))
-	wantStep(t, recs[0], StateUnreconstructable, "", "")
-
-	// write_file content may be rewritten by the CLI; replace on an exact
-	// single match is applied.
-	recs = replayRun(t, fx, gem(ptr(true),
-		tool("replace", map[string]any{"file_path": "a.txt", "old_string": "a\n", "new_string": "b\n"}),
-		withDir(bash("grep -qx b a.txt", 0), ""),
-		tool("write_file", map[string]any{"file_path": "c.txt", "content": "c"}),
-		withDir(bash("ls", 0), ""),
-	))
-	wantStep(t, recs[1], StateUnverified, AnalysisRecoverable, legacyRoot)
-	wantStep(t, recs[3], StateUnreconstructable, "", "")
 }
 
 func TestReplayUnknownAgent(t *testing.T) {
@@ -608,28 +595,6 @@ func TestReplayStopsAfterAStepWithNoExitStatus(t *testing.T) {
 		t.Errorf("step 1: verdict %q note %q", recs[1].Analysis, recs[1].AnalysisNote)
 	}
 	wantStep(t, recs[2], StateUnreconstructable, "", "-")
-}
-
-// TestReplayGoesOnAfterAGeminiStepWithNoExitStatus: the Gemini CLI's stream
-// gives an exit status only for a command that printed nothing and failed, so
-// most of its records have none (geminicli.shellExit). That says nothing
-// about how the command ended, and does not stop the replay.
-func TestReplayGoesOnAfterAGeminiStepWithNoExitStatus(t *testing.T) {
-	recs := claudeRun(ptr(true),
-		Record{Kind: KindBash, Command: "ls"},
-		Record{Kind: KindBash, Command: "cat notes.txt"},
-		bash("rm notes.txt", 0),
-	)
-	root := ""
-	for i := range recs {
-		recs[i].Model, recs[i].Agent, recs[i].Dir = "", AgentGeminiCLI, &root
-	}
-	recs = replayRun(t, logsFixture, recs)
-	for i, r := range recs {
-		if r.AnalysisState != StateReplayed {
-			t.Errorf("step %d: state %q, want %q (note %q)", i, r.AnalysisState, StateReplayed, r.AnalysisNote)
-		}
-	}
 }
 
 // TestReplayStopsAtACommandNamingItsOwnFolder: the file that says no process
