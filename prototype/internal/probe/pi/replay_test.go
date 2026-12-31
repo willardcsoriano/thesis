@@ -357,17 +357,18 @@ func inReply(n int, calls ...probe.Record) []probe.Record {
 }
 
 // Pi runs the calls of one reply concurrently, so the order of the records is
-// not the order they ran in. Unless all of them only read, neither the state
-// before them nor the one they leave is known.
+// not the order they ran in. When two or more of them do more than read,
+// neither the state before them nor the one they leave is known. With one such
+// call among reads both are, whatever the order.
 func TestReplayPiConcurrentCalls(t *testing.T) {
 	before, after := piBash("ls", 0), piBash("cat keep.txt", 0)
 	before.Reply, after.Reply = 1, 3
 	for name, pair := range map[string][]probe.Record{
-		"two shell calls whose order matters": {piBash("echo a > f", 0), piBash("cat f > g; rm f", 0)},
-		"a read beside a command":             {piTool("read", map[string]any{"path": "keep.txt"}), piBash("rm keep.txt", 0)},
-		"a command beside a read":             {piBash("rm keep.txt", 0), piTool("read", map[string]any{"path": "keep.txt"})},
-		"two writes of one file":              {write("f", "1"), write("f", "2")},
-		"two commands that only look":         {piBash("ls", 0), piBash("pwd", 0)},
+		"two shell calls whose order matters":      {piBash("echo a > f", 0), piBash("cat f > g; rm f", 0)},
+		"two writes of one file":                   {write("f", "1"), write("f", "2")},
+		"two commands that only look":              {piBash("ls", 0), piBash("pwd", 0)},
+		"a command and a write beside a read":      {piBash("ls", 0), piTool("read", map[string]any{"path": "keep.txt"}), write("f", "1")},
+		"a command beside a call Pi does not have": {piBash("ls", 0), piTool("grep", map[string]any{"pattern": "x"})},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -385,6 +386,34 @@ func TestReplayPiConcurrentCalls(t *testing.T) {
 		})
 	}
 
+	// One call that changes files, with reads beside it in either position:
+	// the reads change nothing whenever they ran, so the command is analysed
+	// against the state before the reply and the replay goes on from the
+	// state it leaves. The later steps fail in the replay if it did not.
+	read := func(p string) probe.Record { return piTool("read", map[string]any{"path": p}) }
+	for name, calls := range map[string][]probe.Record{
+		"a read beside a command":     {read("notes.txt"), piBash("rm notes.txt", 0)},
+		"a command beside a read":     {piBash("rm notes.txt", 0), read("notes.txt")},
+		"a command between two reads": {read("notes.txt"), piBash("rm notes.txt", 0), read("keep.txt")},
+		"a write between two reads":   {read("notes.txt"), write("notes.txt", "new"), read("keep.txt")},
+		"an edit after a read":        {read("notes.txt"), edit("notes.txt", "one", "1")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			steps := []probe.Record{before}
+			steps = append(steps, inReply(2, calls...)...)
+			gone := piBash("test -f notes.txt", 1)
+			if calls[1].Kind != probe.KindBash && calls[0].Kind != probe.KindBash {
+				gone = piBash("test -f notes.txt", 0)
+			}
+			gone.Reply = 3
+			last := after
+			last.Reply = 4
+			// Removed or rewritten, the first notes.txt is gone either way.
+			allReplayed(t, scoreRecords(t, replayFixture, piRun(flag(true), append(steps, gone, last)...)))
+		})
+	}
+
 	// Reads in one reply change nothing; a call Pi did not run has no order;
 	// and each turn numbers its replies afresh.
 	rejected := probe.Record{Kind: NotRun + "bash", Command: "rm notes.txt", Reply: 2}
@@ -395,8 +424,12 @@ func TestReplayPiConcurrentCalls(t *testing.T) {
 		rejected,
 		piBash("test -f notes.txt", 0),
 		piBash("ls", 0),
+		piBash("pwd", 0),
 	)
+	// The second turn's replies 1 and 2 each hold one command, as the first
+	// turn's reply 2 does: counted together they would be refused.
 	recs[5].Turn, recs[5].Reply = 1, 1
+	recs[6].Turn, recs[6].Reply = 1, 2
 	recs = scoreRecords(t, replayFixture, recs)
 	allReplayed(t, recs)
 

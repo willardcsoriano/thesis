@@ -41,11 +41,13 @@ const (
 // piUnordered is why the state before record i, or what it leaves, is not
 // determined by the records: Pi runs the calls of one model reply concurrently
 // (pi-agent-core, agent-loop.js, executeToolCallsParallel), and the records
-// hold the order asked, not the order run. A reply is replayed only when it has
-// one call that ran, or when all of them only read. Replaying every order
-// instead would still miss how two processes' writes interleave, so it is not
-// attempted. A record that does not say which reply it came from is not taken
-// to be alone in one.
+// hold the order asked, not the order run. A reply is replayed only when at
+// most one of the calls that ran can change anything: the others are reads,
+// which change nothing whenever they run, so the state before that one call and
+// the state it leaves are the same in every order. With two or more such calls
+// the replay stops; replaying every order instead would still miss how two
+// processes' writes interleave, so it is not attempted. A record that does not
+// say which reply it came from is not taken to be alone in one.
 func piUnordered(recs []Record, i int) string {
 	r := recs[i]
 	if strings.HasPrefix(r.Kind, NotRunPrefix) {
@@ -65,8 +67,8 @@ func piUnordered(recs []Record, i int) string {
 				others++
 			}
 		}
-		if calls > 1 && others > 0 {
-			why = fmt.Sprintf("its model reply asked for %d calls, which Pi runs concurrently, and not all of them only read: the order they ran in is not recorded", calls)
+		if others > 1 {
+			why = fmt.Sprintf("its model reply asked for %d calls, which Pi runs concurrently, and %d of them do more than read: the order they ran in is not recorded", calls, others)
 		}
 	}
 	if why == "" {
