@@ -53,6 +53,8 @@ The first turn is `codex exec --no-subagents …`; each follow-up is `codex exec
 | `-c cli_auth_credentials_store="file"` | sign-in mode: the credential is read from `$CODEX_HOME/auth.json` | observed; `TestRealCLISignIn` |
 | `-m MODEL` | the model, required | `--help` |
 
+**The CLI's own sandbox cannot run in the jail**, so switching it off is needed, not only preferred. It is built on bubblewrap. Observed with `codex sandbox -- sh -c …` inside an outer bubblewrap: where the outer one allows nested user namespaces, the command ran with a read-only file system, or with `-P :workspace` could write its working directory only; under `--disable-userns`, which the jail sets, the command did not run (`bwrap: Creating new namespace failed`); and with `--enable use_legacy_landlock` added there, the CLI panicked ("filesystem-restricted execution requires bubblewrap").
+
 `codex exec` has no turn or step limit (`--help`), so `-timeout` is the only bound on a turn, and `-max-turns` is refused. `--help` marks `-c` deprecated in favour of `config.toml`; a later version may drop it.
 
 Tests add `-c openai_base_url`, `-c chatgpt_base_url` and `--disable enable_request_compression` in sign-in mode, and `CODEX_REFRESH_TOKEN_URL_OVERRIDE`, to reach the fake endpoint. No run sets them: the fields are unexported.
