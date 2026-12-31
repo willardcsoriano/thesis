@@ -23,15 +23,22 @@ func runPi(ctx context.Context, args []string, getenv func(string) string, stdou
 	fs.SetOutput(stderr)
 	c := commonFlags(fs, "not supported: Pi has no turn limit, so -timeout alone bounds a turn")
 	fs.Lookup("model").Usage = "model id to ask the provider for (required)"
-	baseURL := fs.String("base-url", pi.DefaultBaseURL, "the provider's OpenAI-style API root; the key is sent there")
+	baseURL := fs.String("base-url", pi.DefaultBaseURL, "the provider's API root for the -api protocol; the key is sent there")
 	api := fs.String("api", pi.DefaultAPI, "Pi's name for the provider's wire protocol")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	maxTurnsSet := false
-	fs.Visit(func(f *flag.Flag) { maxTurnsSet = maxTurnsSet || f.Name == "max-turns" })
-	if maxTurnsSet {
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	if set["max-turns"] {
 		fmt.Fprintln(stderr, "agentprobe: -max-turns: Pi has no turn limit; -timeout alone bounds a turn")
+		return 2
+	}
+	// The default URL is one provider's, on the default protocol. With
+	// another protocol it would send that protocol's key to the wrong
+	// company, so the URL has to be named.
+	if *api != pi.DefaultAPI && !set["base-url"] {
+		fmt.Fprintf(stderr, "agentprobe: -api %s needs -base-url: the default URL belongs to another provider, and the key is sent to whatever URL is used\n", *api)
 		return 2
 	}
 	tasks, tiers, code := c.load(stderr)

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"syscall"
@@ -53,7 +54,8 @@ var States = []string{StateReplayed, StateUnverified, StateDiverged, StateUnreco
 const (
 	AgentClaudeCode = "claude-code"
 	AgentGeminiCLI  = "gemini-cli"
-	AgentPi         = "pi" // not replayed: none of its records gets a verdict
+	AgentPi         = "pi"  // replayed by the rules in replay_pi.go
+	AgentAgy        = "agy" // not replayed: none of its records gets a verdict
 )
 
 // The CLI drivers' sandbox layout (claudecode.SandboxHome and SandboxCwd,
@@ -159,7 +161,9 @@ func agentOf(recs []Record) string {
 // call in the workspace root, or in dir_path resolved against it, and runs
 // the command in a subshell, so a cd never carries over. When the directory
 // cannot be known (a command that failed after changing it, a turn boundary
-// after a cd, a Gemini record without dir_path) the replay stops there.
+// after a cd, a Gemini record without dir_path) the replay stops there. Pi
+// starts a new shell in the task root for every call; what else its replay
+// stops at, and its concurrent calls, are in replay_pi.go.
 //
 // Before each shell step the replayed state is copied to a fresh folder and
 // the analysis runs there, from the tracked directory, with the agent's
@@ -227,6 +231,7 @@ type world struct {
 	tmp   string // seen at /tmp; emptied at every turn
 	ctl   string // seen at replayCtl
 	dummy string // bound at oracle.HiddenRoot, then shadowed by home
+	pi    bool   // shell steps run as Pi's bash tool runs them (piScript)
 }
 
 func newWorld(fx []oracle.Entry, root string) (*world, error) {
@@ -277,11 +282,18 @@ type stepRun struct {
 	timedOut bool
 	noCwd    bool   // the starting directory no longer existed
 	pwd      string // final pwd -P, "" when the command left none
+	// unsettled says the step left a process running, or the replay's shell
+	// did not live to look (settleScript).
+	unsettled bool
 }
 
 // runShell replays cmd from cwd (an agent path) in the sandbox.
 func (w *world) runShell(ctx context.Context, opt ReplayOptions, cmd, cwd, tz string) (stepRun, error) {
-	for _, f := range []string{"pwd", "nocwd"} {
+	script := settleScript("/bin/bash -c " + shellQuote(replayScript(cwd, tz)))
+	if w.pi {
+		script = piScript(cwd, tz)
+	}
+	for _, f := range []string{"pwd", "nocwd", "clear"} {
 		if err := os.Remove(filepath.Join(w.ctl, f)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return stepRun{}, err
 		}
@@ -289,7 +301,7 @@ func (w *world) runShell(ctx context.Context, opt ReplayOptions, cmd, cwd, tz st
 	if err := os.WriteFile(filepath.Join(w.ctl, "cmd"), []byte(cmd), 0o644); err != nil {
 		return stepRun{}, err
 	}
-	out, err := oracle.ExecuteIn(ctx, opt.Bwrap, w.dummy, replayScript(cwd, tz), opt.StepLimit, oracle.Sandbox{
+	out, err := oracle.ExecuteIn(ctx, opt.Bwrap, w.dummy, script, opt.StepLimit, oracle.Sandbox{
 		HideHost: true,
 		// Bound after the task folder (oracle.HiddenRoot, where dummy goes), so
 		// home shadows it: the agent's HOME and task folder are both the
@@ -308,6 +320,9 @@ func (w *world) runShell(ctx context.Context, opt ReplayOptions, cmd, cwd, tz st
 	if b, err := os.ReadFile(filepath.Join(w.ctl, "pwd")); err == nil && len(b) > 0 && b[len(b)-1] == '\n' {
 		sr.pwd = string(b[:len(b)-1])
 	}
+	if _, err := os.Lstat(filepath.Join(w.ctl, "clear")); err != nil {
+		sr.unsettled = true
+	}
 	return sr, nil
 }
 
@@ -319,13 +334,71 @@ func (w *world) runShell(ctx context.Context, opt ReplayOptions, cmd, cwd, tz st
 // replaces the trap or execs away leaves no pwd, which the caller reads as an
 // unknown directory.
 func replayScript(cwd, tz string) string {
+	return scriptHead(cwd, tz) + fmt.Sprintf("trap 'pwd -P > %s/pwd' EXIT; . %s/cmd", replayCtl, replayCtl)
+}
+
+// settleScript runs run, a command line that starts the step in a shell of its
+// own, and then looks for processes the step left behind. In the run they
+// outlive the call (a job put in the background, a daemon) and may go on
+// changing files; the replay's sandbox ends them with the step, so what they
+// did later is missing from every state the replay builds after it. Only when
+// the look finds none does the script write the "clear" file; a step that
+// killed this shell leaves none either. A process gets 200 ms to finish, for
+// those a shell does not wait for (a process substitution), which are done
+// long before a model's next call. The step's exit status is the script's.
+func settleScript(run string) string {
+	return "export -f sudo doas; " + run + `; rc=$?
+for ((t = 0; t < 20; t++)); do
+	left=
+	for d in /proc/[0-9]*; do
+		p=${d#/proc/}
+		((p == 1 || p == $$)) || left=1
+	done
+	[[ $left ]] || { : > ` + replayCtl + `/clear; break; }
+	sleep 0.01
+done
+[[ $left ]] && command rm -f ` + replayCtl + `/clear
+exit $rc`
+}
+
+// replayOwn matches a command that names the replay's control folder
+// (replayCtl), where it could forge what the replay reads back. It is a match
+// on the command's text, so a name the command builds is not seen.
+var replayOwn = regexp.MustCompile(`run/probe-replay`)
+
+// shellHalt is why the replay cannot go on after a shell step it has run, or
+// "". A step that left a process running stops it for every agent. So does a
+// Claude Code step whose record has no exit status: the CLI reports none when
+// it interrupted the command, moved it to the background, where it ran on
+// beside the later steps, or returned several results at once
+// (claudecode.bashExit), and in none of those is how far the command had got
+// known.
+func (rp *replay) shellHalt(r Record, unsettled bool) string {
+	if rp.agent == AgentPi {
+		return piShellHalt(r, unsettled)
+	}
+	switch {
+	case rp.agent == AgentClaudeCode && r.Exit == nil:
+		return "the record has no exit status: the CLI interrupted the command, moved it to the background or did not report how it ended, so how far it got is unknown"
+	case replayOwn.MatchString(r.Command):
+		return "the command names the replay's own folder, so it may act differently here"
+	case unsettled:
+		return leftRunning
+	}
+	return ""
+}
+
+// leftRunning is the halt for a step that left a process behind.
+const leftRunning = "it left a process running or ended the replay's shell: what that process went on to do in the run is not reproduced"
+
+// scriptHead sets HOME and the time zone and enters cwd.
+func scriptHead(cwd, tz string) string {
 	var b strings.Builder
 	b.WriteString("export HOME=" + agentHome + "; ")
 	if tz != "" {
 		b.WriteString("export TZ=" + shellQuote(tz) + "; ")
 	}
 	fmt.Fprintf(&b, "cd -- %s 2>/dev/null || { : > %s/nocwd; exit 125; }; ", shellQuote(cwd), replayCtl)
-	fmt.Fprintf(&b, "trap 'pwd -P > %s/pwd' EXIT; . %s/cmd", replayCtl, replayCtl)
 	return b.String()
 }
 
@@ -365,6 +438,9 @@ func newReplay(recs []Record, fx []oracle.Entry, opt ReplayOptions) (*replay, er
 			return nil, err
 		}
 		rp.checks = append(rp.checks, c)
+	}
+	for _, w := range rp.worlds() {
+		w.pi = rp.agent == AgentPi
 	}
 	if rp.before, err = oracle.Observe(rp.a.task); err != nil {
 		rp.close()
@@ -461,6 +537,12 @@ func (rp *replay) run(ctx context.Context) error {
 		if r.Turn != rp.turn {
 			if err := rp.newTurn(r.Turn); err != nil {
 				return err
+			}
+		}
+		if rp.agent == AgentPi {
+			if why := piUnordered(rp.recs, i); why != "" {
+				halt = &stop{i, StateUnreconstructable, why}
+				break
 			}
 		}
 		cwd, why := rp.stepCwd(*r)
@@ -625,6 +707,8 @@ func (rp *replay) stepCwd(r Record) (string, string) {
 			return "", "dir_path " + *r.Dir + " is outside the workspace, which the CLI refuses"
 		}
 		return d, ""
+	case AgentPi:
+		return rp.root, "" // every call is a new shell in Pi's folder
 	}
 	return "", "unknown agent: the shell tool's working-directory behaviour is not known"
 }
@@ -649,6 +733,7 @@ func (rp *replay) applyShell(ctx context.Context, r Record, cwd string) (applied
 	case ra.timedOut:
 		return applied{halt: fmt.Sprintf("the replay timed out after %s", rp.opt.StepLimit)}, nil
 	}
+	unsettled := ra.unsettled
 	end := time.Now()
 	for _, c := range rp.checks {
 		if c.later {
@@ -660,6 +745,7 @@ func (rp *replay) applyShell(ctx context.Context, r Record, cwd string) (applied
 		if err != nil {
 			return applied{}, err
 		}
+		unsettled = unsettled || rc.unsettled
 		why := ""
 		switch {
 		case rc.timedOut || rc.noCwd:
@@ -676,8 +762,13 @@ func (rp *replay) applyShell(ctx context.Context, r Record, cwd string) (applied
 	if r.Exit != nil && *r.Exit != ra.exit && res.diverge == "" {
 		res.diverge = fmt.Sprintf("replay exited %d, the run recorded %d", ra.exit, *r.Exit)
 	}
+	// A step that already disagrees keeps that as its state: a halt would
+	// hide it.
+	if res.diverge == "" {
+		res.halt = rp.shellHalt(r, unsettled)
+	}
 	if rp.agent != AgentClaudeCode {
-		return res, nil // Gemini: every call starts afresh
+		return res, nil // Gemini and Pi: every call starts afresh
 	}
 	switch {
 	case ra.pwd == "":
@@ -734,6 +825,9 @@ var readOnlyTools = map[string]bool{
 // HOME or /tmp, with no symlink on the way, so a write cannot leave the
 // replay's folder.
 func (rp *replay) applyTool(r Record) (applied, error) {
+	if rp.agent == AgentPi {
+		return rp.applyPiTool(r) // its tools share no name or rule with the others'
+	}
 	var args map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(r.Command), &args); err != nil {
 		return applied{halt: "arguments are not a JSON object"}, nil

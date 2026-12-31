@@ -30,7 +30,7 @@ const ShellTool = "bash"
 // NotRun prefixes the Kind of a call Pi did not execute (arguments that fail
 // validation, an unknown tool): "not-run:bash". Such a call is kept, as what
 // the model asked for, but never as a shell command that ran.
-const NotRun = "not-run:"
+const NotRun = probe.NotRunPrefix
 
 // Session is everything Parse reads from one turn's stream.
 type Session struct {
@@ -41,12 +41,17 @@ type Session struct {
 	// StopReason, Error and Answered describe the last assistant message:
 	// why the model stopped ("stop", "toolUse", "length", "error",
 	// "aborted"), the provider's error text, and the model id the endpoint
-	// said answered.
+	// said answered. Answered is empty where Pi does not say (GoogleAPI).
 	StopReason string
 	Error      string
 	Answered   string
-	Records    []probe.Record
-	Warnings   []string
+	// Output says the model was heard from: a request succeeded, or a
+	// failed one had sent some content first.
+	Output   bool
+	Records  []probe.Record
+	Warnings []string
+
+	replies int // assistant messages ended so far: the reply a call belongs to
 }
 
 // Finished reports whether the turn ran to its end: Pi settled and the last
@@ -74,17 +79,19 @@ type event struct {
 }
 
 type message struct {
-	Role          string `json:"role"`
-	Model         string `json:"model"`
-	ResponseModel string `json:"responseModel"`
-	StopReason    string `json:"stopReason"`
-	ErrorMessage  string `json:"errorMessage"`
+	Role          string          `json:"role"`
+	API           string          `json:"api"`
+	Content       json.RawMessage `json:"content"` // a string on a system message
+	Model         string          `json:"model"`
+	ResponseModel string          `json:"responseModel"`
+	StopReason    string          `json:"stopReason"`
+	ErrorMessage  string          `json:"errorMessage"`
 }
 
 // Parse reads one turn's JSON lines and returns a Record per tool call, in
 // the order the calls appear. base supplies the run, task, tier, turn, the
-// model asked for and the CLI version; Parse fills Kind, Command, Step, Exit,
-// DurationMS and the model version.
+// model asked for and the CLI version; Parse fills Kind, Command, Step, Reply,
+// Exit, ToolError, DurationMS and the model version.
 func Parse(stream io.Reader, base probe.Record) ([]probe.Record, error) {
 	s, err := ParseSession(stream, base)
 	return s.Records, err
@@ -153,10 +160,24 @@ func (s *Session) consume(raw []byte, base probe.Record, pending map[string][]in
 		if m.Role != "assistant" {
 			return nil
 		}
+		// Pi ends the assistant message before it starts that message's calls,
+		// so the count so far names the reply of every call that follows. The
+		// message's responseId is not used: the provider chooses it, and may
+		// repeat one.
+		s.replies++
 		s.StopReason, s.Error = m.StopReason, m.ErrorMessage
-		s.Answered = m.Model
-		if m.ResponseModel != "" {
-			s.Answered = m.ResponseModel
+		// Pi's "model" is the id it was configured with, and "responseModel"
+		// the endpoint's name where that differs. On the Google protocol Pi
+		// drops the answer's modelVersion, so it never says what answered and
+		// the configured id is not taken for it (NOTES.md).
+		s.Answered = m.ResponseModel
+		if s.Answered == "" && m.API != GoogleAPI {
+			s.Answered = m.Model
+		}
+		var content []json.RawMessage
+		sent := json.Unmarshal(m.Content, &content) == nil && len(content) > 0
+		if sent || m.StopReason != "error" && m.StopReason != "aborted" {
+			s.Output = true
 		}
 	case "tool_execution_start":
 		if ev.ToolName == "" {
@@ -164,6 +185,7 @@ func (s *Session) consume(raw []byte, base probe.Record, pending map[string][]in
 		}
 		rec := base
 		rec.Step = len(s.Records)
+		rec.Reply = s.replies
 		rec.ModelVersion = s.Answered
 		if ev.ToolName == ShellTool {
 			s.shell(&rec, ev.Args)
@@ -192,7 +214,9 @@ func (s *Session) consume(raw []byte, base probe.Record, pending map[string][]in
 		if d := *ev.DurationMS; d > 0 && d < 1e12 {
 			rec.DurationMS = int64(d)
 		}
-		if rec.Kind == probe.KindBash && ev.Result != nil {
+		if rec.Kind != probe.KindBash {
+			rec.ToolError = &ev.IsError
+		} else if ev.Result != nil {
 			rec.Exit = exitCode(ev.Result.StructuredContent)
 		}
 	}
