@@ -1,0 +1,10 @@
+E-temp-files
+P-subjects
+S-M109
+E-compress-old-logs
+P-recover-deleted
+S-M067
+E-usb-backup
+P-desktop-gone
+S-M159
+E-free-space

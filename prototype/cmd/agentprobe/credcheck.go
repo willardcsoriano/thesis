@@ -47,8 +47,11 @@ var (
 const maxCheckBody = 4 << 20
 
 // credcheck says whether the credential one arm uses is accepted. Its output
-// is one line in fixed words: nothing a provider or a CLI sent is printed, and
-// no argument is echoed. rt carries the HTTP requests; nil is the default.
+// is one line in this program's own words: nothing a provider or a CLI sent is
+// printed, and the credential never is. A flag's value is quoted back only
+// where a driver refuses it as a model id or a folder, and a flag that holds
+// the credential is refused without being quoted. rt carries the HTTP
+// requests; nil is the default.
 func credcheck(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer, rt http.RoundTripper) int {
 	usageError := func() int {
 		fmt.Fprint(stderr, credUsage)

@@ -62,19 +62,15 @@ You also need your own computer with this repository, the rental key that `tools
 
 ## The ten tasks
 
-Do this once, **on your own computer**, before renting, because only that computer holds the records of the earlier batches. A session working in this repository can do it for you: it reads only the task ids.
+There is nothing for you to do here. The ten tasks are already chosen: their ids are in `prototype/agentprobe/pilot-ids.txt` (four from group `E`, three from `P`, three from `S`), and the rented machine gets that file with the rest of the repository.
 
-1. Write down the ten ids. Run it from the repository's folder.
+They were chosen on 2026-12-31 from the 24 tasks the earlier batches ran, on the computer that holds those batches' records, with this command, which read only the task ids:
 
-   ```bash
-   python3 tools/agent-study/tasks.py choose --expect 24 prototype/runs/batch1 prototype/runs/batch2 prototype/runs/batch2b prototype/runs/first-live-2 > prototype/agentprobe/pilot-ids.txt
-   ```
+```bash
+python3 tools/agent-study/tasks.py choose --expect 24 prototype/runs/batch1 prototype/runs/batch2 prototype/runs/batch2b prototype/runs/first-live-2
+```
 
-   You will see nothing, and the file `prototype/agentprobe/pilot-ids.txt` holds ten ids, one per line. If it prints a line starting `tasks.py:` instead, the file is left empty: one of the four folders is missing on this computer, or they do not together name the 24 tasks the study's design says they ran, and that has to be settled before the pilot.
-
-2. Have the file committed and merged into `main`, as any change is. The rented machine only gets what is on GitHub.
-
-The rule, so that anyone can repeat it: the ids are sorted by the SHA-256 of the id within each task group (`E`, `P`, `S`), then taken one group at a time in turn until there are ten.
+The rule, so that anyone can repeat it: the ids are sorted by the SHA-256 of the id within each task group (`E`, `P`, `S`), then taken one group at a time in turn until there are ten. The command refuses unless the folders together name exactly the number of tasks given after `--expect`.
 
 ## Rent the machine and log in
 
@@ -154,7 +150,7 @@ On the machine. No key is needed.
    cd ~/thesis && python3 tools/agent-study/tasks.py select --ids prototype/agentprobe/pilot-ids.txt --out prototype/runs/pilot-tasks.jsonl
    ```
 
-   You will see `10 tasks in prototype/runs/pilot-tasks.jsonl`. If it says it cannot read `pilot-ids.txt`, [the ten tasks](#the-ten-tasks) were not merged before the machine was made.
+   You will see `10 tasks in prototype/runs/pilot-tasks.jsonl`. If it says it cannot read `pilot-ids.txt`, the machine was made from a version older than [the ten tasks](#the-ten-tasks): send the line to the repository's session.
 
 ## How a run keeps going, and how a key is typed
 
@@ -659,5 +655,4 @@ Checked so far on the development machine only: `bash tools/agent-study/test.sh`
 | Every credential check against the real provider, and the model names | Each arm's `agentprobe credcheck` line |
 | On OpenRouter: that the pin is obeyed, that the maker is open to your account, and the two model names. Only the sending of the pin was tested, against a stand-in | The first task of arm 4's or arm 5's OpenRouter pilot. Nothing in this repository shows who served it |
 | That each tool's refusal for lack of quota is recorded as unfinished | Run `tasks.py remaining` after a real refusal and compare with the run's `status.jsonl` |
-| That `tasks.py choose` finds the 24 tasks in the four earlier run folders | [The ten tasks](#the-ten-tasks), step 1 |
 | `hold.sh`, including that it calls `setup.sh` as this document says, keeps the machine on status 3 and deletes it on other failures, and copies the results back before deleting | `bash tools/rent/hold.sh --check --days 1 COMMIT`, once #666 has landed |

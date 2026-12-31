@@ -500,6 +500,16 @@ exec sleep 120"
 }
 key_check
 
+# The committed list of pilot tasks still names ten tasks of the suite, so a
+# regenerated suite that drops one fails here and not on the rented machine.
+pilot_ids() {
+	local ids=$here/../../prototype/agentprobe/pilot-ids.txt
+	selects() { python3 -I "$here/tasks.py" select --ids "$ids" --out "$work/pilot-tasks.jsonl" >/dev/null; }
+	check "the pilot's id file selects ten tasks of the suite" selects
+	check "  and writes ten lines" [ "$(wc -l <"$work/pilot-tasks.jsonl" 2>/dev/null)" = 10 ]
+}
+pilot_ids
+
 if [ "$failures" != 0 ]; then
 	echo "agent-study test: $failures failed"
 	exit 1
