@@ -29,6 +29,7 @@ synapseos/internal/probe/agy TestRealCLIFailures needs the real agy CLI, absent 
 synapseos/internal/probe/agy TestRealCLIRunsATask needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLISignIn needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLISignInCheck needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLISignInHandedOver needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLISignInRefused needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLISignInRenewal needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLIReplayMatches needs the real agy CLI, absent in CI by design (see above)

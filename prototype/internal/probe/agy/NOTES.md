@@ -13,6 +13,7 @@ These are the facts about the Antigravity CLI (`agy`) that this driver depends o
 - [Authentication](#authentication)
 - [Plan sign-in](#plan-sign-in)
 - [What the agent can read of a sign-in](#what-the-agent-can-read-of-a-sign-in)
+- [Keeping the copy from the agent's commands](#keeping-the-copy-from-the-agents-commands)
 - [Telemetry and updates](#telemetry-and-updates)
 - [Models](#models)
 - [Stream schema](#stream-schema)
@@ -123,6 +124,34 @@ The stand-in is `testdata/fake_endpoint.py`: it answers the least the CLI took, 
 - **Not the refresh token, not an ID token,** and nothing else of `DIR`.
 
 What a run keeps: the access token, the refresh token, the ID token and its claims, the logged addresses and the project id are redacted from every kept file, the stream and strace output, the access token also in pieces of 32 bytes (`TestHostileSignInNeverKept`). The limits are those of "Known gaps".
+
+## Keeping the copy from the agent's commands
+
+**No run does this yet:** `HandOver` (`handover.go`) is built and tested, and the runner does not call it. Everything here was observed on 2026-12-31 with **1.4.0 only**, on a made-up token with no network, and must be observed again when the pinned version moves.
+
+The CLI opens its token file once in each invocation, so the copy need not be a file. `HandOver` puts a named pipe in its place, writes the copy to the first process that opens it, and removes the pipe.
+
+| What was seen | How |
+|---|---|
+| One open of the token file in a turn, by the CLI, and another in the follow-up, which is a new process | `TestRealCLISignInHandedOver`, "an ordinary task" |
+| Handed over through the pipe, a first turn and a follow-up run, and each request to the plan's API carries the token | the same test, "handed over, a command finds nothing" |
+| A command then finds no copy, no file holding the token under the state folder, HOME, `/tmp` or `/dev/shm`, none in its own environment or the CLI's, and no open file of the CLI's that holds it; opening the CLI's memory is refused | the same |
+| With the copy left on disk, a command reads it | "left on disk, a command reads it" |
+| The CLI's `view_file` tool refuses the path ("hardcoded system protection boundary rule"), and the CLI still opens the file | "left on disk, a file tool asks for it" |
+
+- **The refusal of the memory is the kernel's,** not the sandbox's: it holds while `kernel.yama.ptrace_scope` is 1 or more. At 0 a command of the same user can read the CLI's memory, where the token is. A run that hands the copy over should refuse such a machine.
+- **The first process to open the pipe gets the copy,** whichever it is. A program the agent arranged for a later turn that starts before the CLI's read (an MCP server in the CLI's configuration, say, which a command can write) could be that process. The turn would then fail, and the trace would show who read it. Neither was tried.
+
+Seen once in a probe, with no test:
+
+- The open came about 250 ms after the CLI started and the file was closed within about 1 ms, before any request and any command.
+- Removing the copy after that read also worked.
+- The CLI's local server, called by a command (888 method names, those that looked destructive left out; 941 calls, 133 answered 200), returned the token in no reply. `GetUserStatus` returns the account's name and address.
+- A command can write `mcp_config.json`, which the CLI re-reads while it runs. To a server with no auth type it sent no token; with `authProviderType: google_credentials` it reported that it could not find default credentials, so it did not use the sign-in. An application default credentials file pointing at the copy was not tried.
+- `read_url_content` on a `file://` URL did not read the copy; `grep_search`, `list_dir` and `sed_file` answered "unknown tool".
+- A search of the binary's strings found no variable that takes the sign-in's token. `AGY_ADC_AUTH` and `AGY_CLI_CDE_AUTH_ACTION` are there and were not tried.
+
+Not tried: running the commands, but not the CLI, in a namespace that hides the folder. The sandbox is made with `--disable-userns`.
 
 ## Telemetry and updates
 
