@@ -1,4 +1,4 @@
-"""A scripted Gemini API endpoint for the Antigravity CLI: fake_endpoint.py PORT LOG.
+"""A scripted Gemini API endpoint for the Antigravity CLI: fake_endpoint.py PORT LOG KEY.
 
 The script is the prompt itself, one step per line, so the same endpoint drives
 a main conversation and a subagent (whose prompt the main one writes):
@@ -11,15 +11,24 @@ a main conversation and a subagent (whose prompt the main one writes):
 Each request answers the next step after the calls already made for the newest
 user message; past the last step the reply is "done". A request without tools
 (the CLI's title generation) gets "title". Each request is logged as one JSON
-line with its path and the API key header it carried (a made-up value).
+line with its path and whether its API key header carried KEY, the made-up key
+the test gave the driver: "sent", "other" for a different value, "none" without
+the header. No header value is written.
 """
 
+import hmac
 import json
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-PORT, LOG = int(sys.argv[1]), sys.argv[2]
+PORT, LOG, KEY = int(sys.argv[1]), sys.argv[2], sys.argv[3]
+
+
+def key_seen(header):
+    if header is None:
+        return "none"
+    return "sent" if hmac.compare_digest(header.encode(), KEY.encode()) else "other"
 
 
 def script(text):
@@ -60,7 +69,7 @@ class Handler(BaseHTTPRequestHandler):
     def record(self):
         with open(LOG, "a") as f:
             f.write(json.dumps({"method": self.command, "path": self.path,
-                                "key": self.headers.get("x-goog-api-key")}) + "\n")
+                                "key": key_seen(self.headers.get("x-goog-api-key"))}) + "\n")
 
     def send(self, status, ctype, data):
         self.send_response(status)
