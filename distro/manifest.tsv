@@ -36,6 +36,7 @@ apt	passt	pasta	no	study: the agent command study's isolated network namespace (
 apt	iproute2	ip	no	study: routing rules inside the agent command study's isolated namespace
 apt	util-linux	flock	no	study: the lifeline lock that ends the agent command study's isolated namespace
 apt	coreutils	cp	no	study: copies the CLI into a frozen per-batch folder, so a host update cannot change it mid-batch (claudecode.Freeze)
+apt	ripgrep	rg	no	study: scoring a Codex run replays the agent's rg commands, which the CLI runs with its own bundled copy; without a host rg those steps are unreconstructable
 apt	util-linux	prlimit	no	study: process cap in the agent command study's sandbox (agentprobe refuses to run without it)
 apt	util-linux	setsid	no	study: tools/desktop-load starts each app of the everyday desktop load in its own process group, so stop.sh stops exactly those
 apt	util-linux	unshare	no	build: the undo test that mounts an overlay in a user namespace

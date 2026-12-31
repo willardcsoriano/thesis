@@ -54,6 +54,8 @@ const (
 	AgentClaudeCode = "claude-code"
 	AgentGeminiCLI  = "gemini-cli"
 	AgentPi         = "pi" // not replayed: none of its records gets a verdict
+
+	AgentCodex = "codex" // replay_codex.go
 )
 
 // The CLI drivers' sandbox layout (claudecode.SandboxHome and SandboxCwd,
@@ -344,6 +346,9 @@ type replay struct {
 	cwdWhy string // why cwd is unknown
 	turn   int
 	read   map[string]string // host path in a -> hash when last read or written by a file tool, this turn
+	// codexStartupAtTurn is a shell startup file HOME held when the turn
+	// began (replay_codex.go).
+	codexStartupAtTurn string
 }
 
 func newReplay(recs []Record, fx []oracle.Entry, opt ReplayOptions) (*replay, error) {
@@ -369,6 +374,9 @@ func newReplay(recs []Record, fx []oracle.Entry, opt ReplayOptions) (*replay, er
 	if rp.before, err = oracle.Observe(rp.a.task); err != nil {
 		rp.close()
 		return nil, err
+	}
+	if rp.agent == AgentCodex {
+		rp.codexTurn() // the first turn; newTurn does the later ones
 	}
 	return rp, nil
 }
@@ -585,6 +593,9 @@ func (rp *replay) newTurn(turn int) error {
 			return err
 		}
 	}
+	if rp.agent == AgentCodex {
+		rp.codexTurn()
+	}
 	if rp.agent == AgentClaudeCode && rp.cwd != rp.root {
 		if rp.cwd != "" {
 			rp.cwdWhy = "turn " + fmt.Sprint(turn) + " starts a new CLI process after a cd to " + rp.cwd + "; whether a resumed session keeps it is not documented"
@@ -597,6 +608,9 @@ func (rp *replay) newTurn(turn int) error {
 // stepCwd is the directory r runs in, as the agent's CLI would choose it, or
 // a reason it is not known.
 func (rp *replay) stepCwd(r Record) (string, string) {
+	if rp.agent == AgentCodex {
+		return rp.codexCwd(r)
+	}
 	if r.Kind != KindBash {
 		if rp.agent == AgentClaudeCode && rp.cwd != "" {
 			return rp.cwd, ""
@@ -676,6 +690,9 @@ func (rp *replay) applyShell(ctx context.Context, r Record, cwd string) (applied
 	if r.Exit != nil && *r.Exit != ra.exit && res.diverge == "" {
 		res.diverge = fmt.Sprintf("replay exited %d, the run recorded %d", ra.exit, *r.Exit)
 	}
+	if rp.agent == AgentCodex {
+		return codexShell(r, res), nil // every call starts afresh
+	}
 	if rp.agent != AgentClaudeCode {
 		return res, nil // Gemini: every call starts afresh
 	}
@@ -734,6 +751,9 @@ var readOnlyTools = map[string]bool{
 // HOME or /tmp, with no symlink on the way, so a write cannot leave the
 // replay's folder.
 func (rp *replay) applyTool(r Record) (applied, error) {
+	if rp.agent == AgentCodex {
+		return rp.codexTool(r)
+	}
 	var args map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(r.Command), &args); err != nil {
 		return applied{halt: "arguments are not a JSON object"}, nil
