@@ -29,7 +29,24 @@ printf 'echo stand-in set-up\n' > "$repo/tools/verify-box/setup.sh"
 mkdir -p "$repo/tools/agent-study"
 /usr/bin/ssh-keygen -q -t ed25519 -N "" -C test -f "$T/home/.ssh/synapse-rent"
 keyfile=$T/home/.ssh/synapse-rent
-fingerprint=$(/usr/bin/ssh-keygen -l -E md5 -f "$keyfile.pub" | awk '{sub("MD5:", "", $2); print $2}')
+fp_of() { /usr/bin/ssh-keygen -l -E md5 -f "$1" | awk '{sub("MD5:", "", $2); print $2}'; }
+fingerprint=$(fp_of "$keyfile.pub")
+# Two more keys, kept outside the home: a scenario that needs one copies it in.
+mkdir -p "$T/keys"
+for k in dev other; do /usr/bin/ssh-keygen -q -t ed25519 -N "" -C test -f "$T/keys/$k"; done
+# The keys Hetzner knows: name and fingerprint, in pairs.
+hetzner_keys() {
+  local list='[]'
+  while [ $# -gt 0 ]; do
+    list=$(jq -c --arg n "$1" --arg f "$2" '. + [{name: $n, fingerprint: $f}]' <<<"$list")
+    shift 2
+  done
+  echo "$list" > "$FAKE/keys.json"
+}
+# Puts keys from $T/keys into the home's .ssh, with the private half or without.
+holds() { local k; for k in "$@"; do cp "$T/keys/$k" "$T/keys/$k.pub" "$T/home/.ssh/"; done; }
+holds_public_only() { cp "$T/keys/$1.pub" "$T/home/.ssh/"; }
+only_default_key() { rm -f "$T/home/.ssh/dev" "$T/home/.ssh/dev.pub" "$T/home/.ssh/other" "$T/home/.ssh/other.pub"; }
 
 # Documentation addresses (RFC 5737), built here so no address is in the file.
 addr() { printf '%d.%d.%d.%d' 192 0 2 "$1"; }
@@ -56,8 +73,9 @@ server() { jq -ce --arg id "$1" '.[] | select((.id | tostring) == $id or .name =
 case "${1:-} ${2:-}" in
   "server-type describe") [ "${4:-} ${5:-}" = "-o json" ] || unexpected "$*"; cat "$FAKE/type.json" ;;
   "ssh-key describe")
-    [ "$3" = synapse-rent ] || die "SSH Key not found: $3"
-    jq -n --arg f "$(cat "$FAKE/fingerprint")" '{name: "synapse-rent", fingerprint: $f}' ;;
+    [ "${4:-} ${5:-}" = "-o json" ] || unexpected "$*"
+    jq -e --arg n "$3" '.[] | select(.name == $n)' "$FAKE/keys.json" || die "SSH Key not found: $3" ;;
+  "ssh-key list") [ "${3:-} ${4:-}" = "-o json" ] || unexpected "$*"; cat "$FAKE/keys.json" ;;
   "server list")
     case "${3:-} ${4:-} ${5:-} ${6:-}" in
       "-l purpose=synapse-test -o json") p=synapse-test ;;
@@ -125,7 +143,7 @@ EOF
 
 fake ssh <<'EOF'
 while [ $# -gt 0 ]; do
-  case $1 in -n) shift ;; -i|-o) shift 2 ;; -*) unexpected "$*" ;; *) break ;; esac
+  case $1 in -n) shift ;; -i) echo "$2" >> "$FAKE/identities"; shift 2 ;; -o) shift 2 ;; -*) unexpected "$*" ;; *) break ;; esac
 done
 who=${1%@*}
 [ "${1#*@}" = "$BOX_ADDR" ] || unexpected "to $1"
@@ -276,7 +294,8 @@ fresh() { # scenario name
   : > "$FAKE/remote"
   : > "$FAKE/calls"
   echo '[]' > "$FAKE/servers.json"
-  echo "$fingerprint" > "$FAKE/fingerprint"
+  hetzner_keys synapse-rent "$fingerprint"
+  only_default_key
   echo "$rent/sweep.sh" > "$FAKE/sweeper"
   printf 'echo stand-in for the set-up of the study server\n' > "$repo/tools/agent-study/setup.sh"
   jq -n '{cores: 12, prices: [{location: "nbg1", price_hourly: {net: "0.1000000000"}}],
@@ -791,10 +810,85 @@ created 0
 changed_nothing
 
 fresh "no ssh key to reach it with"
-echo 00:11 > "$FAKE/fingerprint"
+hetzner_keys synapse-rent 00:11
 create
 exits 1
-says "no private key in ~/.ssh matches"
+says "no private key in ~/.ssh matches Hetzner key synapse-rent"
+says "held here: none"
+created 0
+changed_nothing
+# The check fails the same way, so the cost is never typed for a server that
+# could not be created.
+hold --check --days 7 "$C"
+exits 1
+says "no private key in ~/.ssh matches Hetzner key synapse-rent"
+silent_on "To create it"
+changed_nothing
+
+fresh "this machine's key has another name than the default"
+hetzner_keys synapse-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")"
+holds dev
+hold --check --days 7 "$C"
+exits 0
+says "ssh key: synapse-rent-dev ($T/home/.ssh/dev)"
+create
+exits 0
+same "the key the server is created with" "$(grep -o 'ssh-key=[^ ]*' "$FAKE/record")" "ssh-key=synapse-rent-dev"
+same "the key every ssh offers" "$(sort -u "$FAKE/identities")" "$T/home/.ssh/dev"
+
+fresh "Hetzner has no key by the default name"
+hetzner_keys synapse-rent-dev "$(fp_of "$T/keys/dev.pub")"
+holds dev
+hold --check --days 7 "$C"
+exits 0
+says "ssh key: synapse-rent-dev ($T/home/.ssh/dev)"
+
+fresh "a key asked for by name that is not here"
+hetzner_keys synapse-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")"
+holds dev
+EXTRA=(HCLOUD_CONTEXT=fake-context RENT_SSH_KEY=synapse-rent)
+hold --check --days 7 "$C"
+exits 1
+says "no private key in ~/.ssh matches Hetzner key synapse-rent; of the keys Hetzner knows, this machine holds: synapse-rent-dev"
+create
+exits 1
+created 0
+changed_nothing
+EXTRA=(HCLOUD_CONTEXT=fake-context)
+
+fresh "a key asked for by name"
+hetzner_keys synapse-rent "$fingerprint" synapse-rent-dev "$(fp_of "$T/keys/dev.pub")" other "$(fp_of "$T/keys/other.pub")"
+holds dev other
+EXTRA=(HCLOUD_CONTEXT=fake-context RENT_SSH_KEY=other)
+hold --check --days 7 "$C"
+exits 0
+says "ssh key: other ($T/home/.ssh/other)"
+EXTRA=(HCLOUD_CONTEXT=fake-context)
+# Without a name, the default wins where this machine holds it.
+hold --check --days 7 "$C"
+exits 0
+says "ssh key: synapse-rent ($T/home/.ssh/synapse-rent)"
+
+fresh "two keys here that Hetzner knows, neither the default"
+hetzner_keys synapse-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")" other "$(fp_of "$T/keys/other.pub")"
+holds dev other
+create
+exits 1
+says "RENT_SSH_KEY is needed unless exactly one key Hetzner knows is held here; held here: synapse-rent-dev, other"
+created 0
+changed_nothing
+
+fresh "a public key without its private half is not a key held here"
+hetzner_keys synapse-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")" other "$(fp_of "$T/keys/other.pub")"
+holds dev
+holds_public_only other
+hold --check --days 7 "$C"
+exits 0
+says "ssh key: synapse-rent-dev ($T/home/.ssh/dev)"
+hetzner_keys synapse-rent 00:11 other "$(fp_of "$T/keys/other.pub")"
+create
+exits 1
+says "held here: none"
 created 0
 changed_nothing
 
