@@ -7,6 +7,7 @@
 //	agentprobe gemini -tasks FILE [-oauth-creds FILE] [same flags]
 //	agentprobe pi -tasks FILE -model ID [-base-url URL] [-api NAME] [same flags]
 //	agentprobe agy -tasks FILE -model ID [-base-url URL] [same flags]
+//	agentprobe codex -tasks FILE -model ID (-base-url URL | -signin DIR) [same flags]
 //	agentprobe score -run runs/<run-id> [-tasks FILE]
 //
 // The claude driver runs Claude Code headless inside bubblewrap with
@@ -20,6 +21,12 @@
 // and the tasks as they ran to OUT/<run-id>/tasks.jsonl. The agy driver runs
 // the Antigravity CLI the same way with approvals off, authenticated only by
 // a Gemini API key from AGENTPROBE_AGY_API_KEY.
+//
+// The codex driver runs the Codex CLI with its approvals and its own sandbox
+// off, against a provider named by -base-url with that provider's key from
+// AGENTPROBE_CODEX_API_KEY, or on a plan sign-in the operator made into the
+// folder -signin names, of which each task gets a copy without the refresh
+// token.
 //
 // Every sandbox gets its own network namespace by default (-net isolated,
 // claudecode.Network): the CLI reaches its API over the internet, but not
@@ -65,6 +72,7 @@ Drivers:
   gemini   Gemini CLI, sandboxed (see internal/probe/geminicli/NOTES.md)
   pi       Pi with a provider and model you name (see internal/probe/pi/NOTES.md)
   agy      Antigravity CLI with a Gemini API key (see internal/probe/agy/NOTES.md)
+  codex    Codex CLI, by provider key or plan sign-in (see internal/probe/codex/NOTES.md)
 
 Scoring:
   score    shape, interpreters and analysis verdict for every record of a run;
@@ -88,6 +96,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return runPi(ctx, args[1:], getenv, stdout, stderr)
 	case "agy":
 		return runAgy(ctx, args[1:], getenv, stdout, stderr)
+	case "codex":
+		return runCodex(ctx, args[1:], getenv, stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
