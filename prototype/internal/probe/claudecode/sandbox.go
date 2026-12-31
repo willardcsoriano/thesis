@@ -273,9 +273,12 @@ func (j Jail) Argv(w Workdir, straceOut string, inner []string) []string {
 		argv = j.Net.wrap(w.Lifeline())
 	}
 	if j.Strace != "" && straceOut != "" {
-		// No -v: without it strace abbreviates envp to a count, so the
-		// token never reaches the trace file. -s 256 keeps argv[0] whole.
-		argv = append(argv, j.Strace, "-f", "-qq", "-s", "256", "-e", "trace=execve", "-o", straceOut, "--")
+		// The programs started, and what the sign-in tripwire reads
+		// (probe.Tripwire). No -v: without it strace abbreviates envp to a
+		// count, so the token never reaches the trace file.
+		argv = append(argv, j.Strace)
+		argv = append(argv, probe.TripwireStrace()...)
+		argv = append(argv, "-o", straceOut, "--")
 	}
 	size := strconv.Itoa(TmpfsSize)
 	argv = append(argv, j.Bwrap,
