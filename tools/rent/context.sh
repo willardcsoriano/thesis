@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by rent.sh and sweep.sh: the hcloud context rented servers live in.
+# Sourced by rent.sh, hold.sh and sweep.sh: the hcloud context rented servers live in.
 # The sweeper's timer is pinned to one (install-sweeper.sh), and a server rented
 # in any other project is never swept, so both scripts take that one: from
 # HCLOUD_CONTEXT, else from the installed timer, and refuse when the two differ

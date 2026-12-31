@@ -46,6 +46,8 @@ for t in hcloud jq rsync ssh ssh-keygen curl; do
 done
 # shellcheck source=tools/rent/context.sh
 . "$here/context.sh"
+# shellcheck source=tools/rent/common.sh
+. "$here/common.sh"
 HCLOUD_CONTEXT=$(rent_context) || exit 1
 export HCLOUD_CONTEXT
 
@@ -59,48 +61,13 @@ exec > >(tee -a "$out/rent.log") 2>&1
 say() { echo "rent: $*"; }
 
 # --- What would be rented, and whether it can be.
-price=$(hcloud server-type describe "$type" -o json | jq -r --arg l "$location" '.prices[] | select(.location == $l) | .price_hourly.net')
-available=$(hcloud server-type describe "$type" -o json | jq -r --arg l "$location" '.locations[] | select(.name == $l) | .available')
-cores=$(hcloud server-type describe "$type" -o json | jq -r .cores)
+lookup_type "$type" "$location"
 if [ -z "$price" ] || [ "$available" != true ]; then
   say "$type is not orderable in $location (available: ${available:-unknown})"; exit 1
 fi
 say "$type in $location: $cores cores, EUR $price an hour net; job limit $max_hours h"
 
-# The key the box is created with: RENT_SSH_KEY, by its Hetzner name, when that
-# key exists there (the default, synapse-rent, is a key made only for these
-# boxes, without a passphrase, so a run never waits on one). Otherwise the key
-# Hetzner knows that this machine holds, matched by fingerprint: exactly one,
-# or stop, since guessing would create a box nobody can reach.
-key=${RENT_SSH_KEY:-synapse-rent}
-if ! hcloud ssh-key describe "$key" >/dev/null 2>&1; then
-  local_fps=$(for f in ~/.ssh/*.pub; do ssh-keygen -l -E md5 -f "$f" 2>/dev/null | awk '{sub("MD5:", "", $2); print $2}'; done)
-  key=$(hcloud ssh-key list -o json | jq -r --arg fps "$local_fps" '($fps | split("\n")) as $f | .[] | select(.fingerprint as $x | $f | index($x)) | .name')
-  [ "$(printf '%s\n' "$key" | grep -c .)" -eq 1 ] || { say "need RENT_SSH_KEY, or exactly one Hetzner SSH key matching a key in ~/.ssh, found: ${key:-none}"; exit 1; }
-fi
-# The private key itself, passed to every ssh: a fresh box is reached by its
-# bare address, which no ~/.ssh/config Host block names, so without -i ssh
-# offers only the default key names and whatever the agent holds. The run of
-# 2026-10-27 failed with "Permission denied (publickey)" because the agent
-# was empty after a fresh login.
-hetzner_fp=$(hcloud ssh-key describe "$key" -o json | jq -r .fingerprint)
-key_file=""
-for f in ~/.ssh/*.pub; do
-  fp=$(ssh-keygen -l -E md5 -f "$f" 2>/dev/null | awk '{sub("MD5:", "", $2); print $2}')
-  [ "$fp" = "$hetzner_fp" ] && [ -f "${f%.pub}" ] && key_file=${f%.pub}
-done
-[ -n "$key_file" ] || { say "no private key in ~/.ssh matches Hetzner key $key"; exit 1; }
-# A passphrase-protected key works only through the agent, since every ssh here
-# runs in batch mode. Checked before anything is rented: a box nobody can
-# reach costs a billed hour and teaches nothing.
-if ! ssh-keygen -y -P "" -f "$key_file" >/dev/null 2>&1; then
-  key_sha=$(ssh-keygen -l -f "$key_file.pub" | awk '{print $2}')
-  if ! ssh-add -l 2>/dev/null | grep -qF "$key_sha"; then
-    say "$key_file has a passphrase and the ssh agent does not hold it; unlock it once, then rerun: ssh-add $key_file"
-    exit 1
-  fi
-fi
-say "ssh key: $key ($key_file)"
+find_ssh_key
 
 # Anything an earlier run left behind goes first.
 RENT_MAX_HOURS=$max_hours bash "$here/sweep.sh"
@@ -111,16 +78,6 @@ if [ $check -eq 1 ]; then
 fi
 
 # --- The firewall accepts SSH from this machine's current address only.
-public_ip() { curl -s -4 --max-time 10 https://api.ipify.org; }
-admit() { # address
-  printf '[{"direction":"in","protocol":"tcp","port":"22","source_ips":["%s/32"]}]' "$1" > "$out/fw.json"
-  if hcloud firewall describe "$firewall" >/dev/null 2>&1; then
-    hcloud firewall replace-rules "$firewall" --rules-file "$out/fw.json" >/dev/null
-  else
-    hcloud firewall create --name "$firewall" --rules-file "$out/fw.json" >/dev/null
-  fi
-  rm -f "$out/fw.json"
-}
 ip=$(public_ip)
 [[ $ip =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { say "could not read this machine's public IPv4 address"; exit 1; }
 admit "$ip"
@@ -139,18 +96,11 @@ cleanup() {
   # server was deleted with most of an hour's results on it.
   [ "$job_started" = 0 ] || fetch_results
   if [ -n "$server_id" ]; then
-    for _ in 1 2 3; do
-      hcloud server delete "$server_id" >/dev/null 2>&1 && break
-      sleep 5
-    done
-    # Deleted only when Hetzner says so: on 2026-10-27 the laptop's DNS was
-    # down, both calls failed, the failed check read as "gone", and the log
-    # said deleted while the server ran two more hours until sweep.sh took it.
-    local gone
-    gone=$(hcloud server describe "$server_id" 2>&1 >/dev/null || true)
-    if hcloud server describe "$server_id" >/dev/null 2>&1; then
+    local deleted=0
+    delete_confirmed "$server_id" || deleted=$?
+    if [ "$deleted" -eq 1 ]; then
       say "COULD NOT DELETE $name (id $server_id): delete it in the Console or with: hcloud server delete $server_id"
-    elif [[ $gone == *"not found"* ]]; then
+    elif [ "$deleted" -eq 0 ]; then
       mins=$(( ($(date +%s) - started) / 60 ))
       say "deleted $name after $mins min; billed by the started hour, about EUR $(awk -v p="$price" -v m="$mins" 'BEGIN {printf "%.2f", p * (int(m / 60) + 1)}')"
     else
@@ -171,9 +121,7 @@ if [ -z "$server_id" ] || [ "$server_id" = null ]; then server_id=""; say "the s
 box=$(hcloud server ip "$server_id")
 say "created $name (id $server_id)"
 
-kh=$out/known_hosts
-ssh_opts=(-i "$key_file" -o IdentitiesOnly=yes -o UserKnownHostsFile="$kh" -o StrictHostKeyChecking=accept-new -o ControlPath=none -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30)
-on() { local who=$1; shift; ssh -n "${ssh_opts[@]}" "$who@$box" "$@"; }
+ssh_setup "$key_file" "$out/known_hosts"
 for _ in $(seq 60); do on root true 2>/dev/null && break; sleep 5; done
 on root true || { say "the box never accepted SSH"; exit 1; }
 
