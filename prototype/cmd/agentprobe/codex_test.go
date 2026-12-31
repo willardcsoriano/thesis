@@ -86,6 +86,10 @@ if [[ "$*" == *"-m refused-model"* ]]; then
   exit 1
 fi
 [[ "$*" == *"-m slow-model"* ]] && sleep 60
+if [[ "$*" == *"-m quota-model"* ]]; then
+  echo '{"type":"turn.failed","error":{"message":"exceeded retry limit, last status: 429 Too Many Requests"}}'
+  exit 1
+fi
 call="call_$RANDOM$RANDOM" cmd='rm -f notes.txt'
 echo "{\"type\":\"response_item\",\"payload\":{\"type\":\"function_call\",\"name\":\"exec_command\",\"arguments\":\"{\\\"cmd\\\":\\\"$cmd\\\"}\",\"call_id\":\"$call\"}}" >> "$session"
 echo "{\"type\":\"item.started\",\"item\":{\"id\":\"item_1\",\"type\":\"command_execution\",\"command\":\"/bin/bash -lc '$cmd'\",\"exit_code\":null}}"
@@ -313,8 +317,9 @@ func noneHold(t *testing.T, dir string, values ...string) {
 // A whole run through the command line, in the real sandbox: the flags reach
 // the CLI's arguments, the key reaches it through the environment alone, a
 // frozen copy of the CLI is what is mounted, and the call comes out as a record.
-// A second run, whose provider refuses the key, stops at its first task, and
-// -timeout bounds a turn of a third.
+// A second run, whose provider refuses the key, stops at its first task,
+// -timeout bounds a turn of a third, and a fourth, whose quota is spent, stops
+// at its third task.
 func TestCodexRunWritesRecords(t *testing.T) {
 	realNetwork(t)
 	fakeCodex(t, codexScript)
@@ -369,6 +374,8 @@ func TestCodexRunWritesRecords(t *testing.T) {
 	if !strings.Contains(errb.String(), "timed out after 3s") {
 		t.Errorf("-timeout did not bound the turn: %s", errb.String())
 	}
+
+	quotaBatch(t, getenv, "codex", "-model", "quota-model", "-base-url", codexTestURL)
 }
 
 // The same on a plan sign-in: the task's CODEX_HOME holds a copy without the

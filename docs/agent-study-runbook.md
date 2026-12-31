@@ -528,6 +528,15 @@ The study decides whether to run this **after** the pilots, on what credit is le
 
 A run cannot be continued. When a usage limit, a lost balance or anything else stops it, you start a new run of the tasks that are not finished. **Check every run, even one that ended normally:** Claude Code records a task refused for lack of quota as complete, and this step catches it.
 
+**When the Antigravity or Codex CLI's quota stops a run**, it ends after the third turn in a row refused with status 429 and no model reply between them, with these two lines (a task's id and wording, the turn and the path differ, and the CLI's own error follows in brackets at the end of the first):
+
+```text
+agentprobe: task <id> <tier> turn 0: fatal: a quota or rate limit was hit: 3 turns in a row were refused with status 429 and no model reply between them; the run never started (no model output) (...)
+agentprobe: stopping the run; records so far in <path>
+```
+
+`turn 1` and `the run failed after it started` mean the third refusal came on a task's follow-up. The two refused task runs before it each printed `a quota or rate limit was hit: status 429 (refused turn 1 in a row; the batch stops at 3)`, or `2`, and are in `status.jsonl` as `incomplete`; the third is `fatal`, and the rest have no line. Do the steps below: all of them are listed as left. A run whose tasks end before a third refusal ends without that stop, so check every run. When the Codex CLI itself says the allowance is spent (`You’ve hit your usage limit`, `Quota exceeded`), the run stops at the first such turn, and the first line reads `fatal: the provider reports no quota or plan allowance for this (...)`. The Pi driver differs: with Google's protocol and for the GLM provider's spent-quota codes it stops at the first such refusal, and any other 429 there fails only its task while the run goes on.
+
 The example is arm 4. Change `arm4` to the arm's name, and use that arm's own command from above, with all its flags.
 
 1. List what is left. Run it inside the arm's window.
