@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -169,7 +170,7 @@ func parseExecve(r io.Reader) ([]string, error) {
 // and, when another process interleaves, are split into
 //
 //	7  execve("/usr/bin/python3", ["python3", "-c", "pass"], 0x55e... <unfinished ...>
-//	7  <... execve resumed>) = 0
+//	7  <... execve resumed>)             = 0
 //
 // A line can be megabytes long (strace shows up to 4096 arguments, each up
 // to its -s length), so lines are not read whole: only their start, which
@@ -241,10 +242,15 @@ func eachLine(r io.Reader, fn func(head, tail string)) error {
 	}
 }
 
+// resultRe finds where a completed call's result starts. strace pads the
+// result to a column, so a short line, such as the second half of a split
+// call, has several spaces before the "=".
+var resultRe = regexp.MustCompile(`\) += +([-?\d])`)
+
 // succeeded reports whether a completed syscall line returned 0.
 func succeeded(line string) bool {
-	i := strings.LastIndex(line, ") = ")
-	return i >= 0 && strings.HasPrefix(line[i+len(") = "):], "0")
+	m := resultRe.FindAllStringSubmatch(line, -1)
+	return m != nil && m[len(m)-1][1] == "0"
 }
 
 // argv0 returns argv[0] from an execve line, falling back to the path
