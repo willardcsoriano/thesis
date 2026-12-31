@@ -248,7 +248,7 @@ The study machine installs the pinned release for Linux on x86-64 (`tools/agent-
 
 The driver is pinned on 1.4.0. This is what 1.6.7 did differently, **observed on 2026-12-31 against the fake endpoint only**, in the sandbox with a made-up key and no outside network. It is where a move of the pin starts, not a statement about any newer release.
 
-The unchanged `TestRealCLI…` tests passed 7 of 7 on 1.4.0 and 3 of 7 on 1.6.7 (10 of 14 counting subtests). `Failures`, `SignInRefused` and `SignInRenewal` passed. `RunsATask`, `ReplayMatches` and `SignIn` failed on the tool calls the fake asks for, which have 1.4.0's shapes. `SignInCheck`'s refused case failed on the signed-out message.
+The seven `TestRealCLI…` tests there were then (#671 has since added `QuotaStop` and `EmptyReply`, not run on 1.6.7), unchanged, passed 7 of 7 on 1.4.0 and 3 of 7 on 1.6.7 (10 of 14 counting subtests). `Failures`, `SignInRefused` and `SignInRenewal` passed. `RunsATask`, `ReplayMatches` and `SignIn` failed on the tool calls the fake asks for, which have 1.4.0's shapes. `SignInCheck`'s refused case failed on the signed-out message.
 
 | What | 1.4.0 | 1.6.7 |
 |---|---|---|
