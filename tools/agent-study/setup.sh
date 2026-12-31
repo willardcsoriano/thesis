@@ -392,6 +392,10 @@ user_setup() {
 	trap finish EXIT
 
 	clone_repo
+	# Where every run is written and what tools/rent/hold.sh release fetches: it
+	# is git-ignored, so the clone has none, and without it a machine that ran
+	# no batch could not be released.
+	mkdir -p "$REPO/prototype/runs"
 	install_go
 	build_agentprobe
 	write_profile

@@ -227,6 +227,7 @@ for row in "node $node_v" "claude $claude_v" "codex $codex_v" "agy $agy_v" "pi $
 done
 check "  npm is asked for exact versions" has "$log" "npm $pi_pkg@$pi_v"
 check "  the login shell gets the PATH" has "$h/.profile" '$HOME/.local/bin:$HOME/.local/go/bin'
+check "  the results folder is there for a release that ran no batch" test -d "$h/thesis/prototype/runs"
 before=$(snapshot "$h")
 : >"$log"
 check "user succeeds again" setup "$h" -- user "$commit1"
