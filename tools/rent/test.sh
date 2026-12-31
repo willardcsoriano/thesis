@@ -141,6 +141,8 @@ case $cmd in
     [ ! -e "$FAKE/fail/remote-listing" ] || exit 1
     # A file written on the server after the copy was taken.
     [ ! -e "$FAKE/late-file" ] || echo late > "$FAKE/fs/home/study/thesis/prototype/runs/late.json"
+    # A file that grew after the copy was taken.
+    [ ! -e "$FAKE/late-append" ] || echo more >> "$FAKE/fs/home/study/thesis/prototype/runs/a.json"
     bash -c "${cmd//\/home\/study/$FAKE/fs/home/study}" ;;
   *) unexpected "$who: $cmd" ;;
 esac
@@ -177,6 +179,7 @@ echo "rsync $4" >> "$FAKE/remote"
 # A copy that reports success and is short, or has one file under another name.
 [ ! -e "$FAKE/fail/rsync-short" ] || rm "$5/a.json"
 [ ! -e "$FAKE/fail/rsync-renamed" ] || mv "$5/a.json" "$5/b.json"
+[ ! -e "$FAKE/fail/rsync-no-link" ] || rm "$5/batch one/latest"
 exit "$(cat "$FAKE/fail/rsync" 2>/dev/null || echo 0)"
 EOF
 
@@ -1020,7 +1023,7 @@ for status in 23 24 1; do
   gone "$got"
 done
 
-for short in rsync-short rsync-renamed; do
+for short in rsync-short rsync-renamed rsync-no-link; do
   release_setup "the copy differs: $short"
   touch "$FAKE/fail/$short"
   hold release $H1
@@ -1030,6 +1033,11 @@ done
 
 release_setup "a file written on the server during the fetch"
 touch "$FAKE/late-file"
+hold release $H1
+not_released "the fetched files differ from the server's"
+
+release_setup "a file that grew on the server during the fetch"
+touch "$FAKE/late-append"
 hold release $H1
 not_released "the fetched files differ from the server's"
 
