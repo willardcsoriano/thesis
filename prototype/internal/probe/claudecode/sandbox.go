@@ -49,6 +49,11 @@ const (
 // D-Bus, SSH-agent and Claude Code sockets), and removable media.
 var hidden = []string{"/home", "/root", "/tmp", "/run", "/var/tmp", "/mnt", "/media", "/srv"}
 
+// Hidden are the host directories every driver's sandbox covers with an empty
+// tmpfs, for a driver that must run its CLI outside a task (to ask it for its
+// version) with the same things out of sight.
+func Hidden() []string { return slices.Clone(hidden) }
+
 // Install is where the host's Claude Code lives, resolved from PATH.
 type Install struct {
 	PackageDir string // host directory mounted read-only at toolPkg

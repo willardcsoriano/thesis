@@ -13,13 +13,15 @@ synapseos/internal/probe/claudecode TestHelperDriver helper process only; its pa
 # Runs only as the fake endpoint TestRealCLISendsTheEndpointItsModelAndKey starts inside its sandbox.
 synapseos/internal/probe/claudecode TestHelperFakeEndpoint helper process only; its parent test runs it
 
-# The real Claude Code, Gemini and Pi CLIs. Not installed in CI on purpose: these
+# The real Claude Code, Gemini, Pi and Antigravity CLIs. Not installed in CI on purpose: these
 # tests prove that the operator's logged-in CLI finds none of the operator's
 # credentials inside the sandbox, and that the installed version fails fast
 # without a login. A CI runner has no login to leak, so there they would pass
 # without testing anything, and they would test whatever npm serves that day
 # rather than the version the study runs. They run on the study machine, where
 # the CLIs are installed (they ran when this list was written).
+synapseos/internal/probe/agy TestRealCLIFailures needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLIRunsATask needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLIStartsWithoutHostCredentials needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLISendsTheEndpointItsModelAndKey needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestEndpointModelVariablesAreTheCLIs needs the real claude CLI, absent in CI by design (see above)
