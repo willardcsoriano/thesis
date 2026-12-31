@@ -21,6 +21,7 @@ These are the facts about the Antigravity CLI (`agy`) that this driver depends o
 - [Model errors](#model-errors)
 - [Differences from the other drivers](#differences-from-the-other-drivers)
 - [Installation](#installation)
+- [What 1.6.7 changes, for a later move of the pin](#what-167-changes-for-a-later-move-of-the-pin)
 - [What it writes](#what-it-writes)
 - [Test captures](#test-captures)
 - [Known gaps](#known-gaps)
@@ -238,6 +239,40 @@ The study machine installs the pinned release for Linux on x86-64 (`tools/agent-
 
 - **This address needs only the version.** The vendor's own storage served the same bytes, at `https://storage.googleapis.com/antigravity-public/antigravity-cli/1.4.0-5281842794987520/linux-x64/cli_linux_x64.tar.gz`, but the number after the version is a second value to record. Set-up does not fall back to it.
 - **The install script and the updater's manifest serve only the newest release,** 1.6.7 on that day. The script has no option for a version (read as text, not run).
+
+## What 1.6.7 changes, for a later move of the pin
+
+The driver is pinned on 1.4.0. This is what 1.6.7 did differently, **observed on 2026-12-31 against the fake endpoint only**, in the sandbox with a made-up key and no outside network. It is where a move of the pin starts, not a statement about any newer release.
+
+The unchanged `TestRealCLI…` tests passed 7 of 7 on 1.4.0 and 3 of 7 on 1.6.7 (10 of 14 counting subtests). `Failures`, `SignInRefused` and `SignInRenewal` passed. `RunsATask`, `ReplayMatches` and `SignIn` failed on the tool calls the fake asks for, which have 1.4.0's shapes. `SignInCheck`'s refused case failed on the signed-out message.
+
+| What | 1.4.0 | 1.6.7 |
+|---|---|---|
+| The line that states a command's exit status | `The command exited with code N.` | `Command exited with code N.`, so this driver reads no status. Command entries in the transcript also gained an `exit_code` field |
+| Signed out, on stderr | `Authentication required. Please visit the URL to log in:`, a 60-second wait, then `Error: authentication timed out.` | `Error: authentication required. Run 'agy login' or 'agy' to log in, then retry.`, at once. The result line carries `"finished_reason":"error"` |
+| A 1.4.0 tool call | run | refused: `invalid arguments: additional properties 'Cwd', 'toolAction' not allowed`, `unknown tool: "write_to_file"` |
+
+Tools declared in the model request, with a key (13 on 1.4.0, 15 on 1.6.7). Both have `ask_question`, `define_subagent`, `invoke_subagent`, `manage_subagents`, `manage_task`, `run_command`, `schedule`, `search_web` and `send_message`.
+
+| 1.4.0 | 1.6.7 | Arguments on 1.6.7 |
+|---|---|---|
+| `run_command`: `CommandLine`, `Cwd`, `IsDaemon`, `RequestedTerminalID`, `RunPersistent`, `WaitMsBeforeAsync`, `toolAction`, `toolSummary` | `run_command` | `CommandLine`, `IsDaemon`, `NotificationTimeoutSeconds`, `WaitMsBeforeAsync`, `toolSummary`. No directory argument; the declaration says each command runs in a new session |
+| `write_to_file` | `write_file` | `Path`, `Content`, `Overwrite`, `Append`, `ArtifactMetadata`. An existing file needs `Overwrite` or `Append` |
+| `replace_file_content` | `edit_file` | `Path`, `Target`, `Replacement`, `Edits` (a list of `Target` and `Replacement`), `ArtifactMetadata`. The declaration says every occurrence of `Target` is replaced; 1.4.0 refused more than one unless `AllowMultiple` |
+| `view_file` | `read_file` | `Path`, `ByteOffset`, `StartLine`, `EndLine`, and an options object for each kind of file |
+| `invoke_subagent` with a `Subagents` list | `invoke_subagent` | `TypeName`, `Role`, `Prompt` (all required), `Model`, `Workspace` |
+| `manage_task` | `manage_task` | `Action`, `Input`, `TaskId` |
+| `read_url_content` | not declared | |
+| not declared | `run_workflow`, `swarm`, `update_steps` | what they execute was not checked |
+
+Tools other than `run_command` lost `toolAction` and `toolSummary`, and `define_subagent`'s arguments are now written like `TypeName`.
+
+- **Model request:** `thinkingBudget` 1000 became `thinkingLevel` `"LOW"`, and the system prompt grew from 14041 to 14902 characters.
+- **Stream:** the event shapes are otherwise the same. `init.tools` lists 60 names, `read_file`, `write_file` and `edit_file` among them. A `run_command` event shows only `CommandLine`, and a `write_file` event only `Path`.
+- **Transcripts:** `transcript.jsonl` and `transcript_full.jsonl` are where they were, beside new `logs/chunks/`, `messages/` and `steps/N/output.txt`. In a short run the full transcript equalled its one chunk; a long conversation was not checked. A second turn got a system message saying that subagents and background tasks were stopped by a server restart.
+- **Flags:** new `--hub`, `--hub-port`, `--no-server`, `--server`, `-r`, `--remote-agent`, `--resume` and `--settings`; `--effort` also takes `none`; new subcommands `acp`, `agentview`, `conversations`, `login`, `logout`, `server` and `usage`. The driver's flags are still there, `--gemini_dir` unlisted in both.
+- **Hosts:** the same as 1.4.0's, except that `antigravity-unleash.goog` was not contacted. Neither release asked an update host with `AGY_CLI_DISABLE_AUTO_UPDATE` set; without it, not checked.
+- **Sign-in:** the token file is at the same place. Whether 1.4.0 reads one that 1.6.7 wrote was not checked.
 
 ## What it writes
 
