@@ -259,6 +259,12 @@ run() {
 exits() { # status
   if [ "$code" -eq "$1" ]; then pass; else flunk "exit status $code, wanted $1" "$output"; fi
 }
+fails() {
+  if [ "$code" -ne 0 ]; then pass; else flunk "exit status 0, wanted a failure" "$output"; fi
+}
+gone() { # path
+  if [ ! -e "$1" ]; then pass; else flunk "$1 is there"; fi
+}
 says() { # literal text
   if grep -qF -- "$1" <<<"$output"; then pass; else flunk "output lacks: $1" "$output"; fi
 }
@@ -331,7 +337,188 @@ rent_run "delete cannot be confirmed" setup-copied describe
 exits 1
 says "rent: COULD NOT CONFIRM"
 says "(id 4242) is deleted (hcloud: dial tcp: lookup api.hetzner.cloud: no such host); sweep.sh deletes it once it is 4 h old, or run: hcloud server delete 4242"
-EXTRA=()
+EXTRA=(HCLOUD_CONTEXT=fake-context)
+
+# --- sweep.sh: what it deletes, keeps and warns about.
+now=$(date +%s)
+ts() { date -u -d "@$((now + $1))" +%Y-%m-%dT%H:%M:%S+00:00; }
+server() { # id name created-offset-or-literal labels
+  local created=$3
+  [[ ! $3 =~ ^-?[0-9]+$ ]] || created=$(ts "$3")
+  jq --argjson id "$1" --arg n "$2" --arg c "$created" --argjson l "$4" --arg ip "$BOX_ADDR" \
+    '. + [{id: $id, name: $n, created: $c, labels: $l, server_type: {name: "cpx52"}, location: {name: "nbg1"},
+           public_net: {ipv4: {ip: $ip}}}]' "$FAKE/servers.json" > "$FAKE/servers.new" && mv "$FAKE/servers.new" "$FAKE/servers.json"
+}
+unheld() { server "$1" "$2" "$3" '{"purpose":"synapse-test"}'; }
+held() { # id name created-offset deadline-offset
+  server "$1" "$2" "$3" "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + $4))\"}"
+}
+sweep() { EXTRA=(HCLOUD_CONTEXT=fake-context ${SWEEP_ENV[@]+"${SWEEP_ENV[@]}"}); run sweep.sh "$@"; EXTRA=(HCLOUD_CONTEXT=fake-context); }
+SWEEP_ENV=()
+H=3600
+D=86400
+warnings=$rent/out/hold-warnings.txt
+
+fresh "a held server before its deadline, far past the ordinary limit"
+held 1 synapse-hold-a $((-3 * D)) $D
+sweep
+exits 0
+deleted ""
+says "sweep: keeping synapse-hold-a (held until $(TZ=$zone date -d "@$((now + D))" '+%Y-%m-%d %H:%M UTC%:z') ($(date -u -d "@$((now + D))" '+%Y-%m-%d %H:%M UTC')))"
+says "UTC+05:30"
+
+fresh "a held server at and after its deadline"
+held 1 synapse-hold-a $((-2 * D)) -60
+held 2 synapse-hold-b $((-2 * D)) 0
+sweep
+exits 0
+deleted "1 2"
+says "sweep: deleted synapse-hold-a"
+
+fresh "two held servers with different deadlines"
+held 1 synapse-hold-a $((-D)) -$H
+held 2 synapse-hold-b $((-D)) $D
+sweep
+exits 0
+deleted "1"
+
+fresh "unheld servers go by age, as before, and others are never touched"
+unheld 1 synapse-test-old $((-4 * H - 30))
+unheld 2 synapse-test-young $((-4 * H + 120))
+server 3 dev $((-90 * D)) '{}'
+server 4 other $((-90 * D)) '{"purpose":"something-else"}'
+sweep
+exits 0
+deleted "1"
+says "sweep: deleting synapse-test-old (id 1, 4 h old)"
+says "sweep: keeping synapse-test-young (3 h old, limit 4 h)"
+
+fresh "RENT_MAX_HOURS applies to unheld servers only"
+unheld 1 synapse-test-a $((-5 * H))
+held 2 synapse-hold-b $((-5 * H)) $D
+SWEEP_ENV=(RENT_MAX_HOURS=10)
+sweep
+deleted ""
+SWEEP_ENV=(RENT_MAX_HOURS=0)
+sweep
+deleted "1"
+SWEEP_ENV=()
+
+fresh "a held server with no readable deadline is overdue"
+server 1 synapse-hold-a -60 '{"purpose":"synapse-test","hold":"1"}'
+server 2 synapse-hold-b -60 '{"purpose":"synapse-test","hold":"1","hold-until":""}'
+server 3 synapse-hold-c -60 '{"purpose":"synapse-test","hold":"1","hold-until":"tomorrow"}'
+server 4 synapse-hold-d -60 '{"purpose":"synapse-test","hold":"1","hold-until":"-5"}'
+server 5 synapse-hold-e -60 "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))x\"}"
+server 6 synapse-hold-f -60 "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\" $((now + D))\"}"
+server 7 synapse-hold-g -60 '{"purpose":"synapse-test","hold":"1","hold-until":"999999999999"}'
+server 8 synapse-hold-h -60 '{"purpose":"synapse-test","hold":"1","hold-until":"12345678"}'
+# A leading zero is a readable number long past, not an octal error.
+server 9 synapse-hold-i -60 '{"purpose":"synapse-test","hold":"1","hold-until":"0999999999"}'
+server 10 synapse-hold-j -60 "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\\n\"}"
+sweep
+exits 0
+deleted "1 2 3 4 5 6 7 8 9 10"
+says "held, with no readable deadline"
+
+fresh "the hold label alone, or the deadline alone, makes a server held"
+server 1 synapse-hold-a $((-D)) "{\"purpose\":\"synapse-test\",\"hold-until\":\"$((now + D))\"}"
+server 2 synapse-hold-b $((-D)) "{\"purpose\":\"synapse-test\",\"hold-until\":\"$((now - 60))\"}"
+server 3 synapse-hold-c -60 '{"purpose":"synapse-test","hold":"0"}'
+sweep
+deleted "2 3"
+
+fresh "the ceiling wins over a label far in the future"
+server 1 synapse-hold-a $((-14 * D - 60)) '{"purpose":"synapse-test","hold":"1","hold-until":"99999999999"}'
+server 2 synapse-hold-b $((-14 * D + 600)) '{"purpose":"synapse-test","hold":"1","hold-until":"99999999999"}'
+held 3 synapse-hold-c $((-15 * D)) $D
+SWEEP_ENV=(HOLD_MAX_DAYS=100 HOLD_WARN_HOURS=0)
+sweep
+SWEEP_ENV=()
+exits 0
+deleted "1 3"
+# ... and the environment moved neither limit.
+says "WARNING: held server synapse-hold-b"
+
+fresh "a creation time that cannot be read"
+held 1 synapse-hold-a -60 $D
+jq '.[0].created = "soon"' "$FAKE/servers.json" > "$FAKE/servers.new" && mv "$FAKE/servers.new" "$FAKE/servers.json"
+server 2 synapse-hold-b "" "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+server 3 synapse-hold-c tomorrow "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+server 4 synapse-hold-d 2026-13-45T99:00:00+00:00 "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+unheld 5 synapse-test-e bad
+unheld 6 synapse-test-f $((-5 * H))
+sweep
+exits 1
+deleted "1 2 3 4 6"
+says "held, with no readable creation time"
+says "cannot read when synapse-test-e (id 5) was created; not deleted"
+
+fresh "--all with a held server"
+unheld 1 synapse-test-a -60
+held 2 synapse-hold-b -60 $D
+held 3 synapse-hold-c $((-2 * D)) -60
+sweep --all
+exits 0
+deleted "1 3"
+says "sweep: keeping synapse-hold-b, held until"
+says "bash tools/rent/hold.sh release synapse-hold-b"
+
+fresh "a listing that fails deletes nothing"
+held 1 synapse-hold-a $((-2 * D)) -60
+unheld 2 synapse-test-b $((-9 * H))
+mkdir -p "$rent/out" && echo "earlier warning" > "$warnings"
+touch "$FAKE/fail/list"
+sweep
+exits 1
+says "sweep: could not list servers"
+deleted ""
+same "the warnings are left as they were" "$(cat "$warnings")" "earlier warning"
+rm "$FAKE/fail/list"
+touch "$FAKE/fail/list-garbage"
+sweep --all
+fails
+says "sweep: could not read the server list"
+deleted ""
+
+fresh "a deletion that fails"
+held 1 synapse-hold-a $((-2 * D)) -60
+unheld 2 synapse-test-b $((-9 * H))
+held 3 synapse-hold-c $((-D)) $H
+touch "$FAKE/fail/delete-1"
+sweep
+exits 1
+deleted "2"
+says "sweep: FAILED to delete synapse-hold-a (id 1); it is still billed"
+silent_on "sweep: deleted synapse-hold-a"
+says "sweep: deleted synapse-test-b"
+says "WARNING: held server synapse-hold-c"
+
+fresh "the warning, inside the window and out of it"
+held 1 synapse-hold-a $((-D)) $((6 * H - 60))
+held 2 synapse-hold-b $((-D)) $((6 * H + 600))
+sweep
+exits 0
+says "WARNING: held server synapse-hold-a is deleted at"
+says "5 h from now"
+silent_on "WARNING: held server synapse-hold-b"
+if grep -q "^WARNING: held server synapse-hold-a .*hold.sh release synapse-hold-a" "$warnings" &&
+  ! grep -q synapse-hold-b "$warnings" && grep -q "^As of " "$warnings"; then pass
+else flunk "the warnings file" "$(cat "$warnings" 2>&1)"; fi
+jq --arg u "$((now + 3 * D))" '.[0].labels["hold-until"] = $u' "$FAKE/servers.json" > "$FAKE/servers.new" && mv "$FAKE/servers.new" "$FAKE/servers.json"
+sweep
+silent_on "WARNING"
+gone "$warnings"
+deleted ""
+
+fresh "a warning file that cannot be written"
+held 1 synapse-hold-a $((-D)) $H
+held 2 synapse-hold-b $((-D)) -60
+mkdir -p "$rent/out/hold-warnings.txt/in-the-way"
+sweep
+exits 1
+deleted "2"
+says "sweep: could not write"
 
 unexpected_calls
 if [ "$failed" -ne 0 ]; then
