@@ -2,7 +2,7 @@
 
 ## Overview
 
-This is how to run the pilots of the agent command study (`agent-command-study.md`) on a rented machine: one command rents and sets up the machine, one checks it, and each arm then takes a key or sign-in, a free or near-free check, and one pilot command of ten tasks. A key is typed at a hidden prompt inside a `tmux` session, so it is never written to a file and the run goes on after you disconnect. The agent being studied can read the key or sign-in it runs with, so use keys made for the study, with little money behind them, and cancel them afterwards. The machine deletes itself at its deadline, with everything on it, so fetch the results before then. Nothing here has been run on a rented machine yet; [the last section](#not-tested-on-a-real-machine) lists what is unproven.
+This is how to run the pilots of the agent command study (`agent-command-study.md`) on a rented machine: one command rents and sets up the machine, one checks it, and each arm then takes a key or sign-in, a free or near-free check, and one pilot command of ten tasks. A key is typed at a hidden prompt inside a `tmux` session, so it is never written to a file and the run goes on after you disconnect. The agent being studied can read the key or sign-in it runs with, so use keys made for the study, with little money behind them, and cancel them afterwards. The machine is deleted at its deadline, with everything on it, so fetch the results before then. Nothing here has been run on a rented machine yet; [the last section](#not-tested-on-a-real-machine) lists what is unproven.
 
 ## Table of Contents
 
@@ -84,6 +84,17 @@ The study uses one rented machine, a Hetzner `cpx32`, held with `tools/rent/hold
 
 The `hold.sh` commands in this document are added by #666; `tools/rent/hold.sh` is not in the repository until it lands. All of them are typed **on your own computer**, never on the rented machine.
 
+Two things on your computer make the deletion at the deadline work:
+
+- **The sweeper,** a timer on your computer that deletes machines past their time, every 30 minutes. `create` refuses unless it is installed and current. Install it, or update it, from the repository's folder, replacing `CONTEXT` with the name of the `hcloud` context that holds the rental token (this repository's records call it `synapse-rent`):
+
+  ```bash
+  HCLOUD_CONTEXT=CONTEXT bash tools/rent/install-sweeper.sh
+  ```
+
+  It runs only while your computer is on, so have it on around the deadline. If the installer warns that lingering is off, it also needs you to be logged in.
+- **The provider token.** It must stay able to delete servers for as long as a machine is held. If you revoke it, let it expire or make it read-only, nothing can delete the machine at its deadline, and it goes on billing. If you usually switch it back to read-only after renting, wait until the machine has been deleted.
+
 1. Get the code of the version the machine will run (40 letters and digits).
 
    ```bash
@@ -92,7 +103,7 @@ The `hold.sh` commands in this document are added by #666; `tools/rent/hold.sh` 
 
    Below, `COMMIT` means that code.
 
-2. See the price. This creates nothing. Replace `N` with the number of days you want the machine (for the pilots, `3` leaves room to wait out a usage limit). (Added by #666; not in the repository until it lands.)
+2. See the price. This creates nothing. Replace `N` with the number of days you want the machine, from 1 to 14 (for the pilots, `3` leaves room to wait out a usage limit). (Added by #666; not in the repository until it lands.)
 
    ```bash
    bash tools/rent/hold.sh --check --days N COMMIT
@@ -106,9 +117,13 @@ The `hold.sh` commands in this document are added by #666; `tools/rent/hold.sh` 
    bash tools/rent/hold.sh create --days N --confirm-cost AMOUNT COMMIT
    ```
 
-   It creates the machine, sets it up with `tools/agent-study/setup.sh`, and prints an `ssh` line. Setting up downloads Go, Node and four tools, so give it several minutes. It ends with a table of versions and `setup: ready`. If a row says `MISMATCH` or `missing`, stop: the machine is not ready, and the output (which holds no secret) goes to the repository's session.
+   It creates the machine, sets it up with `tools/agent-study/setup.sh`, and prints an `ssh` line. Setting up downloads Go, Node and four tools, so give it several minutes. It ends with a table of versions and a `setup:` line. None of this output holds a secret. There are three ways it can end:
 
-4. Log in with the `ssh` line it printed. Check who you are:
+   - `setup: ready`: everything is at its pinned version. Carry on.
+   - A row says `MISMATCH` with another version number, and the last `setup:` line says `everything installed, but a tool is not at its pinned version`: **the machine is kept, and it bills until its deadline.** The arm that uses that tool does not start. Tell the repository's session and give it the table: the pinned version and that driver's checks are redone for the new version before that arm runs. The other arms can go on. The `node` row is not one arm's tool: arms 2, 4, 5 and 6 all run on it.
+   - Anything else, such as a row that says `missing`: a step failed, and `create` deletes the machine. Give the output to the repository's session.
+
+4. Log in with the `ssh` line it printed. At every login as `study` the machine prints when it will be deleted (added by #666). Check who you are:
 
    ```bash
    whoami
@@ -584,7 +599,7 @@ A task with one unfinished wording is run again in all of them.
    bash tools/rent/hold.sh release NAME
    ```
 
-   It copies the machine's `runs` folder to `tools/rent/out/` on your computer, and only then deletes the machine. If the copy fails it deletes nothing. The results stay out of the repository.
+   It copies the machine's `runs` folder to `tools/rent/out/` on your computer, compares the file names and sizes on both sides, and only then deletes the machine. If the copy fails, or anything differs, it deletes nothing: give its output to the repository's session, and remember that the deadline still applies. The results stay out of the repository.
 
 3. Delete the study's keys at each provider, on the pages in [What you need](#what-you-need). **Do this even if nothing went wrong.**
 
@@ -627,7 +642,7 @@ It keeps the key out of files, the shell's history, the screen and the command l
 
 ## Setting the machine up by hand
 
-Only if `hold.sh` is not used. Copy `tools/agent-study/setup.sh` to a fresh Debian 13 machine and run `bash setup.sh system` as root. Then copy the file to the `study` user as well, log in as `study`, and run `bash setup.sh user COMMIT` with the full 40-character code. Both can be run again safely.
+Only if `hold.sh` is not used. Copy `tools/agent-study/setup.sh` to a fresh Debian 13 machine and run `bash setup.sh system` as root. Then copy the file to the `study` user as well, log in as `study`, and run `bash setup.sh user COMMIT` with the full 40-character code. Both can be run again safely. `setup.sh user` ends with status 0 when everything is ready, 3 when every step worked and only a version differs from its pin, and another number when a step failed; `echo $?` straight afterwards shows it.
 
 ## Not tested on a real machine
 
@@ -636,7 +651,7 @@ Checked so far on the development machine only: `bash tools/agent-study/test.sh`
 | Not tested | How to test it |
 |---|---|
 | `setup.sh system` on a real Debian 13 server: packages, the `study` user, its ssh key | `bash setup.sh system` as root, then `ssh` in as `study` |
-| Installing `agy` from Google's download list. The vendor offers no way to ask for a version, so once Google serves a newer one the setup fails on purpose with a mismatch, and the machine cannot be made until the driver is checked against the newer version | `bash setup.sh user COMMIT` |
+| Installing `agy` from Google's download list. The vendor offers no way to ask for a version, so once Google serves a newer one the setup ends with a mismatch on purpose, and arm 3 cannot run until the driver is checked against the newer version | `bash setup.sh user COMMIT` |
 | The preflight on the rented image | `bash tools/agent-study/preflight.sh` |
 | `tmux` and the run surviving a logout | Leave with `Ctrl-b` `d`, log out, log in, `tmux attach -t arm4` |
 | `claude setup-token` on a machine with no browser | Arm 1, step 1 |
@@ -645,4 +660,4 @@ Checked so far on the development machine only: `bash tools/agent-study/test.sh`
 | On OpenRouter: that the pin is obeyed, that the maker is open to your account, and the two model names. Only the sending of the pin was tested, against a stand-in | The first task of arm 4's or arm 5's OpenRouter pilot. Nothing in this repository shows who served it |
 | That each tool's refusal for lack of quota is recorded as unfinished | Run `tasks.py remaining` after a real refusal and compare with the run's `status.jsonl` |
 | That `tasks.py choose` finds the 24 tasks in the four earlier run folders | [The ten tasks](#the-ten-tasks), step 1 |
-| `hold.sh`, including that it calls `setup.sh` as this document says | `bash tools/rent/hold.sh --check --days 1 COMMIT`, once #666 has landed |
+| `hold.sh`, including that it calls `setup.sh` as this document says, keeps the machine on status 3 and deletes it on other failures, and copies the results back before deleting | `bash tools/rent/hold.sh --check --days 1 COMMIT`, once #666 has landed |
