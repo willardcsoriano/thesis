@@ -70,6 +70,8 @@ case "${1:-} ${2:-}" in
       echo "delete-failed $3" >> "$FAKE/record"; die "server is locked"
     fi
     server "$3" >/dev/null || die "Server not found: $3"
+    # A command that reads its input would eat the list a loop is reading.
+    [ ! -e "$FAKE/delete-reads-stdin" ] || cat >/dev/null
     jq --arg id "$3" 'map(select((.id | tostring) != $id and .name != $id))' "$S" | save
     echo "delete $3" >> "$FAKE/record" ;;
   "server describe")
@@ -97,6 +99,7 @@ case "${1:-} ${2:-}" in
              image: {name: "debian-13", id: 1}}]' "$S" | save
     # The server exists, and the call still fails.
     [ ! -e "$FAKE/fail/create-late" ] || { [ ! -e "$FAKE/fail/list-after-create" ] || touch "$FAKE/fail/list"; die "context deadline exceeded"; }
+    [ ! -e "$FAKE/fail/create-no-id" ] || { echo '{}'; exit 0; }
     jq -n '{server: {id: 4242}}' ;;
   "server add-label")
     [ "${3:-}" = --overwrite ] && [ $# -eq 5 ] || unexpected "$*"
@@ -207,6 +210,23 @@ echo "The agent has no identities."
 exit 1
 EOF
 
+# The real tools, except where a test sets the case up: a clock stopped at one
+# second, for what happens exactly at a deadline, and a listing or a sort that
+# fails on this machine.
+fake date <<'EOF'
+if [ "$*" = +%s ] && [ -e "$FAKE/clock" ]; then cat "$FAKE/clock"; else exec /usr/bin/date "$@"; fi
+EOF
+
+fake find <<'EOF'
+[ ! -e "$FAKE/fail/local-find" ] || [[ $PWD != */fetch.* ]] || exit 1
+exec /usr/bin/find "$@"
+EOF
+
+fake sort <<'EOF'
+[ ! -e "$FAKE/fail/sort" ] || exit 2
+exec /usr/bin/sort "$@"
+EOF
+
 # The scripts' waits pass at once.
 fake sleep <<'EOF'
 exit 0
@@ -214,7 +234,7 @@ EOF
 
 # Nothing below may reach a real command.
 export PATH="$fakes:/usr/bin:/bin"
-for c in hcloud ssh scp rsync curl systemctl loginctl ssh-add sleep; do
+for c in hcloud ssh scp rsync curl systemctl loginctl ssh-add sleep date find sort; do
   [ "$(command -v "$c")" = "$fakes/$c" ] || { echo "test: $c does not resolve to its fake; aborting" >&2; exit 1; }
 done
 
@@ -426,6 +446,12 @@ exits 0
 deleted "1 2 3 4 5 6 7 8 9 10"
 says "held, with no readable deadline"
 
+fresh "a deadline with a leading zero is read as a decimal number"
+server 1 synapse-hold-a -60 "{\"purpose\":\"synapse-test\",\"hold\":\"1\",\"hold-until\":\"0$((now + D))\"}"
+sweep
+exits 0
+deleted ""
+
 fresh "the hold label alone, or the deadline alone, makes a server held"
 server 1 synapse-hold-a $((-D)) "{\"purpose\":\"synapse-test\",\"hold-until\":\"$((now + D))\"}"
 server 2 synapse-hold-b $((-D)) "{\"purpose\":\"synapse-test\",\"hold-until\":\"$((now - 60))\"}"
@@ -457,6 +483,7 @@ sweep
 exits 1
 deleted "1 2 3 4 6"
 says "held, with no readable creation time"
+says "sweep: deleting synapse-hold-d (id 4, held, with no readable creation time)"
 says "cannot read when synapse-test-e (id 5) was created; not deleted"
 
 fresh "--all with a held server"
@@ -516,6 +543,12 @@ silent_on "WARNING"
 gone "$warnings"
 deleted ""
 
+fresh "two servers in the window are both warned about"
+held 1 synapse-hold-a $((-D)) $H
+held 2 synapse-hold-b $((-D)) $((2 * H))
+sweep
+same "warned in the file" "$(grep -o '^WARNING: held server [^ ]*' "$warnings" | sed 's/.* //' | tr '\n' ' ')" "synapse-hold-a synapse-hold-b "
+
 fresh "a warning file that cannot be written"
 held 1 synapse-hold-a $((-D)) $H
 held 2 synapse-hold-b $((-D)) -60
@@ -524,6 +557,34 @@ sweep
 exits 1
 deleted "2"
 says "sweep: could not write"
+
+fresh "a deletion command that reads its input does not eat the rest of the list"
+held 1 synapse-hold-a $((-2 * D)) -60
+held 2 synapse-hold-b $((-2 * D)) -60
+touch "$FAKE/delete-reads-stdin"
+sweep
+deleted "1 2"
+
+# With the clock stopped: the second of the deadline, and of the window.
+fresh "a held server in the last second before its deadline, and at it"
+held 1 synapse-hold-a $((-D)) 0
+echo $((now - 1)) > "$FAKE/clock"
+sweep
+deleted ""
+echo "$now" > "$FAKE/clock"
+sweep
+deleted "1"
+
+fresh "the warning starts exactly at the window"
+held 1 synapse-hold-a $((-D)) $((6 * H))
+echo $((now - 1)) > "$FAKE/clock"
+sweep
+silent_on "WARNING"
+echo "$now" > "$FAKE/clock"
+sweep
+says "WARNING: held server synapse-hold-a is deleted at"
+says "6 h from now"
+deleted ""
 
 # --- hold.sh
 C=0123456789abcdef0123456789abcdef01234567
@@ -778,6 +839,15 @@ says "COULD NOT LIST servers: synapse-hold-"
 says "may exist, held until"
 deleted ""
 
+fresh "the create call answers with no id"
+touch "$FAKE/fail/create-no-id"
+create
+exits 1
+says "the server was not created"
+says "hold: deleted synapse-hold-"
+deleted 4242
+same "servers left" "$(names_left)" ""
+
 fresh "set-up dies and the server cannot be deleted"
 touch "$FAKE/fail/setup-system" "$FAKE/fail/delete"
 create
@@ -835,7 +905,7 @@ changed_nothing
 
 fresh "status"
 unheld 1 synapse-test-a -60
-held 2 $H1 $((-2 * D - 60)) $((3 * D + 120))
+held 2 $H1 $((-2 * D - 60)) $((3 * D + 1800))
 held 3 $H2 $((-D)) $((6 * H - 60))
 server 4 $H1-x -60 '{"purpose":"synapse-test","hold":"1","hold-until":"soon"}'
 held 5 synapse-hold-past $((-D)) -60
@@ -845,7 +915,7 @@ exits 0
 silent_on synapse-test-a
 says "hold: $H1  $BOX_ADDR"
 says "created:  $(local_time $((now - 2 * D - 60)))"
-says "deadline: $(local_time $((now + 3 * D + 120))), 72 h left"
+says "deadline: $(local_time $((now + 3 * D + 1800))), 72 h left"
 # 49 started hours so far; 121 from creation to the deadline.
 says "about EUR 4.90 so far, EUR 12.10 to the deadline (net)"
 says "WARNING: held server $H2 is deleted at"
@@ -904,6 +974,13 @@ changed_nothing
 hold extend $H1 --days 11 --confirm-cost 26.40
 exits 0
 same "new deadline" "$(until_of $H1)" $((now + 13 * D))
+
+extend_setup "at the second of the deadline"
+echo $((now + 2 * D)) > "$FAKE/clock"
+hold extend $H1 --days 1 --confirm-cost 2.40
+exits 1
+says "extending does not rescue it"
+changed_nothing
 
 extend_setup "not held"
 server 4 synapse-hold-20261201-000000-4 -60 '{"purpose":"synapse-test"}'
@@ -1045,6 +1122,28 @@ release_setup "the server's files cannot be listed"
 touch "$FAKE/fail/remote-listing"
 hold release $H1
 not_released "could not list the files on the server"
+
+release_setup "the fetched files cannot be listed"
+touch "$FAKE/fail/local-find"
+hold release $H1
+not_released "could not list the fetched files"
+
+# Two listings that could not be made must not pass as two equal ones.
+release_setup "neither side can be listed"
+touch "$FAKE/fail/local-find" "$FAKE/fail/remote-listing"
+hold release $H1
+not_released "could not list the files on the server"
+
+release_setup "the listings cannot be sorted"
+touch "$FAKE/fail/sort"
+hold release $H1
+not_released "could not sort the file listing"
+
+release_setup "the fetch cannot be put in its place"
+mkdir -p "${got%/*}"
+ln -s "$T/no-such-place" "$got"
+hold release $H1
+not_released "could not move the fetch to"
 
 release_setup "no runs folder on the server"
 rm -r "${FAKE:?}/${runs:?}"
