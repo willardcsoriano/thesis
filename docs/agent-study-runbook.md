@@ -1,0 +1,554 @@
+# Agent study runbook
+
+## Overview
+
+This is how to run the pilots of the agent command study (`agent-command-study.md`) on a rented machine: one command rents and sets up the machine, one checks it, and each arm then takes a key or sign-in, a free or near-free check, and one pilot command of ten tasks. A key is typed at a hidden prompt inside a `tmux` session, so it is never written to a file and the run goes on after you disconnect. The agent being studied can read the key or sign-in it runs with, so use keys made for the study, with little money behind them, and cancel them afterwards. The machine deletes itself at its deadline, with everything on it, so fetch the results before then. Nothing here has been run on a rented machine yet; [the last section](#not-tested-on-a-real-machine) lists what is unproven.
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Rules for keys](#rules-for-keys)
+- [What you need](#what-you-need)
+- [The ten tasks](#the-ten-tasks)
+- [Rent the machine and log in](#rent-the-machine-and-log-in)
+- [Check the machine](#check-the-machine)
+- [How a run keeps going, and how a key is typed](#how-a-run-keeps-going-and-how-a-key-is-typed)
+- [Arm 4: Pi with DeepSeek](#arm-4-pi-with-deepseek)
+- [Arm 5: Pi with GLM](#arm-5-pi-with-glm)
+- [Arm 6: Pi with Gemini Flash](#arm-6-pi-with-gemini-flash)
+- [Arm 3: Antigravity CLI with Gemini Flash](#arm-3-antigravity-cli-with-gemini-flash)
+- [Arm 2: Codex CLI](#arm-2-codex-cli)
+  - [First, the proof on DeepSeek credit](#first-the-proof-on-deepseek-credit)
+  - [Then, the pilot on the ChatGPT plan](#then-the-pilot-on-the-chatgpt-plan)
+- [Arm 1: Claude Code with Claude Sonnet](#arm-1-claude-code-with-claude-sonnet)
+- [The crossing arm (optional)](#the-crossing-arm-optional)
+- [After each run: did it finish?](#after-each-run-did-it-finish)
+- [When you are done](#when-you-are-done)
+- [What is deleted with the machine](#what-is-deleted-with-the-machine)
+- [What the agent under test can read](#what-the-agent-under-test-can-read)
+- [What the hidden prompt does not protect](#what-the-hidden-prompt-does-not-protect)
+- [Setting the machine up by hand](#setting-the-machine-up-by-hand)
+- [Not tested on a real machine](#not-tested-on-a-real-machine)
+
+## Rules for keys
+
+**NEVER PASTE A KEY, A TOKEN, A SIGN-IN LINK OR A SIGN-IN CODE INTO A CHAT, AN ISSUE, A FILE OR A MESSAGE TO AN ASSISTANT.** If something goes wrong, copy only the line that starts with `not working:`, `preflight:`, `setup:` or `agentprobe:`.
+
+- A key goes in one place only: the hidden prompt of one `tmux` session on the rented machine.
+- Make a new key for the study at each provider. Do not reuse a key you use for anything else.
+- Keep only a small balance behind a paid key, and delete the key when you are done.
+
+## What you need
+
+| Arm | What runs | What you must have | Where it is made (read 2026-12-31, not tested here) | What a study run spends |
+|---|---|---|---|---|
+| 4 | Pi with DeepSeek | A DeepSeek API key, and credit on that account | https://platform.deepseek.com/api_keys | DeepSeek credit |
+| 5 | Pi with GLM | A z.ai API key, and credit on that account. A z.ai "Coding Plan" uses another address and is not what this arm uses | https://z.ai/manage-apikey/apikey-list | z.ai credit |
+| 6 | Pi with Gemini Flash | A Gemini API key on the free tier | https://aistudio.google.com/apikey | Nothing. Google may use what a free-tier key sends to improve its products ([pricing page](https://aistudio.google.com/docs/pricing)); the study's tasks and files are invented |
+| 3 | Antigravity CLI with Gemini Flash | The same Gemini API key as arm 6 | As arm 6 | Nothing |
+| 2 | Codex CLI with a GPT model | First a proof on DeepSeek credit (a DeepSeek key), then a ChatGPT plan with Codex, such as Plus ([what each plan holds](https://learn.chatgpt.com/docs/pricing)) | DeepSeek as arm 4; the plan at https://chatgpt.com | Credit for the proof, then the plan's limits |
+| 1 | Claude Code with Claude Sonnet | A Claude Pro, Max, Team or Enterprise plan ([why](https://code.claude.com/docs/en/authentication)) | https://claude.ai | The plan's limits |
+| Crossing (optional) | Claude Code with DeepSeek | A DeepSeek key | As arm 4 | DeepSeek credit |
+
+Do the arms in the order of this table. The study's order is that every arm is shown to run before a plan is bought for it, so buy the ChatGPT plan, and the Claude plan if you do not have one, only after arms 4, 5, 6, 3 and the proof of arm 2 have run.
+
+You also need your own computer with this repository, the rental key that `tools/rent/` already uses, and a web browser.
+
+## The ten tasks
+
+Do this once, **on your own computer**, before renting, because only that computer holds the records of the earlier batches. A session working in this repository can do it for you: it reads only the task ids.
+
+1. Write down the ten ids. Run it from the repository's folder.
+
+   ```bash
+   python3 tools/agent-study/tasks.py choose --expect 24 prototype/runs/batch1 prototype/runs/batch2 prototype/runs/batch2b prototype/runs/first-live-2 > prototype/agentprobe/pilot-ids.txt
+   ```
+
+   You will see nothing, and the file `prototype/agentprobe/pilot-ids.txt` holds ten ids, one per line. If it prints a line starting `tasks.py:` instead, the file is left empty: one of the four folders is missing on this computer, or they do not together name the 24 tasks the study's design says they ran, and that has to be settled before the pilot.
+
+2. Have the file committed and merged into `main`, as any change is. The rented machine only gets what is on GitHub.
+
+The rule, so that anyone can repeat it: the ids are sorted by the SHA-256 of the id within each task group (`E`, `P`, `S`), then taken one group at a time in turn until there are ten.
+
+## Rent the machine and log in
+
+**The machine is deleted automatically at its deadline, with everything on it, whether or not you have fetched the results.** Note the deadline when you create it.
+
+The `hold.sh` commands in this document are added by #666; `tools/rent/hold.sh` is not in the repository until it lands. All of them are typed **on your own computer**, never on the rented machine.
+
+1. Get the code of the version the machine will run (40 letters and digits).
+
+   ```bash
+   git fetch origin && git rev-parse origin/main
+   ```
+
+   Below, `COMMIT` means that code.
+
+2. See the price. This creates nothing. Replace `N` with the number of days you want the machine (for the pilots, `3` leaves room to wait out a usage limit). (Added by #666; not in the repository until it lands.)
+
+   ```bash
+   bash tools/rent/hold.sh --check --days N COMMIT
+   ```
+
+   You will see the server type, the price per hour and the cost up to the deadline.
+
+3. Create it. Replace `AMOUNT` with the cost the line above printed: typing it back is your yes to spending it. (Added by #666; not in the repository until it lands.)
+
+   ```bash
+   bash tools/rent/hold.sh create --days N --confirm-cost AMOUNT COMMIT
+   ```
+
+   It creates the machine, sets it up with `tools/agent-study/setup.sh`, and prints an `ssh` line. Setting up downloads Go, Node and four tools, so give it several minutes. It ends with a table of versions and `setup: ready`. If a row says `MISMATCH` or `missing`, stop: the machine is not ready, and the output (which holds no secret) goes to the repository's session.
+
+4. Log in with the `ssh` line it printed. Check who you are:
+
+   ```bash
+   whoami
+   ```
+
+   It must print `study`. If `ssh` refuses or hangs, your computer's internet address may have changed; on your own computer run `bash tools/rent/hold.sh admit NAME`, where `NAME` is the machine's name (`bash tools/rent/hold.sh status` lists it). (Added by #666; not in the repository until it lands.)
+
+Other things you can do from your own computer, all added by #666 and not in the repository until it lands:
+
+- `bash tools/rent/hold.sh status` lists held machines, each with its deadline and the hours left.
+- `bash tools/rent/hold.sh extend NAME --days N --confirm-cost AMOUNT` moves the deadline, up to a fixed ceiling.
+
+## Check the machine
+
+On the machine. No key is needed.
+
+1. Run the preflight. It tries every tool against a stand-in on the machine itself and takes several minutes.
+
+   ```bash
+   cd ~/thesis && bash tools/agent-study/preflight.sh
+   ```
+
+   You will see the version table, then `claude ready`, `codex ready`, `agy ready`, `pi ready` and `preflight: every driver is ready`. If any line says `not ready`, do not type a key for that arm; send the output to the repository's session.
+
+2. Make the file of the ten pilot tasks.
+
+   ```bash
+   cd ~/thesis && python3 tools/agent-study/tasks.py select --ids prototype/agentprobe/pilot-ids.txt --out prototype/runs/pilot-tasks.jsonl
+   ```
+
+   You will see `10 tasks in prototype/runs/pilot-tasks.jsonl`. If it says it cannot read `pilot-ids.txt`, [the ten tasks](#the-ten-tasks) were not merged before the machine was made.
+
+## How a run keeps going, and how a key is typed
+
+`tmux` is a window that stays open on the machine after you leave. Each arm gets its own, so that each holds only its own key.
+
+- **Open an arm's window:** the first step of each arm below. If it answers `duplicate session`, the window exists already: `tmux attach -t arm4` (with that arm's name) goes back into it.
+- **Type a key:** run the arm's `read` line, press Enter, paste the key, press Enter. **Nothing appears while you paste; that is correct.** The key then lives only in that window's memory. It is in no file, no history and no command line.
+- **Leave it running:** press `Ctrl` and `b` together, let go, then press `d`. You can now type `exit` and close your computer.
+- **Come back:** log in again and run `tmux attach -t arm4`.
+- **After a restart of the machine,** the windows and keys are gone: type the key again.
+
+Then copy something else, so that the key leaves your clipboard.
+
+## Arm 4: Pi with DeepSeek
+
+1. Open the window. Every step below is typed inside it.
+
+   ```bash
+   tmux new -s arm4 -c ~/thesis/prototype
+   ```
+
+2. Keep this window from saving anything you type, in case a key is pasted in the wrong place.
+
+   ```bash
+   unset HISTFILE
+   ```
+
+3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the DeepSeek key and press Enter.
+
+   ```bash
+   read -rs AGENTPROBE_PI_API_KEY && export AGENTPROBE_PI_API_KEY
+   ```
+
+4. Check the key. It asks the provider for its list of models; no model runs.
+
+   ```bash
+   agentprobe credcheck pi -model deepseek-flash -base-url https://api.deepseek.com
+   ```
+
+   `working` means the provider accepts the key. It does not show that there is credit. `not working:` is followed by the reason; a mistyped key is fixed by repeating step 3.
+
+5. Run the pilot.
+
+   ```bash
+   agentprobe pi -model deepseek-flash -base-url https://api.deepseek.com -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm4-1
+   ```
+
+   It prints one line per task and wording, and ends with `records in runs/pilot-arm4-1/events.jsonl`. Leave with `Ctrl-b` then `d`. When it has ended, go to [After each run](#after-each-run-did-it-finish).
+
+## Arm 5: Pi with GLM
+
+What you see, and what to do if it differs, is as in arm 4. When the run has ended, go to [After each run](#after-each-run-did-it-finish).
+
+1. Open the window.
+
+   ```bash
+   tmux new -s arm5 -c ~/thesis/prototype
+   ```
+
+2. Keep this window from saving what you type.
+
+   ```bash
+   unset HISTFILE
+   ```
+
+3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the z.ai key and press Enter.
+
+   ```bash
+   read -rs AGENTPROBE_PI_API_KEY && export AGENTPROBE_PI_API_KEY
+   ```
+
+4. Check the key. z.ai publishes no list of models, so this asks for a reply of one token, which costs a very small amount of credit.
+
+   ```bash
+   agentprobe credcheck pi -model glm-5.3-flash
+   ```
+
+5. Run the pilot.
+
+   ```bash
+   agentprobe pi -model glm-5.3-flash -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm5-1
+   ```
+
+## Arm 6: Pi with Gemini Flash
+
+What you see, and what to do if it differs, is as in arm 4. When the run has ended, go to [After each run](#after-each-run-did-it-finish).
+
+1. Open the window.
+
+   ```bash
+   tmux new -s arm6 -c ~/thesis/prototype
+   ```
+
+2. Keep this window from saving what you type.
+
+   ```bash
+   unset HISTFILE
+   ```
+
+3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the Gemini key and press Enter.
+
+   ```bash
+   read -rs AGENTPROBE_PI_API_KEY && export AGENTPROBE_PI_API_KEY
+   ```
+
+4. Check the key. No model runs.
+
+   ```bash
+   agentprobe credcheck pi -model gemini-3.8-flash -api google-generative-ai -base-url https://generativelanguage.googleapis.com/v1beta
+   ```
+
+5. Run the pilot.
+
+   ```bash
+   agentprobe pi -model gemini-3.8-flash -api google-generative-ai -base-url https://generativelanguage.googleapis.com/v1beta -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm6-1
+   ```
+
+Arms 6 and 3 draw on the same free allowance, because Google counts limits per project, not per key ([rate limits](https://aistudio.google.com/docs/rate-limits)). Run one at a time.
+
+## Arm 3: Antigravity CLI with Gemini Flash
+
+What you see, and what to do if it differs, is as in arm 4. When the run has ended, go to [After each run](#after-each-run-did-it-finish).
+
+1. Open the window.
+
+   ```bash
+   tmux new -s arm3 -c ~/thesis/prototype
+   ```
+
+2. Keep this window from saving what you type.
+
+   ```bash
+   unset HISTFILE
+   ```
+
+3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the Gemini key and press Enter.
+
+   ```bash
+   read -rs AGENTPROBE_AGY_API_KEY && export AGENTPROBE_AGY_API_KEY
+   ```
+
+4. Check the key. No model runs.
+
+   ```bash
+   agentprobe credcheck agy -model gemini-3.8-flash-medium
+   ```
+
+5. Run the pilot.
+
+   ```bash
+   agentprobe agy -model gemini-3.8-flash-medium -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm3-1
+   ```
+
+Do not sign in to Antigravity on this machine; the study runs it by key only.
+
+## Arm 2: Codex CLI
+
+### First, the proof on DeepSeek credit
+
+1. Open the window.
+
+   ```bash
+   tmux new -s arm2proof -c ~/thesis/prototype
+   ```
+
+2. Keep this window from saving what you type.
+
+   ```bash
+   unset HISTFILE
+   ```
+
+3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the DeepSeek key and press Enter.
+
+   ```bash
+   read -rs AGENTPROBE_CODEX_API_KEY && export AGENTPROBE_CODEX_API_KEY
+   ```
+
+4. Check the key. No model runs.
+
+   ```bash
+   agentprobe credcheck codex -model deepseek-flash -base-url https://api.deepseek.com
+   ```
+
+5. Run one task.
+
+   ```bash
+   agentprobe codex -model deepseek-flash -base-url https://api.deepseek.com -tasks runs/pilot-tasks.jsonl -limit 1 -out runs -run-id proof-arm2-1
+   ```
+
+   The proof has passed when it ends with `records in runs/proof-arm2-1/events.jsonl` and no line says `runs failed` or `did not finish`.
+
+### Then, the pilot on the ChatGPT plan
+
+If the check in step 4 says `not working:`, read the reason: a sign-in that failed or was not finished is fixed by repeating step 3. When the run has ended, go to [After each run](#after-each-run-did-it-finish).
+
+Before the first time: in your ChatGPT account's security settings, turn on device code sign-in ([sign-in page](https://learn.chatgpt.com/docs/auth), which calls the feature beta).
+
+1. Open the window.
+
+   ```bash
+   tmux new -s arm2 -c ~/thesis/prototype
+   ```
+
+2. Make a folder used for this sign-in and nothing else.
+
+   ```bash
+   mkdir -m 700 ~/codex-signin
+   ```
+
+   If it says the folder exists, carry on.
+
+3. **THE NEXT SCREEN SHOWS A SIGN-IN LINK AND A ONE-TIME CODE. DO NOT PASTE EITHER ANYWHERE BUT YOUR OWN BROWSER.** Run the line, open the link on your computer, sign in, and enter the code.
+
+   ```bash
+   CODEX_HOME="$HOME/codex-signin" codex -c 'cli_auth_credentials_store="file"' login --device-auth
+   ```
+
+4. Check the sign-in. This is one small model request on your plan.
+
+   ```bash
+   agentprobe credcheck codex -model gpt-6.2-sol -signin ~/codex-signin
+   ```
+
+5. Run the pilot.
+
+   ```bash
+   agentprobe codex -model gpt-6.2-sol -signin ~/codex-signin -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm2-1
+   ```
+
+   The sign-in holds a pass that expires, and the study's copy cannot renew it. If a line says the sign-in's access token expires too soon, stop the run (`Ctrl` and `c`), repeat step 3 and then [run what is left](#after-each-run-did-it-finish).
+
+## Arm 1: Claude Code with Claude Sonnet
+
+Make the token in the ordinary terminal, **not** inside `tmux`, so that it copies cleanly. Make the terminal window wide first: a token copied across two lines does not work.
+
+1. **THIS SCREEN SHOWS A SIGN-IN LINK, A CODE AND THEN A TOKEN THAT IS VALID FOR A YEAR. DO NOT PASTE ANY OF THEM ANYWHERE BUT YOUR OWN BROWSER AND THE HIDDEN PROMPT.** Run the line. Open the link on your computer (press `c` to copy it if the screen offers), approve, and paste the code back where it asks.
+
+   ```bash
+   claude setup-token
+   ```
+
+   It prints the token and saves it nowhere. Copy it.
+
+2. Open the window.
+
+   ```bash
+   tmux new -s arm1 -c ~/thesis/prototype
+   ```
+
+3. Keep this window from saving what you type.
+
+   ```bash
+   unset HISTFILE
+   ```
+
+4. **DO NOT PASTE THE TOKEN ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the token and press Enter.
+
+   ```bash
+   read -rs CLAUDE_CODE_OAUTH_TOKEN && export CLAUDE_CODE_OAUTH_TOKEN
+   ```
+
+5. Check the token. This is one small model request on your plan.
+
+   ```bash
+   agentprobe credcheck claude -model claude-sonnet-5-6
+   ```
+
+   `working` means the plan accepts the token. If it says `not working:` and the token was refused, it was probably cut when copied: repeat steps 1 and 4.
+
+6. Run the pilot.
+
+   ```bash
+   agentprobe claude -model claude-sonnet-5-6 -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm1-1
+   ```
+
+   When it has ended, go to [After each run](#after-each-run-did-it-finish), even if it ended normally.
+
+7. When the pilot is over, close the terminal window you made the token in, so that it is not left on your screen.
+
+## The crossing arm (optional)
+
+The study decides whether to run this **after** the pilots, on what credit is left (`agent-command-study.md`, "The first held-out batch"). It is not one of the pilots. If you decide to run it:
+
+1. Open the window.
+
+   ```bash
+   tmux new -s cross -c ~/thesis/prototype
+   ```
+
+2. Keep this window from saving what you type.
+
+   ```bash
+   unset HISTFILE
+   ```
+
+3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the DeepSeek key and press Enter.
+
+   ```bash
+   read -rs AGENTPROBE_ENDPOINT_KEY && export AGENTPROBE_ENDPOINT_KEY
+   ```
+
+4. Check the key. This asks for a reply of one token, which costs a very small amount of credit.
+
+   ```bash
+   agentprobe credcheck claude -model deepseek-flash -endpoint https://api.deepseek.com/anthropic
+   ```
+
+5. Run the pilot tasks.
+
+   ```bash
+   agentprobe claude -model deepseek-flash -endpoint https://api.deepseek.com/anthropic -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-cross-1
+   ```
+
+## After each run: did it finish?
+
+A run cannot be continued. When a usage limit, a lost balance or anything else stops it, you start a new run of the tasks that are not finished. **Check every run, even one that ended normally:** Claude Code records a task refused for lack of quota as complete, and this step catches it.
+
+The example is arm 4. Change `arm4` to the arm's name, and use that arm's own command from above.
+
+1. List what is left. Run it inside the arm's window.
+
+   ```bash
+   python3 ../tools/agent-study/tasks.py remaining --tasks runs/pilot-tasks.jsonl --out runs/pilot-arm4-rest1.jsonl runs/pilot-arm4-1
+   ```
+
+   `nothing left` means the arm's pilot is done. Otherwise it prints how many tasks are left and writes them to the new file.
+
+2. Wait until the limit has reset, or add credit. The plan or provider says when.
+
+3. Run only what is left, under a new run name: the arm's pilot command with the new file after `-tasks` and `-2` at the end.
+
+   ```bash
+   agentprobe pi -model deepseek-flash -base-url https://api.deepseek.com -tasks runs/pilot-arm4-rest1.jsonl -out runs -run-id pilot-arm4-2
+   ```
+
+4. Check again, naming every run so far, with the next number for the new file.
+
+   ```bash
+   python3 ../tools/agent-study/tasks.py remaining --tasks runs/pilot-tasks.jsonl --out runs/pilot-arm4-rest2.jsonl runs/pilot-arm4-1 runs/pilot-arm4-2
+   ```
+
+A task with one unfinished wording is run again in all of them.
+
+## When you are done
+
+**The machine is deleted automatically at its deadline, with everything on it. Fetch the results before then.**
+
+1. On the machine, check that nothing is still running. Look in each window it lists.
+
+   ```bash
+   tmux ls
+   ```
+
+2. On your own computer, fetch the results and delete the machine. (Added by #666; not in the repository until it lands.)
+
+   ```bash
+   bash tools/rent/hold.sh release NAME
+   ```
+
+   It copies the machine's `runs` folder to `tools/rent/out/` on your computer, and only then deletes the machine. If the copy fails it deletes nothing. The results stay out of the repository.
+
+3. Delete the study's keys at each provider, on the pages in [What you need](#what-you-need). **Do this even if nothing went wrong.**
+
+4. The Claude token: no documented way to cancel one was found (searched 2026-12-31). Treat it as usable for a year from when you made it.
+
+## What is deleted with the machine
+
+Deleting the machine removes the `tmux` windows and the keys in their memory, the ChatGPT sign-in folder `~/codex-signin`, anything the tools wrote in the study user's home, and every run record not fetched. It does **not** cancel a key, a token or a sign-in at the provider. To remove the ChatGPT sign-in from the machine before then:
+
+```bash
+CODEX_HOME="$HOME/codex-signin" codex logout
+```
+
+Whether that also cancels the sign-in at OpenAI was not checked.
+
+## What the agent under test can read
+
+The agent runs commands of its own choosing, with internet access. A sandbox hides the home folders, the temporary folders and every other process from it, so the other windows and the other arms' keys and sign-ins are out of its reach. It can read **the key or sign-in of the arm that is running**, and could send it anywhere.
+
+| Arm | What it can read | Source |
+|---|---|---|
+| 1 | The year-long plan token | `prototype/internal/probe/claudecode/NOTES.md`; `agent-command-study.md`, "Known gaps" |
+| 2, proof | The DeepSeek key | `prototype/internal/probe/codex/NOTES.md` |
+| 2, plan | The sign-in's access token and ID token, not the one that renews them. **The ID token can hold your email address** | `prototype/internal/probe/codex/NOTES.md` |
+| 3 | The Gemini key | `prototype/internal/probe/agy/NOTES.md` |
+| 4, 5, 6 | That arm's key | `prototype/internal/probe/pi/NOTES.md` |
+| Crossing | The DeepSeek key | `prototype/internal/probe/claudecode/NOTES.md` |
+
+The records hide a key or token written out exactly, not one cut up or encoded, so treat the results as private until the keys are deleted.
+
+**Arm 1 is the one to weigh before running:** its token reaches your plan for a year and cancelling it is unconfirmed. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 sign-in in a temporary folder on the machine; deleting the machine removes it.
+
+## What the hidden prompt does not protect
+
+It keeps the key out of files, the shell's history, the screen and the command line. It does not protect against:
+
+- the agent being studied, as above;
+- another program running as the `study` user, or the machine's administrator, which can read the window's memory;
+- your own computer: what you copy stays in its clipboard, and in its clipboard history if it keeps one.
+
+## Setting the machine up by hand
+
+Only if `hold.sh` is not used. Copy `tools/agent-study/setup.sh` to a fresh Debian 13 machine and run `bash setup.sh system` as root. Then copy the file to the `study` user as well, log in as `study`, and run `bash setup.sh user COMMIT` with the full 40-character code. Both can be run again safely.
+
+## Not tested on a real machine
+
+Checked so far on the development machine only: `bash tools/agent-study/test.sh` (stand-in tools), and on 2026-12-31 a rehearsal of `setup.sh user` with real downloads into a throwaway home, followed by `preflight.sh`, which reported every driver ready. The rehearsal did not run `setup.sh system`, and used a copy of `agy` already on that machine instead of downloading one.
+
+| Not tested | How to test it |
+|---|---|
+| `setup.sh system` on a real Debian 13 server: packages, the `study` user, its ssh key | `bash setup.sh system` as root, then `ssh` in as `study` |
+| Installing `agy` from Google's download list. The vendor offers no way to ask for a version, so once Google serves a newer one the setup fails on purpose with a mismatch, and the machine cannot be made until the driver is checked against the newer version | `bash setup.sh user COMMIT` |
+| The preflight on the rented image | `bash tools/agent-study/preflight.sh` |
+| `tmux` and the run surviving a logout | Leave with `Ctrl-b` `d`, log out, log in, `tmux attach -t arm4` |
+| `claude setup-token` on a machine with no browser | Arm 1, step 1 |
+| The ChatGPT device-code sign-in, and a run on it | Arm 2, pilot, steps 3 to 5 |
+| Every credential check against the real provider, and the model names | Each arm's `agentprobe credcheck` line |
+| That each tool's refusal for lack of quota is recorded as unfinished | Run `tasks.py remaining` after a real refusal and compare with the run's `status.jsonl` |
+| That `tasks.py choose` finds the 24 tasks in the four earlier run folders | [The ten tasks](#the-ten-tasks), step 1 |
+| `hold.sh`, including that it calls `setup.sh` as this document says | `bash tools/rent/hold.sh --check --days 1 COMMIT`, once #666 has landed |
