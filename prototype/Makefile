@@ -124,7 +124,9 @@ ci: fmt-check vet test-gated cover-check bench-sandbox-check tools-check
 # .githooks/pre-commit. drive_tui.py's screen replay is what the manual TUI
 # check is read from (#209), so it is checked here too. The selftests run under
 # the git sentinel (see test-gated); --check does not, since it reads the
-# repository's own index.
+# repository's own index. agent-study/test.sh runs the study machine's setup
+# and preflight against fake tools, and checks the typed-key step with tmux,
+# which it skips without and fails then under SYNAPSE_REQUIRE_SANDBOX=1.
 .PHONY: tools-check
 tools-check: gitsentinel
 	$(SENTINEL) python3 ../tools/layer-box/compare_aids.py --selftest
@@ -132,6 +134,8 @@ tools-check: gitsentinel
 	$(SENTINEL) python3 pilot/parallel_rc.py --selftest
 	$(SENTINEL) python3 pilot/stats.py --selftest
 	$(SENTINEL) python3 ../tools/verify-box/groups.py --selftest
+	$(SENTINEL) python3 -I ../tools/agent-study/tasks.py --selftest
+	$(SENTINEL) bash ../tools/agent-study/test.sh
 	$(SENTINEL) python3 manual-tests/drive_tui.py --selftest
 	$(SENTINEL) python3 -I ../tools/strip_metadata.py --selftest
 	cd .. && python3 -I tools/strip_metadata.py --check

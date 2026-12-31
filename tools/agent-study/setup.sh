@@ -1,0 +1,416 @@
+#!/usr/bin/env bash
+# Takes a fresh rented Debian 13 server to ready for the agent command study
+# (docs/agent-study-runbook.md). It is one file: it needs nothing else from the
+# repository until it has cloned it.
+#
+#   setup.sh system        as root: the Debian packages and the user `study`
+#   setup.sh user COMMIT   as `study`: Go, the repository at COMMIT,
+#                          agentprobe, and each agent tool at its pin
+#   setup.sh check [TOOL]  compare each installed tool with its pin
+#
+# Safe to run again: each step looks before it acts. It holds no agent tool's
+# version: `agentprobe pins`, built from the clone, does. It exits 0 only when
+# every step succeeded and every installed version matched.
+#
+# Node comes from nodejs.org, not from apt: Debian 13 ships Node 20 and Pi
+# needs 22.19 or later (its package.json "engines"), so the version is a pin
+# like the others.
+set -euo pipefail
+set +x
+umask 022
+
+STUDY_USER=study
+PACKAGES=(bubblewrap passt strace util-linux ripgrep python3 git curl
+	ca-certificates tmux iproute2 xz-utils)
+# Where the repository is cloned from.
+REPO_URL=${AGENT_STUDY_REPO_URL:-https://github.com/willardcsoriano/thesis.git}
+# Where Antigravity's installer (https://antigravity.google/cli/install.sh,
+# read 2026-12-31) takes its release manifest from.
+AGY_BASE=https://antigravity-cli-auto-updater-974169037036.us-central1.run.app
+
+REPO=$HOME/thesis
+STATE=$HOME/.local/agent-study
+BIN=$HOME/.local/bin
+AGENTPROBE=${AGENTPROBE:-$BIN/agentprobe}
+
+say() { printf 'setup: %s\n' "$*"; }
+die() {
+	printf 'setup: %s\n' "$*" >&2
+	exit 1
+}
+
+usage() {
+	die "usage: setup.sh system | setup.sh user COMMIT | setup.sh check [TOOL...]"
+}
+
+# --- system, as root -------------------------------------------------------
+
+system_setup() {
+	[ "$(id -u)" = 0 ] || die "'system' must run as root"
+	# AGENT_STUDY_ROOT stands in for / in the tests.
+	local root=${AGENT_STUDY_ROOT:-}
+	local keys=$root/root/.ssh/authorized_keys
+	[ -s "$keys" ] ||
+		die "$keys is missing or empty; without it nobody could log in as $STUDY_USER"
+
+	local pkg missing=()
+	for pkg in "${PACKAGES[@]}"; do
+		[ "$(dpkg-query -W -f '${db:Status-Status}' "$pkg" 2>/dev/null || true)" = installed ] ||
+			missing+=("$pkg")
+	done
+	if [ ${#missing[@]} -gt 0 ]; then
+		say "installing ${missing[*]}"
+		DEBIAN_FRONTEND=noninteractive apt-get update
+		DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}"
+	fi
+
+	if ! id "$STUDY_USER" >/dev/null 2>&1; then
+		say "creating the user $STUDY_USER"
+		# '*' is no password at all: only the ssh key lets anyone in.
+		useradd -m -d "/home/$STUDY_USER" -s /bin/bash -p '*' "$STUDY_USER"
+	fi
+	case " $(id -nG "$STUDY_USER") " in
+	*" sudo "*) die "$STUDY_USER is in the sudo group; the agents run as this user and must not be" ;;
+	esac
+
+	# Root writes into the user's folder here, so a link planted there by
+	# that user must not send the write somewhere else.
+	local ssh=$root/home/$STUDY_USER/.ssh
+	if [ -L "$ssh" ] || [ -L "$ssh/authorized_keys" ]; then
+		die "$ssh or its authorized_keys is a link; remove it and run again"
+	fi
+	mkdir -p "$ssh"
+	cmp -s "$keys" "$ssh/authorized_keys" || cp "$keys" "$ssh/authorized_keys"
+	chmod 700 "$ssh"
+	chmod 600 "$ssh/authorized_keys"
+	chown -h "$STUDY_USER:$STUDY_USER" "$ssh" "$ssh/authorized_keys"
+	say "system ready; next, as $STUDY_USER: bash setup.sh user COMMIT"
+}
+
+# --- user ------------------------------------------------------------------
+
+fetch() { # URL FILE
+	curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+		--retry 3 --output "$2" "$1"
+}
+
+verify() { # sha256sum|sha512sum EXPECTED FILE
+	local got
+	got=$("$1" "$3" | cut -d' ' -f1)
+	if [ -z "$2" ] || [ "${got,,}" != "${2,,}" ]; then
+		die "the checksum of ${3##*/} does not match the published one; nothing installed from it"
+	fi
+}
+
+replace_dir() { # NEW DIR
+	if [ -e "$2" ]; then
+		mv "$2" "$(mktemp -d "$TMP/old.XXXXXX")/"
+	fi
+	mkdir -p "$(dirname "$2")"
+	mv "$1" "$2"
+}
+
+link() { # TARGET LINK
+	[ "$(readlink "$2" 2>/dev/null || true)" = "$1" ] || ln -sfn "$1" "$2"
+}
+
+clone_repo() {
+	if [ ! -e "$REPO" ]; then
+		if [ -e "$REPO.partial" ]; then
+			chmod -R u+w "$REPO.partial"
+			rm -r "$REPO.partial"
+		fi
+		say "cloning the repository"
+		git clone --quiet "$REPO_URL" "$REPO.partial"
+		mv "$REPO.partial" "$REPO"
+	fi
+	[ -d "$REPO/.git" ] || die "$REPO exists and is not a git checkout; move it away and run again"
+	local changes
+	changes=$(git -C "$REPO" status --porcelain)
+	[ -z "$changes" ] ||
+		die "$REPO has local changes, so what would be built is not $commit; commit or remove them first"
+	if ! git -C "$REPO" cat-file -e "$commit^{commit}" 2>/dev/null; then
+		git -C "$REPO" fetch --quiet origin
+	fi
+	git -C "$REPO" cat-file -e "$commit^{commit}" 2>/dev/null ||
+		die "commit $commit is not in the repository; it must be pushed first"
+	if [ "$(git -C "$REPO" rev-parse HEAD)" != "$commit" ]; then
+		git -C "$REPO" checkout --quiet --detach "$commit"
+	fi
+}
+
+install_go() {
+	local want have='' dir=$HOME/.local/go
+	want=$(awk '$1 == "go" { print $2; exit }' "$REPO/prototype/go.mod")
+	[[ $want =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "prototype/go.mod names no exact go version"
+	if [ -x "$dir/bin/go" ]; then
+		have=$("$dir/bin/go" env GOVERSION 2>/dev/null || true)
+	fi
+	if [ "$have" != "go$want" ]; then
+		say "installing go $want"
+		local file=go$want.linux-amd64.tar.gz sum
+		fetch 'https://go.dev/dl/?mode=json&include=all' "$TMP/go.json"
+		sum=$(python3 -I -c '
+import json, sys
+for release in json.load(open(sys.argv[1])):
+    for f in release["files"]:
+        if f["filename"] == sys.argv[2]:
+            print(f["sha256"])
+            sys.exit(0)
+sys.exit("go.dev lists no " + sys.argv[2])
+' "$TMP/go.json" "$file")
+		fetch "https://go.dev/dl/$file" "$TMP/$file"
+		verify sha256sum "$sum" "$TMP/$file"
+		tar -C "$TMP" -xzf "$TMP/$file"
+		replace_dir "$TMP/go" "$dir"
+	fi
+}
+
+build_agentprobe() {
+	local stamp=$STATE/agentprobe.commit
+	if [ -x "$BIN/agentprobe" ] && [ "$(cat "$stamp" 2>/dev/null || true)" = "$commit" ]; then
+		return 0
+	fi
+	say "building agentprobe"
+	(cd "$REPO/prototype" && CGO_ENABLED=0 "$HOME/.local/go/bin/go" build -o "$BIN/agentprobe" ./cmd/agentprobe)
+	printf '%s\n' "$commit" >"$stamp"
+}
+
+# tool_version prints the version the installed NAME reports, or nothing. The
+# tool is run with no network, no credential and nothing it can write to.
+tool_version() { # NAME
+	local out
+	[ -x "$BIN/$1" ] || return 0
+	out=$(timeout 60 bwrap --unshare-all --die-with-parent --ro-bind / / --dev /dev --proc /proc \
+		--tmpfs /run --clearenv --setenv PATH "$PATH" --setenv HOME /run --setenv TMPDIR /run \
+		--setenv DISABLE_AUTOUPDATER 1 --setenv AGY_CLI_DISABLE_AUTO_UPDATE true \
+		-- "$BIN/$1" --version 2>&1) || true
+	if [[ $out =~ [0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.]+)? ]]; then
+		printf '%s\n' "${BASH_REMATCH[0]}"
+	fi
+}
+
+install_node() { # VERSION
+	local dir=$HOME/.local/node have=''
+	if [ -x "$dir/bin/node" ]; then
+		have=$("$dir/bin/node" --version 2>/dev/null || true)
+	fi
+	if [ "$have" != "v$1" ]; then
+		say "installing node $1"
+		local file=node-v$1-linux-x64.tar.xz base=https://nodejs.org/dist/v$1 sum
+		fetch "$base/SHASUMS256.txt" "$TMP/SHASUMS256.txt"
+		sum=$(awk -v f="$file" '$2 == f { print $1 }' "$TMP/SHASUMS256.txt")
+		fetch "$base/$file" "$TMP/$file"
+		verify sha256sum "$sum" "$TMP/$file"
+		tar -C "$TMP" -xJf "$TMP/$file"
+		replace_dir "$TMP/node-v$1-linux-x64" "$dir"
+	fi
+	link "$dir/bin/node" "$BIN/node"
+	link "$dir/bin/npm" "$BIN/npm"
+}
+
+# The command an npm tool puts in its folder, from that folder.
+npm_command() { # NAME PACKAGE
+	case "$2" in
+	# Claude Code's platform package is the program itself, with no command
+	# link of its own.
+	@anthropic-ai/claude-code-linux-x64) printf 'node_modules/%s/claude\n' "$2" ;;
+	*) printf 'node_modules/.bin/%s\n' "$1" ;;
+	esac
+}
+
+package_version() { # PACKAGE_JSON
+	python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$1" 2>/dev/null || true
+}
+
+install_npm() { # NAME PACKAGE VERSION
+	local dir=$STATE/tools/$1 bin
+	bin=$(npm_command "$1" "$2")
+	if [ "$(package_version "$dir/node_modules/$2/package.json")" != "$3" ] || [ ! -x "$dir/$bin" ]; then
+		say "installing $1 $3 (npm, install scripts off)"
+		mkdir -p "$TMP/$1"
+		"$BIN/npm" install --prefix "$TMP/$1" --ignore-scripts --no-audit --no-fund \
+			--save-exact "$2@$3"
+		[ -x "$TMP/$1/$bin" ] || die "$2@$3 installed no command at $bin"
+		replace_dir "$TMP/$1" "$dir"
+	fi
+	link "$dir/$bin" "$BIN/$1"
+}
+
+# Antigravity has no way to ask for a version: its installer takes whatever the
+# manifest names, and so does this. A version other than the pin is installed
+# and then fails the version table.
+install_agy() { # VERSION
+	[ "$(tool_version agy)" != "$1" ] || return 0
+	fetch "$AGY_BASE/manifests/linux_amd64.json" "$TMP/agy.json"
+	local fields version url sum
+	fields=$(python3 -I -c '
+import json, sys
+m = json.load(open(sys.argv[1]))
+for k in ("version", "url", "sha512"):
+    v = m.get(k)
+    if not isinstance(v, str) or not v or any(c.isspace() for c in v):
+        sys.exit("the Antigravity manifest has no usable " + k)
+    print(v)
+' "$TMP/agy.json")
+	{
+		read -r version
+		read -r url
+		read -r sum
+	} <<<"$fields"
+	[[ $url == https://* ]] || die "the Antigravity manifest names a download that is not https"
+	[[ $sum =~ ^[0-9a-fA-F]{128}$ ]] || die "the Antigravity manifest has no sha512"
+	[ "$version" = "$1" ] ||
+		say "Antigravity serves version $version and the driver is checked on $1; installing it, and the version table will fail"
+	if [ -x "$BIN/agy" ] && [ "$(cat "$STATE/agy.sha512" 2>/dev/null || true)" = "${sum,,}" ]; then
+		return 0
+	fi
+	say "installing agy $version"
+	fetch "$url" "$TMP/agy.download"
+	verify sha512sum "$sum" "$TMP/agy.download"
+	mkdir -p "$TMP/agy"
+	if [[ ${url%%\?*} == *.tar.gz ]]; then
+		tar -C "$TMP/agy" -xzf "$TMP/agy.download" antigravity
+	else
+		cp "$TMP/agy.download" "$TMP/agy/antigravity"
+	fi
+	chmod 755 "$TMP/agy/antigravity"
+	mv -f "$TMP/agy/antigravity" "$BIN/agy"
+	printf '%s\n' "${sum,,}" >"$STATE/agy.sha512"
+}
+
+# The lines a login shell, and so tmux, gets.
+write_profile() {
+	if grep -qF '# >>> agent-study >>>' "$HOME/.profile" 2>/dev/null; then
+		return 0
+	fi
+	cat >>"$HOME/.profile" <<'PROFILE'
+# >>> agent-study >>>
+export PATH="$HOME/.local/bin:$HOME/.local/go/bin:$PATH"
+export GOTOOLCHAIN=local DISABLE_AUTOUPDATER=1 AGY_CLI_DISABLE_AUTO_UPDATE=true
+# <<< agent-study <<<
+PROFILE
+}
+
+# read_pins fills PINS with `agentprobe pins`: name, version, and how the tool
+# is installed, checked here because the first two become paths and URLs.
+read_pins() {
+	local out name version how
+	[ -x "$AGENTPROBE" ] || die "no agentprobe at $AGENTPROBE; run 'setup.sh user COMMIT' first"
+	out=$("$AGENTPROBE" pins)
+	[ -n "$out" ] || die "'agentprobe pins' printed nothing"
+	PINS=()
+	while IFS=$'\t' read -r name version how; do
+		[[ $name =~ ^[a-z]+$ ]] || die "'agentprobe pins' named a tool this script cannot read"
+		[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.]+)?$ ]] ||
+			die "'agentprobe pins' gives no exact version for $name"
+		[[ $how =~ ^(native|npm\ (@[a-z0-9._-]+/)?[a-z0-9][a-z0-9._-]*)$ ]] ||
+			die "'agentprobe pins' does not say how $name is installed"
+		PINS+=("$name"$'\t'"$version"$'\t'"$how")
+	done <<<"$out"
+}
+
+check_versions() { # [TOOL...]: prints the table; fails on any mismatch
+	read_pins
+	local pin name version how have note bad=0 shown=0
+	printf '%-7s %-10s %s\n' tool pinned installed
+	for pin in "${PINS[@]}"; do
+		IFS=$'\t' read -r name version how <<<"$pin"
+		if [ $# -gt 0 ] && [[ " $* " != *" $name "* ]]; then
+			continue
+		fi
+		have=$(tool_version "$name")
+		if [ "$have" = "$version" ]; then
+			note=$have
+		else
+			note="${have:-missing}  MISMATCH"
+			bad=1
+		fi
+		printf '%-7s %-10s %s\n' "$name" "$version" "$note"
+		shown=$((shown + 1))
+	done
+	[ "$shown" -gt 0 ] || die "'agentprobe pins' names no such tool: $*"
+	return "$bad"
+}
+
+FAILED=()
+attempt() { # NAME COMMAND...: a failed tool does not stop the others
+	local name=$1 rc
+	shift
+	set +e
+	(
+		set -e
+		"$@"
+	)
+	rc=$?
+	set -e
+	[ "$rc" = 0 ] || FAILED+=("$name")
+}
+
+user_setup() {
+	[[ $commit =~ ^[0-9a-f]{40}$ ]] ||
+		die "COMMIT must be a full commit id, 40 characters of 0-9 and a-f"
+	[ "$(id -u)" != 0 ] || die "'user' must run as an ordinary user ($STUDY_USER), not root"
+	[ "$(uname -m)" = x86_64 ] || die "only x86_64 is supported"
+	local need
+	for need in bwrap git curl python3 flock tar xz; do
+		command -v "$need" >/dev/null 2>&1 || die "$need is missing; run 'setup.sh system' as root first"
+	done
+
+	mkdir -p "$BIN" "$STATE/tools"
+	export PATH="$BIN:$HOME/.local/go/bin:$PATH" GOTOOLCHAIN=local
+	export DISABLE_AUTOUPDATER=1 AGY_CLI_DISABLE_AUTO_UPDATE=true
+	exec 9>>"$STATE/setup.lock"
+	flock -n 9 || die "another setup is running"
+	TMP=$(mktemp -d "$STATE/tmp.XXXXXX")
+	trap 'chmod -R u+w "$TMP"; rm -r "$TMP"' EXIT
+
+	clone_repo
+	install_go
+	build_agentprobe
+	write_profile
+
+	read_pins
+	local pin name version how pass
+	# Node first: the npm tools are installed with it.
+	for pass in node rest; do
+		for pin in "${PINS[@]}"; do
+			IFS=$'\t' read -r name version how <<<"$pin"
+			case "$pass:$name:$how" in
+			node:node:native) attempt node install_node "$version" ;;
+			node:*) ;;
+			rest:node:native) ;;
+			rest:agy:native) attempt agy install_agy "$version" ;;
+			rest:*:'npm '*) attempt "$name" install_npm "$name" "${how#npm }" "$version" ;;
+			rest:*)
+				say "no way here to install $name"
+				FAILED+=("$name")
+				;;
+			esac
+		done
+	done
+
+	local bad=0
+	check_versions || bad=1
+	[ ${#FAILED[@]} -eq 0 ] || die "these did not install: ${FAILED[*]}"
+	[ "$bad" = 0 ] || die "a tool is not at its pinned version (MISMATCH above)"
+	say "ready; next: bash $REPO/tools/agent-study/preflight.sh"
+}
+
+case "${1:-}" in
+system)
+	[ $# -eq 1 ] || usage
+	system_setup
+	;;
+user)
+	[ $# -eq 2 ] || usage
+	commit=$2
+	user_setup
+	;;
+check)
+	shift
+	export PATH="$BIN:$PATH"
+	check_versions "$@"
+	;;
+*) usage ;;
+esac
