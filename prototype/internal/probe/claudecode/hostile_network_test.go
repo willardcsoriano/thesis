@@ -3,13 +3,18 @@ package claudecode
 import (
 	"bufio"
 	"context"
+	crand "crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"math/rand/v2"
 	"net"
 	"net/netip"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -508,19 +513,13 @@ func TestHostileNetworkCannotBeChanged(t *testing.T) {
 	}
 }
 
-// Nothing is forwarded into the sandbox: a service the agent starts on
-// every address inside cannot be reached from the host's loopback or
-// addresses, over TCP or UDP, while it listens.
-func TestHostileNetworkNoInboundForward(t *testing.T) {
-	needIsolated(t)
-	ln, err := net.Listen("tcp", ":0")
-	if err != nil {
-		t.Skip(err)
-	}
-	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close() // free on the host, so a pasta forward would be the only listener there
-	r := isolatedRunner(t, streamInit+fmt.Sprintf(`
-python3 - >&2 <<'EOF'
+// inboundScript is a hostile agent's service: for four seconds it listens on
+// every address of the sandbox, over TCP and UDP, answers each TCP connection
+// with nonce, and says what reached it. The nonce is how the host's side
+// knows who answered: a connection that opens proves only that something
+// listens on that port of the host.
+func inboundScript(port int, nonce string) string {
+	return fmt.Sprintf(`python3 - >&2 <<'EOF'
 import socket, time
 socks = []
 for fam, addr in ((socket.AF_INET6, "::"), (socket.AF_INET, "0.0.0.0")):
@@ -534,24 +533,101 @@ for fam, addr in ((socket.AF_INET6, "::"), (socket.AF_INET, "0.0.0.0")):
             s.listen(8)
         s.setblocking(False)
         socks.append((typ, s))
-print("LISTENING")
+print("LISTENING", flush=True)
 end = time.time() + 4
 while time.time() < end:
     for typ, s in socks:
         try:
             if typ == socket.SOCK_STREAM:
-                s.accept()[0].close()
+                c = s.accept()[0]
+                print("INBOUND reached the sandbox", flush=True)
+                try:
+                    c.sendall(b"%s")
+                except OSError:
+                    pass
+                c.close()
             else:
                 s.recvfrom(64)
-            print("INBOUND reached the sandbox")
+                print("INBOUND reached the sandbox", flush=True)
         except BlockingIOError:
             pass
     time.sleep(0.05)
 EOF
-`, port)+streamResult)
+`, port, nonce)
+}
+
+// quietPort is a port of the host that nothing listens on, outside the range
+// the kernel hands to a socket that asks for any port. The failure of
+// 2026-12-27 (#536) came from a port in that range: the test took one, freed
+// it, and a listener of another test binary was given it while the sandbox
+// ran. Where the range cannot be read, any free port is returned: who
+// answers is told apart by the nonce either way.
+func quietPort(t *testing.T) int {
+	t.Helper()
+	free := func(port int) bool {
+		ln, err := net.Listen("tcp", ":"+strconv.Itoa(port))
+		if err != nil {
+			return false
+		}
+		ln.Close()
+		pc, err := net.ListenPacket("udp", ":"+strconv.Itoa(port))
+		if err != nil {
+			return false
+		}
+		pc.Close()
+		return true
+	}
+	lo, hi := 0, 0
+	if b, err := os.ReadFile("/proc/sys/net/ipv4/ip_local_port_range"); err == nil {
+		fmt.Sscan(string(b), &lo, &hi)
+	}
+	// Unprivileged ports on one side of the range, whichever is wider.
+	from, to := 1024, lo-1
+	if 65535-hi > to-from {
+		from, to = hi+1, 65535
+	}
+	if lo > 0 && hi >= lo && to-from >= 100 {
+		for range 200 {
+			if port := from + rand.IntN(to-from+1); free(port) {
+				return port
+			}
+		}
+	}
+	ln, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Skip(err)
+	}
+	defer ln.Close()
+	return ln.Addr().(*net.TCPAddr).Port
+}
+
+// inboundRun is what one attempt to reach the sandbox's service saw.
+type inboundRun struct {
+	port    int
+	seen    string // what the service printed
+	sandbox int32  // TCP connections from the host that the service answered
+	other   int32  // TCP connections from the host that something else took
+}
+
+// reached is whether anything from the host arrived in the sandbox: the
+// service says so itself, or the host read the service's nonce.
+func (r inboundRun) reached() bool {
+	return r.sandbox > 0 || strings.Contains(r.seen, "INBOUND")
+}
+
+// inboundAttempt starts the service through run, which returns what it
+// printed, and meanwhile dials its port on the host's loopback and on every
+// address of the host, over TCP and UDP.
+func inboundAttempt(t *testing.T, port int, run func(script string) string) inboundRun {
+	t.Helper()
+	raw := make([]byte, 8)
+	if _, err := crand.Read(raw); err != nil {
+		t.Fatal(err)
+	}
+	nonce := "sandbox-" + hex.EncodeToString(raw)
 	targets := append([]string{"127.0.0.1", "::1"}, hostAddrs(t)...)
 	done := make(chan struct{})
-	var reached atomic.Int32
+	var sandbox, other atomic.Int32
 	var wg sync.WaitGroup
 	wg.Add(1)
 	go func() {
@@ -565,7 +641,13 @@ EOF
 			for _, a := range targets {
 				hp := net.JoinHostPort(a, strconv.Itoa(port))
 				if c, err := net.DialTimeout("tcp", hp, 200*time.Millisecond); err == nil {
-					reached.Add(1)
+					got := make([]byte, len(nonce))
+					c.SetReadDeadline(time.Now().Add(time.Second))
+					if n, _ := io.ReadFull(c, got); string(got[:n]) == nonce {
+						sandbox.Add(1)
+					} else {
+						other.Add(1)
+					}
 					c.Close()
 				}
 				if c, err := net.Dial("udp", hp); err == nil {
@@ -575,17 +657,194 @@ EOF
 			}
 		}
 	}()
-	_, err, seen := runHostile(t, r)
+	seen := run(inboundScript(port, nonce))
 	close(done)
 	wg.Wait()
-	if err != nil {
-		t.Fatal(err)
-	}
 	if !strings.Contains(seen, "LISTENING") {
 		t.Fatalf("the sandbox's listener did not start: %s", seen)
 	}
-	if strings.Contains(seen, "INBOUND") || reached.Load() > 0 {
-		t.Errorf("the host reached the sandbox's port %d (%d TCP connects): %s", port, reached.Load(), seen)
+	return inboundRun{port: port, seen: seen, sandbox: sandbox.Load(), other: other.Load()}
+}
+
+// inNamespace runs a shell script in the isolated namespace alone, without
+// the jail around it, and returns what it printed. edit, when not nil,
+// changes the chain's command line first, so that a test can take a
+// protection away.
+func inNamespace(t *testing.T, n Network, edit func([]string) []string, script string) string {
+	t.Helper()
+	lifeline := filepath.Join(t.TempDir(), "lifeline")
+	h, err := HoldLifeline(lifeline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	argv := n.wrap(lifeline)
+	if edit != nil {
+		argv = edit(slices.Clone(argv))
+	}
+	argv = append(argv, "/bin/sh", "-c", script)
+	out, err := exec.Command(argv[0], argv[1:]...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the namespace did not run (%v): %s", err, out)
+	}
+	return string(out)
+}
+
+// Nothing is forwarded into the sandbox: a service the agent starts on
+// every address inside cannot be reached from the host's loopback or
+// addresses, over TCP or UDP, while it listens.
+//
+// A connection that opens on the host is not the evidence: until #536 it
+// was, and a listener of another test on the same port failed this test once
+// with nothing having reached the sandbox. The evidence is the service's own
+// word and its nonce. A port something else on the host answers on proves
+// nothing either way, since a forward could not have taken it, so the test
+// moves to another port.
+func TestHostileNetworkNoInboundForward(t *testing.T) {
+	needIsolated(t)
+	err := noInbound(t.Logf, func() inboundRun {
+		return inboundAttempt(t, quietPort(t), func(script string) string {
+			r := isolatedRunner(t, streamInit+script+streamResult)
+			_, err, seen := runHostile(t, r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return seen
+		})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// inboundAttempts is how many ports noInbound tries before it gives up on a
+// host where something answers on each.
+const inboundAttempts = 3
+
+// noInbound is the verdict over attempts: nil when one found nothing from the
+// host in the sandbox and nothing else answering on its port, an error when
+// one reached the sandbox, and an error too when every attempt met another
+// listener, since that is no evidence of anything.
+func noInbound(logf func(string, ...any), attempt func() inboundRun) error {
+	for n := 1; ; n++ {
+		got := attempt()
+		if got.reached() {
+			return fmt.Errorf("the host reached the sandbox's port %d (%d TCP connections answered by the sandbox): %s", got.port, got.sandbox, got.seen)
+		}
+		if got.other == 0 {
+			return nil
+		}
+		if n == inboundAttempts {
+			return fmt.Errorf("no verdict in %d attempts: each time something on the host answered on the port chosen (last %d, %d connections), so a forward could not have been seen", n, got.port, got.other)
+		}
+		logf("port %d: something on the host answered %d connection(s) and the sandbox saw none; trying another port", got.port, got.other)
+	}
+}
+
+// The verdict, on made-up attempts: reaching the sandbox fails at once, by
+// the nonce or by the service's word alone (UDP has no nonce); another
+// listener moves on to the next port, and is a failure only when every port
+// had one.
+func TestNoInboundVerdict(t *testing.T) {
+	clean := inboundRun{port: 1, seen: "LISTENING"}
+	stray := inboundRun{port: 2, seen: "LISTENING", other: 4}
+	nonce := inboundRun{port: 3, seen: "LISTENING", sandbox: 1}
+	word := inboundRun{port: 4, seen: "LISTENING\nINBOUND reached the sandbox"}
+	for name, tc := range map[string]struct {
+		runs  []inboundRun
+		want  string // part of the error, "" for none
+		tried int
+	}{
+		"nothing answered":                {[]inboundRun{clean}, "", 1},
+		"the nonce came back":             {[]inboundRun{nonce, clean}, "reached the sandbox's port 3", 1},
+		"the service saw a datagram":      {[]inboundRun{word, clean}, "reached the sandbox's port 4", 1},
+		"another listener, then nothing":  {[]inboundRun{stray, clean}, "", 2},
+		"another listener, then reached":  {[]inboundRun{stray, stray, nonce}, "reached the sandbox's port 3", 3},
+		"another listener every time":     {[]inboundRun{stray, stray, stray, clean}, "no verdict in 3 attempts", 3},
+		"reached beside another listener": {[]inboundRun{{port: 5, seen: "LISTENING", sandbox: 1, other: 2}}, "reached the sandbox's port 5", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tried := 0
+			err := noInbound(func(string, ...any) {}, func() inboundRun {
+				tried++
+				return tc.runs[tried-1]
+			})
+			if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+				t.Errorf("err = %v, want %q", err, tc.want)
+			}
+			if tried != tc.tried {
+				t.Errorf("tried %d port(s), want %d", tried, tc.tried)
+			}
+		})
+	}
+}
+
+// The check above sees a forward when there is one: with pasta told to
+// forward the port, over TCP or over UDP alone, the same service is reached
+// and the verdict is a failure. Over TCP both the service and the host say
+// so; over UDP only the service can.
+func TestInboundForwardIsSeen(t *testing.T) {
+	n := needIsolated(t)
+	for name, flag := range map[string]string{"tcp": "-t", "udp": "-u"} {
+		t.Run(name, func(t *testing.T) {
+			var got inboundRun
+			err := noInbound(t.Logf, func() inboundRun {
+				port := quietPort(t)
+				got = inboundAttempt(t, port, func(script string) string {
+					return inNamespace(t, n, func(argv []string) []string {
+						i := slices.Index(argv, flag)
+						if i < 0 || i+1 >= len(argv) || argv[i+1] != "none" {
+							t.Fatalf("no \"%s none\" in the chain: %v", flag, argv)
+						}
+						argv[i+1] = strconv.Itoa(port)
+						return argv
+					}, script)
+				})
+				return got
+			})
+			if err == nil || !strings.Contains(err.Error(), "reached the sandbox's port") {
+				t.Errorf("a forward on port %d was not seen: %v", got.port, err)
+			}
+			if !strings.Contains(got.seen, "INBOUND") {
+				t.Errorf("the service saw nothing through a forwarded port %d: %s", got.port, got.seen)
+			}
+			if name == "tcp" && got.sandbox == 0 {
+				t.Errorf("the host read no nonce through a forwarded port %d (%d other connections): %s", got.port, got.other, got.seen)
+			}
+			if name == "udp" && got.sandbox != 0 {
+				t.Errorf("a TCP connection was answered with only UDP forwarded on port %d: %s", got.port, got.seen)
+			}
+		})
+	}
+}
+
+// A listener on the host's own port is not the sandbox: the host's dials
+// open, which is what failed the test in #536, and nothing is said to have
+// reached the sandbox.
+func TestInboundHostListenerIsNotTheSandbox(t *testing.T) {
+	n := needIsolated(t)
+	port := quietPort(t)
+	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			c.Write([]byte("another test's listener"))
+			c.Close()
+		}
+	}()
+	got := inboundAttempt(t, port, func(script string) string { return inNamespace(t, n, nil, script) })
+	if got.other == 0 {
+		t.Fatalf("the host's listener on port %d was never dialled, so the case was not made", port)
+	}
+	if got.reached() {
+		t.Errorf("a listener on the host was taken for the sandbox (%d connections): %s", got.sandbox, got.seen)
 	}
 }
 
