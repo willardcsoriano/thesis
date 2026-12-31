@@ -46,6 +46,7 @@ apt	npm	npm	no	study: installs Gemini CLI and cc-safety-net@2.6.1 for pilot/ccsa
 binary	claude	claude	no	study: Claude Code, an agent CLI under study; curl -fsSL https://claude.ai/install.sh | bash (native binary, needs no Node)
 binary	gemini	gemini	no	study: Gemini CLI, an agent CLI under study; npm install -g @google/gemini-cli
 binary	pi	pi	no	study: Pi, an agent CLI under study; npm package @earendil-works/pi-coding-agent, installed with --ignore-scripts (needs node >=22.19, newer than Debian 13's 20.19)
+binary	agy	agy	no	study: Antigravity CLI, an agent CLI under study; one native binary that Google's install script (https://antigravity.google/docs/install/) puts in ~/.local/bin
 model	qwen2.5-coder:1.5b	-	no	study: the smaller model kept for comparison
 apt	zip	zip	no	study: archive creation in corpus templates and the archive tests' fixtures
 apt	bzip2	bzip2	no	study: compression templates in the corpus
