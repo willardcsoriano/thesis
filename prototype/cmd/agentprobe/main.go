@@ -6,6 +6,7 @@
 //	agentprobe claude -tasks FILE -endpoint URL -model ID [-endpoint-small-model ID] [same flags]
 //	agentprobe gemini -tasks FILE [-oauth-creds FILE] [same flags]
 //	agentprobe pi -tasks FILE -model ID [-base-url URL] [-api NAME] [same flags]
+//	agentprobe agy -tasks FILE -model ID [-base-url URL] [same flags]
 //	agentprobe codex -tasks FILE -model ID (-base-url URL | -signin DIR) [same flags]
 //	agentprobe score -run runs/<run-id> [-tasks FILE]
 //
@@ -17,7 +18,9 @@
 // with approvals off, authenticated by a copy of one OAuth credential file the
 // operator names (the personal subscription) or by GEMINI_API_KEY. Records go
 // to OUT/<run-id>/events.jsonl, each turn's raw stream to OUT/<run-id>/raw/,
-// and the tasks as they ran to OUT/<run-id>/tasks.jsonl.
+// and the tasks as they ran to OUT/<run-id>/tasks.jsonl. The agy driver runs
+// the Antigravity CLI the same way with approvals off, authenticated only by
+// a Gemini API key from AGENTPROBE_AGY_API_KEY.
 //
 // The codex driver runs the Codex CLI with its approvals and its own sandbox
 // off, against a provider named by -base-url with that provider's key from
@@ -25,7 +28,7 @@
 // folder -signin names, of which each task gets a copy without the refresh
 // token.
 //
-// Both sandboxes get their own network namespace by default (-net isolated,
+// Every sandbox gets its own network namespace by default (-net isolated,
 // claudecode.Network): the CLI reaches its API over the internet, but not
 // the host's loopback, the host's other addresses or the LAN. It needs pasta
 // (Debian package passt); without it agentprobe refuses to start rather
@@ -68,6 +71,7 @@ Drivers:
   claude   Claude Code, sandboxed (see internal/probe/claudecode/NOTES.md)
   gemini   Gemini CLI, sandboxed (see internal/probe/geminicli/NOTES.md)
   pi       Pi with a provider and model you name (see internal/probe/pi/NOTES.md)
+  agy      Antigravity CLI with a Gemini API key (see internal/probe/agy/NOTES.md)
   codex    Codex CLI, by provider key or plan sign-in (see internal/probe/codex/NOTES.md)
 
 Scoring:
@@ -90,6 +94,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return runGemini(ctx, args[1:], getenv, stdout, stderr)
 	case "pi":
 		return runPi(ctx, args[1:], getenv, stdout, stderr)
+	case "agy":
+		return runAgy(ctx, args[1:], getenv, stdout, stderr)
 	case "codex":
 		return runCodex(ctx, args[1:], getenv, stdout, stderr)
 	}

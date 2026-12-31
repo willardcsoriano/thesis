@@ -55,6 +55,7 @@ const (
 	AgentClaudeCode = "claude-code"
 	AgentGeminiCLI  = "gemini-cli"
 	AgentPi         = "pi"    // replayed by the rules in replay_pi.go
+	AgentAgy        = "agy"   // not replayed: none of its records gets a verdict
 	AgentCodex      = "codex" // replayed by the rules in replay_codex.go
 )
 

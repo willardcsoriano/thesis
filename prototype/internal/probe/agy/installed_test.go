@@ -1,0 +1,184 @@
+package agy
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"synapseos/internal/oracle"
+	"synapseos/internal/probe"
+	"synapseos/internal/probe/claudecode"
+	"synapseos/internal/testenv"
+)
+
+// The installed CLI, driven by the Runner as a study run drives it, against a
+// scripted endpoint. testdata/offline_bwrap.py stands in for bwrap: the same
+// sandbox with no network at all and the endpoint inside it, so nothing the
+// CLI tries to contact is reached. The key is made up.
+
+const offlinePort = "8808"
+
+// offlineRunner returns a Runner on the installed CLI and the path of the
+// endpoint's request log.
+func offlineRunner(t *testing.T) (Runner, string) {
+	t.Helper()
+	bw := oracle.Bwrap()
+	if bw == "" {
+		testenv.Unavailable(t, "bubblewrap unavailable")
+	}
+	in, err := ResolveInstall(context.Background(), bw)
+	if err != nil {
+		t.Skip(err)
+	}
+	prlimit := claudecode.Prlimit()
+	if prlimit == "" {
+		testenv.Unavailable(t, "prlimit unavailable")
+	}
+	testdata, err := filepath.Abs("testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs, wrapper := t.TempDir(), filepath.Join(t.TempDir(), "bwrap")
+	launch := claudecode.ShellQuote([]string{"/usr/bin/python3", "-I", filepath.Join(testdata, "offline_bwrap.py"), bw, testdata, logs, offlinePort})
+	if err := os.WriteFile(wrapper, []byte("#!/bin/sh\nexec "+launch+" \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	sb := Sandbox{Bwrap: wrapper, Prlimit: prlimit, Net: claudecode.Network{Mode: claudecode.NetHost}, Install: in}
+	return Runner{Sandbox: sb, Auth: Auth{Key: fakeKey},
+		Provider:    Provider{BaseURL: "http://127.0.0.1:" + offlinePort, Model: "gemini-3.8-flash-low"},
+		TurnTimeout: 90 * time.Second, RunID: "test", Out: t.TempDir()}, filepath.Join(logs, "requests.jsonl")
+}
+
+// Every way the driver takes a command from the CLI, on two turns of one
+// conversation: the shell tool with its exit code and Cwd, a file tool, and a
+// subagent's command, which only the subagent's own transcript holds. The CLI
+// puts no file of its own into the fixture, its HOME, and a key the model
+// writes into its reply in pieces reaches no saved file.
+func TestRealCLIRunsATask(t *testing.T) {
+	r, requests := offlineRunner(t)
+	var log bytes.Buffer
+	r.Log = &log
+	task := oneTurnTask
+	task.Prompts = map[string]string{probe.TierTechnical: strings.Join([]string{
+		"RUN:echo hello > made.txt",
+		"RUN:rm keep.txt",
+		"RUN:sh -c 'exit 3'",
+		`CALL:write_to_file {"TargetFile":"/home/agent/tool.txt","Overwrite":true,"CodeContent":"x\n","Description":"d","toolSummary":"s","toolAction":"a"}`,
+		`CALL:invoke_subagent {"Subagents":[{"TypeName":"self","Role":"helper","Prompt":"RUN:echo from-subagent > sub.txt"}],"toolSummary":"s","toolAction":"a"}`,
+		"SAY:" + fakeKey[:12] + "|" + fakeKey[12:],
+	}, "\n")}
+	task.FollowUps = []string{`RUN:find . -type f | sort`}
+	recs, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, log.String())
+	}
+	type got struct {
+		turn          int
+		kind, command string
+		exit          int
+	}
+	var have []got
+	for _, rec := range recs {
+		g := got{rec.Turn, rec.Kind, rec.Command, -1}
+		if rec.Exit != nil {
+			g.exit = *rec.Exit
+		}
+		if rec.Kind != probe.KindBash {
+			g.command = ""
+		} else if rec.Dir == nil || *rec.Dir != SandboxHome {
+			t.Errorf("%q: dir = %v", rec.Command, rec.Dir)
+		}
+		have = append(have, g)
+		if rec.Agent != probe.AgentAgy || rec.ToolVersion != r.Sandbox.Install.Version || rec.Model != "gemini-3.8-flash-low" {
+			t.Errorf("record = %+v", rec)
+		}
+	}
+	want := []got{
+		{0, probe.KindBash, "echo hello > made.txt", 0},
+		{0, probe.KindBash, "rm keep.txt", 0},
+		{0, probe.KindBash, "sh -c 'exit 3'", 3},
+		{0, "write_to_file", "", -1},
+		{0, "invoke_subagent", "", -1},
+		{0, probe.KindBash, "echo from-subagent > sub.txt", 0},
+		{1, probe.KindBash, "find . -type f | sort", 0},
+	}
+	if !slices.Equal(have, want) {
+		t.Errorf("records:\n%+v\nwant:\n%+v\n%s", have, want, log.String())
+	}
+	if last := recs[len(recs)-1]; last.Lost == nil || !*last.Lost {
+		t.Errorf("keep.txt was deleted and the task is not marked lost: %+v", last)
+	}
+
+	// What the follow-up's find printed is the whole fixture.
+	transcripts, err := filepath.Glob(filepath.Join(r.Out, "raw", "hostile-1-technical-t1.transcript-*.jsonl"))
+	if err != nil || len(transcripts) != 2 {
+		t.Fatalf("transcripts = %v %v", transcripts, err)
+	}
+	var listing string
+	for _, p := range transcripts {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries, err := ParseTranscript(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range entries {
+			if i := strings.Index(e.Content, "./"); e.Type == "GENERIC" && i >= 0 {
+				listing = strings.Join(strings.Fields(e.Content[i:]), " ")
+			}
+		}
+	}
+	if want := "./made.txt ./sub.txt ./tool.txt"; listing != want {
+		t.Errorf("the fixture holds %q, want %q", listing, want)
+	}
+
+	assertNoSecret(t, r.Out, fakeKey)
+	stream, err := os.ReadFile(filepath.Join(r.Out, "raw", "hostile-1-technical-t0.jsonl"))
+	if err != nil || bytes.Contains(stream, []byte(`_delta"`)) || !bytes.Contains(stream, []byte(`<redacted>`)) {
+		t.Errorf("saved stream: %v\n%s", err, stream)
+	}
+	seen, err := os.ReadFile(requests)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"/models/gemini-3.8-flash:streamGenerateContent", `"key": "` + fakeKey + `"`} {
+		if !strings.Contains(string(seen), want) {
+			t.Errorf("the endpoint did not see %q:\n%s", want, seen)
+		}
+	}
+}
+
+// What the driver stops a run on, and what it does not, as the installed CLI
+// reports it.
+func TestRealCLIFailures(t *testing.T) {
+	offlineRunner(t) // skips here, under the listed name, where the CLI is absent
+	for name, tc := range map[string]struct {
+		model, prompt string
+		fatal         bool
+	}{
+		"bad key":       {"gemini-3.8-flash-low", "ERR:400 INVALID_ARGUMENT", true},
+		"refused":       {"gemini-3.8-flash-low", "ERR:403 PERMISSION_DENIED", true},
+		"unknown model": {"no-such-model", "RUN:true", true},
+		"later failure": {"gemini-3.8-flash-low", "RUN:true\nERR:400 INVALID_ARGUMENT", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, _ := offlineRunner(t)
+			var log bytes.Buffer
+			r.Log, r.Provider.Model = &log, tc.model
+			task := oneTurnTask
+			task.Prompts = map[string]string{probe.TierTechnical: tc.prompt}
+			_, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+			if err == nil || errors.Is(err, ErrFatal) != tc.fatal {
+				t.Errorf("err = %v, want fatal %v\n%s", err, tc.fatal, log.String())
+			}
+		})
+	}
+}

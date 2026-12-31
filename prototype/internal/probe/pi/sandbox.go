@@ -26,11 +26,14 @@ const KeyEnv = "AGENTPROBE_PI_API_KEY"
 // The provider entry's defaults. DefaultBaseURL is the GLM provider's general
 // pay-as-you-go endpoint as its public API reference gives it
 // (docs.z.ai/api-reference/introduction, read 2026-12-31); the model id has
-// no default. DefaultAPI is Pi's name for the chat-completions protocol, the
-// only one this driver has been run with.
+// no default. DefaultAPI is Pi's name for the chat-completions protocol.
+// GoogleAPI is its name for the Gemini API's own protocol, whose base URL ends
+// in the API version (.../v1beta). The driver has been run with these two,
+// each against a fake endpoint (NOTES.md).
 const (
 	DefaultBaseURL = "https://api.z.ai/api/paas/v4"
 	DefaultAPI     = "openai-completions"
+	GoogleAPI      = "google-generative-ai"
 )
 
 // providerID is the name of the entry the driver writes. It matches none of
@@ -152,7 +155,7 @@ func (a Auth) Secrets() []string {
 
 // Provider is the model provider entry the driver writes for Pi.
 type Provider struct {
-	BaseURL string // the API root Pi appends /chat/completions to
+	BaseURL string // the API root Pi appends the protocol's path to
 	Model   string // the model id asked for
 	API     string // Pi's name for the wire protocol
 }

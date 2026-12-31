@@ -72,8 +72,9 @@ type Record struct {
 	Endpoint string `json:"endpoint,omitempty"`
 	Profile  string `json:"profile"` // "bash", "bash+files", or the CLI's own tool set ("native")
 	// Agent names the CLI behind a cli-driver record (AgentClaudeCode,
-	// AgentGeminiCLI). Replay needs it to track the shell's working directory
-	// the way that CLI does; records without it are recognised by model name.
+	// AgentGeminiCLI, AgentPi, AgentAgy). Replay needs it to track the shell's
+	// working directory the way that CLI does, and gives no verdict for one it
+	// does not know; records without it are recognised by model name.
 	Agent string `json:"agent,omitempty"`
 	// Layout is where the agent's sandbox put the task's fixture, which
 	// replay must reproduce: LayoutHome, or "" for runs before it

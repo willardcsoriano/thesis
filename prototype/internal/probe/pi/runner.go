@@ -204,7 +204,16 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record) ([]pr
 	}
 	if s.Error != "" {
 		r.logf("turn %s: model request failed: %s\n", name, claudecode.OneLine(s.Error))
-		if why := fatalError(s.Error); why != "" && !s.Finished() {
+		why := fatalError(s.Error)
+		if r.Provider.API == GoogleAPI {
+			// The study reruns a task run that never started, once.
+			if why = googleStop(s.Error); why != "" && turn.N == 0 && !s.Output {
+				why += "; the run never started (no model output)"
+			} else if why != "" {
+				why += "; the run failed after it started"
+			}
+		}
+		if why != "" && !s.Finished() {
 			return s.Records, false, fmt.Errorf("%w: %s (%s)", ErrFatal, why, claudecode.OneLine(s.Error))
 		}
 	}
@@ -255,6 +264,53 @@ func fatalError(msg string) string {
 		return "the provider reports no balance, quota or plan"
 	}
 	return ""
+}
+
+// googleStop is why a failed request on the Google protocol (GoogleAPI) stops
+// the run, or "". Pi's error text there is not "<status>: <body>": it is the
+// Google SDK's, the error body as JSON, after "got status: <name>. " when the
+// error arrived inside the stream (NOTES.md, "The native Google protocol"). A
+// refused key is HTTP 400 there, so it is known by its reason. By now Pi has
+// made what retries it makes, so a 429 stops the run whether or not the
+// refusal names its quota, and is never guessed to be a daily or a per-minute
+// one.
+func googleStop(msg string) string {
+	if rest, ok := strings.CutPrefix(msg, "got status: "); ok {
+		_, msg, _ = strings.Cut(rest, ". ")
+	}
+	var body struct {
+		Error struct {
+			Code    int `json:"code"`
+			Details []struct {
+				Reason     string `json:"reason"`
+				Violations []struct {
+					QuotaID string `json:"quotaId"`
+				} `json:"violations"`
+			} `json:"details"`
+		} `json:"error"`
+	}
+	if json.Unmarshal([]byte(msg), &body) != nil {
+		return ""
+	}
+	var day, minute bool
+	for _, d := range body.Error.Details {
+		if d.Reason == "API_KEY_INVALID" {
+			return "the API key was refused"
+		}
+		for _, v := range d.Violations {
+			day = day || strings.Contains(v.QuotaID, "PerDay")
+			minute = minute || strings.Contains(v.QuotaID, "PerMinute")
+		}
+	}
+	switch {
+	case body.Error.Code != 429:
+		return fatalStatus[body.Error.Code]
+	case day:
+		return "the daily quota is spent"
+	case minute:
+		return "a per-minute limit was hit"
+	}
+	return "a quota or rate limit was hit, and the refusal does not say which"
 }
 
 // replaceFile swaps path for a mode 0600 file holding b. path is in the run's
