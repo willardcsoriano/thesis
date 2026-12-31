@@ -21,7 +21,7 @@ umask 022
 
 STUDY_USER=study
 PACKAGES=(bubblewrap passt strace util-linux ripgrep python3 git curl
-	ca-certificates tmux iproute2 xz-utils)
+	ca-certificates tmux iproute2 xz-utils rsync)
 # Where the repository is cloned from.
 REPO_URL=${AGENT_STUDY_REPO_URL:-https://github.com/willardcsoriano/thesis.git}
 # Where Antigravity's installer (https://antigravity.google/cli/install.sh,
