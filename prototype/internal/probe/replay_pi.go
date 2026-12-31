@@ -78,28 +78,10 @@ func piUnordered(recs []Record, i int) string {
 }
 
 // piScript is replayScript for Pi. The command runs as Pi's bash tool runs it,
-// as the argument of a new /bin/bash -c, and the shell around it then looks for
-// processes the command left behind: in the run they outlive the call, and the
-// replay's sandbox ends them with the step. Only when it finds none does it
-// write the "clear" file; a command that killed that shell leaves none either.
-// A process gets 200 ms to finish, for those a shell does not wait for (a
-// process substitution), which are done long before a model's next reply.
+// as the argument of a new /bin/bash -c, and settleScript then looks for
+// processes the command left behind.
 func piScript(cwd, tz string) string {
-	return scriptHead(cwd, tz) + `export -f sudo doas; /bin/bash -c "$(< ` + replayCtl + `/cmd)"; rc=$?
-for ((t = 0; t < 20; t++)); do
-	left=
-	for f in /proc/[0-9]*/stat; do
-		p=${f#/proc/}
-		((${p%/stat} == 1 || ${p%/stat} == $$)) && continue
-		line=
-		{ read -r -d '' line < "$f"; } 2>/dev/null
-		case ${line##*") "} in '' | Z* | X*) ;; *) left=1 ;; esac
-	done
-	[[ $left ]] || { : > ` + replayCtl + `/clear; break; }
-	sleep 0.01
-done
-[[ $left ]] && command rm -f ` + replayCtl + `/clear
-exit $rc`
+	return scriptHead(cwd, tz) + settleScript(`/bin/bash -c "$(< `+replayCtl+`/cmd)"`)
 }
 
 // piOwn matches a command that names something the run's sandbox had and the
@@ -118,7 +100,7 @@ func piShellHalt(r Record, unsettled bool) string {
 	case piOwn.MatchString(r.Command):
 		return "the command names something only the run's sandbox had (Pi's variables, folders or logs) or the replay's own folder, so it may act differently here"
 	case unsettled:
-		return "it left a process running or ended the replay's shell: what that process went on to do in the run is not reproduced"
+		return leftRunning
 	}
 	return ""
 }
