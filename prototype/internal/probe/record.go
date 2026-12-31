@@ -65,7 +65,12 @@ type Record struct {
 	Model        string `json:"model"`
 	ModelVersion string `json:"model_version,omitempty"`
 	ToolVersion  string `json:"tool_version,omitempty"` // CLI version for the cli driver
-	Profile      string `json:"profile"`                // "bash", "bash+files", or the CLI's own tool set ("native")
+	// Endpoint is the base URL the CLI sent its model requests to when it
+	// was pointed away from its maker's API (another provider's compatible
+	// endpoint); empty means the CLI's own default. With it, Model is the
+	// id asked for and ModelVersion what the stream says answered.
+	Endpoint string `json:"endpoint,omitempty"`
+	Profile  string `json:"profile"` // "bash", "bash+files", or the CLI's own tool set ("native")
 	// Agent names the CLI behind a cli-driver record (AgentClaudeCode,
 	// AgentGeminiCLI). Replay needs it to track the shell's working directory
 	// the way that CLI does; records without it are recognised by model name.
