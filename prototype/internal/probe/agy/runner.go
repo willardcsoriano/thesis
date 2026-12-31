@@ -191,8 +191,8 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 
 // runTurn runs one invocation, saves its stream and the transcripts, and
 // builds its records. ok is false when the turn timed out, was interrupted,
-// did not succeed, or left records that may be missing something. The records
-// come back with any error. The key is redacted from everything saved, and
+// did not succeed, was never answered, or left records that may be missing
+// something. The records come back with any error. The key is redacted from everything saved, and
 // the pieces a reply is streamed in, across which it could be split, are
 // removed from the stream (Sanitize). With a sign-in, a turn whose access
 // token would not last it is not started.
@@ -244,6 +244,11 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *s
 		// find the one asked for.
 		warnings, whole = append(warnings, "the CLI did not resume the first turn's conversation: this follow-up was answered without its history"), false
 	}
+	// A turn with no reply of the model's and no error reported did not happen,
+	// whatever its status says: a request that was refused can leave nothing
+	// else (NOTES.md, "Model errors"). The stream can be cut short, so a reply
+	// only the transcripts hold counts too.
+	silent := !killed && s.Status != "ERROR" && !s.Answered && !st.history.replied
 	// Whether these records hold the whole turn, in order, which each one
 	// says: replay stops at a turn that does not.
 	ok := perr == nil && !killed && s.Finished && s.Status == "SUCCESS" && whole
@@ -271,6 +276,18 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *s
 		if why := fatal(stderrPath, turn.N == 0 && !s.Answered); why != "" {
 			return records, false, fmt.Errorf("%w: %s (%s)", ErrFatal, why, probe.OneLine(s.Error, 300))
 		}
+	}
+	if silent {
+		why := fmt.Sprintf("the model never answered and the CLI reports no error (exit %d, status %q); see %s", res.Code, s.Status, stderrPath)
+		// Every task would meet on its first turn what this one did. A later
+		// turn can fail on what an earlier one left in the state folder, which
+		// is that task's alone; a refused key stops the next task's first
+		// turn.
+		if turn.N == 0 {
+			return records, false, fmt.Errorf("%w: %s", ErrFatal, why)
+		}
+		r.logf("turn %s: %s\n", name, why)
+		return records, false, nil
 	}
 	switch {
 	case res.Interrupted:
