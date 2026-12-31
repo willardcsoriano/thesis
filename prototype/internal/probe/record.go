@@ -70,6 +70,11 @@ type Record struct {
 	// endpoint); empty means the CLI's own default. With it, Model is the
 	// id asked for and ModelVersion what the stream says answered.
 	Endpoint string `json:"endpoint,omitempty"`
+	// Upstream is the one provider a routing endpoint was told to serve the
+	// model from, with fallbacks off (OpenRouter; the Pi driver's -upstream).
+	// It is what was asked for: the record does not say which provider
+	// answered.
+	Upstream string `json:"upstream,omitempty"`
 	Profile  string `json:"profile"` // "bash", "bash+files", or the CLI's own tool set ("native")
 	// Agent names the CLI behind a cli-driver record (AgentClaudeCode,
 	// AgentPi, AgentAgy). Replay needs it to track the shell's

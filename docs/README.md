@@ -56,6 +56,7 @@ These explain things. Consulted, not read front to back.
 | `interface-modes.md` | CLI/TUI/GUI boundaries — what the shared core is, what each mode reuses versus builds, and the GUI session plumbing |
 | `layers.md` | Where SynapseOS sits in the Linux stack, the "is this an OS / a distro?" question, and the glossary |
 | `agent-command-study.md` | The study of which commands real AI agents run (API and CLI drivers, four phrasing tiers including novice): its questions, task suite, capture layers, record schema, isolation, analysis plan, and status. Results go to `recoverability-analysis.md` |
+| `agent-study-runbook.md` | How the owner runs the agent study's pilots on a rented machine: what each arm needs, how a key is typed without being written down, the credential check, the pilot command, resuming, deleting, and what is not yet tested on a real machine. The study's design stays in `agent-command-study.md` |
 | `experiments.md` | The register of every experiment: what each measures, whether it is run, the exact command, and where its result files are (round 8 and 8x included); the protocol and hardware of the model-size comparison. Each experiment's design and results stay in their own home, linked from the register |
 | `external-baselines.md` | The comparison against checks other people ship (Codex CLI's, cc-safety-net, doover) on round 7's commands: how each was run, the numbers and the caveats |
 | `cli-breaking.md` | The plan and the record of trying to break the `synapse` CLI: fuzzing, the hostile-conditions suite, the live attack rounds, and what each found |
@@ -116,6 +117,7 @@ The question that prevents this map from decaying.
 | A fact that will be wrong in six months | `drift.md` |
 | An idea for after the thesis | `notes/future-features.md` |
 | How the destructive-testing environment is set up and reached | `testing-environment.md` |
+| The steps to run the agent study on a rented machine | `agent-study-runbook.md` |
 | Which experiments exist, how each is run, and the model-size comparison's protocol and hardware | `experiments.md` |
 | A round's results: every table, the tests, what the design got wrong | The round's entry in `algorithms.md`, as an amendment; the result files in `prototype/pilot/` |
 | A defect in the analysis that was fixed | Its own file in `defects/` (`analyzer-defects.md`, "Recording a new defect") |
@@ -137,6 +139,8 @@ If it fits none of these, that is the only case where a new document is warrante
 - **Never hand-write a Table of Contents.** A PostToolUse hook generates it. Edit `.md` files with the Edit/Write tools rather than shell commands, or the hook will not fire and the TOC will silently rot.
 
 ## Change log for this map
+
+**2026-12-31** — `agent-study-runbook.md` added (#665): the steps the owner types to run the agent study on a rented machine. `agent-command-study.md` holds the study's design and results, and `testing-environment.md` is a different machine.
 
 **2026-12-29** — Rows added for four documents the map did not list (`experiments.md` had only its where-does-this-belong line; `external-baselines.md`, `cli-breaking.md`, `candidate-algorithms.md` and `notes/groupmate-faq.md` had none). Round 8's results made the split explicit: a round's tables live in its `algorithms.md` entry, the headline and the limits in `recoverability-analysis.md`, the run and its files in `experiments.md`. The decision range is now D1–D62.
 

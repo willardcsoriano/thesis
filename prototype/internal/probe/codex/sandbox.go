@@ -51,10 +51,10 @@ const (
 // providerID names the one provider entry the driver defines in key mode.
 const providerID = "agentprobe"
 
-const (
-	packageName = "@openai/codex"
-	authFile    = "auth.json"
-)
+// NPMPackage is the Codex CLI's npm package.
+const NPMPackage = "@openai/codex"
+
+const authFile = "auth.json"
 
 // withheld replaces the sign-in's refresh token in the sandbox's copy.
 const withheld = "agentprobe-withheld"
@@ -101,7 +101,7 @@ func ResolveInstall() (Install, error) {
 		}
 	}
 	for dir := filepath.Dir(real); ; {
-		if npmName(dir) == packageName {
+		if npmName(dir) == NPMPackage {
 			// Where node would find the platform package from the launcher's.
 			for _, c := range []string{filepath.Join(dir, "node_modules", "@openai", t.pkg), filepath.Join(filepath.Dir(dir), t.pkg), dir} {
 				if in, ok := vendorDir(filepath.Join(c, "vendor", t.triple), t.triple); ok {
@@ -112,7 +112,7 @@ func ResolveInstall() (Install, error) {
 		}
 		up := filepath.Dir(dir)
 		if up == dir {
-			return Install{}, fmt.Errorf("%s is neither a native codex in its vendor folder nor inside an %s package", real, packageName)
+			return Install{}, fmt.Errorf("%s is neither a native codex in its vendor folder nor inside an %s package", real, NPMPackage)
 		}
 		dir = up
 	}

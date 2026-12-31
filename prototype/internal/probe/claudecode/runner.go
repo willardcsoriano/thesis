@@ -31,6 +31,8 @@ type Runner struct {
 	RunID       string
 	Out         string    // runs/<run-id>; raw streams go in Out/raw
 	Log         io.Writer // progress and warnings; never receives the token
+
+	testAPI string // where Check sends a plan token; only tests set it
 }
 
 // Turn is one planned CLI invocation of a task.
