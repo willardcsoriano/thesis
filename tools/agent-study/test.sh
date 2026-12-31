@@ -34,6 +34,12 @@ check() { # DESCRIPTION COMMAND...
 	shift
 	if "$@"; then pass "$what"; else fail "$what"; fi
 }
+exits() { # STATUS COMMAND...: it ends with exactly that exit status
+	local want=$1 rc=0
+	shift
+	"$@" || rc=$?
+	[ "$rc" = "$want" ]
+}
 has() { grep -qF -- "$2" "$1"; }
 lacks() { ! grep -qF -- "$2" "$1"; }
 
@@ -82,7 +88,8 @@ script_file "$fix/agentprobe" '[ "$1" = pins ] && cat "$FIXTURES/pins"'
 
 fake_go='case "$1" in
 env) echo go'$go_v' ;;
-build) echo "go build" >>"$FAKE_LOG"; cp "$FIXTURES/agentprobe" "$3" ;;
+build) [ ! -e "$FIXTURES/build-exits" ] || exit "$(cat "$FIXTURES/build-exits")"
+	echo "go build" >>"$FAKE_LOG"; cp "$FIXTURES/agentprobe" "$3" ;;
 esac'
 # The fake npm installs a command that reports the version asked for, or the
 # one FIXTURES/serves-NAME gives instead.
@@ -249,43 +256,65 @@ pins "$codex_v"
 
 echo 9.9.9 >"$fix/serves-pi"
 h=$work/mismatch
-check "a tool at another version fails the setup" fails setup "$h" -- user "$commit1"
+check "a tool at another version ends the setup with status 3" exits 3 setup "$h" -- user "$commit1"
 check "  the table names it" grep -qE "^pi +$pi_v +9.9.9  MISMATCH\$" "$work/out"
 check "  and the others are still installed" grep -qE "^codex +$codex_v +$codex_v\$" "$work/out"
-check "setup.sh check fails on it too" fails setup "$h" -- check
+check "  and says which state that is" has "$work/out" "everything installed, but"
+check "  a second run says the same" exits 3 setup "$h" -- user "$commit1"
+check "setup.sh check gives 3 for it too" exits 3 setup "$h" -- check
 check "  but not for a tool that matches" setup "$h" -- check codex
 check "  and fails on a tool no pin names" fails setup "$h" -- check nothing
+# A mismatch is status 3 only when it is the one thing wrong.
+sed -i 's/"sha512":"./"sha512":"z/' "$fix/linux_amd64.json"
+h=$work/mismatch-and-failure
+check "a mismatch beside a failed step is status 1, not 3" exits 1 setup "$h" -- user "$commit1"
+check "  with both shown" grep -qE "^pi +$pi_v +9.9.9  MISMATCH\$" "$work/out"
+check "  and the failed one named" has "$work/out" "did not install: agy"
+make_agy "$agy_v"
+echo nothing >"$fix/serves-pi"
+h=$work/silent
+check "a tool that reports no version is status 1, not 3" exits 1 setup "$h" -- user "$commit1"
+check "  shown as missing" grep -qE "^pi +$pi_v +missing  MISMATCH\$" "$work/out"
 rm "$fix/serves-pi"
+echo 3 >"$fix/build-exits"
+h=$work/build-three
+check "a step that itself fails with status 3 is status 1" exits 1 setup "$h" -- user "$commit1"
+rm "$fix/build-exits"
 
 make_agy 1.1.0
 h=$work/agy-moved
-check "a newer Antigravity than the pin fails the setup" fails setup "$h" -- user "$commit1"
+check "a newer Antigravity than the pin is status 3" exits 3 setup "$h" -- user "$commit1"
 check "  saying which version is served" has "$work/out" "serves version 1.1.0"
 check "  the table names it" grep -qE "^agy +$agy_v +1.1.0  MISMATCH\$" "$work/out"
 : >"$log"
-check "  and it is not downloaded again" fails setup "$h" -- user "$commit1"
+check "  and it is not downloaded again" exits 3 setup "$h" -- user "$commit1"
 check "  only its manifest is read" lacks "$log" agy.tar.gz
+# The vendor moves again and that download fails: the old copy stays, so the
+# table still shows only a different version, and the failed step wins.
+printf '{"version":"1.2.0","url":"https://example.invalid/agy.tar.gz","sha512":"%0128d"}\n' 0 >"$fix/linux_amd64.json"
+check "a failed upgrade that leaves the old copy is status 1, not 3" exits 1 setup "$h" -- user "$commit1"
+check "  with the old version in the table" grep -qE "^agy +$agy_v +1.1.0  MISMATCH\$" "$work/out"
 make_agy "$agy_v"
 
 sed -i 's/"sha512":"./"sha512":"z/' "$fix/linux_amd64.json"
 h=$work/bad-agy
-check "a manifest with no sha512 installs no Antigravity" fails setup "$h" -- user "$commit1"
+check "a manifest with no sha512 installs no Antigravity" exits 1 setup "$h" -- user "$commit1"
 check "  none" test ! -e "$h/.local/bin/agy"
 printf '{"version":"%s","url":"https://example.invalid/agy.tar.gz","sha512":"%0128d"}\n' "$agy_v" 0 >"$fix/linux_amd64.json"
 h=$work/wrong-agy
-check "an Antigravity download that does not match its sha512 is not installed" fails setup "$h" -- user "$commit1"
+check "an Antigravity download that does not match its sha512 is not installed" exits 1 setup "$h" -- user "$commit1"
 check "  none" test ! -e "$h/.local/bin/agy"
 make_agy "$agy_v"
 
 echo tampered >>"$fix/node-v$node_v-linux-x64.tar.xz"
 h=$work/bad-node
-check "a Node download that does not match its checksum is not installed" fails setup "$h" -- user "$commit1"
+check "a Node download that does not match its checksum is not installed" exits 1 setup "$h" -- user "$commit1"
 check "  nothing of it" test ! -e "$h/.local/node"
 check "  and says so" has "$work/out" "does not match"
 make_node
 echo tampered >>"$fix/go$go_v.linux-amd64.tar.gz"
 h=$work/bad-go
-check "a Go download that does not match its checksum is not installed" fails setup "$h" -- user "$commit1"
+check "a Go download that does not match its checksum is not installed" exits 1 setup "$h" -- user "$commit1"
 check "  nothing of it" test ! -e "$h/.local/go"
 make_go
 

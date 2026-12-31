@@ -9,8 +9,13 @@
 #   setup.sh check [TOOL]  compare each installed tool with its pin
 #
 # Safe to run again: each step looks before it acts. It holds no agent tool's
-# version: `agentprobe pins`, built from the clone, does. It exits 0 only when
-# every step succeeded and every installed version matched.
+# version: `agentprobe pins`, built from the clone, does.
+#
+# Exit status of `user`, which tools/rent/hold.sh decides by:
+#   0      every step succeeded and every installed version matched
+#   3      every step succeeded and the only problem is a version that differs
+#   other  a step failed, or a tool reports no version at all
+# `check` gives the same three for the tools it names.
 #
 # Node comes from nodejs.org, not from apt: Debian 13 ships Node 20 and Pi
 # needs 22.19 or later (its package.json "engines"), so the version is a pin
@@ -32,6 +37,8 @@ REPO=$HOME/thesis
 STATE=$HOME/.local/agent-study
 BIN=$HOME/.local/bin
 AGENTPROBE=${AGENTPROBE:-$BIN/agentprobe}
+MISMATCH_EXIT=3
+mismatch_only= # set just before leaving with MISMATCH_EXIT
 
 say() { printf 'setup: %s\n' "$*"; }
 die() {
@@ -310,7 +317,9 @@ read_pins() {
 	done <<<"$out"
 }
 
-check_versions() { # [TOOL...]: prints the table; fails on any mismatch
+# check_versions prints the table, and returns 0 when every version matches, 1
+# when a tool reports none, and MISMATCH_EXIT when one only reports another.
+check_versions() { # [TOOL...]
 	read_pins
 	local pin name version how have note bad=0 shown=0
 	printf '%-7s %-10s %s\n' tool pinned installed
@@ -324,7 +333,11 @@ check_versions() { # [TOOL...]: prints the table; fails on any mismatch
 			note=$have
 		else
 			note="${have:-missing}  MISMATCH"
-			bad=1
+			if [ -z "$have" ]; then
+				bad=1
+			elif [ "$bad" = 0 ]; then
+				bad=$MISMATCH_EXIT
+			fi
 		fi
 		printf '%-7s %-10s %s\n' "$name" "$version" "$note"
 		shown=$((shown + 1))
@@ -347,6 +360,19 @@ attempt() { # NAME COMMAND...: a failed tool does not stop the others
 	[ "$rc" = 0 ] || FAILED+=("$name")
 }
 
+# finish removes the temporary folder. MISMATCH_EXIT is this script's own word
+# for "only a version differs", so a command that happens to fail with it (curl
+# and others use small numbers too) is turned into a plain failure.
+finish() {
+	local rc=$?
+	chmod -R u+w "$TMP"
+	rm -r "$TMP"
+	if [ "$rc" = "$MISMATCH_EXIT" ] && [ -z "$mismatch_only" ]; then
+		rc=1
+	fi
+	exit "$rc"
+}
+
 user_setup() {
 	[[ $commit =~ ^[0-9a-f]{40}$ ]] ||
 		die "COMMIT must be a full commit id, 40 characters of 0-9 and a-f"
@@ -363,7 +389,7 @@ user_setup() {
 	exec 9>>"$STATE/setup.lock"
 	flock -n 9 || die "another setup is running"
 	TMP=$(mktemp -d "$STATE/tmp.XXXXXX")
-	trap 'chmod -R u+w "$TMP"; rm -r "$TMP"' EXIT
+	trap finish EXIT
 
 	clone_repo
 	install_go
@@ -391,9 +417,14 @@ user_setup() {
 	done
 
 	local bad=0
-	check_versions || bad=1
+	check_versions || bad=$?
 	[ ${#FAILED[@]} -eq 0 ] || die "these did not install: ${FAILED[*]}"
-	[ "$bad" = 0 ] || die "a tool is not at its pinned version (MISMATCH above)"
+	if [ "$bad" = "$MISMATCH_EXIT" ]; then
+		say "everything installed, but a tool is not at its pinned version (MISMATCH above): do not run that tool's batch" >&2
+		mismatch_only=1
+		exit "$MISMATCH_EXIT"
+	fi
+	[ "$bad" = 0 ] || die "a tool reports no version (missing above), so it did not install or cannot run"
 	say "ready; next: bash $REPO/tools/agent-study/preflight.sh"
 }
 
