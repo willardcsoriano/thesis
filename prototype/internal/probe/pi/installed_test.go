@@ -184,7 +184,10 @@ func TestRealCLIUpstreamPin(t *testing.T) {
 		{"deepseek", `{"allow_fallbacks":false,"only":["deepseek"]}`},
 	} {
 		base, log := fakeEndpoint(t)
-		r := installedRunner(t, sb, Provider{BaseURL: base, Model: "fake-model", API: DefaultAPI, Upstream: tc.upstream})
+		// OpenRouter's ids hold a slash, which Pi must send as written and
+		// not read as a provider's name.
+		const model = "z-ai/fake-model"
+		r := installedRunner(t, sb, Provider{BaseURL: base, Model: model, API: DefaultAPI, Upstream: tc.upstream})
 		recs, err := r.RunTask(context.Background(), task, probe.TierTechnical)
 		if err != nil {
 			t.Fatalf("pin %q: %v", tc.upstream, err)
@@ -202,10 +205,14 @@ func TestRealCLIUpstreamPin(t *testing.T) {
 		}
 		for _, line := range lines {
 			var req struct {
+				Model    string          `json:"model"`
 				Provider json.RawMessage `json:"provider"`
 			}
 			if err := json.Unmarshal([]byte(line), &req); err != nil {
 				t.Fatal(err)
+			}
+			if req.Model != model {
+				t.Errorf("pin %q: request asked for model %q, want %q", tc.upstream, req.Model, model)
 			}
 			var got bytes.Buffer
 			if len(req.Provider) > 0 {
