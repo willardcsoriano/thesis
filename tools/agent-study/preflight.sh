@@ -71,12 +71,9 @@ driver() { # NAME: prints why NAME is not ready, or nothing
 	local name=$1 pkg tools=("$1") tests out rc=0
 	case "$name" in
 	claude) pkg=claudecode ;;
-	codex) pkg=codex ;;
+	codex) pkg=codex tools+=(node) ;; # both start through `env node`
 	agy) pkg=agy ;;
-	pi)
-		pkg=pi
-		tools+=(node)
-		;;
+	pi) pkg=pi tools+=(node) ;;
 	*)
 		echo "this script knows no tests for it"
 		return 0

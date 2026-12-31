@@ -364,7 +364,10 @@ check "  saying it is missing" grep -qE "^pi +not ready: .*missing MISMATCH" "$w
 script_file "$ph/.local/bin/pi" "echo $pi_v"
 script_file "$ph/.local/bin/node" "echo v1.0.0"
 check "preflight fails on the wrong Node" fails preflight
-check "  for the driver that needs it" grep -qE "^pi +not ready: .*node $node_v 1.0.0 MISMATCH" "$work/out"
+for name in codex pi; do
+	check "  for $name, which runs on it" grep -qE "^$name +not ready: .*node $node_v 1.0.0 MISMATCH" "$work/out"
+done
+check "  and not for claude, which does not" grep -qE "^claude +ready\$" "$work/out"
 
 # --- the key typed at a hidden prompt ----------------------------------------
 
