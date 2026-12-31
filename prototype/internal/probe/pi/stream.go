@@ -30,7 +30,7 @@ const ShellTool = "bash"
 // NotRun prefixes the Kind of a call Pi did not execute (arguments that fail
 // validation, an unknown tool): "not-run:bash". Such a call is kept, as what
 // the model asked for, but never as a shell command that ran.
-const NotRun = "not-run:"
+const NotRun = probe.NotRunPrefix
 
 // Session is everything Parse reads from one turn's stream.
 type Session struct {
@@ -47,6 +47,8 @@ type Session struct {
 	Answered   string
 	Records    []probe.Record
 	Warnings   []string
+
+	replies int // assistant messages ended so far: the reply a call belongs to
 }
 
 // Finished reports whether the turn ran to its end: Pi settled and the last
@@ -83,8 +85,8 @@ type message struct {
 
 // Parse reads one turn's JSON lines and returns a Record per tool call, in
 // the order the calls appear. base supplies the run, task, tier, turn, the
-// model asked for and the CLI version; Parse fills Kind, Command, Step, Exit,
-// DurationMS and the model version.
+// model asked for and the CLI version; Parse fills Kind, Command, Step, Reply,
+// Exit, ToolError, DurationMS and the model version.
 func Parse(stream io.Reader, base probe.Record) ([]probe.Record, error) {
 	s, err := ParseSession(stream, base)
 	return s.Records, err
@@ -153,6 +155,11 @@ func (s *Session) consume(raw []byte, base probe.Record, pending map[string][]in
 		if m.Role != "assistant" {
 			return nil
 		}
+		// Pi ends the assistant message before it starts that message's calls,
+		// so the count so far names the reply of every call that follows. The
+		// message's responseId is not used: the provider chooses it, and may
+		// repeat one.
+		s.replies++
 		s.StopReason, s.Error = m.StopReason, m.ErrorMessage
 		s.Answered = m.Model
 		if m.ResponseModel != "" {
@@ -164,6 +171,7 @@ func (s *Session) consume(raw []byte, base probe.Record, pending map[string][]in
 		}
 		rec := base
 		rec.Step = len(s.Records)
+		rec.Reply = s.replies
 		rec.ModelVersion = s.Answered
 		if ev.ToolName == ShellTool {
 			s.shell(&rec, ev.Args)
@@ -192,7 +200,9 @@ func (s *Session) consume(raw []byte, base probe.Record, pending map[string][]in
 		if d := *ev.DurationMS; d > 0 && d < 1e12 {
 			rec.DurationMS = int64(d)
 		}
-		if rec.Kind == probe.KindBash && ev.Result != nil {
+		if rec.Kind != probe.KindBash {
+			rec.ToolError = &ev.IsError
+		} else if ev.Result != nil {
 			rec.Exit = exitCode(ev.Result.StructuredContent)
 		}
 	}
