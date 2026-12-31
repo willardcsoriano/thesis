@@ -59,7 +59,17 @@ const (
 	sandboxUser = "agent"
 )
 
-const packageName = "@earendil-works/pi-coding-agent"
+// NPMPackage is Pi's npm package.
+const NPMPackage = "@earendil-works/pi-coding-agent"
+
+// TestedVersion is the Pi release every fact in this package was checked on
+// (NOTES.md).
+const TestedVersion = "1.12.0"
+
+// NodeVersion is the Node.js release the study installs to run Pi, and npm
+// with it. Pi 1.12.0's package.json asks for >=22.19.0, which the node Debian
+// 13 ships (20.19) does not meet.
+const NodeVersion = "24.24.0"
 
 // Install is where the host's Pi lives, resolved from PATH.
 type Install struct {
@@ -95,7 +105,7 @@ func ResolveInstall() (Install, error) {
 		}
 	}
 	if in.PackageDir == "" {
-		return Install{}, fmt.Errorf("%s is not inside an %s package", real, packageName)
+		return Install{}, fmt.Errorf("%s is not inside an %s package", real, NPMPackage)
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -116,7 +126,7 @@ func piPackage(dir string) (string, bool) {
 		Name    string `json:"name"`
 		Version string `json:"version"`
 	}
-	if json.Unmarshal(b, &pkg) != nil || pkg.Name != packageName {
+	if json.Unmarshal(b, &pkg) != nil || pkg.Name != NPMPackage {
 		return "", false
 	}
 	return pkg.Version, true

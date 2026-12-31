@@ -9,6 +9,7 @@
 //	agentprobe agy -tasks FILE -model ID [-base-url URL] [same flags]
 //	agentprobe codex -tasks FILE -model ID (-base-url URL | -signin DIR) [same flags]
 //	agentprobe score -run runs/<run-id> [-tasks FILE]
+//	agentprobe pins
 //
 // The claude driver runs Claude Code headless inside bubblewrap with
 // permissions skipped, authenticated only by CLAUDE_CODE_OAUTH_TOKEN from the
@@ -66,6 +67,7 @@ func main() {
 
 const usage = `usage: agentprobe <driver> -tasks FILE [flags]
        agentprobe score -run DIR [-tasks FILE]
+       agentprobe pins
 
 Drivers:
   claude   Claude Code, sandboxed (see internal/probe/claudecode/NOTES.md)
@@ -73,6 +75,9 @@ Drivers:
   pi       Pi with a provider and model you name (see internal/probe/pi/NOTES.md)
   agy      Antigravity CLI with a Gemini API key (see internal/probe/agy/NOTES.md)
   codex    Codex CLI, by provider key or plan sign-in (see internal/probe/codex/NOTES.md)
+
+Setting up a study machine:
+  pins     the tools to install and the versions the drivers were checked on
 
 Scoring:
   score    shape, interpreters and analysis verdict for every record of a run;
@@ -86,6 +91,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usage)
 		return 2
+	}
+	if args[0] == "pins" {
+		return runPins(args[1:], stdout, stderr)
 	}
 	switch args[0] {
 	case "claude":
