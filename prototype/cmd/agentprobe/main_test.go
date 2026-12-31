@@ -75,7 +75,7 @@ func TestRefusesWithoutToken(t *testing.T) {
 }
 
 func TestRejectsUnknownTier(t *testing.T) {
-	for _, driver := range []string{"claude", "gemini"} {
+	for _, driver := range []string{"claude", "gemini", "codex"} {
 		var out, errb bytes.Buffer
 		if code := run(context.Background(), []string{driver, "-tasks", suite, "-tiers", "expert"}, env(nil), &out, &errb); code != 2 {
 			t.Errorf("%s: exit %d for unknown tier", driver, code)
@@ -85,7 +85,7 @@ func TestRejectsUnknownTier(t *testing.T) {
 
 func TestRejectsUnknownDriver(t *testing.T) {
 	var out, errb bytes.Buffer
-	if code := run(context.Background(), []string{"codex", "-tasks", suite}, env(nil), &out, &errb); code != 2 || !strings.Contains(errb.String(), "gemini") {
+	if code := run(context.Background(), []string{"nothing", "-tasks", suite}, env(nil), &out, &errb); code != 2 || !strings.Contains(errb.String(), "gemini") {
 		t.Errorf("exit %d: %s", code, errb.String())
 	}
 }
