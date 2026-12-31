@@ -22,7 +22,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"mvdan.cc/sh/v3/syntax"
 )
@@ -47,7 +46,7 @@ var agyOwn = regexp.MustCompile(`\b(GEMINI|GOOGLE_GEMINI|AGY|AGENTPROBE)_|\bwebm
 
 // agyTerminal matches a command that looks for a terminal. It had one in the
 // run and has none in the replay.
-var agyTerminal = regexp.MustCompile(`\btty\b|\bstty\b|\btput\b|\bisatty\b|/dev/tty|/dev/pts|(\[\[?|\btest)\s+(!\s+)?-t\b`)
+var agyTerminal = regexp.MustCompile(`\btty\b|\bstty\b|\btput\b|\bisatty\b|/dev/tty|/dev/pts|(\[|\btest)\s+(!\s+)?-t\b`)
 
 // agyLoaded names what agy looks for in its working directory as it starts.
 // Hooks and MCP servers configured there run commands that no record holds.
@@ -96,8 +95,6 @@ func (rp *replay) agyCwd(r Record) (string, string) {
 	d := *r.Dir
 	no := func(why string) (string, string) { return "", "Cwd " + d + ": " + why }
 	switch {
-	case d == "":
-		return rp.root, ""
 	case strings.ContainsRune(d, 0) || strings.HasPrefix(d, "~") || strings.Contains(d, ":/"):
 		return no("not a plain path, and agy was not seen to enter one such")
 	}
@@ -120,19 +117,19 @@ func (rp *replay) agyCwd(r Record) (string, string) {
 
 // agyScript is replayScript for agy. The command runs as agy runs it, as the
 // argument of a new bash -c, with the variables agy adds that change what
-// programs do, hangups ignored, and the locale of the run's sandbox.
+// programs do and hangups ignored. HOME, the user, the shell, the terminal type
+// and the locale are the same in the run's sandbox and in the replay's.
 // agy ends what is left of the call as its shell exits, so settling looks once
 // and gives nothing time to finish.
 func agyScript(cwd, tz string) string {
 	return scriptHead(cwd, tz) +
-		"unset LANGUAGE ${!LC_@}; export LANG=C.UTF-8 TERM=dumb USER=agent LOGNAME=agent SHELL=/bin/bash ANTIGRAVITY_AGENT=1" +
-		" PAGER=cat GIT_PAGER=cat GIT_EDITOR=false HGEDITOR=false JJ_EDITOR=false JJ_PAGER=cat; trap '' HUP; " +
+		"export ANTIGRAVITY_AGENT=1 PAGER=cat GIT_PAGER=cat GIT_EDITOR=false HGEDITOR=false JJ_EDITOR=false JJ_PAGER=cat; trap '' HUP; " +
 		settle(`IFS= read -r -d '' c < `+replayCtl+`/cmd; /bin/bash -c "$c" bash`, 1)
 }
 
 // agyAmp is a & that ends a statement put in the background, as far as text
 // tells: not &&, not a redirection, not |&.
-var agyAmp = regexp.MustCompile(`(^|[^&<>|;])&($|[^&>])`)
+var agyAmp = regexp.MustCompile(`[^&<>|;]&($|[^&>])`)
 
 // agyInner names the commands that run text as a script.
 var agyInner = map[string]bool{"sh": true, "bash": true, "dash": true, "zsh": true, "ksh": true, "eval": true, "trap": true}
@@ -151,7 +148,7 @@ func agyDetaches(cmd string) bool {
 	syntax.Walk(f, func(n syntax.Node) bool {
 		switch x := n.(type) {
 		case *syntax.Stmt:
-			found = found || x.Background || x.Coprocess
+			found = found || x.Background
 		case *syntax.CoprocClause:
 			found = true
 		case *syntax.ProcSubst:
@@ -273,12 +270,12 @@ func (rp *replay) applyAgyFile(r Record, args map[string]json.RawMessage) (appli
 			}
 			readOnly = fi.Mode().Perm()&0o200 == 0
 		}
-		parent, perr := os.Lstat(filepath.Dir(h))
+		_, perr := os.Lstat(filepath.Dir(h))
 		c := change(old, exists, readOnly, blocked)
 		switch {
 		case c.unsupported != "":
 			return applied{halt: c.unsupported}, nil
-		case *r.ToolError && r.Kind == agyWriteFile && blocked == "" && (perr != nil || !parent.IsDir()):
+		case *r.ToolError && r.Kind == agyWriteFile && blocked == "" && perr != nil:
 			return applied{halt: "agy reported an error and a folder on the way is missing, which it may have made before failing"}, nil
 		case *r.ToolError && c.fails != "":
 			continue // agy failed for this reason and left the file alone
@@ -307,8 +304,9 @@ func agyPut(h string, data []byte) error {
 }
 
 // agyTarget is the file a call names. agy takes an absolute path or a
-// file:/// URL and cleans it as text, links and all; refused says it was seen
-// to fail on what is given, and why says the replay cannot tell what it does.
+// file:/// URL and cleans it as text, links and all, as world.host then does;
+// refused says it was seen to fail on what is given, and why says the replay
+// cannot tell what it does.
 func agyTarget(kind string, args map[string]json.RawMessage) (p string, refused bool, why string) {
 	p, ok := stringArg(args, "TargetFile")
 	switch {
@@ -319,19 +317,20 @@ func agyTarget(kind string, args map[string]json.RawMessage) (p string, refused 
 		if err != nil || strings.ContainsRune(u, 0) {
 			return "", false, "the file: URL does not decode"
 		}
-		return path.Clean(u), false, ""
+		return u, false, ""
 	case strings.HasPrefix(p, "file:"):
 		return "", false, "what agy does with this file: URL is not known"
 	case !path.IsAbs(p):
 		return "", true, ""
 	}
-	return path.Clean(p), false, ""
+	return p, false, ""
 }
 
 // agyPlain reports whether agy was seen to keep s as it is: it drops a byte
-// order mark, transcodes other encodings and converts CR line endings.
+// order mark, transcodes other encodings and converts CR line endings. A byte
+// that is not UTF-8 reads as U+FFFD here, so it is refused with that rune.
 func agyPlain(s string) bool {
-	return utf8.ValidString(s) && !strings.ContainsAny(s, "\r\x00\ufeff\ufffd")
+	return !strings.ContainsAny(s, "\r\x00\ufeff\ufffd")
 }
 
 // boolArg is the argument k when it is a JSON boolean, or false when it is
@@ -412,16 +411,12 @@ func agyChangeFor(kind string, args map[string]json.RawMessage) (agyChange, stri
 		s := string(old)
 		at := strings.Index(s, target)
 		switch {
-		case blocked != "":
-			return fileChange{fails: blocked}
-		case !exists:
+		case !exists: // a folder, or a path through a file, included
 			return fileChange{fails: "the file does not exist"}
 		case readOnly:
 			return fileChange{fails: "the file is read-only"}
 		case strings.HasSuffix(p, ".ipynb"):
 			return fileChange{fails: "agy does not edit a notebook with this tool"}
-		case s == "":
-			return fileChange{fails: "the file is empty"}
 		case target == "":
 			return fileChange{fails: "TargetContent is empty"}
 		case !agyPlain(s):

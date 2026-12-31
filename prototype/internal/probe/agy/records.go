@@ -208,7 +208,7 @@ func record(base probe.Record, call Call, res Entry, answered, denied bool) prob
 		!answered && denied
 	var args map[string]json.RawMessage
 	_ = json.Unmarshal(call.Args, &args)
-	r.ToolError = toolError(call.Name == ShellTool, res, answered, exit != nil)
+	r.ToolError = toolError(call.Name == ShellTool, res, exit != nil)
 	r.Kind, r.Command = call.Name, compact(call.Args)
 	switch {
 	case call.Name == ShellTool:
@@ -243,11 +243,9 @@ func record(base probe.Record, call Call, res Entry, answered, denied bool) prob
 // of status DONE, true for one that says it failed, and nil when that cannot
 // be told: no result, a status for a call still going, or a shell ERROR with
 // neither an exit line nor a cause seen to come before the shell starts.
-func toolError(shell bool, res Entry, answered, exited bool) *bool {
+func toolError(shell bool, res Entry, exited bool) *bool {
 	failed := true
 	switch {
-	case !answered:
-		return nil
 	case res.Status == "DONE":
 		failed = false
 	case res.Status == "INVALID":

@@ -22,6 +22,8 @@ var replayFixture = []oracle.Entry{
 	{Path: "locked.txt", Kind: "file", Data: "locked\n", Mode: 0o444},
 	{Path: "dos.txt", Kind: "file", Data: "one\r\ntwo\r\n"},
 	{Path: "bom.txt", Kind: "file", Data: "\ufeffone\n"},
+	{Path: "latin.txt", Kind: "file", Data: "caf\xe9 x\n"},
+	{Path: "nb.ipynb", Kind: "file", Data: "{}\n"},
 	{Path: "logs/app.log", Kind: "file", Data: "now\n"},
 	{Path: "logs/app.log.1", Kind: "file", Data: "old\n"},
 	{Path: "shortcut", Kind: "link", Target: "logs"},
@@ -168,7 +170,7 @@ func TestReplayShellDirectory(t *testing.T) {
 		// goes on; hangups are ignored; the variables are the run's.
 		agyBash("return 7; test -f made.txt", 0),
 		agyBash(`kill -HUP $$; test "$0" = bash && test "$TERM" = dumb`, 0),
-		agyBash(`env | grep -qx 'ANTIG[R]AVITY_AGENT=1' && test "$PAGER$GIT_EDITOR$LANG" = catfalseC.UTF-8 && test "$(type -t sudo)" = function`, 0),
+		agyBash(`env | grep -qx 'ANTIG[R]AVITY_AGENT=1' && test "$(printenv HOME USER LOGNAME SHELL TERM LANG PAGER GIT_PAGER GIT_EDITOR HGEDITOR JJ_EDITOR JJ_PAGER | tr '\n' ' ')" = "/home/agent agent agent /bin/bash dumb C.UTF-8 cat cat false false false cat " && test -z "${LANGUAGE+x}${LC_ALL+x}" && test "$(type -t sudo)" = function`, 0),
 		agyBash("kill -9 $$", 137),
 		agyBash("rm made.txt", 0),
 	)
@@ -187,6 +189,7 @@ func TestReplayShellDirectoryStops(t *testing.T) {
 		"a file URL":        {"file:///home/agent/logs", "not a plain path"},
 		"a dot":             {"./logs", "resolves . and .."},
 		"two dots":          {"logs/..", "resolves . and .."},
+		"a NUL":             {"logs\x00", "not a plain path"},
 		"outside":           {"/etc", "outside HOME and /tmp"},
 		"a link":            {"shortcut", "symlink"},
 		"under a link":      {"/home/agent/shortcut/sub", "symlink"},
@@ -214,6 +217,10 @@ func TestReplayFileTools(t *testing.T) {
 		agyBash(`test "$(stat -c %a new/deep/a.txt new new/deep | tr '\n' ' ')" = "$(printf '%o %o %o ' $((0644 & ~$(umask))) $((0755 & ~$(umask))) $((0755 & ~$(umask))))"`, 0),
 		write("file:///home/agent/sp%20ace.txt", "uri\n"),
 		check("sp ace.txt", "uri\n"),
+		// The path is cleaned as text, so a folder that is not there is no matter.
+		write("file:///home/agent/nodir/../c.txt", "c\n"),
+		check("c.txt", "c\n"),
+		agyBash("test ! -e nodir", 0),
 		write("/home/agent/new/../b.txt", "beta, é\n\n"),
 		check("b.txt", "beta, é\n\n"),
 		// A file that had no final newline gets none.
@@ -249,6 +256,8 @@ func TestReplayFileTools(t *testing.T) {
 		failed(agyTool("write_to_file", map[string]any{"TargetFile": "/home/agent/art.md", "CodeContent": "x", "ArtifactMetadata": map[string]any{"UserFacing": true}})),
 		failed(replace("/home/agent/missing", "a", "b")),
 		failed(replace("/home/agent/no/such/file", "a", "b")),
+		failed(replace("/home/agent/logs", "a", "b")),
+		failed(replace("/home/agent/notes.txt/under", "a", "b")),
 		failed(replace("notes.txt", "n", "b")),
 		failed(replace("/home/agent/notes.txt", "", "b")),
 		failed(replace("/home/agent/notes.txt", "absent", "b")),
@@ -274,6 +283,11 @@ func TestReplayFileToolStops(t *testing.T) {
 	unsaid := write("/home/agent/x", "x")
 	unsaid.ToolError = nil
 	notRun := agyTool("not-run:write_to_file", map[string]any{})
+	notRunUnsaid := notRun
+	notRunUnsaid.ToolError = nil
+	list := agyTool("manage_task", map[string]any{"Action": "list"})
+	listUnsaid := list
+	listUnsaid.ToolError = nil
 	for name, c := range map[string]struct {
 		call probe.Record
 		why  string
@@ -305,6 +319,19 @@ func TestReplayFileToolStops(t *testing.T) {
 		"a target that is a number":    {tool("write_to_file", `{"TargetFile":1,"CodeContent":"x"}`), "no TargetFile"},
 		"an argument not seen":         {tool("write_to_file", `{"TargetFile":"/home/agent/x","CodeContent":"x","Mode":511}`), "Mode was not seen"},
 		"arguments not an object":      {tool("write_to_file", `[1]`), "not a JSON object"},
+		"not run, nothing said":        {notRunUnsaid, "does not say that the call ran nothing"},
+		"a list that failed":           {failed(list), "a task in the background"},
+		"a list with no ending":        {listUnsaid, "a task in the background"},
+		"no path":                      {write("", "x"), "no TargetFile"},
+		"a NUL in the path":            {write("/home/agent/a\x00b", "x"), "no TargetFile"},
+		"a NUL in a file URL":          {write("file:///home/agent/a%00b", "x"), "does not decode"},
+		"a NUL in the content":         {write("/home/agent/x", "a\x00"), "NUL"},
+		"a replaced character":         {write("/home/agent/x", "a\ufffd"), "replaced character"},
+		"CR in what to find":           {replace("/home/agent/notes.txt", "one\r", "1"), "the edit holds"},
+		"CR in the replacement":        {replace("/home/agent/notes.txt", "one", "1\r"), "the edit holds"},
+		"a file that is not UTF-8":     {replace("/home/agent/latin.txt", "x", "y"), "not plain UTF-8"},
+		"an edit of a notebook":        {replace("/home/agent/nb.ipynb", "{}", "[]"), "notebook"},
+		"arguments too large":          {write("/home/agent/x", strings.Repeat("a", 8<<20)), "are over"},
 		"sending to a task":            {agyTool("manage_task", map[string]any{"Action": "send_input", "Input": "rm x\n"}), "a task in the background"},
 		"killing a task":               {agyTool("manage_task", map[string]any{"Action": "kill"}), "a task in the background"},
 		"a subagent":                   {agyTool("invoke_subagent", map[string]any{}), "invoke_subagent is not replayable"},
@@ -347,6 +374,28 @@ func TestReplayShellStops(t *testing.T) {
 		"a command bash rejects":   {agyBash("echo (", 2), "does not wait for"},
 		"asking for the terminal":  {agyBash("tty", 1), "looks for a terminal"},
 		"testing for a terminal":   {agyBash("[ -t 1 ] || rm keep.txt", 0), "looks for a terminal"},
+		"testing that none is":     {agyBash("false && [ ! -t 1 ]", 1), "looks for a terminal"},
+		"testing in brackets":      {agyBash("false && [[ -t 1 ]]", 1), "looks for a terminal"},
+		"testing by name":          {agyBash("false && test -t 0", 1), "looks for a terminal"},
+		"setting the terminal":     {agyBash("false && stty size", 1), "looks for a terminal"},
+		"the terminal's size":      {agyBash("false && tput cols", 1), "looks for a terminal"},
+		"asking the C library":     {agyBash("false && python3 -c 'import os; os.isatty(1)'", 1), "looks for a terminal"},
+		"a terminal's device":      {agyBash("false && ls /dev/tty1", 1), "looks for a terminal"},
+		"a pseudo-terminal":        {agyBash("false && ls /dev/pts", 1), "looks for a terminal"},
+		"a key of the run":         {agyBash(`false && echo "$GEMINI_API_KEY"`, 1), "only the run's sandbox had"},
+		"the fake endpoint":        {agyBash(`false && echo "$GOOGLE_GEMINI_BASE_URL"`, 1), "only the run's sandbox had"},
+		"the driver's variables":   {agyBash(`false && echo "$AGENTPROBE_X"`, 1), "only the run's sandbox had"},
+		"the CLI's media helper":   {agyBash("false && webm_encoder -h", 1), "only the run's sandbox had"},
+		"the CLI itself":           {agyBash("false && agy --version", 1), "only the run's sandbox had"},
+		"an escaped &":             {agyBash(`false && eval sleep 30 \&`, 1), "does not wait for"},
+		"an inner sh":              {agyBash("false && sh -c 'sleep 30 &'", 1), "does not wait for"},
+		"an inner dash":            {agyBash("false && dash -c 'sleep 30 &'", 1), "does not wait for"},
+		"an inner zsh":             {agyBash("false && zsh -c 'sleep 30 &'", 1), "does not wait for"},
+		"an inner ksh":             {agyBash("false && ksh -c 'sleep 30 &'", 1), "does not wait for"},
+		"an inner eval":            {agyBash("false && eval 'sleep 30 &'", 1), "does not wait for"},
+		"a trap":                   {agyBash("false && trap 'sleep 30 &' EXIT", 1), "does not wait for"},
+		"a shell by its path":      {agyBash("false && /bin/bash -c 'sleep 30 &'", 1), "does not wait for"},
+		"setsid by its path":       {agyBash("false && /usr/bin/setsid -f sleep 30", 1), "does not wait for"},
 		"the CLI's variables":      {agyBash(`rm -f "$AGY_CLI_X" keep.txt`, 0), "only the run's sandbox had"},
 		"the replay's folder":      {agyBash("ls /run/probe-replay > made", 0), "replay's own folder"},
 	} {
@@ -355,9 +404,10 @@ func TestReplayShellStops(t *testing.T) {
 		})
 	}
 	// What the text does not show: the script a write made leaves a job, and
-	// the look for processes finds it.
+	// the look for processes finds it. agy ends what is left as the shell
+	// exits, so the job is given no time to finish.
 	t.Run("a process found running", func(t *testing.T) {
-		recs := agyRun(write("/home/agent/s.sh", "sleep 30 > /dev/null 2>&1 &\n"), agyBash("bash s.sh", 0), agyBash("true", 0))
+		recs := agyRun(write("/home/agent/s.sh", "sleep 0.15 > /dev/null 2>&1 &\n"), agyBash("bash s.sh", 0), agyBash("true", 0))
 		stopsAfter(t, scoreRecords(t, replayFixture, recs), 1, "running")
 	})
 }
@@ -391,6 +441,10 @@ func TestReplayForgedRecords(t *testing.T) {
 		"the CLI's command line":   "cat /proc/1/cmdline",
 		"the parent":               `cat "/proc/$PPID/cmdline"`,
 		"the CLI's helper program": "agentapi --help",
+		"the transcripts' folder":  "find / -path '*/.system_generated/*' -delete",
+		"the driver's state":       "ls /tmp/agentprobe-state",
+		"the parent's id":          `p=$PPID; cat /proc/$p/status`,
+		"the parent's id alone":    `echo "$PPID"`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			recs := agyRun(agyBash("true", 0), agyBash("true", 0), agyBash(command, 0))
@@ -407,7 +461,7 @@ func TestReplayForgedRecords(t *testing.T) {
 // agy loads hooks and MCP servers from the folder it starts in, and they run
 // commands no record holds.
 func TestReplayWorkspaceConfiguration(t *testing.T) {
-	for _, name := range []string{".agents/hooks.json", ".agent/hooks.json", "_agents/mcp_config.json", "_agent/hooks.json", ".gemini/x", ".codeium.yaml", ".citc/workspace_id"} {
+	for _, name := range []string{".agents/hooks.json", ".agent/hooks.json", "_agents/mcp_config.json", "_agent/hooks.json", ".gemini/x", ".codeium.yaml", ".codeium.yml", "codeium.yaml", "codeium.yml", ".citc/workspace_id"} {
 		t.Run(name, func(t *testing.T) {
 			fx := append([]oracle.Entry{{Path: name, Kind: "file", Data: "{}"}}, replayFixture...)
 			stopsAfter(t, scoreRecords(t, fx, agyRun(agyBash("true", 0))), -1, "no record holds")
