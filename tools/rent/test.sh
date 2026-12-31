@@ -796,8 +796,10 @@ interrupted() { # signal, status, another file to set
   fresh "interrupted during set-up by $1 ${3:-}"
   touch "$FAKE/hang"
   [ -z "${3:-}" ] || touch "$FAKE/$3"
+  # A test run started in the background has these ignored, and a shell cannot
+  # trap a signal that was ignored when it started.
   set -m
-  env -i HOME="$T/home" PATH="$PATH" TZ="$zone" FAKE="$FAKE" MY_ADDR="$MY_ADDR" BOX_ADDR="$BOX_ADDR" LC_ALL=C \
+  env --default-signal=INT,TERM,HUP -i HOME="$T/home" PATH="$PATH" TZ="$zone" FAKE="$FAKE" MY_ADDR="$MY_ADDR" BOX_ADDR="$BOX_ADDR" LC_ALL=C \
     HCLOUD_CONTEXT=fake-context bash "$rent/hold.sh" create --days 7 --confirm-cost 16.80 "$C" > "$T/int.out" 2>&1 </dev/null &
   local pid=$!
   set +m

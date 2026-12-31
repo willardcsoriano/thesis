@@ -129,6 +129,7 @@ ci: fmt-check vet test-gated cover-check bench-sandbox-check tools-check
 tools-check: gitsentinel
 	$(SENTINEL) python3 ../tools/layer-box/compare_aids.py --selftest
 	$(SENTINEL) python3 ../tools/rent/keep.py --selftest
+	$(SENTINEL) bash ../tools/rent/test.sh
 	$(SENTINEL) python3 pilot/parallel_rc.py --selftest
 	$(SENTINEL) python3 pilot/stats.py --selftest
 	$(SENTINEL) python3 ../tools/verify-box/groups.py --selftest
