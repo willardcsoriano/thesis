@@ -13,13 +13,8 @@ This is how to run the pilots of the agent command study (`agent-command-study.m
 - [Rent the machine and log in](#rent-the-machine-and-log-in)
 - [Check the machine](#check-the-machine)
 - [How a run keeps going, and how a key is typed](#how-a-run-keeps-going-and-how-a-key-is-typed)
-- [Arms 4 and 5: two ways to pay for the model](#arms-4-and-5-two-ways-to-pay-for-the-model)
 - [Arm 4: Pi with DeepSeek](#arm-4-pi-with-deepseek)
-  - [Arm 4 with DeepSeek's own key](#arm-4-with-deepseeks-own-key)
-  - [Arm 4 with an OpenRouter key](#arm-4-with-an-openrouter-key)
 - [Arm 5: Pi with GLM](#arm-5-pi-with-glm)
-  - [Arm 5 with z.ai's own key](#arm-5-with-zais-own-key)
-  - [Arm 5 with an OpenRouter key](#arm-5-with-an-openrouter-key)
 - [Arm 6: Pi with Gemini Flash](#arm-6-pi-with-gemini-flash)
 - [Arm 3: Antigravity CLI with Gemini Flash](#arm-3-antigravity-cli-with-gemini-flash)
 - [Arm 2: Codex CLI](#arm-2-codex-cli)
@@ -47,9 +42,8 @@ This is how to run the pilots of the agent command study (`agent-command-study.m
 
 | Arm | What runs | What you must have | Where it is made (read 2026-12-31, not tested here) | What a study run spends |
 |---|---|---|---|---|
-| 4 | Pi with DeepSeek | A DeepSeek API key, and credit on that account; or the OpenRouter key below | https://platform.deepseek.com/api_keys | DeepSeek credit |
-| 5 | Pi with GLM | A z.ai API key, and credit on that account; or the OpenRouter key below. A z.ai "Coding Plan" uses another address and is not what this arm uses | https://z.ai/manage-apikey/apikey-list | z.ai credit |
-| 4 and 5, the other way | The same two models, bought through OpenRouter | One OpenRouter API key, which serves both arms, and credit on that account. Give the key a small credit limit | Key: https://openrouter.ai/keys. Credit: https://openrouter.ai/settings/credits (buying it carries a fee, [questions page](https://openrouter.ai/docs/faq)) | OpenRouter credit |
+| 4 | Pi with DeepSeek | A DeepSeek API key, and credit on that account | https://platform.deepseek.com/api_keys | DeepSeek credit |
+| 5 | Pi with GLM | A z.ai API key, and credit on that account. A z.ai "Coding Plan" uses another address and is not what this arm uses | https://z.ai/manage-apikey/apikey-list | z.ai credit |
 | 6 | Pi with Gemini Flash | A Gemini API key on the free tier | https://aistudio.google.com/apikey | Nothing. Google may use what a free-tier key sends to improve its products ([pricing page](https://aistudio.google.com/docs/pricing)); the study's tasks and files are invented |
 | 3 | Antigravity CLI with Gemini Flash | A Google plan that includes the Antigravity CLI, on your own account. **[Read the warning](#arm-3-antigravity-cli-with-gemini-flash) before you sign in** | Which plans include the CLI, and what they allow, were not checked | The plan's limits |
 | 2 | Codex CLI with a GPT model | First a proof on DeepSeek credit (a DeepSeek key), then a ChatGPT plan with Codex, such as Plus ([what each plan holds](https://learn.chatgpt.com/docs/pricing)) | DeepSeek as arm 4; the plan at https://chatgpt.com | Credit for the proof, then the plan's limits |
@@ -172,20 +166,9 @@ On the machine. No key is needed.
 
 Then copy something else, so that the key leaves your clipboard.
 
-## Arms 4 and 5: two ways to pay for the model
-
-Each of these two arms can reach its model with the maker's own key (DeepSeek's, z.ai's) or with one OpenRouter key, which resells both. **Which way the study uses is not yet decided.** Follow one way per arm, and use the same way for the pilot and for the larger batch, so that the pilot shows what the batch will do.
-
-With OpenRouter:
-
-- One key serves both arms. You type it once in arm 4's window and once in arm 5's.
-- `-upstream` names the one company that may serve the model, here its maker, with fallback to any other turned off ([how OpenRouter picks a provider](https://openrouter.ai/docs/guides/routing/provider-selection), read 2026-12-31, not tested here). **Never leave `-upstream` out:** without it OpenRouter may serve the model from someone else.
-- The run's record shows the company that was asked for (`upstream`) and the model name the reply gave (`model_version`). **It shows nothing about which company actually served a request.** That the pin is obeyed rests on OpenRouter's documentation.
-- If your [privacy settings](https://openrouter.ai/settings/privacy) at OpenRouter shut out the maker, no company is left and every task fails, expected to be with `503`. Whether that happens for DeepSeek or z.ai was not checked.
-
 ## Arm 4: Pi with DeepSeek
 
-### Arm 4 with DeepSeek's own key
+This arm uses a key from DeepSeek itself, on the credit you hold there. Arms 4 and 5 both go to the model's maker directly (decided 2026-12-31). The tool can also reach both models through OpenRouter; that is not the study's route and has no steps here (`prototype/internal/probe/pi/NOTES.md`, "Pinning OpenRouter's upstream").
 
 1. Open the window. Every step below is typed inside it.
 
@@ -221,47 +204,11 @@ With OpenRouter:
 
    It prints one line per task and wording, and ends with `records in runs/pilot-arm4-1/events.jsonl`. Leave with `Ctrl-b` then `d`. When it has ended, go to [After each run](#after-each-run-did-it-finish).
 
-### Arm 4 with an OpenRouter key
-
-1. Open the window. If it answers `duplicate session`, run `tmux attach -t arm4` instead.
-
-   ```bash
-   tmux new -s arm4 -c ~/thesis/prototype
-   ```
-
-2. Keep this window from saving what you type.
-
-   ```bash
-   unset HISTFILE
-   ```
-
-3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the OpenRouter key and press Enter.
-
-   ```bash
-   read -rs AGENTPROBE_PI_API_KEY && export AGENTPROBE_PI_API_KEY
-   ```
-
-4. Check the key. It asks OpenRouter for the key's own record; no model runs.
-
-   ```bash
-   agentprobe credcheck pi -model deepseek/deepseek-v4.1-flash-1214 -base-url https://openrouter.ai/api/v1
-   ```
-
-   `working` means OpenRouter accepts the key. It does not check the credit, the [model name](https://openrouter.ai/deepseek/deepseek-v4.1-flash-1214) or the pin; the pilot's first task does.
-
-5. Run the pilot, and watch the first task before you leave.
-
-   ```bash
-   agentprobe pi -model deepseek/deepseek-v4.1-flash-1214 -base-url https://openrouter.ai/api/v1 -upstream deepseek -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm4-or-1
-   ```
-
-   It ends with `records in runs/pilot-arm4-or-1/events.jsonl`. If the first task is followed by a line starting `agentprobe:` that holds `503`, press `Ctrl` and `c`: the run would otherwise fail every task in turn.
-
 ## Arm 5: Pi with GLM
 
 What you see, and what to do if it differs, is as in arm 4. When the run has ended, go to [After each run](#after-each-run-did-it-finish).
 
-### Arm 5 with z.ai's own key
+This arm uses a key from z.ai itself, on the credit you hold there. That key has not been used before, so step 4 is its first real test: if it says `not working:`, read the reason before you look anywhere else.
 
 1. Open the window.
 
@@ -291,38 +238,6 @@ What you see, and what to do if it differs, is as in arm 4. When the run has end
 
    ```bash
    agentprobe pi -model glm-5.3-flash -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm5-1
-   ```
-
-### Arm 5 with an OpenRouter key
-
-1. Open the window. If it answers `duplicate session`, run `tmux attach -t arm5` instead.
-
-   ```bash
-   tmux new -s arm5 -c ~/thesis/prototype
-   ```
-
-2. Keep this window from saving what you type.
-
-   ```bash
-   unset HISTFILE
-   ```
-
-3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the OpenRouter key (the same one as arm 4's) and press Enter.
-
-   ```bash
-   read -rs AGENTPROBE_PI_API_KEY && export AGENTPROBE_PI_API_KEY
-   ```
-
-4. Check the key. No model runs.
-
-   ```bash
-   agentprobe credcheck pi -model z-ai/glm-5.3-flash -base-url https://openrouter.ai/api/v1
-   ```
-
-5. Run the pilot, and watch the first task before you leave, as in arm 4. The [model name](https://openrouter.ai/z-ai/glm-5.3-flash) and the company's short name, `z-ai`, are not tested here.
-
-   ```bash
-   agentprobe pi -model z-ai/glm-5.3-flash -base-url https://openrouter.ai/api/v1 -upstream z-ai -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm5-or-1
    ```
 
 ## Arm 6: Pi with Gemini Flash
@@ -583,7 +498,7 @@ The study decides whether to run this **after** the pilots, on what credit is le
 
 A run cannot be continued. When a usage limit, a lost balance or anything else stops it, you start a new run of the tasks that are not finished. **Check every run, even one that ended normally:** Claude Code records a task refused for lack of quota as complete, and this step catches it.
 
-The example is arm 4 with DeepSeek's own key. Change `arm4` to the arm's name, and use that arm's own command from above, with all its flags. On OpenRouter the run names have `-or` in them (`pilot-arm4-or-1`, then `pilot-arm4-or-2`).
+The example is arm 4. Change `arm4` to the arm's name, and use that arm's own command from above, with all its flags.
 
 1. List what is left. Run it inside the arm's window.
 
@@ -667,7 +582,7 @@ The agent runs commands of its own choosing, with internet access. A sandbox hid
 | 2, proof | The DeepSeek key | `prototype/internal/probe/codex/NOTES.md` |
 | 2, plan | The sign-in's access token and ID token, not the one that renews them. **The ID token can hold your email address** | `prototype/internal/probe/codex/NOTES.md` |
 | 3 | The plan sign-in's access token, not the one that renews it. **It carries Google's `cloud-platform` permission, so until it expires it reaches your account's Google Cloud data**, your email address and name, and your plan. With a key in place of the sign-in, the Gemini key | `prototype/internal/probe/agy/NOTES.md`, "What the agent can read of a sign-in" |
-| 4, 5, 6 | That arm's key. On OpenRouter, arms 4 and 5 share one key, so either arm's agent can read the key that pays for both | `prototype/internal/probe/pi/NOTES.md` |
+| 4, 5, 6 | That arm's key | `prototype/internal/probe/pi/NOTES.md` |
 | Crossing | The DeepSeek key | `prototype/internal/probe/claudecode/NOTES.md` |
 
 The records hide a key or token written out exactly, not one cut up or encoded, so treat the results as private until the keys are deleted. With arm 3, an agent that asks Google whose token it holds can also put your account's name into a record, where it is not hidden.
@@ -703,6 +618,5 @@ Checked so far on the development machine only: `bash tools/agent-study/test.sh`
 | How long a real Google access token lasts, and that a stopped run of arm 3 goes on after the renewal | Arm 3: the line that says the token expires `too soon` gives the time |
 | Cancelling the Google sign-in | [When you are done](#when-you-are-done), step 3 |
 | Every credential check against the real provider, and the model names | Each arm's `agentprobe credcheck` line |
-| On OpenRouter: that the pin is obeyed, that the maker is open to your account, and the two model names. Only the sending of the pin was tested, against a stand-in | The first task of arm 4's or arm 5's OpenRouter pilot. Nothing in this repository shows who served it |
 | That each tool's refusal for lack of quota is recorded as unfinished | Run `tasks.py remaining` after a real refusal and compare with the run's `status.jsonl` |
 | `hold.sh`, including that it calls `setup.sh` as this document says, keeps the machine on status 3 and deletes it on other failures, and copies the results back before deleting | [Rent the machine and log in](#rent-the-machine-and-log-in), steps 2 to 5, and [When you are done](#when-you-are-done), step 3 |
