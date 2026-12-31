@@ -33,6 +33,9 @@ synapseos/internal/probe/geminicli TestRealCLIStartsWithoutHostCredentials needs
 synapseos/internal/probe/geminicli TestRealCLIOAuthWithoutLoginFailsFast needs the real gemini CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIWritesNothingIntoTheFixture needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIReplayMatches needs the real pi CLI, absent in CI by design (see above)
+synapseos/internal/probe/pi TestRealCLIGoogleProtocol needs the real pi CLI, absent in CI by design (see above)
+synapseos/internal/probe/pi TestRealCLIGoogleKeepsNoKey needs the real pi CLI, absent in CI by design (see above)
+synapseos/internal/probe/pi TestRealCLIGoogleRefusals needs the real pi CLI, absent in CI by design (see above)
 
 # Runs only as the child process TestAppSurvivesWritingToStderrAfterTheOpeningProcessExited starts; it opens and exits.
 synapseos/internal/launch TestHelperOpenAndExit helper process only; its parent test runs it
