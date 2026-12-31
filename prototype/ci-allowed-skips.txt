@@ -26,6 +26,7 @@ synapseos/internal/probe/claudecode TestEndpointModelVariablesAreTheCLIs needs t
 synapseos/internal/probe/geminicli TestRealCLIStartsWithoutHostCredentials needs the real gemini CLI, absent in CI by design (see above)
 synapseos/internal/probe/geminicli TestRealCLIOAuthWithoutLoginFailsFast needs the real gemini CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIWritesNothingIntoTheFixture needs the real pi CLI, absent in CI by design (see above)
+synapseos/internal/probe/pi TestRealCLIReplayMatches needs the real pi CLI, absent in CI by design (see above)
 
 # Runs only as the child process TestAppSurvivesWritingToStderrAfterTheOpeningProcessExited starts; it opens and exits.
 synapseos/internal/launch TestHelperOpenAndExit helper process only; its parent test runs it
