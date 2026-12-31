@@ -146,6 +146,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200, "Connection established")
         self.end_headers()
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.minimum_version = ssl.TLSVersion.TLSv1_2
         tls.load_cert_chain(PLAN + "/leaf.pem", PLAN + "/leaf.key")
         tunnel = type("Tunnel", (Handler,), {"host": host})
         tunnel(tls.wrap_socket(self.connection, server_side=True), self.client_address, self.server)
