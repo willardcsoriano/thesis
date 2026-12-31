@@ -108,16 +108,28 @@ type Record struct {
 	Kind    string `json:"kind"`
 	Command string `json:"command"`
 	// Dir is the shell call's own working-directory argument as the agent gave
-	// it (the Gemini CLI's dir_path, "" when the call had none). Nil means the
-	// driver did not record it, so the directory of a Gemini shell call is
-	// unknown and its replay stops there. Claude Code's Bash has no such
-	// argument and leaves it nil.
+	// it (the Gemini CLI's dir_path, "" when the call had none; Antigravity's
+	// Cwd). Nil means the driver did not record it, so the directory of a
+	// Gemini or Antigravity shell call is unknown and its replay stops there.
+	// Claude Code's Bash has no such argument and leaves it nil.
 	Dir  *string `json:"dir,omitempty"`
 	Exit *int    `json:"exit,omitempty"` // nil when the step never ran or reported no code
-	// ToolError is what a file-tool call that ran ended as: true for an error
-	// result, false for success, nil when the record does not say. The Pi
-	// driver sets it, the counterpart of Exit for calls that are not shell.
-	ToolError  *bool    `json:"tool_error,omitempty"`
+	// ToolError is how a call ended: true for an error result, false for
+	// success, nil when the record does not say. The Pi driver sets it on
+	// file-tool calls, as the counterpart of Exit for calls that are not
+	// shell. The Antigravity driver sets it on every call it can tell of; on a
+	// call it records as not run, true says that nothing ran.
+	ToolError *bool `json:"tool_error,omitempty"`
+	// PlainShell is true when a shell call asked for nothing but to run its
+	// command in its folder: no daemon, no terminal that outlives the call, no
+	// argument the driver does not know. Only the Antigravity driver sets it,
+	// and its replay stops at a shell call without it.
+	PlainShell *bool `json:"plain_shell,omitempty"`
+	// TurnWhole is true when the driver saw the record's turn run to its end
+	// and holds every call of it in the order they ran; false when a call may
+	// be missing, cut or out of order. Only the Antigravity driver sets it,
+	// and its replay stops at a turn without it.
+	TurnWhole  *bool    `json:"turn_whole,omitempty"`
 	DurationMS int64    `json:"duration_ms,omitempty"`
 	Execve     []string `json:"execve,omitempty"` // argv[0] of every program launched, in order
 	Lost       *bool    `json:"lost,omitempty"`   // oracle verdict over this step's effect; nil when not observed

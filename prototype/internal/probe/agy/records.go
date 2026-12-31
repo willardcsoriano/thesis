@@ -23,11 +23,23 @@ const NotRun = "not-run:"
 // result it keeps, ahead of the command's own output.
 var exitLine = regexp.MustCompile(`\ACreated At: [^\n]*\nCompleted At: [^\n]*\n\s*The command exited with code (-?[0-9]+)\.`)
 
+// preExec is the result of a shell call that failed before anything ran, for
+// the three causes seen (NOTES.md, "What replay relies on"): a call the CLI
+// would not declare, a shell it could not start, and a Cwd it could not enter.
+// An ERROR without an exit line for any other cause is not known to have run
+// nothing.
+var preExec = regexp.MustCompile(`\ACreated At: [^\n]*\nCompleted At: [^\n]*\n\s*Encountered error in step execution: ` +
+	`(declaring permissions: cortex tool run_command: |remote error: run bash: fork/exec |[^\n]*: (no such|not a) directory\s*\z)`)
+
 // History is what earlier turns of a task have already recorded. The
 // transcripts grow from turn to turn; only what is new belongs to a turn.
 type History struct {
 	read      map[string]int // conversation id -> highest step index recorded
 	announced []string       // subagents, in the order they were announced
+	// aside is set by Records when the turn's records hold a call of a
+	// conversation nobody announced: it is recorded after the main ones, and
+	// when it ran beside them is unknown.
+	aside bool
 }
 
 // Records builds one turn's records. The transcripts are where they come from,
@@ -38,7 +50,7 @@ type History struct {
 //
 // h is updated, so that the next turn records only what it added.
 func (h *History) Records(base probe.Record, s Session, transcripts map[string][]byte) (records []probe.Record, warnings []string, whole bool) {
-	whole = true
+	whole, h.aside = true, false
 	warn := func(format string, args ...any) {
 		warnings, whole = append(warnings, fmt.Sprintf(format, args...)), false
 	}
@@ -101,7 +113,8 @@ func (h *History) Records(base probe.Record, s Session, transcripts map[string][
 				results[e.StepIndex] = e
 			}
 		}
-		if id != main && !slices.Contains(h.announced, id) && len(added) > 0 {
+		unannounced := id != main && !slices.Contains(h.announced, id)
+		if unannounced && len(added) > 0 {
 			warnings = append(warnings, fmt.Sprintf("conversation %s was not announced as a subagent", id))
 		}
 		for _, e := range added {
@@ -121,6 +134,7 @@ func (h *History) Records(base probe.Record, s Session, transcripts map[string][
 						warn("step %d of the transcript (%s) is not in the stream", index, probe.OneLine(call.Name, 40))
 					}
 				}
+				h.aside = h.aside || unannounced
 				add(r)
 			}
 		}
@@ -149,23 +163,28 @@ func (h *History) Records(base probe.Record, s Session, transcripts map[string][
 // cutMark ends a value the stream has shortened.
 const cutMark = "…"
 
+// streamArg is, for each tool whose argument replay or scoring acts on, the
+// one the stream shows of it.
+var streamArg = map[string]string{ShellTool: "CommandLine", "write_to_file": "TargetFile", "replace_file_content": "TargetFile"}
+
 // sameCommand reports whether the stream and the transcript agree on what a
-// shell call ran. The agent can rewrite a transcript, and a command changed
-// there keeps its step and tool name, so the command itself is compared, as
-// far as the stream shows it. A step or a call without a command string has
-// nothing to compare.
+// call did: the command a shell call ran, the file a file tool wrote. The
+// agent can rewrite a transcript, and a call changed there keeps its step and
+// tool name, so the argument itself is compared, as far as the stream shows
+// it. A step or a call without that string has nothing to compare.
 func sameCommand(st Step, call Call) bool {
-	if call.Name != ShellTool {
+	arg := streamArg[call.Name]
+	if arg == "" {
 		return true
 	}
 	var shown, kept map[string]json.RawMessage
 	_ = json.Unmarshal(st.Params, &shown)
 	_ = json.Unmarshal(call.Args, &kept)
-	s, ok := text(shown["CommandLine"])
+	s, ok := text(shown[arg])
 	if !ok {
 		return true
 	}
-	k, ok := text(kept["CommandLine"])
+	k, ok := text(kept[arg])
 	if !ok {
 		return false
 	}
@@ -189,6 +208,7 @@ func record(base probe.Record, call Call, res Entry, answered, denied bool) prob
 		!answered && denied
 	var args map[string]json.RawMessage
 	_ = json.Unmarshal(call.Args, &args)
+	r.ToolError = toolError(call.Name == ShellTool, res, answered, exit != nil)
 	r.Kind, r.Command = call.Name, compact(call.Args)
 	switch {
 	case call.Name == ShellTool:
@@ -199,6 +219,8 @@ func record(base probe.Record, call Call, res Entry, answered, denied bool) prob
 			return r
 		}
 		r.Command = command
+		plain := plainShell(args)
+		r.PlainShell = &plain
 		if dir, ok := text(args["Cwd"]); ok {
 			r.Dir = &dir
 		}
@@ -215,6 +237,45 @@ func record(base probe.Record, call Call, res Entry, answered, denied bool) prob
 		r.Kind = NotRun + r.Kind
 	}
 	return r
+}
+
+// toolError is how a call ended (probe.Record.ToolError): false for a result
+// of status DONE, true for one that says it failed, and nil when that cannot
+// be told: no result, a status for a call still going, or a shell ERROR with
+// neither an exit line nor a cause seen to come before the shell starts.
+func toolError(shell bool, res Entry, answered, exited bool) *bool {
+	failed := true
+	switch {
+	case !answered:
+		return nil
+	case res.Status == "DONE":
+		failed = false
+	case res.Status == "INVALID":
+	case res.Status == "ERROR" && (!shell || exited || preExec.MatchString(res.Content)):
+	default:
+		return nil
+	}
+	return &failed
+}
+
+// plainShell is probe.Record.PlainShell for a run_command call's arguments.
+func plainShell(args map[string]json.RawMessage) bool {
+	for k, v := range args {
+		switch k {
+		case "CommandLine", "Cwd", "WaitMsBeforeAsync", "toolAction", "toolSummary":
+		case "IsDaemon", "RunPersistent":
+			if string(v) != "false" {
+				return false
+			}
+		case "RequestedTerminalID":
+			if string(v) != `""` {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func text(v json.RawMessage) (string, bool) {

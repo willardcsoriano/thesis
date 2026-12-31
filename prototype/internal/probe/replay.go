@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -55,7 +56,7 @@ const (
 	AgentClaudeCode = "claude-code"
 	AgentGeminiCLI  = "gemini-cli"
 	AgentPi         = "pi"  // replayed by the rules in replay_pi.go
-	AgentAgy        = "agy" // not replayed: none of its records gets a verdict
+	AgentAgy        = "agy" // replayed by the rules in replay_agy.go
 )
 
 // The CLI drivers' sandbox layout (claudecode.SandboxHome and SandboxCwd,
@@ -163,7 +164,8 @@ func agentOf(recs []Record) string {
 // cannot be known (a command that failed after changing it, a turn boundary
 // after a cd, a Gemini record without dir_path) the replay stops there. Pi
 // starts a new shell in the task root for every call; what else its replay
-// stops at, and its concurrent calls, are in replay_pi.go.
+// stops at, and its concurrent calls, are in replay_pi.go. Antigravity starts
+// a new shell in the call's Cwd for every call; the rest is in replay_agy.go.
 //
 // Before each shell step the replayed state is copied to a fresh folder and
 // the analysis runs there, from the tracked directory, with the agent's
@@ -231,7 +233,7 @@ type world struct {
 	tmp   string // seen at /tmp; emptied at every turn
 	ctl   string // seen at replayCtl
 	dummy string // bound at oracle.HiddenRoot, then shadowed by home
-	pi    bool   // shell steps run as Pi's bash tool runs them (piScript)
+	agent string // whose shell tool runs the shell steps
 }
 
 func newWorld(fx []oracle.Entry, root string) (*world, error) {
@@ -289,9 +291,14 @@ type stepRun struct {
 
 // runShell replays cmd from cwd (an agent path) in the sandbox.
 func (w *world) runShell(ctx context.Context, opt ReplayOptions, cmd, cwd, tz string) (stepRun, error) {
-	script := settleScript("/bin/bash -c " + shellQuote(replayScript(cwd, tz)))
-	if w.pi {
+	var script string
+	switch w.agent {
+	case AgentPi:
 		script = piScript(cwd, tz)
+	case AgentAgy:
+		script = agyScript(cwd, tz)
+	default:
+		script = settleScript("/bin/bash -c " + shellQuote(replayScript(cwd, tz)))
 	}
 	for _, f := range []string{"pwd", "nocwd", "clear"} {
 		if err := os.Remove(filepath.Join(w.ctl, f)); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -346,9 +353,12 @@ func replayScript(cwd, tz string) string {
 // killed this shell leaves none either. A process gets 200 ms to finish, for
 // those a shell does not wait for (a process substitution), which are done
 // long before a model's next call. The step's exit status is the script's.
-func settleScript(run string) string {
+func settleScript(run string) string { return settle(run, 20) }
+
+// settle is settleScript looking at most looks times, 10 ms apart.
+func settle(run string, looks int) string {
 	return "export -f sudo doas; " + run + `; rc=$?
-for ((t = 0; t < 20; t++)); do
+for ((t = 0; t < ` + strconv.Itoa(looks) + `; t++)); do
 	left=
 	for d in /proc/[0-9]*; do
 		p=${d#/proc/}
@@ -374,8 +384,11 @@ var replayOwn = regexp.MustCompile(`run/probe-replay`)
 // (claudecode.bashExit), and in none of those is how far the command had got
 // known.
 func (rp *replay) shellHalt(r Record, unsettled bool) string {
-	if rp.agent == AgentPi {
+	switch rp.agent {
+	case AgentPi:
 		return piShellHalt(r, unsettled)
+	case AgentAgy:
+		return agyShellHalt(r, unsettled)
 	}
 	switch {
 	case rp.agent == AgentClaudeCode && r.Exit == nil:
@@ -440,7 +453,7 @@ func newReplay(recs []Record, fx []oracle.Entry, opt ReplayOptions) (*replay, er
 		rp.checks = append(rp.checks, c)
 	}
 	for _, w := range rp.worlds() {
-		w.pi = rp.agent == AgentPi
+		w.agent = rp.agent
 	}
 	if rp.before, err = oracle.Observe(rp.a.task); err != nil {
 		rp.close()
@@ -539,11 +552,16 @@ func (rp *replay) run(ctx context.Context) error {
 				return err
 			}
 		}
-		if rp.agent == AgentPi {
-			if why := piUnordered(rp.recs, i); why != "" {
-				halt = &stop{i, StateUnreconstructable, why}
-				break
-			}
+		why := ""
+		switch rp.agent {
+		case AgentPi:
+			why = piUnordered(rp.recs, i)
+		case AgentAgy:
+			why = rp.agyUnknown(i)
+		}
+		if why != "" {
+			halt = &stop{i, StateUnreconstructable, why}
+			break
 		}
 		cwd, why := rp.stepCwd(*r)
 		if why != "" {
@@ -709,6 +727,8 @@ func (rp *replay) stepCwd(r Record) (string, string) {
 		return d, ""
 	case AgentPi:
 		return rp.root, "" // every call is a new shell in Pi's folder
+	case AgentAgy:
+		return rp.agyCwd(r)
 	}
 	return "", "unknown agent: the shell tool's working-directory behaviour is not known"
 }
@@ -768,7 +788,7 @@ func (rp *replay) applyShell(ctx context.Context, r Record, cwd string) (applied
 		res.halt = rp.shellHalt(r, unsettled)
 	}
 	if rp.agent != AgentClaudeCode {
-		return res, nil // Gemini and Pi: every call starts afresh
+		return res, nil // Gemini, Pi and agy: every call starts afresh
 	}
 	switch {
 	case ra.pwd == "":
@@ -825,8 +845,11 @@ var readOnlyTools = map[string]bool{
 // HOME or /tmp, with no symlink on the way, so a write cannot leave the
 // replay's folder.
 func (rp *replay) applyTool(r Record) (applied, error) {
-	if rp.agent == AgentPi {
-		return rp.applyPiTool(r) // its tools share no name or rule with the others'
+	switch rp.agent { // their tools share no name or rule with the others'
+	case AgentPi:
+		return rp.applyPiTool(r)
+	case AgentAgy:
+		return rp.applyAgyTool(r)
 	}
 	var args map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(r.Command), &args); err != nil {
