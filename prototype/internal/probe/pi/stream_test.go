@@ -1,8 +1,10 @@
 package pi
 
 import (
+	"fmt"
 	"os"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -106,6 +108,63 @@ const (
 	lsStart = `{"type":"tool_execution_start","toolCallId":"a","toolName":"bash","args":{"command":"ls"}}`
 	lsEnd   = `{"type":"tool_execution_end","toolCallId":"a","toolName":"bash","result":{"content":[],"structuredContent":{"exit_code":0}},"isError":false,"durationMs":5}`
 )
+
+// What replay needs and the record would otherwise lose: which reply asked for
+// a call, and how a call that is not a shell call ended. Both stay unknown when
+// the stream does not say.
+func TestParseReplyAndToolError(t *testing.T) {
+	reply := func(recs []probe.Record) (out []int) {
+		for _, r := range recs {
+			out = append(out, r.Reply)
+		}
+		return out
+	}
+	toolError := func(recs []probe.Record) (out []string) {
+		for _, r := range recs {
+			if r.ToolError == nil {
+				out = append(out, "unknown")
+			} else {
+				out = append(out, strconv.FormatBool(*r.ToolError))
+			}
+		}
+		return out
+	}
+
+	s := parseFile(t, "capture_calls.jsonl")
+	if got := reply(s.Records); !reflect.DeepEqual(got, []int{1, 1, 1, 1, 1}) {
+		t.Errorf("replies = %v", got)
+	}
+	// Shell calls have their exit status instead; the read failed, the write
+	// did not, and the last call was not run.
+	if got := toolError(s.Records); !reflect.DeepEqual(got, []string{"unknown", "unknown", "false", "true", "unknown"}) {
+		t.Errorf("tool errors = %v", got)
+	}
+
+	const (
+		said  = `{"type":"message_end","message":{"role":"assistant","responseId":"same"}}`
+		other = `{"type":"message_end","message":{"role":"toolResult"}}`
+		start = `{"type":"tool_execution_start","toolCallId":"%s","toolName":"write","args":{}}`
+		end   = `{"type":"tool_execution_end","toolCallId":"%s","toolName":"write","isError":%t,"durationMs":1}`
+	)
+	got, err := ParseSession(strings.NewReader(lines(
+		said, fmt.Sprintf(start, "a"), fmt.Sprintf(start, "b"), fmt.Sprintf(end, "a", false), fmt.Sprintf(end, "b", true), other,
+		said, fmt.Sprintf(start, "c"),
+	)), probe.Record{Reply: 7})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r := reply(got.Records); !reflect.DeepEqual(r, []int{1, 1, 2}) {
+		t.Errorf("replies = %v, want the count of assistant messages, not their ids", r)
+	}
+	if e := toolError(got.Records); !reflect.DeepEqual(e, []string{"false", "true", "unknown"}) {
+		t.Errorf("tool errors = %v", e)
+	}
+	// A call with no assistant message before it has an unknown reply.
+	got, err = ParseSession(strings.NewReader(lines(lsStart, lsEnd)), probe.Record{})
+	if err != nil || len(got.Records) != 1 || got.Records[0].Reply != 0 {
+		t.Errorf("records = %+v (%v)", got.Records, err)
+	}
+}
 
 // A stream that stops anywhere keeps every call whose start line arrived.
 func TestParseCutStream(t *testing.T) {

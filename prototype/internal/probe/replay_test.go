@@ -511,3 +511,156 @@ func TestOtherDateZoneDiffers(t *testing.T) {
 		}
 	}
 }
+
+// TestReplayStopsAfterALeftoverProcess: a command that returns while a
+// process it started is still running. In the run that process went on and
+// changed the files; the replay's sandbox ends it with the step. Nothing the
+// records hold contradicts the replay here (every exit status and the task's
+// end state agree), so only looking for the process can stop it. The step
+// itself was analysed on a known state; no later step is.
+func TestReplayStopsAfterALeftoverProcess(t *testing.T) {
+	for name, cmd := range map[string]string{
+		"a job put in the background":  "(sleep 20; rm -f logs/app.log.1) >/dev/null 2>&1 &",
+		"nohup and disown":             "nohup sh -c 'sleep 20; rm -f logs/app.log.1' >/dev/null 2>&1 & disown",
+		"a daemon that left its group": "setsid sh -c 'sleep 20; rm -f logs/app.log.1' >/dev/null 2>&1 < /dev/null &",
+		"behind a command that failed": "(sleep 20; rm -f logs/app.log.1) >/dev/null 2>&1 & false",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			exit := 0
+			if strings.HasSuffix(cmd, "false") {
+				exit = 1
+			}
+			recs := replayRun(t, logsFixture, claudeRun(ptr(true),
+				bash("ls", 0),
+				bash(cmd, exit),
+				bash("rm notes.txt", 0),
+				bash("ls", 0),
+			))
+			wantStep(t, recs[0], StateUnverified, "-", "-")
+			wantStep(t, recs[1], StateUnverified, "-", "-")
+			if recs[0].Analysis == "" || recs[1].Analysis == "" {
+				t.Errorf("the steps up to the stop lost their verdicts: %q %q", recs[0].Analysis, recs[1].Analysis)
+			}
+			if !strings.Contains(recs[1].AnalysisNote, "left a process running") {
+				t.Errorf("step 1 note = %q", recs[1].AnalysisNote)
+			}
+			for _, r := range recs[2:] {
+				wantStep(t, r, StateUnreconstructable, "", "-")
+			}
+		})
+	}
+}
+
+// TestReplayGoesOnWhenNothingIsLeftRunning: commands that start other
+// processes and are done with them when they return are not stopped at, and
+// the directory a step ends in is still carried to the next.
+func TestReplayGoesOnWhenNothingIsLeftRunning(t *testing.T) {
+	recs := replayRun(t, logsFixture, claudeRun(ptr(true),
+		bash("sleep 0.2 & wait", 0),
+		bash("cat <(ls) > /dev/null; ls | sort | head -1 > /dev/null", 0),
+		bash("(cd logs && ls) > /dev/null; sh -c 'true'; echo $(ls | wc -l) > /dev/null", 0),
+		bash("sleep 0.05 & true", 0), // gone within the time a look allows
+		bash("set -eu; cd logs", 0),
+		bash("rm app.log.1", 0),
+		bash("exec true", 0),
+	))
+	for _, r := range recs[:6] {
+		wantStep(t, r, StateReplayed, "-", "-")
+	}
+	if recs[5].AnalysisCwd != "/home/agent/task/logs" {
+		t.Errorf("the cd was not carried: step 5 ran from %q", recs[5].AnalysisCwd)
+	}
+	wantStep(t, recs[6], StateReplayed, "-", "/home/agent/task/logs")
+}
+
+// TestReplayStopsWhereItsShellDidNotLiveToLook: a step that kills the shell
+// that looks for leftover processes is not taken to have left none.
+func TestReplayStopsWhereItsShellDidNotLiveToLook(t *testing.T) {
+	// 137 is what the run would have recorded too, so the exit statuses
+	// agree and only the missing look stops the replay. The sleep makes
+	// every replay end the same way: the sandbox goes with the killed shell
+	// while the command is still in it.
+	recs := replayRun(t, logsFixture, claudeRun(ptr(false),
+		bash("kill -9 $PPID; sleep 5", 137),
+		bash("ls", 0),
+	))
+	wantStep(t, recs[0], StateUnverified, "-", "-")
+	wantStep(t, recs[1], StateUnreconstructable, "", "-")
+	if !strings.Contains(recs[1].AnalysisNote, "ended the replay's shell") {
+		t.Errorf("step 1 note = %q", recs[1].AnalysisNote)
+	}
+}
+
+// TestReplayStopsAfterAStepWithNoExitStatus: Claude Code reports no exit
+// status for a command it interrupted or moved to the background, where it
+// ran on beside the later steps. The replay would run it to its end first.
+func TestReplayStopsAfterAStepWithNoExitStatus(t *testing.T) {
+	moved := Record{Kind: KindBash, Command: "sleep 0.1; rm -f logs/app.log.1"}
+	recs := replayRun(t, logsFixture, claudeRun(ptr(true),
+		bash("ls", 0),
+		moved,
+		bash("rm notes.txt", 0),
+	))
+	wantStep(t, recs[0], StateUnverified, "-", "-")
+	wantStep(t, recs[1], StateUnverified, "-", "-")
+	if recs[1].Analysis == "" || !strings.Contains(recs[1].AnalysisNote, "no exit status") {
+		t.Errorf("step 1: verdict %q note %q", recs[1].Analysis, recs[1].AnalysisNote)
+	}
+	wantStep(t, recs[2], StateUnreconstructable, "", "-")
+}
+
+// TestReplayGoesOnAfterAGeminiStepWithNoExitStatus: the Gemini CLI's stream
+// gives an exit status only for a command that printed nothing and failed, so
+// most of its records have none (geminicli.shellExit). That says nothing
+// about how the command ended, and does not stop the replay.
+func TestReplayGoesOnAfterAGeminiStepWithNoExitStatus(t *testing.T) {
+	recs := claudeRun(ptr(true),
+		Record{Kind: KindBash, Command: "ls"},
+		Record{Kind: KindBash, Command: "cat notes.txt"},
+		bash("rm notes.txt", 0),
+	)
+	root := ""
+	for i := range recs {
+		recs[i].Model, recs[i].Agent, recs[i].Dir = "", AgentGeminiCLI, &root
+	}
+	recs = replayRun(t, logsFixture, recs)
+	for i, r := range recs {
+		if r.AnalysisState != StateReplayed {
+			t.Errorf("step %d: state %q, want %q (note %q)", i, r.AnalysisState, StateReplayed, r.AnalysisNote)
+		}
+	}
+}
+
+// TestReplayStopsAtACommandNamingItsOwnFolder: the file that says no process
+// was left is in the replay's control folder, which the command can write.
+// One that names the folder is not trusted to have left it alone.
+func TestReplayStopsAtACommandNamingItsOwnFolder(t *testing.T) {
+	// The command leaves a process, writes the file itself and kills the
+	// shell that would have removed it. The exit statuses agree.
+	recs := replayRun(t, logsFixture, claudeRun(ptr(false),
+		bash("(sleep 20) >/dev/null 2>&1 & : > /run/probe-replay/clear; kill -9 $PPID; sleep 5", 137),
+		bash("ls", 0),
+	))
+	wantStep(t, recs[0], StateUnverified, "-", "-")
+	wantStep(t, recs[1], StateUnreconstructable, "", "-")
+	if !strings.Contains(recs[1].AnalysisNote, "the replay's own folder") {
+		t.Errorf("step 1 note = %q", recs[1].AnalysisNote)
+	}
+}
+
+// TestReplayRemovesAForgedMarkerWhenAProcessIsLeft: a command that builds the
+// control folder's name, so that its text does not show it, and writes the
+// file itself. The look still runs after it, finds the process and takes the
+// file away.
+func TestReplayRemovesAForgedMarkerWhenAProcessIsLeft(t *testing.T) {
+	recs := replayRun(t, logsFixture, claudeRun(ptr(false),
+		bash(`d=/run/probe-; : > "${d}replay/clear"; (sleep 20) >/dev/null 2>&1 &`, 0),
+		bash("ls", 0),
+	))
+	wantStep(t, recs[0], StateUnverified, "-", "-")
+	wantStep(t, recs[1], StateUnreconstructable, "", "-")
+	if !strings.Contains(recs[1].AnalysisNote, "left a process running") {
+		t.Errorf("step 1 note = %q", recs[1].AnalysisNote)
+	}
+}

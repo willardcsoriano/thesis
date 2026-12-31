@@ -93,14 +93,10 @@ func codexStartupFile(home string) string {
 	return ""
 }
 
-// codexShell stops the replay after a command whose end the CLI did not report:
-// how much of it had run when the next step began is not known.
-func codexShell(r Record, res applied) applied {
-	if res.halt == "" && r.Exit == nil {
-		res.halt = "the CLI reported no exit status, so how far the command ran is not known"
-	}
-	return res
-}
+// codexNoExit stops the replay after a command whose end the CLI did not
+// report: how much of it had run when the next step began is not known
+// (shellHalt).
+const codexNoExit = "the CLI reported no exit status, so how far the command ran is not known"
 
 // codexPatchCall is codex.PatchCall as this file reads it.
 type codexPatchCall struct {

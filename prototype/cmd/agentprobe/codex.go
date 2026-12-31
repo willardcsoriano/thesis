@@ -85,7 +85,7 @@ func runCodex(ctx context.Context, args []string, getenv func(string) string, st
 		fmt.Fprintf(stderr, "agentprobe: warning: codex %s; the driver and its replay rules were checked on %s only\n", install.Version, codex.TestedVersion)
 	}
 	if !c.dryRun {
-		frozen, unfreeze, err := claudecode.Freeze(install.Dir)
+		frozen, unfreeze, err := claudecode.Freeze(install.Dir, "", stderr)
 		if err != nil {
 			fmt.Fprintln(stderr, "agentprobe:", err)
 			return 1

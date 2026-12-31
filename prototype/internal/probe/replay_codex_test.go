@@ -335,7 +335,9 @@ func TestReplayCodexStops(t *testing.T) {
 		ran  bool
 		note string
 	}{
-		"no exit status":     {noExit, true, "no exit status"},
+		"no exit status": {noExit, true, "no exit status"},
+		// The shared rule (#659): in the run the job went on beside the later steps.
+		"a job left running": {codexBash("/home/agent", "(sleep 20; rm -f notes.txt) >/dev/null 2>&1 &", 0), true, "left a process running"},
 		"marked":             {marked, false, "terminal"},
 		"a marked tool":      {markedTool, false, "another call"},
 		"no directory":       {noDir, false, "does not carry the directory"},
