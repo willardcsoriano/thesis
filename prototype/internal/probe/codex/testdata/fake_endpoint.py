@@ -1,7 +1,11 @@
 """A fake Responses API endpoint, to run Codex with no provider, no real
 credential and no internet (NOTES.md, "The test captures").
 
-usage: python3 -I fake_endpoint.py PORT REQUEST_LOG
+usage: python3 -I fake_endpoint.py PORT REQUEST_LOG [NAME=VALUE ...]
+
+The log never holds a header or a token it was sent. A request's
+"authorization" is the NAME whose "Bearer VALUE" the header equals, "none"
+with no header, or "other"; a renewal's "refresh_token" is named the same way.
 
 The newest user message scripts the replies, one line per model request:
 
@@ -14,11 +18,23 @@ The newest user message scripts the replies, one line per model request:
 " ||| " between parts puts several calls in one reply. A request made after
 the last line, or for a message with no such line, is answered "done".
 """
+import hmac
 import http.server
 import json
 import sys
 
 SCRIPT = ("RUN:", "CALL:", "CUSTOM:", "ERR:", "QUOTA:")
+KNOWN = dict(arg.split("=", 1) for arg in sys.argv[3:])
+
+
+def name_of(received, scheme=""):
+    """The NAME of the known value that received is, never received itself."""
+    if received is None:
+        return "none"
+    for name, value in KNOWN.items():
+        if hmac.compare_digest(str(received).encode(), (scheme + value).encode()):
+            return name
+    return "other"
 
 
 def script(inp):
@@ -59,7 +75,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def record(self, entry):
         entry["path"] = self.path
-        entry["authorization"] = self.headers.get("Authorization", "")
+        entry["authorization"] = name_of(self.headers.get("Authorization"), "Bearer ")
         with open(sys.argv[2], "a") as log:
             log.write(json.dumps(entry) + "\n")
 
@@ -78,7 +94,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         if self.path.endswith("/oauth/token"):
-            self.record({"method": "POST", "refresh_token": json.loads(raw).get("refresh_token")})
+            self.record({"method": "POST", "refresh_token": name_of(json.loads(raw).get("refresh_token"))})
             return self.refuse(401, "refresh_refused")
         if not self.path.endswith("/responses") or self.headers.get("Content-Encoding"):
             self.record({"method": "POST"})
