@@ -168,9 +168,13 @@ Observed against the fake endpoint, with the text in `turn.failed`:
 | 429 `usage_limit_reached` | `You’ve hit your usage limit. …` | yes |
 | 429 `usage_not_included` | `To use Codex with your ChatGPT plan, upgrade to Plus: …` | yes |
 | `response.failed` with `insufficient_quota` | `Quota exceeded. …` | yes |
-| other 429, 500 | retried, then a failed turn | no: that task is incomplete |
+| any other 429 | `exceeded retry limit, last status: 429 Too Many Requests…` | at the third turn in a row (below) |
+| 500 | retried, then a failed turn | no: that task is incomplete |
 
-(`TestRealCLIModelErrors`, `TestFatalError`.) What a real provider sends was not checked. A first turn that exits before `turn.started` also stops the run.
+(`TestRealCLIModelErrors`, `TestFatalError`, `TestRealCLIQuotaStop`.) What a real provider sends was not checked. A first turn that exits before `turn.started` also stops the run.
+
+- **What the CLI does with a 429** (observed, on both routes). With no `Retry-After` header it does not retry: one request, then `turn.failed`, after a tool call and on a follow-up too. With one it waits that long and tries again, saying so in `error` events (`Reconnecting... 1/5`); a wait longer than the turn has left ends as a time-out with no `turn.failed`. A 500 or a 503 that is followed by a reply it retries without an event, and the turn completes.
+- **The stop.** The driver counts the turns in a row, across the tasks of a batch, that failed with 429 as the last status named, or ran out of time so with no item of the model's, with no reply between them. One count is one such turn, not one request. A turn with a reply or a `turn.completed` sets the count back to none, or to one if it was itself then refused, and another failure neither counts nor clears it; an `error` item is the CLI's own warning, not a reply. The first two such task runs are incomplete; the third is fatal and ends the batch with `a quota or rate limit was hit: 3 turns in a row were refused with status 429 and no model reply between them`, then `; the run never started (no model output)` or `; the run failed after it started`. The number is `probe.RefusedTurnsStop`. It is not one, as Pi's is on Google's protocol, because one refused request is a whole turn here, so one momentary limit would end a batch. A spent quota refuses every turn, so a batch ends after at most three task runs that no model answered, and `tasks.py remaining` lists them again with the tasks never reached (`TestRealCLIQuotaStop`, `TestHostileQuotaStop`, `TestCodexRunWritesRecords`).
 
 ## Limits
 
@@ -182,6 +186,7 @@ Observed against the fake endpoint, with the text in `turn.failed`:
 - **A run cannot be capped in turns.** A model that loops spends until `-timeout`.
 - **The task and state folders are on disk and uncapped**, as in the other drivers; the jail's in-memory mounts are capped (`TestHostileTmpfsFillIsCapped`).
 - **Within one turn** a command can change the CLI's own files, its shell snapshot among them. Replay stops at a command that names them by `CODEX_` or `/run/agentprobe`, not at one that works the path out while it runs.
+- **A rate limit reported inside a 200 stream may not be counted.** The count reads the status in the CLI's message, and a `response.failed` event carries none. Only `insufficient_quota` there was tried, which stops the run.
 - **Nothing was run against a real model, provider or sign-in.**
 
 ## The test captures
