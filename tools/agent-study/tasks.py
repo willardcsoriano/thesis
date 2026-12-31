@@ -247,6 +247,15 @@ def selftest():
         assert [t["id"] for t in remaining(todo, [a, b])] == ["S-1", "S-3", "S-4"]
         assert [t["id"] for t in remaining(todo, [tmp / "empty"])] == list(todo)
         refused(remaining, todo, [tmp / "nowhere"])
+
+        # A batch stopped on a spent quota: S-0 finished, then the provider
+        # refused S-1 on both tiers and S-2 on its first, where the run ended.
+        # S-3 has no line at all.
+        quota = run("quota", ("S-0", "technical", "complete"), ("S-0", "novice", "complete"),
+                    ("S-1", "technical", "incomplete"), ("S-1", "novice", "incomplete"),
+                    ("S-2", "technical", "fatal"))
+        stopped = {t: tasks[t] for t in ("S-0", "S-1", "S-2", "S-3")}
+        assert [t["id"] for t in remaining(stopped, [quota])] == ["S-1", "S-2", "S-3"]
     print("tasks.py selftest ok")
 
 
