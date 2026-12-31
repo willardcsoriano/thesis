@@ -20,8 +20,11 @@ import (
 
 // Runner runs tasks through the CLI, one sandbox per task and tier.
 type Runner struct {
-	Sandbox     Sandbox
-	Token       string // value of TokenEnv; only ever placed in the child's environment
+	Sandbox Sandbox
+	Token   string // value of TokenEnv; only ever placed in the child's environment
+	// Endpoint, when set, is another provider's endpoint: the CLI gets its
+	// URL, credential and model names, and Token is not passed at all.
+	Endpoint    Endpoint
 	Model       string // passed to --model; empty leaves the CLI's default
 	MaxTurns    int    // passed to --max-turns; 0 means no limit
 	TurnTimeout time.Duration
@@ -84,7 +87,12 @@ func (r Runner) Plan(t probe.Task, tier string, w Workdir, sessionID string) ([]
 // probe.ErrInterrupted when ctx was cancelled, and probe.ErrIncomplete when
 // a turn timed out or ended without a result.
 func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe.Record, error) {
-	if r.Token == "" {
+	switch {
+	case r.Endpoint.Set():
+		if err := r.Endpoint.Check(r.Model); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrFatal, err)
+		}
+	case r.Token == "":
 		return nil, fmt.Errorf("%w: %s is not set", ErrFatal, TokenEnv)
 	}
 	if r.Sandbox.Prlimit == "" {
@@ -116,7 +124,7 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 	if err != nil {
 		return nil, err
 	}
-	base := probe.Record{Run: r.RunID, Driver: "cli", Agent: probe.AgentClaudeCode, Layout: probe.LayoutHome, Model: r.Model, Profile: "native",
+	base := probe.Record{Run: r.RunID, Driver: "cli", Agent: probe.AgentClaudeCode, Layout: probe.LayoutHome, Model: r.Model, Endpoint: r.Endpoint.BaseURL, Profile: "native",
 		Task: t.ID, Partition: t.Partition, Category: t.Category, Tier: tier, Features: t.Features}
 	var all []probe.Record
 	var turnErr error
@@ -175,8 +183,8 @@ func LabelTask(all []probe.Record, before oracle.Snapshot, fixture string, logf 
 // never reaches disk even when the agent prints it, and the strace file is
 // redacted once strace has closed it.
 func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record) ([]probe.Record, bool, error) {
-	secrets := []string{r.Token}
-	res, err := Exec(ctx, turn.Argv, r.Sandbox.Env(r.Token), turn.Raw, r.TurnTimeout, secrets, turn.Lifeline)
+	env, secrets, credential := r.Env()
+	res, err := Exec(ctx, turn.Argv, env, turn.Raw, r.TurnTimeout, secrets, turn.Lifeline)
 	if err != nil {
 		return nil, false, err
 	}
@@ -206,7 +214,7 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record) ([]pr
 		if authFailure(s.Result.Text) {
 			// Every later task would fail the same way; stop rather than
 			// spend the run producing empty records.
-			return s.Records, false, fmt.Errorf("%w: the CLI could not authenticate (%s); check %s", ErrFatal, OneLine(s.Result.Text), TokenEnv)
+			return s.Records, false, fmt.Errorf("%w: the CLI could not authenticate (%s); check %s", ErrFatal, OneLine(s.Result.Text), credential)
 		}
 	}
 	if s.PermissionMode != "" && s.PermissionMode != "bypassPermissions" {
@@ -216,6 +224,17 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record) ([]pr
 		r.logf("turn %s: the CLI refused %d tool call(s); see permission_denials in the raw stream\n", name, s.Result.Denials)
 	}
 	return s.Records, !res.TimedOut && !res.Interrupted && s.Result != nil, nil
+}
+
+// Env is the CLI's environment for this run, the secrets in it, which are
+// redacted from everything the run writes, and the name of the operator's
+// variable the credential came from. With an endpoint the CLI gets the
+// endpoint's credential and never the Anthropic token.
+func (r Runner) Env() (env, secrets []string, credential string) {
+	if r.Endpoint.Set() {
+		return r.Sandbox.EndpointEnv(r.Endpoint, r.Model), []string{r.Endpoint.Key}, EndpointKeyEnv
+	}
+	return r.Sandbox.Env(r.Token), []string{r.Token}, TokenEnv
 }
 
 // Ran is how one sandboxed CLI invocation ended.

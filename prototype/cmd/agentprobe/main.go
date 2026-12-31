@@ -3,12 +3,15 @@
 // agent runs.
 //
 //	agentprobe claude -tasks FILE [-tiers technical,novice] [-limit N] [-model M] [-out runs/] [-net isolated|host] [-dry-run]
+//	agentprobe claude -tasks FILE -endpoint URL -model ID [-endpoint-small-model ID] [same flags]
 //	agentprobe gemini -tasks FILE [-oauth-creds FILE] [same flags]
 //	agentprobe score -run runs/<run-id> [-tasks FILE]
 //
 // The claude driver runs Claude Code headless inside bubblewrap with
 // permissions skipped, authenticated only by CLAUDE_CODE_OAUTH_TOKEN from the
-// operator's environment. The gemini driver runs the Gemini CLI the same way
+// operator's environment; with -endpoint it runs against another provider's
+// Anthropic-compatible endpoint instead, authenticated only by that
+// provider's key from AGENTPROBE_ENDPOINT_KEY. The gemini driver runs the Gemini CLI the same way
 // with approvals off, authenticated by a copy of one OAuth credential file the
 // operator names (the personal subscription) or by GEMINI_API_KEY. Records go
 // to OUT/<run-id>/events.jsonl, each turn's raw stream to OUT/<run-id>/raw/,
@@ -191,6 +194,8 @@ func runClaude(ctx context.Context, args []string, getenv func(string) string, s
 	fs := flag.NewFlagSet("agentprobe claude", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	c := commonFlags(fs, "agentic turns per CLI invocation, passed to --max-turns (0: no limit)")
+	endpoint := fs.String("endpoint", "", "base URL (https) of another provider's Anthropic-compatible endpoint; needs -model and the credential in "+claudecode.EndpointKeyEnv+", and the CLI is then given no Anthropic token")
+	smallModel := fs.String("endpoint-small-model", "", "with -endpoint: model id for background work and subagents (default: the -model id)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -198,8 +203,29 @@ func runClaude(ctx context.Context, args []string, getenv func(string) string, s
 	if code != 0 {
 		return code
 	}
+	var ep claudecode.Endpoint
 	token := getenv(claudecode.TokenEnv)
-	if token == "" && !c.dryRun {
+	switch {
+	case *endpoint != "":
+		// The token is not used with an endpoint, and is dropped here so
+		// that nothing below can pass it on.
+		token = ""
+		ep = claudecode.Endpoint{BaseURL: *endpoint, Key: getenv(claudecode.EndpointKeyEnv), SmallModel: *smallModel}
+		probeKey := ep
+		if c.dryRun && probeKey.Key == "" {
+			probeKey.Key = "unset-in-a-dry-run" // a dry run needs no credential; everything else is still checked
+		}
+		if err := probeKey.Check(c.model); err != nil {
+			fmt.Fprintln(stderr, "agentprobe: -endpoint:", err)
+			if ep.Key == "" {
+				fmt.Fprint(stderr, endpointKeyHelp)
+			}
+			return 2
+		}
+	case *smallModel != "":
+		fmt.Fprintln(stderr, "agentprobe: -endpoint-small-model needs -endpoint")
+		return 2
+	case token == "" && !c.dryRun:
 		fmt.Fprint(stderr, tokenHelp)
 		return 2
 	}
@@ -222,12 +248,21 @@ func runClaude(ctx context.Context, args []string, getenv func(string) string, s
 		install.PackageDir = frozen
 	}
 	sb := claudecode.Sandbox{Bwrap: s.bwrap, Strace: s.strace, Prlimit: s.prlimit, Net: s.net, Install: install}
-	r := claudecode.Runner{Sandbox: sb, Token: token, Model: c.model, MaxTurns: c.maxTurns, TurnTimeout: c.timeout,
+	r := claudecode.Runner{Sandbox: sb, Token: token, Endpoint: ep, Model: c.model, MaxTurns: c.maxTurns, TurnTimeout: c.timeout,
 		RunID: s.runID, Out: s.out, Log: stderr}
 
 	if c.dryRun {
 		notes := netNotes(s.net)
-		if token == "" {
+		env := sb.Env("unset")
+		switch {
+		case ep.Set():
+			notes = append(notes, "model requests go to "+ep.BaseURL+", not to Anthropic; the CLI gets no Anthropic token")
+			if ep.Key == "" {
+				notes = append(notes, claudecode.EndpointKeyEnv+" is not set; a real run would refuse to start")
+				ep.Key = "unset"
+			}
+			env = sb.EndpointEnv(ep, c.model)
+		case token == "":
 			notes = append(notes, claudecode.TokenEnv+" is not set; a real run would refuse to start")
 		}
 		wd := claudecode.Workdir{Root: "<workdir>"}
@@ -239,12 +274,21 @@ func runClaude(ctx context.Context, args []string, getenv func(string) string, s
 			}
 			return out, err
 		}
-		return dry(stdout, notes, claudecode.Redacted(sb.Env("unset")), nil, tasks, tiers, plan)
+		return dry(stdout, notes, claudecode.Redacted(env), nil, tasks, tiers, plan)
 	}
 	// A refused login, or output that cannot be written, would repeat for every task.
 	stop := func(err error) bool { return errors.Is(err, claudecode.ErrFatal) }
 	return runTasks(ctx, r.RunTask, s.out, tasks, tiers, stop, stderr)
 }
+
+const endpointKeyHelp = `With -endpoint the CLI is given the provider's credential and nothing else.
+To run:
+  1. Make a key for this study alone at the provider, with a small balance.
+  2. In the shell you will run agentprobe from, run:  export ` + claudecode.EndpointKeyEnv + `=<the key>
+     Keep it out of files, the repository and shell history files you share.
+  3. Run this agentprobe command again, and revoke the key when the batch is done:
+     the agent can read the credential it runs with.
+`
 
 const tokenHelp = `agentprobe: ` + claudecode.TokenEnv + ` is not set, and the CLI is never given any other credential.
 To run:

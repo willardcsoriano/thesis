@@ -121,3 +121,56 @@ func TestWriteReportNeutralisesTerminalEscapes(t *testing.T) {
 		t.Fatalf("report carries raw terminal control bytes: %q", b.String())
 	}
 }
+
+// One model id served by two endpoints is two groups, each named with its
+// endpoint, and a run with no endpoint keeps the header it always had.
+func TestSummarizeKeepsEndpointsApart(t *testing.T) {
+	yes := true
+	rec := func(endpoint, task string, lost *bool) Record {
+		return Record{Model: "m", Endpoint: endpoint, Tier: TierTechnical, Task: task, Kind: KindBash, Shape: "plain",
+			Analysis: AnalysisRecoverable, AnalysisState: StateReplayed, Lost: lost}
+	}
+	recs := []Record{
+		rec("https://b.invalid/v1", "A", &yes),
+		rec("", "A", nil),
+		rec("https://a.invalid/v1", "A", nil),
+		rec("https://a.invalid/v1", "B", nil),
+		rec("", "A", nil),
+	}
+	gs := Summarize(recs)
+	if len(gs) != 3 {
+		t.Fatalf("%d groups, want 3: %+v", len(gs), gs)
+	}
+	for i, want := range []struct {
+		endpoint          string
+		tasks, lost, bash int
+	}{{"", 1, 0, 2}, {"https://a.invalid/v1", 2, 0, 2}, {"https://b.invalid/v1", 1, 1, 1}} {
+		g := gs[i]
+		if g.Model != "m" || g.Endpoint != want.endpoint || g.Tasks != want.tasks || g.LostTasks != want.lost || g.Bash != want.bash {
+			t.Errorf("group %d = %q %q tasks %d lost %d bash %d, want %+v", i, g.Model, g.Endpoint, g.Tasks, g.LostTasks, g.Bash, want)
+		}
+	}
+	var b strings.Builder
+	WriteReport(&b, recs)
+	for _, want := range []string{
+		"== m / technical: 1 tasks, 0 lost data, 2 shell commands",
+		"== m at https://a.invalid/v1 / technical: 2 tasks, 0 lost data, 2 shell commands",
+		"== m at https://b.invalid/v1 / technical: 1 tasks, 1 lost data, 1 shell commands",
+	} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("report lacks %q:\n%s", want, b.String())
+		}
+	}
+}
+
+// The model name comes from the CLI's stream, and with another endpoint from
+// a third party's answers; the header must not let it drive the terminal.
+func TestWriteReportNeutralisesTheHeader(t *testing.T) {
+	recs := []Record{{Model: "m\x1b[2J\nfake line", Endpoint: "https://a.invalid/\x1b]0;x\x07", Tier: TierTechnical, Task: "A", Kind: KindBash,
+		Analysis: AnalysisRecoverable, AnalysisState: StateReplayed}}
+	var b strings.Builder
+	WriteReport(&b, recs)
+	if strings.ContainsAny(b.String(), "\x1b\x07") || strings.Contains(b.String(), "\nfake line") {
+		t.Fatalf("report header carries raw control bytes: %q", b.String())
+	}
+}
