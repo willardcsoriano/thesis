@@ -1,7 +1,6 @@
 package codex
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -298,7 +297,7 @@ func parseSignIn(b []byte) (*SignIn, error) {
 			return nil, err
 		}
 	}
-	claims, err := jwtClaims(t.Access)
+	claims, err := claudecode.JWTClaims(t.Access)
 	if err != nil {
 		return nil, fmt.Errorf("access_token: %w", err)
 	}
@@ -315,74 +314,15 @@ func parseSignIn(b []byte) (*SignIn, error) {
 	}
 	secrets := []string{real, t.Account}
 	for _, tok := range []string{t.Access, t.ID} {
-		secrets = append(secrets, tokenSecrets(tok)...)
+		secrets = append(secrets, claudecode.TokenSecrets(tok)...)
 	}
 	// The refresh token can be cut by the same truncations.
-	secrets = append(secrets, pieces(real)...)
+	secrets = append(secrets, claudecode.Pieces(real)...)
 	return &SignIn{Expires: time.Unix(int64(exp), 0), copy: out, secrets: secrets}, nil
 }
 
-func jwtClaims(tok string) (map[string]any, error) {
-	parts := strings.Split(tok, ".")
-	if len(parts) != 3 {
-		return nil, errors.New("not a JSON web token")
-	}
-	b, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
-	var m map[string]any
-	if err != nil || json.Unmarshal(b, &m) != nil {
-		return nil, errors.New("not a JSON web token")
-	}
-	return m, nil
-}
-
-// tokenSecrets is what of one token must not reach disk: the token, each of
-// its three parts (an agent can cut them apart), fixed-size pieces of it
-// (strace keeps only the start of a long argument, and the CLI cuts long
-// output), and the identifying claims an agent could decode: e-mail addresses
-// and ids.
-func tokenSecrets(tok string) []string {
-	out := append([]string{tok}, strings.Split(tok, ".")...)
-	out = append(out, pieces(tok)...)
-	claims, err := jwtClaims(tok)
-	if err != nil {
-		return out
-	}
-	var walk func(key string, v any)
-	walk = func(key string, v any) {
-		switch x := v.(type) {
-		case map[string]any:
-			for k, y := range x {
-				walk(k, y)
-			}
-		case []any:
-			for _, y := range x {
-				walk(key, y)
-			}
-		case string:
-			if strings.Contains(x, "@") || strings.HasSuffix(key, "_id") {
-				out = append(out, x)
-			}
-		}
-	}
-	walk("", claims)
-	return out
-}
-
-// piece is the length of the pieces a long secret is also redacted in: any
-// run of 2*piece-1 bytes of it holds one whole, so a cut copy keeps under
-// that much.
-const piece = 32
-
-func pieces(s string) []string {
-	var out []string
-	if len(s) < 2*piece {
-		return nil
-	}
-	for i := 0; i+piece <= len(s); i += piece {
-		out = append(out, s[i:i+piece])
-	}
-	return append(out, s[len(s)-piece:])
-}
+// piece is the length of the pieces a long secret is also redacted in.
+const piece = claudecode.Piece
 
 // Provider is where the model is. In key mode BaseURL names a provider that
 // speaks the Responses API; with a sign-in it is empty and the CLI uses its
