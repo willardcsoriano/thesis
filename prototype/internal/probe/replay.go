@@ -53,7 +53,8 @@ var States = []string{StateReplayed, StateUnverified, StateDiverged, StateUnreco
 const (
 	AgentClaudeCode = "claude-code"
 	AgentGeminiCLI  = "gemini-cli"
-	AgentPi         = "pi" // replayed by the rules in replay_pi.go
+	AgentPi         = "pi"  // replayed by the rules in replay_pi.go
+	AgentAgy        = "agy" // not replayed: none of its records gets a verdict
 )
 
 // The CLI drivers' sandbox layout (claudecode.SandboxHome and SandboxCwd,
