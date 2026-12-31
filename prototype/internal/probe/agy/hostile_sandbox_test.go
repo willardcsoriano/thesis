@@ -656,6 +656,56 @@ echo '{"event":"result","result":{"status":"SUCCESS","response":""}}'
 	}
 }
 
+// Fake turns as agy 1.4.0 ends them (NOTES.md, "Model errors"). failed is a
+// request it showed as failed; gotThrough a turn it retried and finished.
+const failedStep = `echo '{"event":"step_update","step_update":{"step_type":"error_message","state":"DONE"}}'
+`
+
+func gotThrough(status string) string {
+	return `echo '{"event":"result","result":{"status":"ERROR","error":"` + status + `"}}'
+`
+}
+
+// A turn whose status is ERROR only for a request the CLI retried and got
+// through is finished; anything short of that is not.
+func TestHostileRecoveredTurn(t *testing.T) {
+	const retried = "API error (attempt 1): Error 429"
+	answered := "init\n" + failedStep + "said\n"
+	// later runs first on a task's first turn and then on each follow-up.
+	later := func(first, then string) string {
+		return `case "$*" in *--conversation*) ` + then + `;; *) ` + first + `;; esac
+` + gotThrough(retried)
+	}
+	for name, tc := range map[string]struct {
+		script   string
+		finished bool // the task
+		check    bool // the credential check, which is one first turn
+	}{
+		"got through":                  {answered + gotThrough(retried), true, true},
+		"nonzero exit":                 {answered + gotThrough(retried) + "exit 3", false, false},
+		"an AGY_ERROR line":            {answered + gotThrough(retried) + `echo 'AGY_ERROR: {}' >&2`, false, false},
+		"no reply after it":            {"init; said\n" + failedStep + gotThrough(retried), false, false},
+		"no failed step shown":         {"init; said\n" + gotThrough(retried), false, false},
+		"another error":                {answered + gotThrough("model output error"), false, false},
+		"carried to both follow-ups":   {later(answered, "init; said"), true, true},
+		"fails again after a retry":    {answered + failedStep + gotThrough(retried), false, false},
+		"a follow-up unanswered":       {later(answered, "init"), false, true},
+		"a follow-up that fails again": {later(answered, "init; said\n"+failedStep), false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := hostileRunner(t, tc.script+"\n")
+			_, err, seen := runHostile(t, context.Background(), r, "and?", "and then?")
+			if (err == nil) != tc.finished || errors.Is(err, ErrFatal) {
+				t.Errorf("err = %v (%s)", err, seen)
+			}
+			// The credential check takes the same turns for an answer.
+			if err := r.Check(context.Background()); (err == nil) != tc.check {
+				t.Errorf("check: %v", err)
+			}
+		})
+	}
+}
+
 // A later turn that dies before starting is that task's alone: it may be what
 // the first turn left in the state folder.
 func TestHostileLaterTurnRefusedIsNotFatal(t *testing.T) {
