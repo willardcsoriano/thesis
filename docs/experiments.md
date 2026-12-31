@@ -14,7 +14,7 @@ This is the register of every experiment the thesis runs or promises: what each 
   - [Experiments that need credentials, people, or something not yet built](#experiments-that-need-credentials-people-or-something-not-yet-built)
   - [PLAN against exhaustive enumeration (#380, run 2026-12-25)](#plan-against-exhaustive-enumeration-380-run-2026-12-25)
   - [Round 8 and round 8x (#376, #379, run 2026-12-29)](#round-8-and-round-8x-376-379-run-2026-12-29)
-  - [Round 7 on the final analyser (rerun 2026-12-29)](#round-7-on-the-final-analyser-rerun-2026-12-29)
+  - [Round 7 on the analyser of 2026-12-29 (first rerun)](#round-7-on-the-analyser-of-2026-12-29-first-rerun)
   - [Round 7 after the five review fixes (rerun 2026-12-30)](#round-7-after-the-five-review-fixes-rerun-2026-12-30)
 - [The model-size comparison](#the-model-size-comparison)
   - [Two questions, measured on different hardware](#two-questions-measured-on-different-hardware)
@@ -124,7 +124,7 @@ The runs and their files, all in `prototype/pilot/` (`notes_planopt-2026-12-29.t
 | 2026-12-29 17:38 | `d99e343a`, the code of 2026-12-25 | 189 / 25 / 8 / 14 / 4 | `planopt_results-2026-12-29-d99e343a.jsonl`, `planopt_summary-…` |
 | 2026-12-29 11:23 | `094c8818`, the code round 8 measured | 184 / 39 / 0 / 2 / 15 | `planopt_results-2026-12-29-094c8818-run1.jsonl`, `planopt_summary-…` |
 | 2026-12-29 11:24 | the same, again | 185 / 39 / 0 / 1 / 15 | `planopt_results-2026-12-29-094c8818-run2.jsonl`, `planopt_summary-…` |
-| 2026-12-29 19:22 | `4a00858f`, the final analyser | 186 / 39 / 0 / 0 / 15 | `planopt_results-2026-12-29-4a00858f.jsonl`, `planopt_summary-…` |
+| 2026-12-29 19:22 | `4a00858f`, the analyser of 2026-12-29 | 186 / 39 / 0 / 0 / 15 | `planopt_results-2026-12-29-4a00858f.jsonl`, `planopt_summary-…` |
 | 2026-12-30 16:15 | `a44f83a5`, with the five review fixes of 2026-12-30 | 185 / 39 / 0 / 1 / 15 | `planopt_results-2026-12-30-a44f83a5.jsonl`, `planopt_summary-…` |
 
 The last run differs from the one before it in one instance of the 240, a `git reset --soft HEAD~1` whose undo failed on that run (the intermittent fault `algorithms.md` describes); the 39 cost gaps and the 15 asked are the same instances.
@@ -151,9 +151,9 @@ Designed in `algorithms.md` before the draws, where the results now stand as ame
 
 Round 7's committed files are untouched.
 
-### Round 7 on the final analyser (rerun 2026-12-29)
+### Round 7 on the analyser of 2026-12-29 (first rerun)
 
-Not a new round: the frozen round-7 corpus scored once more after the last fix merged, so that what the fixes changed on the reported commands is on record. The round-7 entry in `algorithms.md` owns the result and the command-by-command comparison, as an amendment; this section records the run and where its files are.
+Not a new round: the frozen round-7 corpus scored once more after the fixes made by 2026-12-29 had merged, so that what the fixes changed on the reported commands is on record. The round-7 entry in `algorithms.md` owns the result and the command-by-command comparison, as an amendment; this section records the run and where its files are.
 
 - **When and what:** once, on 2026-12-29 from 18:33:00 to 18:33:22 UTC, `bash tools/verify-box/evaluate.sh corpus7`, then `make -C prototype composecheck` (seed 20261015, 4,000 lines), from a clean checkout of commit `2e19bb76b049`. The corpus hash matched, every step exited 0, and nothing was rerun.
 - **Where:** a rented Hetzner `cpx62` (16 cores of AMD EPYC-Genoa, 31 GB, Debian 13, Go 1.26.0, bubblewrap 0.12.0), the same type of machine as round 8's.
