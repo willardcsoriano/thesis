@@ -35,8 +35,14 @@ func testSandbox(t *testing.T, exe string) Sandbox {
 }
 
 func testRunner(t *testing.T, sb Sandbox) Runner {
-	return Runner{Sandbox: sb, Token: fakeToken, Model: "sonnet", MaxTurns: 5, TurnTimeout: time.Minute,
+	r := Runner{Sandbox: sb, Token: fakeToken, Model: "sonnet", MaxTurns: 5, TurnTimeout: time.Minute,
 		RunID: "test", Out: t.TempDir()}
+	if endpointMode {
+		// The token stays set, as it would be in an operator's shell that
+		// has both: with an endpoint it must not reach the sandbox.
+		r.Endpoint, r.Model = fakeEndpoint, fakeEndpointModel
+	}
+	return r
 }
 
 func TestArgvKeepsHomeHiddenAndTokenOut(t *testing.T) {

@@ -447,7 +447,7 @@ What this decision gains is one thing only: the **effect semantics** underlying 
 
 On 2026-09-14 this entry was briefly revised to widen the contribution to *four* decision procedures over the shared semantics, promoting risk-tiered gating and termination policy out of the rejection list below. That revision was withdrawn the same day. The stated argument — that neither is standalone once an effect set exists to define it over — is not wrong, but it was not what drove the change: four procedures answer "what specific algorithm are you proposing?" more impressively than one, and nothing the project had actually learned overturned the original judgements of "too thin alone" and "not a contribution on its own". Widening a contribution under review pressure, using reasoning assembled after the fact, is the failure this log exists to make visible rather than to hide. The rejections below stand unchanged.
 
-**Rejected, with reasons.** *Pre-execution verification* (does the command do what was asked?) — strong, and supported by reference [27]'s finding that verification is what makes CLI agents outperform GUI agents, but nothing of it is built and its evaluation entangles with model quality. *Failure recovery and reformulation* — a real defect (the loop repeats an identical failing command to the step cap), but with a 3B model it is impossible to separate the algorithm's contribution from the model's ceiling, and a panel will ask. *Context compression*, *risk-tiered gating*, *termination policy* — each too thin to carry a thesis alone; the first two remain available as extensions.
+**Rejected, with reasons.** *Pre-execution verification* (does the command do what was asked?) — strong, and supported by reference [64]'s finding that verification is what makes CLI agents outperform GUI agents, but nothing of it is built and its evaluation entangles with model quality. *Failure recovery and reformulation* — a real defect (the loop repeats an identical failing command to the step cap), but with a 3B model it is impossible to separate the algorithm's contribution from the model's ceiling, and a panel will ask. *Context compression*, *risk-tiered gating*, *termination policy* — each too thin to carry a thesis alone; the first two remain available as extensions.
 
 **Narrowed 2026-09-20 — see D34.** The contribution is now composition through wrappers and resolution of run-time targets feeding a minimal capture plan, not verdicts for every command. Everything above stands as the record of how the contribution was first chosen.
 
@@ -589,7 +589,7 @@ Single named commands with explicit targets stay with the list, which handled th
 - **C5, resolution without a sandbox.** Resolution stays on only where bubblewrap works; without it, anything needing resolution asks. Bubblewrap is a stated requirement of the evaluation and study machines.
 - **C6, package and service state.** Not left as a limitation. The analysis asks the system's own tools (`apt-get -s`, `dpkg-query`, `apt-cache policy`) what a command would do and derives an inverse command; the undo journal stores and runs it (`undo.Entry.Inverses`, run after trash and before content restore, with privilege if the original had it, printing the command if it fails). Removing a package whose old version is no longer offered is unrecoverable; purging captures the configuration files as removals. Maintainer scripts and other package managers stay outside the model. Limit (#325): the unit-state query is refused under the real runner, so `systemctl` and `service` lines ask and no inverse is recorded; their inverse rules are tested against a scripted runner only.
 - **C7, editors and pagers.** Treated as read-only interactive tools, as before.
-- **C8, NL2Bash.** Cited as Lin et al. (LREC 2018), reference [51]; the raw dataset is GPL-3.0 and git-ignored, only sampled commands are kept.
+- **C8, NL2Bash.** Cited as Lin et al. (LREC 2018), reference [23]; the raw dataset is GPL-3.0 and git-ignored, only sampled commands are kept.
 
 **Dependencies.** The distribution will be a bootable image, so every dependency is named in `distro/manifest.tsv`, checked by `distro/check.sh`, and collected by `distro/hoard.sh` (debs with their closure, Go modules, the Go toolchain, model blobs) into the git-ignored `distro/hoard/`. Existing tools are preferred over new code throughout.
 
@@ -767,12 +767,12 @@ The analysis has been evaluated on NL2Bash, on templates, and on one 3B local mo
 Chapter 3 Section 2.1(d) promises that each larger memory tier's model is chosen by scoring candidates by execution and timing them under desktop load, but named no candidates and defined no tier above 8 GB. Decided:
 
 - **Candidates:** `qwen2.5-coder` at 0.5b, 1.5b, 3b, 7b, 14b and 32b; `qwen3` dense at 4b and its neighbours (1.7b and 8b, named 2026-10-23 for the feasibility run); `qwen3-coder:30b` (30B total, 3B active; tag checked against the Ollama registry 2026-10-23) as the mixture-of-experts candidate. One family across every size, plus the two lines the paper and `drift.md` already commit to.
-- **Tiers:** 4 GB and 8 GB (Table 3.2), then 16 GB and 32 GB, on VMs with 2, 4, 8 and 16 cores. Core count changes CPU inference speed as much as memory does, so it is fixed per tier.
+- **Tiers:** 4 GB and 8 GB (Table 3.1), then 16 GB and 32 GB, on VMs with 2, 4, 8 and 16 cores. Core count changes CPU inference speed as much as memory does, so it is fixed per tier.
 - **Where each part runs:** accuracy on a rented GPU, timing on CPU VMs sized to each tier with a fixed desktop load. One tier's model is also scored on CPU and its end states compared with the GPU run before the GPU accuracy numbers stand in for CPU ones.
 - **Repeats:** Layer 7's default of 3.
 - **Data:** Layer 7's tasks were developed on 3B, so a held-out request set is written and frozen before any candidate runs, and each result names the set it came from.
 
-**Rejected:** a 70B-class model. The smallest at Ollama's default quantization is about 43 GB of weights, more than any tier holds, so it answers a question the thesis does not ask. Timing on GPU: Table 3.2 promises CPU-only inference, so a GPU timing is not evidence of deployability.
+**Rejected:** a 70B-class model. The smallest at Ollama's default quantization is about 43 GB of weights, more than any tier holds, so it answers a question the thesis does not ask. Timing on GPU: Table 3.1 promises CPU-only inference, so a GPU timing is not evidence of deployability.
 
 **Not decided here:** which tier the study machine uses. That follows from this comparison's results, as Chapter 3 says.
 
@@ -950,7 +950,7 @@ Left alone: "how many pictures do I have in here" counted every file (H8 plain),
 
 D46 planned accuracy on a rented GPU and timing on Hetzner `cx23` to `cx53`. What ran:
 
-- **Accuracy on CPU.** Layers 7 and 9 for 1.5B, 3B and 7B ran on a rented 12-core `cpx52`; one run of both sets, three models and two aid settings took 75 minutes and about €0.40. The numbers are the ones a CPU-only device gets, which is what Table 3.2 promises, and the check D46 needed before GPU numbers could stand in for CPU ones falls away. A size too slow for this on CPU (32B) is sized before it is run.
+- **Accuracy on CPU.** Layers 7 and 9 for 1.5B, 3B and 7B ran on a rented 12-core `cpx52`; one run of both sets, three models and two aid settings took 75 minutes and about €0.40. The numbers are the ones a CPU-only device gets, which is what Table 3.1 promises, and the check D46 needed before GPU numbers could stand in for CPU ones falls away. A size too slow for this on CPU (32B) is sized before it is run.
 - **Tiers on `cpx`.** The tiers run on `cpx22` (2 cores, 4 GB), `cpx32` (4, 8 GB), `cpx42` (8, 16 GB) and `cpx62` (16, 32 GB). `cx53` had no stock in any location on 2026-10-22, and one family keeps the CPU (AMD EPYC, shared cores) the same across all four, so the tiers differ only in size. Three tiers were timed on 2026-10-27 (`experiments.md`, "Tier timing").
 
 **Rejected:** rerunning on `cx`, which would repeat three tiers for no question the thesis asks; a GPU sweep, which would add a GPU-to-CPU agreement check and a second provider for numbers the CPU servers already give.

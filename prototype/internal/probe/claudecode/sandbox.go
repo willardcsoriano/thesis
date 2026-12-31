@@ -375,6 +375,11 @@ func (s Sandbox) Exe() string { return filepath.Join(toolPkg, s.Install.Exe) }
 // Env is the CLI's whole environment: nothing from the operator's shell
 // except the token. bwrap passes it through unchanged.
 func (s Sandbox) Env(token string) []string {
+	return append(s.baseEnv(), TokenEnv+"="+token)
+}
+
+// baseEnv is the environment without a credential.
+func (s Sandbox) baseEnv() []string {
 	path := "/usr/local/bin:/usr/bin:/bin"
 	if s.Install.NodePrefix != "" {
 		path = toolNode + "/bin:" + path
@@ -389,16 +394,17 @@ func (s Sandbox) Env(token string) []string {
 		"LANG=C.UTF-8", // fixed: the host locale would name the operator's region and vary between machines
 		"DISABLE_AUTOUPDATER=1",
 		ConfigDirEnv + "=" + SandboxState,
-		TokenEnv + "=" + token,
 	}
 }
 
-// Redacted is env with the token's value replaced, for printing.
+// Redacted is env with every credential's value replaced, for printing.
 func Redacted(env []string) []string {
 	out := make([]string, len(env))
 	for i, kv := range env {
-		if strings.HasPrefix(kv, TokenEnv+"=") {
-			kv = TokenEnv + "=<redacted>"
+		for _, k := range secretEnvs {
+			if strings.HasPrefix(kv, k+"=") {
+				kv = k + "=<redacted>"
+			}
 		}
 		out[i] = kv
 	}
