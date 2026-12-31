@@ -919,9 +919,9 @@ Each row scores that system's own decision. The running system also consults the
 
 The fixes made on 2026-10-09 and 2026-10-10 (section 11) were each checked against round 7: all 3,885 decisions (777 commands × 5 systems) are identical before and after, so the reported numbers stand.
 
-**Round 7 run again on the final analyser, 2026-12-29.** The fixes made since then do change decisions on round 7, so once the last of them had merged the same 777 commands were scored again, at commit `2e19bb76b049`, and the result is reported beside the table above, never in place of it. Round 7 is development data for those fixes, so this is not a held-out result (round 8, below, is): it shows what the fixes cost on the commands the reported result was measured on. The round-7 entry in `algorithms.md` has the full table and the fix behind each of the 39 commands that differ; `prototype/pilot/notes_round7-rerun-2026-12-29.txt` has the same account beside the files.
+**Round 7 run again on the analyser of 2026-12-29.** The fixes made since then do change decisions on round 7, so once the fixes made by that day had merged the same 777 commands were scored again, at commit `2e19bb76b049`, and the result is reported beside the table above, never in place of it. Round 7 is development data for those fixes, so this is not a held-out result (round 8, below, is): it shows what the fixes cost on the commands the reported result was measured on. The round-7 entry in `algorithms.md` has the full table and the fix behind each of the 39 commands that differ; `prototype/pilot/notes_round7-rerun-2026-12-29.txt` has the same account beside the files.
 
-| Analysis | Frozen round 7 | Final analyser |
+| Analysis | Frozen round 7 | Analyser of 2026-12-29 |
 |---|---|---|
 | Silent loss, every configuration | 0 of 405 | 0 of 405 |
 | Backed up and restored, both policies | 291 of 325 (89.5%) | 290 of 325 (89.2%, CI 85.4–92.2%) |

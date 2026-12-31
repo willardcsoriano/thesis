@@ -138,7 +138,7 @@ The paper lists three measured failures and then seven kinds of command the appr
 - Measured failures: the one silent loss and the two inexact undos of section 2 above.
 - A command the analysis cannot follow is asked about, and once approved it is mostly not backed up. In round 8 that was 47 of the 318 file-destroying commands.
 - Undo restores content, not every attribute of a folder: a folder's permissions, a re-pointed link or a stray leftover can differ.
-- Rare command shapes ask even when harmless: 41 of 371 harmless commands under one policy and 49 under the stricter one.
+- Rare command shapes ask even when harmless, and under the strict policy any line with a planned save asks too. The paper gives the cost as its needless questions as a whole, whatever their cause: 41 of the 371 harmless commands in round 8 under the capture policy and 49 under the strict one (Section 5.1).
 - Moves across filesystems can ask with a warning and, if approved, lose the original. The test folder is one filesystem, so the numbers do not measure this.
 - With the analysis switched off, only one plain overwriting command is saved completely; everything else that could change files asks.
 - When a whole request is a question about what happened, only commands that look are run. It reads English only.
