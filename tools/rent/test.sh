@@ -1101,6 +1101,14 @@ for broken in timer old; do
   changed_nothing
 done
 
+fresh "status with the timer off and an old sweeper: the timer is the one reason given"
+held 2 $H1 $((-D)) $D
+unguard timer
+unguard old
+hold status
+says "NO SWEEPER GUARDS THIS SERVER: the sweeper's timer is not running, so nothing deletes it"
+silent_on "does not list held servers"
+
 fresh "status when the listing fails"
 touch "$FAKE/fail/list"
 hold status
