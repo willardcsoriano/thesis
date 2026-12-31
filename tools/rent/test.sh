@@ -704,7 +704,7 @@ unheld 1 synapse-test-old $((-9 * H))
 before=$(date +%s)
 hold --check --days 7 "$C"
 exits 0
-says "hold: cpx52 in nbg1: 12 cores, EUR 0.1000000000 an hour net"
+says "hold: cpx32 in nbg1: 12 cores, EUR 0.1000000000 an hour net"
 says "about EUR 16.80 net to the deadline (ceiling 14 days from creation)"
 says "UTC+05:30"
 if grep -qF "deleted at $(local_time $((before + 7 * D)))" <<<"$output" ||
@@ -864,7 +864,7 @@ until=$(until_of "$name")
 if [ "$until" -ge $((before + 7 * D)) ] && [ "$until" -le $((after + 7 * D)) ]; then pass
 else flunk "the deadline label: $until"; fi
 same "the create call" "$(grep '^create ' "$FAKE/record")" \
-  "create name=$name type=cpx52 location=nbg1 image=debian-13 ssh-key=synapse-rent firewall=study-hold-ssh labels={\"hold\":\"1\",\"hold-until\":\"$until\",\"purpose\":\"synapse-hold\"}"
+  "create name=$name type=cpx32 location=nbg1 image=debian-13 ssh-key=synapse-rent firewall=study-hold-ssh labels={\"hold\":\"1\",\"hold-until\":\"$until\",\"purpose\":\"synapse-hold\"}"
 same "the labels are never added afterwards" "$(grep -c add-label "$FAKE/record")" 0
 same "what reached the server" "$(grep -v ': true$' "$FAKE/remote")" "scp root: setup.sh -> setup.sh
 ssh root: bash setup.sh system

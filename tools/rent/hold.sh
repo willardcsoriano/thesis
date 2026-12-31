@@ -47,7 +47,8 @@
 # and whoever logs in to the server as study. None of these reaches anyone who
 # does not look, and none reaches a phone.
 #
-# Settings, by environment: RENT_TYPE (default cpx52), RENT_LOCATION (nbg1),
+# Settings, by environment: RENT_TYPE (default cpx32, the size chosen for the
+# agent study on 2026-12-31; rent.sh has its own default), RENT_LOCATION (nbg1),
 # RENT_SSH_KEY and HCLOUD_CONTEXT, as for rent.sh. The ceiling and the warning
 # window are constants in limits.sh.
 
@@ -55,7 +56,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-type=${RENT_TYPE:-cpx52}
+type=${RENT_TYPE:-cpx32}
 location=${RENT_LOCATION:-nbg1}
 label=purpose=synapse-hold
 # Its own firewall: rent.sh rewrites verify-ssh-only on every run.
