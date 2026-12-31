@@ -23,8 +23,9 @@
 #             ceiling. Creates nothing; runs the sweeper first.
 #   create    Rents the server only when AMOUNT is the cost --check prints.
 #             Runs tools/agent-study/setup.sh on it (`system` as root, then
-#             `user COMMIT` as study). Any failure before the set-up has
-#             finished deletes the server; after it, the server is left running.
+#             `user COMMIT` as study), showing its output. Any failure before
+#             the set-up has finished deletes the server; after it, the server
+#             is left running.
 #   extend    Moves the deadline N days later, within the ceiling.
 #   admit     Points the hold firewall at this machine's current address.
 #   release   Fetches /home/study/thesis/prototype/runs to
@@ -415,8 +416,10 @@ on root true || die "the server never accepted SSH"
 step() { # user, remote command
   say "set-up as $1: $2"
   timeout --foreground 300 scp -q "${ssh_opts[@]}" "$setup" "$1@$box:setup.sh" || die "could not copy setup.sh"
-  timeout --foreground 2700 ssh -n "${ssh_opts[@]}" "$1@$box" "$2" >> "$out/setup.log" 2>&1 ||
-    die "set-up as $1 failed or took over 45 minutes; see $out/setup.log"
+  # Shown as well as kept: the set-up ends with its table of versions, and why
+  # it failed is wanted when the server it failed on is gone.
+  timeout --foreground 2700 ssh -n "${ssh_opts[@]}" "$1@$box" "$2" 2>&1 | tee -a "$out/setup.log" ||
+    die "set-up as $1 failed or took over 45 minutes; its output is above and in $out/setup.log"
 }
 step root "bash setup.sh system"
 step study "bash setup.sh user '$commit'"

@@ -134,10 +134,12 @@ case $cmd in
   "bash setup.sh system")
     [ "$who" = root ] || unexpected "$who: $cmd"
     [ ! -e "$FAKE/hang" ] || { touch "$FAKE/hanging"; /usr/bin/sleep 20; }
+    echo "setup: system ready"
     [ ! -e "$FAKE/fail/setup-system" ] ;;
   "bash setup.sh user '"*"'")
     [ "$who" = study ] || unexpected "$who: $cmd"
-    [ ! -e "$FAKE/fail/setup-user" ] ;;
+    [ ! -e "$FAKE/fail/setup-user" ] || { echo "agy 1.0.0 9.9.9 MISMATCH" >&2; exit 1; }
+    echo "setup: ready" ;;
   "bash setup.sh --copied") [ ! -e "$FAKE/fail/setup-copied" ] && echo "sandbox ok" ;;
   "cd /home/study/thesis/prototype/runs && find "*)
     [ "$who" = study ] || unexpected "$who: $cmd"
@@ -775,6 +777,11 @@ says "LEFT RUNNING on purpose"
 says "bash tools/rent/hold.sh release $name"
 same "the deadline on the server" "$(cat "$FAKE/fs/etc/study-hold-deadline")" "$until"
 if grep -q "set-up as root" "$rent/out/$name/hold.log"; then pass; else flunk "no log"; fi
+# The set-up's own output is on the screen, and kept.
+says "setup: system ready"
+says "setup: ready"
+same "the set-up log" "$(cat "$rent/out/$name/setup.log")" "setup: system ready
+setup: ready"
 
 # The login notice, run as the server would, with its paths under the fake one.
 mkdir -p "$T/idfake"
@@ -814,6 +821,8 @@ setup_dies() { # scenario, the fail file, what the output says
 }
 setup_dies "at the root step" setup-system "set-up as root failed"
 setup_dies "at the user step" setup-user "set-up as study failed"
+# Why it failed is read on the screen: the server it happened on is gone.
+says "agy 1.0.0 9.9.9 MISMATCH"
 setup_dies "copying the script" scp "could not copy setup.sh"
 setup_dies "installing the notice" notice "could not install the login notice"
 setup_dies "ssh never answers" unreachable "the server never accepted SSH"
