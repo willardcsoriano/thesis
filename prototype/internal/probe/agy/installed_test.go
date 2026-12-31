@@ -45,7 +45,7 @@ func offlineRunner(t *testing.T) (Runner, string) {
 		t.Fatal(err)
 	}
 	logs, wrapper := t.TempDir(), filepath.Join(t.TempDir(), "bwrap")
-	launch := claudecode.ShellQuote([]string{"/usr/bin/python3", "-I", filepath.Join(testdata, "offline_bwrap.py"), bw, testdata, logs, offlinePort})
+	launch := claudecode.ShellQuote([]string{"/usr/bin/python3", "-I", filepath.Join(testdata, "offline_bwrap.py"), bw, testdata, logs, offlinePort, fakeKey})
 	if err := os.WriteFile(wrapper, []byte("#!/bin/sh\nexec "+launch+" \"$@\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestRealCLIRunsATask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"/models/gemini-3.8-flash:streamGenerateContent", `"key": "` + fakeKey + `"`} {
+	for _, want := range []string{"/models/gemini-3.8-flash:streamGenerateContent", `"key": "sent"`} {
 		if !strings.Contains(string(seen), want) {
 			t.Errorf("the endpoint did not see %q:\n%s", want, seen)
 		}
