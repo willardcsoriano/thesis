@@ -23,7 +23,7 @@ func runPi(ctx context.Context, args []string, getenv func(string) string, stdou
 	fs.SetOutput(stderr)
 	c := commonFlags(fs, "not supported: Pi has no turn limit, so -timeout alone bounds a turn")
 	fs.Lookup("model").Usage = "model id to ask the provider for (required)"
-	baseURL := fs.String("base-url", pi.DefaultBaseURL, "the provider's OpenAI-style API root; the key is sent there")
+	baseURL := fs.String("base-url", pi.DefaultBaseURL, "the provider's API root for the -api protocol; the key is sent there")
 	api := fs.String("api", pi.DefaultAPI, "Pi's name for the provider's wire protocol")
 	if err := fs.Parse(args); err != nil {
 		return 2

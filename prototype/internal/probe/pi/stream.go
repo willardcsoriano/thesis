@@ -41,12 +41,15 @@ type Session struct {
 	// StopReason, Error and Answered describe the last assistant message:
 	// why the model stopped ("stop", "toolUse", "length", "error",
 	// "aborted"), the provider's error text, and the model id the endpoint
-	// said answered.
+	// said answered. Answered is empty where Pi does not say (GoogleAPI).
 	StopReason string
 	Error      string
 	Answered   string
-	Records    []probe.Record
-	Warnings   []string
+	// Output says the model was heard from: a request succeeded, or a
+	// failed one had sent some content first.
+	Output   bool
+	Records  []probe.Record
+	Warnings []string
 
 	replies int // assistant messages ended so far: the reply a call belongs to
 }
@@ -76,11 +79,13 @@ type event struct {
 }
 
 type message struct {
-	Role          string `json:"role"`
-	Model         string `json:"model"`
-	ResponseModel string `json:"responseModel"`
-	StopReason    string `json:"stopReason"`
-	ErrorMessage  string `json:"errorMessage"`
+	Role          string          `json:"role"`
+	API           string          `json:"api"`
+	Content       json.RawMessage `json:"content"` // a string on a system message
+	Model         string          `json:"model"`
+	ResponseModel string          `json:"responseModel"`
+	StopReason    string          `json:"stopReason"`
+	ErrorMessage  string          `json:"errorMessage"`
 }
 
 // Parse reads one turn's JSON lines and returns a Record per tool call, in
@@ -161,9 +166,18 @@ func (s *Session) consume(raw []byte, base probe.Record, pending map[string][]in
 		// repeat one.
 		s.replies++
 		s.StopReason, s.Error = m.StopReason, m.ErrorMessage
-		s.Answered = m.Model
-		if m.ResponseModel != "" {
-			s.Answered = m.ResponseModel
+		// Pi's "model" is the id it was configured with, and "responseModel"
+		// the endpoint's name where that differs. On the Google protocol Pi
+		// drops the answer's modelVersion, so it never says what answered and
+		// the configured id is not taken for it (NOTES.md).
+		s.Answered = m.ResponseModel
+		if s.Answered == "" && m.API != GoogleAPI {
+			s.Answered = m.Model
+		}
+		var content []json.RawMessage
+		sent := json.Unmarshal(m.Content, &content) == nil && len(content) > 0
+		if sent || m.StopReason != "error" && m.StopReason != "aborted" {
+			s.Output = true
 		}
 	case "tool_execution_start":
 		if ev.ToolName == "" {
