@@ -349,12 +349,9 @@ func settleScript(run string) string {
 	return "export -f sudo doas; " + run + `; rc=$?
 for ((t = 0; t < 20; t++)); do
 	left=
-	for f in /proc/[0-9]*/stat; do
-		p=${f#/proc/}
-		((${p%/stat} == 1 || ${p%/stat} == $$)) && continue
-		line=
-		{ read -r -d '' line < "$f"; } 2>/dev/null
-		case ${line##*") "} in '' | Z* | X*) ;; *) left=1 ;; esac
+	for d in /proc/[0-9]*; do
+		p=${d#/proc/}
+		((p == 1 || p == $$)) || left=1
 	done
 	[[ $left ]] || { : > ` + replayCtl + `/clear; break; }
 	sleep 0.01
