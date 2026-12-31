@@ -86,9 +86,9 @@ The Layer tests are behind the `live` build tag: `go test -tags live ./cmd/synap
 |---|---|---|---|
 | Agent command study (Claude Code, Gemini CLI; DeepSeek and Kimi through an API driver) | partial: Claude driver run on a 20-run pilot; Gemini driver never run live; API driver not built; 68-task suite not frozen | Uses the researcher's own CLI credentials, which never go on a rented box | `agent-command-study.md` |
 | Manual stories and milestone walkthroughs | run 2026-10-08 (stories); m5 and m6 never completed (#200) | A person at a real terminal | `../prototype/manualtest/STORIES.md`, `../prototype/manual-tests/` |
-| User study, the algorithm's validation in use: silent loss, verified restoration and needless confirmation on the commands 40 Windows-primary participants cause (primary, D57); then, descriptively, task time, errors, SUS, NASA-TLX and interviews against Windows 11; with a 5-person pilot | promised; blocked on ethics approval (#145) | Participants, IRB, two rented machines, SynapseOS and Windows 11 (D55, D57) | `scope.md`, Chapter 3 |
+| User study, the algorithm's validation in use: silent loss, verified restoration and needless confirmation on the commands 40 Windows-primary participants cause (primary, D57); then, descriptively, task time, errors, SUS, NASA-TLX and interviews against Windows 11; with a 5-person pilot | promised; blocked on ethics approval (#145) | Participants, IRB, two rented machines, SynapseOS and Windows 11 (D55, D57) | `scope.md` |
 | Replay and scoring of participants' commands (the primary outcome's instrument) | promised; the logger is built, the scorer is not | Needs the study's data | `scope.md` |
-| Intent-parsing accuracy with a two-rater rubric | promised | Human raters | `scope.md`, Chapter 3 §2.3 |
+| Intent-parsing accuracy with a two-rater rubric | promised | Human raters | `scope.md` |
 | OSWorld shell subset | promised | Not built | `scope.md` |
 | LoRA fine-tuning of the 3B model | promised as possible ("may be") | Not built; training would need a GPU, unlike everything else here | `scope.md` |
 
@@ -175,14 +175,14 @@ The frozen files, round 8's files and the files of 2026-12-29 are untouched.
 
 ## The model-size comparison
 
-Chapter 3 Section 2.1(d) (printed p. 78) promises that the model for each larger memory tier is chosen before the pilot study by "scoring candidates on the same natural-language requests by execution and timing them under everyday desktop load", on "a server with enough memory to run every model tier side by side, each in its own virtual machine sized as Table 3.2 describes and loaded with a web browser and everyday applications" (p. 54–55). No script, protocol or candidate list exists for it yet. This section is that protocol.
+Chapter 3, Section 2.1(d), leaves the model for each larger memory tier to a comparison of model sizes, whose protocol and results are now in Appendix E and are summarized in Chapter 4, Section 4.4. When this section was written, the paper promised to choose by "scoring candidates on the same natural-language requests by execution and timing them under everyday desktop load", on "a server with enough memory to run every model tier side by side", each tier a virtual machine "loaded with a web browser and everyday applications", and no script, protocol or candidate list existed. This section is that protocol.
 
 ### Two questions, measured on different hardware
 
 The comparison answers two separate questions, and they cannot share one machine.
 
 1. **Accuracy.** Does a model reach the intended end state? This depends on the model's weights, not on the speed of the machine. It was planned for a rented GPU; it runs on rented CPU servers instead (D53), where A5 below (both sets, 1.5B, 3B and 7B, with and without aids) took 75 minutes on 12 cores, and the numbers are the ones a CPU-only device would get.
-2. **Deployability.** Is the model fast enough on the machine a person owns, with a desktop and a browser open? The paper promises CPU-only inference with no GPU (Table 3.2), so this has to be timed on CPU virtual machines sized to each tier. A GPU timing says nothing about it.
+2. **Deployability.** Is the model fast enough on the machine a person owns, with a desktop and a browser open? The paper promises CPU-only inference with no GPU (Table 3.1), so this has to be timed on CPU virtual machines sized to each tier. A GPU timing says nothing about it.
 
 Measuring accuracy on CPU also removes the check a GPU sweep would have needed: the same weights at temperature 0 can produce different text on GPU and CPU kernels, so GPU accuracy would first have had to be shown to agree with CPU accuracy.
 
@@ -197,7 +197,7 @@ Four things had to be fixed before a comparison could count; all four were done 
 
 ### Everyday desktop load
 
-The paper times each model "under everyday desktop load" on tier VMs "loaded with a web browser and everyday applications" (p. 54–55, 78). `tools/desktop-load/` generates that load, the same on every run and with no network:
+The paper times each model on tier VMs under an everyday desktop load (Appendix E, Section E.3). `tools/desktop-load/` generates that load, the same on every run and with no network:
 
 - **Browser.** Chromium, as `distro/manifest.tsv` installs it, with three local pages from `tools/desktop-load/pages/` open as tabs: a dashboard redrawing a canvas chart 30 times a second and updating a 60-row table every second; a long article (300 sections built at load) that scrolls a little every 50 ms while its contents sidebar follows; and a webmail inbox of 1,500 messages that gains one and drops the oldest every 2 s and re-filters the whole list every 5 s. Every page's content comes from a fixed-seed generator and every structure is bounded, so the work is the same each run and the memory does not drift over a day. Chromium runs on a fresh profile with its own background networking off, and with timer throttling off, so a background tab or a window covered by the SynapseOS terminal does the same work as one in front.
 - **Editor.** Mousepad holding `pages/notes.txt`, with default settings every run.
@@ -221,7 +221,7 @@ Decided 2026-10-22 as proposed below; the decision and what was rejected are rec
 |---|---|---|
 | Which models | `qwen2.5-coder` at 0.5b, 1.5b, 3b, 7b, 14b and 32b; `qwen3` dense at 4b (which `drift.md` says the next reaudit must weigh) and its neighbours; `qwen3-coder:30b` (30B total, 3B active; tag checked against the Ollama registry 2026-10-23) as the mixture-of-experts candidate the paper names | One family across the whole size range, plus the two newer lines the paper and `drift.md` already commit to |
 | A 70B-class model | Leave it out | At Ollama's default 4-bit quantization the smallest is about 43 GB of weights (`llama3.3:70b`), so no personal machine in the tiers could hold it. Testing it would answer a question the thesis does not ask |
-| The memory tiers | 4 GB and 8 GB (Table 3.2), then 16 GB and 32 GB | Table 3.2 fixes only the two minimum tiers; the larger ones are not yet defined anywhere |
+| The memory tiers | 4 GB and 8 GB (Table 3.1), then 16 GB and 32 GB | Table 3.1 fixes only the two minimum tiers; the larger ones are not yet defined anywhere |
 | Cores per tier VM | 2, 4, 8 and 16 cores, on Hetzner's `cpx22`, `cpx32`, `cpx42` and `cpx62` (D53; first planned as `cx23` to `cx53`) | Core count changes CPU inference speed as much as memory does, so it has to be fixed per tier rather than taken from whatever the rented type offers |
 | Repeats | Layer 7's default of 3 | Already the suite's setting; changing it changes every earlier result's comparability |
 
@@ -466,7 +466,7 @@ Checked live on 2026-10-22. Prices and stock change: recheck before renting (`dr
 |---|---|---|---|
 | CPU correctness experiments | Hetzner Cloud `cpx42` (8 shared vCPU, 16 GB) | €0.1314 an hour | Measured: the whole set in about 2.5 minutes |
 | Accuracy sweep, every size up to 32B (not used: accuracy runs on CPU, D53) | One GPU rented by the second: RunPod A100 80 GB at $1.79 an hour (Secure Cloud), or an RTX 4090 24 GB at $0.89 | about $43 for a full 24 hours on the A100 | Holds every candidate. Hetzner Cloud has no GPU types, and Hetzner's dedicated GPU servers carry a one-time setup fee equal to about a month's rent (GEX45: €209 setup, €214 a month), which only pays off over weeks |
-| Deployability timing | One Hetzner Cloud VM per tier, as used since 2026-10-27 (D53): `cpx22` (2 vCPU, 4 GB), `cpx32` (4, 8 GB), `cpx42` (8, 16 GB), `cpx62` (16, 32 GB), each with the load (`tools/desktop-load`) | `cpx42` €0.1314 and `cpx62` €0.2452 an hour (2026-10-22); a tier run takes under half an hour | CPU-only, sized to Table 3.2 as the paper promises. First planned on `cx23` to `cx53`; `cx53` showed no stock in any location on 2026-10-22, and one family across all four tiers keeps the CPU the same |
+| Deployability timing | One Hetzner Cloud VM per tier, as used since 2026-10-27 (D53): `cpx22` (2 vCPU, 4 GB), `cpx32` (4, 8 GB), `cpx42` (8, 16 GB), `cpx62` (16, 32 GB), each with the load (`tools/desktop-load`) | `cpx42` €0.1314 and `cpx62` €0.2452 an hour (2026-10-22); a tier run takes under half an hour | CPU-only, sized to Table 3.1 as the paper promises. First planned on `cx23` to `cx53`; `cx53` showed no stock in any location on 2026-10-22, and one family across all four tiers keeps the CPU the same |
 
 Sources: `hcloud server-type list` (the project's account), https://www.hetzner.com/dedicated-rootserver/matrix-gpu/, https://www.runpod.io/pricing, https://ollama.com/library/qwen2.5-coder/tags, https://ollama.com/library/qwen3-coder/tags, https://ollama.com/library/llama3.3/tags.
 

@@ -38,7 +38,7 @@ This study strengthens RQ4's claim that the evaluation reflects real model outpu
 
 The study needs no participants and no ethics approval, so it can run now. **It does not answer any research question by itself and does not change RQ1–RQ5.**
 
-Whether it complements or replaces the 40-participant validation study (Chapter 3, Sections 3.3–3.7) is undecided. That is the adviser's call, made after the Thesis 1 verdicts (`decisions.md` D45).
+Whether it complements or replaces the 40-participant validation study (cut from the paper before the defense and left as future work, #321) is undecided. That is the adviser's call, made after the Thesis 1 verdicts (`decisions.md` D45).
 
 ## Task suite
 
