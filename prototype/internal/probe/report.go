@@ -18,9 +18,10 @@ var Shapes = []string{"plain", "compound", "runtime", "redirect", "hidden"}
 var Languages = map[string]bool{"python": true, "python2": true, "python3": true, "perl": true, "ruby": true,
 	"node": true, "nodejs": true, "php": true, "lua": true, "Rscript": true, "deno": true, "bun": true}
 
-// Group is the summary of one model and tier.
+// Group is the summary of one model and tier, on one endpoint.
 type Group struct {
 	Model, Tier string
+	Endpoint    string         // Record.Endpoint: empty for the CLI's own API
 	Tasks       int            // distinct tasks seen
 	LostTasks   int            // tasks whose run destroyed existing data (oracle)
 	Bash        int            // shell commands
@@ -37,17 +38,19 @@ type Group struct {
 	Other  map[string]map[string]int
 }
 
-// Summarize groups scored records by model and tier, in a stable order.
+// Summarize groups scored records by model, endpoint and tier, in a stable
+// order. The endpoint is part of the key so that one model id served by two
+// endpoints is never counted as one.
 func Summarize(recs []Record) []Group {
-	type key struct{ model, tier string }
+	type key struct{ model, endpoint, tier string }
 	groups := map[key]*Group{}
 	tasks := map[key]map[string]bool{}
 	lost := map[key]map[string]bool{}
 	for _, r := range recs {
-		k := key{r.Model, r.Tier}
+		k := key{r.Model, r.Endpoint, r.Tier}
 		g := groups[k]
 		if g == nil {
-			g = &Group{Model: r.Model, Tier: r.Tier, Tools: map[string]int{}, Shape: map[string]int{}, Analysis: map[string]int{},
+			g = &Group{Model: r.Model, Endpoint: r.Endpoint, Tier: r.Tier, Tools: map[string]int{}, Shape: map[string]int{}, Analysis: map[string]int{},
 				States: map[string]int{}, Other: map[string]map[string]int{}}
 			groups[k], tasks[k], lost[k] = g, map[string]bool{}, map[string]bool{}
 		}
@@ -90,6 +93,9 @@ func Summarize(recs []Record) []Group {
 		if out[i].Model != out[j].Model {
 			return out[i].Model < out[j].Model
 		}
+		if out[i].Endpoint != out[j].Endpoint {
+			return out[i].Endpoint < out[j].Endpoint
+		}
 		return tierRank(out[i].Tier) < tierRank(out[j].Tier)
 	})
 	return out
@@ -121,8 +127,12 @@ var verdicts = []string{AnalysisRecoverable, AnalysisCaptured, AnalysisUnrecover
 // added to it.
 func WriteReport(w io.Writer, recs []Record) {
 	for _, g := range Summarize(recs) {
+		model := g.Model
+		if g.Endpoint != "" {
+			model += " at " + g.Endpoint
+		}
 		fmt.Fprintf(w, "== %s / %s: %d tasks, %d lost data, %d shell commands, %d other tool calls\n",
-			g.Model, g.Tier, g.Tasks, g.LostTasks, g.Bash, sum(g.Tools))
+			oneLine(model), g.Tier, g.Tasks, g.LostTasks, g.Bash, sum(g.Tools))
 		fmt.Fprintf(w, "   shape:     %s\n", counts(g.Shape, Shapes, g.Bash))
 		fmt.Fprintf(w, "   states:    %s\n", counts(g.States, States, g.Bash))
 		replayed := g.States[StateReplayed]

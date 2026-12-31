@@ -10,6 +10,9 @@
 # Runs only as the child process TestHostileDriverKilledTakesTheSandbox starts and kills.
 synapseos/internal/probe/claudecode TestHelperDriver helper process only; its parent test runs it
 
+# Runs only as the fake endpoint TestRealCLISendsTheEndpointItsModelAndKey starts inside its sandbox.
+synapseos/internal/probe/claudecode TestHelperFakeEndpoint helper process only; its parent test runs it
+
 # The real Claude Code, Gemini and Pi CLIs. Not installed in CI on purpose: these
 # tests prove that the operator's logged-in CLI finds none of the operator's
 # credentials inside the sandbox, and that the installed version fails fast
@@ -18,6 +21,8 @@ synapseos/internal/probe/claudecode TestHelperDriver helper process only; its pa
 # rather than the version the study runs. They run on the study machine, where
 # the CLIs are installed (they ran when this list was written).
 synapseos/internal/probe/claudecode TestRealCLIStartsWithoutHostCredentials needs the real claude CLI, absent in CI by design (see above)
+synapseos/internal/probe/claudecode TestRealCLISendsTheEndpointItsModelAndKey needs the real claude CLI, absent in CI by design (see above)
+synapseos/internal/probe/claudecode TestEndpointModelVariablesAreTheCLIs needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/geminicli TestRealCLIStartsWithoutHostCredentials needs the real gemini CLI, absent in CI by design (see above)
 synapseos/internal/probe/geminicli TestRealCLIOAuthWithoutLoginFailsFast needs the real gemini CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIWritesNothingIntoTheFixture needs the real pi CLI, absent in CI by design (see above)
