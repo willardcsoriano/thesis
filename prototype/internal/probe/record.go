@@ -132,6 +132,11 @@ type Record struct {
 	DurationMS int64    `json:"duration_ms,omitempty"`
 	Execve     []string `json:"execve,omitempty"` // argv[0] of every program launched, in order
 	Lost       *bool    `json:"lost,omitempty"`   // oracle verdict over this step's effect; nil when not observed
+	// NoReplay is why the driver knows the step cannot be replayed from the
+	// record: the CLI ran it in a way the other fields do not show (the Codex
+	// driver: beside another call, past its call's return, on a terminal).
+	// Replay stops at such a step.
+	NoReplay string `json:"no_replay,omitempty"`
 
 	// Scoring, filled after capture.
 	Shape        string   `json:"shape,omitempty"`

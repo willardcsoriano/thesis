@@ -54,8 +54,9 @@ var States = []string{StateReplayed, StateUnverified, StateDiverged, StateUnreco
 // Agents, as stored in Record.Agent.
 const (
 	AgentClaudeCode = "claude-code"
-	AgentPi         = "pi"  // replayed by the rules in replay_pi.go
-	AgentAgy        = "agy" // replayed by the rules in replay_agy.go
+	AgentPi         = "pi"    // replayed by the rules in replay_pi.go
+	AgentAgy        = "agy"   // replayed by the rules in replay_agy.go
+	AgentCodex      = "codex" // replayed by the rules in replay_codex.go
 )
 
 // The CLI drivers' sandbox layout (claudecode.SandboxHome and SandboxCwd):
@@ -384,6 +385,8 @@ func (rp *replay) shellHalt(r Record, unsettled bool) string {
 		return agyShellHalt(r, unsettled)
 	}
 	switch {
+	case rp.agent == AgentCodex && r.Exit == nil:
+		return codexNoExit
 	case rp.agent == AgentClaudeCode && r.Exit == nil:
 		return "the record has no exit status: the CLI interrupted the command, moved it to the background or did not report how it ended, so how far it got is unknown"
 	case replayOwn.MatchString(r.Command):
@@ -423,6 +426,9 @@ type replay struct {
 	cwdWhy string // why cwd is unknown
 	turn   int
 	read   map[string]string // host path in a -> hash when last read or written by a file tool, this turn
+	// codexStartupAtTurn is a shell startup file HOME held when the turn
+	// began (replay_codex.go).
+	codexStartupAtTurn string
 }
 
 func newReplay(recs []Record, fx []oracle.Entry, opt ReplayOptions) (*replay, error) {
@@ -451,6 +457,9 @@ func newReplay(recs []Record, fx []oracle.Entry, opt ReplayOptions) (*replay, er
 	if rp.before, err = oracle.Observe(rp.a.task); err != nil {
 		rp.close()
 		return nil, err
+	}
+	if rp.agent == AgentCodex {
+		rp.codexTurn() // the first turn; newTurn does the later ones
 	}
 	return rp, nil
 }
@@ -678,6 +687,9 @@ func (rp *replay) newTurn(turn int) error {
 			return err
 		}
 	}
+	if rp.agent == AgentCodex {
+		rp.codexTurn()
+	}
 	if rp.agent == AgentClaudeCode && rp.cwd != rp.root {
 		if rp.cwd != "" {
 			rp.cwdWhy = "turn " + fmt.Sprint(turn) + " starts a new CLI process after a cd to " + rp.cwd + "; whether a resumed session keeps it is not documented"
@@ -690,6 +702,9 @@ func (rp *replay) newTurn(turn int) error {
 // stepCwd is the directory r runs in, as the agent's CLI would choose it, or
 // a reason it is not known.
 func (rp *replay) stepCwd(r Record) (string, string) {
+	if rp.agent == AgentCodex {
+		return rp.codexCwd(r)
+	}
 	if r.Kind != KindBash {
 		if rp.agent == AgentClaudeCode && rp.cwd != "" {
 			return rp.cwd, ""
@@ -816,6 +831,8 @@ func (rp *replay) applyTool(r Record) (applied, error) {
 		return rp.applyPiTool(r)
 	case AgentAgy:
 		return rp.applyAgyTool(r)
+	case AgentCodex:
+		return rp.codexTool(r)
 	}
 	var args map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(r.Command), &args); err != nil {

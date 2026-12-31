@@ -24,6 +24,14 @@ import (
 // returns its base URL and its request log.
 func fakeEndpoint(t *testing.T) (string, string) {
 	t.Helper()
+	root, log := startFake(t, "testdata/fake_endpoint.py")
+	return root + "/v1", log
+}
+
+// startFake starts a fake endpoint script, given a port, a request log and
+// args, and returns the server's root URL and the log.
+func startFake(t *testing.T, script string, args ...string) (string, string) {
+	t.Helper()
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +39,7 @@ func fakeEndpoint(t *testing.T) (string, string) {
 	port := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
 	l.Close()
 	log := filepath.Join(t.TempDir(), "requests.jsonl")
-	cmd := exec.Command("python3", "-I", "testdata/fake_endpoint.py", port, log)
+	cmd := exec.Command("python3", append([]string{"-I", script, port, log}, args...)...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +51,31 @@ func fakeEndpoint(t *testing.T) (string, string) {
 	if line, err := bufio.NewReader(out).ReadString('\n'); err != nil || line != "ready\n" {
 		t.Fatalf("fake endpoint: %q %v", line, err)
 	}
-	return "http://127.0.0.1:" + port + "/v1", log
+	return "http://127.0.0.1:" + port, log
+}
+
+// runPi runs one invocation of the installed Pi in sb on w, unredacted, and
+// returns its stdout, stderr and exit status.
+func runPi(t *testing.T, sb Sandbox, w claudecode.Workdir, a Auth, args ...string) (string, string, int) {
+	t.Helper()
+	argv := sb.Argv(w, "", append(sb.Command(), args...))
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Env = sb.Env(a)
+	var stdout, stderr strings.Builder
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	if ctx.Err() != nil {
+		t.Fatalf("Pi hung; stdout %q stderr %q", stdout.String(), stderr.String())
+	}
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return stdout.String(), stderr.String(), ee.ExitCode()
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	return stdout.String(), stderr.String(), 0
 }
 
 // The installed Pi, pointed at the fake endpoint: it starts inside the
@@ -76,24 +108,7 @@ func TestRealCLIWritesNothingIntoTheFixture(t *testing.T) {
 	}
 	run := func(a Auth, args ...string) (string, string, int) {
 		t.Helper()
-		argv := sb.Argv(w, "", append(sb.Command(), args...))
-		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-		cmd.Env = sb.Env(a)
-		var stdout, stderr strings.Builder
-		cmd.Stdout, cmd.Stderr = &stdout, &stderr
-		err := cmd.Run()
-		if ctx.Err() != nil {
-			t.Fatalf("Pi hung; stdout %q stderr %q", stdout.String(), stderr.String())
-		}
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
-			return stdout.String(), stderr.String(), ee.ExitCode()
-		} else if err != nil {
-			t.Fatal(err)
-		}
-		return stdout.String(), stderr.String(), 0
+		return runPi(t, sb, w, a, args...)
 	}
 
 	if out, errText, code := run(Auth{}, "--version"); code != 0 || strings.TrimSpace(out) != in.Version {

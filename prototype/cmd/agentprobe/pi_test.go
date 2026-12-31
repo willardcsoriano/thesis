@@ -78,8 +78,10 @@ func TestPiRefusesBadFlags(t *testing.T) {
 		args []string
 		want string
 	}{
-		"no model":         {nil, "-model"},
-		"a turn limit":     {[]string{"-model", "m", "-max-turns", "5"}, "no turn limit"},
+		"no model":     {nil, "-model"},
+		"a turn limit": {[]string{"-model", "m", "-max-turns", "5"}, "no turn limit"},
+		// The default URL is the GLM provider's: a Gemini key must not go there.
+		"protocol, no url": {[]string{"-model", "m", "-api", pi.GoogleAPI}, "needs -base-url"},
 		"a key flag":       {[]string{"-model", "m", "-api-key", piTestKey + "x"}, "-api-key"},
 		"key as model":     {[]string{"-model", piTestKey}, "key"},
 		"key in base url":  {[]string{"-model", "m", "-base-url", "https://api.example.invalid/" + piTestKey}, "key"},
@@ -236,7 +238,7 @@ echo '{"type":"agent_settled","aborted":false}'
 
 func TestUsageNamesPi(t *testing.T) {
 	var out, errb bytes.Buffer
-	if code := run(context.Background(), []string{"codex"}, env(nil), &out, &errb); code != 2 || !strings.Contains(errb.String(), "  pi ") {
+	if code := run(context.Background(), []string{"nothing"}, env(nil), &out, &errb); code != 2 || !strings.Contains(errb.String(), "  pi ") {
 		t.Errorf("exit %d: %s", code, errb.String())
 	}
 }
