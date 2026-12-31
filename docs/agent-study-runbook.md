@@ -11,6 +11,7 @@ This is how to run the pilots of the agent command study (`agent-command-study.m
 - [What you need](#what-you-need)
 - [The ten tasks](#the-ten-tasks)
 - [Rent the machine and log in](#rent-the-machine-and-log-in)
+- [Bring a held machine to newer code](#bring-a-held-machine-to-newer-code)
 - [Check the machine](#check-the-machine)
 - [How a run keeps going, and how a key is typed](#how-a-run-keeps-going-and-how-a-key-is-typed)
 - [Arm 4: Pi with DeepSeek](#arm-4-pi-with-deepseek)
@@ -138,6 +139,28 @@ Other things you can do from your own computer:
 
 - `bash tools/rent/hold.sh status` lists held machines, each with its deadline and the hours left.
 - `bash tools/rent/hold.sh extend NAME --days N --confirm-cost AMOUNT` moves the deadline, up to a fixed ceiling.
+
+## Bring a held machine to newer code
+
+When a fix is merged after the machine was created, set the same machine up again. It keeps the run records, the sign-in folders and its deadline, and no key is typed. A run that is going keeps its own copy of its tool. You need the machine's key file and address, which are on the `sign in:` line that `create` printed (`ssh -i KEY study@BOX`), and a checkout on your own computer at the new code. Below, `COMMIT` is that code.
+
+1. On your own computer, in that checkout, copy the set-up script.
+
+   ```bash
+   scp -i KEY tools/agent-study/setup.sh study@BOX:setup.sh
+   ```
+
+2. Run it.
+
+   ```bash
+   ssh -i KEY study@BOX "bash setup.sh user 'COMMIT'"
+   ```
+
+   It ends like the set-up of `create` above. It refuses if the machine's checkout has local changes: give the line to the repository's session. If `ssh` refuses or hangs, run `bash tools/rent/hold.sh admit NAME` first.
+
+3. Check the machine again, as under [Check the machine](#check-the-machine), step 1.
+
+If you had signed in to Antigravity there under another version than the one now installed, sign in again ([arm 3](#arm-3-antigravity-cli-with-gemini-flash), step 3).
 
 ## Check the machine
 
@@ -326,6 +349,8 @@ What you see, and what to do if it differs, is as in arm 4. When the run has end
    ```
 
    `working` means the sign-in can run the model. A sign-in that failed or was not finished is fixed by repeating step 3.
+
+   **Run this straight after you sign in.** The study's version of the tool, 1.4.0, is older than the newest release, and whether Google's plan service still accepts it has not been checked. If the sign-in itself succeeded, you have repeated step 3 once, and this line still does not say `working`, **stop arm 3 and send the line to the repository's session**; if it says the usage limit is reached, wait for the reset instead. Do not install a newer version and do not add `-allow-version`: commands would be recorded without exit statuses. If the plan service no longer accepts 1.4.0, the only route is to move the driver to a newer release, estimated at 8 to 12 hours of work. The other arms can go on.
 
 6. Run the pilot.
 
