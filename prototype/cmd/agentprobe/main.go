@@ -5,6 +5,7 @@
 //	agentprobe claude -tasks FILE [-tiers technical,novice] [-limit N] [-model M] [-out runs/] [-net isolated|host] [-dry-run]
 //	agentprobe claude -tasks FILE -endpoint URL -model ID [-endpoint-small-model ID] [same flags]
 //	agentprobe gemini -tasks FILE [-oauth-creds FILE] [same flags]
+//	agentprobe pi -tasks FILE -model ID [-base-url URL] [-api NAME] [same flags]
 //	agentprobe score -run runs/<run-id> [-tasks FILE]
 //
 // The claude driver runs Claude Code headless inside bubblewrap with
@@ -59,6 +60,7 @@ const usage = `usage: agentprobe <driver> -tasks FILE [flags]
 Drivers:
   claude   Claude Code, sandboxed (see internal/probe/claudecode/NOTES.md)
   gemini   Gemini CLI, sandboxed (see internal/probe/geminicli/NOTES.md)
+  pi       Pi with a provider and model you name (see internal/probe/pi/NOTES.md)
 
 Scoring:
   score    shape, interpreters and analysis verdict for every record of a run;
@@ -78,6 +80,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return runClaude(ctx, args[1:], getenv, stdout, stderr)
 	case "gemini":
 		return runGemini(ctx, args[1:], getenv, stdout, stderr)
+	case "pi":
+		return runPi(ctx, args[1:], getenv, stdout, stderr)
 	}
 	fmt.Fprint(stderr, usage)
 	return 2
@@ -239,7 +243,7 @@ func runClaude(ctx context.Context, args []string, getenv func(string) string, s
 		return 1
 	}
 	if !c.dryRun {
-		frozen, unfreeze, err := claudecode.Freeze(install.PackageDir)
+		frozen, unfreeze, err := claudecode.Freeze(install.PackageDir, install.Only(), stderr)
 		if err != nil {
 			fmt.Fprintln(stderr, "agentprobe:", err)
 			return 1
@@ -336,7 +340,7 @@ func runGemini(ctx context.Context, args []string, getenv func(string) string, s
 		return 1
 	}
 	if !c.dryRun {
-		frozen, unfreeze, err := claudecode.Freeze(install.PackageDir)
+		frozen, unfreeze, err := claudecode.Freeze(install.PackageDir, "", stderr)
 		if err != nil {
 			fmt.Fprintln(stderr, "agentprobe:", err)
 			return 1

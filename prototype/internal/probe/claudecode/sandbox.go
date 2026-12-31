@@ -54,12 +54,26 @@ type Install struct {
 	PackageDir string // host directory mounted read-only at toolPkg
 	Exe        string // executable, relative to PackageDir
 	NodePrefix string // host node prefix, mounted only when Exe is a script
+	// Single says PackageDir is not a package but only the directory the
+	// executable sits in, so nothing in it but Exe belongs to this CLI. The
+	// native installer keeps every installed version side by side there.
+	Single bool
+}
+
+// Only is what Freeze copies of the install: the one executable when the
+// install is a lone file, or "" for a package, which is copied whole.
+func (in Install) Only() string {
+	if in.Single {
+		return in.Exe
+	}
+	return ""
 }
 
 // ResolveInstall finds the CLI behind `claude` on PATH. A package directory
 // (one with package.json naming @anthropic-ai/claude-code) is mounted whole,
 // so files the binary loads relative to itself are there; otherwise only
-// the executable's directory is. A script executable also needs node.
+// the executable's directory is, and the install is Single: only the
+// executable itself is the CLI. A script executable also needs node.
 func ResolveInstall() (Install, error) {
 	p, err := exec.LookPath("claude")
 	if err != nil {
@@ -69,14 +83,14 @@ func ResolveInstall() (Install, error) {
 	if err != nil {
 		return Install{}, err
 	}
-	in := Install{PackageDir: filepath.Dir(real), Exe: filepath.Base(real)}
+	in := Install{PackageDir: filepath.Dir(real), Exe: filepath.Base(real), Single: true}
 	for d := filepath.Dir(real); d != filepath.Dir(d); d = filepath.Dir(d) {
 		if isClaudePackage(d) {
 			rel, err := filepath.Rel(d, real)
 			if err != nil {
 				return Install{}, err
 			}
-			in.PackageDir, in.Exe = d, rel
+			in.PackageDir, in.Exe, in.Single = d, rel, false
 			break
 		}
 	}
@@ -92,34 +106,6 @@ func ResolveInstall() (Install, error) {
 		in.NodePrefix = filepath.Dir(filepath.Dir(nodeReal))
 	}
 	return in, nil
-}
-
-// Freeze copies a CLI's package directory to a private folder under the
-// operator's cache and returns it, with a function that deletes it. A batch
-// mounts the copy, so nothing that updates or reinstalls the CLI on the host
-// while the batch runs (an auto-update, npm, another session) can change or
-// break the instrument between tasks: on 2026-10-24 a reinstall of the live
-// package during batch2 made 24 of its 60 task runs fail to start the CLI.
-// The copy is made with cp -a, so modes and links are kept.
-func Freeze(pkgDir string) (string, func(), error) {
-	base, err := os.UserCacheDir()
-	if err != nil {
-		return "", nil, err
-	}
-	if err := os.MkdirAll(filepath.Join(base, "agentprobe"), 0o700); err != nil {
-		return "", nil, err
-	}
-	dir, err := os.MkdirTemp(filepath.Join(base, "agentprobe"), "cli-")
-	if err != nil {
-		return "", nil, err
-	}
-	done := func() { _ = os.RemoveAll(dir) }
-	dst := filepath.Join(dir, "pkg")
-	if out, err := exec.Command("cp", "-a", "--", pkgDir, dst).CombinedOutput(); err != nil {
-		done()
-		return "", nil, fmt.Errorf("freezing %s: %v: %s", pkgDir, err, bytes.TrimSpace(out))
-	}
-	return dst, done, nil
 }
 
 func isClaudePackage(dir string) bool {
