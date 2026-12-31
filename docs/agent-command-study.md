@@ -96,7 +96,7 @@ Added 2026-12-31, before any pilot of these arms exists, and revised twice the s
 | 3 | Antigravity CLI | a Gemini model | a Google plan sign-in | not built; whether the tool can be driven unattended is the first question (#656) |
 | 4 | Pi | DeepSeek | the owner's DeepSeek credit, by key | `agentprobe pi` (#649); built, with replay rules (#652); not run live |
 | 5 | Pi | GLM, the provider's cheaper model | the owner's z.ai credit, by key | the same driver, with another provider and model |
-| 6 | Pi | a Gemini Flash model | the Gemini API's free tier, by a key that costs nothing | the same driver, on Pi's native Google protocol (`prototype/internal/probe/pi/NOTES.md`, "Provider entry"); that protocol has not been run through the driver |
+| 6 | Pi | a Gemini Flash model | the Gemini API's free tier, by a key that costs nothing | the same driver, on Pi's native Google protocol (`prototype/internal/probe/pi/NOTES.md`, "Provider entry"); run on that protocol against a fake endpoint, the installed tool included (#658), not live; the served model version is not recorded on it |
 
 - **If Antigravity cannot be driven unattended**, arm 3 is not run, and arm 6 is the batch's only Gemini arm: a Gemini model in the open-source harness, not in its vendor's own tool. The answer is recorded on #656 and here before the pilots.
 - **An optional arm, the crossing arm:** Claude Code with arm 4's DeepSeek model, through the provider's Anthropic-compatible endpoint (`agentprobe claude -endpoint`, #648; built, not run live). Whether it runs is decided after the pilots, on what credit is left. Its limits are stated below so that they are on record before it could run.
