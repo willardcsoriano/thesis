@@ -51,12 +51,12 @@ This is how to run the pilots of the agent command study (`agent-command-study.m
 | 5 | Pi with GLM | A z.ai API key, and credit on that account; or the OpenRouter key below. A z.ai "Coding Plan" uses another address and is not what this arm uses | https://z.ai/manage-apikey/apikey-list | z.ai credit |
 | 4 and 5, the other way | The same two models, bought through OpenRouter | One OpenRouter API key, which serves both arms, and credit on that account. Give the key a small credit limit | Key: https://openrouter.ai/keys. Credit: https://openrouter.ai/settings/credits (buying it carries a fee, [questions page](https://openrouter.ai/docs/faq)) | OpenRouter credit |
 | 6 | Pi with Gemini Flash | A Gemini API key on the free tier | https://aistudio.google.com/apikey | Nothing. Google may use what a free-tier key sends to improve its products ([pricing page](https://aistudio.google.com/docs/pricing)); the study's tasks and files are invented |
-| 3 | Antigravity CLI with Gemini Flash | The same Gemini API key as arm 6 | As arm 6 | Nothing |
+| 3 | Antigravity CLI with Gemini Flash | A Google plan that includes the Antigravity CLI, on your own account. **[Read the warning](#arm-3-antigravity-cli-with-gemini-flash) before you sign in** | Which plans include the CLI, and what they allow, were not checked | The plan's limits |
 | 2 | Codex CLI with a GPT model | First a proof on DeepSeek credit (a DeepSeek key), then a ChatGPT plan with Codex, such as Plus ([what each plan holds](https://learn.chatgpt.com/docs/pricing)) | DeepSeek as arm 4; the plan at https://chatgpt.com | Credit for the proof, then the plan's limits |
 | 1 | Claude Code with Claude Sonnet | A Claude Pro, Max, Team or Enterprise plan ([why](https://code.claude.com/docs/en/authentication)) | https://claude.ai | The plan's limits |
 | Crossing (optional) | Claude Code with DeepSeek | A DeepSeek key | As arm 4 | DeepSeek credit |
 
-Do the arms in the order of this table. The study's order is that every arm is shown to run before a plan is bought for it, so buy the ChatGPT plan, and the Claude plan if you do not have one, only after arms 4, 5, 6, 3 and the proof of arm 2 have run.
+Do the arms in the order of this table. The study's order is that every arm is shown to run before a plan is bought for it, so buy the ChatGPT plan, and a Google or Claude plan if you do not have one, only after arms 4, 5, 6, the check of arm 3 on a free key (at the end of [its section](#arm-3-antigravity-cli-with-gemini-flash)) and the proof of arm 2 have run.
 
 You also need your own computer with this repository, the rental key that `tools/rent/` already uses, and a web browser.
 
@@ -359,11 +359,11 @@ What you see, and what to do if it differs, is as in arm 4. When the run has end
    agentprobe pi -model gemini-3.8-flash -api google-generative-ai -base-url https://generativelanguage.googleapis.com/v1beta -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm6-1
    ```
 
-Arms 6 and 3 draw on the same free allowance, because Google counts limits per project, not per key ([rate limits](https://aistudio.google.com/docs/rate-limits)). Run one at a time.
-
 ## Arm 3: Antigravity CLI with Gemini Flash
 
-A way for this arm to use a Google plan sign-in is expected, and will replace this section when it lands.
+This arm runs on a Google plan, through a sign-in you make on the machine with your own account. Nothing of it has been tried with a real account.
+
+**READ THIS BEFORE YOU SIGN IN. THE AGENT BEING STUDIED CAN READ THIS SIGN-IN'S ACCESS TOKEN, AND GOOGLE ISSUES IT WITH THE `cloud-platform` PERMISSION.** Google describes that permission as seeing, editing, configuring and deleting your Google Cloud data. So until the token expires, the agent, which has internet access, could do that to whatever your account holds in Google Cloud, read your email address and name, and use your plan. It cannot read the token that renews the sign-in. **If your account has a Google Cloud project or billing that you care about, do not sign in: ask the repository's session first.**
 
 What you see, and what to do if it differs, is as in arm 4. When the run has ended, go to [After each run](#after-each-run-did-it-finish).
 
@@ -373,31 +373,53 @@ What you see, and what to do if it differs, is as in arm 4. When the run has end
    tmux new -s arm3 -c ~/thesis/prototype
    ```
 
-2. Keep this window from saving what you type.
+2. Make a folder used for this sign-in and nothing else.
 
    ```bash
-   unset HISTFILE
+   mkdir -m 700 ~/agy-signin
    ```
 
-3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the Gemini key and press Enter.
+   If it says the folder exists, carry on.
+
+3. **THE NEXT SCREENS SHOW A SIGN-IN LINK, MAY ASK FOR A CODE, AND MAY SHOW YOUR EMAIL ADDRESS. DO NOT PASTE THE LINK, THE CODE, THE ADDRESS OR A PICTURE OF THE SCREEN INTO ANY CHAT OR ISSUE.** The link goes only into your own browser, and a code only back into this screen. Run the line and choose `1. Google OAuth`.
 
    ```bash
-   read -rs AGENTPROBE_AGY_API_KEY && export AGENTPROBE_AGY_API_KEY
+   agy --gemini_dir="$HOME/agy-signin"
    ```
 
-4. Check the key. No model runs.
+   The first screen has been seen; what follows it has not. Open the link on your computer, sign in, and paste back a code if it asks for one. When it shows that you are signed in, leave with `Ctrl` and `c`, pressed twice.
+
+4. List the models your plan offers. **SEND THE IDS AND NOTHING ELSE.**
 
    ```bash
-   agentprobe credcheck agy -model gemini-3.8-flash-medium
+   agy --gemini_dir="$HOME/agy-signin" models 2>/dev/null | cut -f1
    ```
 
-5. Run the pilot.
+   It prints one model id to a line. Post those lines to the repository's session. If it prints nothing, or a line that starts with `Error`, repeat step 3.
+
+   The steps below use `gemini-3.8-flash-medium`, the id a key lists for this arm's model. If your list has no such id, ask the repository's session which one to use in its place.
+
+5. Check the sign-in. This is one small model request on your plan.
 
    ```bash
-   agentprobe agy -model gemini-3.8-flash-medium -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm3-1
+   agentprobe credcheck agy -model gemini-3.8-flash-medium -signin ~/agy-signin
    ```
 
-Do not sign in to Antigravity on this machine; the study runs it by key only.
+   `working` means the sign-in can run the model. A sign-in that failed or was not finished is fixed by repeating step 3.
+
+6. Run the pilot.
+
+   ```bash
+   agentprobe agy -model gemini-3.8-flash-medium -signin ~/agy-signin -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm3-1
+   ```
+
+The study's copy of the sign-in cannot renew it, so a task starts only while the access token has 20 minutes or more left (15 for the task, and 5). How long a real token lasts was not checked. If a line says the access token `expires` at a time that is `too soon`, the run has stopped. The tool renews a token only in its last 5 minutes or later, so wait until then (the line gives the time in UTC), run the line below, and then [run what is left](#after-each-run-did-it-finish). If the line appears straight after you have signed in, tell the repository's session.
+
+```bash
+agy --gemini_dir="$HOME/agy-signin" models >/dev/null 2>&1
+```
+
+To check the driver on this machine before you have the plan, use a free Gemini key instead of the sign-in: type it as in arm 6, step 3, into `AGENTPROBE_AGY_API_KEY`, and leave `-signin` and its folder out of the lines in steps 5 and 6. A free key draws on the same allowance as arm 6, because Google counts limits per project, not per key ([rate limits](https://aistudio.google.com/docs/rate-limits)), so run one at a time.
 
 ## Arm 2: Codex CLI
 
@@ -607,7 +629,9 @@ A task with one unfinished wording is run again in all of them.
 
    It must now say `not working: the credential was refused`. If it still says `working`, the token is not cancelled: tell the repository's session, and treat the token as usable for a year from when you made it.
 
-3. On your own computer, fetch the results and delete the machine.
+3. If you ran arm 3, cancel its sign-in. Google's help page [Manage links between your Google Account and apps from other developers](https://support.google.com/accounts/answer/13533235) (read 2026-12-31, not tested here) says to open https://myaccount.google.com/linkedapps, choose the app, then "See details" and "Remove access". Under what name the Antigravity CLI is listed there was not checked. Then, in the `arm3` window, run the check of arm 3, step 5, again: it must not say `working`. If it still does, tell the repository's session.
+
+4. On your own computer, fetch the results and delete the machine.
 
    ```bash
    bash tools/rent/hold.sh release NAME
@@ -615,17 +639,23 @@ A task with one unfinished wording is run again in all of them.
 
    It copies the machine's `runs` folder to `tools/rent/out/` on your computer, compares the file names and sizes on both sides, and only then deletes the machine. If the copy fails, or anything differs, it deletes nothing: give its output to the repository's session, and remember that the deadline still applies. The results stay out of the repository.
 
-4. Delete the study's keys at each provider, on the pages in [What you need](#what-you-need). **Do this even if nothing went wrong.**
+5. Delete the study's keys at each provider, on the pages in [What you need](#what-you-need). **Do this even if nothing went wrong.**
 
 ## What is deleted with the machine
 
-Deleting the machine removes the `tmux` windows and the keys in their memory, the ChatGPT sign-in folder `~/codex-signin`, anything the tools wrote in the study user's home, and every run record not fetched. It does **not** cancel a key, a token or a sign-in at the provider. To remove the ChatGPT sign-in from the machine before then:
+Deleting the machine removes the `tmux` windows and the keys in their memory, the sign-in folders `~/codex-signin` and `~/agy-signin`, anything the tools wrote in the study user's home, and every run record not fetched. It does **not** cancel a key, a token or a sign-in at the provider. To remove the ChatGPT sign-in from the machine before then:
 
 ```bash
 CODEX_HOME="$HOME/codex-signin" codex logout
 ```
 
-Whether that also cancels the sign-in at OpenAI was not checked.
+Whether that also cancels the sign-in at OpenAI was not checked. To remove the Google sign-in's files:
+
+```bash
+rm -r ~/agy-signin
+```
+
+That does not cancel it at Google; [When you are done](#when-you-are-done), step 3, does.
 
 ## What the agent under test can read
 
@@ -636,13 +666,13 @@ The agent runs commands of its own choosing, with internet access. A sandbox hid
 | 1 | The year-long plan token | `prototype/internal/probe/claudecode/NOTES.md`; `agent-command-study.md`, "Known gaps" |
 | 2, proof | The DeepSeek key | `prototype/internal/probe/codex/NOTES.md` |
 | 2, plan | The sign-in's access token and ID token, not the one that renews them. **The ID token can hold your email address** | `prototype/internal/probe/codex/NOTES.md` |
-| 3 | The Gemini key | `prototype/internal/probe/agy/NOTES.md` |
+| 3 | The plan sign-in's access token, not the one that renews it. **It carries Google's `cloud-platform` permission, so until it expires it reaches your account's Google Cloud data**, your email address and name, and your plan. With a key in place of the sign-in, the Gemini key | `prototype/internal/probe/agy/NOTES.md`, "What the agent can read of a sign-in" |
 | 4, 5, 6 | That arm's key. On OpenRouter, arms 4 and 5 share one key, so either arm's agent can read the key that pays for both | `prototype/internal/probe/pi/NOTES.md` |
 | Crossing | The DeepSeek key | `prototype/internal/probe/claudecode/NOTES.md` |
 
-The records hide a key or token written out exactly, not one cut up or encoded, so treat the results as private until the keys are deleted.
+The records hide a key or token written out exactly, not one cut up or encoded, so treat the results as private until the keys are deleted. With arm 3, an agent that asks Google whose token it holds can also put your account's name into a record, where it is not hidden.
 
-**Arm 1 is the one to weigh before running:** its token reaches your plan for a year unless you cancel it, and the way to cancel it ([When you are done](#when-you-are-done), step 2) comes from a help page and has not been tried here. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 sign-in in a temporary folder on the machine; deleting the machine removes it.
+**Arms 1 and 3 are the ones to weigh before running.** Arm 1's token reaches your plan for a year unless you cancel it. Arm 3's reaches your Google Cloud data until it expires. The ways to cancel them ([When you are done](#when-you-are-done), steps 2 and 3) come from help pages and have not been tried here. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 or arm 3 sign-in in a temporary folder on the machine; deleting the machine removes it.
 
 ## What the hidden prompt does not protect
 
@@ -669,6 +699,9 @@ Checked so far on the development machine only: `bash tools/agent-study/test.sh`
 | `claude setup-token` on a machine with no browser | Arm 1, step 1 |
 | Cancelling the Claude token from claude.ai's settings | [When you are done](#when-you-are-done), step 2: the check must then say the credential was refused |
 | The ChatGPT device-code sign-in, and a run on it | Arm 2, pilot, steps 3 to 5 |
+| The Google sign-in on a machine with no browser, where it keeps the token there, and a run on it | Arm 3, steps 3 to 6 |
+| How long a real Google access token lasts, and that a stopped run of arm 3 goes on after the renewal | Arm 3: the line that says the token expires `too soon` gives the time |
+| Cancelling the Google sign-in | [When you are done](#when-you-are-done), step 3 |
 | Every credential check against the real provider, and the model names | Each arm's `agentprobe credcheck` line |
 | On OpenRouter: that the pin is obeyed, that the maker is open to your account, and the two model names. Only the sending of the pin was tested, against a stand-in | The first task of arm 4's or arm 5's OpenRouter pilot. Nothing in this repository shows who served it |
 | That each tool's refusal for lack of quota is recorded as unfinished | Run `tasks.py remaining` after a real refusal and compare with the run's `status.jsonl` |

@@ -5,7 +5,7 @@
 //	agentprobe claude -tasks FILE [-tiers technical,novice] [-limit N] [-model M] [-out runs/] [-net isolated|host] [-dry-run]
 //	agentprobe claude -tasks FILE -endpoint URL -model ID [-endpoint-small-model ID] [same flags]
 //	agentprobe pi -tasks FILE -model ID [-base-url URL] [-api NAME] [same flags]
-//	agentprobe agy -tasks FILE -model ID [-base-url URL] [same flags]
+//	agentprobe agy -tasks FILE -model ID [-base-url URL | -signin DIR] [same flags]
 //	agentprobe codex -tasks FILE -model ID (-base-url URL | -signin DIR) [same flags]
 //	agentprobe score -run runs/<run-id> [-tasks FILE]
 //	agentprobe pins
@@ -18,8 +18,10 @@
 // provider's key from AGENTPROBE_ENDPOINT_KEY. Records go to
 // OUT/<run-id>/events.jsonl, each turn's raw stream to OUT/<run-id>/raw/, and
 // the tasks as they ran to OUT/<run-id>/tasks.jsonl. The agy driver runs the
-// Antigravity CLI the same way with approvals off, authenticated only by a
-// Gemini API key from AGENTPROBE_AGY_API_KEY.
+// Antigravity CLI the same way with approvals off, authenticated by a Gemini
+// API key from AGENTPROBE_AGY_API_KEY, or on a plan sign-in the operator made
+// into the folder -signin names, of which each task gets the access token
+// alone.
 //
 // The codex driver runs the Codex CLI with its approvals and its own sandbox
 // off, against a provider named by -base-url with that provider's key from
@@ -70,7 +72,7 @@ const usage = `usage: agentprobe <driver> -tasks FILE [flags]
 Drivers:
   claude   Claude Code, sandboxed (see internal/probe/claudecode/NOTES.md)
   pi       Pi with a provider and model you name (see internal/probe/pi/NOTES.md)
-  agy      Antigravity CLI with a Gemini API key (see internal/probe/agy/NOTES.md)
+  agy      Antigravity CLI with a Gemini API key or a plan sign-in (see internal/probe/agy/NOTES.md)
   codex    Codex CLI, by provider key or plan sign-in (see internal/probe/codex/NOTES.md)
 
 Setting up a study machine:

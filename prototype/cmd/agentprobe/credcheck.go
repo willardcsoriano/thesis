@@ -24,7 +24,7 @@ import (
 
 const credUsage = `usage: agentprobe credcheck claude -model ID [-endpoint URL] [-net isolated|host]
        agentprobe credcheck codex -model ID (-base-url URL | -signin DIR [-timeout D] [-net isolated|host])
-       agentprobe credcheck agy -model ID [-base-url URL]
+       agentprobe credcheck agy -model ID [-base-url URL | -signin DIR [-timeout D] [-net isolated|host]]
        agentprobe credcheck pi -model ID [-base-url URL] [-api NAME]
 
 Makes one small request with the key or sign-in the batch would use and prints
@@ -79,6 +79,9 @@ func credcheck(ctx context.Context, args []string, getenv func(string) string, s
 		fs.DurationVar(&timeout, "timeout", 15*time.Minute, "")
 	case "agy":
 		fs.StringVar(&baseURL, "base-url", "", "")
+		fs.StringVar(&signIn, "signin", "", "")
+		fs.StringVar(&netMode, "net", string(claudecode.NetIsolated), "")
+		fs.DurationVar(&timeout, "timeout", 15*time.Minute, "")
 	case "pi":
 		fs.StringVar(&baseURL, "base-url", pi.DefaultBaseURL, "")
 		fs.StringVar(&api, "api", pi.DefaultAPI, "")
@@ -104,7 +107,11 @@ func credcheck(ctx context.Context, args []string, getenv func(string) string, s
 			err = checkCodexKey(ctx, rt, codex.Auth{Key: getenv(codex.KeyEnv)}, codex.Provider{BaseURL: baseURL, Model: model})
 		}
 	case "agy":
-		err = checkAgy(ctx, rt, agy.Auth{Key: getenv(agy.KeyEnv)}, agy.Provider{BaseURL: baseURL, Model: model})
+		if signIn != "" {
+			err = checkAgySignIn(ctx, signIn, agy.Provider{BaseURL: baseURL, Model: model}, timeout, netMode)
+		} else {
+			err = checkAgy(ctx, rt, agy.Auth{Key: getenv(agy.KeyEnv)}, agy.Provider{BaseURL: baseURL, Model: model})
+		}
 	case "pi":
 		err = checkPi(ctx, rt, pi.Auth{Key: getenv(pi.KeyEnv)}, pi.Provider{BaseURL: baseURL, Model: model, API: api})
 	}
@@ -178,7 +185,7 @@ func checkAgy(ctx context.Context, rt http.RoundTripper, auth agy.Auth, p agy.Pr
 	if err := auth.Validate(); err != nil {
 		return err
 	}
-	if err := p.Validate(auth.Key); err != nil {
+	if err := p.Validate(auth); err != nil {
 		return err
 	}
 	root := p.BaseURL
@@ -346,5 +353,30 @@ func checkCodexSignIn(ctx context.Context, dir string, p codex.Provider, batch t
 		return errors.New("Codex is not installed or not on PATH")
 	}
 	return codex.Runner{Sandbox: codex.Sandbox{Bwrap: bwrap, Prlimit: prlimit, Net: network, Install: install},
+		Auth: auth, Provider: p, TurnTimeout: cliCheckTimeout}.Check(ctx)
+}
+
+// checkAgySignIn is checkCodexSignIn for the Antigravity CLI's plan sign-in.
+func checkAgySignIn(ctx context.Context, dir string, p agy.Provider, batch time.Duration, netMode string) error {
+	s, err := agy.LoadSignIn(dir)
+	if err != nil {
+		return err
+	}
+	if err := s.Fresh(time.Now(), batch); err != nil {
+		return err
+	}
+	auth := agy.Auth{SignIn: s}
+	if err := p.Validate(auth); err != nil {
+		return err
+	}
+	bwrap, prlimit, network, err := checkSandbox(netMode)
+	if err != nil {
+		return err
+	}
+	install, err := agy.ResolveInstall(ctx, bwrap)
+	if err != nil {
+		return errors.New("the Antigravity CLI is not installed or not on PATH")
+	}
+	return agy.Runner{Sandbox: agy.Sandbox{Bwrap: bwrap, Prlimit: prlimit, Net: network, Install: install},
 		Auth: auth, Provider: p, TurnTimeout: cliCheckTimeout}.Check(ctx)
 }

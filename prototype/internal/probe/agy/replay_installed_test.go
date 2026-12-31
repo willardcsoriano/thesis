@@ -200,7 +200,7 @@ func TestRealCLIReplayMatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { w.Remove() })
-	if err := PrepareHome(w); err != nil {
+	if err := PrepareHome(w, r.Auth); err != nil {
 		t.Fatal(err)
 	}
 	if err := oracle.Materialize(w.Fixture(), fixture); err != nil {

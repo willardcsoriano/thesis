@@ -27,6 +27,10 @@ synapseos/internal/probe/claudecode TestHelperFreezer helper process only; its p
 # rules and the sign-in handling are checked against what it really does.
 synapseos/internal/probe/agy TestRealCLIFailures needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLIRunsATask needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLISignIn needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLISignInCheck needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLISignInRefused needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLISignInRenewal needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLIReplayMatches needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLIStartsWithoutHostCredentials needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLISendsTheEndpointItsModelAndKey needs the real claude CLI, absent in CI by design (see above)
