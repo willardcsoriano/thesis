@@ -9,6 +9,7 @@ Paths that start `docs/` or `dist/` are inside the npm package (repository `eare
 - [Overview](#overview)
 - [Invocation](#invocation)
 - [Provider entry](#provider-entry)
+- [Pinning OpenRouter's upstream](#pinning-openrouters-upstream)
 - [Environment variables](#environment-variables)
 - [Stream schema](#stream-schema)
   - [Exit status](#exit-status)
@@ -67,6 +68,22 @@ The driver writes `$PI_CODING_AGENT_DIR/models.json` (mode 0600) into each task'
 - `-base-url` defaults to `https://api.z.ai/api/paas/v4`, the GLM provider's general endpoint (`docs.z.ai/api-reference/introduction`, read 2026-12-31). Pi's built-in `zai` provider points at `https://api.z.ai/api/coding/paas/v4`, a monthly plan's endpoint (`dist/providers/zai.js` of `pi-ai`), which is why the driver writes its own entry. Pi recognises an `api.z.ai` URL and adjusts the request itself (`dist/api/openai-completions.js` of `pi-ai`), so the entry needs no compatibility block. No request has been sent to either URL.
 - The URL must be `https` (plain `http` only to loopback) with no user, query or fragment, and no flag may contain the key.
 - The entry names no context window or output limit, so Pi's defaults apply, 128000 and 16384 tokens (`dist/core/model-config.js`). Check them against the chosen model before a live run.
+
+## Pinning OpenRouter's upstream
+
+OpenRouter serves one model id from several upstream providers, and by default may move a request to another. `-upstream SLUG` pins a run to one of them: the entry gains
+
+```json
+"compat": {"openRouterRouting": {"only": ["SLUG"], "allow_fallbacks": false}}
+```
+
+and Pi sends that object as the request's `provider` field. Without the flag neither is there.
+
+- Pi: the entry's `compat.openRouterRouting` is "Sent as the `provider` field in the OpenRouter API request body" (`docs/models-configuration.md`); a provider's `compat` reaches each of its models (`dist/core/provider-composer.js`), and the field is sent whenever it is set, whatever the URL (`dist/api/openai-completions.js` of `pi-ai`). Observed against the fake, on the first turn, after a tool call and on a follow-up (`TestRealCLIUpstreamPin`).
+- OpenRouter, from its documentation and not tested against it: `only` is a "List of provider slugs to allow for this request", `allow_fallbacks` defaults to true, and a base slug such as `deepseek` covers that provider's endpoints (`openrouter.ai/docs/guides/routing/provider-selection`, read 2026-12-31).
+- The flag is refused unless `-api` is `openai-completions` (Pi sends the field on no other protocol) and `-base-url` is on `openrouter.ai` or loopback: another server could ignore the field, and the record would name a pin that held nothing.
+- **The record shows the pin asked for and not who answered.** `upstream` in each record is the flag's value. Pi keeps no upstream provider's name from a reply. It keeps the reply's id (`responseId`, from the chunk's `id`) in the raw stream, and OpenRouter documents a lookup by that id that returns `provider_name` (`GET /api/v1/generation`, `openrouter.ai/docs/api/api-reference/generations/get-generation.md`, read 2026-12-31). The driver does not do that lookup, and it was not tried.
+- An OpenRouter URL is not the maker's own URL to Pi, which adjusts requests by URL (`detectCompat` in `dist/api/openai-completions.js` of `pi-ai`): on `openrouter.ai` it names the output limit `max_completion_tokens` where on a `deepseek.com` or `api.z.ai` URL it sends `max_tokens`, sends `store: false`, and adds a session header. So the two routes to one model are not byte-for-byte the same request.
 
 ## Environment variables
 

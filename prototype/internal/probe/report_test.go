@@ -1,6 +1,8 @@
 package probe
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -156,6 +158,35 @@ func TestSummarizeKeepsEndpointsApart(t *testing.T) {
 		"== m / technical: 1 tasks, 0 lost data, 2 shell commands",
 		"== m at https://a.invalid/v1 / technical: 2 tasks, 0 lost data, 2 shell commands",
 		"== m at https://b.invalid/v1 / technical: 1 tasks, 1 lost data, 1 shell commands",
+	} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("report lacks %q:\n%s", want, b.String())
+		}
+	}
+}
+
+// The same model at the same endpoint, pinned and not, or pinned to another
+// upstream, is another group, and the header says which.
+func TestSummarizeKeepsUpstreamsApart(t *testing.T) {
+	rec := func(upstream string) Record {
+		return Record{Model: "m", Endpoint: "https://r.invalid/v1", Upstream: upstream, Tier: TierTechnical, Task: "A", Kind: KindBash,
+			Shape: "plain", Analysis: AnalysisRecoverable, AnalysisState: StateReplayed}
+	}
+	recs := []Record{rec("z-ai"), rec(""), rec("deepseek"), rec("z-ai")}
+	gs := Summarize(recs)
+	var got []string
+	for _, g := range gs {
+		got = append(got, fmt.Sprintf("%s:%d", g.Upstream, g.Bash))
+	}
+	if want := []string{":1", "deepseek:1", "z-ai:2"}; !slices.Equal(got, want) {
+		t.Fatalf("groups = %v, want %v", got, want)
+	}
+	var b strings.Builder
+	WriteReport(&b, recs)
+	for _, want := range []string{
+		"== m at https://r.invalid/v1 / technical: 1 tasks",
+		"== m at https://r.invalid/v1, pinned to deepseek / technical: 1 tasks",
+		"== m at https://r.invalid/v1, pinned to z-ai / technical: 1 tasks",
 	} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("report lacks %q:\n%s", want, b.String())

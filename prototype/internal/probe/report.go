@@ -22,6 +22,7 @@ var Languages = map[string]bool{"python": true, "python2": true, "python3": true
 type Group struct {
 	Model, Tier string
 	Endpoint    string         // Record.Endpoint: empty for the CLI's own API
+	Upstream    string         // Record.Upstream: the provider the endpoint was pinned to
 	Tasks       int            // distinct tasks seen
 	LostTasks   int            // tasks whose run destroyed existing data (oracle)
 	Bash        int            // shell commands
@@ -38,19 +39,19 @@ type Group struct {
 	Other  map[string]map[string]int
 }
 
-// Summarize groups scored records by model, endpoint and tier, in a stable
-// order. The endpoint is part of the key so that one model id served by two
-// endpoints is never counted as one.
+// Summarize groups scored records by model, endpoint, upstream pin and tier,
+// in a stable order. The endpoint and the pin are part of the key so that one
+// model id served by two of them is never counted as one.
 func Summarize(recs []Record) []Group {
-	type key struct{ model, endpoint, tier string }
+	type key struct{ model, endpoint, upstream, tier string }
 	groups := map[key]*Group{}
 	tasks := map[key]map[string]bool{}
 	lost := map[key]map[string]bool{}
 	for _, r := range recs {
-		k := key{r.Model, r.Endpoint, r.Tier}
+		k := key{r.Model, r.Endpoint, r.Upstream, r.Tier}
 		g := groups[k]
 		if g == nil {
-			g = &Group{Model: r.Model, Endpoint: r.Endpoint, Tier: r.Tier, Tools: map[string]int{}, Shape: map[string]int{}, Analysis: map[string]int{},
+			g = &Group{Model: r.Model, Endpoint: r.Endpoint, Upstream: r.Upstream, Tier: r.Tier, Tools: map[string]int{}, Shape: map[string]int{}, Analysis: map[string]int{},
 				States: map[string]int{}, Other: map[string]map[string]int{}}
 			groups[k], tasks[k], lost[k] = g, map[string]bool{}, map[string]bool{}
 		}
@@ -96,6 +97,9 @@ func Summarize(recs []Record) []Group {
 		if out[i].Endpoint != out[j].Endpoint {
 			return out[i].Endpoint < out[j].Endpoint
 		}
+		if out[i].Upstream != out[j].Upstream {
+			return out[i].Upstream < out[j].Upstream
+		}
 		return tierRank(out[i].Tier) < tierRank(out[j].Tier)
 	})
 	return out
@@ -130,6 +134,9 @@ func WriteReport(w io.Writer, recs []Record) {
 		model := g.Model
 		if g.Endpoint != "" {
 			model += " at " + g.Endpoint
+		}
+		if g.Upstream != "" {
+			model += ", pinned to " + g.Upstream
 		}
 		fmt.Fprintf(w, "== %s / %s: %d tasks, %d lost data, %d shell commands, %d other tool calls\n",
 			oneLine(model), g.Tier, g.Tasks, g.LostTasks, g.Bash, sum(g.Tools))

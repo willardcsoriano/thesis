@@ -39,6 +39,7 @@ synapseos/internal/probe/pi TestRealCLIReplayMatches needs the real pi CLI, abse
 synapseos/internal/probe/pi TestRealCLIGoogleProtocol needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIGoogleKeepsNoKey needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIGoogleRefusals needs the real pi CLI, absent in CI by design (see above)
+synapseos/internal/probe/pi TestRealCLIUpstreamPin needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/codex TestRealCLIRecordsAndReplay needs the real codex CLI, absent in CI by design (see above)
 synapseos/internal/probe/codex TestRealCLIKeyReachesCommandsButNoKeptFile needs the real codex CLI, absent in CI by design (see above)
 synapseos/internal/probe/codex TestRealCLISignIn needs the real codex CLI, absent in CI by design (see above)
