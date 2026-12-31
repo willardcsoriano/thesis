@@ -120,10 +120,25 @@ type ask struct {
 	extra         map[string]string
 	body          string
 	want          string // the JSON array a real answer holds
+	object        bool   // want is a JSON object, not an array
 }
 
 func modelsList(base, header, value, want string) ask {
 	return ask{method: http.MethodGet, url: strings.TrimRight(base, "/") + "/models", header: header, value: value, want: want}
+}
+
+// keyCheck asks an OpenAI-style provider whether it accepts a key: its list
+// of models, but on OpenRouter the key's own record. OpenRouter's list is
+// documented as one a caller need not be authenticated for, so it would say
+// nothing about the key (openrouter.ai/docs/api/api-reference, "Get current
+// API key" and "List all models", read 2026-12-31; not tested against the
+// provider).
+func keyCheck(base, key string) ask {
+	a := modelsList(base, "Authorization", "Bearer "+key, "data")
+	if u, err := url.Parse(base); err == nil && (u.Hostname() == "openrouter.ai" || strings.HasSuffix(u.Hostname(), ".openrouter.ai")) {
+		a.url, a.object = strings.TrimRight(base, "/")+"/key", true
+	}
+	return a
 }
 
 func checkPi(ctx context.Context, rt http.RoundTripper, auth pi.Auth, p pi.Provider) error {
@@ -140,7 +155,7 @@ func checkPi(ctx context.Context, rt http.RoundTripper, auth pi.Auth, p pi.Provi
 		u, _ := url.Parse(p.BaseURL) // Validate parsed it
 		def, _ := url.Parse(pi.DefaultBaseURL)
 		if u.Host != def.Host {
-			return modelsList(p.BaseURL, "Authorization", "Bearer "+auth.Key, "data").send(ctx, rt)
+			return keyCheck(p.BaseURL, auth.Key).send(ctx, rt)
 		}
 		// z.ai documents no list of models, so this is one completion of one
 		// token.
@@ -177,7 +192,7 @@ func checkCodexKey(ctx context.Context, rt http.RoundTripper, auth codex.Auth, p
 	if err := p.Validate(auth); err != nil {
 		return err
 	}
-	return modelsList(p.BaseURL, "Authorization", "Bearer "+auth.Key, "data").send(ctx, rt)
+	return keyCheck(p.BaseURL, auth.Key).send(ctx, rt)
 }
 
 // checkEndpoint asks an Anthropic-compatible endpoint for one token: such an
@@ -224,11 +239,20 @@ func (a ask) send(ctx context.Context, rt http.RoundTripper) error {
 		return transportReason(ctx, err)
 	}
 	var answer map[string]json.RawMessage
-	var list []json.RawMessage
-	if len(b) > maxCheckBody || json.Unmarshal(b, &answer) != nil || json.Unmarshal(answer[a.want], &list) != nil || list == nil {
+	if len(b) > maxCheckBody || json.Unmarshal(b, &answer) != nil || !a.holds(answer[a.want]) {
 		return errors.New("the answer was not what this provider sends (HTTP 200); check -base-url")
 	}
 	return nil
+}
+
+// holds reports whether v is what a real answer has under a.want.
+func (a ask) holds(v json.RawMessage) bool {
+	if a.object {
+		var m map[string]json.RawMessage
+		return json.Unmarshal(v, &m) == nil && m != nil
+	}
+	var list []json.RawMessage
+	return json.Unmarshal(v, &list) == nil && list != nil
 }
 
 // transportReason words a request that got no answer. The error itself holds

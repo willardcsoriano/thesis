@@ -92,6 +92,8 @@ const (
 	geminiList = `{"models":[{"name":"models/m"}]}`
 	oneChoice  = `{"choices":[{"message":{"content":""}}]}`
 	oneMessage = `{"type":"message","content":[]}`
+	// OpenRouter's record of a key, as its reference shapes it.
+	keyRecord = `{"data":{"label":"made-up","limit":null,"limit_remaining":null,"usage":0}}`
 )
 
 // Each key route asks its provider one thing, with the key in the header that
@@ -115,6 +117,12 @@ func TestCredcheckAsksOnceWithTheKeyInAHeader(t *testing.T) {
 		{name: "pi default provider", args: []string{"pi", "-model", "m"},
 			answer: oneChoice, method: "POST", path: "/api/paas/v4/chat/completions", header: "Authorization", value: "Bearer " + madeUpKey,
 			wire: "https://api.z.ai/api/paas/v4/chat/completions", body: map[string]any{"model": "m", "max_tokens": 1.0}},
+		{name: "pi on OpenRouter", args: []string{"pi", "-model", "maker/m", "-base-url", "https://openrouter.ai/api/v1/"},
+			answer: keyRecord, method: "GET", path: "/api/v1/key", header: "Authorization", value: "Bearer " + madeUpKey,
+			wire: "https://openrouter.ai/api/v1/key"},
+		{name: "codex on OpenRouter", args: []string{"codex", "-model", "maker/m", "-base-url", "https://openrouter.ai/api/v1"},
+			answer: keyRecord, method: "GET", path: "/api/v1/key", header: "Authorization", value: "Bearer " + madeUpKey,
+			wire: "https://openrouter.ai/api/v1/key"},
 		{name: "agy default", args: []string{"agy", "-model", "m"},
 			answer: geminiList, method: "GET", path: "/v1beta/models", header: "X-Goog-Api-Key", value: madeUpKey,
 			wire: "https://generativelanguage.googleapis.com/v1beta/models"},
@@ -228,6 +236,39 @@ func TestCredcheckHostileAnswers(t *testing.T) {
 				}
 				return
 			}
+			if code != 1 || !strings.HasPrefix(out, "not working: ") || !strings.Contains(out, c.want) || strings.Count(out, "\n") != 1 {
+				t.Errorf("code %d, stdout %q, want a line with %q", code, out, c.want)
+			}
+			if len(f.requests()) != 1 {
+				t.Errorf("%d requests, want one", len(f.requests()))
+			}
+		})
+	}
+}
+
+// OpenRouter's key record is an object; anything else under a 200, the public
+// list of models included, is not a working key.
+func TestCredcheckOpenRouterAnswers(t *testing.T) {
+	echo := `{"error":{"code":401,"message":"bad key ` + madeUpKey + `"}}`
+	for _, c := range []struct {
+		name   string
+		status int
+		body   string
+		want   string
+	}{
+		{"refusal that echoes the key", 401, echo, "the credential was refused (HTTP 401)"},
+		{"the list of models", 200, openAIList, "not what this provider sends"},
+		{"null", 200, `{"data":null}`, "not what this provider sends"},
+		{"a string", 200, `{"data":"` + madeUpKey + `"}`, "not what this provider sends"},
+		{"an error inside a 200", 200, echo, "not what this provider sends"},
+		{"a page", 200, "<html></html>", "not what this provider sends"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fakeProvider{}
+			srv := httptest.NewServer(f.handler(c.status, nil, c.body))
+			defer srv.Close()
+			u, _ := url.Parse(srv.URL)
+			out, _, code := check(t, allKeys(madeUpKey), toServer{f, u.Host}, "pi", "-model", "maker/m", "-base-url", "https://openrouter.ai/api/v1")
 			if code != 1 || !strings.HasPrefix(out, "not working: ") || !strings.Contains(out, c.want) || strings.Count(out, "\n") != 1 {
 				t.Errorf("code %d, stdout %q, want a line with %q", code, out, c.want)
 			}
