@@ -229,6 +229,7 @@ func TestRealCLISignInRefused(t *testing.T) {
 
 // What the driver's handling of a sign-in rests on, asked of the installed CLI.
 func TestRealCLISignInRenewal(t *testing.T) {
+	offlineRunner(t) // skips here, under the listed name, where the CLI is absent
 	// The CLI renews a token that is about to expire before anything else, and
 	// the copy cannot: a turn started then does nothing. Fresh is what keeps a
 	// run out of this, so it is told otherwise here.
@@ -313,6 +314,7 @@ func TestRealCLISignInRenewal(t *testing.T) {
 
 // The credential check against the installed CLI.
 func TestRealCLISignInCheck(t *testing.T) {
+	offlineRunner(t) // skips here, under the listed name, where the CLI is absent
 	t.Run("working", func(t *testing.T) {
 		r, requests := planRunner(t, time.Now().Add(time.Hour))
 		if err := r.Check(context.Background()); err != nil {
