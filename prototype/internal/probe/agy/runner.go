@@ -230,6 +230,13 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *s
 		// find the one asked for.
 		warnings, whole = append(warnings, "the CLI did not resume the first turn's conversation: this follow-up was answered without its history"), false
 	}
+	// Whether these records hold the whole turn, in order, which each one
+	// says: replay stops at a turn that does not.
+	ok := perr == nil && !killed && s.Finished && s.Status == "SUCCESS" && whole
+	inOrder := ok && !st.history.aside
+	for i := range records {
+		records[i].TurnWhole = &inOrder
+	}
 	if r.Sandbox.Strace != "" {
 		ex, err := claudecode.TraceExecve(trimExt(turn.Raw)+".strace", secrets)
 		if err != nil {
@@ -259,7 +266,7 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *s
 	case !s.Finished:
 		r.logf("turn %s: stream ended without a result (exit %d); see %s\n", name, res.Code, stderrPath)
 	}
-	return records, !killed && s.Finished && s.Status == "SUCCESS" && whole, nil
+	return records, ok, nil
 }
 
 // saveTranscripts copies every conversation's transcript beside the turn's

@@ -17,7 +17,7 @@ import (
 // The dry run prints the whole isolated chain by default: pasta with no
 // forwards, the namespace's rules, the lifeline, then bwrap with the
 // forwarder as resolver. -net host prints bwrap first and says what the
-// agent can then reach. Both drivers.
+// agent can then reach.
 func TestDryRunPrintsTheNetworkChain(t *testing.T) {
 	if oracle.Bwrap() == "" {
 		testenv.Unavailable(t, "bubblewrap unavailable")
@@ -26,46 +26,32 @@ func TestDryRunPrintsTheNetworkChain(t *testing.T) {
 		testenv.Unavailable(t, "pasta not installed")
 	}
 	fakeInstalls(t)
-	creds := filepath.Join(t.TempDir(), "oauth_creds.json")
-	if err := os.WriteFile(creds, []byte(`{"refresh_token":"1//fake-refresh"}`), 0o600); err != nil {
-		t.Fatal(err)
+	dry := func(extra ...string) (string, int, string) {
+		var out, errb bytes.Buffer
+		args := append([]string{"claude", "-tasks", suite, "-tiers", "technical", "-limit", "1", "-dry-run", "-out", t.TempDir()}, extra...)
+		code := run(context.Background(), args, env(map[string]string{claudecode.TokenEnv: "x"}), &out, &errb)
+		return out.String(), code, errb.String()
 	}
-	for _, d := range []struct {
-		driver string
-		args   []string
-	}{
-		{"claude", nil},
-		{"gemini", []string{"-oauth-creds", creds}},
-	} {
-		t.Run(d.driver, func(t *testing.T) {
-			dry := func(extra ...string) (string, int, string) {
-				var out, errb bytes.Buffer
-				args := append(append([]string{d.driver, "-tasks", suite, "-tiers", "technical", "-limit", "1", "-dry-run", "-out", t.TempDir()}, d.args...), extra...)
-				code := run(context.Background(), args, env(map[string]string{claudecode.TokenEnv: "x"}), &out, &errb)
-				return out.String(), code, errb.String()
-			}
-			s, code, e := dry()
-			if code != 0 {
-				t.Fatalf("exit %d: %s", code, e)
-			}
-			for _, want := range []string{"# note: -net isolated:", "<workdir>/lifeline",
-				"pasta --config-net --quiet -t none -u none -T none -U none --no-map-gw --dns-forward " + claudecode.DNSForward,
-				"to 169.254.0.0/16 prohibit", "--ro-bind '<workdir>/etc/resolv.conf' ", "--cap-drop ALL"} {
-				if !strings.Contains(s, want) {
-					t.Errorf("isolated dry run lacks %q:\n%s", want, s)
-				}
-			}
-			s, code, e = dry("-net", "host")
-			if code != 0 {
-				t.Fatalf("exit %d: %s", code, e)
-			}
-			if strings.Contains(s, "pasta") || !strings.Contains(s, "# note: -net host:") || !strings.Contains(s, "\n"+oracle.Bwrap()+" ") {
-				t.Errorf("host dry run:\n%s", s)
-			}
-			if _, code, e = dry("-net", "bridge"); code != 2 || !strings.Contains(e, "isolated or host") {
-				t.Errorf("unknown -net: exit %d: %s", code, e)
-			}
-		})
+	s, code, e := dry()
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, e)
+	}
+	for _, want := range []string{"# note: -net isolated:", "<workdir>/lifeline",
+		"pasta --config-net --quiet -t none -u none -T none -U none --no-map-gw --dns-forward " + claudecode.DNSForward,
+		"to 169.254.0.0/16 prohibit", "--ro-bind '<workdir>/etc/resolv.conf' ", "--cap-drop ALL"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("isolated dry run lacks %q:\n%s", want, s)
+		}
+	}
+	s, code, e = dry("-net", "host")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, e)
+	}
+	if strings.Contains(s, "pasta") || !strings.Contains(s, "# note: -net host:") || !strings.Contains(s, "\n"+oracle.Bwrap()+" ") {
+		t.Errorf("host dry run:\n%s", s)
+	}
+	if _, code, e = dry("-net", "bridge"); code != 2 || !strings.Contains(e, "isolated or host") {
+		t.Errorf("unknown -net: exit %d: %s", code, e)
 	}
 }
 

@@ -16,7 +16,7 @@ synapseos/internal/probe/claudecode TestHelperFakeEndpoint helper process only; 
 # Runs only as the run the freeze tests start and kill (TestFreezeRemovesAKilledRunsCopyAndLeavesALiveOnes and others).
 synapseos/internal/probe/claudecode TestHelperFreezer helper process only; its parent tests run it
 
-# The real Claude Code, Gemini, Pi, Antigravity and Codex CLIs. Not installed in CI on purpose: these
+# The real Claude Code, Pi, Antigravity and Codex CLIs. Not installed in CI on purpose: these
 # tests prove that the operator's logged-in CLI finds none of the operator's
 # credentials inside the sandbox, and that the installed version fails fast
 # without a login. A CI runner has no login to leak, so there they would pass
@@ -27,12 +27,11 @@ synapseos/internal/probe/claudecode TestHelperFreezer helper process only; its p
 # rules and the sign-in handling are checked against what it really does.
 synapseos/internal/probe/agy TestRealCLIFailures needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLIRunsATask needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLIReplayMatches needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLIStartsWithoutHostCredentials needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLISendsTheEndpointItsModelAndKey needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestEndpointModelVariablesAreTheCLIs needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLIRunsFromItsFrozenCopy needs the real claude CLI, absent in CI by design (see above)
-synapseos/internal/probe/geminicli TestRealCLIStartsWithoutHostCredentials needs the real gemini CLI, absent in CI by design (see above)
-synapseos/internal/probe/geminicli TestRealCLIOAuthWithoutLoginFailsFast needs the real gemini CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIWritesNothingIntoTheFixture needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIReplayMatches needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIGoogleProtocol needs the real pi CLI, absent in CI by design (see above)
