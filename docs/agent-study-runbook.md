@@ -613,7 +613,7 @@ Checked so far on the development machine only: `bash tools/agent-study/test.sh`
 | Not tested | How to test it |
 |---|---|
 | `setup.sh system` on a real Debian 13 server: packages, the `study` user, its ssh key | `bash setup.sh system` as root, then `ssh` in as `study` |
-| Installing `agy` from Google's download list. The vendor offers no way to ask for a version, so once Google serves a newer one the setup ends with a mismatch on purpose, and arm 3 cannot run until the driver is checked against the newer version | `bash setup.sh user COMMIT` |
+| Installing `agy` on a rented machine: the release of the pinned version, from the vendor's release page, installed only when its sha256 is the one `agentprobe pins` prints. A download that fails or differs fails the set-up, and no newer release is taken in its place | `bash setup.sh user COMMIT` |
 | The preflight on the rented image | `bash tools/agent-study/preflight.sh` |
 | `tmux` and the run surviving a logout | Leave with `Ctrl-b` `d`, log out, log in, `tmux attach -t arm4` |
 | `claude setup-token` on a machine with no browser | Arm 1, step 1 |

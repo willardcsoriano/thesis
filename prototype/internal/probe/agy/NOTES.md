@@ -229,6 +229,16 @@ Replay's rules for this CLI are `internal/probe/replay_agy.go`. Each rests on wh
 
 One native binary (`file` reports ELF). Google's install script puts it in `~/.local/bin` (`antigravity.google/docs/install/`, read 2026-12-31 through a documentation index; not run). `agy install` only sets up `PATH` and shell settings (`agy install --help`). `agy --version` prints the version, which the records carry.
 
+The study machine installs the pinned release for Linux on x86-64 (`tools/agent-study/setup.sh`), from `https://github.com/google-antigravity/antigravity-cli/releases/download/1.4.0/agy_cli_linux_x64.tar.gz`, an archive with one file, `antigravity`. Read on 2026-12-31:
+
+| Of 1.4.0 | sha256 | Source |
+|---|---|---|
+| the archive | `fd96967583c1eed94733c039638fa59b71ddbd823c75ebc8dd0e677463565aad` | the download, and the `digest` the release's asset list gave for it |
+| the program in it | `60e72242f07c131f75afcd9a9e425d6ee097a1a1b3190ea98ae78fa4180bbfa8` | the download |
+
+- **This address needs only the version.** The vendor's own storage served the same bytes, at `https://storage.googleapis.com/antigravity-public/antigravity-cli/1.4.0-5281842794987520/linux-x64/cli_linux_x64.tar.gz`, but the number after the version is a second value to record. Set-up does not fall back to it.
+- **The install script and the updater's manifest serve only the newest release,** 1.6.7 on that day. The script has no option for a version (read as text, not run).
+
 ## What it writes
 
 Nothing in the working directory or the home it is given: after two turns the fixture holds only what the commands made (`TestRealCLIRunsATask`). Under `--gemini_dir` it writes conversation databases, `brain/`, logs, an installation id, `config/`, and helper binaries, about 17 MB in all. It also tries to write a file in `/tmp`, which is the sandbox's own.
