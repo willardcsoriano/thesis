@@ -72,7 +72,7 @@ type Record struct {
 	Endpoint string `json:"endpoint,omitempty"`
 	Profile  string `json:"profile"` // "bash", "bash+files", or the CLI's own tool set ("native")
 	// Agent names the CLI behind a cli-driver record (AgentClaudeCode,
-	// AgentGeminiCLI, AgentPi, AgentAgy). Replay needs it to track the shell's
+	// AgentPi, AgentAgy). Replay needs it to track the shell's
 	// working directory the way that CLI does, and gives no verdict for one it
 	// does not know; records without it are recognised by model name.
 	Agent string `json:"agent,omitempty"`
@@ -108,10 +108,9 @@ type Record struct {
 	Kind    string `json:"kind"`
 	Command string `json:"command"`
 	// Dir is the shell call's own working-directory argument as the agent gave
-	// it (the Gemini CLI's dir_path, "" when the call had none; Antigravity's
-	// Cwd). Nil means the driver did not record it, so the directory of a
-	// Gemini or Antigravity shell call is unknown and its replay stops there.
-	// Claude Code's Bash has no such argument and leaves it nil.
+	// it (Antigravity's Cwd). Nil means the driver did not record it, so the
+	// directory of an Antigravity shell call is unknown and its replay stops
+	// there. Claude Code's Bash has no such argument and leaves it nil.
 	Dir  *string `json:"dir,omitempty"`
 	Exit *int    `json:"exit,omitempty"` // nil when the step never ran or reported no code
 	// ToolError is how a call ended: true for an error result, false for
