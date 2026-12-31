@@ -589,7 +589,17 @@ A task with one unfinished wording is run again in all of them.
    tmux ls
    ```
 
-2. On your own computer, fetch the results and delete the machine. (Added by #666; not in the repository until it lands.)
+2. If you ran arm 1, cancel its token now, while the machine can still check that it is gone. Anthropic's help page [How do I log out of all active sessions](https://support.claude.com/en/articles/10310342-how-do-i-log-out-of-all-active-sessions) (read 2026-12-31, not tested here) says a Claude Code sign-in or token is listed at claude.ai under Settings, Account, "Where you're logged in", after your other sessions; use the three-dot menu beside the study's token and choose "Log out". If it is not listed there, the page says to go to Settings, Claude Code and use the trash can icon. **Do not use "Log out of all devices" for this unless nothing else works:** the page says it also ends tokens made with `setup-token`, but it signs you out everywhere, every Claude Code session you have running included.
+
+   Then check, in the `arm1` window on the machine:
+
+   ```bash
+   agentprobe credcheck claude -model claude-sonnet-5-6
+   ```
+
+   It must now say `not working: the credential was refused`. If it still says `working`, the token is not cancelled: tell the repository's session, and treat the token as usable for a year from when you made it.
+
+3. On your own computer, fetch the results and delete the machine. (Added by #666; not in the repository until it lands.)
 
    ```bash
    bash tools/rent/hold.sh release NAME
@@ -597,9 +607,7 @@ A task with one unfinished wording is run again in all of them.
 
    It copies the machine's `runs` folder to `tools/rent/out/` on your computer, compares the file names and sizes on both sides, and only then deletes the machine. If the copy fails, or anything differs, it deletes nothing: give its output to the repository's session, and remember that the deadline still applies. The results stay out of the repository.
 
-3. Delete the study's keys at each provider, on the pages in [What you need](#what-you-need). **Do this even if nothing went wrong.**
-
-4. The Claude token: no documented way to cancel one was found (searched 2026-12-31). Treat it as usable for a year from when you made it.
+4. Delete the study's keys at each provider, on the pages in [What you need](#what-you-need). **Do this even if nothing went wrong.**
 
 ## What is deleted with the machine
 
@@ -626,7 +634,7 @@ The agent runs commands of its own choosing, with internet access. A sandbox hid
 
 The records hide a key or token written out exactly, not one cut up or encoded, so treat the results as private until the keys are deleted.
 
-**Arm 1 is the one to weigh before running:** its token reaches your plan for a year and cancelling it is unconfirmed. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 sign-in in a temporary folder on the machine; deleting the machine removes it.
+**Arm 1 is the one to weigh before running:** its token reaches your plan for a year unless you cancel it, and the way to cancel it ([When you are done](#when-you-are-done), step 2) comes from a help page and has not been tried here. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 sign-in in a temporary folder on the machine; deleting the machine removes it.
 
 ## What the hidden prompt does not protect
 
@@ -651,6 +659,7 @@ Checked so far on the development machine only: `bash tools/agent-study/test.sh`
 | The preflight on the rented image | `bash tools/agent-study/preflight.sh` |
 | `tmux` and the run surviving a logout | Leave with `Ctrl-b` `d`, log out, log in, `tmux attach -t arm4` |
 | `claude setup-token` on a machine with no browser | Arm 1, step 1 |
+| Cancelling the Claude token from claude.ai's settings | [When you are done](#when-you-are-done), step 2: the check must then say the credential was refused |
 | The ChatGPT device-code sign-in, and a run on it | Arm 2, pilot, steps 3 to 5 |
 | Every credential check against the real provider, and the model names | Each arm's `agentprobe credcheck` line |
 | On OpenRouter: that the pin is obeyed, that the maker is open to your account, and the two model names. Only the sending of the pin was tested, against a stand-in | The first task of arm 4's or arm 5's OpenRouter pilot. Nothing in this repository shows who served it |
