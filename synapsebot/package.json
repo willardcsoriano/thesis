@@ -21,13 +21,13 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.129.0",
-    "@hono/node-server": "^2.1.13",
+    "@hono/node-server": "^2.2.0",
     "hono": "^4.13.23"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "fflate": "^0.8.4",
-    "node-html-parser": "^9.0.22",
+    "node-html-parser": "^9.0.24",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
