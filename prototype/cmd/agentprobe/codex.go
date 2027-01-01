@@ -68,6 +68,8 @@ func runCodex(ctx context.Context, args []string, getenv func(string) string, st
 		fmt.Fprintln(stderr, "agentprobe:", err)
 		return 2
 	}
+	// A sign-in's tripwire reads the trace.
+	c.strace = c.strace || auth.SignIn != nil
 	s, code := c.host("codex", stderr)
 	if code != 0 {
 		return code
@@ -100,7 +102,7 @@ func runCodex(ctx context.Context, args []string, getenv func(string) string, st
 		notes := netNotes(s.net)
 		switch {
 		case auth.SignIn != nil:
-			notes = append(notes, "a copy of the sign-in's auth.json, without its refresh token, is written to each task's CODEX_HOME; the agent's commands can read it")
+			notes = append(notes, "a copy of the sign-in's auth.json, without its refresh token, is written to each task's CODEX_HOME; the agent's commands can read it, and the sign-in tripwire stops the run after a turn in which one did")
 			if stale != nil {
 				notes = append(notes, "a real run would refuse to start: "+stale.Error())
 			}

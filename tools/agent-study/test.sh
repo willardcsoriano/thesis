@@ -224,6 +224,31 @@ ln -s "$work/elsewhere" "$keys"
 check "system will not write through a planted link" fails system
 check "  and leaves its target alone" test ! -e "$work/elsewhere"
 
+# --- the ptrace setting a plan sign-in needs ---------------------------------
+
+rm "$keys" # the link planted above
+scope=$root/proc/sys/kernel/yama/ptrace_scope
+conf=$root/etc/sysctl.d/90-agent-study-ptrace.conf
+mkdir -p "${scope%/*}"
+echo 0 >"$scope"
+check "system raises ptrace_scope from 0" system
+check "  at once" test "$(cat "$scope")" = 1
+check "  and for later boots" test "$(cat "$conf")" = "kernel.yama.ptrace_scope = 1"
+before=$(snapshot "$root")
+check "system succeeds again" system
+check "  changing no file" test "$before" = "$(snapshot "$root")"
+rm "$conf"
+check "system keeps a setting of 1 for later boots" system
+check "  in its own file" test -f "$conf"
+rm "$conf"
+echo 2 >"$scope"
+check "system leaves a stricter setting alone" system
+check "  as it was" test "$(cat "$scope")" = 2
+check "  and writes no file" test ! -e "$conf"
+rm "$scope"
+check "system goes on where the setting cannot be read" system
+check "  saying a sign-in run will refuse" has "$work/out" "will refuse this machine"
+
 # --- user ------------------------------------------------------------------
 
 h=$work/home
@@ -441,8 +466,13 @@ missing) ;;
 crash) event pass TestRealCLITwo; exit 2 ;;
 esac'
 
+pfroot=$work/preflight-root
+pfscope=$pfroot/proc/sys/kernel/yama/ptrace_scope
+mkdir -p "${pfscope%/*}"
+echo 1 >"$pfscope"
 preflight() {
 	env -i HOME="$ph" PATH=/usr/bin:/bin TMPDIR="$work" FIXTURES="$fix" FAKE_LOG="$log" \
+		AGENT_STUDY_ROOT="$pfroot" \
 		CLAUDE_CODE_OAUTH_TOKEN=made-up-credential-1 AGENTPROBE_PI_API_KEY=made-up-credential-2 \
 		AGENTPROBE_AGY_API_KEY=made-up-credential-3 GEMINI_API_KEY=made-up-credential-4 \
 		bash "$pf/tools/agent-study/preflight.sh" >"$work/out" 2>&1
@@ -480,6 +510,19 @@ for name in codex pi; do
 	check "  for $name, which runs on it" grep -qE "^$name +not ready: .*node $node_v 1.0.0 MISMATCH" "$work/out"
 done
 check "  and not for claude, which does not" grep -qE "^claude +ready\$" "$work/out"
+
+script_file "$ph/.local/bin/node" "echo v$node_v"
+echo 0 >"$pfscope"
+check "preflight fails where a command could read the CLI's memory" fails preflight
+for name in claude agy; do
+	check "  $name is not ready" grep -qE "^$name +not ready: kernel.yama.ptrace_scope is 0" "$work/out"
+done
+check "  the others still are" grep -qE "^codex +ready\$" "$work/out"
+rm "$pfscope"
+check "preflight fails where the setting cannot be read" fails preflight
+check "  agy is not ready" grep -qE "^agy +not ready: kernel.yama.ptrace_scope is unreadable" "$work/out"
+echo 1 >"$pfscope"
+check "preflight passes again" preflight
 
 # --- the key typed at a hidden prompt ----------------------------------------
 

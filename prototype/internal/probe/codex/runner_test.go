@@ -33,6 +33,13 @@ session="$CODEX_HOME/sessions/2026/12/31/rollout-2026-12-31T00-00-00-$id.jsonl"
 [ "$2" = resume ] && [ -s "$session" ] && echo resumed >&2
 echo "{\"type\":\"thread.started\",\"thread_id\":\"$id\"}"
 echo '{"type":"turn.started"}'
+# The real CLI reads its sign-in itself, with a descriptor its commands do not
+# inherit, and the sign-in tripwire looks for that. A shell cannot open one, so
+# this process becomes python for the read, and then this script again.
+if [ -f "$CODEX_HOME/auth.json" ] && [ -z "$FAKE_HAS_READ" ]; then
+  FAKE_HAS_READ=1 exec /usr/bin/python3 -I -c 'import os,sys; open(sys.argv[1]).read(); os.execv("/bin/bash", ["bash"] + sys.argv[2:])' "$CODEX_HOME/auth.json" "$0" "$@"
+fi
+unset FAKE_HAS_READ
 n=0
 run() {
   n=$((n+1))
@@ -159,6 +166,7 @@ func TestRunTaskInRealSandbox(t *testing.T) {
 func TestRunTaskRefusesAStaleSignIn(t *testing.T) {
 	r := testRunner(t, testSandbox(t, "#!/bin/sh\necho ran\n"))
 	r.Auth = Auth{SignIn: testSignIn(t)}
+	r.Sandbox.Strace = "/usr/bin/strace" // refused before anything runs
 	r.Auth.SignIn.Expires = time.Now().Add(refreshWindow + r.TurnTimeout - time.Second)
 	r.Provider.BaseURL = ""
 	recs, err := r.RunTask(context.Background(), loadTiny(t), probe.TierTechnical)

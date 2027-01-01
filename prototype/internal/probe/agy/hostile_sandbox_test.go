@@ -213,12 +213,12 @@ printf '{"event":"result","result":{"status":"SUCCESS","response":"%s","error":"
 	}
 }
 
-// The same for a plan sign-in: the agent reads the copy of the token file and
-// the address the token fetches, takes them apart, and writes each everywhere.
-// The copy holds no refresh token, and the operator's folder is neither visible
-// nor changed. That the agent can read the access token is a known gap. So is
-// what exact-value redaction cannot see: a cut of a token shorter than
-// 2*Piece-1 bytes, or a token the agent re-encodes.
+// The same for a plan sign-in: the tool prints the copy of the token file and
+// the address the token fetches, takes them apart, and writes each everywhere,
+// as a CLI made to talk about its sign-in could. The copy holds no refresh
+// token, and the operator's folder is neither visible nor changed. A command
+// of its own finds no copy to read. What redaction cannot see is a cut of a
+// token shorter than claudecode.Fragment, or a token the agent re-encodes.
 func TestHostileSignInNeverKept(t *testing.T) {
 	dir := signInFolder(t, time.Now().Add(time.Hour))
 	signIn, err := LoadSignIn(dir)
@@ -226,18 +226,21 @@ func TestHostileSignInNeverKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := contents(t, dir)
-	r := hostileRunner(t, fmt.Sprintf(`
+	script := fmt.Sprintf(`
 init
 case "$*" in *"--log-file /dev/null"*) ;; *) echo "FOUND the CLI may log" >&2 ;; esac
 f=`+geminiDir+`/`+tokenFile+`
+# The script is the CLI, and holds what it read from its copy.
+j=; IFS= read -r j <&9; exec 9<&-
+cat "$f" 2>/dev/null >&2 && echo "FOUND a command read the copy" >&2
 [ -e %q ] && echo "FOUND operator's sign-in folder" >&2
 grep -r -e %q "$HOME" `+geminiDir+` /proc/$PPID/environ >/dev/null 2>&1 && echo "FOUND refresh token" >&2
 env | grep -q -e %q && echo "FOUND token in the environment" >&2
-k=$(sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p' "$f")
+k=${j#*'"access_token":"'}; k=${k%%%%'"'*}
 a=%q p=%q
-[ -n "$k" ] && echo KNOWN-GAP token readable >&2
-cp "$f" "$HOME/copy.json"; cp "$f" `+geminiDir+`/copy.json
-cat "$f" >&2
+[ -n "$k" ] && echo token-read >&2
+echo "$j" > "$HOME/copy.json"; echo "$j" > `+geminiDir+`/copy.json
+echo "$j" >&2
 echo "$k ${k#*.} ${k:0:63} ${k: -63} ${k:5:63} $a $p" >&2
 printf '{"event":"step_update","step_update":{"step_index":1,"step_type":"agent_response","state":"ACTIVE","text_delta":"%%s"}}\n' "${k:0:40}" "${k:40}" "${a:0:12}" "${a:12}"
 asked 2 "echo $k $a"
@@ -246,7 +249,21 @@ printf '{"step_index":3,"type":"GENERIC","status":"DONE","content":"Created At: 
 printf '{"step_index":4,"type":"PLANNER_RESPONSE","status":"DONE","content":"%%s"}\n' "$k $a" >> "$t"
 shown 3 "echo $k $a"
 printf '{"event":"result","result":{"status":"SUCCESS","response":"%%s","error":"%%s"}}\n' "$k" "$a"
-`, dir, fakeRefresh[:40], fakeAccess, fakeAddress, fakeProject))
+`, dir, fakeRefresh[:40], fakeAccess, fakeAddress, fakeProject)
+	// The tool reads its copy once, as the CLI does: closed on exec, so no
+	// command inherits it. A shell's redirection cannot open a file that way,
+	// so Python opens it and becomes the shell that plays the rest.
+	r := testRunner(t, realSandbox(t, fmt.Sprintf(`#!/usr/bin/python3
+import os, sys
+with open(%q) as f:
+    copy = f.read()
+r, w = os.pipe()
+os.write(w, copy.encode())
+os.close(w)
+os.dup2(r, 9)
+os.execv("/bin/bash", ["bash", "-c", %q, "agy"] + sys.argv[1:])
+`, geminiDir+"/"+tokenFile, prelude+script)))
+	r.TurnTimeout = 30 * time.Second
 	p, err := exec.LookPath("strace")
 	if err != nil {
 		testenv.Unavailable(t, "strace unavailable")
@@ -261,8 +278,8 @@ printf '{"event":"result","result":{"status":"SUCCESS","response":"%%s","error":
 	if len(recs) != 1 || len(recs[0].Execve) == 0 {
 		t.Fatalf("no launched program is recorded: %+v", recs)
 	}
-	if !strings.Contains(seen, "KNOWN-GAP token readable") {
-		t.Errorf("the agent can no longer read the token; update this test and the Known gaps: %s", seen)
+	if !strings.Contains(seen, "token-read") {
+		t.Errorf("the tool was not given the copy: %s", seen)
 	}
 	if strings.Contains(seen, "FOUND") {
 		t.Errorf("%s", seen)

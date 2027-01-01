@@ -49,7 +49,13 @@ type SignIn struct {
 	Expires time.Time // the expiry the CLI wrote beside the access token
 	copy    []byte    // what the sandbox's token file holds
 	secrets []string
+	// revocable is what Revoke sends to the provider: the token that renews
+	// the sign-in first, where the folder holds one, then the access token.
+	// Nothing else reads it, and it never enters the sandbox.
+	revocable []namedToken
 }
+
+type namedToken struct{ name, value string }
 
 // Fresh refuses a sign-in whose access token would be due for renewal before
 // a turn of the given length ends.
@@ -184,7 +190,12 @@ func parseSignIn(b []byte) (*SignIn, error) {
 			}
 		}
 	}
-	return &SignIn{Expires: expires, copy: out, secrets: secrets}, nil
+	var revocable []namedToken
+	if t.Refresh != "" {
+		revocable = append(revocable, namedToken{"refresh_token", t.Refresh})
+	}
+	revocable = append(revocable, namedToken{"access_token", t.Access})
+	return &SignIn{Expires: expires, copy: out, secrets: secrets, revocable: revocable}, nil
 }
 
 // inside says whether path, with no symlinks left in it, is under dir.

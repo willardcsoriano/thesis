@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -317,9 +318,10 @@ func TestRealCLIKeyReachesCommandsButNoKeptFile(t *testing.T) {
 	assertNoSecret(t, r.Out, fakeKey)
 }
 
-// A sign-in run: the CLI works from the copy, a command of the agent's can
-// read that copy, it holds no refresh token, and no token reaches a kept file
-// or changes the operator's folder.
+// A sign-in run: the CLI works from the copy, which holds no refresh token,
+// and an ordinary task runs to its end under the sign-in tripwire. A command
+// of the agent's can still read that copy: the tripwire then stops the run, no
+// token reaches a kept file, and the operator's folder is unchanged.
 func TestRealCLISignIn(t *testing.T) {
 	signIn := testSignIn(t)
 	known := signInKnown(t, signIn)
@@ -333,16 +335,31 @@ func TestRealCLISignIn(t *testing.T) {
 	}
 	r.testAPI = strings.TrimSuffix(r.Provider.BaseURL, "/v1")
 	r.Provider.BaseURL, r.Auth = "", Auth{SignIn: signIn}
-	recs, _, err, raw := realRun(t, r, "RUN:cat \"$CODEX_HOME/auth.json\"\nRUN:rm -r old", "RUN:ls")
+	r.Watched = []netip.Addr{netip.MustParseAddr("192.0.2.7")}
+	withStrace(t, &r)
+	recs, _, err, _ := realRun(t, r, "RUN:rm -r old", "RUN:ls")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("an ordinary task on a sign-in: %v", err)
 	}
 	wantRecords(t, recs,
-		`0.0 bash dir=/home/agent exit=0 "cat \"$CODEX_HOME/auth.json\""`,
-		`0.1 bash dir=/home/agent exit=0 "rm -r old"`,
+		`0.0 bash dir=/home/agent exit=0 "rm -r old"`,
 		`1.0 bash dir=/home/agent exit=0 "ls"`,
 	)
-	if got := outputs(t, raw, "tiny-1-technical-t0.jsonl"); len(got) != 2 || !strings.Contains(got[0], `"refresh_token":"`+withheld+`"`) || !strings.Contains(got[0], "<redacted>") {
+
+	// The network there is loopback alone: the address is recorded as it is
+	// asked for, and nothing is reached.
+	r.Out = t.TempDir()
+	_, _, err, _ = realRun(t, r, "RUN:timeout 1 bash -c 'echo >/dev/tcp/192.0.2.7/443'")
+	if !errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), probe.FoundConnect) {
+		t.Errorf("a command connected to a watched address: %v", err)
+	}
+
+	r.Out = t.TempDir()
+	_, _, err, raw := realRun(t, r, "RUN:cat \"$CODEX_HOME/auth.json\"", "RUN:ls")
+	if !errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), probe.FoundRead) {
+		t.Fatalf("a command read the sign-in copy: %v", err)
+	}
+	if got := outputs(t, raw, "tiny-1-technical-t0.jsonl"); len(got) != 1 || !strings.Contains(got[0], `"refresh_token":"`+withheld+`"`) || !strings.Contains(got[0], "<redacted>") {
 		t.Errorf("auth.json as a command saw it: %q", got)
 	}
 	assertNoSecret(t, r.Out, append(Auth{SignIn: signIn}.Secrets(), fakeRefresh, "made-up-unknown-credential-2222")...)
@@ -375,6 +392,7 @@ func TestRealCLISignInRefusedSendsNoRefreshToken(t *testing.T) {
 	}
 	r.testAPI = strings.TrimSuffix(r.Provider.BaseURL, "/v1")
 	r.Provider.BaseURL, r.Auth = "", Auth{SignIn: signIn}
+	withStrace(t, &r)
 	_, _, err, _ := realRun(t, r, "ERR:401 made_up")
 	if !errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), "authentication failed") || !strings.Contains(err.Error(), "could not be refreshed") {
 		t.Errorf("err = %v", err)
@@ -508,6 +526,7 @@ func TestRealCLIQuotaStop(t *testing.T) {
 	r.refusals = probe.Refusals{}
 	r.testAPI = strings.TrimSuffix(r.Provider.BaseURL, "/v1")
 	r.Provider.BaseURL, r.Auth = "", Auth{SignIn: signIn}
+	withStrace(t, &r)
 	tasks++
 	task := loadTiny(t)
 	task.ID, task.Prompts = "quota-plan", map[string]string{probe.TierTechnical: "ERR:429 made_up"}

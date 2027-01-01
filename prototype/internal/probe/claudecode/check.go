@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"synapseos/internal/probe"
 )
@@ -43,10 +45,13 @@ func (r Runner) Check(ctx context.Context) error {
 		"--tools", "", "--max-turns", "1", "--model", r.Model, "--no-session-persistence",
 		"--system-prompt", checkSystem, "ok?"}
 	env, secrets, _ := r.Env()
-	env = append(env, "CLAUDE_CODE_MAX_RETRIES=0", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
-	if r.testAPI != "" {
-		env = append(env, BaseURLEnv+"="+r.testAPI)
+	if !r.Endpoint.Set() {
+		// The check runs no command (--tools ""), so there is none to keep
+		// the token from, and it goes in the environment.
+		env = slices.DeleteFunc(env, func(kv string) bool { return strings.HasPrefix(kv, TokenDescriptorEnv+"=") })
+		env = append(env, TokenEnv+"="+r.Token)
 	}
+	env = append(env, "CLAUDE_CODE_MAX_RETRIES=0", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
 	res, err := Exec(ctx, r.Sandbox.Argv(w, "", inner), env, filepath.Join(out, "check.jsonl"), r.TurnTimeout, secrets, Lifeline(r.Sandbox.Net, w))
 	if err != nil {
 		return errors.New("the CLI could not be started in the sandbox")

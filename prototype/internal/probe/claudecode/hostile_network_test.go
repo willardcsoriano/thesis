@@ -928,6 +928,7 @@ func TestIsolatedNetworkRefusesWithoutPasta(t *testing.T) {
 	}
 	r := testRunner(t, testSandbox(t, "#!/bin/sh\nexit 0\n"))
 	r.Sandbox.Net = Network{}
+	r.Sandbox.Strace = "/usr/bin/strace" // refused before anything runs
 	if _, err := r.RunTask(context.Background(), oneTurnTask, "technical"); err == nil || !strings.Contains(err.Error(), "pasta") {
 		t.Errorf("RunTask on an unresolved network: %v", err)
 	}
