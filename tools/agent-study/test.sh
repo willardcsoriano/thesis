@@ -71,6 +71,8 @@ while [ $# -gt 0 ]; do [ "$1" != --output ] || out=$2; shift; done
 echo "curl $url" >>"$FAKE_LOG"
 case "$url" in *"?mode=json"*) f=go.json ;; *) f=${url##*/} ;; esac
 cp "$FIXTURES/$f" "$out"'
+# Records what is unpacked.
+script_file "$fakes/tar" 'echo "tar $*" >>"$FAKE_LOG"; exec /usr/bin/tar "$@"'
 # The real bubblewrap is not what is under test here.
 script_file "$fakes/bwrap" 'while [ $# -gt 0 ] && [ "$1" != -- ]; do shift; done; shift; exec "$@"'
 
@@ -79,11 +81,6 @@ go_v=1.2.3 node_v=5.6.7 claude_v=2.0.1 codex_v=0.1.0 agy_v=1.0.0 pi_v=3.4.5
 claude_pkg=@anthropic-ai/claude-code-linux-x64 codex_pkg=@openai/codex
 pi_pkg=@earendil-works/pi-coding-agent
 
-pins() { # CODEX_VERSION: writes what the fake agentprobe prints
-	printf '%s\t%s\t%s\n' node "$node_v" native claude "$claude_v" "npm $claude_pkg" \
-		codex "$1" "npm $codex_pkg" agy "$agy_v" native pi "$pi_v" "npm $pi_pkg" >"$fix/pins"
-}
-pins "$codex_v"
 script_file "$fix/agentprobe" '[ "$1" = pins ] && cat "$FIXTURES/pins"'
 
 fake_go='case "$1" in
@@ -123,15 +120,28 @@ make_node() {
 	tar -C "$work/node-tree" -cJf "$fix/$dir.tar.xz" "$dir"
 	printf '%s  %s\n' "$(sum256 "$fix/$dir.tar.xz")" "$dir.tar.xz" >"$fix/SHASUMS256.txt"
 }
-make_agy() { # VERSION: what the vendor serves
-	script_file "$work/agy-tree/antigravity" "echo $1"
-	tar -C "$work/agy-tree" -czf "$fix/agy.tar.gz" antigravity
-	printf '{"version":"%s","url":"https://example.invalid/agy.tar.gz","sha512":"%s"}\n' \
-		"$1" "$(sha512sum "$fix/agy.tar.gz" | cut -d' ' -f1)" >"$fix/linux_amd64.json"
+agy_file=agy_cli_linux_x64.tar.gz
+make_agy() { # the pinned release, as its address serves it, and its checksums
+	script_file "$work/agy-tree/antigravity" "echo $agy_v"
+	# The same bytes every time, so that rebuilding it restores the release the
+	# pins name.
+	tar -C "$work/agy-tree" --mtime=@0 -czf "$fix/$agy_file" antigravity
+	agy_archive=$(sum256 "$fix/$agy_file")
+	agy_program=$(sum256 "$work/agy-tree/antigravity")
 }
 make_go
 make_node
-make_agy "$agy_v"
+make_agy
+
+pins() { # CODEX_VERSION: writes what the fake agentprobe prints
+	{
+		printf '%s\t%s\t%s\n' node "$node_v" native claude "$claude_v" "npm $claude_pkg" \
+			codex "$1" "npm $codex_pkg"
+		printf 'agy\t%s\tnative\t%s\t%s\n' "$agy_v" "$agy_archive" "$agy_program"
+		printf '%s\t%s\t%s\n' pi "$pi_v" "npm $pi_pkg"
+	} >"$fix/pins"
+}
+pins "$codex_v"
 
 # The repository the fake machine clones: two commits.
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
@@ -266,12 +276,12 @@ check "setup.sh check gives 3 for it too" exits 3 setup "$h" -- check
 check "  but not for a tool that matches" setup "$h" -- check codex
 check "  and fails on a tool no pin names" fails setup "$h" -- check nothing
 # A mismatch is status 3 only when it is the one thing wrong.
-sed -i 's/"sha512":"./"sha512":"z/' "$fix/linux_amd64.json"
+echo tampered >>"$fix/$agy_file"
 h=$work/mismatch-and-failure
 check "a mismatch beside a failed step is status 1, not 3" exits 1 setup "$h" -- user "$commit1"
 check "  with both shown" grep -qE "^pi +$pi_v +9.9.9  MISMATCH\$" "$work/out"
 check "  and the failed one named" has "$work/out" "did not install: agy"
-make_agy "$agy_v"
+make_agy
 echo nothing >"$fix/serves-pi"
 h=$work/silent
 check "a tool that reports no version is status 1, not 3" exits 1 setup "$h" -- user "$commit1"
@@ -282,30 +292,102 @@ h=$work/build-three
 check "a step that itself fails with status 3 is status 1" exits 1 setup "$h" -- user "$commit1"
 rm "$fix/build-exits"
 
-make_agy 1.1.0
-h=$work/agy-moved
-check "a newer Antigravity than the pin is status 3" exits 3 setup "$h" -- user "$commit1"
-check "  saying which version is served" has "$work/out" "serves version 1.1.0"
-check "  the table names it" grep -qE "^agy +$agy_v +1.1.0  MISMATCH\$" "$work/out"
-: >"$log"
-check "  and it is not downloaded again" exits 3 setup "$h" -- user "$commit1"
-check "  only its manifest is read" lacks "$log" agy.tar.gz
-# The vendor moves again and that download fails: the old copy stays, so the
-# table still shows only a different version, and the failed step wins.
-printf '{"version":"1.2.0","url":"https://example.invalid/agy.tar.gz","sha512":"%0128d"}\n' 0 >"$fix/linux_amd64.json"
-check "a failed upgrade that leaves the old copy is status 1, not 3" exits 1 setup "$h" -- user "$commit1"
-check "  with the old version in the table" grep -qE "^agy +$agy_v +1.1.0  MISMATCH\$" "$work/out"
-make_agy "$agy_v"
+# Antigravity: the pinned release from its own address, checked before it is
+# unpacked or run, and nothing else in its place.
+release=https://github.com/google-antigravity/antigravity-cli/releases/download/$agy_v/$agy_file
+agy_downloads() { [ "$(grep -c "^curl .*agy" "$log")" = "$1" ]; }
+pinned_agy() { [ -x "$1/.local/bin/agy" ] && [ "$(sum256 "$1/.local/bin/agy")" = "$agy_program" ]; }
+# 1.6.7 is what the vendor's manifest named on 2026-12-31 and what a machine
+# set up by that manifest holds, with the file that set-up left beside it.
+other_agy() {
+	script_file "$1/.local/bin/agy" "echo 1.6.7"
+	printf 'left by an earlier set-up\n' >"$1/.local/agent-study/agy.sha512"
+}
 
-sed -i 's/"sha512":"./"sha512":"z/' "$fix/linux_amd64.json"
-h=$work/bad-agy
-check "a manifest with no sha512 installs no Antigravity" exits 1 setup "$h" -- user "$commit1"
-check "  none" test ! -e "$h/.local/bin/agy"
-printf '{"version":"%s","url":"https://example.invalid/agy.tar.gz","sha512":"%0128d"}\n' "$agy_v" 0 >"$fix/linux_amd64.json"
-h=$work/wrong-agy
-check "an Antigravity download that does not match its sha512 is not installed" exits 1 setup "$h" -- user "$commit1"
-check "  none" test ! -e "$h/.local/bin/agy"
-make_agy "$agy_v"
+h=$work/agy
+: >"$log"
+check "user installs Antigravity" setup "$h" -- user "$commit1"
+check "  from the release address of the pinned version" has "$log" "curl $release"
+check "  and asks for no other agy download" agy_downloads 1
+check "  the pinned program" pinned_agy "$h"
+: >"$log"
+check "a second set-up leaves the pinned version in place" setup "$h" -- user "$commit1"
+check "  the same program" pinned_agy "$h"
+check "  downloading nothing" agy_downloads 0
+chmod a-x "$h/.local/bin/agy"
+check "a program that cannot be run is installed again" setup "$h" -- user "$commit1"
+check "  and can be" pinned_agy "$h"
+
+other_agy "$h"
+check "another installed version is a mismatch" exits 3 setup "$h" -- check agy
+: >"$log"
+check "  which set-up replaces" setup "$h" -- user "$commit1"
+check "  with the pinned program" pinned_agy "$h"
+check "  the table says so" grep -qE "^agy +$agy_v +$agy_v\$" "$work/out"
+
+# A download that fails leaves what was there and tries nothing else.
+other_agy "$h"
+mv "$fix/$agy_file" "$work/agy.kept"
+: >"$log"
+check "a failed download is a failed set-up, not a mismatch" exits 1 setup "$h" -- user "$commit1"
+check "  asked for once, at the pinned address" has "$log" "curl $release"
+check "  and nowhere else" agy_downloads 1
+check "  the old program is left" test "$("$h/.local/bin/agy")" = 1.6.7
+h=$work/agy-unfetched
+check "a failed download on a fresh machine" exits 1 setup "$h" -- user "$commit1"
+check "  installs no agy" test ! -e "$h/.local/bin/agy"
+mv "$work/agy.kept" "$fix/$agy_file"
+
+echo tampered >>"$fix/$agy_file"
+h=$work/agy-archive
+: >"$log"
+check "an archive that does not match its sha256 fails the set-up" exits 1 setup "$h" -- user "$commit1"
+check "  saying so" has "$work/out" "checksum of $agy_file does not match"
+check "  and is not unpacked" lacks "$log" "$agy_file antigravity"
+check "  nothing installed" test ! -e "$h/.local/bin/agy"
+make_agy
+pins "$codex_v"
+
+# The archive is the recorded one and the program in it is not. It says in a
+# file that it was run.
+agy_program=$(printf '0%.0s' {1..64})
+pins "$codex_v"
+script_file "$work/agy-tree/antigravity" "touch '$work/agy.ran'; echo $agy_v"
+tar -C "$work/agy-tree" -czf "$fix/$agy_file" antigravity
+agy_archive=$(sum256 "$fix/$agy_file")
+pins "$codex_v"
+h=$work/agy-program
+check "a program that does not match its sha256 fails the set-up" exits 1 setup "$h" -- user "$commit1"
+check "  saying so" has "$work/out" "checksum of antigravity does not match"
+check "  nothing installed" test ! -e "$h/.local/bin/agy"
+check "  and it is never run" test ! -e "$work/agy.ran"
+
+tar -C "$work/go-tree" -czf "$fix/$agy_file" go
+agy_archive=$(sum256 "$fix/$agy_file")
+pins "$codex_v"
+h=$work/agy-empty
+check "an archive without the program fails the set-up" exits 1 setup "$h" -- user "$commit1"
+check "  nothing installed" test ! -e "$h/.local/bin/agy"
+make_agy
+pins "$codex_v"
+
+for sums in "" "$agy_archive" "$agy_archive	${agy_program:1}" "${agy_archive^^}	$agy_program" \
+	"$agy_archive	$agy_program	more"; do
+	printf 'agy\t%s\tnative\t%s\n' "$agy_v" "$sums" >"$fix/pins"
+	h=$work/agy-sums
+	: >"$log"
+	check "an agy pin without two checksums installs nothing: '${sums//	/ }'" fails setup "$h" -- user "$commit1"
+	check "  nothing downloaded" agy_downloads 0
+	check "  nothing installed" test ! -e "$h/.local/bin/agy"
+done
+# A pin without checksums verifies nothing, whatever version is installed.
+pins "$codex_v"
+h=$work/agy-unsummed
+check "set-up with the pinned program installed" setup "$h" -- user "$commit1"
+printf 'agy\t%s\tnative\t\n' "$agy_v" >"$fix/pins"
+check "  and an agy pin without checksums still fails it" fails setup "$h" -- user "$commit1"
+check "  saying so" has "$work/out" "records no checksums for agy"
+pins "$codex_v"
 
 echo tampered >>"$fix/node-v$node_v-linux-x64.tar.xz"
 h=$work/bad-node

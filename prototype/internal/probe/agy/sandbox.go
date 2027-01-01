@@ -31,6 +31,15 @@ import (
 // checked on (NOTES.md).
 const TestedVersion = "1.4.0"
 
+// The sha256 of that release for Linux on x86-64: of the archive the study
+// machine downloads, and of the program inside it (NOTES.md, "Installation").
+// tools/agent-study/setup.sh reads both from `agentprobe pins` and installs
+// nothing that differs. They change with TestedVersion.
+const (
+	ArchiveSHA256 = "fd96967583c1eed94733c039638fa59b71ddbd823c75ebc8dd0e677463565aad"
+	ProgramSHA256 = "60e72242f07c131f75afcd9a9e425d6ee097a1a1b3190ea98ae78fa4180bbfa8"
+)
+
 // KeyEnv carries the Gemini API key in the operator's environment. In the
 // sandbox it becomes apiKeyEnv, never argv or a file.
 const KeyEnv = "AGENTPROBE_AGY_API_KEY"
