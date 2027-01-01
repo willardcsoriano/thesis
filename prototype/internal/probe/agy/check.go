@@ -31,6 +31,9 @@ func (r Runner) Check(ctx context.Context) error {
 		if err := s.Fresh(time.Now(), r.TurnTimeout); err != nil {
 			return err
 		}
+		if err := r.checkPtrace(); err != nil {
+			return err
+		}
 	}
 	w, err := claudecode.NewWorkdir()
 	if err != nil {
@@ -48,21 +51,22 @@ func (r Runner) Check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	res, err := claudecode.Exec(ctx, turn.Argv, r.Sandbox.Env(r.Auth, r.Provider), turn.Raw, r.TurnTimeout, r.Auth.Secrets(), turn.Lifeline)
+	res, err := r.exec(ctx, w, turn, r.Sandbox.Env(r.Auth, r.Provider))
 	if err != nil {
 		return errors.New("the CLI could not be started in the sandbox")
 	}
 	s, _ := ParseStream(bytes.NewReader(Sanitize(res.Stream)))
+	stderr := trimExt(turn.Raw) + ".stderr"
+	code, reported := errorStatus(stderr)
 	switch {
 	case res.Interrupted:
 		return errors.New("interrupted")
 	case res.TimedOut:
 		return fmt.Errorf("no answer within %s", r.TurnTimeout)
-	case s.Finished && s.Status == "SUCCESS":
+	case s.Finished && (s.Status == "SUCCESS" || recoveredTurn(s, res.Code, reported, false)):
 		return nil
 	}
-	stderr := trimExt(turn.Raw) + ".stderr"
-	switch code := errorStatus(stderr); {
+	switch {
 	case code == 429:
 		return errors.New("the usage limit is reached; wait for it to reset")
 	case code != 0:

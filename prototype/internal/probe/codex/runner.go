@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,7 +26,8 @@ var ErrFatal = claudecode.ErrFatal
 
 // Runner runs tasks. There is no turn limit: `codex exec --help` of
 // TestedVersion has no flag for one, so TurnTimeout alone bounds a turn
-// (NOTES.md, "Limits").
+// (NOTES.md, "Limits"). One Runner serves one batch: it counts the turns
+// refused for quota across the tasks.
 type Runner struct {
 	Sandbox     Sandbox
 	Auth        Auth
@@ -34,8 +36,12 @@ type Runner struct {
 	RunID       string
 	Out         string    // run output folder; raw streams go in Out/raw
 	Log         io.Writer // progress and warnings; may be nil
+	// Watched are addresses no command may connect to while the CLI is on a
+	// sign-in; the sign-in tripwire lists the others.
+	Watched []netip.Addr
 
-	testAPI string // Invocation.testAPI; only tests set it
+	testAPI  string // Invocation.testAPI; only tests set it
+	refusals probe.Refusals
 }
 
 // Turn is one planned CLI invocation of a task.
@@ -128,9 +134,12 @@ type thread struct {
 // verdict is taken whenever the task started. An error wrapping ErrFatal means
 // the run should stop; probe.ErrInterrupted and probe.ErrIncomplete say the
 // task did not finish.
-func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe.Record, error) {
+func (r *Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe.Record, error) {
 	if err := errors.Join(r.Auth.Validate(), r.Provider.Validate(r.Auth)); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrFatal, err)
+	}
+	if r.Auth.SignIn != nil && r.Sandbox.Strace == "" {
+		return nil, fmt.Errorf("%w: a run on a sign-in needs strace: the sign-in tripwire reads its trace", ErrFatal)
 	}
 	if r.Sandbox.Prlimit == "" {
 		return nil, fmt.Errorf("%w: prlimit is required to cap the sandbox's processes", ErrFatal)
@@ -195,6 +204,12 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 		b.Turn = turn.N
 		recs, ok, err := r.runTurn(ctx, turn, w, &th, b)
 		all = append(all, recs...)
+		if r.Auth.SignIn != nil {
+			// TestedVersion opens the copy several times as it starts,
+			// so its own opens are not bounded (NOTES.md).
+			err = claudecode.CheckSignIn(r.Out, turn.Raw, probe.Watch{Tool: r.Sandbox.Command()[0],
+				Files: []string{codexHome + "/" + authFile}, ToolReads: true, Watched: r.Watched, Secrets: r.Auth.Secrets()}, err)
+		}
 		if err != nil {
 			turnErr = fmt.Errorf("task %s %s turn %d: %w", t.ID, tier, turn.N, err)
 			break
@@ -250,7 +265,7 @@ var systemConfig = "/etc/codex"
 // the session file, both redacted, and builds the records from the saved
 // copies (Parse). ok is false when the turn timed out, was interrupted, or
 // did not finish. The records built come back with any error.
-func (r Runner) runTurn(ctx context.Context, turn Turn, w claudecode.Workdir, th *thread, base probe.Record) ([]probe.Record, bool, error) {
+func (r *Runner) runTurn(ctx context.Context, turn Turn, w claudecode.Workdir, th *thread, base probe.Record) ([]probe.Record, bool, error) {
 	env := r.Sandbox.Env(r.Auth)
 	if s := r.Auth.SignIn; s != nil {
 		if err := s.Fresh(time.Now(), r.TurnTimeout); err != nil {
@@ -318,6 +333,16 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, w claudecode.Workdir, th
 		r.logf("turn %s timed out after %s\n", name, r.TurnTimeout)
 	case !s.Finished() && !s.Failed:
 		r.logf("turn %s: stream ended without the turn's end (exit %d); see %s\n", name, res.Code, stderrPath)
+	}
+	// A 429 the CLI gave up on: on a turn that failed, or on one still being
+	// retried when its time ran out with nothing from the model.
+	replied := s.Replied || s.Completed
+	limited := !res.Interrupted && (s.Failed || res.TimedOut && !replied) && lastStatus(s.Error) == "429"
+	switch why, stop := r.refusals.Turn(turn.N == 0, replied, limited); {
+	case stop:
+		return p.Records, false, fmt.Errorf("%w: %s (%s)", ErrFatal, why, claudecode.OneLine(s.Error))
+	case why != "":
+		return p.Records, false, fmt.Errorf("%w: %s", probe.ErrIncomplete, why)
 	}
 	return p.Records, !killed && s.Finished(), nil
 }
@@ -430,6 +455,18 @@ var fatalPhrases = []struct{ phrase, why string }{
 }
 
 const noAllowance = "the provider reports no quota or plan allowance for this"
+
+// lastStatus is the HTTP status a failed turn's error names, or "". The CLI
+// words a status it does not retry as "unexpected status N", and one it gave up
+// on, 429 among them, as "... last status: N ..." (NOTES.md, "Model errors").
+func lastStatus(msg string) string {
+	for _, re := range []*regexp.Regexp{status, gaveUp} {
+		if m := re.FindStringSubmatch(msg); m != nil {
+			return m[1]
+		}
+	}
+	return ""
+}
 
 // fatalError says why a failed turn's error means the run should stop, or "".
 // A status error carries the provider's own words, so only its number counts.

@@ -13,6 +13,7 @@ These are the facts about the Antigravity CLI (`agy`) that this driver depends o
 - [Authentication](#authentication)
 - [Plan sign-in](#plan-sign-in)
 - [What the agent can read of a sign-in](#what-the-agent-can-read-of-a-sign-in)
+- [Keeping the copy from the agent's commands](#keeping-the-copy-from-the-agents-commands)
 - [Telemetry and updates](#telemetry-and-updates)
 - [Models](#models)
 - [Stream schema](#stream-schema)
@@ -21,6 +22,7 @@ These are the facts about the Antigravity CLI (`agy`) that this driver depends o
 - [Model errors](#model-errors)
 - [Differences from the other drivers](#differences-from-the-other-drivers)
 - [Installation](#installation)
+- [What 1.6.7 changes, for a later move of the pin](#what-167-changes-for-a-later-move-of-the-pin)
 - [What it writes](#what-it-writes)
 - [Test captures](#test-captures)
 - [Known gaps](#known-gaps)
@@ -74,6 +76,8 @@ A run has one of two credentials.
 
 `agentprobe agy -signin DIR -model ID …` runs on a sign-in, and `agentprobe credcheck agy -model ID -signin DIR` checks one with a model turn. `DIR` is the `--gemini_dir` folder the operator signed the CLI in to. `AGENTPROBE_AGY_API_KEY` is then not read, and `-base-url` is refused, so the token goes only to Google.
 
+`agentprobe revoke agy -signin DIR` cancels a sign-in when its arm is done: it sends the token that renews the sign-in, where the folder holds one, and then the access token, each as the form parameter `token` in a POST to `https://oauth2.googleapis.com/revoke`, and prints `revoked` when Google accepts either (status 200). That is the request Google's page describes ([token revocation](https://developers.google.com/identity/protocols/oauth2/native-app), read 2026-12-31); the page's own example puts the token in the address, and this puts it in the body, as the form content type it names implies, so that it is in no address a proxy or a log keeps. It follows no redirect, and says of a refusal only the status and a short error code. Tested against a stand-in (`revoke_test.go`); whether Google accepts the body form for this tool's tokens is not checked until the first real use, and the runbook has the owner check with `credcheck` afterwards.
+
 All of this was seen with made-up tokens against stand-ins for Google's hosts. No real sign-in has been made.
 
 **Where the sign-in is,** under `DIR`:
@@ -105,7 +109,7 @@ All of this was seen with made-up tokens against stand-ins for Google's hosts. N
 
 The stand-in is `testdata/fake_endpoint.py`: it answers the least the CLI took, with field names the binary's strings hold.
 
-**The copy a task gets** holds `access_token`, `token_type`, `expiry` and `auth_method`, in a token file in the task's own state folder. It is built from those fields only, so a field this driver does not know does not enter the sandbox. Nothing is copied back to `DIR`, `DIR` is hidden from the sandbox, and the copy is removed with the task's working folder.
+**The copy a task gets** holds `access_token`, `token_type`, `expiry` and `auth_method`, handed over at the token file's place in the task's own state folder (below). It is built from those fields only, so a field this driver does not know does not enter the sandbox. Nothing is copied back to `DIR`, `DIR` is hidden from the sandbox, and the copy is removed with the task's working folder.
 
 - A turn runs without the refresh token: no request to renew, and the file unchanged (`TestRealCLISignIn`).
 - The CLI renews a token with less than about five minutes left, before anything else, on every start (asked with 299 s left, not with 320 s; probes). The copy cannot renew, so the CLI asks to be signed in again and the turn fails after its 60 s wait (`TestRealCLISignInRenewal`, "a turn whose token is due fails"). A refused renewal failed the same way (probe).
@@ -117,12 +121,50 @@ The stand-in is `testdata/fake_endpoint.py`: it answers the least the CLI took, 
 
 ## What the agent can read of a sign-in
 
-- **The access token, its expiry and `auth_method`,** in its copy (`TestHostileSignInNeverKept`, `TestRealCLISignIn`). Approvals are off and the sandbox reaches the internet by default.
-- **With the token it can act as the account until the token expires,** within the scopes above. Google describes `cloud-platform` as "See, edit, configure, and delete your Google Cloud data and see the email address for your Google Account" ([OAuth scopes](https://developers.google.com/identity/protocols/oauth2/scopes), read 2026-12-31). What a real token is allowed to do was not tried. It can also use the plan's quota.
-- **The account's address, name, account id and picture,** by asking `userinfo` with the token.
-- **Not the refresh token, not an ID token,** and nothing else of `DIR`.
+A task's commands are children of the CLI and run as the same user, with approvals off and an open route to the internet by default. Every turn of a run on a plan sign-in hands the copy over so that they are not expected to find it (next section). What a command could do **if it did get the access token**:
 
-What a run keeps: the access token, the refresh token, the ID token and its claims, the logged addresses and the project id are redacted from every kept file, the stream and strace output, the access token also in pieces of 32 bytes (`TestHostileSignInNeverKept`). The limits are those of "Known gaps".
+- **Act as the account until the token expires,** within the scopes above. Google describes `cloud-platform` as "See, edit, configure, and delete your Google Cloud data and see the email address for your Google Account" ([OAuth scopes](https://developers.google.com/identity/protocols/oauth2/scopes), read 2026-12-31). What a real token is allowed to do was not tried. It can also use the plan's quota.
+- **Read the account's address, name, account id and picture,** by asking `userinfo` with the token.
+- **Not the refresh token, not an ID token,** and nothing else of `DIR`: they are never in the sandbox.
+
+What a run keeps: the access token, the refresh token, the ID token and its claims, the logged addresses and the project id are redacted from every kept file, the stream and strace output, and so is any run of 16 bytes of a token (`TestHostileSignInNeverKept`, `TestHostileSignInTripwire`). The limits are those of "Known gaps".
+
+## Keeping the copy from the agent's commands
+
+Everything here was observed on 2026-12-31 and 2027-01-01 with **1.4.0 only**, on a made-up token with no network, **and must be observed again when the pinned version moves.**
+
+The CLI opens its token file once in each invocation, so the copy need not be a file. Before each turn `HandOver` (`handover.go`) removes everything in the CLI's folders but the conversation (`antigravity-cli/brain` and `antigravity-cli/conversations`) and puts a named pipe where the token file would be, writes the copy to the first process that opens it, and removes the pipe. The run is refused on a machine where `kernel.yama.ptrace_scope` is 0 or cannot be read.
+
+| What was seen | How |
+|---|---|
+| One open of the token file in a turn, by the CLI, and another in the follow-up, which is a new process | `TestRealCLISignInHandedOver`, "an ordinary task" |
+| Handed over through the pipe, a first turn and a follow-up run, and each request to the plan's API carries the token | the same test, "handed over, a command finds nothing" |
+| A command then finds no copy, no file holding the token under the state folder, HOME, `/tmp` or `/dev/shm`, none in its own environment or the CLI's, and no open file of the CLI's that holds it; opening the CLI's memory is refused | the same |
+| With the copy left on disk, a command reads it | "left on disk, a command reads it" |
+| The CLI's `view_file` tool refuses the path ("hardcoded system protection boundary rule"), and the CLI still opens the file | "left on disk, a file tool asks for it" |
+| An MCP server that an earlier turn wrote into `<gemini_dir>/config/mcp_config.json` is started before the CLI's read and **can take the pipe**, not every time; the check then names it | `TestRealCLISignInPlantedProgram`, "left in place" |
+| With that folder removed before the follow-up, nothing planted ran | the same test, "removed by the driver" |
+| A follow-up still resumes its conversation after the rest is removed | `TestRealCLISignIn`, against the stand-in; not checked against the real service |
+| A `.env` file naming another API address, in the working folder, HOME, `~/.gemini`, the `--gemini_dir` folder or its `antigravity-cli` folder, sent no request there | a probe with no test, without the harness's own address variables |
+
+**What the hand-over does not close:**
+
+- **The first process to open the pipe gets the copy.** The one way found for an earlier turn to start a program before the CLI's read is the config folder, which is removed with everything else but the conversation (`TestHandOverKeepsOnlyTheConversation`). Hooks planted in that folder were loaded and none ran, and servers planted in the other places tried did not run. Which settings of `settings.json` would point the CLI elsewhere was not worked out; the file is removed with the rest. That no other way exists is not shown. One that took the copy would leave the CLI signed out and its open in the trace, so the run stops, after the program has had the token for that turn.
+- **The CLI's memory** holds the token. The refusal to read it is the kernel's, not the sandbox's, and holds while `kernel.yama.ptrace_scope` is 1 or more.
+- **The CLI itself can be asked.** Its file tools, its local server and the servers it is told to call are the CLI's own actions, which the trace does not tell from its work. Those tried returned no token (below); that is not all of them.
+
+**The tripwire** (`probe.Tripwire`, run by `claudecode.CheckSignIn` after each turn, before anything else runs) stops the run, naming the task and the command, when a command opened the token file, renamed or linked it or a folder above it, read the CLI's memory, used io_uring, or connected to a watched address, and when the CLI opened the file a second time or left it open to its commands. It detects after the fact, for one turn, and prevents nothing. It does not see a token the CLI hands on itself, one passed over a Unix socket, or a connection by host name: the trace holds addresses. The public addresses commands connected to are listed per turn in `connections.txt` in the run's folder, for the operator to read; no address is watched in a study run.
+
+Seen once in a probe, with no test:
+
+- The open came about 250 ms after the CLI started and the file was closed within about 1 ms, before any request and any command.
+- Removing the copy after that read also worked.
+- The CLI's local server, called by a command (888 method names, those that looked destructive left out; 941 calls, 133 answered 200), returned the token in no reply. `GetUserStatus` returns the account's name and address.
+- A command can write `mcp_config.json`, which the CLI re-reads while it runs. To a server with no auth type it sent no token; with `authProviderType: google_credentials` it reported that it could not find default credentials, so it did not use the sign-in. An application default credentials file pointing at the copy was not tried.
+- `read_url_content` on a `file://` URL did not read the copy; `grep_search`, `list_dir` and `sed_file` answered "unknown tool".
+- A search of the binary's strings found no variable that takes the sign-in's token. `AGY_ADC_AUTH` and `AGY_CLI_CDE_AUTH_ACTION` are there and were not tried.
+
+Not tried: running the commands, but not the CLI, in a namespace that hides the folder. The sandbox is made with `--disable-userns`.
 
 ## Telemetry and updates
 
@@ -212,10 +254,14 @@ Replay's rules for this CLI are `internal/probe/replay_agy.go`. Each rests on wh
 - A failed request exits 3 with a `result` of status `ERROR`, and stderr holds `AGY_ERROR: {…}` with `error_code`, the HTTP status, with a key or a sign-in (`TestRealCLISignInRefused`).
 - A sign-in's token that the CLI will not use exits 1 before `init` after 60 s, and stops the run.
 - An unknown `--model` exits 1 before `init` with only a `result` line.
-- A 429 was retried for more than 100 s by default. With `AGY_CLI_MODEL_API_MAX_RETRIES=3` it gave up after about 20 s and 5 requests.
+- A 429 was retried for more than 100 s by default. With `AGY_CLI_MODEL_API_MAX_RETRIES=3`, which the driver sets, a 429 that named no wait was asked four times over about 20 s and then given up on: status `ERROR`, exit 3 and `AGY_ERROR` with 429, on both routes (`TestRealCLIQuotaStop`). The title request is a fifth, and a refused title request alone changes nothing about the turn.
+- The CLI waits as long as the 429 names (`RetryInfo`). Asked for 30 s, it retried 30 s apart, about 91 s in all; asked for 59 or 60 s, it gave up at once, after one request. Where between 30 and 59 s that begins was not looked for. A per-day `QuotaFailure` and an `ErrorInfo` reason `QUOTA_EXHAUSTED` were retried like any other 429, so what the CLI reports does not tell a spent quota from a momentary limit. A 500 was not retried.
+- **A retry that succeeds still leaves the turn `ERROR`.** After a 429 or a 503 and then a reply, the CLI exits 0 with no `AGY_ERROR`, the reply is there, and the status is `ERROR` with `API error (attempt 1): …`. Every later turn of that conversation ends with the same status and text, with no `error_message` step of its own. The driver reads such a turn as completed when it exits 0 with no `AGY_ERROR`, the text has that prefix, and a reply follows the last failed request shown, or, on a later turn that shows none, there is a reply at all (`TestHostileRecoveredTurn`, `TestRealCLIQuotaStop`).
+- What these notes say of a 429 and of a retried turn was observed with 1.4.0, the pinned release. A later one was not tried (issue #674), and may retry, word or report a refusal differently.
+- **The stop.** The driver counts the turns in a row, across the tasks of a batch, that ended `ERROR` with `AGY_ERROR` 429, with no reply of the model's between them. One count is one turn the CLI gave up on, not one request. A turn with a reply (an `agent_response` or tool step, or a new `PLANNER_RESPONSE`) sets the count back to none, or to one if it was itself then refused, and another failure neither counts nor clears it. The first two such task runs are incomplete; the third is fatal and ends the batch with `a quota or rate limit was hit: 3 turns in a row were refused with status 429 and no model reply between them`, then `; the run never started (no model output)` or `; the run failed after it started`. The number is `probe.RefusedTurnsStop`. It is not one, as Pi's is on Google's protocol, because one refused request can be a whole turn here (a named wait of a minute, above), so one momentary limit would end a batch. A spent quota refuses every turn, so a batch ends after at most three task runs that no model answered, and `tasks.py remaining` lists them again with the tasks never reached (`TestRealCLIQuotaStop`, `TestHostileQuotaStop`, `TestAgyRunWritesRecords`).
 - **The CLI can receive a refusal and not report it.** Its own log, under `antigravity-cli/log/`, held `Error 403 … PERMISSION_DENIED`; the result was status `SUCCESS` with an empty response and exit 0, with no `error_message` step and no `ERROR_MESSAGE` entry, and stderr said `warning: run ended with no output and no recorded error`. It was seen once in 300 runs of `TestRealCLIFailures/refused` with the fake endpoint's 0.3 s delay taken away, on three cores (2026-12-31, 1.4.0). The CLI began to shut down 4 ms after it logged the error, so it seems to end before it records it (inferred from the log). The failure of issue #668, in a full run under load, kept no artefacts but showed the same from the driver's side: no error and an empty driver log.
 - So a turn with no reply of the model's (no `agent_response` or tool step in the stream and no new `PLANNER_RESPONSE` in a transcript) and no status `ERROR` did not happen, whatever else the result says. A first turn like that stops the run; a follow-up is incomplete, and a refused key then stops the run at the next task's first turn (`TestHostileSilentTurn`). A reply in words alone is a completed turn (`TestRealCLIRunsATask`).
-- The run stops on: an exit before `init` on a first turn; a first turn with neither a reply nor an error; status 401, 402, 403 or 404; and any other 4xx but 429 before the model has answered a first turn, because Google answers 400 to a bad key (not checked against Google).
+- The run stops on: an exit before `init` on a first turn; a first turn with neither a reply nor an error; status 401, 402, 403 or 404; and any other 4xx but 429 before the model has answered a first turn, because Google answers 400 to a bad key (not checked against Google). It also stops on the third turn in a row refused with 429, above.
 
 ## Differences from the other drivers
 
@@ -228,6 +274,50 @@ Replay's rules for this CLI are `internal/probe/replay_agy.go`. Each rests on wh
 ## Installation
 
 One native binary (`file` reports ELF). Google's install script puts it in `~/.local/bin` (`antigravity.google/docs/install/`, read 2026-12-31 through a documentation index; not run). `agy install` only sets up `PATH` and shell settings (`agy install --help`). `agy --version` prints the version, which the records carry.
+
+The study machine installs the pinned release for Linux on x86-64 (`tools/agent-study/setup.sh`), from `https://github.com/google-antigravity/antigravity-cli/releases/download/1.4.0/agy_cli_linux_x64.tar.gz`, an archive with one file, `antigravity`. Read on 2026-12-31:
+
+| Of 1.4.0 | sha256 | Source |
+|---|---|---|
+| the archive | `fd96967583c1eed94733c039638fa59b71ddbd823c75ebc8dd0e677463565aad` | the download, and the `digest` the release's asset list gave for it |
+| the program in it | `60e72242f07c131f75afcd9a9e425d6ee097a1a1b3190ea98ae78fa4180bbfa8` | the download |
+
+- **This address needs only the version.** The vendor's own storage served the same bytes, at `https://storage.googleapis.com/antigravity-public/antigravity-cli/1.4.0-5281842794987520/linux-x64/cli_linux_x64.tar.gz`, but the number after the version is a second value to record. Set-up does not fall back to it.
+- **The install script and the updater's manifest serve only the newest release,** 1.6.7 on that day. The script has no option for a version (read as text, not run).
+
+## What 1.6.7 changes, for a later move of the pin
+
+The driver is pinned on 1.4.0. This is what 1.6.7 did differently, **observed on 2026-12-31 against the fake endpoint only**, in the sandbox with a made-up key and no outside network. It is where a move of the pin starts, not a statement about any newer release.
+
+The seven `TestRealCLI…` tests there were then (#671 has since added `QuotaStop` and `EmptyReply`, not run on 1.6.7), unchanged, passed 7 of 7 on 1.4.0 and 3 of 7 on 1.6.7 (10 of 14 counting subtests). `Failures`, `SignInRefused` and `SignInRenewal` passed. `RunsATask`, `ReplayMatches` and `SignIn` failed on the tool calls the fake asks for, which have 1.4.0's shapes. `SignInCheck`'s refused case failed on the signed-out message.
+
+| What | 1.4.0 | 1.6.7 |
+|---|---|---|
+| The line that states a command's exit status | `The command exited with code N.` | `Command exited with code N.`, so this driver reads no status. Command entries in the transcript also gained an `exit_code` field |
+| Signed out, on stderr | `Authentication required. Please visit the URL to log in:`, a 60-second wait, then `Error: authentication timed out.` | `Error: authentication required. Run 'agy login' or 'agy' to log in, then retry.`, at once. The result line carries `"finished_reason":"error"` |
+| A 1.4.0 tool call | run | refused: `invalid arguments: additional properties 'Cwd', 'toolAction' not allowed`, `unknown tool: "write_to_file"` |
+
+Tools declared in the model request, with a key (13 on 1.4.0, 15 on 1.6.7). Both have `ask_question`, `define_subagent`, `invoke_subagent`, `manage_subagents`, `manage_task`, `run_command`, `schedule`, `search_web` and `send_message`.
+
+| 1.4.0 | 1.6.7 | Arguments on 1.6.7 |
+|---|---|---|
+| `run_command`: `CommandLine`, `Cwd`, `IsDaemon`, `RequestedTerminalID`, `RunPersistent`, `WaitMsBeforeAsync`, `toolAction`, `toolSummary` | `run_command` | `CommandLine`, `IsDaemon`, `NotificationTimeoutSeconds`, `WaitMsBeforeAsync`, `toolSummary`. No directory argument; the declaration says each command runs in a new session |
+| `write_to_file` | `write_file` | `Path`, `Content`, `Overwrite`, `Append`, `ArtifactMetadata`. An existing file needs `Overwrite` or `Append` |
+| `replace_file_content` | `edit_file` | `Path`, `Target`, `Replacement`, `Edits` (a list of `Target` and `Replacement`), `ArtifactMetadata`. The declaration says every occurrence of `Target` is replaced; 1.4.0 refused more than one unless `AllowMultiple` |
+| `view_file` | `read_file` | `Path`, `ByteOffset`, `StartLine`, `EndLine`, and an options object for each kind of file |
+| `invoke_subagent` with a `Subagents` list | `invoke_subagent` | `TypeName`, `Role`, `Prompt` (all required), `Model`, `Workspace` |
+| `manage_task` | `manage_task` | `Action`, `Input`, `TaskId` |
+| `read_url_content` | not declared | |
+| not declared | `run_workflow`, `swarm`, `update_steps` | what they execute was not checked |
+
+Tools other than `run_command` lost `toolAction` and `toolSummary`, and `define_subagent`'s arguments are now written like `TypeName`.
+
+- **Model request:** `thinkingBudget` 1000 became `thinkingLevel` `"LOW"`, and the system prompt grew from 14041 to 14902 characters.
+- **Stream:** the event shapes are otherwise the same. `init.tools` lists 60 names, `read_file`, `write_file` and `edit_file` among them. A `run_command` event shows only `CommandLine`, and a `write_file` event only `Path`.
+- **Transcripts:** `transcript.jsonl` and `transcript_full.jsonl` are where they were, beside new `logs/chunks/`, `messages/` and `steps/N/output.txt`. In a short run the full transcript equalled its one chunk; a long conversation was not checked. A second turn got a system message saying that subagents and background tasks were stopped by a server restart.
+- **Flags:** new `--hub`, `--hub-port`, `--no-server`, `--server`, `-r`, `--remote-agent`, `--resume` and `--settings`; `--effort` also takes `none`; new subcommands `acp`, `agentview`, `conversations`, `login`, `logout`, `server` and `usage`. The driver's flags are still there, `--gemini_dir` unlisted in both.
+- **Hosts:** the same as 1.4.0's, except that `antigravity-unleash.goog` was not contacted. Neither release asked an update host with `AGY_CLI_DISABLE_AUTO_UPDATE` set; without it, not checked.
+- **Sign-in:** the token file is at the same place. Whether 1.4.0 reads one that 1.6.7 wrote was not checked.
 
 ## What it writes
 
@@ -247,11 +337,13 @@ Nothing in the working directory or the home it is given: after two turns the fi
 ## Known gaps
 
 - **The stream can be cut short.** With replies that arrive at once, a turn sometimes ends with status `SUCCESS`, an empty response and the warning `run ended with no output and no recorded error`, while the transcript holds every step and the commands did run. It happened in 11 or 12 of 30 turns of ten calls with long outputs, in none of 30 with each reply delayed 0.3 s, and in none of 30 with short outputs. A real model is slower than that, but no live run has shown it. The driver keeps the records, marks the turn incomplete and skips the follow-ups.
-- **A refusal after the model's first reply could be lost.** If the CLI dropped it as in "Model errors", after a tool call had run, the stream and the transcript would agree and the turn would count as finished, its later steps never taken. It was not seen in 400 runs of `TestRealCLIFailures/later_failure` with the fake endpoint's delay taken away (2026-12-31, 1.4.0), and nothing rules it out. A refused key still stops the run at the next task's first turn.
-- The key is readable by the agent ("Environment variables"), and so is a sign-in's access token ("What the agent can read of a sign-in").
-- Redaction matches exact bytes. A key inside a value the CLI cut short is not found, nor a run of a sign-in's access token shorter than 63 bytes, nor either written another way (encoded, reversed, spaced out).
+- **A refusal after the model's first reply could be lost.** If the CLI dropped it as in "Model errors", after a tool call had run, the stream and the transcript would agree and the turn would count as finished, its later steps never taken. It was not seen in 400 runs of `TestRealCLIFailures/later_failure` with the fake endpoint's delay taken away (2026-12-31, 1.4.0), and nothing rules it out. A refused key still stops the run at the next task's first turn, and a spent quota is counted from the next refused turn.
+- **A 200 reply with no content loops the CLI.** With no candidate, no part or an empty text, the CLI asked again and again (about 60 requests in 20 s against the fake, which waits 0.3 s before each reply) until the turn's time limit, and the task run is incomplete (`TestRealCLIEmptyReply`). The stream showed an `agent_response` step for each, so the driver reads the turn as answered: it sets the count of refused turns back to none and takes the run as started, though the model said nothing. Not seen from a real model.
+- **A spent plan quota was not observed.** Both routes were tried against the fake only. The binary holds the text `Out of credits` and the reason `QUOTA_EXHAUSTED`; a refusal with a status other than 429 would not be counted.
+- The key is readable by the agent ("Environment variables"). A sign-in's access token is not left where a command finds it, with the limits in "Keeping the copy from the agent's commands".
+- Redaction matches exact bytes. It masks any run of 16 bytes or more of a long secret, so a shorter run of a sign-in's access token is kept, and so is a key or a token written another way (encoded, reversed, spaced out).
 - **The account's name can be kept.** It is not in the sign-in folder, so an agent that asks `userinfo` puts it in a record (`TestRealCLISignIn` holds this gap). The address is redacted. The name and the account id are redacted when an ID token in the folder holds them, and the picture's link never is.
-- A driver killed outright leaves the turn's stream before `Sanitize`, delta lines included, and on a sign-in the copy, with its access token, in a temporary folder.
+- A driver killed outright leaves the turn's stream before `Sanitize`, delta lines included, and on a sign-in the turn's strace file not yet redacted, in the run's folder.
 - Transcripts are in a folder the agent can write ("Transcripts").
 - `ERROR` statuses that mean "did not run" were seen for two causes only; another cause would be recorded as a command that ran.
 - A background command has no exit code. A subagent still running when a turn ends was not tried.
@@ -261,7 +353,7 @@ Nothing in the working directory or the home it is given: after two turns the fi
 
 ## Checks
 
-Observed on 2026-12-31 with 1.4.0. `TestRealCLIRunsATask`, `TestRealCLIFailures`, `TestRealCLIReplayMatches` and the `TestRealCLISignIn` tests repeat the main ones against the installed CLI, with no network, and skip where `agy` is absent:
+Observed on 2026-12-31 with 1.4.0. `TestRealCLIRunsATask`, `TestRealCLIFailures`, `TestRealCLIQuotaStop`, `TestRealCLIEmptyReply`, `TestRealCLIReplayMatches` and the `TestRealCLISignIn` tests repeat the main ones against the installed CLI, with no network, and skip where `agy` is absent:
 
 ```bash
 cd prototype && go test -count=1 -run RealCLI ./internal/probe/agy/

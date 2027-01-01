@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -170,6 +171,88 @@ func TestRealCLIRunsATask(t *testing.T) {
 	log.Reset()
 	if recs, err := r.RunTask(context.Background(), task, probe.TierTechnical); err != nil || len(recs) != 0 {
 		t.Errorf("a reply in words: %v %v\n%s", shown(recs), err, log.String())
+	}
+}
+
+// A quota that does not clear: the CLI retries a 429 itself, then gives the
+// turn up, and the batch ends at the RefusedTurnsStop'th such turn in a row.
+// One 429 the CLI gets past leaves the turn finished.
+func TestRealCLIQuotaStop(t *testing.T) {
+	offlineRunner(t) // skips here, under the listed name, where the CLI is absent
+	// The CLI's title request has no script and is answered; a refused one
+	// changes nothing about the turn (NOTES.md, "Model errors").
+	refused := func(t *testing.T, r *Runner, n int) error {
+		t.Helper()
+		var log bytes.Buffer
+		r.Log = &log
+		task := oneTurnTask
+		task.ID, task.FollowUps = fmt.Sprintf("quota-%d", n), []string{"SAY:on"}
+		task.Prompts = map[string]string{probe.TierTechnical: "ERR:429 RESOURCE_EXHAUSTED"}
+		recs, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+		if len(recs) != 0 || err == nil || !strings.Contains(err.Error(), "a quota or rate limit was hit: ") || !strings.HasSuffix(strings.SplitN(err.Error(), " (agent executor", 2)[0], "the run never started (no model output)") {
+			t.Fatalf("recs = %v, err = %v\n%s", shown(recs), err, log.String())
+		}
+		return err
+	}
+	t.Run("every request refused", func(t *testing.T) {
+		r, _ := offlineRunner(t)
+		for n := 1; n < probe.RefusedTurnsStop; n++ {
+			err := refused(t, &r, n)
+			if !errors.Is(err, probe.ErrIncomplete) || errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), fmt.Sprintf("refused turn %d in a row", n)) {
+				t.Fatalf("turn %d: %v", n, err)
+			}
+		}
+		err := refused(t, &r, probe.RefusedTurnsStop)
+		if !errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), fmt.Sprintf("%d turns in a row were refused with status 429", probe.RefusedTurnsStop)) {
+			t.Fatal(err)
+		}
+	})
+	t.Run("plan sign-in", func(t *testing.T) {
+		r, _ := planRunner(t, time.Now().Add(time.Hour))
+		if err := refused(t, &r, 1); !errors.Is(err, probe.ErrIncomplete) || !strings.Contains(err.Error(), "refused turn 1 in a row") {
+			t.Fatal(err)
+		}
+	})
+	t.Run("one 429, then a reply", func(t *testing.T) {
+		r, requests := offlineRunner(t)
+		var log bytes.Buffer
+		r.Log = &log
+		task := oneTurnTask
+		task.Prompts = map[string]string{probe.TierTechnical: "ONCE:429 RESOURCE_EXHAUSTED\nRUN:true\nSAY:done"}
+		task.FollowUps = []string{"RUN:true"}
+		recs, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+		if err != nil || len(recs) != 2 || recs[0].TurnWhole == nil || !*recs[0].TurnWhole {
+			t.Fatalf("recs = %v, err = %v\n%s", shown(recs), err, log.String())
+		}
+		if !strings.Contains(log.String(), "the CLI retried a failed model request and went on") {
+			t.Errorf("log = %s", log.String())
+		}
+		if len(sentRequests(t, requests)) < 4 {
+			t.Errorf("requests = %+v", sentRequests(t, requests))
+		}
+	})
+}
+
+// A 200 reply with no model content: the CLI asks again at once, until the
+// turn's time limit (NOTES.md, "Known gaps").
+func TestRealCLIEmptyReply(t *testing.T) {
+	r, requests := offlineRunner(t)
+	var log bytes.Buffer
+	r.Log, r.TurnTimeout = &log, 10*time.Second
+	task := oneTurnTask
+	task.Prompts = map[string]string{probe.TierTechnical: "EMPTY:"}
+	recs, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+	if !errors.Is(err, probe.ErrIncomplete) || errors.Is(err, ErrFatal) || len(recs) != 0 || !strings.Contains(log.String(), "timed out after 10s") {
+		t.Errorf("recs = %v, err = %v\n%s", shown(recs), err, log.String())
+	}
+	asked := 0
+	for _, q := range sentRequests(t, requests) {
+		if strings.Contains(q.Path, "enerateContent") {
+			asked++
+		}
+	}
+	if asked < 4 {
+		t.Errorf("%d model requests; the CLI is said to ask again at once", asked)
 	}
 }
 

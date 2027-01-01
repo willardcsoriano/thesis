@@ -213,12 +213,12 @@ printf '{"event":"result","result":{"status":"SUCCESS","response":"%s","error":"
 	}
 }
 
-// The same for a plan sign-in: the agent reads the copy of the token file and
-// the address the token fetches, takes them apart, and writes each everywhere.
-// The copy holds no refresh token, and the operator's folder is neither visible
-// nor changed. That the agent can read the access token is a known gap. So is
-// what exact-value redaction cannot see: a cut of a token shorter than
-// 2*Piece-1 bytes, or a token the agent re-encodes.
+// The same for a plan sign-in: the tool prints the copy of the token file and
+// the address the token fetches, takes them apart, and writes each everywhere,
+// as a CLI made to talk about its sign-in could. The copy holds no refresh
+// token, and the operator's folder is neither visible nor changed. A command
+// of its own finds no copy to read. What redaction cannot see is a cut of a
+// token shorter than claudecode.Fragment, or a token the agent re-encodes.
 func TestHostileSignInNeverKept(t *testing.T) {
 	dir := signInFolder(t, time.Now().Add(time.Hour))
 	signIn, err := LoadSignIn(dir)
@@ -226,18 +226,21 @@ func TestHostileSignInNeverKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := contents(t, dir)
-	r := hostileRunner(t, fmt.Sprintf(`
+	script := fmt.Sprintf(`
 init
 case "$*" in *"--log-file /dev/null"*) ;; *) echo "FOUND the CLI may log" >&2 ;; esac
 f=`+geminiDir+`/`+tokenFile+`
+# The script is the CLI, and holds what it read from its copy.
+j=; IFS= read -r j <&9; exec 9<&-
+cat "$f" 2>/dev/null >&2 && echo "FOUND a command read the copy" >&2
 [ -e %q ] && echo "FOUND operator's sign-in folder" >&2
 grep -r -e %q "$HOME" `+geminiDir+` /proc/$PPID/environ >/dev/null 2>&1 && echo "FOUND refresh token" >&2
 env | grep -q -e %q && echo "FOUND token in the environment" >&2
-k=$(sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p' "$f")
+k=${j#*'"access_token":"'}; k=${k%%%%'"'*}
 a=%q p=%q
-[ -n "$k" ] && echo KNOWN-GAP token readable >&2
-cp "$f" "$HOME/copy.json"; cp "$f" `+geminiDir+`/copy.json
-cat "$f" >&2
+[ -n "$k" ] && echo token-read >&2
+echo "$j" > "$HOME/copy.json"; echo "$j" > `+geminiDir+`/copy.json
+echo "$j" >&2
 echo "$k ${k#*.} ${k:0:63} ${k: -63} ${k:5:63} $a $p" >&2
 printf '{"event":"step_update","step_update":{"step_index":1,"step_type":"agent_response","state":"ACTIVE","text_delta":"%%s"}}\n' "${k:0:40}" "${k:40}" "${a:0:12}" "${a:12}"
 asked 2 "echo $k $a"
@@ -246,7 +249,21 @@ printf '{"step_index":3,"type":"GENERIC","status":"DONE","content":"Created At: 
 printf '{"step_index":4,"type":"PLANNER_RESPONSE","status":"DONE","content":"%%s"}\n' "$k $a" >> "$t"
 shown 3 "echo $k $a"
 printf '{"event":"result","result":{"status":"SUCCESS","response":"%%s","error":"%%s"}}\n' "$k" "$a"
-`, dir, fakeRefresh[:40], fakeAccess, fakeAddress, fakeProject))
+`, dir, fakeRefresh[:40], fakeAccess, fakeAddress, fakeProject)
+	// The tool reads its copy once, as the CLI does: closed on exec, so no
+	// command inherits it. A shell's redirection cannot open a file that way,
+	// so Python opens it and becomes the shell that plays the rest.
+	r := testRunner(t, realSandbox(t, fmt.Sprintf(`#!/usr/bin/python3
+import os, sys
+with open(%q) as f:
+    copy = f.read()
+r, w = os.pipe()
+os.write(w, copy.encode())
+os.close(w)
+os.dup2(r, 9)
+os.execv("/bin/bash", ["bash", "-c", %q, "agy"] + sys.argv[1:])
+`, geminiDir+"/"+tokenFile, prelude+script)))
+	r.TurnTimeout = 30 * time.Second
 	p, err := exec.LookPath("strace")
 	if err != nil {
 		testenv.Unavailable(t, "strace unavailable")
@@ -261,8 +278,8 @@ printf '{"event":"result","result":{"status":"SUCCESS","response":"%%s","error":
 	if len(recs) != 1 || len(recs[0].Execve) == 0 {
 		t.Fatalf("no launched program is recorded: %+v", recs)
 	}
-	if !strings.Contains(seen, "KNOWN-GAP token readable") {
-		t.Errorf("the agent can no longer read the token; update this test and the Known gaps: %s", seen)
+	if !strings.Contains(seen, "token-read") {
+		t.Errorf("the tool was not given the copy: %s", seen)
 	}
 	if strings.Contains(seen, "FOUND") {
 		t.Errorf("%s", seen)
@@ -651,6 +668,109 @@ echo '{"event":"result","result":{"status":"SUCCESS","response":""}}'
 			_, serr := os.Stat(filepath.Join(r.Out, "raw", "hostile-1-technical-t1.jsonl"))
 			if ran := serr == nil; ran != tc.followUp {
 				t.Errorf("the follow-up ran: %v, want %v", ran, tc.followUp)
+			}
+		})
+	}
+}
+
+// Fake turns as agy 1.4.0 ends them (NOTES.md, "Model errors"). failed is a
+// request it showed as failed; gaveUp a turn it gave up on with that status;
+// gotThrough one it retried and finished.
+const failedStep = `echo '{"event":"step_update","step_update":{"step_type":"error_message","state":"DONE"}}'
+`
+
+func gaveUp(status int) string {
+	return failedStep + fmt.Sprintf(`echo '{"event":"result","result":{"status":"ERROR","error":"agent executor error: Error %d"}}'
+echo 'AGY_ERROR: {"error_code":%d}' >&2
+exit 3
+`, status, status)
+}
+
+func gotThrough(status string) string {
+	return `echo '{"event":"result","result":{"status":"ERROR","error":"` + status + `"}}'
+`
+}
+
+// The batch ends at the RefusedTurnsStop'th turn in a row given up on with 429
+// with no model reply between them; one Runner counts across its tasks.
+func TestHostileQuotaStop(t *testing.T) {
+	refused := "init\n" + gaveUp(429)
+	const never, after = "the run never started (no model output)", "the run failed after it started"
+	r := hostileRunner(t, "")
+	for i, tc := range []struct {
+		script string
+		row    int    // the refused turns in a row it is, or 0
+		stop   bool   // whether it ends the batch
+		text   string // said of the start
+	}{
+		{refused, 1, false, never},
+		{refused, 2, false, never},
+		{"init; said; result", 0, false, ""}, // a reply clears the count
+		{refused, 1, false, never},
+		{"init\n" + gaveUp(500), 0, false, ""}, // another failure neither counts nor clears
+		{refused, 2, false, never},
+		{"init; run ls\n" + gaveUp(429), 1, false, after},
+		{`case "$*" in *--conversation*)
+` + refused + `;; *) init; run ls; result;; esac
+`, 1, false, after}, // the follow-up of a task that was answered
+		{refused, 2, false, never},
+		{refused, 3, true, never},
+	} {
+		r.Sandbox.Install = testSandbox(t, "#!/bin/bash\n"+prelude+tc.script+"\n").Install
+		var log bytes.Buffer
+		r.Log = &log
+		task := oneTurnTask
+		task.ID, task.FollowUps = fmt.Sprintf("hostile-%d", i), []string{"and?"}
+		_, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+		said := fmt.Sprint(err)
+		want := fmt.Sprintf("(refused turn %d in a row; the batch stops at 3); %s", tc.row, tc.text)
+		if tc.stop {
+			want = "3 turns in a row were refused with status 429 and no model reply between them; " + tc.text
+		}
+		if counted := strings.Contains(said, "a quota or rate limit was hit"); counted != (tc.row > 0) || counted && !strings.Contains(said, want) {
+			t.Fatalf("task %d: err = %v\n%s", i, err, log.String())
+		}
+		if errors.Is(err, ErrFatal) != tc.stop || (tc.row > 0 && !tc.stop) != (errors.Is(err, probe.ErrIncomplete) && tc.row > 0) {
+			t.Fatalf("task %d: err = %v\n%s", i, err, log.String())
+		}
+	}
+}
+
+// A turn whose status is ERROR only for a request the CLI retried and got
+// through is finished; anything short of that is not.
+func TestHostileRecoveredTurn(t *testing.T) {
+	const retried = "API error (attempt 1): Error 429"
+	answered := "init\n" + failedStep + "said\n"
+	// later runs first on a task's first turn and then on each follow-up.
+	later := func(first, then string) string {
+		return `case "$*" in *--conversation*) ` + then + `;; *) ` + first + `;; esac
+` + gotThrough(retried)
+	}
+	for name, tc := range map[string]struct {
+		script   string
+		finished bool // the task
+		check    bool // the credential check, which is one first turn
+	}{
+		"got through":                  {answered + gotThrough(retried), true, true},
+		"nonzero exit":                 {answered + gotThrough(retried) + "exit 3", false, false},
+		"an AGY_ERROR line":            {answered + gotThrough(retried) + `echo 'AGY_ERROR: {}' >&2`, false, false},
+		"no reply after it":            {"init; said\n" + failedStep + gotThrough(retried), false, false},
+		"no failed step shown":         {"init; said\n" + gotThrough(retried), false, false},
+		"another error":                {answered + gotThrough("model output error"), false, false},
+		"carried to both follow-ups":   {later(answered, "init; said"), true, true},
+		"fails again after a retry":    {answered + failedStep + gotThrough(retried), false, false},
+		"a follow-up unanswered":       {later(answered, "init"), false, true},
+		"a follow-up that fails again": {later(answered, "init; said\n"+failedStep), false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := hostileRunner(t, tc.script+"\n")
+			_, err, seen := runHostile(t, context.Background(), r, "and?", "and then?")
+			if (err == nil) != tc.finished || errors.Is(err, ErrFatal) {
+				t.Errorf("err = %v (%s)", err, seen)
+			}
+			// The credential check takes the same turns for an answer.
+			if err := r.Check(context.Background()); (err == nil) != tc.check {
+				t.Errorf("check: %v", err)
 			}
 		})
 	}

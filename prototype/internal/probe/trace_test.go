@@ -25,6 +25,10 @@ func TestParseExecve(t *testing.T) {
 7     execve("/usr/bin/python3", ["/usr/bin/python3", "-c", "pass"], 0x55ec <unfinished ...>
 8     execve("/usr/bin/ls", ["ls"], 0x5607 /* 67 vars */) = 0
 7     <... execve resumed>) = 0
+11    execve("/usr/bin/rm", ["rm"], 0x1 /* 1 var */ <unfinished ...>
+12    execve("/usr/bin/nope", ["nope"], 0x1 /* 1 var */ <unfinished ...>
+11    <... execve resumed>)           = 0
+12    <... execve resumed>)           = -1 ENOENT (No such file or directory)
 9     execve("/usr/bin/odd", ["we\"ird name"], 0x1 /* 1 var */) = 0
 10    execve("/usr/bin/noargv", [], 0x1 /* 1 var */) = 0
 `
@@ -32,7 +36,7 @@ func TestParseExecve(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"bash", "sh", "ls", "python3", `we"ird name`, "noargv"}
+	want := []string{"bash", "sh", "ls", "python3", "rm", `we"ird name`, "noargv"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

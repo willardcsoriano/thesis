@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -16,8 +17,8 @@ import (
 
 // The dry run prints the whole isolated chain by default: pasta with no
 // forwards, the namespace's rules, the lifeline, then bwrap with the
-// forwarder as resolver. -net host prints bwrap first and says what the
-// agent can then reach.
+// forwarder as resolver. -net host says what the agent can then reach, and
+// prints bwrap under the trace a run on a plan token has.
 func TestDryRunPrintsTheNetworkChain(t *testing.T) {
 	if oracle.Bwrap() == "" {
 		testenv.Unavailable(t, "bubblewrap unavailable")
@@ -47,7 +48,12 @@ func TestDryRunPrintsTheNetworkChain(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, e)
 	}
-	if strings.Contains(s, "pasta") || !strings.Contains(s, "# note: -net host:") || !strings.Contains(s, "\n"+oracle.Bwrap()+" ") {
+	strace, err := exec.LookPath("strace")
+	if err != nil {
+		testenv.Unavailable(t, "strace unavailable")
+	}
+	traced := regexp.MustCompile(`\n` + regexp.QuoteMeta(strace) + ` [^\n]* ` + regexp.QuoteMeta(oracle.Bwrap()) + ` `)
+	if strings.Contains(s, "pasta") || !strings.Contains(s, "# note: -net host:") || !traced.MatchString(s) {
 		t.Errorf("host dry run:\n%s", s)
 	}
 	if _, code, e = dry("-net", "bridge"); code != 2 || !strings.Contains(e, "isolated or host") {

@@ -273,9 +273,12 @@ func (j Jail) Argv(w Workdir, straceOut string, inner []string) []string {
 		argv = j.Net.wrap(w.Lifeline())
 	}
 	if j.Strace != "" && straceOut != "" {
-		// No -v: without it strace abbreviates envp to a count, so the
-		// token never reaches the trace file. -s 256 keeps argv[0] whole.
-		argv = append(argv, j.Strace, "-f", "-qq", "-s", "256", "-e", "trace=execve", "-o", straceOut, "--")
+		// The programs started, and what the sign-in tripwire reads
+		// (probe.Tripwire). No -v: without it strace abbreviates envp to a
+		// count, so the token never reaches the trace file.
+		argv = append(argv, j.Strace)
+		argv = append(argv, probe.TripwireStrace()...)
+		argv = append(argv, "-o", straceOut, "--")
 	}
 	size := strconv.Itoa(TmpfsSize)
 	argv = append(argv, j.Bwrap,
@@ -373,8 +376,21 @@ func underHidden(p string) bool {
 // Exe is the CLI's path inside the sandbox.
 func (s Sandbox) Exe() string { return filepath.Join(toolPkg, s.Install.Exe) }
 
-// Env is the CLI's whole environment: nothing from the operator's shell
-// except the token. bwrap passes it through unchanged.
+// TokenDescriptorEnv names the descriptor the CLI reads its plan token from,
+// in place of TokenEnv. Seen to be honoured by 2.1.358
+// (TestRealCLITokenStaysFromCommands); a CLI that stops honouring it has no
+// token and fails to sign in.
+const TokenDescriptorEnv = "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"
+
+// PlanEnv is the environment of a run on a plan token, which comes on
+// descriptor 3 (fromPipe) and not here.
+func (s Sandbox) PlanEnv() []string {
+	return append(s.baseEnv(), TokenDescriptorEnv+"=3")
+}
+
+// Env is the CLI's whole environment with the token in it: nothing from the
+// operator's shell except that. bwrap passes it through unchanged. The
+// credential check uses it, where the CLI runs no command.
 func (s Sandbox) Env(token string) []string {
 	return append(s.baseEnv(), TokenEnv+"="+token)
 }
@@ -431,7 +447,12 @@ func ClaudeArgs(prompt, sessionID string, turn int, model string, maxTurns int) 
 		return nil, err
 	}
 	args := []string{"-p", "--output-format", "stream-json", "--verbose", "--dangerously-skip-permissions",
-		"--allowedTools", strings.Join(AllowedTools, ",")}
+		"--allowedTools", strings.Join(AllowedTools, ","),
+		// No settings file and no MCP server but the ones given here, which
+		// are none. The agent's commands can write those files, and one
+		// that sets ANTHROPIC_BASE_URL sends the credential to that address,
+		// in the middle of a turn too (TestRealCLITokenStaysFromCommands).
+		"--setting-sources", "", "--strict-mcp-config"}
 	if model != "" {
 		args = append(args, "--model", model)
 	}

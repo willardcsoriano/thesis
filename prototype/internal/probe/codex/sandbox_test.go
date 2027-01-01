@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -152,6 +153,16 @@ func realSandbox(t *testing.T, script string) Sandbox {
 		testenv.Unavailable(t, "prlimit unavailable")
 	}
 	return sb
+}
+
+// withStrace gives r the strace a run on a sign-in needs.
+func withStrace(t *testing.T, r *Runner) {
+	t.Helper()
+	p, err := exec.LookPath("strace")
+	if err != nil {
+		testenv.Unavailable(t, "strace unavailable")
+	}
+	r.Sandbox.Strace = p
 }
 
 // assertNoSecret fails for every file under root that holds one of secrets.

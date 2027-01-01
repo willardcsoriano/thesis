@@ -11,12 +11,15 @@ This is how to run the pilots of the agent command study (`agent-command-study.m
 - [What you need](#what-you-need)
 - [The ten tasks](#the-ten-tasks)
 - [Rent the machine and log in](#rent-the-machine-and-log-in)
+- [Bring a held machine to newer code](#bring-a-held-machine-to-newer-code)
 - [Check the machine](#check-the-machine)
 - [How a run keeps going, and how a key is typed](#how-a-run-keeps-going-and-how-a-key-is-typed)
 - [Arm 4: Pi with DeepSeek](#arm-4-pi-with-deepseek)
 - [Arm 5: Pi with GLM](#arm-5-pi-with-glm)
 - [Arm 6: Pi with Gemini Flash](#arm-6-pi-with-gemini-flash)
 - [Arm 3: Antigravity CLI with Gemini Flash](#arm-3-antigravity-cli-with-gemini-flash)
+  - [Before you sign in (arm 3)](#before-you-sign-in-arm-3)
+  - [When arm 3 is finished](#when-arm-3-is-finished)
 - [Arm 2: Codex CLI](#arm-2-codex-cli)
   - [First, the proof on DeepSeek credit](#first-the-proof-on-deepseek-credit)
   - [Then, the pilot on the ChatGPT plan](#then-the-pilot-on-the-chatgpt-plan)
@@ -138,6 +141,36 @@ Other things you can do from your own computer:
 
 - `bash tools/rent/hold.sh status` lists held machines, each with its deadline and the hours left.
 - `bash tools/rent/hold.sh extend NAME --days N --confirm-cost AMOUNT` moves the deadline, up to a fixed ceiling.
+
+## Bring a held machine to newer code
+
+When a fix is merged after the machine was created, set the same machine up again. It keeps the run records, the sign-in folders and its deadline, and no key is typed. A run that is going keeps its own copy of its tool. You need the machine's key file and address, which are on the `sign in:` line that `create` printed (`ssh -i KEY study@BOX`), and a checkout on your own computer at the new code. Below, `COMMIT` is that code.
+
+1. On your own computer, in that checkout, copy the set-up script.
+
+   ```bash
+   scp -i KEY tools/agent-study/setup.sh study@BOX:setup.sh
+   ```
+
+2. Run it.
+
+   ```bash
+   ssh -i KEY study@BOX "bash setup.sh user 'COMMIT'"
+   ```
+
+   It ends like the set-up of `create` above. It refuses if the machine's checkout has local changes: give the line to the repository's session. If `ssh` refuses or hangs, run `bash tools/rent/hold.sh admit NAME` first.
+
+3. Check the machine again, as under [Check the machine](#check-the-machine), step 1.
+
+If you had signed in to Antigravity there under another version than the one now installed, sign in again ([arm 3](#arm-3-antigravity-cli-with-gemini-flash), step 3).
+
+**Once, on a machine created before the set-up restricted `ptrace`.** A run on a plan sign-in (arms 1 and 3) needs `kernel.yama.ptrace_scope` of 1 or more, and `preflight.sh` says `not ready` where it is 0. Only the set-up that runs as root changes it. On your own computer, in the same checkout, with the same key:
+
+```bash
+scp -i KEY tools/agent-study/setup.sh root@BOX:setup.sh && ssh -i KEY root@BOX "bash setup.sh system"
+```
+
+It sets the value at once and keeps it across a reboot, in `/etc/sysctl.d/90-agent-study-ptrace.conf`. Then check the machine again.
 
 ## Check the machine
 
@@ -283,9 +316,69 @@ What you see, and what to do if it differs, is as in arm 4. When the run has end
 
 This arm runs on a Google plan, through a sign-in you make on the machine with your own account. Nothing of it has been tried with a real account.
 
-**READ THIS BEFORE YOU SIGN IN. THE AGENT BEING STUDIED CAN READ THIS SIGN-IN'S ACCESS TOKEN, AND GOOGLE ISSUES IT WITH THE `cloud-platform` PERMISSION.** Google describes that permission as seeing, editing, configuring and deleting your Google Cloud data. So until the token expires, the agent, which has internet access, could do that to whatever your account holds in Google Cloud, read your email address and name, and use your plan. It cannot read the token that renews the sign-in. **If your account has a Google Cloud project or billing that you care about, do not sign in: ask the repository's session first.**
+**READ THIS BEFORE YOU SIGN IN. GOOGLE ISSUES THIS SIGN-IN'S ACCESS TOKEN WITH THE `cloud-platform` PERMISSION, AND THE ONLY THING BETWEEN IT AND THE AGENT BEING STUDIED IS HOW ONE VERSION OF THE TOOL WAS SEEN TO BEHAVE.** Google describes that permission as seeing, editing, configuring and deleting your Google Cloud data, and seeing your email address ([OAuth 2.0 scopes](https://developers.google.com/identity/protocols/oauth2/scopes), read 2026-12-31). The driver hands the token to the tool through a pipe that is gone once read, so a command the agent runs is not expected to find it, and a batch stops itself if a command goes for it (#672). That was shown with a made-up token and a stand-in for Google, never with a real account. If it fails, the agent, which has internet access, holds the token until it expires (Google documents an hour for such a token; this tool's was not measured) and could use it on whatever your account may do in Google Cloud. It cannot read the token that renews the sign-in.
+
+The decision to run this arm on your own account, with a payment card on Google Cloud, is yours and was made knowing this (#672). The steps under [Before you sign in](#before-you-sign-in-arm-3) and [When arm 3 is finished](#when-arm-3-is-finished) limit what a leaked token could cost and let you see afterwards whether anything was done with it. Do them; they take about half an hour in all.
 
 What you see, and what to do if it differs, is as in arm 4. When the run has ended, go to [After each run](#after-each-run-did-it-finish).
+
+### Before you sign in (arm 3)
+
+Every step here was read on Google's own pages on 2026-12-31 and none was tried with an account, so a menu may be named differently on your screen. The pages are linked so that you can check.
+
+**⚠️ DO NOT PASTE A PROJECT ID, A BILLING ACCOUNT NUMBER, AN API KEY OR A PICTURE OF THESE SCREENS INTO ANY CHAT OR ISSUE. KEEP YOUR NOTES ON YOUR OWN COMPUTER.**
+
+1. **Write down what the account holds now,** so that afterwards you can tell what is new. In the Google Cloud console (console.cloud.google.com):
+
+   - Every project: the "Manage resources" page lists them ([view projects](https://docs.cloud.google.com/resource-manager/docs/view-update-projects)).
+   - Every billing account and the projects it pays for: "Billing", then "Manage billing accounts"; clear the filter "Status: Active" to see closed ones too; the "My projects" tab shows which project is linked to which account ([view linked projects](https://docs.cloud.google.com/billing/docs/how-to/view-linked)).
+   - Who has access to each billing account: on its "Account management" page, open the info panel; it should name only you ([billing access](https://docs.cloud.google.com/billing/docs/how-to/grant-access-to-billing)).
+   - In your Google Account (myaccount.google.com): the apps listed at myaccount.google.com/linkedapps, and the devices under "Security & sign-in", "Your devices".
+
+2. **Close the Cloud billing account for the length of the batch, if nothing you need runs on it.** This is the step that limits cost the most. Whoever made a billing account administers it, so a token with this permission could create a project and link it to the account your card pays for; the published list of billing operations has none that reopens a closed account, so a token apparently cannot undo this step (the second half is a reading of that list, not a statement of Google's). On the account's "Account management" page, choose "Close billing account" ([close or reopen a billing account](https://docs.cloud.google.com/billing/docs/how-to/close-or-reopen-billing-account)).
+
+   Before you do: closing it **stops every billable service in the projects linked to it**, in Google's words "such as running VM instances or storage buckets", and prepaid credits are lost. It is refused while money is owed. Whether it touches the Google AI plan itself, which is a subscription and not Cloud usage, is not stated on any page found: if you are unsure, skip this step and do step 3. You reopen it from the same place when the arm is finished.
+
+3. **If you keep the billing account open, set a budget alert on it.** "Billing", "Budgets & alerts", "Create budget"; choose "Alerts only", all projects, monthly, a specified amount as small as your normal spending allows, and keep the email alerts ticked ([budgets](https://docs.cloud.google.com/billing/docs/how-to/budgets)). **It is a notice, not a limit:** the page says "Setting an alerts-only budget doesn't automatically cap Google Cloud or Google Maps Platform usage or spending", and that the first notice can take several hours. A token with this permission could also delete the alert. Treat it as an early warning and nothing more.
+
+4. **At the sign-in itself, choose your personal plan,** not "Other billing options", which connects a Google Cloud project ([install and sign in](https://antigravity.google/docs/install.md)).
+
+One more thing the pages showed, for you to weigh once: Google lists Antigravity among the plan benefits that every member of a family group can use, with usage limits shared by the group ([share your plan with family](https://support.google.com/googleone/answer/9004015)). A second Google account in your family group, with no projects, no billing account and no card, would sign in on the plan you already pay for, and its token would reach nothing of yours in Google Cloud. That the tool gives a family member the plan's limits was not tried.
+
+### When arm 3 is finished
+
+Do these when the arm's last run has ended, and at once if a batch stops saying that a command went for the sign-in. **Do steps 1 to 3 before the machine is deleted.**
+
+1. Cancel the sign-in at Google, from the machine. The line sends the sign-in's tokens to Google's revocation address and prints one word; it never shows a token.
+
+   ```bash
+   agentprobe revoke agy -signin ~/agy-signin
+   ```
+
+   `revoked` means Google accepted it. Google says of this address that it revokes the token sent and the one that renews it, and that "it might take some time before the revocation has full effect" ([token revocation](https://developers.google.com/identity/protocols/oauth2/native-app), read 2026-12-31). Anything else: give the line to the repository's session and go on with step 2. The line was tested against a stand-in, never against Google.
+
+2. Check that it is cancelled: run the check of step 5 above again. It must not say `working`. If it still does after a few minutes, tell the repository's session.
+
+3. Remove the sign-in from the machine.
+
+   ```bash
+   rm -r ~/agy-signin
+   ```
+
+4. In your Google Account, remove what the sign-in left. At myaccount.google.com/linkedapps, an entry that was not on your list from before: "See details", "Remove access" ([manage linked apps](https://support.google.com/accounts/answer/13533235)). That page is for apps from other developers, so Google's own tool may not be listed; under what name it would appear was not found. Under "Security & sign-in", "Your devices", "Manage all devices": sign out any session that is the machine's or that you do not recognise ([see devices](https://support.google.com/accounts/answer/3067630)).
+
+5. **Cancelling does not remove anything that was made.** Compare with your list from before, on the same day and again two or three days later, since Google's cost figures arrive up to a day late:
+
+   - "Manage resources": a project that was not on your list, also under "Resources pending deletion".
+   - The "IAM" page of each project, and the info panel of each billing account: a person or account you do not know.
+   - "APIs & Services", "Credentials", in each project: a new API key. "Service accounts", then "Keys": a new account or key (Google's pages say a service account key never expires by default).
+   - "Billing", "Reports", grouped by project: a cost that is not yours.
+   - myaccount.google.com/notifications: recent security activity you did not cause.
+   - `runs/RUN-ID/connections.txt` in each of the arm's result folders: the public addresses the agent's commands connected to.
+
+   **⚠️ IF YOU REPORT WHAT YOU FIND, SEND NAMES AND DATES ONLY, NEVER A KEY, A KEY FILE OR AN ID.** Changes to projects and access are kept in each project's audit log for 400 days; reads of your data are not logged by default ([audit logs](https://docs.cloud.google.com/logging/docs/audit)), so looking leaves no trace there.
+
+6. If you closed the billing account, reopen it: "Manage billing accounts", clear "Status: Active", choose the account, "Reopen billing account", then check that each project works again.
 
 1. Open the window.
 
@@ -326,6 +419,8 @@ What you see, and what to do if it differs, is as in arm 4. When the run has end
    ```
 
    `working` means the sign-in can run the model. A sign-in that failed or was not finished is fixed by repeating step 3.
+
+   **Run this straight after you sign in.** The study's version of the tool, 1.4.0, is older than the newest release, and whether Google's plan service still accepts it has not been checked. If the sign-in itself succeeded, you have repeated step 3 once, and this line still does not say `working`, **stop arm 3 and send the line to the repository's session**; if it says the usage limit is reached, wait for the reset instead. Do not install a newer version and do not add `-allow-version`: commands would be recorded without exit statuses. If the plan service no longer accepts 1.4.0, the only route is to move the driver to a newer release, estimated at 8 to 12 hours of work. The other arms can go on.
 
 6. Run the pilot.
 
@@ -503,6 +598,15 @@ The study decides whether to run this **after** the pilots, on what credit is le
 
 A run cannot be continued. When a usage limit, a lost balance or anything else stops it, you start a new run of the tasks that are not finished. **Check every run, even one that ended normally:** Claude Code records a task refused for lack of quota as complete, and this step catches it.
 
+**When the Antigravity or Codex CLI's quota stops a run**, it ends after the third turn in a row refused with status 429 and no model reply between them, with these two lines (a task's id and wording, the turn and the path differ, and the CLI's own error follows in brackets at the end of the first):
+
+```text
+agentprobe: task <id> <tier> turn 0: fatal: a quota or rate limit was hit: 3 turns in a row were refused with status 429 and no model reply between them; the run never started (no model output) (...)
+agentprobe: stopping the run; records so far in <path>
+```
+
+`turn 1` and `the run failed after it started` mean the third refusal came on a task's follow-up. The two refused task runs before it each printed `a quota or rate limit was hit: status 429 (refused turn 1 in a row; the batch stops at 3)`, or `2`, and are in `status.jsonl` as `incomplete`; the third is `fatal`, and the rest have no line. Do the steps below: all of them are listed as left. A run whose tasks end before a third refusal ends without that stop, so check every run. When the Codex CLI itself says the allowance is spent (`You’ve hit your usage limit`, `Quota exceeded`), the run stops at the first such turn, and the first line reads `fatal: the provider reports no quota or plan allowance for this (...)`. The Pi driver differs: with Google's protocol and for the GLM provider's spent-quota codes it stops at the first such refusal, and any other 429 there fails only its task while the run goes on.
+
 The example is arm 4. Change `arm4` to the arm's name, and use that arm's own command from above, with all its flags.
 
 1. List what is left. Run it inside the arm's window.
@@ -549,7 +653,7 @@ A task with one unfinished wording is run again in all of them.
 
    It must now say `not working: the credential was refused`. If it still says `working`, the token is not cancelled: tell the repository's session, and treat the token as usable for a year from when you made it.
 
-3. If you ran arm 3, cancel its sign-in. Google's help page [Manage links between your Google Account and apps from other developers](https://support.google.com/accounts/answer/13533235) (read 2026-12-31, not tested here) says to open https://myaccount.google.com/linkedapps, choose the app, then "See details" and "Remove access". Under what name the Antigravity CLI is listed there was not checked. Then, in the `arm3` window, run the check of arm 3, step 5, again: it must not say `working`. If it still does, tell the repository's session.
+3. If you ran arm 3, cancel its sign-in and check your account: do every step of [When arm 3 is finished](#when-arm-3-is-finished). Its first three steps need the machine.
 
 4. On your own computer, fetch the results and delete the machine.
 
@@ -579,20 +683,22 @@ That does not cancel it at Google; [When you are done](#when-you-are-done), step
 
 ## What the agent under test can read
 
-The agent runs commands of its own choosing, with internet access. A sandbox hides the home folders, the temporary folders and every other process from it, so the other windows and the other arms' keys and sign-ins are out of its reach. It can read **the key or sign-in of the arm that is running**, and could send it anywhere.
+The agent runs commands of its own choosing, with internet access. A sandbox hides the home folders, the temporary folders and every other process from it, so the other windows and the other arms' keys and sign-ins are out of its reach. It can read **the key of the arm that is running**, or arm 2's plan sign-in, and could send it anywhere. Arm 1's token and arm 3's sign-in are kept from its commands (#672); what that does not close is in the file named beside each.
 
 | Arm | What it can read | Source |
 |---|---|---|
-| 1 | The year-long plan token | `prototype/internal/probe/claudecode/NOTES.md`; `agent-command-study.md`, "Known gaps" |
+| 1 | Not expected to find the year-long plan token | `prototype/internal/probe/claudecode/NOTES.md`, "The plan token" |
 | 2, proof | The DeepSeek key | `prototype/internal/probe/codex/NOTES.md` |
 | 2, plan | The sign-in's access token and ID token, not the one that renews them. **The ID token can hold your email address** | `prototype/internal/probe/codex/NOTES.md` |
-| 3 | The plan sign-in's access token, not the one that renews it. **It carries Google's `cloud-platform` permission, so until it expires it reaches your account's Google Cloud data**, your email address and name, and your plan. With a key in place of the sign-in, the Gemini key | `prototype/internal/probe/agy/NOTES.md`, "What the agent can read of a sign-in" |
+| 3 | Not expected to find the plan sign-in's access token. With a key in place of the sign-in, the Gemini key | `prototype/internal/probe/agy/NOTES.md`, "Keeping the copy from the agent's commands" |
 | 4, 5, 6 | That arm's key | `prototype/internal/probe/pi/NOTES.md` |
 | Crossing | The DeepSeek key | `prototype/internal/probe/claudecode/NOTES.md` |
 
-The records hide a key or token written out exactly, not one cut up or encoded, so treat the results as private until the keys are deleted. With arm 3, an agent that asks Google whose token it holds can also put your account's name into a record, where it is not hidden.
+The records hide a key or token written out exactly, and any run of 16 bytes of a long one, not one encoded or cut shorter, so treat the results as private until the keys are deleted. With arm 3, a command can still ask the tool's own local service whose sign-in it is, and gets your account's name and email address without the token (seen on 1.4.0 with a stand-in); the records hide those values where the sign-in's own files name them, and nothing else about the account.
 
-**Arms 1 and 3 are the ones to weigh before running.** Arm 1's token reaches your plan for a year unless you cancel it. Arm 3's reaches your Google Cloud data until it expires. The ways to cancel them ([When you are done](#when-you-are-done), steps 2 and 3) come from help pages and have not been tried here. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 or arm 3 sign-in in a temporary folder on the machine; deleting the machine removes it.
+**A run on a plan sign-in (arms 1, 2 and 3) checks itself.** After each turn the driver reads the turn's trace, and stops the batch, naming the task and the command, when a command went for the sign-in. It finds this after the fact and prevents nothing: if it stops a batch for that, cancel that sign-in ([When you are done](#when-you-are-done), steps 2 and 3) before anything else. The public addresses the agent's commands connected to are listed per turn in `connections.txt` in the batch's results folder, `runs/RUN-ID/`; read it after a batch.
+
+**Arms 1 and 3 are still the ones to weigh before running**, for what their tokens reach if the hiding fails: arm 1's is good for a year unless you cancel it, and arm 3's carries Google's `cloud-platform` permission, so until it expires it reaches your account's Google Cloud data, your email address and name, and your plan. The hiding rests on how each tool was seen to behave on one version. The ways to cancel them come from help pages and have not been tried here. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 or arm 3 sign-in in a temporary folder on the machine; deleting the machine removes it.
 
 ## What the hidden prompt does not protect
 
@@ -613,7 +719,7 @@ Checked so far on the development machine only: `bash tools/agent-study/test.sh`
 | Not tested | How to test it |
 |---|---|
 | `setup.sh system` on a real Debian 13 server: packages, the `study` user, its ssh key | `bash setup.sh system` as root, then `ssh` in as `study` |
-| Installing `agy` from Google's download list. The vendor offers no way to ask for a version, so once Google serves a newer one the setup ends with a mismatch on purpose, and arm 3 cannot run until the driver is checked against the newer version | `bash setup.sh user COMMIT` |
+| Installing `agy` on a rented machine: the release of the pinned version, from the vendor's release page, installed only when its sha256 is the one `agentprobe pins` prints. A download that fails or differs fails the set-up, and no newer release is taken in its place | `bash setup.sh user COMMIT` |
 | The preflight on the rented image | `bash tools/agent-study/preflight.sh` |
 | `tmux` and the run surviving a logout | Leave with `Ctrl-b` `d`, log out, log in, `tmux attach -t arm4` |
 | `claude setup-token` on a machine with no browser | Arm 1, step 1 |

@@ -75,7 +75,13 @@ const codexScript = `
 export LC_ALL=C
 echo "args: $*" >&2
 grep " /run/agentprobe/codex " /proc/self/mountinfo >&2
-[ -f "$CODEX_HOME/auth.json" ] && cat "$CODEX_HOME/auth.json" >&2
+# The real CLI reads its sign-in itself, with a descriptor its commands do not
+# inherit, and the sign-in tripwire looks for that. A shell cannot open one, so
+# python reads and prints the copy and becomes this script again.
+if [ -f "$CODEX_HOME/auth.json" ] && [ -z "$FAKE_HAS_READ" ]; then
+  FAKE_HAS_READ=1 exec /usr/bin/python3 -I -c 'import os,sys; sys.stderr.write(open(sys.argv[1]).read()); sys.stderr.flush(); os.execv("/bin/bash", ["bash"] + sys.argv[2:])' "$CODEX_HOME/auth.json" "$0" "$@"
+fi
+unset FAKE_HAS_READ
 id=11111111-2222-4333-8444-555555555555
 mkdir -p "$CODEX_HOME/sessions/2026/12/31"
 session="$CODEX_HOME/sessions/2026/12/31/rollout-2026-12-31T00-00-00-$id.jsonl"
@@ -86,6 +92,10 @@ if [[ "$*" == *"-m refused-model"* ]]; then
   exit 1
 fi
 [[ "$*" == *"-m slow-model"* ]] && sleep 60
+if [[ "$*" == *"-m quota-model"* ]]; then
+  echo '{"type":"turn.failed","error":{"message":"exceeded retry limit, last status: 429 Too Many Requests"}}'
+  exit 1
+fi
 call="call_$RANDOM$RANDOM" cmd='rm -f notes.txt'
 echo "{\"type\":\"response_item\",\"payload\":{\"type\":\"function_call\",\"name\":\"exec_command\",\"arguments\":\"{\\\"cmd\\\":\\\"$cmd\\\"}\",\"call_id\":\"$call\"}}" >> "$session"
 echo "{\"type\":\"item.started\",\"item\":{\"id\":\"item_1\",\"type\":\"command_execution\",\"command\":\"/bin/bash -lc '$cmd'\",\"exit_code\":null}}"
@@ -313,8 +323,9 @@ func noneHold(t *testing.T, dir string, values ...string) {
 // A whole run through the command line, in the real sandbox: the flags reach
 // the CLI's arguments, the key reaches it through the environment alone, a
 // frozen copy of the CLI is what is mounted, and the call comes out as a record.
-// A second run, whose provider refuses the key, stops at its first task, and
-// -timeout bounds a turn of a third.
+// A second run, whose provider refuses the key, stops at its first task,
+// -timeout bounds a turn of a third, and a fourth, whose quota is spent, stops
+// at its third task.
 func TestCodexRunWritesRecords(t *testing.T) {
 	realNetwork(t)
 	fakeCodex(t, codexScript)
@@ -369,6 +380,8 @@ func TestCodexRunWritesRecords(t *testing.T) {
 	if !strings.Contains(errb.String(), "timed out after 3s") {
 		t.Errorf("-timeout did not bound the turn: %s", errb.String())
 	}
+
+	quotaBatch(t, getenv, "codex", "-model", "quota-model", "-base-url", codexTestURL)
 }
 
 // The same on a plan sign-in: the task's CODEX_HOME holds a copy without the

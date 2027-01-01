@@ -9,9 +9,10 @@ import (
 
 // What of a plan sign-in's tokens the drivers that use one give the Redactor.
 
-// Piece is the length of the pieces a long secret is also redacted in: any
-// run of 2*Piece-1 bytes of it holds one whole, so a cut copy keeps under
-// that much.
+// Piece is the length of the pieces a long secret is also listed in, and the
+// length a secret has before the Redactor masks runs of it (Fragment). The
+// pieces serve what matches a listed secret exactly, such as the command lines
+// probe.Tripwire quotes.
 const Piece = 32
 
 // Pieces cuts a secret of at least 2*Piece bytes into the pieces to redact.

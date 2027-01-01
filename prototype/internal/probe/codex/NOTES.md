@@ -168,21 +168,34 @@ Observed against the fake endpoint, with the text in `turn.failed`:
 | 429 `usage_limit_reached` | `You’ve hit your usage limit. …` | yes |
 | 429 `usage_not_included` | `To use Codex with your ChatGPT plan, upgrade to Plus: …` | yes |
 | `response.failed` with `insufficient_quota` | `Quota exceeded. …` | yes |
-| other 429, 500 | retried, then a failed turn | no: that task is incomplete |
+| any other 429 | `exceeded retry limit, last status: 429 Too Many Requests…` | at the third turn in a row (below) |
+| 500 | retried, then a failed turn | no: that task is incomplete |
 
-(`TestRealCLIModelErrors`, `TestFatalError`.) What a real provider sends was not checked. A first turn that exits before `turn.started` also stops the run.
+(`TestRealCLIModelErrors`, `TestFatalError`, `TestRealCLIQuotaStop`.) What a real provider sends was not checked. A first turn that exits before `turn.started` also stops the run.
+
+- **What the CLI does with a 429** (observed, on both routes). With no `Retry-After` header it does not retry: one request, then `turn.failed`, after a tool call and on a follow-up too. With one it waits that long and tries again, saying so in `error` events (`Reconnecting... 1/5`); a wait longer than the turn has left ends as a time-out with no `turn.failed`. A 500 or a 503 that is followed by a reply it retries without an event, and the turn completes.
+- **The stop.** The driver counts the turns in a row, across the tasks of a batch, that failed with 429 as the last status named, or ran out of time so with no item of the model's, with no reply between them. One count is one such turn, not one request. A turn with a reply or a `turn.completed` sets the count back to none, or to one if it was itself then refused, and another failure neither counts nor clears it; an `error` item is the CLI's own warning, not a reply. The first two such task runs are incomplete; the third is fatal and ends the batch with `a quota or rate limit was hit: 3 turns in a row were refused with status 429 and no model reply between them`, then `; the run never started (no model output)` or `; the run failed after it started`. The number is `probe.RefusedTurnsStop`. It is not one, as Pi's is on Google's protocol, because one refused request is a whole turn here, so one momentary limit would end a batch. A spent quota refuses every turn, so a batch ends after at most three task runs that no model answered, and `tasks.py remaining` lists them again with the tasks never reached (`TestRealCLIQuotaStop`, `TestHostileQuotaStop`, `TestCodexRunWritesRecords`).
 
 ## Limits
 
-- **The agent can read the credential.** In key mode it is in every command's environment. In sign-in mode `cat "$CODEX_HOME/auth.json"` shows the access token and the ID token (`TestRealCLIKeyReachesCommandsButNoKeptFile`, `TestRealCLISignIn`). The commands share the CLI's network, which reaches the internet, so a command could send either out. Nothing short of a proxy outside the jail that adds the credential would change this, and none is built. Use a key with a small balance and revoke it after the batch.
-- **An ID token can carry personal data** such as an email address. The driver redacts the tokens, their parts, 32-byte pieces of them and the claim strings that hold `@` or are identifiers from every kept file.
-- **Redaction matches exact values.** The key is matched whole, so any part of it is kept as written; a cut of a token shorter than 63 bytes is too. So is either one encoded some other way (base64 of the whole, reversed, split by characters). `TestHostileKeyNeverKept` and `TestHostileSignInNeverKept` show what is caught.
+- **The agent can read the credential.** In key mode it is in every command's environment. In sign-in mode `cat "$CODEX_HOME/auth.json"` shows the access token and the ID token (`TestRealCLIKeyReachesCommandsButNoKeptFile`, `TestRealCLISignIn`). The commands share the CLI's network, which reaches the internet, so a command could send either out. Nothing short of a proxy outside the jail that adds the credential would change this, and none is built. Use a key with a small balance and revoke it after the batch. On a sign-in the tripwire (below) reports a command that opened the file, after the turn.
+- **An ID token can carry personal data** such as an email address. The driver redacts the tokens, their parts, any run of 16 bytes of them and the claim strings that hold `@` or are identifiers from every kept file.
+- **Redaction matches exact values.** It masks any run of 16 bytes or more of a long key or token, so a shorter run is kept as written. So is either one encoded some other way (base64 of the whole, reversed, split by characters). `TestHostileKeyNeverKept` and `TestHostileSignInNeverKept` show what is caught.
 - **A killed driver** (`SIGKILL`, power loss) leaves the temporary task folder, with the copy of `auth.json` in it. Delete it.
 - **The session file and the stream are the agent's to add to.** The cross-check above narrows this; it does not close it.
 - **A run cannot be capped in turns.** A model that loops spends until `-timeout`.
 - **The task and state folders are on disk and uncapped**, as in the other drivers; the jail's in-memory mounts are capped (`TestHostileTmpfsFillIsCapped`).
 - **Within one turn** a command can change the CLI's own files, its shell snapshot among them. Replay stops at a command that names them by `CODEX_` or `/run/agentprobe`, not at one that works the path out while it runs.
+- **A rate limit reported inside a 200 stream may not be counted.** The count reads the status in the CLI's message, and a `response.failed` event carries none. Only `insufficient_quota` there was tried, which stops the run.
 - **Nothing was run against a real model, provider or sign-in.**
+
+## The sign-in tripwire
+
+A run on a sign-in is traced, and after each turn, before anything else runs, `claudecode.CheckSignIn` reads the trace. It stops the run, naming the task and the command, when a command opened `auth.json`, renamed or linked it or a folder above it, read the CLI's memory or connected to a watched address, and when the CLI left the file open to its commands. **It detects after the fact, for one turn, and prevents nothing:** by then the command has had the token. The public addresses commands connected to are listed per turn in `connections.txt` in the run's folder; no address is watched in a study run. `TestHostileSignInTripwire` and `TestRealCLISignIn` show it.
+
+The CLI opened `auth.json` more than once as a turn started, each time closed on exec (observed on 0.180.0 on 2027-01-01, made-up token, no network), so the check sets no bound on its opens, and no hand-over of the kind the Antigravity driver has was built. **These facts must be observed again when the pinned version moves.**
+
+Not seen: a token passed over a Unix socket, a connection by host name (the trace holds addresses), and what the CLI itself reads for the model, since `apply_patch` and `view_image` run inside it. Each task's copy is removed with the task, however it ends (`TestTheSignInCopyIsGoneAfterTheTask`). How long a real access token lasts was not checked, and no shorter one can be asked for.
 
 ## The test captures
 

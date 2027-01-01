@@ -83,6 +83,19 @@ driver() { # NAME: prints why NAME is not ready, or nothing
 		echo "not at its pinned version: $(grep -F MISMATCH "$logs/$name.version" | tr -s ' ' | tr '\n' ';')"
 		return 0
 	fi
+	# Its sign-in run refuses a machine where a command could read the CLI's
+	# memory (AGENT_STUDY_ROOT stands in for / in the tests).
+	if [ "$name" = agy ] || [ "$name" = claude ]; then
+		local scope
+		scope=$(cat "${AGENT_STUDY_ROOT:-}/proc/sys/kernel/yama/ptrace_scope" 2>/dev/null) || scope=unreadable
+		case "$scope" in
+		1 | 2 | 3) ;;
+		*)
+			echo "kernel.yama.ptrace_scope is $scope; a run on its sign-in needs 1 or more (as root: bash setup.sh system)"
+			return 0
+			;;
+		esac
+	fi
 	if ! out=$(go test -list '^TestRealCLI' "./internal/probe/$pkg" 2>&1); then
 		printf '%s\n' "$out" >"$logs/$name.log"
 		echo "its tests do not build; see $logs/$name.log"

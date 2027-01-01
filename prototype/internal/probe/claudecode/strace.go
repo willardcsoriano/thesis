@@ -6,7 +6,7 @@ import (
 	"synapseos/internal/probe"
 )
 
-// Execve reads `strace -f -e trace=execve -o FILE` output and returns argv[0]
+// Execve reads the jail's strace record and returns argv[0]
 // of every successful execve, in order. It covers the whole process tree,
 // the CLI's own helpers (its shell, ripgrep, git) included, so it is a
 // turn-level list, not a per-command one. It is probe.ParseExecve: a call

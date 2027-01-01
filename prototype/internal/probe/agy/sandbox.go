@@ -31,6 +31,15 @@ import (
 // checked on (NOTES.md).
 const TestedVersion = "1.4.0"
 
+// The sha256 of that release for Linux on x86-64: of the archive the study
+// machine downloads, and of the program inside it (NOTES.md, "Installation").
+// tools/agent-study/setup.sh reads both from `agentprobe pins` and installs
+// nothing that differs. They change with TestedVersion.
+const (
+	ArchiveSHA256 = "fd96967583c1eed94733c039638fa59b71ddbd823c75ebc8dd0e677463565aad"
+	ProgramSHA256 = "60e72242f07c131f75afcd9a9e425d6ee097a1a1b3190ea98ae78fa4180bbfa8"
+)
+
 // KeyEnv carries the Gemini API key in the operator's environment. In the
 // sandbox it becomes apiKeyEnv, never argv or a file.
 const KeyEnv = "AGENTPROBE_AGY_API_KEY"
@@ -268,22 +277,21 @@ func Hosts() []byte {
 func hostsFile(w claudecode.Workdir) string { return filepath.Join(w.Root, "hosts") }
 
 // PrepareHome writes what the sandbox needs before it first runs: in the
-// state folder outside the fixture, the CLI's settings for a key, or the
-// sign-in's copy (with which the CLI needs no settings), and the hosts file,
-// which the sandbox gets read-only. None is written again: the state folder
-// is the agent's to change after that, and nothing in it goes back to the
+// state folder outside the fixture, the CLI's folders and, for a key, its
+// settings, and the hosts file, which the sandbox gets read-only. A sign-in's
+// copy is not written here: HandOver gives it to each invocation (with it the
+// CLI needs no settings). None of this is written again: the state folder is
+// the agent's to change after that, and nothing in it goes back to the
 // operator's folder.
 func PrepareHome(w claudecode.Workdir, a Auth) error {
 	dir := filepath.Join(w.State(), filepath.Base(geminiDir))
 	if err := os.MkdirAll(filepath.Join(dir, "antigravity-cli"), 0o700); err != nil {
 		return err
 	}
-	name, content := "antigravity-cli/settings.json", Settings()
-	if a.SignIn != nil {
-		name, content = tokenFile, a.SignIn.copy
-	}
-	if err := os.WriteFile(filepath.Join(dir, name), content, 0o600); err != nil {
-		return err
+	if a.SignIn == nil {
+		if err := os.WriteFile(filepath.Join(dir, "antigravity-cli/settings.json"), Settings(), 0o600); err != nil {
+			return err
+		}
 	}
 	return os.WriteFile(hostsFile(w), Hosts(), 0o644)
 }
