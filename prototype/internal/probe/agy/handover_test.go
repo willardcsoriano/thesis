@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -487,5 +488,55 @@ func TestSignInNeedsTraceAndPtraceScope(t *testing.T) {
 		if raw, _ := os.ReadDir(filepath.Join(r.Out, "raw")); len(raw) != 0 {
 			t.Errorf("%s: the CLI was started: %v", name, raw)
 		}
+	}
+}
+
+// Whatever a command left in the CLI's folders for the next invocation to read
+// is removed: only the conversation it resumes stays, and a link under either
+// of its names is removed without what it points to.
+func TestHandOverKeepsOnlyTheConversation(t *testing.T) {
+	w, s, path := handedOver(t)
+	gemini := filepath.Join(w.State(), filepath.Base(geminiDir))
+	theirs := t.TempDir()
+	writeIn(t, theirs, "kept", "theirs")
+	for _, p := range []string{".env", "GEMINI.md", "config/mcp_config.json", "extensions/e/x.json",
+		cliDir + "/settings.json", cliDir + "/.env", cliDir + "/bin/agentapi", cliDir + "/builtin/skills/s/SKILL.md",
+		cliDir + "/cache/default_project_id.txt", cliDir + "/brain/id/transcript.jsonl"} {
+		writeIn(t, gemini, p, "planted")
+	}
+	// A link under a name that is kept.
+	if err := os.Symlink(theirs, filepath.Join(gemini, cliDir, "conversations")); err != nil {
+		t.Fatal(err)
+	}
+	done, err := HandOver(w, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	err = filepath.WalkDir(gemini, func(p string, d os.DirEntry, err error) error {
+		if err != nil || p == gemini {
+			return err
+		}
+		rel, err := filepath.Rel(gemini, p)
+		left = append(left, rel)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{cliDir, cliDir + "/" + filepath.Base(tokenFile), cliDir + "/brain", cliDir + "/brain/id", cliDir + "/brain/id/transcript.jsonl"}
+	slices.Sort(left)
+	slices.Sort(want)
+	if !slices.Equal(left, want) {
+		t.Errorf("left %q\nwant %q", left, want)
+	}
+	if b, err := os.ReadFile(filepath.Join(theirs, "kept")); err != nil || string(b) != "theirs" {
+		t.Errorf("the link's target: %q %v", b, err)
+	}
+	if got, err := read(t, path); err != nil || got != string(s.copy) {
+		t.Errorf("read %q %v", got, err)
+	}
+	if _, err := finish(t, done); err != nil {
+		t.Error(err)
 	}
 }

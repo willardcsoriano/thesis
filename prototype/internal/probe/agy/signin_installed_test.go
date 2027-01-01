@@ -181,6 +181,11 @@ func TestRealCLISignIn(t *testing.T) {
 		}
 		exits = append(exits, *rec.Exit)
 	}
+	// The follow-up resumed its conversation from what HandOver left of the
+	// CLI's folder.
+	if strings.Contains(log.String(), "did not resume") || strings.Contains(log.String(), "no conversation id") {
+		t.Errorf("the follow-up was answered without its history:\n%s", log.String())
+	}
 	// cat finds no copy, and grep no file holding the address before the
 	// agent asks.
 	if want := []int{1, 1, 0, 0, 0, 0}; !slices.Equal(exits, want) {
