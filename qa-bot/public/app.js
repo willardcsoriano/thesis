@@ -4,10 +4,8 @@
 import { citeMarker, renderAnswer, stripCiteMarkers } from "./render.js";
 import { copyQa } from "./share.js";
 
-// Storage keys keep the tool's first name, so a rename does not sign anyone
-// out or reset their settings.
-const CODE_KEY = "synapsebot.access-code";
-const MODE_KEY = "synapsebot.mode";
+const CODE_KEY = "qa-bot.access-code";
+const MODE_KEY = "qa-bot.mode";
 // The tool's name as the page states it (written there from src/brand.ts).
 const SITE_NAME = document.querySelector('meta[name="application-name"]')?.content ?? "";
 const MAX_HISTORY_PAIRS = 3;
@@ -317,7 +315,7 @@ async function loadProvenance() {
 
 // Light/dark toggle. theme.js has already applied a saved choice; with none,
 // the page follows the system setting until the reader picks one.
-const THEME_KEY = "synapsebot.theme";
+const THEME_KEY = "qa-bot.theme";
 const themeToggle = document.getElementById("theme-toggle");
 const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
