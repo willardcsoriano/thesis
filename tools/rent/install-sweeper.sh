@@ -2,13 +2,34 @@
 # Installs a systemd user timer that runs sweep.sh every 30 minutes, so a test
 # server whose rent.sh never came back to delete it is deleted anyway. User
 # level: no root, nothing outside ~/.config/systemd/user. Run again to update;
-# --remove takes it out.
+# --remove takes it out. Either way, a sweeper installed under a legacy unit name
+# (names.sh) is taken out too, so that two never run.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=tools/rent/names.sh
+. "$here/names.sh"
 units=~/.config/systemd/user
+
+# Stops, disables and deletes a sweeper's units, where this machine has them. A
+# timer that cannot be disabled keeps its files: deleting them would hide a
+# timer that may still run.
+remove_units() { # unit name
+  if [ -e "$units/$1.timer" ]; then
+    systemctl --user disable --now "$1.timer" ||
+      { echo "could not disable $1.timer; its files are left in $units" >&2; exit 1; }
+  elif [ ! -e "$units/$1.service" ]; then
+    return 0
+  fi
+  # A sweep under way may finish or not: the next one takes what it left.
+  systemctl --user stop "$1.service" || true
+  rm -f "$units/$1.service" "$units/$1.timer"
+  echo "removed $1"
+}
+
 if [ "${1:-}" = --remove ]; then
-  systemctl --user disable --now synapse-rent-sweep.timer 2>/dev/null || true
-  rm -f "$units/synapse-rent-sweep.service" "$units/synapse-rent-sweep.timer"
+  for unit in "$SWEEP_UNIT" "${LEGACY_SWEEP_UNITS[@]}"; do
+    remove_units "$unit"
+  done
   systemctl --user daemon-reload
   echo "sweeper removed"
   exit 0
@@ -32,9 +53,9 @@ if [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" != yes ];
   echo "warning: lingering is off, so the timer runs only while you are logged in (loginctl enable-linger)" >&2
 fi
 mkdir -p "$units"
-cat > "$units/synapse-rent-sweep.service" <<EOF
+cat > "$units/$SWEEP_UNIT.service" <<EOF
 [Unit]
-Description=Delete rented SynapseOS test servers past their lifetime
+Description=Delete rented Recoverability Analysis servers past their lifetime
 
 [Service]
 Type=oneshot
@@ -42,9 +63,9 @@ Environment=PATH=$(dirname "$hcloud_bin"):/usr/local/bin:/usr/bin:/bin
 Environment=HCLOUD_CONTEXT=$context
 ExecStart=/usr/bin/env bash $here/sweep.sh
 EOF
-cat > "$units/synapse-rent-sweep.timer" <<EOF
+cat > "$units/$SWEEP_UNIT.timer" <<EOF
 [Unit]
-Description=Sweep rented SynapseOS test servers every 30 minutes
+Description=Sweep rented Recoverability Analysis servers every 30 minutes
 
 [Timer]
 OnBootSec=5min
@@ -55,6 +76,11 @@ Persistent=true
 WantedBy=timers.target
 EOF
 systemctl --user daemon-reload
-systemctl --user enable --now synapse-rent-sweep.timer
-systemctl --user list-timers synapse-rent-sweep.timer --no-pager
+systemctl --user enable --now "$SWEEP_UNIT.timer"
+# Only now that the new timer runs: a failure above leaves the old one guarding.
+for unit in "${LEGACY_SWEEP_UNITS[@]}"; do
+  remove_units "$unit"
+done
+systemctl --user daemon-reload
+systemctl --user list-timers "$SWEEP_UNIT.timer" --no-pager
 echo "sweeping hcloud context $context"

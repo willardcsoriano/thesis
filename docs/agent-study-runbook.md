@@ -81,18 +81,20 @@ The `hold.sh` commands in this document are all typed **on the development machi
 
 A `hold.sh` command needs two settings, and on the development machine neither has to be typed:
 
-- **The rental context** is read from the installed sweeper. `HCLOUD_CONTEXT=synapse-rent` in front of a command does no harm; any other name is refused.
-- **The SSH key** is found by itself when the machine holds exactly one key the provider knows, whatever its name. If a command stops with `RENT_SSH_KEY is needed`, it lists the keys held; put `RENT_SSH_KEY=NAME` in front with one of them. The development machine's rental key is `synapse-rent-dev`; `synapse-rent` is the laptop's.
+- **The rental context** is read from the installed sweeper. Naming that same context with `HCLOUD_CONTEXT=…` in front of a command does no harm; any other name is refused.
+- **The SSH key** is found by itself: the one named `recoverability-rent` (or `synapse-rent`, its name before 2027-01-01) when the machine holds it, and otherwise the only key the provider knows that the machine holds, whatever its name. If a command stops with `RENT_SSH_KEY is needed`, it lists the keys held; put `RENT_SSH_KEY=NAME` in front with one of them.
 
 Two things on that computer make the deletion at the deadline work:
 
-- **The sweeper,** a timer on that computer that deletes machines past their time, every 30 minutes. `create` refuses unless it is installed and current. Install it, or update it, from the repository's folder, replacing `CONTEXT` with the name of the `hcloud` context that holds the rental token (this repository's records call it `synapse-rent`):
+- **The sweeper,** a timer on that computer that deletes machines past their time, every 30 minutes. `create` refuses unless it is installed and current. Install it, or update it, from the repository's folder, replacing `CONTEXT` with the name of the `hcloud` context that holds the rental token (the rental project's is `recoverability-study`):
 
   ```bash
   HCLOUD_CONTEXT=CONTEXT bash tools/rent/install-sweeper.sh
   ```
 
   Run it from the repository's main folder, not from a temporary copy of it: the timer runs the script from the folder it was installed from, and a held machine has no other guard. It runs only while your computer is on, so have it on around the deadline. If the installer warns that lingering is off, it also needs you to be logged in.
+
+  A sweeper installed before 2027-01-01 has the old unit name: `create` and `extend` refuse until the command above has been run again, which installs the new one and removes the old one. The timer watches one context only, so before giving it a different one, make sure no machine is left in the project it watched.
 - **The provider token.** It must stay able to delete servers for as long as a machine is held. If you revoke it, let it expire or make it read-only, nothing can delete the machine at its deadline, and it goes on billing. If you usually switch it back to read-only after renting, wait until the machine has been deleted.
 
 1. Get the code of the version the machine will run (40 letters and digits).
