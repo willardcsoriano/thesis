@@ -51,6 +51,29 @@ usage() {
 
 # --- system, as root -------------------------------------------------------
 
+# A run on a plan sign-in hands each turn its copy of the token once; a command
+# the agent runs must then not read it from the CLI's memory, which needs
+# kernel.yama.ptrace_scope of 1 or more. A stricter setting is left as it is.
+restrict_ptrace() { # ROOT
+	local scope=$1/proc/sys/kernel/yama/ptrace_scope
+	local conf=$1/etc/sysctl.d/90-agent-study-ptrace.conf
+	local line='kernel.yama.ptrace_scope = 1' now
+	if ! now=$(cat "$scope" 2>/dev/null); then
+		say "warning: $scope cannot be read; a run on a plan sign-in will refuse this machine"
+		return 0
+	fi
+	case "$now" in
+	0 | 1) ;;
+	*) return 0 ;;
+	esac
+	mkdir -p "${conf%/*}"
+	[ "$(cat "$conf" 2>/dev/null)" = "$line" ] || printf '%s\n' "$line" >"$conf"
+	if [ "$now" = 0 ]; then
+		say "setting $line"
+		printf '1\n' >"$scope"
+	fi
+}
+
 system_setup() {
 	[ "$(id -u)" = 0 ] || die "'system' must run as root"
 	# AGENT_STUDY_ROOT stands in for / in the tests.
@@ -78,6 +101,8 @@ system_setup() {
 	case " $(id -nG "$STUDY_USER") " in
 	*" sudo "*) die "$STUDY_USER is in the sudo group; the agents run as this user and must not be" ;;
 	esac
+
+	restrict_ptrace "$root"
 
 	# Root writes into the user's folder here, so a link planted there by
 	# that user must not send the write somewhere else.
