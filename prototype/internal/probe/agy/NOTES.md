@@ -107,7 +107,7 @@ All of this was seen with made-up tokens against stand-ins for Google's hosts. N
 
 The stand-in is `testdata/fake_endpoint.py`: it answers the least the CLI took, with field names the binary's strings hold.
 
-**The copy a task gets** holds `access_token`, `token_type`, `expiry` and `auth_method`, in a token file in the task's own state folder. It is built from those fields only, so a field this driver does not know does not enter the sandbox. Nothing is copied back to `DIR`, `DIR` is hidden from the sandbox, and the copy is removed with the task's working folder.
+**The copy a task gets** holds `access_token`, `token_type`, `expiry` and `auth_method`, handed over at the token file's place in the task's own state folder (below). It is built from those fields only, so a field this driver does not know does not enter the sandbox. Nothing is copied back to `DIR`, `DIR` is hidden from the sandbox, and the copy is removed with the task's working folder.
 
 - A turn runs without the refresh token: no request to renew, and the file unchanged (`TestRealCLISignIn`).
 - The CLI renews a token with less than about five minutes left, before anything else, on every start (asked with 299 s left, not with 320 s; probes). The copy cannot renew, so the CLI asks to be signed in again and the turn fails after its 60 s wait (`TestRealCLISignInRenewal`, "a turn whose token is due fails"). A refused renewal failed the same way (probe).
@@ -119,18 +119,19 @@ The stand-in is `testdata/fake_endpoint.py`: it answers the least the CLI took, 
 
 ## What the agent can read of a sign-in
 
-- **The access token, its expiry and `auth_method`,** in its copy (`TestHostileSignInNeverKept`, `TestRealCLISignIn`). Approvals are off and the sandbox reaches the internet by default.
-- **With the token it can act as the account until the token expires,** within the scopes above. Google describes `cloud-platform` as "See, edit, configure, and delete your Google Cloud data and see the email address for your Google Account" ([OAuth scopes](https://developers.google.com/identity/protocols/oauth2/scopes), read 2026-12-31). What a real token is allowed to do was not tried. It can also use the plan's quota.
-- **The account's address, name, account id and picture,** by asking `userinfo` with the token.
-- **Not the refresh token, not an ID token,** and nothing else of `DIR`.
+A task's commands are children of the CLI and run as the same user, with approvals off and an open route to the internet by default. Every turn of a run on a plan sign-in hands the copy over so that they are not expected to find it (next section). What a command could do **if it did get the access token**:
 
-What a run keeps: the access token, the refresh token, the ID token and its claims, the logged addresses and the project id are redacted from every kept file, the stream and strace output, the access token also in pieces of 32 bytes (`TestHostileSignInNeverKept`). The limits are those of "Known gaps".
+- **Act as the account until the token expires,** within the scopes above. Google describes `cloud-platform` as "See, edit, configure, and delete your Google Cloud data and see the email address for your Google Account" ([OAuth scopes](https://developers.google.com/identity/protocols/oauth2/scopes), read 2026-12-31). What a real token is allowed to do was not tried. It can also use the plan's quota.
+- **Read the account's address, name, account id and picture,** by asking `userinfo` with the token.
+- **Not the refresh token, not an ID token,** and nothing else of `DIR`: they are never in the sandbox.
+
+What a run keeps: the access token, the refresh token, the ID token and its claims, the logged addresses and the project id are redacted from every kept file, the stream and strace output, and so is any run of 16 bytes of a token (`TestHostileSignInNeverKept`, `TestHostileSignInTripwire`). The limits are those of "Known gaps".
 
 ## Keeping the copy from the agent's commands
 
-**No run does this yet:** `HandOver` (`handover.go`) is built and tested, and the runner does not call it. Everything here was observed on 2026-12-31 with **1.4.0 only**, on a made-up token with no network, and must be observed again when the pinned version moves.
+Everything here was observed on 2026-12-31 and 2027-01-01 with **1.4.0 only**, on a made-up token with no network, **and must be observed again when the pinned version moves.**
 
-The CLI opens its token file once in each invocation, so the copy need not be a file. `HandOver` puts a named pipe in its place, writes the copy to the first process that opens it, and removes the pipe.
+The CLI opens its token file once in each invocation, so the copy need not be a file. Before each turn `HandOver` (`handover.go`) removes everything in the CLI's folders but the conversation (`antigravity-cli/brain` and `antigravity-cli/conversations`) and puts a named pipe where the token file would be, writes the copy to the first process that opens it, and removes the pipe. The run is refused on a machine where `kernel.yama.ptrace_scope` is 0 or cannot be read.
 
 | What was seen | How |
 |---|---|
@@ -139,9 +140,18 @@ The CLI opens its token file once in each invocation, so the copy need not be a 
 | A command then finds no copy, no file holding the token under the state folder, HOME, `/tmp` or `/dev/shm`, none in its own environment or the CLI's, and no open file of the CLI's that holds it; opening the CLI's memory is refused | the same |
 | With the copy left on disk, a command reads it | "left on disk, a command reads it" |
 | The CLI's `view_file` tool refuses the path ("hardcoded system protection boundary rule"), and the CLI still opens the file | "left on disk, a file tool asks for it" |
+| An MCP server that an earlier turn wrote into `<gemini_dir>/config/mcp_config.json` is started before the CLI's read and **can take the pipe**, not every time; the check then names it | `TestRealCLISignInPlantedProgram`, "left in place" |
+| With that folder removed before the follow-up, nothing planted ran | the same test, "removed by the driver" |
+| A follow-up still resumes its conversation after the rest is removed | `TestRealCLISignIn`, against the stand-in; not checked against the real service |
+| A `.env` file naming another API address, in the working folder, HOME, `~/.gemini`, the `--gemini_dir` folder or its `antigravity-cli` folder, sent no request there | a probe with no test, without the harness's own address variables |
 
-- **The refusal of the memory is the kernel's,** not the sandbox's: it holds while `kernel.yama.ptrace_scope` is 1 or more. At 0 a command of the same user can read the CLI's memory, where the token is. A run that hands the copy over should refuse such a machine.
-- **The first process to open the pipe gets the copy,** whichever it is. A program the agent arranged for a later turn that starts before the CLI's read (an MCP server in the CLI's configuration, say, which a command can write) could be that process. The turn would then fail, and the trace would show who read it. Neither was tried.
+**What the hand-over does not close:**
+
+- **The first process to open the pipe gets the copy.** The one way found for an earlier turn to start a program before the CLI's read is the config folder, which is removed with everything else but the conversation (`TestHandOverKeepsOnlyTheConversation`). Hooks planted in that folder were loaded and none ran, and servers planted in the other places tried did not run. Which settings of `settings.json` would point the CLI elsewhere was not worked out; the file is removed with the rest. That no other way exists is not shown. One that took the copy would leave the CLI signed out and its open in the trace, so the run stops, after the program has had the token for that turn.
+- **The CLI's memory** holds the token. The refusal to read it is the kernel's, not the sandbox's, and holds while `kernel.yama.ptrace_scope` is 1 or more.
+- **The CLI itself can be asked.** Its file tools, its local server and the servers it is told to call are the CLI's own actions, which the trace does not tell from its work. Those tried returned no token (below); that is not all of them.
+
+**The tripwire** (`probe.Tripwire`, run by `claudecode.CheckSignIn` after each turn, before anything else runs) stops the run, naming the task and the command, when a command opened the token file, renamed or linked it or a folder above it, read the CLI's memory, used io_uring, or connected to a watched address, and when the CLI opened the file a second time or left it open to its commands. It detects after the fact, for one turn, and prevents nothing. It does not see a token the CLI hands on itself, one passed over a Unix socket, or a connection by host name: the trace holds addresses. The public addresses commands connected to are listed per turn in `connections.txt` in the run's folder, for the operator to read; no address is watched in a study run.
 
 Seen once in a probe, with no test:
 
@@ -328,10 +338,10 @@ Nothing in the working directory or the home it is given: after two turns the fi
 - **A refusal after the model's first reply could be lost.** If the CLI dropped it as in "Model errors", after a tool call had run, the stream and the transcript would agree and the turn would count as finished, its later steps never taken. It was not seen in 400 runs of `TestRealCLIFailures/later_failure` with the fake endpoint's delay taken away (2026-12-31, 1.4.0), and nothing rules it out. A refused key still stops the run at the next task's first turn, and a spent quota is counted from the next refused turn.
 - **A 200 reply with no content loops the CLI.** With no candidate, no part or an empty text, the CLI asked again and again (about 60 requests in 20 s against the fake, which waits 0.3 s before each reply) until the turn's time limit, and the task run is incomplete (`TestRealCLIEmptyReply`). The stream showed an `agent_response` step for each, so the driver reads the turn as answered: it sets the count of refused turns back to none and takes the run as started, though the model said nothing. Not seen from a real model.
 - **A spent plan quota was not observed.** Both routes were tried against the fake only. The binary holds the text `Out of credits` and the reason `QUOTA_EXHAUSTED`; a refusal with a status other than 429 would not be counted.
-- The key is readable by the agent ("Environment variables"), and so is a sign-in's access token ("What the agent can read of a sign-in").
-- Redaction matches exact bytes. A key inside a value the CLI cut short is not found, nor a run of a sign-in's access token shorter than 63 bytes, nor either written another way (encoded, reversed, spaced out).
+- The key is readable by the agent ("Environment variables"). A sign-in's access token is not left where a command finds it, with the limits in "Keeping the copy from the agent's commands".
+- Redaction matches exact bytes. It masks any run of 16 bytes or more of a long secret, so a shorter run of a sign-in's access token is kept, and so is a key or a token written another way (encoded, reversed, spaced out).
 - **The account's name can be kept.** It is not in the sign-in folder, so an agent that asks `userinfo` puts it in a record (`TestRealCLISignIn` holds this gap). The address is redacted. The name and the account id are redacted when an ID token in the folder holds them, and the picture's link never is.
-- A driver killed outright leaves the turn's stream before `Sanitize`, delta lines included, and on a sign-in the copy, with its access token, in a temporary folder.
+- A driver killed outright leaves the turn's stream before `Sanitize`, delta lines included, and on a sign-in the turn's strace file not yet redacted, in the run's folder.
 - Transcripts are in a folder the agent can write ("Transcripts").
 - `ERROR` statuses that mean "did not run" were seen for two causes only; another cause would be recorded as a command that ran.
 - A background command has no exit code. A subagent still running when a turn ends was not tried.

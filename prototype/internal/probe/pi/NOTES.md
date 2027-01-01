@@ -186,7 +186,7 @@ Pi's error text is the Google SDK's: the whole body as JSON, with no status in f
 
 - **No turn limit.** No flag or setting for one was found (`--help`, `docs/settings.md`, `docs/cli.md`). `-max-turns` is refused, and `-timeout` alone bounds what a turn can spend. That is accepted for the study (2026-12-31): the wall-clock limit per invocation and a small prepaid balance on a study-only key bound the spend, and the driver gets a tool-call cap of its own only if a pilot shows a runaway.
 - **Partial events are dropped from the saved stream** (`message_update`, `tool_execution_update`): a key the model writes into a reply arrives in pieces that redaction cannot match. The stream file holds them while the turn runs, and keeps them if `agentprobe` itself is killed.
-- **Redaction replaces the exact value only.** A key cut in two is left in part: Pi shows only the last 50 KB or 2000 lines of a long output (`docs/extensions.md`), and `strace -s 256` cuts long arguments.
+- **Redaction matches exact bytes.** It masks a key and any run of 16 bytes or more of a long one; a shorter run of a key cut in two is left: Pi shows only the last 50 KB or 2000 lines of a long output (`docs/extensions.md`), and `strace -s 256` cuts long arguments.
 - **Replay has its own rules** (`../replay_pi.go`; what they leave out is in `docs/agent-command-study.md`, "Known gaps"). A shell call is run as `bash -c` from the task root, `write` and `edit` are applied from their arguments, and a reply with more than one call is replayed only when at most one of them does more than read.
 
 ## Installation

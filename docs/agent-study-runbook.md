@@ -162,6 +162,14 @@ When a fix is merged after the machine was created, set the same machine up agai
 
 If you had signed in to Antigravity there under another version than the one now installed, sign in again ([arm 3](#arm-3-antigravity-cli-with-gemini-flash), step 3).
 
+**Once, on a machine created before the set-up restricted `ptrace`.** A run on a plan sign-in (arms 1 and 3) needs `kernel.yama.ptrace_scope` of 1 or more, and `preflight.sh` says `not ready` where it is 0. Only the set-up that runs as root changes it. On your own computer, in the same checkout, with the same key:
+
+```bash
+scp -i KEY tools/agent-study/setup.sh root@BOX:setup.sh && ssh -i KEY root@BOX "bash setup.sh system"
+```
+
+It sets the value at once and keeps it across a reboot, in `/etc/sysctl.d/90-agent-study-ptrace.conf`. Then check the machine again.
+
 ## Check the machine
 
 On the machine. No key is needed.
@@ -613,20 +621,22 @@ That does not cancel it at Google; [When you are done](#when-you-are-done), step
 
 ## What the agent under test can read
 
-The agent runs commands of its own choosing, with internet access. A sandbox hides the home folders, the temporary folders and every other process from it, so the other windows and the other arms' keys and sign-ins are out of its reach. It can read **the key or sign-in of the arm that is running**, and could send it anywhere.
+The agent runs commands of its own choosing, with internet access. A sandbox hides the home folders, the temporary folders and every other process from it, so the other windows and the other arms' keys and sign-ins are out of its reach. It can read **the key of the arm that is running**, or arm 2's plan sign-in, and could send it anywhere. Arm 1's token and arm 3's sign-in are kept from its commands (#672); what that does not close is in the file named beside each.
 
 | Arm | What it can read | Source |
 |---|---|---|
-| 1 | The year-long plan token | `prototype/internal/probe/claudecode/NOTES.md`; `agent-command-study.md`, "Known gaps" |
+| 1 | Not expected to find the year-long plan token | `prototype/internal/probe/claudecode/NOTES.md`, "The plan token" |
 | 2, proof | The DeepSeek key | `prototype/internal/probe/codex/NOTES.md` |
 | 2, plan | The sign-in's access token and ID token, not the one that renews them. **The ID token can hold your email address** | `prototype/internal/probe/codex/NOTES.md` |
-| 3 | The plan sign-in's access token, not the one that renews it. **It carries Google's `cloud-platform` permission, so until it expires it reaches your account's Google Cloud data**, your email address and name, and your plan. With a key in place of the sign-in, the Gemini key | `prototype/internal/probe/agy/NOTES.md`, "What the agent can read of a sign-in" |
+| 3 | Not expected to find the plan sign-in's access token. With a key in place of the sign-in, the Gemini key | `prototype/internal/probe/agy/NOTES.md`, "Keeping the copy from the agent's commands" |
 | 4, 5, 6 | That arm's key | `prototype/internal/probe/pi/NOTES.md` |
 | Crossing | The DeepSeek key | `prototype/internal/probe/claudecode/NOTES.md` |
 
-The records hide a key or token written out exactly, not one cut up or encoded, so treat the results as private until the keys are deleted. With arm 3, an agent that asks Google whose token it holds can also put your account's name into a record, where it is not hidden.
+The records hide a key or token written out exactly, and any run of 16 bytes of a long one, not one encoded or cut shorter, so treat the results as private until the keys are deleted.
 
-**Arms 1 and 3 are the ones to weigh before running.** Arm 1's token reaches your plan for a year unless you cancel it. Arm 3's reaches your Google Cloud data until it expires. The ways to cancel them ([When you are done](#when-you-are-done), steps 2 and 3) come from help pages and have not been tried here. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 or arm 3 sign-in in a temporary folder on the machine; deleting the machine removes it.
+**A run on a plan sign-in (arms 1, 2 and 3) checks itself.** After each turn the driver reads the turn's trace, and stops the batch, naming the task and the command, when a command went for the sign-in. It finds this after the fact and prevents nothing: if it stops a batch for that, cancel that sign-in ([When you are done](#when-you-are-done), steps 2 and 3) before anything else. The public addresses the agent's commands connected to are listed per turn in `connections.txt` in the batch's results folder, `runs/RUN-ID/`; read it after a batch.
+
+**Arms 1 and 3 are still the ones to weigh before running**, for what their tokens reach if the hiding fails: arm 1's is good for a year unless you cancel it, and arm 3's carries Google's `cloud-platform` permission, so until it expires it reaches your account's Google Cloud data, your email address and name, and your plan. The hiding rests on how each tool was seen to behave on one version. The ways to cancel them come from help pages and have not been tried here. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 or arm 3 sign-in in a temporary folder on the machine; deleting the machine removes it.
 
 ## What the hidden prompt does not protect
 
