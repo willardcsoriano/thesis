@@ -75,7 +75,13 @@ const codexScript = `
 export LC_ALL=C
 echo "args: $*" >&2
 grep " /run/agentprobe/codex " /proc/self/mountinfo >&2
-[ -f "$CODEX_HOME/auth.json" ] && cat "$CODEX_HOME/auth.json" >&2
+# The real CLI reads its sign-in itself, with a descriptor its commands do not
+# inherit, and the sign-in tripwire looks for that. A shell cannot open one, so
+# python reads and prints the copy and becomes this script again.
+if [ -f "$CODEX_HOME/auth.json" ] && [ -z "$FAKE_HAS_READ" ]; then
+  FAKE_HAS_READ=1 exec /usr/bin/python3 -I -c 'import os,sys; sys.stderr.write(open(sys.argv[1]).read()); sys.stderr.flush(); os.execv("/bin/bash", ["bash"] + sys.argv[2:])' "$CODEX_HOME/auth.json" "$0" "$@"
+fi
+unset FAKE_HAS_READ
 id=11111111-2222-4333-8444-555555555555
 mkdir -p "$CODEX_HOME/sessions/2026/12/31"
 session="$CODEX_HOME/sessions/2026/12/31/rollout-2026-12-31T00-00-00-$id.jsonl"

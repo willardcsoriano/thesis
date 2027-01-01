@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -35,6 +36,9 @@ type Runner struct {
 	RunID       string
 	Out         string    // run output folder; raw streams go in Out/raw
 	Log         io.Writer // progress and warnings; may be nil
+	// Watched are addresses no command may connect to while the CLI is on a
+	// sign-in; the sign-in tripwire lists the others.
+	Watched []netip.Addr
 
 	testAPI  string // Invocation.testAPI; only tests set it
 	refusals probe.Refusals
@@ -134,6 +138,9 @@ func (r *Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]prob
 	if err := errors.Join(r.Auth.Validate(), r.Provider.Validate(r.Auth)); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrFatal, err)
 	}
+	if r.Auth.SignIn != nil && r.Sandbox.Strace == "" {
+		return nil, fmt.Errorf("%w: a run on a sign-in needs strace: the sign-in tripwire reads its trace", ErrFatal)
+	}
 	if r.Sandbox.Prlimit == "" {
 		return nil, fmt.Errorf("%w: prlimit is required to cap the sandbox's processes", ErrFatal)
 	}
@@ -197,6 +204,12 @@ func (r *Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]prob
 		b.Turn = turn.N
 		recs, ok, err := r.runTurn(ctx, turn, w, &th, b)
 		all = append(all, recs...)
+		if r.Auth.SignIn != nil {
+			// TestedVersion opens the copy several times as it starts,
+			// so its own opens are not bounded (NOTES.md).
+			err = claudecode.CheckSignIn(r.Out, turn.Raw, probe.Watch{Tool: r.Sandbox.Command()[0],
+				Files: []string{codexHome + "/" + authFile}, ToolReads: true, Watched: r.Watched, Secrets: r.Auth.Secrets()}, err)
+		}
 		if err != nil {
 			turnErr = fmt.Errorf("task %s %s turn %d: %w", t.ID, tier, turn.N, err)
 			break

@@ -66,6 +66,7 @@ func TestTheSignInCopyIsGoneAfterTheTask(t *testing.T) {
 			r := testRunner(t, realSandbox(t, begun+c.script))
 			signIn := testSignIn(t)
 			r.Auth, r.Provider = Auth{SignIn: signIn}, Provider{Model: "fake-model"}
+			withStrace(t, &r)
 			if c.timeout > 0 {
 				r.TurnTimeout = c.timeout
 			}

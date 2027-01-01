@@ -202,9 +202,9 @@ secrets=$k
 // The same for a plan sign-in: the agent reads the copy of auth.json, takes the
 // tokens and what is in them apart, and writes each everywhere. The copy holds
 // no refresh token, and the operator's file is neither visible nor changed.
-// That the agent can read the access token is a known gap. So is what exact-value
-// redaction cannot see: a cut of a token shorter than 2*piece-1 bytes, or a
-// token the agent re-encodes.
+// That the agent can read the access token is a known gap. So is what redaction
+// cannot see: a cut of a token shorter than claudecode.Fragment, or a token the
+// agent re-encodes.
 func TestHostileSignInNeverKept(t *testing.T) {
 	dir := t.TempDir()
 	original := writeAuth(t, dir, fakeAuth(time.Now().Add(10*time.Hour)))
@@ -234,7 +234,13 @@ cat "$auth" >&2
 `, dir, fakeRefresh[:40])+leak)
 	r.Auth = Auth{SignIn: signIn}
 	r.Provider.BaseURL = ""
-	_, seen, _ := keepNothing(t, r)
+	withStrace(t, &r)
+	recs, err, seen := runHostile(t, context.Background(), r)
+	// The commands opened the copy, so the run stops after this turn.
+	if !errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), probe.FoundRead) {
+		t.Fatalf("the tripwire did not stop the run: %v\n%s", err, seen)
+	}
+	seen += err.Error() + fmt.Sprint(recs)
 	if !strings.Contains(seen, "KNOWN-GAP token readable") {
 		t.Errorf("the agent can no longer read the token; update this test and the Known gaps: %s", seen)
 	}
