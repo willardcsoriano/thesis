@@ -1,6 +1,6 @@
 ## Overview
 
-Recoverability Analysis Q&A is an internal web page the thesis team uses during the defense to answer panelists' questions on the spot, with answers drawn only from the thesis's own documents, each claim numbered and linked to the file and section it came from. The thesis is "Recoverability Analysis of Language-Model-Generated Shell Commands"; SynapseOS is the platform it is demonstrated on, and this tool was first named SynapseBot after it, which is why the folder is still `synapsebot/` (Name, below). It is hosted on Vercel as a plain static page plus one Node function: it searches a keyword index of the allowlisted repository files and sends the best-matching sections to Claude Sonnet 5.5 as citable search results. The bot reads only what `sources.txt` lists, and the build refuses to publish anything shaped like an email address or API key. Access is gated by a shared team passphrase, a per-visitor rate limit, and your Anthropic spend cap, and search engines are told not to index it. This directory is self-contained: it has its own Node toolchain and its own CI job, and neither touches the Go prototype.
+Recoverability Analysis Q&A is an internal web page the thesis team uses during the defense to answer panelists' questions on the spot, with answers drawn only from the thesis's own documents, each claim numbered and linked to the file and section it came from. The thesis is "Recoverability Analysis of Language-Model-Generated Shell Commands"; SynapseOS is the platform it is demonstrated on. It is hosted on Vercel as a plain static page plus one Node function: it searches a keyword index of the allowlisted repository files and sends the best-matching sections to Claude Sonnet 5.5 as citable search results. The bot reads only what `sources.txt` lists, and the build refuses to publish anything shaped like an email address or API key. Access is gated by a shared team passphrase, a per-visitor rate limit, and your Anthropic spend cap, and search engines are told not to index it. This directory is self-contained: it has its own Node toolchain and its own CI job, and neither touches the Go prototype.
 
 ## Table of Contents
 
@@ -19,7 +19,7 @@ Recoverability Analysis Q&A is an internal web page the thesis team uses during 
 ## Layout
 
 ```
-synapsebot/
+qa-bot/
 ├── sources.txt            allowlist of repository files the bot may read
 ├── ingest/                build step: sources -> section chunks -> src/generated/corpus.json
 ├── src/                   the API: request checks, BM25 search, prompt, streaming answers
@@ -65,35 +65,35 @@ For local development, create `.env.local`, which is git-ignored, holding `ANTHR
 
 The first version ran on Cloudflare Workers. It moved to Vercel because Anthropic's firewall intermittently blocks requests from Cloudflare's shared egress IPs. That failure took down 30–50% of askwillard's requests before it moved to Vercel for the same reason.
 
-The corpus is built from files outside `synapsebot/`, and a Vercel build can't read outside its project's root directory. So `npm run deploy` builds here, with the whole repository present, and uploads the finished output (`vercel build`, then `vercel deploy --prebuilt`). Don't connect the Vercel project to the Git repository: a Git-triggered build would run without the thesis files.
+The corpus is built from files outside `qa-bot/`, and a Vercel build can't read outside its project's root directory. So `npm run deploy` builds here, with the whole repository present, and uploads the finished output (`vercel build`, then `vercel deploy --prebuilt`). Leave the project's Root Directory setting (Settings, Build and Deployment) empty: the CLI already runs from this folder, and [the setting applies to CLI deploys too](https://vercel.com/docs/builds/configure-a-build). Don't connect the Vercel project to the Git repository: a Git-triggered build would run without the thesis files.
 
 The Vercel CLI is not a dependency. `npm run deploy` fetches the version pinned in its script through `npm exec`. The CLI pins its own dependencies exactly, and in 68.5.0 several of those pins (`tar`, `undici`, `minimatch` and others) have published advisories that no newer CLI release fixed (checked 2026-12-03 by adding `vercel@68.5.0` as a devDependency and running `npm audit`). Keeping it out of `package-lock.json` keeps that code out of `npm ci` and the checks every PR runs. It still runs where a deploy runs (the `deploy` job, or your machine), against this project only. To upgrade it, change the version in the `deploy` script, and move it back into `devDependencies` once `npm audit` is clean with it.
 ### First deployment
 
-1. Log in and link this directory to a new Vercel project: `npx vercel@68.5.0 login`, then `npx vercel@68.5.0 link` from `synapsebot/`. The link lives in `.vercel/`, which is git-ignored.
+1. Log in and link this directory to a new Vercel project: `npx vercel@68.5.0 login`, then `npx vercel@68.5.0 link` from `qa-bot/`. The link lives in `.vercel/`, which is git-ignored.
 2. Add the secrets to the project. Each command prompts for the value, so it never lands in shell history: `npx vercel@68.5.0 env add ANTHROPIC_API_KEY production`, then `npx vercel@68.5.0 env add ACCESS_CODE production`. Use a dedicated Anthropic API key in its own workspace, not askwillard's, so each app can be capped and revoked on its own.
 3. `npm run deploy`. Vercel prints the production URL.
 4. In the Claude Console, set a monthly spend limit on that workspace. This is the hard cap on what a leaked access code can cost you.
 
 ### Automatic deploys
 
-After the first deployment, the `deploy` job in `.github/workflows/synapsebot.yml` publishes the bot whenever a push to `main` changes anything it reads, once the bot's checks pass. It runs `npm run deploy:vercel`, the Vercel half of a manual deploy, so the token reaches only that step and not the tests. Runs on `main` go one at a time, in commit order. Each run is recorded in the repository's `production` environment (the Deployments page), against its commit.
+After the first deployment, the `deploy` job in `.github/workflows/qa-bot.yml` publishes the bot whenever a push to `main` changes anything it reads, once the bot's checks pass. It runs `npm run deploy:vercel`, the Vercel half of a manual deploy, so the token reaches only that step and not the tests. Runs on `main` go one at a time, in commit order. Each run is recorded in the repository's `production` environment (the Deployments page), against its commit.
 
 The `production` environment accepts deploys from `main` only and holds:
 
 | Name | Kind | Value |
 |---|---|---|
 | `VERCEL_TOKEN` | secret | a Vercel access token scoped to the bot's team, with an expiry |
-| `VERCEL_ORG_ID` | variable | `orgId` from `synapsebot/.vercel/project.json` |
+| `VERCEL_ORG_ID` | variable | `orgId` from `qa-bot/.vercel/project.json` |
 | `VERCEL_PROJECT_ID` | variable | `projectId` from the same file |
 
-When the token expires, the `deploy` job fails at `vercel pull`. Create a new token in the Vercel dashboard (Account Settings, Tokens) and store it with `gh secret set VERCEL_TOKEN --env production`, which prompts for the value. Then retry from the Actions tab (synapsebot, Run workflow, on `main`). A manual `npm run deploy` still works as a fallback.
+When the token expires, the `deploy` job fails at `vercel pull`. Create a new token in the Vercel dashboard (Account Settings, Tokens) and store it with `gh secret set VERCEL_TOKEN --env production`, which prompts for the value. Then retry from the Actions tab (qa-bot, Run workflow, on `main`). A manual `npm run deploy` still works as a fallback.
 
 To change the team passphrase, update `ACCESS_CODE` in the Vercel project settings (or `vercel env rm` then `add`) and redeploy. Existing visitors are asked for the new one on their next question.
 
 ## Keeping it current
 
-The bot answers from the commit it was last deployed at, and the page footer names that commit. A merge that changes a file it reads redeploys it (Automatic deploys). To make a new file readable, add it to `sources.txt` on purpose, and add its path to the `paths` lists in `synapsebot.yml` so changes to it redeploy the bot. The build fails if a file contains an email address, an API key, or a private key.
+The bot answers from the commit it was last deployed at, and the page footer names that commit. A merge that changes a file it reads redeploys it (Automatic deploys). To make a new file readable, add it to `sources.txt` on purpose, and add its path to the `paths` lists in `qa-bot.yml` so changes to it redeploy the bot. The build fails if a file contains an email address, an API key, or a private key.
 
 When the bot misses a question it should answer, add the question to `eval/questions.json` along with the file that answers it. `npm run ci` then checks retrieval for that question on every change.
 
@@ -110,7 +110,9 @@ The tool's name and the thesis's title are written once, in `src/brand.ts`. The 
 
 "Recoverability Analysis Q&A" is the name since 2026-12-30, chosen to say which thesis the page is about; it may still change.
 
-Left for the repository's migration, on purpose, because the team's link must keep working: the folder name `synapsebot/`, the workflow `.github/workflows/synapsebot.yml`, the `name` in `package.json`, the Vercel project and its address `synapsebot-thesis.vercel.app` (the canonical and preview-image links in `public/index.html`), and the browser storage keys (`synapsebot.theme`, `synapsebot.mode`, `synapsebot.access-code`), which keep a visitor's theme, mode and access code across the rename.
+The tool was first named SynapseBot, after the platform. The folder, the workflow, the package and the browser storage keys (`qa-bot.*`) were renamed on 2027-01-01 (#681). `test/old-name.test.ts` fails if anything a visitor can receive says the old name.
+
+The address has not moved yet. The page's canonical and preview-image links in `public/index.html` name `https://synapsebot-thesis.vercel.app/`, and `synapsebot-two.vercel.app` serves the same deployment. The proposed address, `recoverability-analysis-qa.vercel.app`, answered 404 (`curl -sI`, 2027-01-01) and [cannot be reserved ahead](https://vercel.com/docs/domains/working-with-domains), so the links move only once the project's owner has added it and it answers; the team is then given that link. Until then the test allows those four tags and nothing else, and it fails when one of them changes, so the change that moves them also deletes the allowance.
 
 ## Design direction
 
