@@ -20,6 +20,7 @@
     "hono": "^4.13.23"
   },
   "devDependencies": {
+    "@opentelemetry/api": "^1.10.0",
     "@types/node": "^26.6.12",
     "fflate": "^0.8.4",
     "node-html-parser": "^9.0.24",
