@@ -111,7 +111,7 @@ func (r Runner) inner(args []string) []string {
 // clearState removes everything an earlier turn left in the state folder but
 // the sessions, which --resume reads. The CLI takes environment variables from
 // files there, the address its requests go to among them, and the agent's
-// commands can write them (TestRealCLIPlantedSettings). os.RemoveAll takes a
+// commands can write them (TestRealCLITokenStaysFromCommands). os.RemoveAll takes a
 // link itself, never what it points to.
 func clearState(dir string) error {
 	entries, err := os.ReadDir(dir)

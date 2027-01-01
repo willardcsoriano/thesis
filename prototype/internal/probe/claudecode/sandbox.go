@@ -451,7 +451,7 @@ func ClaudeArgs(prompt, sessionID string, turn int, model string, maxTurns int) 
 		// No settings file and no MCP server but the ones given here, which
 		// are none. The agent's commands can write those files, and one
 		// that sets ANTHROPIC_BASE_URL sends the credential to that address,
-		// in the middle of a turn too (TestRealCLIPlantedSettings).
+		// in the middle of a turn too (TestRealCLITokenStaysFromCommands).
 		"--setting-sources", "", "--strict-mcp-config"}
 	if model != "" {
 		args = append(args, "--model", model)
