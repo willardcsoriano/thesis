@@ -277,22 +277,21 @@ func Hosts() []byte {
 func hostsFile(w claudecode.Workdir) string { return filepath.Join(w.Root, "hosts") }
 
 // PrepareHome writes what the sandbox needs before it first runs: in the
-// state folder outside the fixture, the CLI's settings for a key, or the
-// sign-in's copy (with which the CLI needs no settings), and the hosts file,
-// which the sandbox gets read-only. None is written again: the state folder
-// is the agent's to change after that, and nothing in it goes back to the
+// state folder outside the fixture, the CLI's folders and, for a key, its
+// settings, and the hosts file, which the sandbox gets read-only. A sign-in's
+// copy is not written here: HandOver gives it to each invocation (with it the
+// CLI needs no settings). None of this is written again: the state folder is
+// the agent's to change after that, and nothing in it goes back to the
 // operator's folder.
 func PrepareHome(w claudecode.Workdir, a Auth) error {
 	dir := filepath.Join(w.State(), filepath.Base(geminiDir))
 	if err := os.MkdirAll(filepath.Join(dir, "antigravity-cli"), 0o700); err != nil {
 		return err
 	}
-	name, content := "antigravity-cli/settings.json", Settings()
-	if a.SignIn != nil {
-		name, content = tokenFile, a.SignIn.copy
-	}
-	if err := os.WriteFile(filepath.Join(dir, name), content, 0o600); err != nil {
-		return err
+	if a.SignIn == nil {
+		if err := os.WriteFile(filepath.Join(dir, "antigravity-cli/settings.json"), Settings(), 0o600); err != nil {
+			return err
+		}
 	}
 	return os.WriteFile(hostsFile(w), Hosts(), 0o644)
 }

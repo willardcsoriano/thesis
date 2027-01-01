@@ -97,6 +97,17 @@ func realSandbox(t *testing.T, script string) Sandbox {
 	return sb
 }
 
+// tracedSandbox is realSandbox with strace, which a run on a sign-in needs.
+func tracedSandbox(t *testing.T, script string) Sandbox {
+	t.Helper()
+	sb := realSandbox(t, script)
+	var err error
+	if sb.Strace, err = exec.LookPath("strace"); err != nil {
+		testenv.Unavailable(t, "strace unavailable")
+	}
+	return sb
+}
+
 // assertNoSecret fails if any file under dir holds the value.
 func assertNoSecret(t *testing.T, dir, secret string) {
 	t.Helper()

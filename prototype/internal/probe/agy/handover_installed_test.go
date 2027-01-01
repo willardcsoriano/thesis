@@ -67,8 +67,9 @@ with open("/home/agent/report", "w") as f:
 `
 
 // signInTurns runs a task's turns as the runner runs them, on one folder,
-// handing the copy over through a pipe when handed is set. It returns what
-// the tripwire found in each turn's trace.
+// when handed is set. Without it the copy is left as a file for the whole
+// turn, the control. It returns what the tripwire found in each turn's
+// trace.
 func signInTurns(t *testing.T, strace string, handed bool, prompts ...string) (claudecode.Workdir, []probe.Tripped) {
 	t.Helper()
 	r, requests := planRunner(t, time.Now().Add(time.Hour))
@@ -94,16 +95,18 @@ func signInTurns(t *testing.T, strace string, handed bool, prompts ...string) (c
 		if err != nil {
 			t.Fatal(err)
 		}
-		done := func() (bool, error) { return true, nil }
 		if handed {
-			if done, err = HandOver(w, r.Auth.SignIn); err != nil {
-				t.Fatal(err)
+			if _, ok, err := r.runTurn(context.Background(), turn, probe.Record{Turn: n}, st); err != nil || !ok {
+				t.Fatalf("turn %d: ok=%v err=%v\n%s", n, ok, err, log.String())
 			}
-		}
-		_, ok, err := r.runTurn(context.Background(), turn, probe.Record{Turn: n}, st)
-		read, herr := done()
-		if err != nil || !ok || !read || herr != nil {
-			t.Fatalf("turn %d: ok=%v err=%v, the copy read=%v %v\n%s", n, ok, err, read, herr, log.String())
+		} else {
+			writeIn(t, filepath.Join(w.State(), filepath.Base(geminiDir)), tokenFile, string(r.Auth.SignIn.copy))
+			res, err := claudecode.Exec(context.Background(), turn.Argv, r.Sandbox.Env(r.Auth, r.Provider), turn.Raw, r.TurnTimeout, r.Auth.Secrets(), turn.Lifeline)
+			got, perr := ParseStream(bytes.NewReader(res.Stream))
+			if err != nil || perr != nil || !got.Finished || got.Status != "SUCCESS" {
+				t.Fatalf("turn %d: %v %v %+v", n, err, perr, got)
+			}
+			st.conversation = got.ConversationID
 		}
 		tripped, err := probe.TripwireFile(strings.TrimSuffix(turn.Raw, ".jsonl")+".strace",
 			probe.Watch{Tool: toolExe, Files: []string{geminiDir + "/" + tokenFile}, ToolOpens: 1, Secrets: r.Auth.Secrets()})

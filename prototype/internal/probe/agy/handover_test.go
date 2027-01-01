@@ -1,6 +1,7 @@
 package agy
 
 import (
+	"context"
 	"errors"
 	"io"
 	"io/fs"
@@ -12,11 +13,12 @@ import (
 	"testing"
 	"time"
 
+	"synapseos/internal/probe"
 	"synapseos/internal/probe/claudecode"
 )
 
 // handedOver is a task's folder as PrepareHome leaves it for a sign-in, with
-// the path of the copy.
+// the path HandOver puts the copy at.
 func handedOver(t *testing.T) (claudecode.Workdir, *SignIn, string) {
 	t.Helper()
 	w, err := claudecode.NewWorkdir()
@@ -97,7 +99,7 @@ func TestHandOverGivesTheCopyOnce(t *testing.T) {
 		t.Fatalf("the copy is %v %v, want a pipe of the owner's alone", info.Mode(), err)
 	}
 	got, err := read(t, path)
-	if err != nil || got != string(s.copy) {
+	if err != nil || got != string(s.copy) || strings.Contains(got, fakeRefresh) {
 		t.Fatalf("read %d bytes, %v; want the %d of the copy", len(got), err, len(s.copy))
 	}
 	missing(t, path)
@@ -328,9 +330,6 @@ func TestHandOverFollowsNoLink(t *testing.T) {
 		w, s, path := handedOver(t)
 		theirs := t.TempDir()
 		writeIn(t, theirs, "kept", "theirs")
-		if err := os.Remove(path); err != nil {
-			t.Fatal(err)
-		}
 		if err := os.Symlink(filepath.Join(theirs, "kept"), path); err != nil {
 			t.Fatal(err)
 		}
@@ -391,5 +390,102 @@ func TestHandOverRacingReaders(t *testing.T) {
 			t.Fatalf("%d bytes were read of a %d byte copy", total, len(s.copy))
 		}
 		_ = w.Remove()
+	}
+}
+
+// What an earlier turn left in the CLI's config folder, where it can name a
+// program for the next invocation to start, is removed, and a link there is
+// removed without what it points to.
+func TestHandOverRemovesTheConfigFolder(t *testing.T) {
+	for name, plant := range map[string]func(t *testing.T, config, theirs string){
+		"a folder": func(t *testing.T, config, _ string) {
+			writeIn(t, config, "mcp_config.json", "{}")
+			writeIn(t, config, "plugins/p/hooks.json", "{}")
+		},
+		"a link to a folder": func(t *testing.T, config, theirs string) {
+			if err := os.Symlink(theirs, config); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a link in it": func(t *testing.T, config, theirs string) {
+			if err := os.MkdirAll(config, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(theirs, filepath.Join(config, "plugins")); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a file": func(t *testing.T, config, _ string) { writeIn(t, filepath.Dir(config), filepath.Base(config), "x") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, s, _ := handedOver(t)
+			theirs := t.TempDir()
+			writeIn(t, theirs, "kept", "theirs")
+			config := filepath.Join(w.State(), filepath.Base(geminiDir), configDir)
+			plant(t, config, theirs)
+			done, err := HandOver(w, s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			missing(t, config)
+			if _, err := finish(t, done); err != nil {
+				t.Error(err)
+			}
+			if b, err := os.ReadFile(filepath.Join(theirs, "kept")); err != nil || string(b) != "theirs" {
+				t.Errorf("the link's target: %q %v", b, err)
+			}
+		})
+	}
+}
+
+// A machine where a command could read the CLI's memory runs no sign-in: 0,
+// an unreadable setting and one that is no number are all refused, by name.
+func TestPtraceScope(t *testing.T) {
+	for name, tc := range map[string]struct {
+		content string
+		ok      bool
+	}{
+		"1": {"1\n", true}, "2": {"2\n", true}, "3": {"3\n", true},
+		"0": {"0\n", false}, "empty": {"", false}, "words": {"off\n", false}, "negative": {"-1\n", false},
+		"missing": {"", false},
+	} {
+		dir := t.TempDir()
+		file := filepath.Join(dir, "ptrace_scope")
+		if name != "missing" {
+			writeIn(t, dir, "ptrace_scope", tc.content)
+		}
+		err := checkPtraceScope(file)
+		if (err == nil) != tc.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+		if err != nil && !strings.Contains(err.Error(), "kernel.yama.ptrace_scope") {
+			t.Errorf("%s: %v does not name the setting", name, err)
+		}
+	}
+}
+
+// A sign-in run is refused before the CLI starts where the setting is 0, and
+// where its turns could not be checked.
+func TestSignInNeedsTraceAndPtraceScope(t *testing.T) {
+	zero := filepath.Join(t.TempDir(), "ptrace_scope")
+	writeIn(t, filepath.Dir(zero), "ptrace_scope", "0\n")
+	for name, tc := range map[string]struct {
+		set  func(*Runner)
+		want string
+	}{
+		"ptrace_scope 0": {func(r *Runner) { r.ptraceScope = zero }, "kernel.yama.ptrace_scope"},
+		"no strace":      {func(r *Runner) { r.Sandbox.Strace = "" }, "strace is required"},
+	} {
+		r := testRunner(t, testSandbox(t, ""))
+		r.Sandbox.Prlimit, r.Sandbox.Strace = "/usr/bin/prlimit", "/usr/bin/strace"
+		r.Auth, r.Provider = Auth{SignIn: testSignIn(t)}, Provider{Model: "fake-model"}
+		tc.set(&r)
+		recs, err := r.RunTask(context.Background(), oneTurnTask, probe.TierTechnical)
+		if !errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), tc.want) || len(recs) != 0 {
+			t.Errorf("%s: recs=%d err=%v", name, len(recs), err)
+		}
+		if raw, _ := os.ReadDir(filepath.Join(r.Out, "raw")); len(raw) != 0 {
+			t.Errorf("%s: the CLI was started: %v", name, raw)
+		}
 	}
 }

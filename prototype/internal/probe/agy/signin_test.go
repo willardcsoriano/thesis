@@ -312,7 +312,7 @@ func TestSignInFresh(t *testing.T) {
 }
 
 func TestRunTaskRefusesAStaleSignIn(t *testing.T) {
-	r := testRunner(t, realSandbox(t, "#!/bin/sh\necho ran\n"))
+	r := testRunner(t, tracedSandbox(t, "#!/bin/sh\necho ran\n"))
 	s := testSignIn(t)
 	s.Expires = time.Now().Add(r.TurnTimeout) // within the renewal window of the turn's end
 	r.Auth, r.Provider = Auth{SignIn: s}, Provider{Model: "fake-model"}
@@ -379,7 +379,7 @@ func TestArgvHidesTheSignInFolder(t *testing.T) {
 	}
 }
 
-func TestPrepareHomeWritesTheCopyAlone(t *testing.T) {
+func TestPrepareHomeWritesNoCopy(t *testing.T) {
 	w, err := claudecode.NewWorkdir()
 	if err != nil {
 		t.Fatal(err)
@@ -389,20 +389,20 @@ func TestPrepareHomeWritesTheCopyAlone(t *testing.T) {
 	if err := PrepareHome(w, Auth{SignIn: s}); err != nil {
 		t.Fatal(err)
 	}
-	var files []string
-	for p, b := range contents(t, w.State()) {
-		files = append(files, strings.TrimPrefix(p, w.State()+"/"))
-		if b != string(s.copy) || strings.Contains(b, fakeRefresh) {
-			t.Errorf("%s holds %s", p, b)
+	// The copy is HandOver's, never a file. No settings.json: the CLI needs
+	// none with a sign-in, and one naming a provider would turn the sign-in
+	// off.
+	err = filepath.WalkDir(w.State(), func(p string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			t.Errorf("the state folder holds %s, want no file", p)
 		}
-		if fi, err := os.Stat(p); err != nil || fi.Mode().Perm() != 0o600 {
-			t.Errorf("%s: %v %v", p, fi.Mode(), err)
-		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
-	// No settings.json: the CLI needs none with a sign-in, and one naming a
-	// provider would turn the sign-in off.
-	if want := []string{"gemini/" + tokenFile}; !slices.Equal(files, want) {
-		t.Errorf("state = %v, want %v", files, want)
+	if fi, err := os.Stat(filepath.Join(w.State(), "gemini", "antigravity-cli")); err != nil || !fi.IsDir() || fi.Mode().Perm() != 0o700 {
+		t.Errorf("the CLI's folder: %v %v", fi, err)
 	}
 }
 

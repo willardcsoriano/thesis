@@ -44,8 +44,9 @@ func assertNoWorkdir(t *testing.T, tmp, value string) {
 // driver that is killed outright is the exception (NOTES.md).
 func TestTheSignInCopyIsGoneAfterTheTask(t *testing.T) {
 	const copied = claudecode.SandboxState + "/gemini/" + tokenFile
-	// Every script proves the copy was there.
-	const begun = "#!/bin/sh\n[ -s " + copied + " ] && echo copy-present >&2\n" +
+	// Every script is the tool: it reads the copy itself, once, as the CLI
+	// does, and that it got it shows in what it prints.
+	const begun = "#!/bin/sh\nk=; IFS= read -r k < " + copied + "\n[ -n \"$k\" ] && echo copy-present >&2\n" +
 		`echo '{"event":"init","conversation_id":"c"}'` + "\n"
 	const done = `echo '{"event":"result","result":{"status":"SUCCESS"}}'` + "\n"
 	for name, c := range map[string]struct {
@@ -57,13 +58,15 @@ func TestTheSignInCopyIsGoneAfterTheTask(t *testing.T) {
 		"the tool is killed":     {script: "kill -9 $$\n"},
 		"the turn times out":     {script: "sleep 30\n", timeout: 3 * time.Second},
 		"the run is interrupted": {script: "sleep 30\n", interrupt: 2 * time.Second},
-		"the agent copies it about and locks the folders": {script: "cp " + copied + " " + SandboxHome + "/took\n" +
-			"mkdir " + claudecode.SandboxState + "/deep && cp " + copied + " " + claudecode.SandboxState + "/deep/took\n" +
-			"ln " + copied + " " + claudecode.SandboxState + "/deep/link\n" +
+		// What the tool itself, or a command that got it from the tool, could
+		// write.
+		"what was read is written about and the folders locked": {script: "echo \"$k\" > " + SandboxHome + "/took\n" +
+			"mkdir " + claudecode.SandboxState + "/deep && echo \"$k\" > " + claudecode.SandboxState + "/deep/took\n" +
+			"ln " + claudecode.SandboxState + "/deep/took " + claudecode.SandboxState + "/deep/link\n" +
 			"chmod 000 " + claudecode.SandboxState + "/deep " + SandboxHome + "\n" + done},
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := testRunner(t, realSandbox(t, begun+c.script))
+			r := testRunner(t, tracedSandbox(t, begun+c.script))
 			r.Auth, r.Provider = Auth{SignIn: testSignIn(t)}, Provider{Model: "fake-model"}
 			if c.timeout > 0 {
 				r.TurnTimeout = c.timeout

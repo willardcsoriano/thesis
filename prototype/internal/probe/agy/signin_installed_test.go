@@ -14,6 +14,7 @@ import (
 	"maps"
 	"math/big"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -84,6 +85,13 @@ func planRunner(t *testing.T, expiry time.Time) (Runner, string) {
 		t.Fatal(err)
 	}
 	r.Auth, r.Provider = Auth{SignIn: s}, Provider{Model: planModel}
+	// What a run on a sign-in needs of the machine.
+	if r.Sandbox.Strace, err = exec.LookPath("strace"); err != nil {
+		testenv.Unavailable(t, "strace unavailable")
+	}
+	if err := checkPtraceScope(ptraceScopeFile); err != nil {
+		testenv.Unavailable(t, "kernel.yama.ptrace_scope is 0 or unknown")
+	}
 	return r, requests
 }
 
@@ -139,11 +147,12 @@ func outputs(t *testing.T, out string) string {
 	return all.String()
 }
 
-// A run on a sign-in gives records. The agent reads the copy it was given,
-// which holds no refresh token; no variable of its commands or of the CLI
-// holds the token; the CLI leaves the account's address in no file; the agent can still fetch it with the token, and it reaches no kept
-// file; every request carries the token, none renews it, and the operator's
-// folder is not seen or changed.
+// A run on a sign-in gives records. The agent finds no copy to read, it
+// having been handed to the CLI through a pipe (HandOver); no variable of its
+// commands or of the CLI holds the token; the CLI leaves the account's address
+// in no file; what the agent fetches of the account reaches no kept file; every
+// request carries the token, none renews it, and the operator's folder is not
+// seen or changed.
 func TestRealCLISignIn(t *testing.T) {
 	r, requests := planRunner(t, time.Now().Add(time.Hour))
 	var log bytes.Buffer
@@ -172,13 +181,14 @@ func TestRealCLISignIn(t *testing.T) {
 		}
 		exits = append(exits, *rec.Exit)
 	}
-	// grep finds nothing: no file holds the address before the agent asks.
-	if want := []int{0, 1, 0, 0, 0, 0}; !slices.Equal(exits, want) {
+	// cat finds no copy, and grep no file holding the address before the
+	// agent asks.
+	if want := []int{1, 1, 0, 0, 0, 0}; !slices.Equal(exits, want) {
 		t.Errorf("exits = %v, want %v\n%s", exits, want, log.String())
 	}
 
 	out := outputs(t, r.Out)
-	for _, want := range []string{`"access_token":"<redacted>"`, `"email": "<redacted>"`,
+	for _, want := range []string{"No such file or directory", `"email": "<redacted>"`,
 		// KNOWN-GAP (NOTES.md): the account's name is not in the folder, so
 		// what the agent fetches of it is kept.
 		"Madeup Person"} {
@@ -186,8 +196,8 @@ func TestRealCLISignIn(t *testing.T) {
 			t.Errorf("no %q in what the commands printed:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "refresh_token") {
-		t.Errorf("the copy holds a refresh token:\n%s", out)
+	if strings.Contains(out, "access_token") || strings.Contains(out, "refresh_token") {
+		t.Errorf("a command read the copy:\n%s", out)
 	}
 	for _, secret := range []string{fakeAccess, fakeAccess[:claudecode.Piece], strings.Split(fakeAccess, ".")[1], fakeRefresh, fakeRefresh[:claudecode.Piece], fakeAddress, fakeProject} {
 		assertNoSecret(t, r.Out, secret)

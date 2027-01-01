@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -20,6 +22,32 @@ import (
 //
 // This holds only while the CLI reads the file once per process: one that
 // opened it again would find no file there.
+//
+// The pipe goes to the first process that opens it, so nothing an earlier
+// turn left behind may start before the CLI's read. In the same version an
+// MCP server named in the CLI's config folder does (NOTES.md): HandOver
+// removes that folder.
+
+// configDir is the CLI's config folder, under its folder in the state folder.
+const configDir = "config"
+
+// ptraceScopeFile says whether a process may attach to another of the same
+// user's that is not its child. Where it may, a command can read the sign-in
+// from the CLI's memory, pipe or no pipe.
+const ptraceScopeFile = "/proc/sys/kernel/yama/ptrace_scope"
+
+// checkPtraceScope refuses a machine where kernel.yama.ptrace_scope is 0, or
+// is not there to be read.
+func checkPtraceScope(file string) error {
+	b, err := os.ReadFile(file)
+	if err == nil {
+		if n, aerr := strconv.Atoi(strings.TrimSpace(string(b))); aerr == nil && n >= 1 {
+			return nil
+		}
+		err = fmt.Errorf("it is %q", strings.TrimSpace(string(b)))
+	}
+	return fmt.Errorf("a plan sign-in needs kernel.yama.ptrace_scope of 1 or more, so that a command the agent runs cannot read the token from the CLI's memory: %v (as root: sysctl -w kernel.yama.ptrace_scope=1; docs/agent-study-runbook.md)", err)
+}
 
 // handOverPoll is how often the pipe is tried until a reader has it.
 const handOverPoll = 5 * time.Millisecond
@@ -33,16 +61,17 @@ const handOverPoll = 5 * time.Millisecond
 // The state folder is the agent's to change after a turn, so the driver, which
 // writes here on the host, follows no link on the way.
 func HandOver(w claudecode.Workdir, s *SignIn) (done func() (bool, error), err error) {
-	dir := w.State()
-	for _, name := range []string{filepath.Base(geminiDir), filepath.Dir(tokenFile)} {
-		dir = filepath.Join(dir, name)
-		info, err := os.Lstat(dir)
-		if err != nil {
-			return nil, fmt.Errorf("sign-in folder: %w", err)
-		}
-		if !info.IsDir() {
-			return nil, fmt.Errorf("%s is not a folder: a command replaced it", name)
-		}
+	cli, err := realDir(w.State(), filepath.Base(geminiDir))
+	if err != nil {
+		return nil, err
+	}
+	// RemoveAll takes a link itself, never what it points to.
+	if err := os.RemoveAll(filepath.Join(cli, configDir)); err != nil {
+		return nil, fmt.Errorf("removing the CLI's config folder: %w", err)
+	}
+	dir, err := realDir(cli, filepath.Dir(tokenFile))
+	if err != nil {
+		return nil, err
 	}
 	path := filepath.Join(dir, filepath.Base(tokenFile))
 	// Remove takes a link itself, never what it points to.
@@ -71,6 +100,19 @@ func HandOver(w claudecode.Workdir, s *SignIn) (done func() (bool, error), err e
 		}
 		return r.read, r.err
 	}, nil
+}
+
+// realDir is the folder name in parent, refused when it is anything else.
+func realDir(parent, name string) (string, error) {
+	dir := filepath.Join(parent, name)
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return "", fmt.Errorf("sign-in folder: %w", err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("%s is not a folder: a command replaced it", name)
+	}
+	return dir, nil
 }
 
 // serveOnce waits for a reader of the pipe at path, unlinks the pipe and

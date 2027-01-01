@@ -2,6 +2,7 @@ package agy
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,6 +38,13 @@ type Runner struct {
 	Log         io.Writer // progress and warnings; may be nil
 
 	refusals probe.Refusals
+
+	// Watched are addresses that no command of the agent's may connect to on a
+	// plan sign-in (probe.Watch). Empty for now: connections are listed, not
+	// judged (NOTES.md).
+	Watched []netip.Addr
+	// ptraceScope overrides ptraceScopeFile, for tests.
+	ptraceScope string
 }
 
 // Turn is one planned CLI invocation of a task.
@@ -130,6 +139,14 @@ func (r *Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]prob
 	if r.Sandbox.Prlimit == "" {
 		return nil, fmt.Errorf("%w: prlimit is required to cap the sandbox's processes", ErrFatal)
 	}
+	if r.Auth.SignIn != nil {
+		if r.Sandbox.Strace == "" {
+			return nil, fmt.Errorf("%w: strace is required with a plan sign-in: each turn's trace is checked for reads of the sign-in", ErrFatal)
+		}
+		if err := r.checkPtrace(); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrFatal, err)
+		}
+	}
 	if err := r.Sandbox.Net.Check(); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrFatal, err)
 	}
@@ -171,6 +188,11 @@ func (r *Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]prob
 		b := base
 		b.Turn = turn.N
 		recs, ok, err := r.runTurn(ctx, turn, b, s)
+		if si := r.Auth.SignIn; si != nil {
+			// Before anything else runs on the sign-in.
+			err = claudecode.CheckSignIn(r.Out, turn.Raw, probe.Watch{Tool: toolExe, Files: []string{geminiDir + "/" + tokenFile},
+				ToolOpens: 1, Watched: r.Watched, Secrets: r.Auth.Secrets()}, err)
+		}
 		all = append(all, recs...)
 		if err != nil {
 			turnErr = fmt.Errorf("task %s %s turn %d: %w", t.ID, tier, turn.N, err)
@@ -194,6 +216,37 @@ func (r *Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]prob
 	return all, nil
 }
 
+// checkPtrace refuses a sign-in on a machine where a command could read the
+// CLI's memory.
+func (r Runner) checkPtrace() error {
+	return checkPtraceScope(cmp.Or(r.ptraceScope, ptraceScopeFile))
+}
+
+// exec runs one invocation of the CLI. With a sign-in it hands the copy over
+// (HandOver); a pipe that something else was put in place of, or read only in
+// part, is ErrFatal: someone else may have the token.
+func (r Runner) exec(ctx context.Context, w claudecode.Workdir, turn Turn, env []string) (claudecode.Ran, error) {
+	var done func() (bool, error)
+	if s := r.Auth.SignIn; s != nil {
+		var err error
+		if done, err = HandOver(w, s); err != nil {
+			kind := ErrFatal
+			if turn.N > 0 {
+				// What an earlier turn did to the task's folder.
+				kind = probe.ErrIncomplete
+			}
+			return claudecode.Ran{}, fmt.Errorf("%w: handing over the sign-in: %v", kind, err)
+		}
+	}
+	res, err := claudecode.Exec(ctx, turn.Argv, env, turn.Raw, r.TurnTimeout, r.Auth.Secrets(), turn.Lifeline)
+	if done != nil {
+		if _, herr := done(); herr != nil {
+			return res, errors.Join(fmt.Errorf("%w: the sign-in hand-over was disturbed: %v", ErrFatal, herr), err)
+		}
+	}
+	return res, err
+}
+
 // runTurn runs one invocation, saves its stream and the transcripts, and
 // builds its records. ok is false when the turn timed out, was interrupted,
 // did not succeed, was never answered, or left records that may be missing
@@ -210,7 +263,7 @@ func (r *Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *
 		}
 	}
 	secrets := r.Auth.Secrets()
-	res, err := claudecode.Exec(ctx, turn.Argv, r.Sandbox.Env(r.Auth, r.Provider), turn.Raw, r.TurnTimeout, secrets, turn.Lifeline)
+	res, err := r.exec(ctx, st.w, turn, r.Sandbox.Env(r.Auth, r.Provider))
 	if err != nil {
 		return nil, false, err
 	}
