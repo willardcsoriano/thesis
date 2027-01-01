@@ -333,7 +333,7 @@ Nothing in the working directory or the home it is given: after two turns the fi
 
 ## Checks
 
-Observed on 2026-12-31 and 2027-01-01 with 1.6.7. `TestRealCLIRunsATask`, `TestRealCLIFailures`, `TestRealCLIQuotaStop`, `TestRealCLIEmptyReply`, `TestRealCLIReplayMatches` and the `TestRealCLISignIn` tests repeat the main ones against the installed CLI, with no outside network. They skip where `agy` is absent:
+Observed on 2026-12-31 and 2027-01-01 with 1.6.7. `TestRealCLIRunsATask`, `TestRealCLIFailures`, `TestRealCLIQuotaStop`, `TestRealCLIEmptyReply`, `TestRealCLIReplayMatches` and the `TestRealCLISignIn` tests repeat the main ones against the installed CLI, with no outside network. They skip where `agy` is absent, and where the installed one is not at `TestedVersion`:
 
 ```bash
 cd prototype && go test -count=1 -timeout 25m -run RealCLI ./internal/probe/agy/

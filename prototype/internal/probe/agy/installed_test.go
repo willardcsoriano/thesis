@@ -44,6 +44,12 @@ func offline(t *testing.T, key string, options ...string) (Runner, string) {
 	if err != nil {
 		t.Skip(err)
 	}
+	// Another release is not the tool these tests and NOTES.md speak of: what
+	// it does would fail them, or pass as what the pinned one does. To move
+	// the driver, change TestedVersion first and then run them.
+	if in.Version != TestedVersion {
+		t.Skipf("agy %s is installed; the driver is checked on %s", in.Version, TestedVersion)
+	}
 	prlimit := claudecode.Prlimit()
 	if prlimit == "" {
 		testenv.Unavailable(t, "prlimit unavailable")
