@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # Sourced by rent.sh and hold.sh: what both need to create, reach and delete a
-# rented server. The caller defines say() first.
+# rented server. The caller defines say() and sources context.sh first.
 # What these functions set and read is shared with the caller:
 # shellcheck disable=SC2034,SC2154
 :
@@ -40,31 +40,39 @@ held_keys() {
 # and returns 1.
 #
 # The key the box is created with: RENT_SSH_KEY, by its Hetzner name. Without
-# it, synapse-rent (a key made only for these boxes, without a passphrase, so a
-# run never waits on one) when this machine holds it, and otherwise the key
-# Hetzner knows that this machine holds, matched by fingerprint: exactly one,
-# or stop, since guessing would create a box nobody can reach. A machine other
-# than the one synapse-rent was made on has its own key under another name
-# (2026-12-31: the first hold stopped on that), so the default name alone is
-# never a reason to stop. A key named in RENT_SSH_KEY that Hetzner has and this
-# machine does not is: it was asked for by name.
+# it, RENT_KEY_NAME (a key made only for these boxes, without a passphrase, so a
+# run never waits on one) when this machine holds it, else a legacy name of it
+# that this machine holds (names.sh), and otherwise the key Hetzner knows that
+# this machine holds, matched by fingerprint: exactly one, or stop, since
+# guessing would create a box nobody can reach. A machine other than the one the
+# default key was made on has its own key under another name (2026-12-31: the
+# first hold stopped on that), so the default name alone is never a reason to
+# stop. A key named in RENT_SSH_KEY that Hetzner has and this machine does not
+# is: it was asked for by name.
 find_ssh_key() {
-  local held fp key_sha named=${RENT_SSH_KEY:-}
-  key=${named:-synapse-rent}
+  local held fp key_sha candidate named=${RENT_SSH_KEY:-}
+  local candidates=("$RENT_KEY_NAME" "${LEGACY_RENT_KEY_NAMES[@]}")
+  [ -z "$named" ] || candidates=("$named")
+  key=${candidates[0]}
   key_file=""
-  if fp=$(hcloud ssh-key describe "$key" -o json 2>/dev/null | jq -er .fingerprint); then
+  for candidate in "${candidates[@]}"; do
+    fp=$(hcloud ssh-key describe "$candidate" -o json 2>/dev/null | jq -er .fingerprint) || continue
     # The private key itself, passed to every ssh: a fresh box is reached by its
     # bare address, which no ~/.ssh/config Host block names, so without -i ssh
     # offers only the default key names and whatever the agent holds. The run of
     # 2026-10-27 failed with "Permission denied (publickey)" because the agent
     # was empty after a fresh login.
     key_file=$(key_file_for "$fp")
-    if [ -z "$key_file" ] && [ -n "$named" ]; then
+    if [ -n "$key_file" ]; then
+      key=$candidate
+      break
+    fi
+    if [ -n "$named" ]; then
       held=$(held_keys | paste -sd, - | sed 's/,/, /g')
       say "no private key in ~/.ssh matches Hetzner key $key; of the keys Hetzner knows, this machine holds: ${held:-none}"
       return 1
     fi
-  fi
+  done
   if [ -z "$key_file" ]; then
     held=$(held_keys)
     if [ "$(printf '%s\n' "$held" | grep -c .)" -ne 1 ]; then

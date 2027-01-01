@@ -13,8 +13,9 @@
 #   RENT_LOCATION   location (default nbg1)
 #   RENT_MAX_HOURS  the job is stopped, and the server deleted, after this (default 4)
 #   RENT_FETCH      paths under the box user's home to bring back (default "layer-box")
-#   RENT_SSH_KEY    Hetzner name of the key the box is created with (default synapse-rent,
-#                   if this machine holds it; else the one key Hetzner knows that it holds)
+#   RENT_SSH_KEY    Hetzner name of the key the box is created with (default
+#                   RENT_KEY_NAME or a legacy one, names.sh, if this machine holds
+#                   it; else the one key Hetzner knows that it holds)
 #   HCLOUD_CONTEXT  the hcloud context to rent in (default: the one the sweeper's
 #                   timer is pinned to; context.sh)
 #
@@ -29,7 +30,6 @@ type=${RENT_TYPE:-cpx52}
 location=${RENT_LOCATION:-nbg1}
 max_hours=${RENT_MAX_HOURS:-4}
 fetch=${RENT_FETCH:-layer-box}
-label=purpose=synapse-test
 firewall=verify-ssh-only
 
 check=0
@@ -84,7 +84,7 @@ admit "$ip"
 say "firewall $firewall admits this machine only"
 
 # --- Create, and from here on always delete.
-name=synapse-test-$(date -u +%Y%m%d-%H%M%S)-$$
+name=$RENT_PURPOSE-$(date -u +%Y%m%d-%H%M%S)-$$
 server_id=""
 started=""
 job_started=0
@@ -115,7 +115,7 @@ trap 'say "terminated (TERM)"; exit 143' TERM
 trap 'say "hung up (HUP)"; exit 129' HUP
 
 server_id=$(hcloud server create --name "$name" --type "$type" --location "$location" --image debian-13 \
-  --ssh-key "$key" --firewall "$firewall" --label "$label" -o json | jq -r .server.id)
+  --ssh-key "$key" --firewall "$firewall" --label "purpose=$RENT_PURPOSE" -o json | jq -r .server.id)
 started=$(date +%s)
 if [ -z "$server_id" ] || [ "$server_id" = null ]; then server_id=""; say "the server was not created"; exit 1; fi
 box=$(hcloud server ip "$server_id")

@@ -7,7 +7,7 @@
 # the active window, the process tree, the files on disk, and the chat's study
 # log. Nothing asks synapse or the session for its own opinion.
 #
-#   HCLOUD_CONTEXT=synapse-rent RENT_SSH_KEY=synapse-rent-dev RENT_TYPE=cpx52 RENT_FETCH=session-box \
+#   HCLOUD_CONTEXT=recoverability-study RENT_TYPE=cpx52 RENT_FETCH=session-box \
 #     bash tools/rent/rent.sh -- bash tools/session-box/run.sh
 #
 # On the box it runs as the ordinary user, who has passwordless sudo, in

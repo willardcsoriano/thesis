@@ -4,10 +4,11 @@
 # The sweeper (sweep.sh, on its timer) deletes a held server at the deadline
 # and never before.
 #
-# A held server is labelled purpose=synapse-hold, not rent.sh's
-# purpose=synapse-test, so that a sweep.sh from before holds never deletes it.
-# The installed timer is then its only dependable guard: `create` and `extend`
-# refuse, and `status` says so, unless the script it runs lists that purpose.
+# A held server's purpose label is HOLD_PURPOSE, not rent.sh's (names.sh), so
+# that a sweep.sh from before holds never deletes it. The installed timer is
+# then its only dependable guard: `create` and `extend` refuse, and `status`
+# says so, unless the script it runs lists that purpose. A server held under a
+# legacy purpose or name is still shown, extended, admitted and released.
 #
 #   bash tools/rent/hold.sh --check --days N COMMIT
 #   bash tools/rent/hold.sh create --days N --confirm-cost AMOUNT COMMIT
@@ -58,7 +59,6 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 type=${RENT_TYPE:-cpx32}
 location=${RENT_LOCATION:-nbg1}
-label=purpose=synapse-hold
 # Its own firewall: rent.sh rewrites verify-ssh-only on every run.
 firewall=study-hold-ssh
 setup=$repo/tools/agent-study/setup.sh
@@ -72,6 +72,14 @@ setup=$repo/tools/agent-study/setup.sh
 
 say() { echo "hold: $*"; }
 die() { say "$*"; exit 1; }
+# Whether create makes, or once made, a name of this shape.
+held_name() { # name
+  local prefix
+  for prefix in "$HOLD_PURPOSE" "${LEGACY_HOLD_PURPOSES[@]}"; do
+    if [[ $1 =~ ^$prefix-[0-9]{8}-[0-9]{6}-[0-9]+$ ]]; then return 0; fi
+  done
+  return 1
+}
 usage() {
   cat >&2 <<EOF
 usage: bash tools/rent/hold.sh --check --days N COMMIT
@@ -123,7 +131,7 @@ case $cmd in
     [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "COMMIT must be a full 40-character commit id, not '$commit'" ;;
   extend | admit | release)
     name=$arg
-    [[ $name =~ ^synapse-hold-[0-9]{8}-[0-9]{6}-[0-9]+$ ]] || die "'$name' is not the name of a held server; see: bash tools/rent/hold.sh status" ;;
+    held_name "$name" || die "'$name' is not the name of a held server; see: bash tools/rent/hold.sh status" ;;
 esac
 [ "$cmd" != create ] || [ -f "$setup" ] ||
   die "${setup#"$repo"/} is missing from this checkout; nothing created"
@@ -146,7 +154,7 @@ priced() { # type location
 
 listing() { # sets rows, one line a held server
   local servers
-  servers=$(hcloud server list -l "$label" -o json) || die "could not list servers"
+  servers=$(list_purposes "$HOLD_PURPOSE" "${LEGACY_HOLD_PURPOSES[@]}") || die "could not list servers"
   rows=$(hold_rows <<<"$servers") || die "could not read the server list"
 }
 
@@ -183,15 +191,19 @@ admit_here() {
 
 # Why nothing would delete a held server at its deadline; prints nothing when
 # the installed timer would. The script it runs is read, since it is whatever
-# that checkout holds now: one that does not list $label never sees the server.
+# that checkout holds now: it must list the held servers (sweep.sh), and by the
+# purpose create labels them with (the names.sh beside it). A checkout without
+# that never sees the server.
 unguarded() {
   local script
-  if ! systemctl --user is-active --quiet synapse-rent-sweep.timer; then
+  if ! systemctl --user is-active --quiet "$SWEEP_UNIT.timer"; then
     echo "the sweeper's timer is not running"
     return
   fi
-  script=$(systemctl --user cat synapse-rent-sweep.service | sed -n 's/^ExecStart=\/usr\/bin\/env bash //p' | tail -n 1) || script=""
-  grep -Eq "^[^#]*hcloud server list -l $label " "$script" 2>/dev/null ||
+  script=$(systemctl --user cat "$SWEEP_UNIT.service" | sed -n 's/^ExecStart=\/usr\/bin\/env bash //p' | tail -n 1) || script=""
+  # shellcheck disable=SC2016 # the script's own text is what is looked for
+  { grep -Eq '^holds=\$\(list_purposes "\$HOLD_PURPOSE"[ )]' "$script" &&
+    grep -qxF "HOLD_PURPOSE=$HOLD_PURPOSE" "${script%/*}/names.sh"; } 2>/dev/null ||
     echo "the sweeper the timer runs (${script:-not found}) does not list held servers"
 }
 # What puts it right.
@@ -392,7 +404,7 @@ if [ "$cmd" = --check ]; then
   exit 0
 fi
 
-name=synapse-hold-$(date -u +%Y%m%d-%H%M%S)-$$
+name=$HOLD_PURPOSE-$(date -u +%Y%m%d-%H%M%S)-$$
 out=$here/out/$name
 mkdir -p "$out"
 exec > >(trap '' INT TERM HUP; exec tee -a "$out/hold.log") 2>&1
@@ -410,7 +422,7 @@ cleanup() {
   say "stopping with status $code: deleting the server, which is not set up"
   if [ -z "$server_id" ]; then
     # The create call gave no id, and the server may exist all the same.
-    if ! rows=$(hcloud server list -l "$label" -o json) ||
+    if ! rows=$(hcloud server list -l "purpose=$HOLD_PURPOSE" -o json) ||
       ! server_id=$(jq -r --arg n "$name" '.[] | select(.name == $n) | .id' <<<"$rows"); then
       say "COULD NOT LIST servers: $name may exist, held until $(hold_when "$until_new"). Look in the Console, or run: HCLOUD_CONTEXT=$HCLOUD_CONTEXT hcloud server delete $name"
       return
@@ -439,7 +451,7 @@ armed=1
 # without its deadline.
 server_id=$(hcloud server create --name "$name" --type "$type" --location "$location" \
   --image debian-13 --ssh-key "$key" --firewall "$firewall" \
-  --label "$label" --label hold=1 --label "hold-until=$until_new" -o json | jq -r .server.id)
+  --label "purpose=$HOLD_PURPOSE" --label hold=1 --label "hold-until=$until_new" -o json | jq -r .server.id)
 if [ -z "$server_id" ] || [ "$server_id" = null ]; then server_id=""; die "the server was not created"; fi
 box=$(hcloud server ip "$server_id")
 say "created $name (id $server_id)"
