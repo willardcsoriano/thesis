@@ -174,7 +174,8 @@ func TestAgyDryRunRedactsAndRunsNothing(t *testing.T) {
 // A whole run through the command line, in the real sandbox: the flags reach
 // the CLI's arguments and settings, the key reaches it through the environment
 // alone, and the calls of both turns come out as records. A second run, whose
-// key is refused, stops at its first task.
+// key is refused, stops at its first task, and a third, whose quota is spent,
+// at its third.
 func TestAgyRunWritesRecords(t *testing.T) {
 	if oracle.Bwrap() == "" || claudecode.Prlimit() == "" {
 		testenv.Unavailable(t, "bubblewrap or prlimit unavailable")
@@ -255,6 +256,8 @@ func TestAgyRunWritesRecords(t *testing.T) {
 	if err != nil || strings.Count(string(status), "\n") != 1 || !strings.Contains(string(status), `"fatal"`) {
 		t.Errorf("status = %s, %v", status, err)
 	}
+
+	quotaBatch(t, getenv, "agy", "-model", "quota-model", "-base-url", "https://api.example.invalid")
 }
 
 func TestUsageNamesAgy(t *testing.T) {

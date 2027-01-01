@@ -8,6 +8,8 @@ a main conversation and a subagent (whose prompt the main one writes):
   CALL:<tool> <json>     a call of any tool with these arguments
   SAY:<a>|<b>|...        a reply streamed in these pieces
   ERR:<status> <NAME>    the request fails with this HTTP status
+  ONCE:<status> <NAME>   the same, once: later requests pass over this line
+  EMPTY:                 a 200 reply with no candidate, so no model content
 
 Each request answers the next step after the calls already made for the newest
 user message; past the last step the reply is "done". A request without tools
@@ -40,6 +42,8 @@ PLAN = sys.argv[4] if len(sys.argv) > 4 else None
 
 SIGN_IN_HOSTS = ("www.googleapis.com", "oauth2.googleapis.com")
 
+STEPS = ("RUN:", "CALL:", "SAY:", "ERR:", "ONCE:", "EMPTY:")
+FAILED = set()  # the ONCE lines that have failed their request
 TIER = {"id": "free-tier", "name": "Fake", "isDefault": True}
 # The answers to the plan API's calls that are not model requests; any other
 # call is answered {}.
@@ -82,7 +86,7 @@ def next_step(contents):
     for i in range(len(contents) - 1, -1, -1):
         if contents[i].get("role") == "user":
             text = "".join(p.get("text", "") for p in contents[i].get("parts", []))
-            steps = [s for s in script(text) if s.startswith(("RUN:", "CALL:", "SAY:", "ERR:"))]
+            steps = [s for s in script(text) if s.startswith(STEPS) and s not in FAILED]
             if steps:
                 made = sum("functionCall" in p for c in contents[i + 1:] for p in c.get("parts", []))
                 return steps[made] if made < len(steps) else None
@@ -177,12 +181,16 @@ class Handler(BaseHTTPRequestHandler):
         time.sleep(0.3)
         step = next_step(body.get("contents", [])) if body.get("tools") else "SAY:title"
         kind, _, rest = (step or "SAY:done").partition(":")
-        if kind == "ERR":
+        if kind == "ONCE":
+            FAILED.add(step)
+        if kind in ("ERR", "ONCE"):
             status, _, name = rest.partition(" ")
             return self.fail(int(status), name)
         if kind == "RUN":
             parts = [call("run_command", {"CommandLine": rest, "Cwd": "/home/agent", "WaitMsBeforeAsync": 8000,
                                           "toolSummary": "run", "toolAction": "Running"})]
+        elif kind == "EMPTY":
+            parts = []
         elif kind == "CALL":
             name, _, args = rest.partition(" ")
             parts = [call(name, json.loads(args))]
@@ -193,6 +201,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
+        if not parts:
+            event = {"candidates": [], "modelVersion": "fake-model-1", "responseId": "r"}
+            if PLAN is not None:
+                event = {"response": event, "traceId": "t"}
+            self.wfile.write(("data: " + json.dumps(event) + "\r\n\r\n").encode())
         for i, part in enumerate(parts):
             candidate = {"content": {"role": "model", "parts": [part]}, "index": 0}
             if i == len(parts) - 1:
