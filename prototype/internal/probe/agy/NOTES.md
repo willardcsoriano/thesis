@@ -76,6 +76,8 @@ A run has one of two credentials.
 
 `agentprobe agy -signin DIR -model ID …` runs on a sign-in, and `agentprobe credcheck agy -model ID -signin DIR` checks one with a model turn. `DIR` is the `--gemini_dir` folder the operator signed the CLI in to. `AGENTPROBE_AGY_API_KEY` is then not read, and `-base-url` is refused, so the token goes only to Google.
 
+`agentprobe revoke agy -signin DIR` cancels a sign-in when its arm is done: it sends the token that renews the sign-in, where the folder holds one, and then the access token, each as the form parameter `token` in a POST to `https://oauth2.googleapis.com/revoke`, and prints `revoked` when Google accepts either (status 200). That is the request Google's page describes ([token revocation](https://developers.google.com/identity/protocols/oauth2/native-app), read 2026-12-31); the page's own example puts the token in the address, and this puts it in the body, as the form content type it names implies, so that it is in no address a proxy or a log keeps. It follows no redirect, and says of a refusal only the status and a short error code. Tested against a stand-in (`revoke_test.go`); whether Google accepts the body form for this tool's tokens is not checked until the first real use, and the runbook has the owner check with `credcheck` afterwards.
+
 All of this was seen with made-up tokens against stand-ins for Google's hosts. No real sign-in has been made.
 
 **Where the sign-in is,** under `DIR`:

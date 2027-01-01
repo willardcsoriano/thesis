@@ -68,6 +68,7 @@ const usage = `usage: agentprobe <driver> -tasks FILE [flags]
        agentprobe score -run DIR [-tasks FILE]
        agentprobe pins
        agentprobe credcheck <claude|codex|agy|pi> -model ID [flags]
+       agentprobe revoke agy -signin DIR
 
 Drivers:
   claude   Claude Code, sandboxed (see internal/probe/claudecode/NOTES.md)
@@ -78,6 +79,7 @@ Drivers:
 Setting up a study machine:
   pins       the tools to install and the versions the drivers were checked on
   credcheck  one small request: is the arm's key or sign-in accepted?
+  revoke     asks the provider to cancel a plan sign-in when its arm is done
 
 A driver runs its CLI only at the version "pins" prints (-allow-version VERSION
 runs the installed one anyway, and the records say so).
@@ -100,6 +102,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	}
 	if args[0] == "credcheck" {
 		return credcheck(ctx, args[1:], getenv, stdout, stderr, nil)
+	}
+	if args[0] == "revoke" {
+		return revoke(ctx, args[1:], stdout, stderr, nil)
 	}
 	switch args[0] {
 	case "claude":
