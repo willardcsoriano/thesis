@@ -151,7 +151,8 @@ The first two points and the codes below were seen on `openai-completions`. The 
 
 - The error text is `<status>: <the provider's error object as JSON>` (observed). An endpoint that cannot be reached gives `Connection error.` with a cause.
 - Pi retries a 429 and a connection error three times, after 2, 4 and 8 seconds, and does not retry 401, 402 or 403 (observed).
-- The runner stops the whole run on 401, 402, 403 and 404, and on a 429 whose code is one of 1113, 1308 to 1311 or 1313 to 1321: an empty balance, a spent quota or a lapsed plan (`docs.z.ai/api-reference/api-code`, read 2026-12-31). The rate-limit codes, 1302 and 1305, fail only the task. With another provider the codes mean nothing and only the statuses apply.
+- The runner stops the whole run on 401, 402, 403 and 404, and on a 429 whose code is one of 1113, 1308 to 1311 or 1313 to 1321: an empty balance, a spent quota or a lapsed plan (`docs.z.ai/api-reference/api-code`, read 2026-12-31). With another provider the codes mean nothing and only the statuses apply.
+- **Any other 429 is counted, and the third in a row stops the run** (#676, 2027-01-01; `probe.Refusals`, the rule of the Antigravity and Codex drivers). The driver counts the turns in a row, across the tasks of a batch, that Pi gave up on with status 429, with no model reply between them: the GLM provider's rate-limit codes 1302 and 1305, and any 429 of a provider whose codes the driver does not know, DeepSeek's among them. One count is one turn, which is up to four requests over about 14 s. A turn in which the model was heard from sets the count back to none, or to one if it was itself then refused; another failure, and a turn the operator stopped, do neither. A turn whose time ran out on a 429 with nothing from the model counts. The first two refused turns fail their task runs (`incomplete`, with `refused turn N in a row; the batch stops at 3`) and the third is `fatal`; each says whether the task run never started or failed after it started. Before this, such a 429 failed only its task and a batch went on through its whole list. Pinned by `TestHostileQuotaStop` (a fake Pi), `TestRealCLIQuotaStop` (Pi 1.12.0 against the fake endpoint, 2027-01-01: four requests for each refused turn) and `TestPiQuotaBatch` (a whole batch).
 
 ## The native Google protocol
 
@@ -172,15 +173,15 @@ Pi's error text is the Google SDK's: the whole body as JSON, with no status in f
 |---|---|---|
 | 400, reason `API_KEY_INVALID` | one request, exit 0 | stops: the API key was refused |
 | 403, 404 | one request | stops: access refused; no such endpoint or model |
-| 429 naming a per-minute quota, asking for 45 s | one request, no wait | stops: a per-minute limit was hit |
+| 429 naming a per-minute quota, asking for 45 s | one request, no wait | counts the turn; the third in a row stops |
 | 429 naming a daily quota, asking for 1 s | one request | stops: the daily quota is spent |
-| 429 that only says the resource is exhausted | four requests, 2, 4 and 8 s apart | stops: the refusal does not say which limit |
+| 429 that only says the resource is exhausted | four requests, 2, 4 and 8 s apart | counts the turn; the third in a row stops |
 | 503 | four requests | fails the task, as before; the run goes on |
 
 - A stop's reason ends in `the run never started (no model output)` when it is the task's first turn and no assistant message had succeeded or held content, and in `the run failed after it started` otherwise. It is written to stderr and to `status.jsonl`'s error.
 - **Retries.** A refusal whose text holds `quota exceeded` or `billing` is not retried (`dist/utils/retry.js` of `pi-ai`); the modelled quota message says "check your plan and billing details". Another 429 is retried three times over 14 s (`retry.maxRetries`, `retry.baseDelayMs` in `docs/settings.md`). The delay a body asks for was not waited, and the provider-level retries are off by default (`retry.provider.maxRetries` 0, `docs/settings.md`). So by these settings a refused request costs at most three retries and 14 s of waiting, and none of the modelled ones kept a turn retrying until `-timeout`.
-- **A per-minute limit stops the run**, since Pi does not wait it out and the driver adds no retry of its own.
-- A 429 is daily when a `quotaId` holds `PerDay`, per-minute when one holds `PerMinute`, and otherwise not guessed; all three stop.
+- **A 429 is final only when it names a daily quota** (a `quotaId` holding `PerDay`), and then stops the run at once. Any other 429, naming a per-minute quota or none, is counted as on the OpenAI-style protocol ("Model errors"), and the run stops at the third such turn in a row with no model reply between them.
+- **This changed on 2027-01-01 (#676).** Until then every 429 on this protocol stopped the run at its first turn. It now follows the one rule of the other drivers, which is simpler to state, and on the free tier a per-minute refusal is the common case: Pi does not wait it out and the driver adds no retry of its own, so the next task runs are refused seconds later and the run still stops, two task runs later, with all three listed again by `tasks.py remaining`. What the rule adds is that one refused turn an answered one follows no longer ends a batch. No batch had been run on this protocol before the change.
 
 ## Differences from the other drivers
 

@@ -34,6 +34,10 @@ type Runner struct {
 	RunID       string
 	Out         string    // run output folder; raw streams go in Out/raw
 	Log         io.Writer // progress and warnings; may be nil
+
+	// refusals counts, across the task runs of one batch, the turns Pi gave
+	// up on with status 429 (probe.Refusals).
+	refusals probe.Refusals
 }
 
 // Turn is one planned CLI invocation of a task.
@@ -88,7 +92,7 @@ func (r Runner) Plan(t probe.Task, tier string, w claudecode.Workdir, sessionID 
 // verdict is taken whenever the task started. An error wrapping ErrFatal means
 // the run should stop; probe.ErrInterrupted and probe.ErrIncomplete say the
 // task did not finish.
-func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe.Record, error) {
+func (r *Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe.Record, error) {
 	if err := errors.Join(r.Auth.Validate(), r.Provider.Validate(r.Auth.Key)); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrFatal, err)
 	}
@@ -161,7 +165,13 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 // Finished). The records parsed come back with any error. The key is redacted
 // from what is saved (claudecode.Exec), and the partial events, in which it
 // could be split, are then dropped (DropPartial).
-func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record) ([]probe.Record, bool, error) {
+//
+// A request the provider refused ends the run at once when the refusal is one
+// every later task would meet (refusal). Any other 429 Pi gave up on fails the
+// turn, and the third such turn in a row, with no model reply between them,
+// ends the run (probe.Refusals): a spent quota is not always named as one, and
+// a batch would otherwise go through its whole task list recording failures.
+func (r *Runner) runTurn(ctx context.Context, turn Turn, base probe.Record) ([]probe.Record, bool, error) {
 	secrets := r.Auth.Secrets()
 	res, err := claudecode.Exec(ctx, turn.Argv, r.Sandbox.Env(r.Auth), turn.Raw, r.TurnTimeout, secrets, turn.Lifeline)
 	if err != nil {
@@ -202,18 +212,17 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record) ([]pr
 	if refused {
 		return s.Records, false, fmt.Errorf("%w: the CLI exited %d before starting; see %s", ErrFatal, res.Code, stderrPath)
 	}
+	limited := false // the last request was refused with a 429 that is not known to be final
 	if s.Error != "" {
 		r.logf("turn %s: model request failed: %s\n", name, claudecode.OneLine(s.Error))
-		why := fatalError(s.Error)
-		if r.Provider.API == GoogleAPI {
+		var why string
+		if why, limited = refusal(r.Provider.API, s.Error); why != "" && !s.Finished() {
 			// The study reruns a task run that never started, once.
-			if why = googleStop(s.Error); why != "" && turn.N == 0 && !s.Output {
+			if turn.N == 0 && !s.Output {
 				why += "; the run never started (no model output)"
-			} else if why != "" {
+			} else {
 				why += "; the run failed after it started"
 			}
-		}
-		if why != "" && !s.Finished() {
 			return s.Records, false, fmt.Errorf("%w: %s (%s)", ErrFatal, why, claudecode.OneLine(s.Error))
 		}
 	}
@@ -225,7 +234,32 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record) ([]pr
 	case !s.Settled:
 		r.logf("turn %s: stream ended before Pi settled (exit %d); see %s\n", name, res.Code, stderrPath)
 	}
+	// A 429 Pi gave up on: the turn ended on it, or its time ran out on it
+	// with nothing from the model. A turn the operator stopped says nothing
+	// either way.
+	limited = limited && !res.Interrupted && !s.Finished() && (!res.TimedOut || !s.Output)
+	switch why, stop := r.refusals.Turn(turn.N == 0, s.Output, limited); {
+	case stop:
+		return s.Records, false, fmt.Errorf("%w: %s (%s)", ErrFatal, why, claudecode.OneLine(s.Error))
+	case why != "":
+		return s.Records, false, fmt.Errorf("%w: %s", probe.ErrIncomplete, why)
+	}
 	return s.Records, !killed && s.Finished(), nil
+}
+
+// refusal reads Pi's text for a failed model request on the protocol api. why
+// is a reason every later task would meet at once, or "". limited says the
+// request was refused with status 429 for a reason that is not known to be
+// final: a rate limit, or a quota the refusal does not name as spent.
+func refusal(api, msg string) (why string, limited bool) {
+	if api == GoogleAPI {
+		return googleRefusal(msg)
+	}
+	if why = fatalError(msg); why != "" {
+		return why, false
+	}
+	head, _, _ := strings.Cut(msg, ":")
+	return "", head == "429"
 }
 
 // fatalStatus names HTTP statuses of a model request that every later task
@@ -266,15 +300,15 @@ func fatalError(msg string) string {
 	return ""
 }
 
-// googleStop is why a failed request on the Google protocol (GoogleAPI) stops
-// the run, or "". Pi's error text there is not "<status>: <body>": it is the
+// googleRefusal is refusal on the Google protocol (GoogleAPI). Pi's error text
+// there is not "<status>: <body>": it is the
 // Google SDK's, the error body as JSON, after "got status: <name>. " when the
 // error arrived inside the stream (NOTES.md, "The native Google protocol"). A
-// refused key is HTTP 400 there, so it is known by its reason. By now Pi has
-// made what retries it makes, so a 429 stops the run whether or not the
-// refusal names its quota, and is never guessed to be a daily or a per-minute
-// one.
-func googleStop(msg string) string {
+// refused key is HTTP 400 there, so it is known by its reason. A 429 that names
+// a daily quota is final. Any other 429 is limited: it names a per-minute
+// quota or none, and is never guessed to be one or the other. By now Pi has
+// made what retries it makes.
+func googleRefusal(msg string) (why string, limited bool) {
 	if rest, ok := strings.CutPrefix(msg, "got status: "); ok {
 		_, msg, _ = strings.Cut(rest, ". ")
 	}
@@ -290,27 +324,24 @@ func googleStop(msg string) string {
 		} `json:"error"`
 	}
 	if json.Unmarshal([]byte(msg), &body) != nil {
-		return ""
+		return "", false
 	}
-	var day, minute bool
+	day := false
 	for _, d := range body.Error.Details {
 		if d.Reason == "API_KEY_INVALID" {
-			return "the API key was refused"
+			return "the API key was refused", false
 		}
 		for _, v := range d.Violations {
 			day = day || strings.Contains(v.QuotaID, "PerDay")
-			minute = minute || strings.Contains(v.QuotaID, "PerMinute")
 		}
 	}
 	switch {
 	case body.Error.Code != 429:
-		return fatalStatus[body.Error.Code]
+		return fatalStatus[body.Error.Code], false
 	case day:
-		return "the daily quota is spent"
-	case minute:
-		return "a per-minute limit was hit"
+		return "the daily quota is spent", false
 	}
-	return "a quota or rate limit was hit, and the refusal does not say which"
+	return "", true
 }
 
 // replaceFile swaps path for a mode 0600 file holding b. path is in the run's

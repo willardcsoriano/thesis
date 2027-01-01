@@ -4,12 +4,14 @@ import "fmt"
 
 // RefusedTurnsStop is how many turns in a row, each given up on by the CLI
 // with status 429 and with no model reply between them, end a batch. It is the
-// stop of the agy and codex drivers; their NOTES.md, "Model errors", says what
-// each CLI does with a 429.
+// stop of the agy, codex and pi drivers; their NOTES.md, "Model errors", says
+// what each CLI does with a 429, and which refusals a driver knows to be final
+// and stops on at once.
 //
 // More than one, because one refused request can be a whole turn: codex-cli
-// 0.180.0 does not retry a 429 that names no wait, and agy 1.4.0 does not
-// retry one that names a wait of about a minute. Three, because a spent quota
+// 0.180.0 does not retry a 429 that names no wait, agy 1.4.0 does not retry
+// one that names a wait of about a minute, and Pi 1.12.0 does not wait out a
+// per-minute limit on the Google protocol. Three, because a spent quota
 // refuses every turn, so the batch ends after at most three task runs that no
 // model answered, and those are run again.
 const RefusedTurnsStop = 3

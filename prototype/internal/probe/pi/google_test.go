@@ -22,38 +22,49 @@ const (
 	gDown   = `{"error":{"code":503,"message":"overloaded","status":"UNAVAILABLE"}}`
 )
 
-func TestGoogleStop(t *testing.T) {
-	const unnamed = "a quota or rate limit was hit, and the refusal does not say which"
-	for name, tc := range map[string]struct{ msg, want string }{
-		"refused key":           {gKey, "the API key was refused"},
-		"key inside a stream":   {"got status: INVALID_ARGUMENT. " + gKey, "the API key was refused"},
-		"unauthenticated":       {`{"error":{"code":401,"status":"UNAUTHENTICATED"}}`, "authentication failed"},
-		"billing":               {`{"error":{"code":402}}`, "payment required"},
-		"denied":                {`{"error":{"code":403,"status":"PERMISSION_DENIED"}}`, "access refused"},
-		"unknown model":         {`{"error":{"code":404,"status":"NOT_FOUND"}}`, "no such endpoint or model (check -base-url and -model)"},
-		"daily":                 {gDay, "the daily quota is spent"},
-		"daily inside a stream": {"got status: RESOURCE_EXHAUSTED. " + gDay, "the daily quota is spent"},
-		"per minute":            {gMinute, "a per-minute limit was hit"},
+func TestGoogleRefusal(t *testing.T) {
+	for name, tc := range map[string]struct {
+		msg, want string
+		limited   bool // a 429 not known to be final
+	}{
+		"refused key":            {gKey, "the API key was refused", false},
+		"key inside a stream":    {"got status: INVALID_ARGUMENT. " + gKey, "the API key was refused", false},
+		"unauthenticated":        {`{"error":{"code":401,"status":"UNAUTHENTICATED"}}`, "authentication failed", false},
+		"billing":                {`{"error":{"code":402}}`, "payment required", false},
+		"denied":                 {`{"error":{"code":403,"status":"PERMISSION_DENIED"}}`, "access refused", false},
+		"unknown model":          {`{"error":{"code":404,"status":"NOT_FOUND"}}`, "no such endpoint or model (check -base-url and -model)", false},
+		"daily":                  {gDay, "the daily quota is spent", false},
+		"daily inside a stream":  {"got status: RESOURCE_EXHAUSTED. " + gDay, "the daily quota is spent", false},
+		"per minute":             {gMinute, "", true},
+		"per minute in a stream": {"got status: RESOURCE_EXHAUSTED. " + gMinute, "", true},
 		"daily and per minute": {`{"error":{"code":429,"details":[{"violations":[{"quotaId":"APerMinute"},{"quotaId":"BPerDay"}]}]}}`,
-			"the daily quota is spent"},
+			"the daily quota is spent", false},
 		"daily listed first": {`{"error":{"code":429,"details":[{"violations":[{"quotaId":"BPerDay"},{"quotaId":"APerMinute"}]}]}}`,
-			"the daily quota is spent"},
-		"no quota named":             {gBare, unnamed},
-		"a quota id of another kind": {`{"error":{"code":429,"details":[{"violations":[{"quotaId":"SomethingElse"}]}]}}`, unnamed},
+			"the daily quota is spent", false},
+		"no quota named":             {gBare, "", true},
+		"a quota id of another kind": {`{"error":{"code":429,"details":[{"violations":[{"quotaId":"SomethingElse"}]}]}}`, "", true},
 		// What the SDK builds from a body that is not JSON.
-		"a page from a proxy":      {`{"error":{"message":"<html>slow down</html>","code":429,"status":"Too Many Requests"}}`, unnamed},
-		"bad request":              {`{"error":{"code":400,"message":"made-up","status":"INVALID_ARGUMENT"}}`, ""},
-		"server error":             {gDown, ""},
-		"stream cut":               {"Google stream ended without a finish reason", ""},
-		"unreachable":              {"fetch failed", ""},
-		"no body after the status": {"got status: RESOURCE_EXHAUSTED", ""},
-		"cut JSON":                 {gDay[:60], ""},
-		"error is not an object":   {`{"error":"429"}`, ""},
-		"another protocol's text":  {`429: {"code":"1113"}`, ""},
-		"empty":                    {"", ""},
+		"a page from a proxy": {`{"error":{"message":"<html>slow down</html>","code":429,"status":"Too Many Requests"}}`, "", true},
+		// A refused key is final whatever else the body says.
+		"a refused key under 429":  {`{"error":{"code":429,"details":[{"reason":"API_KEY_INVALID"}]}}`, "the API key was refused", false},
+		"bad request":              {`{"error":{"code":400,"message":"made-up","status":"INVALID_ARGUMENT"}}`, "", false},
+		"server error":             {gDown, "", false},
+		"a quota id under a 503":   {`{"error":{"code":503,"details":[{"violations":[{"quotaId":"BPerDay"}]}]}}`, "", false},
+		"stream cut":               {"Google stream ended without a finish reason", "", false},
+		"unreachable":              {"fetch failed", "", false},
+		"no body after the status": {"got status: RESOURCE_EXHAUSTED", "", false},
+		"cut JSON":                 {gDay[:60], "", false},
+		"error is not an object":   {`{"error":"429"}`, "", false},
+		"another protocol's text":  {`429: {"code":"1113"}`, "", false},
+		"empty":                    {"", "", false},
 	} {
-		if got := googleStop(tc.msg); got != tc.want {
-			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		if got, limited := googleRefusal(tc.msg); got != tc.want || limited != tc.limited {
+			t.Errorf("%s: %q, limited %v; want %q, limited %v", name, got, limited, tc.want, tc.limited)
+		}
+		// The other protocols read none of this as theirs, but for the one
+		// text that is in their form.
+		if got, limited := refusal(DefaultAPI, tc.msg); name != "another protocol's text" && (got != "" || limited) {
+			t.Errorf("%s on another protocol: %q, limited %v", name, got, limited)
 		}
 	}
 }
@@ -107,10 +118,13 @@ func prints(events ...string) string {
 	return piStart + "cat <<'EOF'\n" + strings.Join(events, "") + `{"type":"agent_settled","aborted":false}` + "\nEOF\n"
 }
 
-// The three refusals the study expects, and what is told apart around them.
-// They run a fake Pi, so they hold where Pi is not installed.
+// The refusals the study expects, and what is told apart around them: the
+// final ones stop the run at once, and a 429 that is not known to be final
+// fails its turn and is counted (TestHostileQuotaStop). They run a fake Pi, so
+// they hold where Pi is not installed.
 func TestHostileGoogleStops(t *testing.T) {
 	const never, after = "; the run never started (no model output)", "; the run failed after it started"
+	const counted = "a quota or rate limit was hit: status 429 (refused turn 1 in a row; the batch stops at 3)"
 	ok := func() string { return prints(reply(t, GoogleAPI, "stop", "")) }
 	refused := func(msg string, content ...any) string {
 		return prints(reply(t, GoogleAPI, "error", msg, content...))
@@ -120,17 +134,20 @@ func TestHostileGoogleStops(t *testing.T) {
 		api          string
 		first, later string // the fake's script for each turn
 		want         string // in a stop's text; empty: not a stop
+		refused      string // in the text of a turn that was counted and did not stop
 		done         bool   // no error at all
 	}{
-		"refused key":         {first: refused(gKey), want: "the API key was refused" + never},
-		"rate limit":          {first: refused(gMinute), want: "a per-minute limit was hit" + never},
-		"daily quota":         {first: refused(gDay), want: "the daily quota is spent" + never},
-		"unnamed limit":       {first: refused(gBare), want: "does not say which" + never},
-		"partial answer":      {first: refused("got status: RESOURCE_EXHAUSTED. "+gDay, text), want: "the daily quota is spent" + after},
-		"an earlier reply":    {first: prints(reply(t, GoogleAPI, "toolUse", ""), reply(t, GoogleAPI, "error", gDay)), want: "the daily quota is spent" + after},
-		"on a follow-up":      {first: ok(), later: refused(gKey), want: "the API key was refused" + after},
-		"retried and through": {first: prints(reply(t, GoogleAPI, "error", gBare), reply(t, GoogleAPI, "stop", "")), later: ok(), done: true},
-		"server error":        {first: refused(gDown)},
+		"refused key":          {first: refused(gKey), want: "the API key was refused" + never},
+		"rate limit":           {first: refused(gMinute), refused: counted + never},
+		"daily quota":          {first: refused(gDay), want: "the daily quota is spent" + never},
+		"unnamed limit":        {first: refused(gBare), refused: counted + never},
+		"limit after content":  {first: refused("got status: RESOURCE_EXHAUSTED. "+gMinute, text), refused: counted + after},
+		"limit on a follow-up": {first: ok(), later: refused(gBare), refused: counted + after},
+		"partial answer":       {first: refused("got status: RESOURCE_EXHAUSTED. "+gDay, text), want: "the daily quota is spent" + after},
+		"an earlier reply":     {first: prints(reply(t, GoogleAPI, "toolUse", ""), reply(t, GoogleAPI, "error", gDay)), want: "the daily quota is spent" + after},
+		"on a follow-up":       {first: ok(), later: refused(gKey), want: "the API key was refused" + after},
+		"retried and through":  {first: prints(reply(t, GoogleAPI, "error", gBare), reply(t, GoogleAPI, "stop", "")), later: ok(), done: true},
+		"server error":         {first: refused(gDown)},
 		// As on the other protocols, a turn that finished stops nothing.
 		"error text on a finished turn": {first: prints(reply(t, GoogleAPI, "stop", gDay)), later: ok(), done: true},
 		// The other protocols keep their own rules: this text stops nothing there.
@@ -157,6 +174,11 @@ func TestHostileGoogleStops(t *testing.T) {
 			case tc.want == "":
 				if errors.Is(err, ErrFatal) || !errors.Is(err, probe.ErrIncomplete) {
 					t.Errorf("err = %v, want an unfinished task and no stop", err)
+				}
+				// A turn that was counted says so, and no other does.
+				if said := err != nil && strings.Contains(err.Error(), "a quota or rate limit"); said != (tc.refused != "") ||
+					err != nil && !strings.Contains(err.Error(), tc.refused) {
+					t.Errorf("err = %v, want: %s", err, tc.refused)
 				}
 			case !errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), tc.want):
 				t.Errorf("err = %v, want a stop: %s", err, tc.want)

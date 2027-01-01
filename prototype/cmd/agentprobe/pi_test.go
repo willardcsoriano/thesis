@@ -278,6 +278,33 @@ echo '{"type":"agent_settled","aborted":false}'
 	}
 }
 
+// A batch whose every turn is refused with a 429 that is not known to be
+// final ends at the third, on both protocols the study uses, and lists
+// nothing as finished. The count is the batch's, not one task run's.
+func TestPiQuotaBatch(t *testing.T) {
+	refusing := func(msg string) string {
+		end, err := json.Marshal(map[string]any{"type": "message_end",
+			"message": map[string]any{"role": "assistant", "stopReason": "error", "errorMessage": msg}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return `echo '{"type":"session","version":3,"id":"s","cwd":"/home/agent"}'
+echo '{"type":"agent_start"}'
+printf '%s\n' '` + string(end) + `'
+echo '{"type":"agent_settled","aborted":false}'
+`
+	}
+	getenv := env(map[string]string{pi.KeyEnv: piTestKey})
+	t.Run("openai-style", func(t *testing.T) {
+		fakePi(t, refusing(`429: {"error":{"message":"Rate limit reached","type":"rate_limit_error"}}`))
+		quotaBatch(t, getenv, "pi", "-model", "fake-model", "-base-url", "https://api.example.invalid/v4")
+	})
+	t.Run("google", func(t *testing.T) {
+		fakePi(t, refusing(`{"error":{"code":429,"message":"Resource has been exhausted (e.g. check quota).","status":"RESOURCE_EXHAUSTED"}}`))
+		quotaBatch(t, getenv, "pi", "-model", "fake-model", "-api", pi.GoogleAPI, "-base-url", "https://api.example.invalid/v1beta")
+	})
+}
+
 func TestUsageNamesPi(t *testing.T) {
 	var out, errb bytes.Buffer
 	if code := run(context.Background(), []string{"nothing"}, env(nil), &out, &errb); code != 2 || !strings.Contains(errb.String(), "  pi ") {
