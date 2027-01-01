@@ -1,8 +1,8 @@
 # shellcheck shell=bash
-# Sourced by sweep.sh and hold.sh: how long a held server may live, and the one
-# reading of its labels that both act on.
+# Sourced by sweep.sh and hold.sh, after context.sh: how long a held server may
+# live, and the one listing and reading of labels that both act on.
 #
-# A held server carries the labels purpose=synapse-hold, hold=1 and
+# A held server carries the labels purpose=$HOLD_PURPOSE (names.sh), hold=1 and
 # hold-until=<Unix seconds>, given to it when it is created (hold.sh). Its
 # purpose is not rent.sh's, so that a sweep.sh from before holds, in another
 # checkout, never lists it and cannot delete it at the ordinary limit.
@@ -14,18 +14,27 @@ HOLD_MAX_DAYS=14   # no server is held longer than this from its creation
 # shellcheck disable=SC2034
 HOLD_WARN_HOURS=6  # the sweeper warns this long before a held server's end
 
+# The servers of each purpose named, as one JSON list after another. Fails when
+# any one listing does.
+list_purposes() { # purpose...
+  local purpose
+  for purpose; do
+    hcloud server list -l "purpose=$purpose" -o json || return 1
+  done
+}
+
 # The servers of `hcloud server list -o json` on stdin, one a line, the fields
 # separated by the unit separator (an empty field stays a field):
 # id, name, created, held or unheld, hold-until, server type, location.
-# Held means its purpose is synapse-hold, or it has a hold label or a
-# hold-until label, whatever their values.
+# Held means its purpose is hold.sh's, present or legacy, or it has a hold label
+# or a hold-until label, whatever their values.
 hold_rows() {
-  jq -r '.[] | (.labels // {}) as $l
+  jq -r '$ARGS.positional as $held | .[] | (.labels // {}) as $l
     | [.id, .name, .created,
-       (if $l.purpose == "synapse-hold" or ($l | has("hold") or has("hold-until")) then "held" else "unheld" end),
+       (if ($held | any(. == $l.purpose)) or ($l | has("hold") or has("hold-until")) then "held" else "unheld" end),
        $l["hold-until"], .server_type.name, (.location.name // .datacenter.location.name)]
     | map(. // "" | tostring | gsub("[\u0000-\u001f]"; " "))
-    | join("\u001f")'
+    | join("\u001f")' --args "$HOLD_PURPOSE" "${LEGACY_HOLD_PURPOSES[@]}"
 }
 
 # Prints when a held server is due for deletion, in Unix seconds: the earlier of

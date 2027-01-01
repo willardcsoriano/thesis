@@ -27,8 +27,8 @@ cp "$src"/*.sh "$rent/"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$repo/tools/break-box/push.sh"
 printf 'echo stand-in set-up\n' > "$repo/tools/verify-box/setup.sh"
 mkdir -p "$repo/tools/agent-study"
-/usr/bin/ssh-keygen -q -t ed25519 -N "" -C test -f "$T/home/.ssh/synapse-rent"
-keyfile=$T/home/.ssh/synapse-rent
+/usr/bin/ssh-keygen -q -t ed25519 -N "" -C test -f "$T/home/.ssh/recoverability-rent"
+keyfile=$T/home/.ssh/recoverability-rent
 fp_of() { /usr/bin/ssh-keygen -l -E md5 -f "$1" | awk '{sub("MD5:", "", $2); print $2}'; }
 fingerprint=$(fp_of "$keyfile.pub")
 # Two more keys, kept outside the home: a scenario that needs one copies it in.
@@ -77,9 +77,10 @@ case "${1:-} ${2:-}" in
     jq -e --arg n "$3" '.[] | select(.name == $n)' "$FAKE/keys.json" || die "SSH Key not found: $3" ;;
   "ssh-key list") [ "${3:-} ${4:-}" = "-o json" ] || unexpected "$*"; cat "$FAKE/keys.json" ;;
   "server list")
+    # One exact selector each, of the present and the legacy purposes only.
     case "${3:-} ${4:-} ${5:-} ${6:-}" in
-      "-l purpose=synapse-test -o json") p=synapse-test ;;
-      "-l purpose=synapse-hold -o json") p=synapse-hold ;;
+      "-l purpose=recoverability-rent -o json" | "-l purpose=synapse-test -o json" | \
+        "-l purpose=recoverability-hold -o json" | "-l purpose=synapse-hold -o json") p=${4#purpose=} ;;
       *) unexpected "$*" ;;
     esac
     { [ ! -e "$FAKE/fail/list" ] && [ ! -e "$FAKE/fail/list-$p" ]; } || die "connection reset"
@@ -195,7 +196,7 @@ path=${rest#*:}
 echo "scp $who: ${1##*/} -> ${path:-home}" >> "$FAKE/remote"
 # The set-up log can no longer be written, from the second step on.
 if [ -e "$FAKE/fail/log-in-the-way" ] && [ "$who" = study ]; then
-  for f in "$FAKE"/../repo/tools/rent/out/synapse-hold-*/setup.log; do rm "${f:?}" && mkdir "$f"; done
+  for f in "$FAKE"/../repo/tools/rent/out/recoverability-hold-*/setup.log; do rm "${f:?}" && mkdir "$f"; done
 fi
 [ ! -e "$FAKE/fail/unreachable" ] || exit 255
 home=$FAKE/fs/root
@@ -228,9 +229,13 @@ EOF
 
 fake systemctl <<'EOF'
 case "$*" in
-  "--user show synapse-rent-sweep.service -p Environment --value") echo "PATH=/usr/bin HCLOUD_CONTEXT=fake-context" ;;
-  "--user is-active --quiet synapse-rent-sweep.timer") [ ! -e "$FAKE/fail/timer" ] ;;
-  "--user cat synapse-rent-sweep.service") printf '[Service]\nExecStart=/usr/bin/env bash %s\n' "$(cat "$FAKE/sweeper")" ;;
+  "--user show recoverability-rent-sweep.service -p Environment --value")
+    [ -e "$FAKE/no-unit" ] || echo "PATH=/usr/bin HCLOUD_CONTEXT=fake-context" ;;
+  # A sweeper installed before the rename: a machine has one only where a test says so.
+  "--user show synapse-rent-sweep.service -p Environment --value")
+    [ ! -e "$FAKE/legacy-context" ] || echo "PATH=/usr/bin HCLOUD_CONTEXT=$(cat "$FAKE/legacy-context")" ;;
+  "--user is-active --quiet recoverability-rent-sweep.timer") [ ! -e "$FAKE/fail/timer" ] ;;
+  "--user cat recoverability-rent-sweep.service") printf '[Service]\nExecStart=/usr/bin/env bash %s\n' "$(cat "$FAKE/sweeper")" ;;
   *) unexpected "$*" ;;
 esac
 EOF
@@ -294,7 +299,7 @@ fresh() { # scenario name
   : > "$FAKE/remote"
   : > "$FAKE/calls"
   echo '[]' > "$FAKE/servers.json"
-  hetzner_keys synapse-rent "$fingerprint"
+  hetzner_keys recoverability-rent "$fingerprint"
   only_default_key
   echo "$rent/sweep.sh" > "$FAKE/sweeper"
   printf 'echo stand-in for the set-up of the study server\n' > "$repo/tools/agent-study/setup.sh"
@@ -345,7 +350,7 @@ created() { # how many create calls were made
   same "create calls" "$(grep -c '^create ' "$FAKE/record")" "$1"
 }
 normalize() { # output, without what differs from run to run
-  sed -E -e "s#$T#T#g" -e 's/synapse-test-[0-9]{8}-[0-9]{6}-[0-9]+/NAME/g' <<<"$1"
+  sed -E -e "s#$T#T#g" -e 's/recoverability-rent-[0-9]{8}-[0-9]{6}-[0-9]+/NAME/g' <<<"$1"
 }
 
 # --- rent.sh, pinned: what it says and does, so that moving what it shares with
@@ -355,7 +360,7 @@ EXTRA=(HCLOUD_CONTEXT=fake-context)
 run rent.sh --check
 exits 0
 same "rent --check output" "$(normalize "$output")" "rent: cpx52 in nbg1: 12 cores, EUR 0.1000000000 an hour net; job limit 4 h
-rent: ssh key: synapse-rent (T/home/.ssh/synapse-rent)
+rent: ssh key: recoverability-rent (T/home/.ssh/recoverability-rent)
 rent: check only: nothing created"
 created 0
 
@@ -373,7 +378,7 @@ rent_run() { # scenario, the fail files to set
   run rent.sh -- true
 }
 rent_start="rent: cpx52 in nbg1: 12 cores, EUR 0.1000000000 an hour net; job limit 4 h
-rent: ssh key: synapse-rent (T/home/.ssh/synapse-rent)
+rent: ssh key: recoverability-rent (T/home/.ssh/recoverability-rent)
 rent: firewall verify-ssh-only admits this machine only
 rent: created NAME (id 4242)
 rent: setting up (setup.sh --copied)
@@ -410,9 +415,9 @@ server() { # id name created-offset-or-literal labels
     '. + [{id: $id, name: $n, created: $c, labels: $l, server_type: {name: "cpx52"}, location: {name: "nbg1"},
            public_net: {ipv4: {ip: $ip}}}]' "$FAKE/servers.json" > "$FAKE/servers.new" && mv "$FAKE/servers.new" "$FAKE/servers.json"
 }
-unheld() { server "$1" "$2" "$3" '{"purpose":"synapse-test"}'; }
+unheld() { server "$1" "$2" "$3" '{"purpose":"recoverability-rent"}'; }
 held() { # id name created-offset deadline-offset
-  server "$1" "$2" "$3" "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + $4))\"}"
+  server "$1" "$2" "$3" "{\"purpose\":\"recoverability-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + $4))\"}"
 }
 sweep() { EXTRA=(HCLOUD_CONTEXT=fake-context ${SWEEP_ENV[@]+"${SWEEP_ENV[@]}"}); run sweep.sh "$@"; EXTRA=(HCLOUD_CONTEXT=fake-context); }
 SWEEP_ENV=()
@@ -421,42 +426,42 @@ D=86400
 warnings=$rent/out/hold-warnings.txt
 
 fresh "a held server before its deadline, far past the ordinary limit"
-held 1 synapse-hold-a $((-3 * D)) $D
+held 1 recoverability-hold-a $((-3 * D)) $D
 sweep
 exits 0
 deleted ""
-says "sweep: keeping synapse-hold-a (held until $(TZ=$zone date -d "@$((now + D))" '+%Y-%m-%d %H:%M UTC%:z') ($(date -u -d "@$((now + D))" '+%Y-%m-%d %H:%M UTC')))"
+says "sweep: keeping recoverability-hold-a (held until $(TZ=$zone date -d "@$((now + D))" '+%Y-%m-%d %H:%M UTC%:z') ($(date -u -d "@$((now + D))" '+%Y-%m-%d %H:%M UTC')))"
 says "UTC+05:30"
 
 fresh "a held server at and after its deadline"
-held 1 synapse-hold-a $((-2 * D)) -60
-held 2 synapse-hold-b $((-2 * D)) 0
+held 1 recoverability-hold-a $((-2 * D)) -60
+held 2 recoverability-hold-b $((-2 * D)) 0
 sweep
 exits 0
 deleted "1 2"
-says "sweep: deleted synapse-hold-a"
+says "sweep: deleted recoverability-hold-a"
 
 fresh "two held servers with different deadlines"
-held 1 synapse-hold-a $((-D)) -$H
-held 2 synapse-hold-b $((-D)) $D
+held 1 recoverability-hold-a $((-D)) -$H
+held 2 recoverability-hold-b $((-D)) $D
 sweep
 exits 0
 deleted "1"
 
 fresh "unheld servers go by age, as before, and others are never touched"
-unheld 1 synapse-test-old $((-4 * H - 30))
-unheld 2 synapse-test-young $((-4 * H + 120))
+unheld 1 recoverability-rent-old $((-4 * H - 30))
+unheld 2 recoverability-rent-young $((-4 * H + 120))
 server 3 dev $((-90 * D)) '{}'
 server 4 other $((-90 * D)) '{"purpose":"something-else"}'
 sweep
 exits 0
 deleted "1"
-says "sweep: deleting synapse-test-old (id 1, 4 h old)"
-says "sweep: keeping synapse-test-young (3 h old, limit 4 h)"
+says "sweep: deleting recoverability-rent-old (id 1, 4 h old)"
+says "sweep: keeping recoverability-rent-young (3 h old, limit 4 h)"
 
 fresh "RENT_MAX_HOURS applies to unheld servers only"
-unheld 1 synapse-test-a $((-5 * H))
-held 2 synapse-hold-b $((-5 * H)) $D
+unheld 1 recoverability-rent-a $((-5 * H))
+held 2 recoverability-hold-b $((-5 * H)) $D
 SWEEP_ENV=(RENT_MAX_HOURS=10)
 sweep
 deleted ""
@@ -466,84 +471,84 @@ deleted "1"
 SWEEP_ENV=()
 
 fresh "a held server with no readable deadline is overdue"
-server 1 synapse-hold-a -60 '{"purpose":"synapse-hold","hold":"1"}'
-server 2 synapse-hold-b -60 '{"purpose":"synapse-hold","hold":"1","hold-until":""}'
-server 3 synapse-hold-c -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"tomorrow"}'
-server 4 synapse-hold-d -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"-5"}'
-server 5 synapse-hold-e -60 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))x\"}"
-server 6 synapse-hold-f -60 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\" $((now + D))\"}"
-server 7 synapse-hold-g -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"999999999999"}'
-server 8 synapse-hold-h -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"12345678"}'
+server 1 recoverability-hold-a -60 '{"purpose":"recoverability-hold","hold":"1"}'
+server 2 recoverability-hold-b -60 '{"purpose":"recoverability-hold","hold":"1","hold-until":""}'
+server 3 recoverability-hold-c -60 '{"purpose":"recoverability-hold","hold":"1","hold-until":"tomorrow"}'
+server 4 recoverability-hold-d -60 '{"purpose":"recoverability-hold","hold":"1","hold-until":"-5"}'
+server 5 recoverability-hold-e -60 "{\"purpose\":\"recoverability-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))x\"}"
+server 6 recoverability-hold-f -60 "{\"purpose\":\"recoverability-hold\",\"hold\":\"1\",\"hold-until\":\" $((now + D))\"}"
+server 7 recoverability-hold-g -60 '{"purpose":"recoverability-hold","hold":"1","hold-until":"999999999999"}'
+server 8 recoverability-hold-h -60 '{"purpose":"recoverability-hold","hold":"1","hold-until":"12345678"}'
 # A leading zero is a readable number long past, not an octal error.
-server 9 synapse-hold-i -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"0999999999"}'
-server 10 synapse-hold-j -60 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\\n\"}"
+server 9 recoverability-hold-i -60 '{"purpose":"recoverability-hold","hold":"1","hold-until":"0999999999"}'
+server 10 recoverability-hold-j -60 "{\"purpose\":\"recoverability-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\\n\"}"
 sweep
 exits 0
 deleted "1 2 3 4 5 6 7 8 9 10"
 says "held, with no readable deadline"
 
 fresh "a deadline with a leading zero is read as a decimal number"
-server 1 synapse-hold-a -60 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"0$((now + D))\"}"
+server 1 recoverability-hold-a -60 "{\"purpose\":\"recoverability-hold\",\"hold\":\"1\",\"hold-until\":\"0$((now + D))\"}"
 sweep
 exits 0
 deleted ""
 
 fresh "the hold purpose alone makes a server held"
-server 1 synapse-hold-a -60 '{"purpose":"synapse-hold"}'
-unheld 2 synapse-test-b -60
+server 1 recoverability-hold-a -60 '{"purpose":"recoverability-hold"}'
+unheld 2 recoverability-rent-b -60
 sweep
 exits 0
 deleted "1"
-says "sweep: deleting synapse-hold-a (id 1, held, with no readable deadline)"
+says "sweep: deleting recoverability-hold-a (id 1, held, with no readable deadline)"
 
 fresh "under the other purpose, the hold label alone, or the deadline alone, makes a server held"
-server 1 synapse-hold-a $((-D)) "{\"purpose\":\"synapse-test\",\"hold-until\":\"$((now + D))\"}"
-server 2 synapse-hold-b $((-D)) "{\"purpose\":\"synapse-test\",\"hold-until\":\"$((now - 60))\"}"
-server 3 synapse-hold-c -60 '{"purpose":"synapse-test","hold":"0"}'
+server 1 recoverability-hold-a $((-D)) "{\"purpose\":\"recoverability-rent\",\"hold-until\":\"$((now + D))\"}"
+server 2 recoverability-hold-b $((-D)) "{\"purpose\":\"recoverability-rent\",\"hold-until\":\"$((now - 60))\"}"
+server 3 recoverability-hold-c -60 '{"purpose":"recoverability-rent","hold":"0"}'
 sweep
 deleted "2 3"
 
 fresh "the ceiling wins over a label far in the future"
-server 1 synapse-hold-a $((-14 * D - 60)) '{"purpose":"synapse-hold","hold":"1","hold-until":"99999999999"}'
-server 2 synapse-hold-b $((-14 * D + 600)) '{"purpose":"synapse-hold","hold":"1","hold-until":"99999999999"}'
-held 3 synapse-hold-c $((-15 * D)) $D
+server 1 recoverability-hold-a $((-14 * D - 60)) '{"purpose":"recoverability-hold","hold":"1","hold-until":"99999999999"}'
+server 2 recoverability-hold-b $((-14 * D + 600)) '{"purpose":"recoverability-hold","hold":"1","hold-until":"99999999999"}'
+held 3 recoverability-hold-c $((-15 * D)) $D
 SWEEP_ENV=(HOLD_MAX_DAYS=100 HOLD_WARN_HOURS=0)
 sweep
 SWEEP_ENV=()
 exits 0
 deleted "1 3"
 # ... and the environment moved neither limit.
-says "WARNING: held server synapse-hold-b"
+says "WARNING: held server recoverability-hold-b"
 
 fresh "a creation time that cannot be read"
-held 1 synapse-hold-a -60 $D
+held 1 recoverability-hold-a -60 $D
 jq '.[0].created = "soon"' "$FAKE/servers.json" > "$FAKE/servers.new" && mv "$FAKE/servers.new" "$FAKE/servers.json"
-server 2 synapse-hold-b "" "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
-server 3 synapse-hold-c tomorrow "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
-server 4 synapse-hold-d 2026-13-45T99:00:00+00:00 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
-unheld 5 synapse-test-e bad
-unheld 6 synapse-test-f $((-5 * H))
+server 2 recoverability-hold-b "" "{\"purpose\":\"recoverability-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+server 3 recoverability-hold-c tomorrow "{\"purpose\":\"recoverability-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+server 4 recoverability-hold-d 2026-13-45T99:00:00+00:00 "{\"purpose\":\"recoverability-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+unheld 5 recoverability-rent-e bad
+unheld 6 recoverability-rent-f $((-5 * H))
 sweep
 exits 1
 # The other purpose's listing is read first.
 deleted "6 1 2 3 4"
 says "held, with no readable creation time"
-says "sweep: deleting synapse-hold-d (id 4, held, with no readable creation time)"
-says "cannot read when synapse-test-e (id 5) was created; not deleted"
+says "sweep: deleting recoverability-hold-d (id 4, held, with no readable creation time)"
+says "cannot read when recoverability-rent-e (id 5) was created; not deleted"
 
 fresh "--all with a held server"
-unheld 1 synapse-test-a -60
-held 2 synapse-hold-b -60 $D
-held 3 synapse-hold-c $((-2 * D)) -60
+unheld 1 recoverability-rent-a -60
+held 2 recoverability-hold-b -60 $D
+held 3 recoverability-hold-c $((-2 * D)) -60
 sweep --all
 exits 0
 deleted "1 3"
-says "sweep: keeping synapse-hold-b, held until"
-says "bash tools/rent/hold.sh release synapse-hold-b"
+says "sweep: keeping recoverability-hold-b, held until"
+says "bash tools/rent/hold.sh release recoverability-hold-b"
 
 fresh "a listing that fails deletes nothing"
-held 1 synapse-hold-a $((-2 * D)) -60
-unheld 2 synapse-test-b $((-9 * H))
+held 1 recoverability-hold-a $((-2 * D)) -60
+unheld 2 recoverability-rent-b $((-9 * H))
 mkdir -p "$rent/out" && echo "earlier warning" > "$warnings"
 touch "$FAKE/fail/list"
 sweep
@@ -558,10 +563,10 @@ fails
 says "sweep: could not read the server list"
 deleted ""
 
-for p in synapse-test synapse-hold; do
+for p in recoverability-rent recoverability-hold; do
   fresh "one listing of the two fails: $p"
-  held 1 synapse-hold-a $((-2 * D)) -60
-  unheld 2 synapse-test-b $((-9 * H))
+  held 1 recoverability-hold-a $((-2 * D)) -60
+  unheld 2 recoverability-rent-b $((-9 * H))
   touch "$FAKE/fail/list-$p"
   sweep --all
   exits 1
@@ -574,6 +579,82 @@ for p in synapse-test synapse-hold; do
   says "sweep: could not read the server list"
   deleted ""
 done
+
+# --- the names from before the rename (#680): names.sh keeps them recognised.
+# Every server here is past every limit, so what survives was not selected.
+selection() {
+  server 1 recoverability-rent-a $((-20 * D)) '{"purpose":"recoverability-rent"}'
+  server 2 synapse-test-b $((-20 * D)) '{"purpose":"synapse-test"}'
+  server 3 recoverability-hold-c $((-20 * D)) '{"purpose":"recoverability-hold"}'
+  server 4 synapse-hold-d $((-20 * D)) '{"purpose":"synapse-hold"}'
+  server 5 dev $((-20 * D)) '{}'
+  server 6 recoverability-rent-unlabelled $((-20 * D)) '{}'
+  server 7 synapse-test-unlabelled $((-20 * D)) '{}'
+  server 8 other $((-20 * D)) '{"purpose":"ci"}'
+  server 9 longer $((-20 * D)) '{"purpose":"recoverability-rent-x"}'
+  server 10 shorter $((-20 * D)) '{"purpose":"recoverability"}'
+  server 11 owner $((-20 * D)) '{"purpose":"synapse-rent"}'
+  server 12 recoverability-hold-nopurpose $((-20 * D)) '{"hold":"1","hold-until":"1"}'
+  server 13 elsewhere $((-20 * D)) '{"team":"recoverability-rent"}'
+}
+for flag in "" --all; do
+  fresh "what the sweeper selects: ${flag:-by age}"
+  selection
+  sweep ${flag:+"$flag"}
+  exits 0
+  deleted "1 2 3 4"
+  same "the listings" "$(grep '^server list' "$FAKE/calls")" "server list -l purpose=recoverability-rent -o json
+server list -l purpose=synapse-test -o json
+server list -l purpose=recoverability-hold -o json
+server list -l purpose=synapse-hold -o json"
+done
+
+fresh "a young server under a legacy purpose is treated as one under the present one"
+server 1 synapse-test-a -60 '{"purpose":"synapse-test"}'
+server 2 synapse-hold-b -60 "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+server 3 synapse-hold-c -60 '{"purpose":"synapse-hold"}'
+sweep
+exits 0
+deleted "3"
+says "sweep: keeping synapse-test-a (0 h old, limit 4 h)"
+says "sweep: keeping synapse-hold-b (held until"
+says "sweep: deleting synapse-hold-c (id 3, held, with no readable deadline)"
+sweep --all
+deleted "3 1"
+
+for p in synapse-test synapse-hold; do
+  fresh "a legacy listing fails: $p"
+  server 1 synapse-test-a $((-9 * H)) '{"purpose":"synapse-test"}'
+  unheld 2 recoverability-rent-b $((-9 * H))
+  touch "$FAKE/fail/list-$p"
+  sweep --all
+  exits 1
+  says "sweep: could not list servers"
+  deleted ""
+done
+
+fresh "the sweeper of a timer installed before the rename keeps its context"
+touch "$FAKE/no-unit"
+echo fake-context > "$FAKE/legacy-context"
+unheld 1 recoverability-rent-a $((-9 * H))
+EXTRA=()
+run sweep.sh
+exits 0
+deleted "1"
+EXTRA=(HCLOUD_CONTEXT=other-context)
+run sweep.sh
+exits 1
+says "HCLOUD_CONTEXT=other-context, but the sweeper sweeps fake-context"
+EXTRA=(HCLOUD_CONTEXT=fake-context)
+
+fresh "the present unit's context counts before a legacy one"
+echo old-context > "$FAKE/legacy-context"
+unheld 1 recoverability-rent-a $((-9 * H))
+EXTRA=()
+run sweep.sh
+exits 0
+deleted "1"
+EXTRA=(HCLOUD_CONTEXT=fake-context)
 
 # The sweeper as it was before holds (tools/rent/sweep.sh at 55a242a4), which
 # other checkouts still have and run before every rental. Kept here as text,
@@ -617,9 +698,9 @@ done
 OLD
 
 fresh "a sweeper from before holds never sees a held server"
-held 1 synapse-hold-a $((-2 * D)) -60
+held 1 recoverability-hold-a $((-2 * D)) -60
 server 2 synapse-hold-b $((-2 * D)) '{"purpose":"synapse-hold"}'
-unheld 3 synapse-test-c $((-9 * H))
+server 3 synapse-test-c $((-9 * H)) '{"purpose":"synapse-test"}'
 run sweep-old.sh
 exits 0
 deleted "3"
@@ -631,28 +712,28 @@ exits 0
 deleted "3 1 2"
 
 fresh "a deletion that fails"
-held 1 synapse-hold-a $((-2 * D)) -60
-unheld 2 synapse-test-b $((-9 * H))
-held 3 synapse-hold-c $((-D)) $H
+held 1 recoverability-hold-a $((-2 * D)) -60
+unheld 2 recoverability-rent-b $((-9 * H))
+held 3 recoverability-hold-c $((-D)) $H
 touch "$FAKE/fail/delete-1"
 sweep
 exits 1
 deleted "2"
-says "sweep: FAILED to delete synapse-hold-a (id 1); it is still billed"
-silent_on "sweep: deleted synapse-hold-a"
-says "sweep: deleted synapse-test-b"
-says "WARNING: held server synapse-hold-c"
+says "sweep: FAILED to delete recoverability-hold-a (id 1); it is still billed"
+silent_on "sweep: deleted recoverability-hold-a"
+says "sweep: deleted recoverability-rent-b"
+says "WARNING: held server recoverability-hold-c"
 
 fresh "the warning, inside the window and out of it"
-held 1 synapse-hold-a $((-D)) $((6 * H - 60))
-held 2 synapse-hold-b $((-D)) $((6 * H + 600))
+held 1 recoverability-hold-a $((-D)) $((6 * H - 60))
+held 2 recoverability-hold-b $((-D)) $((6 * H + 600))
 sweep
 exits 0
-says "WARNING: held server synapse-hold-a is deleted at"
+says "WARNING: held server recoverability-hold-a is deleted at"
 says "5 h from now"
-silent_on "WARNING: held server synapse-hold-b"
-if grep -q "^WARNING: held server synapse-hold-a .*hold.sh release synapse-hold-a" "$warnings" &&
-  ! grep -q synapse-hold-b "$warnings" && grep -q "^As of " "$warnings"; then pass
+silent_on "WARNING: held server recoverability-hold-b"
+if grep -q "^WARNING: held server recoverability-hold-a .*hold.sh release recoverability-hold-a" "$warnings" &&
+  ! grep -q recoverability-hold-b "$warnings" && grep -q "^As of " "$warnings"; then pass
 else flunk "the warnings file" "$(cat "$warnings" 2>&1)"; fi
 jq --arg u "$((now + 3 * D))" '.[0].labels["hold-until"] = $u' "$FAKE/servers.json" > "$FAKE/servers.new" && mv "$FAKE/servers.new" "$FAKE/servers.json"
 sweep
@@ -661,14 +742,14 @@ gone "$warnings"
 deleted ""
 
 fresh "two servers in the window are both warned about"
-held 1 synapse-hold-a $((-D)) $H
-held 2 synapse-hold-b $((-D)) $((2 * H))
+held 1 recoverability-hold-a $((-D)) $H
+held 2 recoverability-hold-b $((-D)) $((2 * H))
 sweep
-same "warned in the file" "$(grep -o '^WARNING: held server [^ ]*' "$warnings" | sed 's/.* //' | tr '\n' ' ')" "synapse-hold-a synapse-hold-b "
+same "warned in the file" "$(grep -o '^WARNING: held server [^ ]*' "$warnings" | sed 's/.* //' | tr '\n' ' ')" "recoverability-hold-a recoverability-hold-b "
 
 fresh "a warning file that cannot be written"
-held 1 synapse-hold-a $((-D)) $H
-held 2 synapse-hold-b $((-D)) -60
+held 1 recoverability-hold-a $((-D)) $H
+held 2 recoverability-hold-b $((-D)) -60
 mkdir -p "$rent/out/hold-warnings.txt/in-the-way"
 sweep
 exits 1
@@ -676,15 +757,15 @@ deleted "2"
 says "sweep: could not write"
 
 fresh "a deletion command that reads its input does not eat the rest of the list"
-held 1 synapse-hold-a $((-2 * D)) -60
-held 2 synapse-hold-b $((-2 * D)) -60
+held 1 recoverability-hold-a $((-2 * D)) -60
+held 2 recoverability-hold-b $((-2 * D)) -60
 touch "$FAKE/delete-reads-stdin"
 sweep
 deleted "1 2"
 
 # With the clock stopped: the second of the deadline, and of the window.
 fresh "a held server in the last second before its deadline, and at it"
-held 1 synapse-hold-a $((-D)) 0
+held 1 recoverability-hold-a $((-D)) 0
 echo $((now - 1)) > "$FAKE/clock"
 sweep
 deleted ""
@@ -693,20 +774,20 @@ sweep
 deleted "1"
 
 fresh "the warning starts exactly at the window"
-held 1 synapse-hold-a $((-D)) $((6 * H))
+held 1 recoverability-hold-a $((-D)) $((6 * H))
 echo $((now - 1)) > "$FAKE/clock"
 sweep
 silent_on "WARNING"
 echo "$now" > "$FAKE/clock"
 sweep
-says "WARNING: held server synapse-hold-a is deleted at"
+says "WARNING: held server recoverability-hold-a is deleted at"
 says "6 h from now"
 deleted ""
 
 # --- hold.sh
 C=0123456789abcdef0123456789abcdef01234567
-H1=synapse-hold-20261201-000000-1
-H2=synapse-hold-20261201-000000-2
+H1=recoverability-hold-20261201-000000-1
+H2=recoverability-hold-20261201-000000-2
 hold() { run hold.sh "$@"; }
 create() { hold create --days 7 --confirm-cost 16.80 "$C"; }
 until_of() { jq -r --arg n "$1" '.[] | select(.name == $n) | .labels["hold-until"]' "$FAKE/servers.json"; }
@@ -719,7 +800,7 @@ changed_nothing() {
 }
 
 fresh "hold --check"
-unheld 1 synapse-test-old $((-9 * H))
+unheld 1 recoverability-rent-old $((-9 * H))
 before=$(date +%s)
 hold --check --days 7 "$C"
 exits 0
@@ -809,11 +890,54 @@ says "no hourly price"
 created 0
 changed_nothing
 
+# --- the default key's name from before the rename (#680). A scratch HOME holds
+# the keys: the default one ($keyfile) stands for the one made under that name.
+legacy_key() { grep -o 'ssh-key=[^ ]*' "$FAKE/record"; }
+fresh "a key registered under the default name of before"
+hetzner_keys synapse-rent "$fingerprint"
+run rent.sh --check
+exits 0
+says "ssh key: synapse-rent ($keyfile)"
+create
+exits 0
+same "the key the server is created with" "$(legacy_key)" "ssh-key=synapse-rent"
+
+fresh "the present default name is looked for first"
+holds dev
+hetzner_keys synapse-rent "$fingerprint" recoverability-rent "$(fp_of "$T/keys/dev.pub")"
+run rent.sh --check
+exits 0
+says "ssh key: recoverability-rent ($T/home/.ssh/dev)"
+create
+same "the key the server is created with" "$(legacy_key)" "ssh-key=recoverability-rent"
+
+fresh "the present default name is not held here, the one of before is"
+holds other
+hetzner_keys recoverability-rent 00:11 synapse-rent "$fingerprint" other "$(fp_of "$T/keys/other.pub")"
+run rent.sh --check
+exits 0
+says "ssh key: synapse-rent ($keyfile)"
+
+fresh "neither default name is held here, and two other keys are"
+holds dev other
+hetzner_keys recoverability-rent 00:11 synapse-rent 00:22 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")" other "$(fp_of "$T/keys/other.pub")"
+run rent.sh --check
+exits 1
+says "no private key in ~/.ssh matches Hetzner key recoverability-rent, and RENT_SSH_KEY is needed unless exactly one key Hetzner knows is held here"
+
+fresh "a key asked for by name is never swapped for a default of before"
+hetzner_keys recoverability-rent 00:11 synapse-rent "$fingerprint"
+EXTRA=(HCLOUD_CONTEXT=fake-context RENT_SSH_KEY=recoverability-rent)
+run rent.sh --check
+exits 1
+says "no private key in ~/.ssh matches Hetzner key recoverability-rent; of the keys Hetzner knows, this machine holds: synapse-rent"
+EXTRA=(HCLOUD_CONTEXT=fake-context)
+
 fresh "no ssh key to reach it with"
-hetzner_keys synapse-rent 00:11
+hetzner_keys recoverability-rent 00:11
 create
 exits 1
-says "no private key in ~/.ssh matches Hetzner key synapse-rent"
+says "no private key in ~/.ssh matches Hetzner key recoverability-rent"
 says "held here: none"
 created 0
 changed_nothing
@@ -821,12 +945,12 @@ changed_nothing
 # could not be created.
 hold --check --days 7 "$C"
 exits 1
-says "no private key in ~/.ssh matches Hetzner key synapse-rent"
+says "no private key in ~/.ssh matches Hetzner key recoverability-rent"
 silent_on "To create it"
 changed_nothing
 
 fresh "this machine's key has another name than the default"
-hetzner_keys synapse-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")"
+hetzner_keys recoverability-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")"
 holds dev
 hold --check --days 7 "$C"
 exits 0
@@ -844,12 +968,12 @@ exits 0
 says "ssh key: synapse-rent-dev ($T/home/.ssh/dev)"
 
 fresh "a key asked for by name that is not here"
-hetzner_keys synapse-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")"
+hetzner_keys recoverability-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")"
 holds dev
-EXTRA=(HCLOUD_CONTEXT=fake-context RENT_SSH_KEY=synapse-rent)
+EXTRA=(HCLOUD_CONTEXT=fake-context RENT_SSH_KEY=recoverability-rent)
 hold --check --days 7 "$C"
 exits 1
-says "no private key in ~/.ssh matches Hetzner key synapse-rent; of the keys Hetzner knows, this machine holds: synapse-rent-dev"
+says "no private key in ~/.ssh matches Hetzner key recoverability-rent; of the keys Hetzner knows, this machine holds: synapse-rent-dev"
 create
 exits 1
 created 0
@@ -857,7 +981,7 @@ changed_nothing
 EXTRA=(HCLOUD_CONTEXT=fake-context)
 
 fresh "a key asked for by name"
-hetzner_keys synapse-rent "$fingerprint" synapse-rent-dev "$(fp_of "$T/keys/dev.pub")" other "$(fp_of "$T/keys/other.pub")"
+hetzner_keys recoverability-rent "$fingerprint" synapse-rent-dev "$(fp_of "$T/keys/dev.pub")" other "$(fp_of "$T/keys/other.pub")"
 holds dev other
 EXTRA=(HCLOUD_CONTEXT=fake-context RENT_SSH_KEY=other)
 hold --check --days 7 "$C"
@@ -867,10 +991,10 @@ EXTRA=(HCLOUD_CONTEXT=fake-context)
 # Without a name, the default wins where this machine holds it.
 hold --check --days 7 "$C"
 exits 0
-says "ssh key: synapse-rent ($T/home/.ssh/synapse-rent)"
+says "ssh key: recoverability-rent ($T/home/.ssh/recoverability-rent)"
 
 fresh "two keys here that Hetzner knows, neither the default"
-hetzner_keys synapse-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")" other "$(fp_of "$T/keys/other.pub")"
+hetzner_keys recoverability-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")" other "$(fp_of "$T/keys/other.pub")"
 holds dev other
 create
 exits 1
@@ -879,13 +1003,13 @@ created 0
 changed_nothing
 
 fresh "a public key without its private half is not a key held here"
-hetzner_keys synapse-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")" other "$(fp_of "$T/keys/other.pub")"
+hetzner_keys recoverability-rent 00:11 synapse-rent-dev "$(fp_of "$T/keys/dev.pub")" other "$(fp_of "$T/keys/other.pub")"
 holds dev
 holds_public_only other
 hold --check --days 7 "$C"
 exits 0
 says "ssh key: synapse-rent-dev ($T/home/.ssh/dev)"
-hetzner_keys synapse-rent 00:11 other "$(fp_of "$T/keys/other.pub")"
+hetzner_keys recoverability-rent 00:11 other "$(fp_of "$T/keys/other.pub")"
 create
 exits 1
 says "held here: none"
@@ -919,12 +1043,34 @@ says "does not list held servers, so nothing would delete a held server; nothing
 says "HCLOUD_CONTEXT=fake-context bash tools/rent/install-sweeper.sh"
 hold --check --days 7 "$C"
 exits 1
-# A mention in a comment is not a listing.
-printf '#!/usr/bin/env bash\n# hcloud server list -l purpose=synapse-hold -o json\n' > "$T/comment-sweep.sh"
-echo "$T/comment-sweep.sh" > "$FAKE/sweeper"
+# A mention in a comment is not a listing. Beside a names.sh, so that the
+# comment is the one thing wrong.
+# shellcheck disable=SC2016 # the text of a script
+line='holds=$(list_purposes "$HOLD_PURPOSE" "${LEGACY_HOLD_PURPOSES[@]}") || exit 1'
+printf '#!/usr/bin/env bash\n# %s\n' "$line" > "$rent/sweep-comment.sh"
+echo "$rent/sweep-comment.sh" > "$FAKE/sweeper"
 create
 exits 1
 says "does not list held servers"
+# A checkout from before the rename lists only the purpose of that time.
+mkdir -p "$T/other-checkout"
+# shellcheck disable=SC2016 # the text of a script
+printf '#!/usr/bin/env bash\nholds=$(hcloud server list -l purpose=synapse-hold -o json) || exit 1\n' > "$T/other-checkout/sweep.sh"
+echo "$T/other-checkout/sweep.sh" > "$FAKE/sweeper"
+create
+exits 1
+says "does not list held servers"
+# One whose names.sh gives held servers another purpose, and one without it.
+printf '#!/usr/bin/env bash\n%s\n' "$line" > "$T/other-checkout/sweep.sh"
+echo 'HOLD_PURPOSE=some-other-hold' > "$T/other-checkout/names.sh"
+create
+exits 1
+says "does not list held servers"
+rm "${T:?}/other-checkout/names.sh"
+create
+exits 1
+says "does not list held servers"
+created 0
 echo "$T/no-such-sweep.sh" > "$FAKE/sweeper"
 create
 exits 1
@@ -939,7 +1085,7 @@ exits 0
 says "warning: lingering is off"
 
 fresh "a sweep that fails stops the create"
-unheld 1 synapse-test-old $((-9 * H))
+unheld 1 recoverability-rent-old $((-9 * H))
 touch "$FAKE/fail/delete"
 create
 exits 1
@@ -953,12 +1099,12 @@ exits 0
 created 1
 deleted ""
 name=$(new_name)
-if [[ $name =~ ^synapse-hold-[0-9]{8}-[0-9]{6}-[0-9]+$ ]]; then pass; else flunk "the name: $name"; fi
+if [[ $name =~ ^recoverability-hold-[0-9]{8}-[0-9]{6}-[0-9]+$ ]]; then pass; else flunk "the name: $name"; fi
 until=$(until_of "$name")
 if [ "$until" -ge $((before + 7 * D)) ] && [ "$until" -le $((after + 7 * D)) ]; then pass
 else flunk "the deadline label: $until"; fi
 same "the create call" "$(grep '^create ' "$FAKE/record")" \
-  "create name=$name type=cpx32 location=nbg1 image=debian-13 ssh-key=synapse-rent firewall=study-hold-ssh labels={\"hold\":\"1\",\"hold-until\":\"$until\",\"purpose\":\"synapse-hold\"}"
+  "create name=$name type=cpx32 location=nbg1 image=debian-13 ssh-key=recoverability-rent firewall=study-hold-ssh labels={\"hold\":\"1\",\"hold-until\":\"$until\",\"purpose\":\"recoverability-hold\"}"
 same "the labels are never added afterwards" "$(grep -c add-label "$FAKE/record")" 0
 same "what reached the server" "$(grep -v ': true$' "$FAKE/remote")" "scp root: setup.sh -> setup.sh
 ssh root: bash setup.sh system
@@ -1020,7 +1166,7 @@ setup_dies() { # scenario, the fail file, what the output says
   exits 1
   says "$3"
   says "stopping with status 1: deleting the server, which is not set up"
-  says "hold: deleted synapse-hold-"
+  says "hold: deleted recoverability-hold-"
   silent_on "LEFT RUNNING"
   deleted 4242
   same "servers left" "$(names_left)" ""
@@ -1072,20 +1218,20 @@ fresh "the create call fails and nothing is made"
 touch "$FAKE/fail/create"
 create
 exits 1
-says "no server synapse-hold-"
+says "no server recoverability-hold-"
 deleted ""
 
 fresh "the create call fails after the server is made"
 touch "$FAKE/fail/create-late"
 create
 exits 1
-says "hold: deleted synapse-hold-"
+says "hold: deleted recoverability-hold-"
 deleted 4242
 
 fresh "the create call fails and the servers cannot be listed"
 touch "$FAKE/fail/create-late" "$FAKE/fail/list-after-create"
 create
-says "COULD NOT LIST servers: synapse-hold-"
+says "COULD NOT LIST servers: recoverability-hold-"
 says "may exist, held until"
 deleted ""
 
@@ -1094,7 +1240,7 @@ touch "$FAKE/fail/create-no-id"
 create
 exits 1
 says "the server was not created"
-says "hold: deleted synapse-hold-"
+says "hold: deleted recoverability-hold-"
 deleted 4242
 same "servers left" "$(names_left)" ""
 
@@ -1102,7 +1248,7 @@ fresh "set-up dies and the server cannot be deleted"
 touch "$FAKE/fail/setup-system" "$FAKE/fail/delete"
 create
 exits 1
-says "COULD NOT DELETE synapse-hold-"
+says "COULD NOT DELETE recoverability-hold-"
 silent_on "hold: deleted"
 deleted ""
 
@@ -1110,7 +1256,7 @@ fresh "set-up dies and the deletion cannot be confirmed"
 touch "$FAKE/fail/setup-system" "$FAKE/fail/describe"
 create
 exits 1
-says "COULD NOT CONFIRM synapse-hold-"
+says "COULD NOT CONFIRM recoverability-hold-"
 silent_on "hold: deleted"
 
 # A signal to the script's whole process group, as a terminal sends it, while
@@ -1136,7 +1282,7 @@ interrupted() { # signal, status, another file to set
   output=$(cat "$T/int.out")
   exits "$2"
   says "deleting the server, which is not set up"
-  says "hold: deleted synapse-hold-"
+  says "hold: deleted recoverability-hold-"
   deleted 4242
 }
 interrupted INT 130
@@ -1147,22 +1293,22 @@ interrupted INT 130 int-during-delete
 
 # --- status
 fresh "status with nothing held"
-unheld 1 synapse-test-a -60
+unheld 1 recoverability-rent-a -60
 hold status
 exits 0
 says "hold: no held server"
 changed_nothing
 
 fresh "status"
-unheld 1 synapse-test-a -60
+unheld 1 recoverability-rent-a -60
 held 2 $H1 $((-2 * D - 60)) $((3 * D + 1800))
 held 3 $H2 $((-D)) $((6 * H - 60))
-server 4 $H1-x -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"soon"}'
-held 5 synapse-hold-past $((-D)) -60
-server 6 synapse-hold-unborn yesterday "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+server 4 $H1-x -60 '{"purpose":"recoverability-hold","hold":"1","hold-until":"soon"}'
+held 5 recoverability-hold-past $((-D)) -60
+server 6 recoverability-hold-unborn yesterday "{\"purpose\":\"recoverability-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
 hold status
 exits 0
-silent_on synapse-test-a
+silent_on recoverability-rent-a
 says "hold: $H1  $BOX_ADDR"
 says "created:  $(local_time $((now - 2 * D - 60)))"
 says "deadline: $(local_time $((now + 3 * D + 1800))), 72 h left"
@@ -1170,7 +1316,7 @@ says "deadline: $(local_time $((now + 3 * D + 1800))), 72 h left"
 says "about EUR 4.90 so far, EUR 12.10 to the deadline (net)"
 says "WARNING: held server $H2 is deleted at"
 silent_on "WARNING: held server $H1 "
-silent_on "WARNING: held server synapse-hold-past"
+silent_on "WARNING: held server recoverability-hold-past"
 says "deadline: unreadable, so it is overdue"
 says "passed: the next sweep deletes it"
 says "created:  unreadable"
@@ -1186,7 +1332,7 @@ for broken in timer old; do
   fresh "status with no sweeper guarding: $broken"
   held 2 $H1 $((-D)) $D
   held 3 $H2 $((-D)) $D
-  server 4 synapse-hold-bare -60 '{"purpose":"synapse-hold"}'
+  server 4 recoverability-hold-bare -60 '{"purpose":"recoverability-hold"}'
   unguard $broken
   hold status
   exits 0
@@ -1213,7 +1359,7 @@ silent_on "no held server"
 # --- extend
 extend_setup() {
   fresh "extend: $1"
-  unheld 1 synapse-test-a -60
+  unheld 1 recoverability-rent-a -60
   held 2 $H1 $((-D)) $((2 * D))
   held 3 $H2 $((-D)) $((2 * D))
 }
@@ -1259,8 +1405,8 @@ says "extending does not rescue it"
 changed_nothing
 
 extend_setup "not under the hold purpose"
-server 4 synapse-hold-20261201-000000-4 -60 '{"purpose":"synapse-test"}'
-hold extend synapse-hold-20261201-000000-4 --days 1 --confirm-cost 2.40
+server 4 recoverability-hold-20261201-000000-4 -60 '{"purpose":"recoverability-rent"}'
+hold extend recoverability-hold-20261201-000000-4 --days 1 --confirm-cost 2.40
 exits 1
 says "found 0 rented servers named"
 changed_nothing
@@ -1276,18 +1422,18 @@ for broken in timer old; do
 done
 
 extend_setup "overdue"
-server 4 synapse-hold-20261201-000000-4 -60 '{"purpose":"synapse-hold","hold":"1","hold-until":"tomorrow"}'
-held 5 synapse-hold-20261201-000000-5 $((-D)) -60
-hold extend synapse-hold-20261201-000000-4 --days 1 --confirm-cost 2.40
+server 4 recoverability-hold-20261201-000000-4 -60 '{"purpose":"recoverability-hold","hold":"1","hold-until":"tomorrow"}'
+held 5 recoverability-hold-20261201-000000-5 $((-D)) -60
+hold extend recoverability-hold-20261201-000000-4 --days 1 --confirm-cost 2.40
 exits 1
 says "cannot be read, so it is overdue and the next sweep deletes it; extending does not rescue it"
-hold extend synapse-hold-20261201-000000-5 --days 1 --confirm-cost 2.40
+hold extend recoverability-hold-20261201-000000-5 --days 1 --confirm-cost 2.40
 exits 1
 says "extending does not rescue it"
 changed_nothing
 
 extend_setup "no such server, two of one name, or a name this does not make"
-hold extend synapse-hold-20261201-000000-9 --days 1 --confirm-cost 2.40
+hold extend recoverability-hold-20261201-000000-9 --days 1 --confirm-cost 2.40
 exits 1
 says "found 0 rented servers named"
 held 4 $H1 $((-D)) $((2 * D))
@@ -1297,7 +1443,8 @@ says "found 2 rented servers named"
 changed_nothing
 : > "$FAKE/calls"
 # shellcheck disable=SC2016 # meant literally here
-for bad in dev synapse-test-a "$H1;true" "$H1 " '$(true)' 2 ""; do
+for bad in dev recoverability-rent-a recoverability-rent-20261201-000000-1 synapse-test-20261201-000000-1 \
+  "x$H1" xsynapse-hold-20261201-000000-1 synapse-hold-a "$H1;true" "$H1 " '$(true)' 2 ""; do
   hold extend "$bad" --days 1 --confirm-cost 2.40
   exits 1
   says "is not the name of a held server"
@@ -1487,10 +1634,157 @@ says "COULD NOT CONFIRM $H1 is deleted"
 silent_on "hold: deleted $H1"
 
 release_setup "a server with no readable deadline can still be fetched"
-server 3 synapse-hold-20261201-000000-3 -60 '{"purpose":"synapse-hold"}'
-hold release synapse-hold-20261201-000000-3
+server 3 recoverability-hold-20261201-000000-3 -60 '{"purpose":"recoverability-hold"}'
+hold release recoverability-hold-20261201-000000-3
 exits 0
 deleted 3
+
+# A server held before the rename (#680) keeps its label and its name.
+L1=synapse-hold-20261201-000000-1
+legacy_held() {
+  server 1 $L1 $((-D)) "{\"purpose\":\"synapse-hold\",\"hold\":\"1\",\"hold-until\":\"$((now + D))\"}"
+}
+fresh "status shows a server held under the legacy names"
+legacy_held
+held 2 $H2 $((-D)) $D
+server 3 synapse-test-a -60 '{"purpose":"synapse-test"}'
+hold status
+exits 0
+says "$L1"
+says "$H2"
+silent_on synapse-test-a
+silent_on "NO SWEEPER GUARDS"
+
+fresh "admit from a new address to a server held under the legacy names"
+legacy_held
+hold admit $L1
+exits 0
+fresh "extend a server held under the legacy names"
+legacy_held
+hold extend $L1 --days 1 --confirm-cost 2.40
+exits 0
+same "its deadline" "$(until_of $L1)" "$((now + 2 * D))"
+
+release_setup "a server held under the legacy names"
+echo '[]' > "$FAKE/servers.json"
+legacy_held
+hold release $L1
+exits 0
+says "hold: deleted $L1"
+deleted 1
+
+# --- install-sweeper.sh, against a systemctl and an hcloud of its own in a
+# scratch HOME: no unit of this machine is read or changed. The two log what they
+# are called with beside themselves, since the installer calls hcloud with an
+# empty environment.
+current="the installer"
+inst=$T/installer
+units=$inst/home/.config/systemd/user
+mkdir -p "$inst/fakes"
+cat > "$inst/fakes/systemctl" <<'EOF'
+#!/usr/bin/env bash
+d=${0%/*}/..
+echo "$*" >> "$d/systemctl.log"
+[ "$1" = --user ] || exit 97
+case "$2" in
+  daemon-reload | list-timers) ;;
+  enable) [ ! -e "$d/fail-enable" ] || exit 1 ;;
+  disable) [ ! -e "$d/fail-disable" ] || exit 1 ;;
+  stop) ;;
+  *) exit 97 ;;
+esac
+EOF
+cat > "$inst/fakes/hcloud" <<'EOF'
+#!/usr/bin/env bash
+echo "${HCLOUD_CONTEXT:-} $*" >> "${0%/*}/../hcloud.log"
+[ "$*" = "server list -o noheader" ] || exit 97
+EOF
+chmod +x "$inst/fakes/systemctl" "$inst/fakes/hcloud"
+install_setup() { # scenario, the unit files already there
+  current="the installer: $1"
+  shift
+  [ ! -d "$inst/home" ] || rm -r "${inst:?}/home"
+  rm -f "${inst:?}/systemctl.log" "${inst:?}/hcloud.log" "${inst:?}/fail-enable" "${inst:?}/fail-disable"
+  mkdir -p "$units"
+  : > "$inst/systemctl.log"
+  local f
+  for f; do echo "the old $f" > "$units/$f"; done
+}
+install() { # arguments; the settings in INSTALL_ENV
+  output=$(env -i HOME="$inst/home" PATH="$inst/fakes:/usr/bin:/bin" LC_ALL=C \
+    ${INSTALL_ENV[@]+"${INSTALL_ENV[@]}"} bash "$rent/install-sweeper.sh" "$@" 2>&1 </dev/null)
+  code=$?
+}
+unit_files() { find "$units" -type f -printf '%f\n' | LC_ALL=C /usr/bin/sort | tr '\n' ' '; }
+changes() { grep -E -- '--user (enable|disable|stop) ' "$inst/systemctl.log"; }
+new_units="recoverability-rent-sweep.service recoverability-rent-sweep.timer "
+old_units="synapse-rent-sweep.service synapse-rent-sweep.timer"
+INSTALL_ENV=(HCLOUD_CONTEXT=fake-context)
+
+install_setup "over a sweeper of before" synapse-rent-sweep.service synapse-rent-sweep.timer other.timer synapse-rent-sweeper.timer
+install
+exits 0
+same "the unit files" "$(unit_files)" "other.timer ${new_units}synapse-rent-sweeper.timer "
+same "what was enabled and disabled, in order" "$(changes)" "--user enable --now recoverability-rent-sweep.timer
+--user disable --now synapse-rent-sweep.timer
+--user stop synapse-rent-sweep.service"
+same "systemd is told about the removal" "$(grep -c -- '--user daemon-reload' "$inst/systemctl.log")" 2
+same "the script the timer runs" "$(grep '^ExecStart=' "$units/recoverability-rent-sweep.service")" "ExecStart=/usr/bin/env bash $rent/sweep.sh"
+same "its context" "$(grep -c '^Environment=HCLOUD_CONTEXT=fake-context$' "$units/recoverability-rent-sweep.service")" 1
+same "its interval" "$(grep -c '^OnUnitActiveSec=30min$' "$units/recoverability-rent-sweep.timer")" 1
+same "the listing it checked with" "$(cat "$inst/hcloud.log")" "fake-context server list -o noheader"
+
+install_setup "where there is none of before"
+install
+exits 0
+same "the unit files" "$(unit_files)" "$new_units"
+same "what was enabled" "$(changes)" "--user enable --now recoverability-rent-sweep.timer"
+
+# The timer file gone and its service left: nothing to disable, and it is removed.
+install_setup "over a lone service of before" synapse-rent-sweep.service
+install
+exits 0
+same "the unit files" "$(unit_files)" "$new_units"
+same "what was enabled and stopped" "$(changes)" "--user enable --now recoverability-rent-sweep.timer
+--user stop synapse-rent-sweep.service"
+
+install_setup "the new timer cannot be enabled" synapse-rent-sweep.service synapse-rent-sweep.timer
+touch "$inst/fail-enable"
+install
+fails
+same "the old units stay" "$(cat "$units/synapse-rent-sweep.timer" "$units/synapse-rent-sweep.service")" "the old synapse-rent-sweep.timer
+the old synapse-rent-sweep.service"
+same "the old timer is left running" "$(grep -c 'synapse-rent-sweep' "$inst/systemctl.log")" 0
+
+install_setup "the old timer cannot be disabled" synapse-rent-sweep.service synapse-rent-sweep.timer
+touch "$inst/fail-disable"
+install
+exits 1
+says "could not disable synapse-rent-sweep.timer; its files are left in $units"
+same "the unit files" "$(unit_files)" "$new_units$old_units "
+
+install_setup "no context given" synapse-rent-sweep.service synapse-rent-sweep.timer
+INSTALL_ENV=()
+install
+exits 1
+same "the unit files" "$(unit_files)" "$old_units "
+same "nothing enabled or disabled" "$(changes)" ""
+INSTALL_ENV=(HCLOUD_CONTEXT=fake-context)
+
+install_setup "--remove" recoverability-rent-sweep.service recoverability-rent-sweep.timer \
+  synapse-rent-sweep.service synapse-rent-sweep.timer other.timer
+install --remove
+exits 0
+same "the unit files" "$(unit_files)" "other.timer "
+same "what was disabled" "$(changes)" "--user disable --now recoverability-rent-sweep.timer
+--user stop recoverability-rent-sweep.service
+--user disable --now synapse-rent-sweep.timer
+--user stop synapse-rent-sweep.service"
+
+install_setup "--remove with nothing installed"
+install --remove
+exits 0
+same "nothing disabled" "$(changes)" ""
 
 unexpected_calls
 if [ "$failed" -ne 0 ]; then
