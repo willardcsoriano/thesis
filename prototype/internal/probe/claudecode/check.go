@@ -44,9 +44,6 @@ func (r Runner) Check(ctx context.Context) error {
 		"--system-prompt", checkSystem, "ok?"}
 	env, secrets, _ := r.Env()
 	env = append(env, "CLAUDE_CODE_MAX_RETRIES=0", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
-	if r.testAPI != "" {
-		env = append(env, BaseURLEnv+"="+r.testAPI)
-	}
 	res, err := Exec(ctx, r.Sandbox.Argv(w, "", inner), env, filepath.Join(out, "check.jsonl"), r.TurnTimeout, secrets, Lifeline(r.Sandbox.Net, w))
 	if err != nil {
 		return errors.New("the CLI could not be started in the sandbox")

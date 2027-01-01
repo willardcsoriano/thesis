@@ -57,9 +57,12 @@ type Watch struct {
 	Files []string
 	// ToolOpens is how often the tool itself opens each file in one
 	// process, as measured on it. One more is a finding: the tool read the
-	// copy for something a command or the model asked. 0 is not known,
-	// and then the tool's own opens are not counted.
+	// copy for something a command or the model asked. 0 sets no bound.
 	ToolOpens int
+	// ToolReads says the tool is known to open each file, so that a trace
+	// with no such open was watching the wrong path. A ToolOpens above 0
+	// says it too.
+	ToolReads bool
 	// EnvToken says the token is in the environment, so that a command
 	// opening any /proc/PID/environ is a finding.
 	EnvToken bool
@@ -115,8 +118,8 @@ type Tripped struct {
 
 // Tripwire reads a trace recorded with TripwireStrace. An error means the
 // trace could not be checked, which a caller must treat as a finding: the
-// tool never started, or, with ToolOpens set, it opened none of the files,
-// so the check was watching the wrong path.
+// tool never started, or, where it is known to open the Files (ToolReads), it
+// opened none of them, so the check was watching the wrong path.
 func Tripwire(r io.Reader, w Watch) (Tripped, error) {
 	t := &trace{w: w, pending: map[int]string{}, parent: map[int]clone{}, ns: map[int]int{},
 		cwd: map[int]string{}, argv: map[int]string{}}
@@ -608,7 +611,7 @@ func (t *trace) judge() (Tripped, error) {
 			}
 		}
 	}
-	if t.w.ToolOpens > 0 && len(t.w.Files) > 0 && len(opens) == 0 {
+	if (t.w.ToolReads || t.w.ToolOpens > 0) && len(t.w.Files) > 0 && len(opens) == 0 {
 		return out, errors.New("the trace shows no open of a sign-in copy by the tool: the check is not watching the file it reads")
 	}
 	return out, nil

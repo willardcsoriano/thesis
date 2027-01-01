@@ -10,8 +10,11 @@
 package testenv
 
 import (
+	"bytes"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -31,6 +34,33 @@ func Unavailable(t testing.TB, format string, args ...any) {
 		t.Fatalf("%s, and %s=1 says this host must have it", msg, RequireEnv)
 	}
 	t.Skip(msg)
+}
+
+// NoRunOfSecret fails t where a file under dir holds any n bytes in a row of
+// secret, and where dir holds no file, so that nothing was looked at.
+func NoRunOfSecret(t testing.TB, dir, secret string, n int) {
+	t.Helper()
+	files := 0
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		files++
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		for i := 0; i+n <= len(secret); i++ {
+			if at := bytes.Index(b, []byte(secret[i:i+n])); at >= 0 {
+				t.Errorf("%s holds %d bytes of the secret, from its byte %d (at byte %d of the file)", p, n, i, at)
+				break
+			}
+		}
+		return nil
+	})
+	if err != nil || files == 0 {
+		t.Errorf("%s: %d files looked at: %v", dir, files, err)
+	}
 }
 
 // HermeticGit makes every git command the test process runs act only on the

@@ -116,7 +116,12 @@ func fakeRunner(t *testing.T, out, script string) claudecode.Runner {
 		// Never the host's network: a real run would not use it either.
 		testenv.Unavailable(t, "isolated network unavailable: %v", err)
 	}
-	return claudecode.Runner{Sandbox: claudecode.Sandbox{Bwrap: bw, Prlimit: pl, Net: n, Install: claudecode.Install{PackageDir: pkg, Exe: "bin/claude"}},
+	strace, err := exec.LookPath("strace")
+	if err != nil {
+		testenv.Unavailable(t, "strace unavailable")
+	}
+	// A run on a plan token is traced: the sign-in tripwire reads the trace.
+	return claudecode.Runner{Sandbox: claudecode.Sandbox{Bwrap: bw, Prlimit: pl, Strace: strace, Net: n, Install: claudecode.Install{PackageDir: pkg, Exe: "bin/claude"}},
 		Token: "sk-ant-oat01-TEST-NOT-A-REAL-TOKEN", TurnTimeout: time.Minute, RunID: "test", Out: out}
 }
 

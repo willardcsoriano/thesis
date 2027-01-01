@@ -206,20 +206,20 @@ func (c *common) host(driver string, stderr io.Writer) (setup, int) {
 		fmt.Fprintln(stderr, "agentprobe: prlimit (util-linux) is missing or under a directory the sandbox hides; it caps the sandbox's processes")
 		return s, 1
 	}
-	if c.strace {
-		p, err := exec.LookPath("strace")
-		if err != nil {
-			fmt.Fprintln(stderr, "agentprobe: -strace given but strace is not on PATH")
-			return s, 1
-		}
-		s.strace = p
-	}
 	if s.net, err = claudecode.ResolveNetwork(mode); err == nil && !c.dryRun {
 		err = s.net.Probe()
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, "agentprobe: -net "+c.net+":", err)
 		return s, 1
+	}
+	if c.strace {
+		p, err := exec.LookPath("strace")
+		if err != nil {
+			fmt.Fprintln(stderr, "agentprobe: strace is needed (-strace, or a run on a plan sign-in) but is not on PATH")
+			return s, 1
+		}
+		s.strace = p
 	}
 	s.out = filepath.Join(c.out, s.runID)
 	return s, 0
@@ -264,6 +264,8 @@ func runClaude(ctx context.Context, args []string, getenv func(string) string, s
 		fmt.Fprint(stderr, tokenHelp)
 		return 2
 	}
+	// A plan token's sign-in tripwire reads the trace.
+	c.strace = c.strace || !ep.Set()
 	s, code := c.host("claude", stderr)
 	if code != 0 {
 		return code
@@ -460,6 +462,11 @@ func runTasks(ctx context.Context, runTask taskFunc, out string, tasks []probe.T
 				return 1
 			}
 			switch st.Status {
+			case "interrupted":
+				// A run that must not go on says why even so.
+				if stop != nil && stop(err) {
+					fmt.Fprintln(stderr, "agentprobe:", err)
+				}
 			case "incomplete":
 				incomplete++
 				fmt.Fprintln(stderr, "agentprobe:", err)

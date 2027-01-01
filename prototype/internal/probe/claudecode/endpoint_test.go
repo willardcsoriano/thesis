@@ -204,6 +204,8 @@ echo "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":t
 					testenv.Unavailable(t, "strace unavailable")
 				}
 				r.Sandbox.Strace = p
+			} else {
+				r.Sandbox.Strace = ""
 			}
 			recs, err, seen := runHostile(t, r)
 			if err != nil {
@@ -315,6 +317,9 @@ for e in /proc/[0-9]*/environ; do tr '\0' '\n' < "$e" 2>/dev/null; done | grep -
 sleep 2
 `+streamResult)
 	r.Endpoint, r.Model = fakeEndpoint, fakeEndpointModel
+	// Untraced, as an endpoint run is: a traced grep, whose own command line
+	// holds the key, lives long enough to be seen by the scan below.
+	r.Sandbox.Strace = ""
 	done := make(chan string)
 	go func() {
 		_, err, seen := runHostile(t, r)

@@ -200,6 +200,13 @@ func TestRunTaskInRealSandbox(t *testing.T) {
 				sb.Strace = p
 			}
 			r := testRunner(t, sb)
+			wants := []string{"pwd=" + SandboxCwd, "whoami=agent", "host=agentprobe", "homes=agent,", "--session-id", "state-written", "home-holds=notes.txt,old,"}
+			if withStrace {
+				wants = append(wants, "token-present")
+			} else {
+				// A run on a plan token is refused untraced.
+				r.Endpoint = fakeEndpoint
+			}
 			tasks, err := probe.LoadTasks("testdata/tasks.jsonl")
 			if err != nil {
 				t.Fatal(err)
@@ -222,7 +229,7 @@ func TestRunTaskInRealSandbox(t *testing.T) {
 				t.Fatal(err)
 			}
 			got := string(seen)
-			for _, want := range []string{"pwd=" + SandboxCwd, "whoami=agent", "host=agentprobe", "homes=agent,", "--session-id", "token-present", "state-written", "home-holds=notes.txt,old,"} {
+			for _, want := range wants {
 				if !strings.Contains(got, want) {
 					t.Errorf("sandbox view lacks %q: %s", want, got)
 				}

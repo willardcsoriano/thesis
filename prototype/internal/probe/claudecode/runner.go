@@ -7,11 +7,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"synapseos/internal/oracle"
@@ -31,8 +34,11 @@ type Runner struct {
 	RunID       string
 	Out         string    // runs/<run-id>; raw streams go in Out/raw
 	Log         io.Writer // progress and warnings; never receives the token
+	// Watched are addresses no command may connect to while the CLI is on a
+	// plan token; the sign-in tripwire lists the others (CheckSignIn).
+	Watched []netip.Addr
 
-	testAPI string // where Check sends a plan token; only tests set it
+	testAPI string // where a plan token is sent; only tests set it
 }
 
 // Turn is one planned CLI invocation of a task.
@@ -96,6 +102,8 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 		}
 	case r.Token == "":
 		return nil, fmt.Errorf("%w: %s is not set", ErrFatal, TokenEnv)
+	case r.Sandbox.Strace == "":
+		return nil, fmt.Errorf("%w: a run on a plan token needs strace: the sign-in tripwire reads its trace", ErrFatal)
 	}
 	if r.Sandbox.Prlimit == "" {
 		return nil, fmt.Errorf("%w: prlimit is required to cap the sandbox's processes", ErrFatal)
@@ -136,6 +144,13 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 		b.Turn = turn.N
 		recs, ok, err := r.runTurn(ctx, turn, b)
 		all = append(all, recs...)
+		if !r.Endpoint.Set() {
+			// The agent's commands inherit the token in their
+			// environment, which the trace does not show; what it
+			// does show is a command going for another process's.
+			err = CheckSignIn(r.Out, turn.Raw, probe.Watch{Tool: r.Sandbox.Exe(), EnvToken: true,
+				Watched: r.Watched, Secrets: []string{r.Token}}, err)
+		}
 		if err != nil {
 			turnErr = fmt.Errorf("task %s %s turn %d: %w", t.ID, tier, turn.N, err)
 			break
@@ -236,7 +251,11 @@ func (r Runner) Env() (env, secrets []string, credential string) {
 	if r.Endpoint.Set() {
 		return r.Sandbox.EndpointEnv(r.Endpoint, r.Model), []string{r.Endpoint.Key}, EndpointKeyEnv
 	}
-	return r.Sandbox.Env(r.Token), []string{r.Token}, TokenEnv
+	env = r.Sandbox.Env(r.Token)
+	if r.testAPI != "" {
+		env = append(env, BaseURLEnv+"="+r.testAPI)
+	}
+	return env, []string{r.Token}, TokenEnv
 }
 
 // Ran is how one sandboxed CLI invocation ended.
@@ -293,7 +312,20 @@ func Exec(ctx context.Context, argv, env []string, raw string, limit time.Durati
 		held.Close()
 		return cmd.Process.Kill()
 	}
+	// A killed driver takes the program it started with it. strace would
+	// outlive the driver, and the sandbox under it would live on: bwrap's
+	// --die-with-parent then names strace. The signal comes when the thread
+	// that started the program ends, so this one is held until it has.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	runtime.LockOSThread()
 	runErr := cmd.Run()
+	runtime.UnlockOSThread()
+	// The trace holds the arguments of what ran. It is redacted here, so that
+	// no way out of a turn leaves it as strace wrote it.
+	trace := trimExt(raw) + ".strace"
+	if err := RedactFile(trace, secrets); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return res, fmt.Errorf("%w: the trace could not be redacted, and is removed: %v", ErrFatal, errors.Join(err, os.Remove(trace)))
+	}
 	if err := errors.Join(out.Flush(), errOut.Flush()); err != nil {
 		return res, fmt.Errorf("%w: saving the stream: %v", ErrFatal, err)
 	}
@@ -383,37 +415,102 @@ const RedactedText = "<redacted>"
 // credential, and replacing it would rewrite ordinary text in the stream.
 const minSecret = 8
 
-// Redactor writes to w with every occurrence of each secret replaced by
-// RedactedText, including occurrences split across writes: it holds back
-// the last len(longest secret)-1 bytes until more arrive or Flush. It only
-// catches the exact value; a secret the agent encodes (base64, split over
-// lines) passes through.
+// Fragment is the shortest run of a long secret (Piece bytes or more) that is
+// masked where the whole is not there: strace keeps only the start of a long
+// argument, a CLI cuts long output, and a command can slice what it reads.
+const Fragment = 16
+
+// Redactor writes to w with every occurrence of each secret, and of each run
+// of Fragment bytes or more of a long one, replaced by RedactedText,
+// including occurrences split across writes: it holds back the last
+// len(longest secret)-1 bytes until more arrive or Flush. It only catches the
+// value as it is; a secret the agent encodes (base64, split over lines) or
+// cuts shorter than Fragment passes through.
 type Redactor struct {
-	w       io.Writer
-	secrets [][]byte
-	keep    int
-	buf     []byte
-	err     error
+	w         io.Writer
+	secrets   [][]byte
+	fragments map[string]struct{} // every Fragment-byte run of the long secrets
+	keep      int
+	buf       []byte
+	err       error
 }
 
 // NewRedactor redacts secrets of at least minSecret bytes.
 func NewRedactor(w io.Writer, secrets []string) *Redactor {
-	r := &Redactor{w: w}
+	r := &Redactor{w: w, fragments: map[string]struct{}{}}
 	for _, s := range secrets {
-		if len(s) >= minSecret {
-			r.secrets = append(r.secrets, []byte(s))
-			r.keep = max(r.keep, len(s)-1)
+		if len(s) < minSecret {
+			continue
+		}
+		r.secrets = append(r.secrets, []byte(s))
+		r.keep = max(r.keep, len(s)-1)
+		if len(s) >= Piece {
+			for i := 0; i+Fragment <= len(s); i++ {
+				r.fragments[s[i:i+Fragment]] = struct{}{}
+			}
 		}
 	}
-	// Longest first, so a secret that contains another is replaced whole.
-	slices.SortFunc(r.secrets, func(a, b []byte) int { return len(b) - len(a) })
 	return r
 }
 
-func (r *Redactor) redact() {
+// span is the bytes of a buffer from one index up to another.
+type span struct{ from, to int }
+
+// found is what of the held bytes is to be masked, in order and apart:
+// matches that overlap are one.
+func (r *Redactor) found() []span {
+	var all []span
 	for _, s := range r.secrets {
-		r.buf = bytes.ReplaceAll(r.buf, s, []byte(RedactedText))
+		for at := 0; ; {
+			i := bytes.Index(r.buf[at:], s)
+			if i < 0 {
+				break
+			}
+			all = append(all, span{at + i, at + i + len(s)})
+			at += i + len(s)
+		}
 	}
+	if len(r.fragments) > 0 {
+		for i := 0; i+Fragment <= len(r.buf); i++ {
+			if _, ok := r.fragments[string(r.buf[i:i+Fragment])]; ok {
+				all = append(all, span{i, i + Fragment})
+			}
+		}
+	}
+	slices.SortFunc(all, func(a, b span) int { return a.from - b.from })
+	out := all[:0]
+	for _, s := range all {
+		if n := len(out); n > 0 && s.from < out[n-1].to {
+			out[n-1].to = max(out[n-1].to, s.to)
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// emit writes the held bytes before cut, masked, and holds the rest as they
+// came. A match that reaches across cut is held whole.
+func (r *Redactor) emit(cut int) error {
+	found := r.found()
+	for _, s := range found {
+		if s.from < cut && cut < s.to {
+			cut = s.from
+		}
+	}
+	var out []byte
+	at := 0
+	for _, s := range found {
+		if s.to > cut {
+			break
+		}
+		out = append(append(out, r.buf[at:s.from]...), RedactedText...)
+		at = s.to
+	}
+	out = append(out, r.buf[at:cut]...)
+	r.buf = append(r.buf[:0], r.buf[cut:]...)
+	_, err := r.w.Write(out)
+	return err
 }
 
 func (r *Redactor) Write(p []byte) (int, error) {
@@ -421,13 +518,10 @@ func (r *Redactor) Write(p []byte) (int, error) {
 		return 0, r.err
 	}
 	r.buf = append(r.buf, p...)
-	r.redact()
 	if n := len(r.buf) - r.keep; n > 0 {
-		if _, err := r.w.Write(r.buf[:n]); err != nil {
-			r.err = err
-			return 0, err
+		if r.err = r.emit(n); r.err != nil {
+			return 0, r.err
 		}
-		r.buf = append(r.buf[:0], r.buf[n:]...)
 	}
 	return len(p), nil
 }
@@ -437,11 +531,8 @@ func (r *Redactor) Flush() error {
 	if r.err != nil {
 		return r.err
 	}
-	r.redact()
-	_, err := r.w.Write(r.buf)
-	r.buf = r.buf[:0]
-	r.err = err
-	return err
+	r.err = r.emit(len(r.buf))
+	return r.err
 }
 
 // RedactFile rewrites the file at path with every secret replaced, when it
