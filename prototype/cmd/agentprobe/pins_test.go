@@ -7,9 +7,11 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"synapseos/internal/probe/agy"
 )
 
-var pinLine = regexp.MustCompile(`^([a-z]+)\t([0-9]+\.[0-9]+\.[0-9]+)\t(native|npm (@[a-z0-9-]+/)?[a-z0-9-]+)$`)
+var pinLine = regexp.MustCompile(`^([a-z]+)\t([0-9]+\.[0-9]+\.[0-9]+)\t(native|npm (@[a-z0-9-]+/)?[a-z0-9-]+)(\t[0-9a-f]{64}\t[0-9a-f]{64})?$`)
 
 // The setup script reads this output, so its shape is fixed here, and every
 // driver of the batch has a line.
@@ -21,16 +23,20 @@ func TestPinsShapeAndCoverage(t *testing.T) {
 	if !strings.HasSuffix(out.String(), "\n") {
 		t.Fatalf("the last line has no newline: %q", out.String())
 	}
-	seen := map[string]string{}
+	seen, sums := map[string]string{}, map[string]string{}
 	for _, line := range strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n") {
 		m := pinLine.FindStringSubmatch(line)
 		if m == nil {
-			t.Fatalf("not name, version and how, tab-separated: %q", line)
+			t.Fatalf("not name, version, how and any two sha256, tab-separated: %q", line)
 		}
 		if _, dup := seen[m[1]]; dup {
 			t.Fatalf("%s is listed twice", m[1])
 		}
-		seen[m[1]] = m[3]
+		seen[m[1]], sums[m[1]] = m[3], m[5]
+	}
+	// setup.sh refuses to install agy without both checksums.
+	if want := "\t" + agy.ArchiveSHA256 + "\t" + agy.ProgramSHA256; sums["agy"] != want {
+		t.Errorf("agy's line ends %q, want %q", sums["agy"], want)
 	}
 	// A driver is a package under internal/probe that has a NOTES.md; a new
 	// one has to be listed here, as a pin or as left out of the batch.
@@ -60,8 +66,8 @@ func TestPinsShapeAndCoverage(t *testing.T) {
 	}
 }
 
-// Each pinned version is the one the driver's notes name, so a constant
-// cannot move without its notes.
+// Each pinned version and checksum is one the driver's notes name, so a
+// constant cannot move without its notes.
 func TestPinsMatchTheNotes(t *testing.T) {
 	dirs := map[string]string{"claude": "claudecode", "codex": "codex", "agy": "agy", "pi": "pi"}
 	for _, p := range pins {
@@ -73,8 +79,10 @@ func TestPinsMatchTheNotes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(b), p.version) {
-			t.Errorf("%s: NOTES.md never names %s", p.name, p.version)
+		for _, value := range []string{p.version, p.archive, p.program} {
+			if !strings.Contains(string(b), value) {
+				t.Errorf("%s: NOTES.md never names %s", p.name, value)
+			}
 		}
 	}
 }

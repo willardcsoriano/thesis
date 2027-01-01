@@ -457,9 +457,10 @@ step() { # user, remote command
   # it failed is wanted when the server it failed on is gone.
   local codes=(0 0)
   timeout --foreground 2700 ssh -n "${ssh_opts[@]}" "$1@$box" "$2" 2>&1 | tee -a "$out/setup.log" || codes=("${PIPESTATUS[@]}")
-  # 3 from the user step: every step succeeded and a version differs. One tool
-  # cannot be installed at a named version, so deleting for that would delete
-  # every new server from the day its vendor releases another.
+  # 3 from the user step: every step succeeded and a version differs. Every
+  # tool is installed at a named version, so this says one reports another. It
+  # stops that tool's arm only, so the server is kept for the others and for a
+  # look at it.
   if [ "$1" = study ] && [ "${codes[0]}" -eq 3 ]; then mismatch=1; return 0; fi
   [ "${codes[*]}" = "0 0" ] ||
     die "set-up as $1 failed or took over 45 minutes; its output is above and in $out/setup.log"

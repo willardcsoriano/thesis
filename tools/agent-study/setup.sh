@@ -9,7 +9,7 @@
 #   setup.sh check [TOOL]  compare each installed tool with its pin
 #
 # Safe to run again: each step looks before it acts. It holds no agent tool's
-# version: `agentprobe pins`, built from the clone, does.
+# version or checksum: `agentprobe pins`, built from the clone, does.
 #
 # Exit status of `user`, which tools/rent/hold.sh decides by:
 #   0      every step succeeded and every installed version matched
@@ -29,9 +29,8 @@ PACKAGES=(bubblewrap passt strace util-linux ripgrep python3 git curl
 	ca-certificates tmux iproute2 xz-utils rsync dbus-daemon)
 # Where the repository is cloned from.
 REPO_URL=${AGENT_STUDY_REPO_URL:-https://github.com/willardcsoriano/thesis.git}
-# Where Antigravity's installer (https://antigravity.google/cli/install.sh,
-# read 2026-12-31) takes its release manifest from.
-AGY_BASE=https://antigravity-cli-auto-updater-974169037036.us-central1.run.app
+# Antigravity's releases, one folder for each version.
+AGY_RELEASES=https://github.com/google-antigravity/antigravity-cli/releases/download
 
 REPO=$HOME/thesis
 STATE=$HOME/.local/agent-study
@@ -105,7 +104,7 @@ verify() { # sha256sum|sha512sum EXPECTED FILE
 	local got
 	got=$("$1" "$3" | cut -d' ' -f1)
 	if [ -z "$2" ] || [ "${got,,}" != "${2,,}" ]; then
-		die "the checksum of ${3##*/} does not match the published one; nothing installed from it"
+		die "the checksum of ${3##*/} does not match the one expected; nothing installed from it"
 	fi
 }
 
@@ -244,46 +243,25 @@ install_npm() { # NAME PACKAGE VERSION
 	link "$dir/$bin" "$BIN/$1"
 }
 
-# Antigravity has no way to ask for a version: its installer takes whatever the
-# manifest names, and so does this. A version other than the pin is installed
-# and then fails the version table.
-install_agy() { # VERSION
-	[ "$(tool_version agy)" != "$1" ] || return 0
-	fetch "$AGY_BASE/manifests/linux_amd64.json" "$TMP/agy.json"
-	local fields version url sum
-	fields=$(python3 -I -c '
-import json, sys
-m = json.load(open(sys.argv[1]))
-for k in ("version", "url", "sha512"):
-    v = m.get(k)
-    if not isinstance(v, str) or not v or any(c.isspace() for c in v):
-        sys.exit("the Antigravity manifest has no usable " + k)
-    print(v)
-' "$TMP/agy.json")
-	{
-		read -r version
-		read -r url
-		read -r sum
-	} <<<"$fields"
-	[[ $url == https://* ]] || die "the Antigravity manifest names a download that is not https"
-	[[ $sum =~ ^[0-9a-fA-F]{128}$ ]] || die "the Antigravity manifest has no sha512"
-	[ "$version" = "$1" ] ||
-		say "Antigravity serves version $version and the driver is checked on $1; installing it, and the version table will fail"
-	if [ -x "$BIN/agy" ] && [ "$(cat "$STATE/agy.sha512" 2>/dev/null || true)" = "${sum,,}" ]; then
+# Antigravity is a program on its own. It is fetched from its release address,
+# which needs only the version, and the archive and the program in it must have
+# the sha256 `agentprobe pins` records. The vendor's installer and its manifest
+# serve only the newest release, so neither is asked. Anything else installed
+# as agy is replaced; a download that fails or differs installs nothing.
+install_agy() { # VERSION ARCHIVE_SHA256 PROGRAM_SHA256
+	[[ -n $2 && -n $3 ]] || die "'agentprobe pins' records no checksums for agy"
+	if [ -x "$BIN/agy" ] && [ "$(sha256sum "$BIN/agy" | cut -d' ' -f1)" = "$3" ]; then
 		return 0
 	fi
-	say "installing agy $version"
-	fetch "$url" "$TMP/agy.download"
-	verify sha512sum "$sum" "$TMP/agy.download"
+	say "installing agy $1"
+	local file=agy_cli_linux_x64.tar.gz
+	fetch "$AGY_RELEASES/$1/$file" "$TMP/$file"
+	verify sha256sum "$2" "$TMP/$file"
 	mkdir -p "$TMP/agy"
-	if [[ ${url%%\?*} == *.tar.gz ]]; then
-		tar -C "$TMP/agy" -xzf "$TMP/agy.download" antigravity
-	else
-		cp "$TMP/agy.download" "$TMP/agy/antigravity"
-	fi
+	tar -C "$TMP/agy" -xzf "$TMP/$file" antigravity
+	verify sha256sum "$3" "$TMP/agy/antigravity"
 	chmod 755 "$TMP/agy/antigravity"
 	mv -f "$TMP/agy/antigravity" "$BIN/agy"
-	printf '%s\n' "${sum,,}" >"$STATE/agy.sha512"
 }
 
 # The lines a login shell, and so tmux, gets.
@@ -299,21 +277,24 @@ export GOTOOLCHAIN=local DISABLE_AUTOUPDATER=1 AGY_CLI_DISABLE_AUTO_UPDATE=true
 PROFILE
 }
 
-# read_pins fills PINS with `agentprobe pins`: name, version, and how the tool
-# is installed, checked here because the first two become paths and URLs.
+# read_pins fills PINS with `agentprobe pins`: name, version, how the tool is
+# installed and, for some, the sha256 of its archive and of the program in it,
+# checked here because the first two become paths and URLs.
 read_pins() {
-	local out name version how
+	local out name version how archive program extra
 	[ -x "$AGENTPROBE" ] || die "no agentprobe at $AGENTPROBE; run 'setup.sh user COMMIT' first"
 	out=$("$AGENTPROBE" pins)
 	[ -n "$out" ] || die "'agentprobe pins' printed nothing"
 	PINS=()
-	while IFS=$'\t' read -r name version how; do
+	while IFS=$'\t' read -r name version how archive program extra; do
 		[[ $name =~ ^[a-z]+$ ]] || die "'agentprobe pins' named a tool this script cannot read"
 		[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.]+)?$ ]] ||
 			die "'agentprobe pins' gives no exact version for $name"
 		[[ $how =~ ^(native|npm\ (@[a-z0-9._-]+/)?[a-z0-9][a-z0-9._-]*)$ ]] ||
 			die "'agentprobe pins' does not say how $name is installed"
-		PINS+=("$name"$'\t'"$version"$'\t'"$how")
+		[[ -z $archive$program$extra || ($archive =~ ^[0-9a-f]{64}$ && $program =~ ^[0-9a-f]{64}$ && -z $extra) ]] ||
+			die "'agentprobe pins' gives checksums this script cannot read for $name"
+		PINS+=("$name"$'\t'"$version"$'\t'"$how"$'\t'"$archive"$'\t'"$program")
 	done <<<"$out"
 }
 
@@ -321,10 +302,10 @@ read_pins() {
 # when a tool reports none, and MISMATCH_EXIT when one only reports another.
 check_versions() { # [TOOL...]
 	read_pins
-	local pin name version how have note bad=0 shown=0
+	local pin name version how rest have note bad=0 shown=0
 	printf '%-7s %-10s %s\n' tool pinned installed
 	for pin in "${PINS[@]}"; do
-		IFS=$'\t' read -r name version how <<<"$pin"
+		IFS=$'\t' read -r name version how rest <<<"$pin"
 		if [ $# -gt 0 ] && [[ " $* " != *" $name "* ]]; then
 			continue
 		fi
@@ -401,16 +382,16 @@ user_setup() {
 	write_profile
 
 	read_pins
-	local pin name version how pass
+	local pin name version how archive program pass
 	# Node first: the npm tools are installed with it.
 	for pass in node rest; do
 		for pin in "${PINS[@]}"; do
-			IFS=$'\t' read -r name version how <<<"$pin"
+			IFS=$'\t' read -r name version how archive program <<<"$pin"
 			case "$pass:$name:$how" in
 			node:node:native) attempt node install_node "$version" ;;
 			node:*) ;;
 			rest:node:native) ;;
-			rest:agy:native) attempt agy install_agy "$version" ;;
+			rest:agy:native) attempt agy install_agy "$version" "$archive" "$program" ;;
 			rest:*:'npm '*) attempt "$name" install_npm "$name" "${how#npm }" "$version" ;;
 			rest:*)
 				say "no way here to install $name"
