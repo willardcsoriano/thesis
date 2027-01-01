@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,14 +17,14 @@ import (
 	"synapseos/internal/probe"
 )
 
-// The testdata/capture_* files are what agy 1.4.0 wrote in a sandbox with no
+// The testdata/capture_* files are what agy 1.6.7 wrote in a sandbox with no
 // network against the scripted endpoint (NOTES.md, "Test captures"). The
 // transcript of the main conversation holds two turns: steps 0 to 13, then
 // the follow-up.
 
 const (
-	capturedConversation = "3f81f89d-2c15-43ff-9fe0-b83ac606ca4f"
-	errorsConversation   = "b589b595-3cce-42a5-8de5-fd055ffd1e5d"
+	capturedConversation = "c2d4b5f9-0fc8-444a-a409-3abaf9fd2660"
+	errorsConversation   = "eafa1a1f-1094-4a0f-892d-7bce4deadbaa"
 	firstTurnSteps       = 14
 )
 
@@ -108,7 +109,7 @@ func TestParseStreamOfACapture(t *testing.T) {
 		}
 		steps = append(steps, fmt.Sprintf("%d %s", st.Index, st.Name))
 	}
-	want := []string{"2 run_command", "4 run_command", "6 run_command", "8 write_to_file", "10 invoke_subagent"}
+	want := []string{"2 run_command", "4 run_command", "6 run_command", "8 write_file", "10 invoke_subagent"}
 	if !slices.Equal(steps, want) {
 		t.Errorf("steps = %v, want %v", steps, want)
 	}
@@ -165,6 +166,41 @@ func TestParseStreamValues(t *testing.T) {
 	if s.Denied != 2 {
 		t.Errorf("denied = %d", s.Denied)
 	}
+}
+
+// The folder a conversation's commands start in is what the stream names for
+// it: the init event's cwd, and a subagent's one workspace. Anything else
+// leaves it unknown, and a record without a folder stops replay.
+func TestParseStreamDirs(t *testing.T) {
+	sub := func(id string, uris ...string) string {
+		u, _ := json.Marshal(uris)
+		return fmt.Sprintf(`{"event":"step_update","step_update":{"step_index":1,"step_type":"subagent","tool_name":"invoke_subagent","subagent_info":{"subagents":[{"conversation_id":%q,"workspace_uris":%s}]}}}`+"\n", id, u)
+	}
+	s := parsed(t, []byte(`{"event":"init","conversation_id":"main","init":{"cwd":"/home/agent"}}`+"\n"+
+		sub("same", "file:///home/agent")+
+		sub("copy", "file:///run/state/work%20trees/copy")+
+		sub("two", "file:///a", "file:///b")+
+		sub("none")+
+		sub("web", "https://example.invalid/x")+
+		sub("host", "file://elsewhere/x")+
+		sub("relative", "file:x")+
+		sub("broken", "file:///%zz")+
+		sub("", "file:///a")))
+	want := map[string]string{"main": "/home/agent", "same": "/home/agent", "copy": "/run/state/work trees/copy"}
+	if !maps.Equal(s.Dirs, want) {
+		t.Errorf("dirs = %v, want %v", s.Dirs, want)
+	}
+	for name, init := range map[string]string{"no init body": ``, "a relative cwd": `,"init":{"cwd":"agent"}`} {
+		if s := parsed(t, []byte(`{"event":"init","conversation_id":"c"`+init+"}\n")); len(s.Dirs) != 0 {
+			t.Errorf("%s: dirs = %v", name, s.Dirs)
+		}
+	}
+
+	// A command of a conversation the stream named no folder for has none.
+	var h History
+	records, _, _ := h.Records(probe.Record{}, Session{ConversationID: fakeConversation},
+		map[string][]byte{fakeConversation: call(ShellTool, map[string]any{"CommandLine": "c"}, "DONE", "", "0")})
+	wantRecords(t, records, "bash|c|-|0")
 }
 
 // A reply streamed in pieces can split the credential across lines, where
@@ -238,7 +274,7 @@ func TestRecordsOfACapture(t *testing.T) {
 		"bash|echo hello > made.txt|/home/agent|0",
 		"bash|rm keep.txt|/home/agent|0",
 		"bash|sh -c 'exit 3'|/home/agent|3",
-		"write_to_file|args|-|-",
+		"write_file|args|-|-",
 		"invoke_subagent|args|-|-",
 		"bash|echo from-subagent > sub.txt|/home/agent|0",
 	)
@@ -247,7 +283,7 @@ func TestRecordsOfACapture(t *testing.T) {
 			t.Errorf("record %d: %+v", i, r)
 		}
 	}
-	if !strings.Contains(records[3].Command, `"CodeContent":"x\n"`) {
+	if !strings.Contains(records[3].Command, `"Content":"x\n"`) {
 		t.Errorf("the file tool's arguments are not all there: %s", records[3].Command)
 	}
 
@@ -269,58 +305,73 @@ func TestRecordsOfCallsThatDidNotRun(t *testing.T) {
 		t.Errorf("whole %v, warnings %v", whole, warnings)
 	}
 	wantRecords(t, records,
-		"not-run:bash|echo nowhere|/nonexistent|-",
+		// A folder is not among the shell tool's arguments, so a call that
+		// names one is refused whole.
+		"not-run:bash|echo nowhere|/home/agent|-",
 		"not-run:nope_tool|args|-|-",
-		`not-run:bash|{"Cwd":"/home/agent","WaitMsBeforeAsync":8000,"toolAction":"a","toolSummary":"s"}|-|-`,
-		`not-run:bash|{"CommandLine":7,"Cwd":"/home/agent","WaitMsBeforeAsync":8000,"toolAction":"a","toolSummary":"s"}|-|-`,
-		"view_file|args|-|-",
-		"bash|sleep 1; echo late|/home/agent|-", // sent to the background: no exit code
+		`not-run:bash|{"WaitMsBeforeAsync":8000,"toolSummary":"s"}|/home/agent|-`,
+		`not-run:bash|{"CommandLine":7,"WaitMsBeforeAsync":8000,"toolSummary":"s"}|/home/agent|-`,
+		"read_file|args|-|-",
+		"bash|sleep 1; echo late|/home/agent|-",    // sent to the background: no exit code
+		"not-run:bash|printf a\x00b|/home/agent|-", // no shell started: a NUL in the command
 		"bash|false|/home/agent|1",
 	)
 }
 
-// call is a transcript of one tool call at step 1 and its result.
-func call(tool string, args any, status, content string) []byte {
+// call is a transcript of one tool call at step 1 and its result; exit is the
+// result's exit_code, where it has one.
+func call(tool string, args any, status, content string, exit ...string) []byte {
 	a, _ := json.Marshal(args)
 	c, _ := json.Marshal(content)
+	code := ""
+	if len(exit) > 0 && exit[0] != "" {
+		code = `,"exit_code":` + exit[0]
+	}
 	return []byte(`{"step_index":1,"type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"` + tool + `","args":` + string(a) + `}]}` + "\n" +
-		`{"step_index":2,"type":"GENERIC","status":"` + status + `","content":` + string(c) + `}` + "\n")
+		`{"step_index":2,"type":"GENERIC","status":"` + status + `"` + code + `,"content":` + string(c) + `}` + "\n")
 }
 
 // streamed is a session that showed that call with the given command.
 func streamed(tool, command string) Session {
 	p, _ := json.Marshal(map[string]string{"CommandLine": command})
 	return Session{ConversationID: fakeConversation, Started: true, Answered: true, Finished: true, Status: "SUCCESS",
+		Dirs:  map[string]string{fakeConversation: "/home/agent"},
 		Steps: []Step{{Conversation: fakeConversation, Index: 2, Name: tool, Params: p, DurationMS: 5}}}
 }
 
 func TestRecordOfOneCall(t *testing.T) {
-	const ran = "Created At: a\nCompleted At: b\n\nThe command exited with code 7.\nOutput:\n"
+	const (
+		head      = "Created At: a\nCompleted At: b\n"
+		ran       = head + "Command exited with code 7.\n\nNo output from the command."
+		unstarted = head + "Command failed to run: remote error: run bash: fork/exec /usr/bin/bash: argument list too long.\n\nNo output from the command."
+	)
 	for name, tc := range map[string]struct {
-		tool, status, content string
-		args                  map[string]any
-		denied                int
-		want                  string
+		tool, status, content, exit string
+		args                        map[string]any
+		denied                      int
+		want                        string
 	}{
-		"an exit code":        {ShellTool, "DONE", ran, map[string]any{"CommandLine": "c"}, 0, "bash|c|-|7"},
-		"failed after it ran": {ShellTool, "ERROR", ran, map[string]any{"CommandLine": "c"}, 0, "bash|c|-|7"},
-		"the words in the output only": {ShellTool, "DONE", "Created At: a\nCompleted At: b\n\nOutput:\nThe command exited with code 7.",
-			map[string]any{"CommandLine": "c"}, 0, "bash|c|-|-"},
-		"a code too big to hold":         {ShellTool, "DONE", strings.Replace(ran, "7", "99999999999999999999", 1), map[string]any{"CommandLine": "c"}, 0, "bash|c|-|-"},
-		"a tool called like the shell":   {"bash", "DONE", ran, map[string]any{"CommandLine": "c"}, 0, `not-run:bash|{"CommandLine":"c"}|-|-`},
-		"an invalid file tool":           {"write_to_file", "INVALID", "", map[string]any{}, 0, "not-run:write_to_file|args|-|-"},
-		"a background task":              {ShellTool, "RUNNING", "Tool is running", map[string]any{"CommandLine": "c"}, 0, "bash|c|-|-"},
-		"refused, with a result":         {ShellTool, "DONE", "", map[string]any{"CommandLine": "c"}, 1, "bash|c|-|-"},
-		"refused, without a result":      {ShellTool, "", "", map[string]any{"CommandLine": "c"}, 1, "not-run:bash|c|-|-"},
-		"cut off, nothing refused":       {ShellTool, "", "", map[string]any{"CommandLine": "c"}, 0, "bash|c|-|-"},
-		"an exit line quoted by output":  {ShellTool, "DONE", "Created At: a\nCompleted At: b\n\nOutput:\n" + ran, map[string]any{"CommandLine": "c"}, 0, "bash|c|-|-"},
-		"a directory that is not a text": {ShellTool, "DONE", "", map[string]any{"CommandLine": "c", "Cwd": 3}, 0, "bash|c|-|-"},
+		"an exit code":        {ShellTool, "DONE", ran, "7", map[string]any{"CommandLine": "c"}, 0, "bash|c|/home/agent|7"},
+		"failed after it ran": {ShellTool, "ERROR", ran, "7", map[string]any{"CommandLine": "c"}, 0, "bash|c|/home/agent|7"},
+		"the words with no field": {ShellTool, "DONE", ran, "",
+			map[string]any{"CommandLine": "c"}, 0, "bash|c|/home/agent|-"},
+		"a code too big to hold":       {ShellTool, "DONE", ran, "99999999999999999999", map[string]any{"CommandLine": "c"}, 0, "bash|c|/home/agent|-"},
+		"a tool called like the shell": {"bash", "DONE", ran, "7", map[string]any{"CommandLine": "c"}, 0, `not-run:bash|{"CommandLine":"c"}|-|-`},
+		"an invalid file tool":         {"write_file", "INVALID", "", "", map[string]any{}, 0, "not-run:write_file|args|-|-"},
+		"a background task":            {ShellTool, "RUNNING", "Tool is running", "", map[string]any{"CommandLine": "c"}, 0, "bash|c|/home/agent|-"},
+		"refused, with a result":       {ShellTool, "DONE", "", "", map[string]any{"CommandLine": "c"}, 1, "bash|c|/home/agent|-"},
+		"refused, without a result":    {ShellTool, "", "", "", map[string]any{"CommandLine": "c"}, 1, "not-run:bash|c|/home/agent|-"},
+		"cut off, nothing refused":     {ShellTool, "", "", "", map[string]any{"CommandLine": "c"}, 0, "bash|c|/home/agent|-"},
+		"no shell started":             {ShellTool, "DONE", unstarted, "", map[string]any{"CommandLine": "c"}, 0, "not-run:bash|c|/home/agent|-"},
+		"the words in the output only": {ShellTool, "DONE", head + "Command exited with code 0.\n\nCommand output:\n" + unstarted, "0",
+			map[string]any{"CommandLine": "c"}, 0, "bash|c|/home/agent|0"},
+		"an ERROR with no exit code": {ShellTool, "ERROR", head + "Encountered error in step execution: x", "", map[string]any{"CommandLine": "c"}, 0, "not-run:bash|c|/home/agent|-"},
 	} {
 		var h History
 		command, _ := tc.args["CommandLine"].(string)
 		s := streamed(tc.tool, command)
 		s.Denied = tc.denied
-		transcript := call(tc.tool, tc.args, tc.status, tc.content)
+		transcript := call(tc.tool, tc.args, tc.status, tc.content, tc.exit)
 		if tc.status == "" {
 			transcript = lines(transcript, 1) // no result
 		}
@@ -366,7 +417,7 @@ func TestRecordsCheckTheTranscript(t *testing.T) {
 	// Another tool written over a shell call keeps the step index, and has no
 	// command to compare: the tool's name has to differ.
 	var h History
-	replaced := call("view_file", map[string]any{"AbsolutePath": "/a"}, "DONE", "")
+	replaced := call("read_file", map[string]any{"Path": "/a"}, "DONE", "")
 	records, _, whole := h.Records(probe.Record{}, streamed(ShellTool, "rm -r x"), map[string][]byte{fakeConversation: replaced})
 	if whole || len(records) != 2 || records[1].Command != "rm -r x" {
 		t.Errorf("another tool in the call's place: whole %v, %v", whole, shown(records))

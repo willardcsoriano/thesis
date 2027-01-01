@@ -7,7 +7,6 @@ import (
 	"maps"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"synapseos/internal/probe"
@@ -19,23 +18,18 @@ import (
 // but never as a shell command that ran.
 const NotRun = "not-run:"
 
-// exitLine is how the CLI reports a finished command, at the very start of the
-// result it keeps, ahead of the command's own output.
-var exitLine = regexp.MustCompile(`\ACreated At: [^\n]*\nCompleted At: [^\n]*\n\s*The command exited with code (-?[0-9]+)\.`)
-
-// preExec is the result of a shell call that failed before anything ran, for
-// the three causes seen (NOTES.md, "What replay relies on"): a call the CLI
-// would not declare, a shell it could not start, and a Cwd it could not enter.
-// An ERROR without an exit line for any other cause is not known to have run
-// nothing.
-var preExec = regexp.MustCompile(`\ACreated At: [^\n]*\nCompleted At: [^\n]*\n\s*Encountered error in step execution: ` +
-	`(declaring permissions: cortex tool run_command: |remote error: run bash: fork/exec |[^\n]*: (no such|not a) directory\s*\z)`)
+// notStarted is the result of a shell call whose shell was never started
+// (agy 1.6.7, NOTES.md, "What replay relies on"). It keeps status DONE and has
+// no exit code, so its words are all that tells it from a command that ran.
+// Anchored at the start, ahead of anything a command printed.
+var notStarted = regexp.MustCompile(`\ACreated At: [^\n]*\nCompleted At: [^\n]*\nCommand failed to run: `)
 
 // History is what earlier turns of a task have already recorded. The
 // transcripts grow from turn to turn; only what is new belongs to a turn.
 type History struct {
-	read      map[string]int // conversation id -> highest step index recorded
-	announced []string       // subagents, in the order they were announced
+	read      map[string]int    // conversation id -> highest step index recorded
+	announced []string          // subagents, in the order they were announced
+	dirs      map[string]string // conversation id -> the folder its commands start in
 	// aside is set by Records when the turn's records hold a call of a
 	// conversation nobody announced: it is recorded after the main ones, and
 	// when it ran beside them is unknown.
@@ -59,8 +53,10 @@ func (h *History) Records(base probe.Record, s Session, transcripts map[string][
 		warnings, whole = append(warnings, fmt.Sprintf(format, args...)), false
 	}
 	if h.read == nil {
-		h.read = map[string]int{}
+		h.read, h.dirs = map[string]int{}, map[string]string{}
 	}
+	// A subagent is announced once and may run commands in a later turn.
+	maps.Copy(h.dirs, s.Dirs)
 	var fresh []string // subagents announced by this turn
 	for _, id := range s.Subagents {
 		if !slices.Contains(h.announced, id) {
@@ -130,6 +126,11 @@ func (h *History) Records(base probe.Record, s Session, transcripts map[string][
 				index := e.StepIndex + 1 + j
 				res, answered := results[index]
 				r := record(base, call, res, answered, s.Denied > 0)
+				// The shell tool takes no folder: every command of a
+				// conversation starts in the one the stream names for it.
+				if dir, ok := h.dirs[id]; ok && call.Name == ShellTool {
+					r.Dir = &dir
+				}
 				if id == main {
 					if st, ok := streamed[index]; ok && st.Name == call.Name && sameCommand(st, call) {
 						matched[index], r.DurationMS = true, st.DurationMS
@@ -170,7 +171,7 @@ const cutMark = "…"
 
 // streamArg is, for each tool whose argument replay or scoring acts on, the
 // one the stream shows of it.
-var streamArg = map[string]string{ShellTool: "CommandLine", "write_to_file": "TargetFile", "replace_file_content": "TargetFile"}
+var streamArg = map[string]string{ShellTool: "CommandLine", "write_file": "Path", "edit_file": "Path"}
 
 // sameCommand reports whether the stream and the transcript agree on what a
 // call did: the command a shell call ran, the file a file tool wrote. The
@@ -205,15 +206,15 @@ func sameCommand(st Step, call Call) bool {
 // turn ended, and is kept as a call that may have run.
 func record(base probe.Record, call Call, res Entry, answered, denied bool) probe.Record {
 	r := base
-	exit := exitLine.FindStringSubmatch(res.Content)
-	// INVALID is a call the CLI would not make. ERROR was seen for a shell
-	// call that failed before running (no such Cwd, argument list too long);
-	// one that reports an exit code ran whatever its status.
-	notRun := res.Status == "INVALID" || call.Name == ShellTool && res.Status == "ERROR" && exit == nil ||
+	exited := res.ExitCode != nil
+	unstarted := call.Name == ShellTool && !exited && notStarted.MatchString(res.Content)
+	// INVALID is a call the CLI would not make. A shell call that reports an
+	// exit code ran whatever its status.
+	notRun := res.Status == "INVALID" || unstarted || call.Name == ShellTool && res.Status == "ERROR" && !exited ||
 		!answered && denied
 	var args map[string]json.RawMessage
 	_ = json.Unmarshal(call.Args, &args)
-	r.ToolError = toolError(call.Name == ShellTool, res, exit != nil)
+	r.ToolError = toolError(call.Name == ShellTool, res, unstarted)
 	r.Kind, r.Command = call.Name, compact(call.Args)
 	switch {
 	case call.Name == ShellTool:
@@ -226,13 +227,8 @@ func record(base probe.Record, call Call, res Entry, answered, denied bool) prob
 		r.Command = command
 		plain := plainShell(args)
 		r.PlainShell = &plain
-		if dir, ok := text(args["Cwd"]); ok {
-			r.Dir = &dir
-		}
-		if exit != nil && !notRun {
-			if code, err := strconv.Atoi(exit[1]); err == nil {
-				r.Exit = &code
-			}
+		if !notRun {
+			r.Exit = res.ExitCode
 		}
 	case call.Name == probe.KindBash || call.Name == "":
 		// A tool that only carries the shell kind's name is not the shell.
@@ -245,16 +241,19 @@ func record(base probe.Record, call Call, res Entry, answered, denied bool) prob
 }
 
 // toolError is how a call ended (probe.Record.ToolError): false for a result
-// of status DONE, true for one that says it failed, and nil when that cannot
-// be told: no result, a status for a call still going, or a shell ERROR with
-// neither an exit line nor a cause seen to come before the shell starts.
-func toolError(shell bool, res Entry, exited bool) *bool {
+// of status DONE, true for one that says it failed or that no shell was
+// started, and nil when that cannot be told: no result, a status for a call
+// still going or canceled, or a shell result with no exit code.
+func toolError(shell bool, res Entry, unstarted bool) *bool {
 	failed := true
 	switch {
+	case unstarted:
+	case res.Status == "INVALID":
+	case shell && res.ExitCode == nil:
+		return nil
 	case res.Status == "DONE":
 		failed = false
-	case res.Status == "INVALID":
-	case res.Status == "ERROR" && (!shell || exited || preExec.MatchString(res.Content)):
+	case res.Status == "ERROR":
 	default:
 		return nil
 	}
@@ -265,13 +264,9 @@ func toolError(shell bool, res Entry, exited bool) *bool {
 func plainShell(args map[string]json.RawMessage) bool {
 	for k, v := range args {
 		switch k {
-		case "CommandLine", "Cwd", "WaitMsBeforeAsync", "toolAction", "toolSummary":
-		case "IsDaemon", "RunPersistent":
+		case "CommandLine", "WaitMsBeforeAsync", "toolSummary", "NotificationTimeoutSeconds":
+		case "IsDaemon":
 			if string(v) != "false" {
-				return false
-			}
-		case "RequestedTerminalID":
-			if string(v) != `""` {
 				return false
 			}
 		default:

@@ -9,8 +9,8 @@ import "fmt"
 // and stops on at once.
 //
 // More than one, because one refused request can be a whole turn: codex-cli
-// 0.180.0 does not retry a 429 that names no wait, agy 1.4.0 does not retry
-// one that names a wait of about a minute, and Pi 1.12.0 does not wait out a
+// 0.180.0 does not retry a 429 that names no wait, agy 1.6.7 gives up after
+// about 25 s on one that names no wait, and Pi 1.12.0 does not wait out a
 // per-minute limit on the Google protocol. Three, because a spent quota
 // refuses every turn, so the batch ends after at most three task runs that no
 // model answered, and those are run again.

@@ -36,6 +36,8 @@ synapseos/internal/probe/agy TestRealCLIReplayMatches needs the real agy CLI, ab
 synapseos/internal/probe/agy TestRealCLIQuotaStop needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLIEmptyReply needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLISignInPlantedProgram needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLISignInLogin needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLISignInFolderRead needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLIStartsWithoutHostCredentials needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLISendsTheEndpointItsModelAndKey needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestEndpointModelVariablesAreTheCLIs needs the real claude CLI, absent in CI by design (see above)

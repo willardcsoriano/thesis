@@ -29,15 +29,15 @@ import (
 
 // TestedVersion is the Antigravity CLI release every fact in this package was
 // checked on (NOTES.md).
-const TestedVersion = "1.4.0"
+const TestedVersion = "1.6.7"
 
 // The sha256 of that release for Linux on x86-64: of the archive the study
 // machine downloads, and of the program inside it (NOTES.md, "Installation").
 // tools/agent-study/setup.sh reads both from `agentprobe pins` and installs
 // nothing that differs. They change with TestedVersion.
 const (
-	ArchiveSHA256 = "fd96967583c1eed94733c039638fa59b71ddbd823c75ebc8dd0e677463565aad"
-	ProgramSHA256 = "60e72242f07c131f75afcd9a9e425d6ee097a1a1b3190ea98ae78fa4180bbfa8"
+	ArchiveSHA256 = "5b977614001ccb9463753b89073c78ad2a38cb1f28f411512f9f1764e8d7f597"
+	ProgramSHA256 = "aecc6f5f38c7b8176a3b8ce4e5bf43f400a07a23d81cd892cb24cfcf73ab2eb6"
 )
 
 // KeyEnv carries the Gemini API key in the operator's environment. In the
@@ -48,8 +48,9 @@ const (
 	apiKeyEnv  = "GEMINI_API_KEY"         // the CLI's own name for the key
 	baseURLEnv = "GOOGLE_GEMINI_BASE_URL" // moves its model requests
 	// apiRetries caps the CLI's retries of a failed model request. Left
-	// alone it retried a 429 for more than 100 s without ending the turn;
-	// at 3 it gave up after about 20 s and said why.
+	// alone, 1.4.0 retried a 429 for more than 100 s without ending the turn;
+	// at 3, 1.6.7 gives up after about 25 s on one that names no wait, and
+	// says why.
 	apiRetries = 3
 )
 
@@ -66,9 +67,9 @@ const (
 	sandboxUser = "agent"
 )
 
-// telemetryHosts are resolved to loopback inside the sandbox. The CLI
-// contacted both with an API key and no setting found stopped it (NOTES.md,
-// "Telemetry and updates").
+// telemetryHosts are resolved to loopback inside the sandbox. With an API key
+// 1.6.7 contacted the second and 1.4.0 both, and no setting found stopped them
+// (NOTES.md, "Telemetry and updates").
 var telemetryHosts = []string{"antigravity-unleash.goog", "play.googleapis.com"}
 
 // Install is where the host's Antigravity CLI lives, resolved from PATH.
@@ -358,7 +359,7 @@ func Redacted(env []string) []string {
 // after. --dangerously-skip-permissions turns approvals off: without it a
 // headless run denies every command. --disable-slash-commands sends a prompt
 // that starts with "/" to the model as written. The CLI has no turn limit,
-// and --print-timeout is not used: it ends a turn with a success status.
+// and --print-timeout is not used: the driver's own time limit bounds a turn.
 func Args(prompt, conversation, model string) ([]string, error) {
 	if err := probe.CheckPrompt(prompt); err != nil {
 		return nil, err

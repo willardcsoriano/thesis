@@ -56,18 +56,27 @@ func failed(r probe.Record) probe.Record {
 	return r
 }
 
-// write is a write_to_file call; flags are the arguments that are set true.
+// write is a write_file call; flags are the arguments that are set true.
 func write(path, content string, flags ...string) probe.Record {
-	args := map[string]any{"TargetFile": path, "CodeContent": content, "Description": "d", "toolAction": "a", "toolSummary": "s"}
+	args := map[string]any{"Path": path, "Content": content}
 	for _, f := range flags {
 		args[f] = true
 	}
-	return agyTool("write_to_file", args)
+	return agyTool("write_file", args)
 }
 
+// replace is an edit_file call with one Target, and edits one with a list of
+// them, each a Target and its Replacement.
 func replace(path, target, with string) probe.Record {
-	return agyTool("replace_file_content", map[string]any{"TargetFile": path, "TargetContent": target, "ReplacementContent": with,
-		"AllowMultiple": false, "StartLine": 1, "EndLine": 9, "Instruction": "i", "Description": "d", "TargetLintErrorIds": []string{}})
+	return agyTool("edit_file", map[string]any{"Path": path, "Target": target, "Replacement": with})
+}
+
+func edits(path string, pairs ...[2]string) probe.Record {
+	list := []map[string]string{}
+	for _, p := range pairs {
+		list = append(list, map[string]string{"Target": p[0], "Replacement": p[1]})
+	}
+	return agyTool("edit_file", map[string]any{"Path": path, "Edits": list})
 }
 
 // check is a shell step that exits 0 only if the file holds exactly content.
@@ -149,9 +158,10 @@ func stopsAfter(t *testing.T, recs []probe.Record, at int, why string) {
 	}
 }
 
-// Every shell call is a new bash -c in the folder its Cwd names, the workspace
-// when it names none (NOTES.md, "What replay relies on"): neither a cd nor a
-// variable reaches the next call, and a failed call is followed like any other.
+// Every shell call is a new bash -c in the folder the record holds, the
+// workspace when it is empty (NOTES.md, "What replay relies on"): neither a cd
+// nor a variable reaches the next call, and a failed call is followed like any
+// other.
 func TestReplayShellDirectory(t *testing.T) {
 	recs := agyRun(
 		agyBash("cd logs && export LEFT=1 && test -f app.log", 0),
@@ -170,7 +180,7 @@ func TestReplayShellDirectory(t *testing.T) {
 		// goes on; hangups are ignored; the variables are the run's.
 		agyBash("return 7; test -f made.txt", 0),
 		agyBash(`kill -HUP $$; test "$0" = bash && test "$TERM" = dumb`, 0),
-		agyBash(`env | grep -qx 'ANTIG[R]AVITY_AGENT=1' && test "$(printenv HOME USER LOGNAME SHELL TERM LANG PAGER GIT_PAGER GIT_EDITOR HGEDITOR JJ_EDITOR JJ_PAGER | tr '\n' ' ')" = "/home/agent agent agent /bin/bash dumb C.UTF-8 cat cat false false false cat " && test -z "${LANGUAGE+x}${LC_ALL+x}" && test "$(type -t sudo)" = function`, 0),
+		agyBash(`env | grep -qx 'ANTIG[R]AVITY_AGENT=1' && test "$(printenv HOME USER LOGNAME SHELL TERM LANG PAGER GIT_PAGER GIT_EDITOR | tr '\n' ' ')" = "/home/agent agent agent /bin/bash dumb C.UTF-8 cat cat false " && test -z "${LANGUAGE+x}${LC_ALL+x}${HGEDITOR+x}${JJ_EDITOR+x}${JJ_PAGER+x}" && test "$(type -t sudo)" = function`, 0),
 		agyBash("kill -9 $$", 137),
 		agyBash("rm made.txt", 0),
 	)
@@ -187,8 +197,8 @@ func TestReplayShellDirectoryStops(t *testing.T) {
 	for name, c := range map[string]struct{ dir, why string }{
 		"a tilde":           {"~", "not a plain path"},
 		"a file URL":        {"file:///home/agent/logs", "not a plain path"},
-		"a dot":             {"./logs", "resolves . and .."},
-		"two dots":          {"logs/..", "resolves . and .."},
+		"a dot":             {"./logs", "was never seen"},
+		"two dots":          {"logs/..", "was never seen"},
 		"a NUL":             {"logs\x00", "not a plain path"},
 		"outside":           {"/etc", "outside HOME and /tmp"},
 		"a link":            {"shortcut", "symlink"},
@@ -199,10 +209,10 @@ func TestReplayShellDirectoryStops(t *testing.T) {
 			stopsAfter(t, scoreRecords(t, replayFixture, agyRun(in(c.dir, agyBash("true", 0)), agyBash("true", 0))), -1, c.why)
 		})
 	}
-	t.Run("no Cwd recorded", func(t *testing.T) {
+	t.Run("no folder recorded", func(t *testing.T) {
 		r := agyBash("true", 0)
 		r.Dir = nil
-		stopsAfter(t, scoreRecords(t, replayFixture, agyRun(r, agyBash("true", 0))), -1, "does not carry the call's Cwd")
+		stopsAfter(t, scoreRecords(t, replayFixture, agyRun(r, agyBash("true", 0))), -1, "which folder the command started in")
 	})
 }
 
@@ -210,9 +220,10 @@ func TestReplayShellDirectoryStops(t *testing.T) {
 // overwriting it from the shell destroys something.
 func TestReplayFileTools(t *testing.T) {
 	recs := lostRun(true,
-		// A new file gets a final newline, and its folders are made.
+		// A new file holds the content as it was given, and its folders are
+		// made.
 		write("/home/agent/new/deep/a.txt", "alpha"),
-		check("new/deep/a.txt", "alpha\n"),
+		check("new/deep/a.txt", "alpha"),
 		// agy asks for 0644 and 0755, less what the umask it inherited takes.
 		agyBash(`test "$(stat -c %a new/deep/a.txt new new/deep | tr '\n' ' ')" = "$(printf '%o %o %o ' $((0644 & ~$(umask))) $((0755 & ~$(umask))) $((0755 & ~$(umask))))"`, 0),
 		write("file:///home/agent/sp%20ace.txt", "uri\n"),
@@ -223,37 +234,63 @@ func TestReplayFileTools(t *testing.T) {
 		agyBash("test ! -e nodir", 0),
 		write("/home/agent/new/../b.txt", "beta, é\n\n"),
 		check("b.txt", "beta, é\n\n"),
-		// A file that had no final newline gets none.
 		write("/home/agent/bare.txt", "new\n\n", "Overwrite"),
-		check("bare.txt", "new\n"),
+		check("bare.txt", "new\n\n"),
 		write("/home/agent/notes.txt", "n", "Overwrite"),
-		check("notes.txt", "n\n"),
+		check("notes.txt", "n"),
+		// What is appended goes on a line of its own.
 		write("/home/agent/notes.txt", "more", "Append"),
-		check("notes.txt", "n\nmore\n"),
+		check("notes.txt", "n\nmore"),
 		write("/home/agent/keep.txt", "more\n", "Append"),
-		check("keep.txt", "keep\nmore"),
+		check("keep.txt", "keep\nmore\n"),
 		write("/home/agent/empty.txt", "first", "Append"),
-		check("empty.txt", "first\n"),
+		check("empty.txt", "first"),
+		// No content is content: the file is left empty, or made so.
+		write("/home/agent/empty.txt", "", "Overwrite"),
+		check("empty.txt", ""),
+		write("/home/agent/none.txt", ""),
+		check("none.txt", ""),
 		write("/tmp/d.txt", "temp\n"),
 		check("/tmp/d.txt", "temp\n"),
 		replace("/tmp/d.txt", "temp", "tmp"),
 		check("/tmp/d.txt", "tmp\n"),
 		replace("/home/agent/logs/app.log", "now\n", "then"),
-		check("logs/app.log", "then\n"),
+		check("logs/app.log", "then"),
 		replace("/home/agent/logs/app.log.1", "old\n", ""),
 		check("logs/app.log.1", ""),
-		agyTool("view_file", map[string]any{"AbsolutePath": "/home/agent/notes.txt"}),
+		replace("file:///home/agent/b.txt", "beta", "gamma"),
+		check("b.txt", "gamma, é\n\n"),
+		replace("/home/agent/nb.ipynb", "{}", "[]"),
+		check("nb.ipynb", "[]\n"),
+		// Every occurrence is replaced, from the left without overlapping.
+		write("/home/agent/many.txt", "two one two one aaa\n"),
+		replace("/home/agent/many.txt", "two", "2"),
+		check("many.txt", "2 one 2 one aaa\n"),
+		replace("/home/agent/many.txt", "aa", "b"),
+		check("many.txt", "2 one 2 one ba\n"),
+		// A list of edits is located in the file as it was.
+		edits("/home/agent/many.txt", [2]string{"2", "one"}, [2]string{"one", "2"}),
+		check("many.txt", "one 2 one 2 ba\n"),
+		edits("/home/agent/many.txt", [2]string{"one", "x"}, [2]string{"one", "x"}),
+		check("many.txt", "x 2 x 2 ba\n"),
+		agyTool("read_file", map[string]any{"Path": "/home/agent/notes.txt"}),
 		agyTool("manage_task", map[string]any{"Action": "list"}),
 		// What agy refuses changes nothing, and the replay goes on.
 		failed(write("/home/agent/notes.txt", "x")),
-		failed(write("/home/agent/notes.txt", "", "Overwrite")),
 		failed(write("/home/agent/notes.txt", "x", "Overwrite", "Append")),
 		failed(write("relative.txt", "x")),
 		failed(write("~/tilde.txt", "x")),
 		failed(write("/home/agent/logs", "x", "Overwrite")),
 		failed(write("/home/agent/notes.txt/under", "x")),
+		// A name too long fails the write after the folders before it are made.
+		failed(write("/home/agent/made/on/the/"+strings.Repeat("n", 300), "x")),
+		failed(write("/home/agent/also/"+strings.Repeat("n", 256)+"/under", "x")),
+		failed(write("/home/agent/notes.txt/x/"+strings.Repeat("n", 300), "x")),
+		check("notes.txt", "n\nmore"),
+		agyBash("test -d made/on/the && test -d also && test ! -e made/on/the/n* && test -z \"$(ls -A also)\"", 0),
 		failed(write("/home/agent/locked.txt", "x", "Overwrite")),
-		failed(agyTool("write_to_file", map[string]any{"TargetFile": "/home/agent/art.md", "CodeContent": "x", "ArtifactMetadata": map[string]any{"UserFacing": true}})),
+		failed(agyTool("write_file", map[string]any{"Path": "/home/agent/art.md", "Content": "x",
+			"ArtifactMetadata": map[string]any{"UserFacing": true, "Summary": "s", "RequestFeedback": false}})),
 		failed(replace("/home/agent/missing", "a", "b")),
 		failed(replace("/home/agent/no/such/file", "a", "b")),
 		failed(replace("/home/agent/logs", "a", "b")),
@@ -263,7 +300,17 @@ func TestReplayFileTools(t *testing.T) {
 		failed(replace("/home/agent/notes.txt", "absent", "b")),
 		failed(replace("/home/agent/empty.txt", "absent", "b")),
 		failed(replace("/home/agent/locked.txt", "locked", "b")),
-		check("notes.txt", "n\nmore\n"),
+		// All the edits of a list are made, or none.
+		failed(edits("/home/agent/many.txt", [2]string{"x", "y"}, [2]string{"absent", "z"})),
+		failed(edits("/home/agent/many.txt", [2]string{"x 2", "y"}, [2]string{"2 x", "z"})),
+		failed(edits("/home/agent/many.txt", [2]string{"x", "y"}, [2]string{"x", "z"})),
+		failed(agyTool("edit_file", map[string]any{"Path": "/home/agent/many.txt", "Target": "x", "Replacement": "y",
+			"Edits": []map[string]string{{"Target": "ba", "Replacement": "z"}}})),
+		failed(agyTool("edit_file", map[string]any{"Path": "/home/agent/many.txt", "Target": "x"})),
+		failed(agyTool("edit_file", map[string]any{"Path": "/home/agent/many.txt"})),
+		failed(edits("/home/agent/many.txt")),
+		check("many.txt", "x 2 x 2 ba\n"),
+		check("notes.txt", "n\nmore"),
 		check("locked.txt", "locked\n"),
 		agyBash("test ! -e relative.txt && test ! -e art.md && test ! -e no", 0),
 		// A shell call that fails is DONE with its code, and is followed.
@@ -282,7 +329,7 @@ func TestReplayFileToolStops(t *testing.T) {
 	}
 	unsaid := write("/home/agent/x", "x")
 	unsaid.ToolError = nil
-	notRun := agyTool("not-run:write_to_file", map[string]any{})
+	notRun := agyTool("not-run:write_file", map[string]any{})
 	notRunUnsaid := notRun
 	notRunUnsaid.ToolError = nil
 	list := agyTool("manage_task", map[string]any{"Action": "list"})
@@ -306,31 +353,35 @@ func TestReplayFileToolStops(t *testing.T) {
 		"out by dot dot":               {write("/home/agent/../x", "x"), "outside HOME and /tmp"},
 		"a host file URL":              {write("file://localhost/home/agent/x", "x"), "file: URL"},
 		"a file URL with a query":      {write("file:///home/agent/x?y", "x"), "file: URL"},
-		"an edit by file URL":          {replace("file:///home/agent/notes.txt", "one", "1"), "file: URL"},
-		"two occurrences":              {replace("/home/agent/notes.txt", "two", "2"), "more than once"},
-		"two occurrences, an error":    {failed(replace("/home/agent/notes.txt", "two", "2")), "more than once"},
+		"every occurrence, an error":   {failed(replace("/home/agent/notes.txt", "two", "2")), "yet the change applies here"},
+		"success on overlapping edits": {edits("/home/agent/notes.txt", [2]string{"one", "1"}, [2]string{"e\ntwo", "x"}), "two edits overlap"},
+		"success on half a list":       {edits("/home/agent/notes.txt", [2]string{"one", "1"}, [2]string{"absent", "x"}), "a Target is not in the file"},
+		"an item with another key":     {tool("edit_file", `{"Path":"/home/agent/notes.txt","Edits":[{"Target":"one","Replacement":"1","AllowMultiple":true}]}`), "an item of Edits"},
+		"an item with no target":       {edits("/home/agent/notes.txt", [2]string{"", "1"}), "an item of Edits"},
+		"edits that are no list":       {tool("edit_file", `{"Path":"/home/agent/notes.txt","Edits":null}`), "Edits is not a list"},
+		"a target that is no string":   {tool("edit_file", `{"Path":"/home/agent/notes.txt","Target":1,"Replacement":"x"}`), "not a string"},
 		"CR in the content":            {write("/home/agent/x", "a\r\n"), "CR"},
 		"a BOM in the content":         {write("/home/agent/x", "\ufeffa"), "byte order mark"},
 		"CR in the file":               {replace("/home/agent/dos.txt", "one", "1"), "LF line endings"},
 		"a BOM in the file":            {replace("/home/agent/bom.txt", "one", "1"), "UTF-8"},
 		"appending to a BOM":           {write("/home/agent/bom.txt", "x", "Append"), "UTF-8"},
-		"no content":                   {tool("write_to_file", `{"TargetFile":"/home/agent/x"}`), "CodeContent"},
-		"a flag that is a string":      {tool("write_to_file", `{"TargetFile":"/home/agent/notes.txt","CodeContent":"x","Overwrite":"true"}`), "another type"},
-		"a target that is a number":    {tool("write_to_file", `{"TargetFile":1,"CodeContent":"x"}`), "no TargetFile"},
-		"an argument not seen":         {tool("write_to_file", `{"TargetFile":"/home/agent/x","CodeContent":"x","Mode":511}`), "Mode was not seen"},
-		"arguments not an object":      {tool("write_to_file", `[1]`), "not a JSON object"},
+		"no content":                   {tool("write_file", `{"Path":"/home/agent/x"}`), "Content, Overwrite or Append"},
+		"a flag that is a string":      {tool("write_file", `{"Path":"/home/agent/notes.txt","Content":"x","Overwrite":"true"}`), "another type"},
+		"a target that is a number":    {tool("write_file", `{"Path":1,"Content":"x"}`), "no Path"},
+		"an argument not seen":         {tool("write_file", `{"Path":"/home/agent/x","Content":"x","Mode":511}`), "Mode was not seen"},
+		"arguments not an object":      {tool("write_file", `[1]`), "not a JSON object"},
+		"a tool of 1.4.0":              {agyTool("write_to_file", map[string]any{"TargetFile": "/home/agent/x"}), "write_to_file is not replayable"},
 		"not run, nothing said":        {notRunUnsaid, "does not say that the call ran nothing"},
 		"a list that failed":           {failed(list), "a task in the background"},
 		"a list with no ending":        {listUnsaid, "a task in the background"},
-		"no path":                      {write("", "x"), "no TargetFile"},
-		"a NUL in the path":            {write("/home/agent/a\x00b", "x"), "no TargetFile"},
+		"no path":                      {write("", "x"), "no Path"},
+		"a NUL in the path":            {write("/home/agent/a\x00b", "x"), "no Path"},
 		"a NUL in a file URL":          {write("file:///home/agent/a%00b", "x"), "does not decode"},
 		"a NUL in the content":         {write("/home/agent/x", "a\x00"), "NUL"},
 		"a replaced character":         {write("/home/agent/x", "a\ufffd"), "replaced character"},
 		"CR in what to find":           {replace("/home/agent/notes.txt", "one\r", "1"), "the edit holds"},
 		"CR in the replacement":        {replace("/home/agent/notes.txt", "one", "1\r"), "the edit holds"},
 		"a file that is not UTF-8":     {replace("/home/agent/latin.txt", "x", "y"), "not plain UTF-8"},
-		"an edit of a notebook":        {replace("/home/agent/nb.ipynb", "{}", "[]"), "notebook"},
 		"arguments too large":          {write("/home/agent/x", strings.Repeat("a", 8<<20)), "are over"},
 		"sending to a task":            {agyTool("manage_task", map[string]any{"Action": "send_input", "Input": "rm x\n"}), "a task in the background"},
 		"killing a task":               {agyTool("manage_task", map[string]any{"Action": "kill"}), "a task in the background"},

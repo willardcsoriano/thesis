@@ -8,7 +8,7 @@
 //	agentprobe agy -tasks FILE -model ID [-base-url URL | -signin DIR] [same flags]
 //	agentprobe codex -tasks FILE -model ID (-base-url URL | -signin DIR) [same flags]
 //	agentprobe score -run runs/<run-id> [-tasks FILE]
-//	agentprobe pins
+//	agentprobe pins [-latest]
 //	agentprobe credcheck claude|codex|agy|pi -model ID [flags]
 //
 // The claude driver runs Claude Code headless inside bubblewrap with
@@ -66,7 +66,7 @@ func main() {
 
 const usage = `usage: agentprobe <driver> -tasks FILE [flags]
        agentprobe score -run DIR [-tasks FILE]
-       agentprobe pins
+       agentprobe pins [-latest]
        agentprobe credcheck <claude|codex|agy|pi> -model ID [flags]
        agentprobe revoke agy -signin DIR
 
@@ -77,7 +77,8 @@ Drivers:
   codex    Codex CLI, by provider key or plan sign-in (see internal/probe/codex/NOTES.md)
 
 Setting up a study machine:
-  pins       the tools to install and the versions the drivers were checked on
+  pins       the tools to install and the versions the drivers were checked on;
+             -latest asks whether each is the newest published (uses the network)
   credcheck  one small request: is the arm's key or sign-in accepted?
   revoke     asks the provider to cancel a plan sign-in when its arm is done
 
@@ -98,7 +99,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return 2
 	}
 	if args[0] == "pins" {
-		return runPins(args[1:], stdout, stderr)
+		return runPins(ctx, args[1:], stdout, stderr)
 	}
 	if args[0] == "credcheck" {
 		return credcheck(ctx, args[1:], getenv, stdout, stderr, nil)

@@ -57,13 +57,13 @@ func (r Runner) Check(ctx context.Context) error {
 	}
 	s, _ := ParseStream(bytes.NewReader(Sanitize(res.Stream)))
 	stderr := trimExt(turn.Raw) + ".stderr"
-	code, reported := errorStatus(stderr)
+	code := errorStatus(stderr)
 	switch {
 	case res.Interrupted:
 		return errors.New("interrupted")
 	case res.TimedOut:
 		return fmt.Errorf("no answer within %s", r.TurnTimeout)
-	case s.Finished && (s.Status == "SUCCESS" || recoveredTurn(s, res.Code, reported, false)):
+	case s.Finished && s.Status == "SUCCESS":
 		return nil
 	}
 	switch {
@@ -79,9 +79,9 @@ func (r Runner) Check(ctx context.Context) error {
 	return fmt.Errorf("the CLI ended without finishing the turn (exit %d)", res.Code)
 }
 
-// signedOut reports whether the CLI asked to be signed in, as 1.4.0 does when
+// signedOut reports whether the CLI asked to be signed in, as 1.6.7 does when
 // it does not take the token it has.
 func signedOut(stderrPath string) bool {
 	b, err := os.ReadFile(stderrPath)
-	return err == nil && strings.Contains(string(b), "Authentication required")
+	return err == nil && strings.Contains(string(b), "Error: authentication required.")
 }

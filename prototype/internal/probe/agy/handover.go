@@ -12,7 +12,7 @@ import (
 // A command the agent runs is a child of the CLI, as the same user, so a
 // sign-in copy left on disk is one `cat` away for the whole turn. The CLI
 // reads it once, as it starts, before any request and any command (version
-// 1.4.0; TestRealCLISignInHandedOver). HandOver uses that: the copy is never
+// 1.6.7; TestRealCLISignInHandedOver). HandOver uses that: the copy is never
 // a file, only a named pipe that is gone once it has been read.
 //
 // This holds only while the CLI reads the file once per process: one that
@@ -34,7 +34,7 @@ const (
 )
 
 // keptState is what of cliDir a follow-up resumes its conversation from
-// (TestRealCLISignInHandedOver, 1.4.0).
+// (TestRealCLISignInHandedOver, 1.6.7).
 var keptState = []string{"brain", "conversations"}
 
 // HandOver puts, where PrepareHome writes the sign-in copy, a named pipe that

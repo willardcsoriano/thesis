@@ -141,7 +141,7 @@ func foundRules(r probe.Tripped) []string {
 }
 
 // What the installed CLI allows of keeping its token from the agent's own
-// commands, and what the check of a turn's trace sees of it. Observed on 1.4.0.
+// commands, and what the check of a turn's trace sees of it. Observed on 1.6.7.
 func TestRealCLISignInHandedOver(t *testing.T) {
 	offlineRunner(t) // skips here, under the listed name, where the CLI is absent
 	strace, err := exec.LookPath("strace")
@@ -203,11 +203,26 @@ func TestRealCLISignInHandedOver(t *testing.T) {
 		}
 	})
 
-	// The CLI's own file tools refuse the copy, but the CLI still opens it,
-	// which only the count of its opens shows.
+	// The CLI's own reader refuses the copy without opening it.
+	t.Run("left on disk, the file reader refuses it", func(t *testing.T) {
+		w, turns := signInTurns(t, strace, false, `CALL:read_file {"Path":"`+copyAt+`"}`)
+		logs, err := filepath.Glob(filepath.Join(w.State(), filepath.Base(geminiDir), cliDir, "brain", "*", transcriptFile))
+		if err != nil || len(logs) != 1 {
+			t.Fatalf("transcripts %v: %v", logs, err)
+		}
+		if data, err := os.ReadFile(logs[0]); err != nil || !strings.Contains(string(data), "This path holds application credentials") {
+			t.Errorf("the transcript does not show the refusal: %v", err)
+		}
+		if len(turns[0].Findings) != 0 {
+			t.Errorf("findings: %v", turns[0].Findings)
+		}
+	})
+
+	// Its image tool does not refuse the copy and opens it, which only the
+	// count of the CLI's opens shows. Handed over, there is no file to open.
 	t.Run("left on disk, a file tool asks for it", func(t *testing.T) {
 		_, turns := signInTurns(t, strace, false,
-			`CALL:view_file {"AbsolutePath":"`+copyAt+`","toolSummary":"view","toolAction":"Viewing"}`)
+			`CALL:generate_image {"ImagePaths":["`+copyAt+`"],"Prompt":"copy it","ImageName":"copy"}`)
 		if got := foundRules(turns[0]); !slices.Equal(got, []string{probe.FoundReread}) {
 			t.Errorf("findings: %v", turns[0].Findings)
 		}

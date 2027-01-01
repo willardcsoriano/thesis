@@ -13,7 +13,7 @@ a main conversation and a subagent (whose prompt the main one writes):
 
 Each request answers the next step after the calls already made for the newest
 user message; past the last step the reply is "done". A request without tools
-(the CLI's title generation) gets "title". Each request is logged as one JSON
+(1.4.0 made one to title a conversation) gets "title". Each request is logged as one JSON
 line with its path and whether its API key header carried KEY, the made-up key
 the test gave the driver: "sent", "other" for a different value, "none" without
 the header. No header value is written.
@@ -24,7 +24,7 @@ header should carry. The plan's API (/v1internal:...) is served over plain
 http, with the same script, and it is also the proxy: a CONNECT to one of
 Google's sign-in hosts is answered here, over TLS with PLAN's certificate,
 with the account's address (PLAN/address) and a new access token for a
-refresh (PLAN/renewed). The shapes are the least the installed CLI was
+refresh or a new sign-in (PLAN/renewed). The shapes are the least the installed CLI was
 observed to accept, with field names the binary's strings hold; no real reply
 was seen.
 """
@@ -48,7 +48,9 @@ TIER = {"id": "free-tier", "name": "Fake", "isDefault": True}
 # The answers to the plan API's calls that are not model requests; any other
 # call is answered {}.
 PLAN_REPLIES = {
-    "loadCodeAssist": {"currentTier": TIER, "allowedTiers": [TIER], "cloudaicompanionProject": "fake-project"},
+    # Without a paid tier 1.6.7's `login` ends "no plan found".
+    "loadCodeAssist": {"currentTier": TIER, "allowedTiers": [TIER], "cloudaicompanionProject": "fake-project",
+                       "paidTier": {"id": "g1-pro-tier", "name": "Fake Plan"}},
     "fetchAvailableModels": {
         "models": {"gemini-fake-low": {
             "displayName": "Fake Low", "model": "MODEL_PLACEHOLDER_M1", "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
@@ -168,7 +170,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.host:
             if self.host != "oauth2.googleapis.com" or not self.path.startswith("/token"):
                 return self.fail(404, "NOT_FOUND")
-            return self.reply({"access_token": plan_file("renewed"), "expires_in": 3599, "token_type": "Bearer"})
+            token = {"access_token": plan_file("renewed"), "expires_in": 3599, "token_type": "Bearer"}
+            if b"authorization_code" in data:  # a new sign-in, not a renewal
+                token["refresh_token"] = "1//made-up-exchanged-token-0123456789-abcdefghij"  # secrets-allow: made up for the test
+            return self.reply(token)
         body = json.loads(data or b"{}")
         if "enerateContent" not in self.path:
             if PLAN is None or not self.path.startswith("/v1internal:"):
@@ -176,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(PLAN_REPLIES.get(self.path.partition(":")[2], {}))
         if PLAN is not None:
             body = body.get("request", {})
-        # Replies that arrive at once make the CLI drop the last steps from its
+        # Replies that arrived at once made 1.4.0 drop the last steps from its
         # stream (NOTES.md, "Known gaps"); no real model answers that fast.
         time.sleep(0.3)
         step = next_step(body.get("contents", [])) if body.get("tools") else "SAY:title"
@@ -187,8 +192,7 @@ class Handler(BaseHTTPRequestHandler):
             status, _, name = rest.partition(" ")
             return self.fail(int(status), name)
         if kind == "RUN":
-            parts = [call("run_command", {"CommandLine": rest, "Cwd": "/home/agent", "WaitMsBeforeAsync": 8000,
-                                          "toolSummary": "run", "toolAction": "Running"})]
+            parts = [call("run_command", {"CommandLine": rest, "WaitMsBeforeAsync": 8000, "toolSummary": "run"})]
         elif kind == "EMPTY":
             parts = []
         elif kind == "CALL":
@@ -207,6 +211,11 @@ class Handler(BaseHTTPRequestHandler):
                 event = {"response": event, "traceId": "t"}
             self.wfile.write(("data: " + json.dumps(event) + "\r\n\r\n").encode())
         for i, part in enumerate(parts):
+            if i:
+                # Pieces that arrive together are joined before the CLI streams
+                # them, and a reply split over lines is what redaction needs
+                # testing against.
+                time.sleep(0.5)
             candidate = {"content": {"role": "model", "parts": [part]}, "index": 0}
             if i == len(parts) - 1:
                 candidate["finishReason"] = "STOP"

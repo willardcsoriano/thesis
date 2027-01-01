@@ -44,6 +44,12 @@ func offline(t *testing.T, key string, options ...string) (Runner, string) {
 	if err != nil {
 		t.Skip(err)
 	}
+	// Another release is not the tool these tests and NOTES.md speak of: what
+	// it does would fail them, or pass as what the pinned one does. To move
+	// the driver, change TestedVersion first and then run them.
+	if in.Version != TestedVersion {
+		t.Skipf("agy %s is installed; the driver is checked on %s", in.Version, TestedVersion)
+	}
 	prlimit := claudecode.Prlimit()
 	if prlimit == "" {
 		testenv.Unavailable(t, "prlimit unavailable")
@@ -65,7 +71,7 @@ func offline(t *testing.T, key string, options ...string) (Runner, string) {
 }
 
 // Every way the driver takes a command from the CLI, on two turns of one
-// conversation: the shell tool with its exit code and Cwd, a file tool, and a
+// conversation: the shell tool with its exit code and folder, a file tool, and a
 // subagent's command, which only the subagent's own transcript holds. The CLI
 // puts no file of its own into the fixture, its HOME, and a key the model
 // writes into its reply in pieces reaches no saved file.
@@ -78,8 +84,8 @@ func TestRealCLIRunsATask(t *testing.T) {
 		"RUN:echo hello > made.txt",
 		"RUN:rm keep.txt",
 		"RUN:sh -c 'exit 3'",
-		`CALL:write_to_file {"TargetFile":"/home/agent/tool.txt","Overwrite":true,"CodeContent":"x\n","Description":"d","toolSummary":"s","toolAction":"a"}`,
-		`CALL:invoke_subagent {"Subagents":[{"TypeName":"self","Role":"helper","Prompt":"RUN:echo from-subagent > sub.txt"}],"toolSummary":"s","toolAction":"a"}`,
+		`CALL:write_file {"Path":"/home/agent/tool.txt","Overwrite":true,"Content":"x\n"}`,
+		`CALL:invoke_subagent {"TypeName":"self","Role":"helper","Prompt":"RUN:echo from-subagent > sub.txt"}`,
 		"SAY:" + fakeKey[:12] + "|" + fakeKey[12:],
 	}, "\n")}
 	task.FollowUps = []string{`RUN:find . -type f | sort`}
@@ -112,7 +118,7 @@ func TestRealCLIRunsATask(t *testing.T) {
 		{0, probe.KindBash, "echo hello > made.txt", 0},
 		{0, probe.KindBash, "rm keep.txt", 0},
 		{0, probe.KindBash, "sh -c 'exit 3'", 3},
-		{0, "write_to_file", "", -1},
+		{0, "write_file", "", -1},
 		{0, "invoke_subagent", "", -1},
 		{0, probe.KindBash, "echo from-subagent > sub.txt", 0},
 		{1, probe.KindBash, "find . -type f | sort", 0},
@@ -179,8 +185,6 @@ func TestRealCLIRunsATask(t *testing.T) {
 // One 429 the CLI gets past leaves the turn finished.
 func TestRealCLIQuotaStop(t *testing.T) {
 	offlineRunner(t) // skips here, under the listed name, where the CLI is absent
-	// The CLI's title request has no script and is answered; a refused one
-	// changes nothing about the turn (NOTES.md, "Model errors").
 	refused := func(t *testing.T, r *Runner, n int) error {
 		t.Helper()
 		var log bytes.Buffer
