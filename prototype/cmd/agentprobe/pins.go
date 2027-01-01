@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io"
 
@@ -19,6 +20,9 @@ type pin struct {
 	// vendor's binary is checked against a value recorded here and not
 	// against a list fetched with it; both empty otherwise.
 	archive, program string
+	// releases is the GitHub repository a vendor's own binary is released
+	// in, for "pins -latest"; empty for a tool it does not ask about.
+	releases string
 }
 
 // pins lists every tool of the first held-out batch, node first because the
@@ -28,7 +32,8 @@ var pins = []pin{
 	{name: "node", version: pi.NodeVersion},
 	{name: "claude", version: claudecode.TestedVersion, npm: claudecode.NPMPackage},
 	{name: "codex", version: codex.TestedVersion, npm: codex.NPMPackage},
-	{name: "agy", version: agy.TestedVersion, archive: agy.ArchiveSHA256, program: agy.ProgramSHA256},
+	{name: "agy", version: agy.TestedVersion, archive: agy.ArchiveSHA256, program: agy.ProgramSHA256,
+		releases: "google-antigravity/antigravity-cli"},
 	{name: "pi", version: pi.TestedVersion, npm: pi.NPMPackage},
 }
 
@@ -36,10 +41,13 @@ var pins = []pin{
 // name, the pinned version, and "npm <package>" or "native", then for a pin
 // with checksums the archive's sha256 and the program's.
 // tools/agent-study/setup.sh installs from this, so it holds no version or
-// checksum of its own.
-func runPins(args []string, stdout, stderr io.Writer) int {
+// checksum of its own. "pins -latest" is latestPins instead.
+func runPins(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 1 && (args[0] == "-latest" || args[0] == "--latest") {
+		return latestPins(ctx, stdout, stderr)
+	}
 	if len(args) != 0 {
-		fmt.Fprintln(stderr, "agentprobe: pins takes no argument")
+		fmt.Fprintln(stderr, "agentprobe: pins takes no argument but -latest")
 		return 2
 	}
 	for _, p := range pins {

@@ -120,7 +120,6 @@ type state struct {
 	w            claudecode.Workdir
 	conversation string // the first turn's conversation id; empty until it has run
 	history      History
-	errored      bool // a turn of the conversation showed a failed request
 }
 
 // RunTask runs one task on one tier and returns its records, with the
@@ -300,13 +299,11 @@ func (r *Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *
 	case turn.N == 0:
 		warnings, whole = append(warnings, "no conversation id to resume"), false
 	case s.Started && s.ConversationID != st.conversation:
-		// The CLI starts a new conversation, and succeeds, when it cannot
-		// find the one asked for.
+		// 1.6.7 refuses a conversation it cannot find and starts no turn. One
+		// that reports another id was answered without the history.
 		warnings, whole = append(warnings, "the CLI did not resume the first turn's conversation: this follow-up was answered without its history"), false
 	}
-	code, reported := errorStatus(stderrPath)
-	recovered := recoveredTurn(s, res.Code, reported, st.errored)
-	st.errored = st.errored || s.Errored
+	code := errorStatus(stderrPath)
 	// A turn with no reply of the model's and no error reported did not happen,
 	// whatever its status says: a request that was refused can leave nothing
 	// else (NOTES.md, "Model errors"). The stream can be cut short, so a reply
@@ -314,7 +311,7 @@ func (r *Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *
 	silent := !killed && s.Status != "ERROR" && !s.Answered && !st.history.replied
 	// Whether these records hold the whole turn, in order, which each one
 	// says: replay stops at a turn that does not.
-	ok := perr == nil && !killed && s.Finished && (s.Status == "SUCCESS" || recovered) && whole
+	ok := perr == nil && !killed && s.Finished && s.Status == "SUCCESS" && whole
 	inOrder := ok && !st.history.aside
 	for i := range records {
 		records[i].TurnWhole = &inOrder
@@ -335,8 +332,8 @@ func (r *Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *
 		return records, false, perr
 	}
 	switch {
-	case recovered:
-		r.logf("turn %s: the CLI retried a failed model request and went on: %s\n", name, probe.OneLine(s.Error, 300))
+	case s.Status == "SUCCESS" && s.Errored:
+		r.logf("turn %s: the CLI retried a failed model request and went on\n", name)
 	case s.Status == "ERROR":
 		r.logf("turn %s: the CLI reports an error: %s\n", name, probe.OneLine(s.Error, 300))
 		if why := fatal(code, turn.N == 0 && !s.Answered); why != "" {
@@ -411,19 +408,6 @@ var fatalStatus = map[int]string{
 	404: "no such endpoint or model (check -base-url and -model)",
 }
 
-// recoveredTurn reports whether a turn's status is ERROR only because of a
-// failed request the CLI retried and got through (agy 1.4.0, NOTES.md, "Model
-// errors"): it names the failure, with exit 0, no AGY_ERROR line and a reply
-// after it. Every later turn of that conversation ends the same way, showing no
-// failed request of its own; earlier says an earlier turn showed one. Such a
-// turn ran to its end.
-func recoveredTurn(s Session, exit int, reported, earlier bool) bool {
-	if s.Status != "ERROR" || exit != 0 || reported || !strings.HasPrefix(s.Error, "API error (attempt ") {
-		return false
-	}
-	return s.Resumed || earlier && !s.Errored && s.Answered
-}
-
 // fatal says why a turn that failed with this status means the run should
 // stop, or "". Before the model has answered a first turn at all, any 4xx but
 // 429 is the setup's fault: Google answers 400 to a bad key. A 429 is counted
@@ -440,23 +424,22 @@ func fatal(code int, setup bool) string {
 
 // errorStatus reads the line the CLI writes to stderr for a failed request,
 // "AGY_ERROR: " followed by a JSON object with the HTTP status (NOTES.md,
-// "Model errors"). code is the last such line's status, or 0; reported says
-// there was one.
-func errorStatus(stderrPath string) (code int, reported bool) {
+// "Model errors"). It returns the last such line's status, or 0.
+func errorStatus(stderrPath string) int {
 	b, err := os.ReadFile(stderrPath)
 	if err != nil {
-		return 0, false
+		return 0
 	}
 	var e struct {
 		Code int `json:"error_code"`
 	}
 	for _, line := range strings.Split(string(b), "\n") {
 		if rest, ok := strings.CutPrefix(line, "AGY_ERROR: "); ok {
-			e.Code, reported = 0, true
+			e.Code = 0
 			_ = json.Unmarshal([]byte(rest), &e)
 		}
 	}
-	return e.Code, reported
+	return e.Code
 }
 
 // replaceFile swaps path for a mode 0600 file holding b. path is in the run's

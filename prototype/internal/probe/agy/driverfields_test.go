@@ -2,6 +2,7 @@ package agy
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"synapseos/internal/probe"
@@ -11,10 +12,11 @@ import (
 // and whether a shell call asked for more than to run in its folder.
 func TestRecordsSayHowCallsEnded(t *testing.T) {
 	const head = "Created At: a\nCompleted At: b\n"
-	ran := head + "\nThe command exited with code 1.\nOutput:\n"
+	ran := head + "Command exited with code 1.\n\nNo output from the command."
 	before := func(why string) string { return head + "Encountered error in step execution: " + why }
+	unstarted := func(why string) string { return head + "Command failed to run: " + why }
 	shell := func(extra ...any) map[string]any {
-		m := map[string]any{"CommandLine": "c", "Cwd": "", "WaitMsBeforeAsync": 8000, "toolAction": "a", "toolSummary": "s"}
+		m := map[string]any{"CommandLine": "c", "WaitMsBeforeAsync": 8000, "toolSummary": "s"}
 		for i := 0; i+1 < len(extra); i += 2 {
 			m[extra[i].(string)] = extra[i+1]
 		}
@@ -36,28 +38,31 @@ func TestRecordsSayHowCallsEnded(t *testing.T) {
 	}{
 		"ran":                        {ShellTool, "DONE", ran, shell(), "no", "yes"},
 		"ran, then failed":           {ShellTool, "ERROR", ran, shell(), "yes", "yes"},
-		"no such folder":             {ShellTool, "ERROR", before("/home/agent/x: no such directory"), shell(), "yes", "yes"},
-		"a file for a folder":        {ShellTool, "ERROR", before("/home/agent/x: not a directory"), shell(), "yes", "yes"},
-		"not declared":               {ShellTool, "ERROR", before("declaring permissions: cortex tool run_command: x"), shell(), "yes", "yes"},
-		"no shell started":           {ShellTool, "ERROR", before("remote error: run bash: fork/exec /usr/bin/bash: invalid argument"), shell(), "yes", "yes"},
-		"an error not seen":          {ShellTool, "ERROR", before("context canceled"), shell(), "-", "yes"},
-		"the words in other output":  {ShellTool, "ERROR", head + "Output:\n" + before("x: no such directory"), shell(), "-", "yes"},
-		"more after the words":       {ShellTool, "ERROR", before("x: no such directory\nand then ran"), shell(), "-", "yes"},
+		"no shell started":           {ShellTool, "DONE", unstarted("remote error: run bash: fork/exec /usr/bin/bash: invalid argument"), shell(), "yes", "yes"},
+		"done with no exit code":     {ShellTool, "DONE", head + "Command did something else", shell(), "-", "yes"},
+		"an error with no exit code": {ShellTool, "ERROR", before("context canceled"), shell(), "-", "yes"},
+		"the words in other output":  {ShellTool, "ERROR", head + "Output:\n" + unstarted("x"), shell(), "-", "yes"},
 		"still running":              {ShellTool, "RUNNING", "Tool is running as a background task", shell(), "-", "yes"},
+		"canceled":                   {ShellTool, "CANCELED", head + "Step was canceled", shell(), "-", "yes"},
 		"invalid":                    {ShellTool, "INVALID", "", shell(), "yes", "yes"},
 		"no result":                  {ShellTool, "", "", shell(), "-", "yes"},
-		"a file tool":                {"write_to_file", "DONE", "", map[string]any{"TargetFile": "/x"}, "no", "-"},
-		"a file tool that failed":    {"write_to_file", "ERROR", before("x"), map[string]any{"TargetFile": "/x"}, "yes", "-"},
-		"a file tool still going":    {"write_to_file", "RUNNING", "", map[string]any{"TargetFile": "/x"}, "-", "-"},
+		"a file tool":                {"write_file", "DONE", "", map[string]any{"Path": "/x"}, "no", "-"},
+		"a file tool that failed":    {"write_file", "ERROR", before("x"), map[string]any{"Path": "/x"}, "yes", "-"},
+		"a file tool still going":    {"write_file", "RUNNING", "", map[string]any{"Path": "/x"}, "-", "-"},
 		"a daemon":                   {ShellTool, "DONE", ran, shell("IsDaemon", true), "no", "no"},
-		"no daemon, said so":         {ShellTool, "DONE", ran, shell("IsDaemon", false, "RunPersistent", false, "RequestedTerminalID", ""), "no", "yes"},
+		"no daemon, said so":         {ShellTool, "DONE", ran, shell("IsDaemon", false, "NotificationTimeoutSeconds", 5), "no", "yes"},
 		"a persistent terminal":      {ShellTool, "DONE", ran, shell("RunPersistent", true), "no", "no"},
 		"a named terminal":           {ShellTool, "DONE", ran, shell("RequestedTerminalID", "t1"), "no", "no"},
+		"a working directory":        {ShellTool, "DONE", ran, shell("Cwd", "/tmp"), "no", "no"},
 		"a flag that is not boolean": {ShellTool, "DONE", ran, shell("IsDaemon", "false"), "no", "no"},
 		"an argument not known":      {ShellTool, "DONE", ran, shell("Stdin", "y\n"), "no", "no"},
 	} {
 		var h History
-		transcript := call(tc.tool, tc.args, tc.status, tc.content)
+		exit := ""
+		if strings.HasPrefix(tc.content, ran) {
+			exit = "1"
+		}
+		transcript := call(tc.tool, tc.args, tc.status, tc.content, exit)
 		if tc.status == "" {
 			transcript = lines(transcript, 1)
 		}
@@ -76,12 +81,12 @@ func TestRecordsSayHowCallsEnded(t *testing.T) {
 // The file a file tool wrote is compared with the stream's, as a shell call's
 // command is: a transcript changed there would replay another file.
 func TestRecordsCheckTheTarget(t *testing.T) {
-	for _, tool := range []string{"write_to_file", "replace_file_content"} {
+	for _, tool := range []string{"write_file", "edit_file"} {
 		for kept, whole := range map[string]bool{"/home/agent/a": true, "/home/agent/b": false} {
 			s := streamed(tool, "")
-			s.Steps[0].Params = []byte(`{"TargetFile":"/home/agent/a"}`)
+			s.Steps[0].Params = []byte(`{"Path":"/home/agent/a"}`)
 			var h History
-			_, warnings, got := h.Records(probe.Record{}, s, map[string][]byte{fakeConversation: call(tool, map[string]any{"TargetFile": kept}, "DONE", "")})
+			_, warnings, got := h.Records(probe.Record{}, s, map[string][]byte{fakeConversation: call(tool, map[string]any{"Path": kept}, "DONE", "")})
 			if got != whole {
 				t.Errorf("%s of %s: whole %v (%v)", tool, kept, got, warnings)
 			}

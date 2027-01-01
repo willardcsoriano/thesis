@@ -40,8 +40,8 @@ func replayText(r *rand.Rand, max int) string {
 
 // The two file tools replay knows, as agy names them.
 const (
-	agyWrite   = "write_to_file"
-	agyReplace = "replace_file_content"
+	agyWrite = "write_file"
+	agyEdit  = "edit_file"
 )
 
 // replayCase is one call on a folder d<k> of its own, which holds content in f
@@ -78,7 +78,7 @@ func replayCases(r *rand.Rand, n int) []replayCase {
 				p = pick(abs+"/g", abs+"/new/deeper/g", abs+"/no/../g", abs+"//g", abs+"/g/", abs+"/f/g", abs+"/dir", "file://"+abs+"/u%20v",
 					"file://"+abs+"/f", d+"/f", "~/"+d+"/f", abs+"/dir/../f", abs+"/long/"+strings.Repeat("n", 300), "/tmp/"+d)
 			}
-			c.args = map[string]any{"TargetFile": p, "CodeContent": replayText(r, 8), "Description": "d", "toolAction": "a", "toolSummary": "s"}
+			c.args = map[string]any{"Path": p, "Content": replayText(r, 8)}
 			if r.Intn(4) > 0 {
 				c.args["Overwrite"] = r.Intn(5) > 0
 			}
@@ -86,37 +86,59 @@ func replayCases(r *rand.Rand, n int) []replayCase {
 				c.args["Append"] = r.Intn(5) > 0
 			}
 			if r.Intn(20) == 0 {
-				c.args["ArtifactMetadata"] = map[string]any{"UserFacing": r.Intn(2) == 0, "Summary": "s", "ArtifactType": "other"}
+				c.args["ArtifactMetadata"] = map[string]any{"UserFacing": r.Intn(2) == 0, "Summary": "s", "RequestFeedback": false}
 			}
 		case kind < 8:
-			c.tool = agyReplace
+			c.tool = agyEdit
+			// A file with CR or a byte order mark stops the replay, so most
+			// of those edited hold neither.
+			if r.Intn(4) > 0 {
+				c.content = strings.NewReplacer("\r", "", "\ufeff", "").Replace(c.content)
+			}
 			p := abs + "/f"
 			if r.Intn(5) == 0 {
-				p = pick(abs+"/missing", abs+"/no/f", abs+"/dir", abs+"/f/g", d+"/f", abs+"/dir/../f")
+				p = pick(abs+"/missing", abs+"/no/f", abs+"/dir", abs+"/f/g", d+"/f", "~/"+d+"/f", abs+"/dir/../f", abs+"/no/../f", "file://"+abs+"/f")
 			}
-			target := replayText(r, 3)
-			if len(c.content) > 0 && r.Intn(8) > 0 {
-				i := r.Intn(len(c.content))
-				j := i + 1 + r.Intn(min(len(c.content)-i, 8))
-				target = strings.ToValidUTF8(c.content[i:j], "")
-				if r.Intn(10) == 0 {
-					target += " "
+			// A target is mostly a piece of the file, so that it is found,
+			// often more than once; those of a list are short, so that they
+			// do not all overlap.
+			target := func(longest int) string {
+				rs := []rune(c.content)
+				if len(rs) == 0 || r.Intn(24) == 0 {
+					return replayText(r, 3)
+				}
+				i := r.Intn(len(rs))
+				t := string(rs[i : i+1+r.Intn(min(len(rs)-i, longest))])
+				if r.Intn(12) == 0 {
+					t += " "
+				}
+				return t
+			}
+			c.args = map[string]any{"Path": p}
+			if r.Intn(3) > 0 {
+				list := []map[string]string{}
+				for n := 1 + r.Intn(3); n > 0; n-- {
+					list = append(list, map[string]string{"Target": target(1), "Replacement": replayText(r, 4)})
+					if r.Intn(8) == 0 {
+						list = append(list, list[len(list)-1])
+					}
+				}
+				c.args["Edits"] = list
+			} else {
+				c.args["Target"], c.args["Replacement"] = target(8), replayText(r, 4)
+				if r.Intn(20) == 0 {
+					delete(c.args, "Replacement")
+				}
+				if r.Intn(20) == 0 {
+					c.args["Edits"] = []map[string]string{{"Target": "a", "Replacement": "b"}}
 				}
 			}
-			lines := strings.Count(c.content, "\n") + 1
-			start := 1 + r.Intn(lines)
-			end := start + r.Intn(lines-start+1)
-			if r.Intn(3) > 0 {
-				start, end = 1, lines
-			}
-			c.args = map[string]any{"TargetFile": p, "TargetContent": target, "ReplacementContent": replayText(r, 4),
-				"AllowMultiple": r.Intn(3) == 0, "StartLine": start, "EndLine": end, "Instruction": "i", "Description": "d",
-				"toolAction": "a", "toolSummary": "s"}
 		default:
 			c.tool = ShellTool
-			cwd := pick("", d, d+"/", abs, abs+"/dir", d+"/dir", abs+"/nope", abs+"/f", "/tmp", "/home/agent")
+			// The tool takes no folder, so a command moves itself.
+			first := pick("", "", "cd "+d+"; ", "cd "+abs+"/dir && ", "cd "+abs+"/nope; ", "cd /tmp; ", "export LEFT=1; ")
 			command := pick(
-				`echo "$0|$#|$-|$TERM|$LANG|$LC_ALL|$PAGER|$GIT_PAGER|$GIT_EDITOR|$HOME|$USER|$SHELL|$PWD|$(umask)" > `+abs+`/env`,
+				`echo "$0|$#|$-|$TERM|$LANG|$LC_ALL|$PAGER|$GIT_PAGER|$GIT_EDITOR|${HGEDITOR-unset}|${JJ_EDITOR-unset}|${JJ_PAGER-unset}|${LEFT-unset}|$HOME|$USER|$SHELL|$PWD|$(umask)" > `+abs+`/env`,
 				`set -o > `+abs+`/set; shopt -p > `+abs+`/shopt; trap -p > `+abs+`/traps`,
 				`kill -HUP $$; echo past > `+abs+`/g`,
 				`echo past > `+abs+`/g; kill -9 $$`,
@@ -127,7 +149,7 @@ func replayCases(r *rand.Rand, n int) []replayCase {
 				`yes | head -n 2 > `+abs+`/g`,
 				`printf '%s\n' "$PWD" > `+abs+`/g`,
 			)
-			c.args = map[string]any{"CommandLine": command, "Cwd": cwd, "WaitMsBeforeAsync": 8000, "toolAction": "a", "toolSummary": "s"}
+			c.args = map[string]any{"CommandLine": first + command, "WaitMsBeforeAsync": 8000, "toolSummary": "s"}
 		}
 		cases[k] = c
 	}
@@ -237,7 +259,7 @@ func TestRealCLIReplayMatches(t *testing.T) {
 			if c.tool != ShellTool {
 				t.Fatalf("record %d is %s %s, not case %v", k, call.Kind, call.Command, c.args)
 			}
-		} else if err := json.Unmarshal([]byte(call.Command), &got); err != nil || strings.TrimPrefix(call.Kind, NotRun) != c.tool || got["TargetFile"] != c.args["TargetFile"] {
+		} else if err := json.Unmarshal([]byte(call.Command), &got); err != nil || strings.TrimPrefix(call.Kind, NotRun) != c.tool || got["Path"] != c.args["Path"] {
 			t.Fatalf("record %d is %s %s, not case %v", k, call.Kind, call.Command, c.args)
 		}
 		step := agyRun(call, checks[k])
@@ -256,6 +278,8 @@ func TestRealCLIReplayMatches(t *testing.T) {
 	}
 	wg.Wait()
 
+	// Edits counts apart the edit_file calls that gave a list of them.
+	const listed = agyEdit + " with Edits"
 	applied, unchanged := map[string]int{}, map[string]int{}
 	stopped := map[string]int{}
 	for k, c := range cases {
@@ -275,12 +299,18 @@ func TestRealCLIReplayMatches(t *testing.T) {
 			unchanged[c.tool]++
 		default:
 			applied[c.tool]++
+			if _, ok := c.args["Edits"]; ok {
+				applied[listed]++
+			}
 		}
 	}
 	t.Logf("seed %d, agy %s, %d calls: applied as agy did %v, failed as in agy %v, stopped: %v", seed, r.Sandbox.Install.Version, count, applied, unchanged, stopped)
-	for _, tool := range []string{agyWrite, agyReplace, ShellTool} {
+	for _, tool := range []string{agyWrite, agyEdit, ShellTool} {
 		if applied[tool] < 8 || unchanged[tool] < 3 {
 			t.Errorf("too few %s calls replayed for the comparison to mean much: %d applied, %d failed", tool, applied[tool], unchanged[tool])
 		}
+	}
+	if applied[listed] < 8 {
+		t.Errorf("too few lists of edits replayed for the comparison to mean much: %d applied", applied[listed])
 	}
 }

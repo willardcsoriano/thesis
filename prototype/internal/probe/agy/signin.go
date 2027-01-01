@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,15 +18,35 @@ import (
 // The plan sign-in (NOTES.md, "Plan sign-in"): the operator signs the CLI in
 // to a folder of its own, and each task gets a copy of its access token alone.
 
-// tokenFile is where the CLI keeps a plan sign-in, under its --gemini_dir,
-// on a machine with no keyring.
-const tokenFile = "antigravity-cli/antigravity-oauth-token"
+// Where the CLI keeps a plan sign-in, under its --gemini_dir, on a machine
+// with no keyring. 1.6.7 signs in to unifiedFile and leaves an empty
+// unifiedMarker beside it; it reads unifiedFile when the marker is there and
+// tokenFile when it is not, never both (TestRealCLISignInFolderRead). The
+// sandbox's copy is always at tokenFile, and HandOver removes the marker, so
+// a turn has one path to hand the token over on.
+const (
+	tokenFile     = "antigravity-cli/antigravity-oauth-token"
+	unifiedFile   = tokenFile + "-unified"
+	unifiedMarker = unifiedFile + "-session"
+)
+
+// signInFile is the one of the token files the CLI would read in abs.
+func signInFile(abs string) (string, error) {
+	switch _, err := os.Lstat(filepath.Join(abs, unifiedMarker)); {
+	case err == nil:
+		return unifiedFile, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return tokenFile, nil
+	default:
+		return "", err
+	}
+}
 
 // refreshWindow is how close to its expiry an access token may be before the
 // CLI asks for a new one, before anything else and on every start. The
 // sandbox cannot get one (the copy has no refresh token), so a turn starts
 // only when the token outlives the turn's time limit by this much. Observed
-// with 1.4.0: it asked with 299 s left and not with 320 s left.
+// with 1.6.7: it asked with 299 s left and not with 330 s left.
 const refreshWindow = 5 * time.Minute
 
 // The most read of the token file, and of each of the CLI's logs.
@@ -84,10 +105,11 @@ type oauthFile struct {
 	Token  *oauthToken `json:"token"`
 	Method string      `json:"auth_method"`
 	ID     string      `json:"id_token,omitempty"`
+	Email  string      `json:"id_token_email,omitempty"` // in unifiedFile
 }
 
 // LoadSignIn reads the sign-in in the folder the operator ran the CLI with as
-// --gemini_dir: its token file, and the account's address and project from
+// --gemini_dir: the token file the CLI itself would read there, and the account's address and project from
 // its logs and cache, which are only redacted. It refuses what it cannot
 // vouch for, and its errors never quote a file's contents.
 func LoadSignIn(dir string) (*SignIn, error) {
@@ -101,7 +123,11 @@ func LoadSignIn(dir string) (*SignIn, error) {
 	if abs == "/" {
 		return nil, errors.New("the sign-in folder cannot be /: it is hidden from the sandbox")
 	}
-	path := filepath.Join(abs, tokenFile)
+	name, err := signInFile(abs)
+	if err != nil {
+		return nil, fmt.Errorf("the sign-in folder: %w", err)
+	}
+	path := filepath.Join(abs, name)
 	real, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return nil, fmt.Errorf("no plan sign-in in %s (on a machine with a keyring the CLI may keep it there instead): %w", dir, err)
@@ -177,6 +203,9 @@ func parseSignIn(b []byte) (*SignIn, error) {
 		return nil, err
 	}
 	secrets := claudecode.TokenSecrets(t.Access)
+	if f.Email != "" {
+		secrets = append(secrets, f.Email)
+	}
 	if t.Refresh != "" {
 		secrets = append(secrets, claudecode.TokenSecrets(t.Refresh)...)
 	}

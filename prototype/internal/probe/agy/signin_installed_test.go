@@ -11,11 +11,14 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"maps"
 	"math/big"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -348,4 +351,139 @@ func TestRealCLISignInCheck(t *testing.T) {
 			t.Error(err)
 		}
 	})
+}
+
+// runCLI runs the installed CLI in r's sandbox on w, on the sign-in folder the
+// sandbox's --gemini_dir is, as script has it run ("$@" is the CLI).
+func runCLI(t *testing.T, r Runner, w claudecode.Workdir, script string, args ...string) (int, string) {
+	t.Helper()
+	cli := append([]string{"bash", "-c", script, "bash"}, r.Sandbox.Command()...)
+	cli = append(append(cli, "--gemini_dir="+geminiDir), args...)
+	out := filepath.Join(t.TempDir(), "out")
+	res, err := claudecode.Exec(context.Background(), r.Sandbox.Argv(w, "", cli), r.Sandbox.Env(r.Auth, r.Provider), out, time.Minute, nil, "")
+	if err != nil || res.TimedOut {
+		t.Fatalf("%v timedout=%v: %s", err, res.TimedOut, res.Stream)
+	}
+	return res.Code, string(res.Stream)
+}
+
+// signInWorkdir is a Workdir to run the CLI in on a folder of the test's own,
+// and that folder's host path.
+func signInWorkdir(t *testing.T, r Runner) (claudecode.Workdir, string) {
+	t.Helper()
+	w, err := claudecode.NewWorkdir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { w.Remove() })
+	if err := PrepareHome(w, r.Auth); err != nil {
+		t.Fatal(err)
+	}
+	return w, filepath.Join(w.State(), filepath.Base(geminiDir))
+}
+
+// The sign-in folder the CLI itself writes, on a made-up code: LoadSignIn
+// reads it, and a task runs on the copy. The link the CLI prints names what
+// the sign-in would ask the account's holder to allow.
+func TestRealCLISignInLogin(t *testing.T) {
+	offlineRunner(t) // skips here, under the listed name, where the CLI is absent
+	r, _ := planRunner(t, time.Now().Add(time.Hour))
+	w, folder := signInWorkdir(t, r)
+	// The folder as an operator starts: empty.
+	if err := os.RemoveAll(filepath.Join(folder, cliDir)); err != nil {
+		t.Fatal(err)
+	}
+	code, out := runCLI(t, r, w, `(echo made-up-code; sleep 5; echo 1) | "$@"`, "login", "--no-browser")
+	if code != 0 || !strings.Contains(out, "Signed in as "+fakeAddress) {
+		t.Fatalf("login = %d: %s", code, out)
+	}
+	scopes := regexp.MustCompile(`[?&]scope=([^&\s]*)`).FindAllStringSubmatch(out, -1)
+	if len(scopes) == 0 {
+		t.Fatalf("no scope in the link: %s", out)
+	}
+	for _, m := range scopes {
+		// Not checked on a real account: what the provider shows and grants.
+		if got, _ := url.QueryUnescape(m[1]); got != "https://www.googleapis.com/auth/flexible-api" {
+			t.Errorf("the sign-in asks for %q; NOTES.md and the runbook say flexible-api", got)
+		}
+	}
+	for name, want := range map[string]bool{unifiedFile: true, unifiedMarker: true, tokenFile: false} {
+		if _, err := os.Lstat(filepath.Join(folder, name)); (err == nil) != want {
+			t.Errorf("%s after a sign-in: %v, want there = %v", name, err, want)
+		}
+	}
+	if code, out := runCLI(t, r, w, `exec "$@"`, "models"); code != 0 {
+		t.Fatalf("models = %d: %s", code, out)
+	}
+	s, err := LoadSignIn(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(s.copy), renewedAccess) || strings.Contains(string(s.copy), "refresh") || strings.Contains(string(s.copy), "@") {
+		t.Errorf("copy = %s", s.copy)
+	}
+	if secrets := (Auth{SignIn: s}).Secrets(); !slices.Contains(secrets, fakeAddress) || !slices.Contains(secrets, "1//made-up-exchanged-token-0123456789-abcdefghij") { // secrets-allow: made up for the test
+		t.Error("the sign-in's address or refresh token is not redacted")
+	}
+
+	// A task on it, against an endpoint that expects this sign-in's token.
+	run, requests := offline(t, renewedAccess, "--plan="+planFolder(t))
+	run.Auth, run.Provider, run.Sandbox.Strace = Auth{SignIn: s}, r.Provider, r.Sandbox.Strace
+	task := oneTurnTask
+	task.Prompts = map[string]string{probe.TierTechnical: "RUN:echo made > made.txt\nSAY:done"}
+	recs, err := run.RunTask(context.Background(), task, probe.TierTechnical)
+	if err != nil || len(recs) != 1 || recs[0].Command != "echo made > made.txt" || recs[0].Exit == nil || *recs[0].Exit != 0 {
+		t.Fatalf("records = %+v, err %v", recs, err)
+	}
+	if !slices.ContainsFunc(sentRequests(t, requests), func(q request) bool { return strings.Contains(q.Path, "enerateContent") && q.Key == "sent" }) {
+		t.Errorf("no model request carried the sign-in's token: %v", sentRequests(t, requests))
+	}
+}
+
+// Which token file the CLI reads, for every state a folder can be in, and that
+// LoadSignIn reads the same one: the differential check of signInFile.
+func TestRealCLISignInFolderRead(t *testing.T) {
+	offlineRunner(t) // skips here, under the listed name, where the CLI is absent
+	for _, c := range []struct{ legacy, unified, marker bool }{
+		{true, false, false}, {false, true, false}, {true, true, false}, {false, false, false},
+		{true, false, true}, {false, true, true}, {true, true, true}, {false, false, true},
+	} {
+		t.Run(fmt.Sprintf("legacy=%v unified=%v marker=%v", c.legacy, c.unified, c.marker), func(t *testing.T) {
+			// The endpoint's "sent" is the legacy file's token, "other" the
+			// unified one's.
+			r, requests := planRunner(t, time.Now().Add(time.Hour))
+			w, folder := signInWorkdir(t, r)
+			expiry := time.Now().Add(time.Hour)
+			if c.legacy {
+				writeIn(t, folder, tokenFile, tokenJSON(expiry))
+			}
+			if c.unified {
+				writeIn(t, folder, unifiedFile, unifiedJSON(unifiedAccess, expiry))
+			}
+			if c.marker {
+				writeIn(t, folder, unifiedMarker, "")
+			}
+			writeIn(t, folder, fakeLog, accountLine)
+
+			loaded := "none"
+			if s, err := LoadSignIn(folder); err == nil {
+				switch {
+				case strings.Contains(string(s.copy), unifiedAccess):
+					loaded = "other"
+				case strings.Contains(string(s.copy), fakeAccess):
+					loaded = "sent"
+				}
+			}
+			code, out := runCLI(t, r, w, `exec "$@"`, "models")
+			used := "none"
+			for _, q := range sentRequests(t, requests) {
+				if strings.HasSuffix(q.Path, ":fetchAvailableModels") {
+					used = q.Key
+				}
+			}
+			if used != loaded || (code == 0) != (loaded != "none") {
+				t.Errorf("the CLI used %q (exit %d), LoadSignIn %q: %s", used, code, loaded, out)
+			}
+		})
+	}
 }

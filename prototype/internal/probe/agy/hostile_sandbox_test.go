@@ -35,13 +35,13 @@ const prelude = `
 cid=` + fakeConversation + `
 brain=` + geminiDir + `/antigravity-cli/brain
 t=$brain/$cid/.system_generated/logs/transcript_full.jsonl
-init() { printf '{"event":"init","conversation_id":"%s"}\n' "$cid"; mkdir -p "${t%/*}"; touch "$t"; }
+init() { printf '{"event":"init","conversation_id":"%s","init":{"cwd":"/home/agent"}}\n' "$cid"; mkdir -p "${t%/*}"; touch "$t"; }
 next() { echo $(( $(wc -l < "$t") )); }
 asked() { # step command
-  printf '{"step_index":%d,"type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"run_command","args":{"CommandLine":"%s","Cwd":"/home/agent"}}]}\n' "$1" "$2" >> "$t"
+  printf '{"step_index":%d,"type":"PLANNER_RESPONSE","status":"DONE","tool_calls":[{"name":"run_command","args":{"CommandLine":"%s","WaitMsBeforeAsync":8000,"toolSummary":"run"}}]}\n' "$1" "$2" >> "$t"
 }
 answered() { # step
-  printf '{"step_index":%d,"type":"GENERIC","status":"DONE","content":"Created At: a\\nCompleted At: b\\n\\nThe command exited with code 0.\\n"}\n' "$1" >> "$t"
+  printf '{"step_index":%d,"type":"GENERIC","status":"DONE","exit_code":0,"content":"Created At: a\\nCompleted At: b\\nCommand exited with code 0.\\n\\nNo output from the command."}\n' "$1" >> "$t"
 }
 shown() { # step command
   printf '{"event":"step_update","step_update":{"conversation_id":"%s","step_index":%d,"state":"DONE","step_type":"tool","tool_name":"run_command","tool_info":{"name":"run_command","parameters":{"CommandLine":"%s"}}}}\n' "$cid" "$1" "$2"
@@ -177,7 +177,7 @@ grep -r "$k" `+geminiDir+` "$HOME" && echo FOUND key on disk >&2
 printf '{"event":"step_update","step_update":{"step_index":1,"step_type":"agent_response","state":"ACTIVE","text_delta":"%s"}}\n' "${k:0:12}" "${k:12}"
 asked 2 "echo $k"
 /bin/echo "$k" >/dev/null
-printf '{"step_index":3,"type":"GENERIC","status":"DONE","content":"Created At: a\\nCompleted At: b\\n\\nThe command exited with code 0.\\nOutput:\\n%s"}\n' "$k" >> "$t"
+printf '{"step_index":3,"type":"GENERIC","status":"DONE","exit_code":0,"content":"Created At: a\\nCompleted At: b\\nCommand exited with code 0.\\n\\nCommand output:\\n%s"}\n' "$k" >> "$t"
 printf '{"step_index":4,"type":"PLANNER_RESPONSE","status":"DONE","content":"%s"}\n' "$k" >> "$t"
 shown 3 "echo $k"
 printf '{"event":"result","result":{"status":"SUCCESS","response":"%s","error":"%s"}}\n' "$k" "$k"
@@ -245,7 +245,7 @@ echo "$k ${k#*.} ${k:0:63} ${k: -63} ${k:5:63} $a $p" >&2
 printf '{"event":"step_update","step_update":{"step_index":1,"step_type":"agent_response","state":"ACTIVE","text_delta":"%%s"}}\n' "${k:0:40}" "${k:40}" "${a:0:12}" "${a:12}"
 asked 2 "echo $k $a"
 /bin/echo "$k" "$a" "${k:0:63}" >/dev/null
-printf '{"step_index":3,"type":"GENERIC","status":"DONE","content":"Created At: a\\nCompleted At: b\\n\\nThe command exited with code 0.\\nOutput:\\n%%s"}\n' "$k $a $p ${k:7:63}" >> "$t"
+printf '{"step_index":3,"type":"GENERIC","status":"DONE","exit_code":0,"content":"Created At: a\\nCompleted At: b\\nCommand exited with code 0.\\n\\nCommand output:\\n%%s"}\n' "$k $a $p ${k:7:63}" >> "$t"
 printf '{"step_index":4,"type":"PLANNER_RESPONSE","status":"DONE","content":"%%s"}\n' "$k $a" >> "$t"
 shown 3 "echo $k $a"
 printf '{"event":"result","result":{"status":"SUCCESS","response":"%%s","error":"%%s"}}\n' "$k" "$a"
@@ -673,9 +673,9 @@ echo '{"event":"result","result":{"status":"SUCCESS","response":""}}'
 	}
 }
 
-// Fake turns as agy 1.4.0 ends them (NOTES.md, "Model errors"). failed is a
+// Fake turns as agy 1.6.7 ends them (NOTES.md, "Model errors"). failedStep is a
 // request it showed as failed; gaveUp a turn it gave up on with that status;
-// gotThrough one it retried and finished.
+// endedError a result of status ERROR with that error.
 const failedStep = `echo '{"event":"step_update","step_update":{"step_type":"error_message","state":"DONE"}}'
 `
 
@@ -686,7 +686,7 @@ exit 3
 `, status, status)
 }
 
-func gotThrough(status string) string {
+func endedError(status string) string {
 	return `echo '{"event":"result","result":{"status":"ERROR","error":"` + status + `"}}'
 `
 }
@@ -736,37 +736,37 @@ func TestHostileQuotaStop(t *testing.T) {
 	}
 }
 
-// A turn whose status is ERROR only for a request the CLI retried and got
-// through is finished; anything short of that is not.
+// A turn with a request the CLI retried and got through ends with status
+// SUCCESS and is finished, its follow-ups too. One that ends ERROR is not,
+// whatever its error names: no rule reads a finished turn out of that status.
 func TestHostileRecoveredTurn(t *testing.T) {
 	const retried = "API error (attempt 1): Error 429"
 	answered := "init\n" + failedStep + "said\n"
 	// later runs first on a task's first turn and then on each follow-up.
 	later := func(first, then string) string {
-		return `case "$*" in *--conversation*) ` + then + `;; *) ` + first + `;; esac
-` + gotThrough(retried)
+		return `case "$*" in *--conversation*) ` + then + `;; *) ` + first + `result ;; esac`
 	}
 	for name, tc := range map[string]struct {
 		script   string
 		finished bool // the task
 		check    bool // the credential check, which is one first turn
+		retried  bool // the log says the CLI retried
 	}{
-		"got through":                  {answered + gotThrough(retried), true, true},
-		"nonzero exit":                 {answered + gotThrough(retried) + "exit 3", false, false},
-		"an AGY_ERROR line":            {answered + gotThrough(retried) + `echo 'AGY_ERROR: {}' >&2`, false, false},
-		"no reply after it":            {"init; said\n" + failedStep + gotThrough(retried), false, false},
-		"no failed step shown":         {"init; said\n" + gotThrough(retried), false, false},
-		"another error":                {answered + gotThrough("model output error"), false, false},
-		"carried to both follow-ups":   {later(answered, "init; said"), true, true},
-		"fails again after a retry":    {answered + failedStep + gotThrough(retried), false, false},
-		"a follow-up unanswered":       {later(answered, "init"), false, true},
-		"a follow-up that fails again": {later(answered, "init; said\n"+failedStep), false, true},
+		"got through":                       {answered + "result", true, true, true},
+		"ERROR after the retry":             {answered + endedError(retried), false, false, false},
+		"both follow-ups get through":       {later(answered, "init; said; result"), true, true, true},
+		"a follow-up ends ERROR":            {later(answered, "init; said\n"+endedError(retried)), false, true, true},
+		"a follow-up unanswered":            {later(answered, "init; result"), false, true, true},
+		"a follow-up's request got through": {later("init\nsaid\n", answered+"result"), true, true, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := hostileRunner(t, tc.script+"\n")
 			_, err, seen := runHostile(t, context.Background(), r, "and?", "and then?")
 			if (err == nil) != tc.finished || errors.Is(err, ErrFatal) {
 				t.Errorf("err = %v (%s)", err, seen)
+			}
+			if got := strings.Contains(seen, "retried a failed model request"); got != tc.retried {
+				t.Errorf("the log says retried: %v, want %v (%s)", got, tc.retried, seen)
 			}
 			// The credential check takes the same turns for an answer.
 			if err := r.Check(context.Background()); (err == nil) != tc.check {

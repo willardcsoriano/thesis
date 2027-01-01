@@ -130,6 +130,29 @@ func assertNoWorkdirFile(t *testing.T, w claudecode.Workdir, value string) {
 	assertNoSecret(t, w.Root, value)
 }
 
+// A token file or the marker that sends the CLI to the unified one, left by a
+// command, is gone before the next invocation: with the marker there the CLI
+// would not read the pipe.
+func TestHandOverRemovesTheOtherSignInFile(t *testing.T) {
+	w, s, path := handedOver(t)
+	gemini := filepath.Join(w.State(), filepath.Base(geminiDir))
+	for _, name := range []string{tokenFile, unifiedFile, unifiedMarker} {
+		writeIn(t, gemini, name, "planted")
+	}
+	done, err := HandOver(w, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing(t, filepath.Join(gemini, unifiedFile))
+	missing(t, filepath.Join(gemini, unifiedMarker))
+	if got, err := read(t, path); err != nil || got != string(s.copy) {
+		t.Errorf("read %q, %v", got, err)
+	}
+	if was, err := finish(t, done); !was || err != nil {
+		t.Errorf("done = %v %v", was, err)
+	}
+}
+
 func TestHandOverNobodyRead(t *testing.T) {
 	w, s, path := handedOver(t)
 	done, err := HandOver(w, s)

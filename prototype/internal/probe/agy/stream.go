@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
+	"path"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -31,15 +33,17 @@ type Session struct {
 	ConversationID string // from the init event, which every turn has
 	Started        bool   // an init event was seen
 	Answered       bool   // the model replied: a reply or a tool call
-	// Errored: the CLI showed a failed model request (an error_message step).
-	// Resumed: the model replied after the last of them.
-	Errored, Resumed bool
-	Finished         bool   // a result event was seen
-	Status           string // the result's status, "SUCCESS" or "ERROR"
-	Error            string // the result's error text
-	Denied           int    // actions the CLI refused (result.denied_actions)
-	Steps            []Step
-	Subagents        []string // conversation ids of the subagents announced, in order
+	Errored        bool   // the CLI showed a failed model request (an error_message step)
+	Finished       bool   // a result event was seen
+	Status         string // the result's status, "SUCCESS" or "ERROR"
+	Error          string // the result's error text
+	Denied         int    // actions the CLI refused (result.denied_actions)
+	Steps          []Step
+	Subagents      []string // conversation ids of the subagents announced, in order
+	// Dirs holds, for the conversations the stream names it for, the folder
+	// their shell commands start in: the init event's cwd, and a subagent's
+	// one workspace (NOTES.md, "What replay relies on").
+	Dirs map[string]string
 }
 
 // event is the subset of a stream line this package reads. Unknown fields and
@@ -47,7 +51,10 @@ type Session struct {
 type event struct {
 	Event          string `json:"event"`
 	ConversationID string `json:"conversation_id"`
-	StepUpdate     *struct {
+	Init           *struct {
+		Cwd string `json:"cwd"`
+	} `json:"init"`
+	StepUpdate *struct {
 		ConversationID  string  `json:"conversation_id"`
 		StepIndex       *int    `json:"step_index"`
 		StepType        string  `json:"step_type"`
@@ -58,7 +65,8 @@ type event struct {
 		} `json:"tool_info"`
 		SubagentInfo *struct {
 			Subagents []struct {
-				ConversationID string `json:"conversation_id"`
+				ConversationID string   `json:"conversation_id"`
+				WorkspaceURIs  []string `json:"workspace_uris"`
 			} `json:"subagents"`
 		} `json:"subagent_info"`
 	} `json:"step_update"`
@@ -114,6 +122,9 @@ func (s *Session) consume(raw []byte, at map[stepKey]int) error {
 	switch ev.Event {
 	case "init":
 		s.Started, s.ConversationID = true, ev.ConversationID
+		if ev.Init != nil {
+			s.startsIn(ev.ConversationID, ev.Init.Cwd)
+		}
 	case "step_update":
 		u := ev.StepUpdate
 		if u == nil {
@@ -122,14 +133,20 @@ func (s *Session) consume(raw []byte, at map[stepKey]int) error {
 		tool := u.StepType == "tool" || u.StepType == "subagent" || u.ToolName != ""
 		switch {
 		case u.StepType == "error_message":
-			s.Errored, s.Resumed = true, false
+			s.Errored = true
 		case tool || u.StepType == "agent_response":
-			s.Answered, s.Resumed = true, s.Errored
+			s.Answered = true
 		}
 		if u.SubagentInfo != nil {
 			for _, a := range u.SubagentInfo.Subagents {
 				if a.ConversationID != "" && !slices.Contains(s.Subagents, a.ConversationID) {
 					s.Subagents = append(s.Subagents, a.ConversationID)
+				}
+				if len(a.WorkspaceURIs) == 1 {
+					u, err := url.Parse(a.WorkspaceURIs[0])
+					if err == nil && u.Scheme == "file" && u.Host == "" {
+						s.startsIn(a.ConversationID, u.Path)
+					}
 				}
 			}
 		}
@@ -164,6 +181,18 @@ func (s *Session) consume(raw []byte, at map[stepKey]int) error {
 		s.Status, s.Error, s.Denied = ev.Result.Status, ev.Result.Error, len(ev.Result.DeniedActions)
 	}
 	return nil
+}
+
+// startsIn records the folder a conversation's commands start in, when both
+// are named and the folder is a full path.
+func (s *Session) startsIn(conversation, dir string) {
+	if conversation == "" || !path.IsAbs(dir) {
+		return
+	}
+	if s.Dirs == nil {
+		s.Dirs = map[string]string{}
+	}
+	s.Dirs[conversation] = dir
 }
 
 // Sanitize is stream without what a reply sends in pieces. Redaction replaces
