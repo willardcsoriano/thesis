@@ -1,6 +1,6 @@
 // Builds src/generated/corpus.json from the files sources.txt allows.
 //
-// Run from synapsebot/ with `npm run index`. The build refuses to write a
+// Run from qa-bot/ with `npm run index`. The build refuses to write a
 // corpus that contains anything shaped like an email address or an API key:
 // the page is public to anyone with the link and the access code, so a leak
 // here is a publication.

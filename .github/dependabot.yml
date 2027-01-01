@@ -7,7 +7,7 @@ updates:
   # Minor and patch updates arrive as one PR per ecosystem; a major update
   # gets its own PR, since it may need code changes.
   - package-ecosystem: npm
-    directory: "/synapsebot"
+    directory: "/qa-bot"
     schedule:
       interval: weekly
     groups:
