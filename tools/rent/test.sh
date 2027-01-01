@@ -389,6 +389,10 @@ rent_run "set-up fails" setup-copied
 exits 1
 same "rent output" "$(normalize "$output")" "$rent_start
 rent: deleted NAME after 0 min; billed by the started hour, about EUR 0.10"
+# The sweeper finds a leftover by this label, so it is pinned where it is made.
+same "the server rent.sh creates" \
+  "$(normalize "$(sed -n -E 's/^create (name=[^ ]*) .*(labels=.*)$/\1 \2/p' "$FAKE/record")")" \
+  'name=NAME labels={"purpose":"recoverability-rent"}'
 deleted 4242
 same "firewall rules" "$(cat "$FAKE/firewall-verify-ssh-only")" \
   "[{\"direction\":\"in\",\"protocol\":\"tcp\",\"port\":\"22\",\"source_ips\":[\"$MY_ADDR/32\"]}]"
@@ -933,6 +937,23 @@ exits 1
 says "no private key in ~/.ssh matches Hetzner key recoverability-rent; of the keys Hetzner knows, this machine holds: synapse-rent"
 EXTRA=(HCLOUD_CONTEXT=fake-context)
 
+# Two keys held, so the search by name decides and the only-key rule cannot.
+fresh "the default name of before is found past a present one Hetzner lacks"
+holds other
+hetzner_keys synapse-rent "$fingerprint" other "$(fp_of "$T/keys/other.pub")"
+run rent.sh --check
+exits 0
+says "ssh key: synapse-rent ($keyfile)"
+
+fresh "a key asked for by a name Hetzner lacks, with a default of before held"
+holds other
+hetzner_keys synapse-rent "$fingerprint" other "$(fp_of "$T/keys/other.pub")"
+EXTRA=(HCLOUD_CONTEXT=fake-context RENT_SSH_KEY=no-such-key)
+run rent.sh --check
+exits 1
+says "no private key in ~/.ssh matches Hetzner key no-such-key, and RENT_SSH_KEY is needed unless exactly one key Hetzner knows is held here"
+EXTRA=(HCLOUD_CONTEXT=fake-context)
+
 fresh "no ssh key to reach it with"
 hetzner_keys recoverability-rent 00:11
 create
@@ -1062,7 +1083,7 @@ exits 1
 says "does not list held servers"
 # One whose names.sh gives held servers another purpose, and one without it.
 printf '#!/usr/bin/env bash\n%s\n' "$line" > "$T/other-checkout/sweep.sh"
-echo 'HOLD_PURPOSE=some-other-hold' > "$T/other-checkout/names.sh"
+echo "HOLD_PURPOSE=recoverability-hold-next" > "$T/other-checkout/names.sh"
 create
 exits 1
 says "does not list held servers"
