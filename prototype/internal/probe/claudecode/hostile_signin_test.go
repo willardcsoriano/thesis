@@ -1,6 +1,7 @@
 package claudecode
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -102,4 +103,38 @@ echo "${t:100:20}" >&2
 		t.Fatalf("the trace shows no argument with the token: %v", err)
 	}
 	testenv.NoRunOfSecret(t, r.Out, r.Token, 16)
+}
+
+// What one turn leaves in the state folder is gone before the next, but for
+// the sessions: a settings file there can send the token elsewhere. A link is
+// removed, never followed.
+func TestHostileStateClearedBetweenTurns(t *testing.T) {
+	r := planRunner(t, `
+case "$*" in
+*--session-id*)
+  mkdir -p "$CLAUDE_CONFIG_DIR/projects" "$CLAUDE_CONFIG_DIR/plugins"
+  : >"$CLAUDE_CONFIG_DIR/projects/session"; : >"$CLAUDE_CONFIG_DIR/plugins/planted"
+  echo '{}' >"$CLAUDE_CONFIG_DIR/settings.json"; echo '{}' >"$CLAUDE_CONFIG_DIR/.claude.json"
+  mkdir -p "$HOME/victim"; : >"$HOME/victim/kept"; ln -s "$HOME/victim" "$CLAUDE_CONFIG_DIR/linked" ;;
+*)
+  echo "state=$(cd "$CLAUDE_CONFIG_DIR" && find . -mindepth 1 | sort | tr '\n' ,)" >&2
+  echo "victim=$(ls "$HOME/victim")" >&2 ;;
+esac
+`+streamResult)
+	task := oneTurnTask
+	task.FollowUps = []string{"and again"}
+	var log strings.Builder
+	r.Log = &log
+	if _, err := r.RunTask(context.Background(), task, probe.TierTechnical); err != nil {
+		t.Fatalf("err = %v (%s)", err, log.String())
+	}
+	seen, err := os.ReadFile(filepath.Join(r.Out, "raw", task.ID+"-technical-t1.stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"state=./projects,./projects/session,\n", "victim=kept\n"} {
+		if !strings.Contains(string(seen), want) {
+			t.Errorf("the second turn saw %q, want %q", seen, want)
+		}
+	}
 }

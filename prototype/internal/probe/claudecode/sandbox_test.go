@@ -110,6 +110,9 @@ func TestArgvKeepsHomeHiddenAndTokenOut(t *testing.T) {
 			t.Errorf("inner command not after --: %v", argv)
 		}
 		inner := argv[sep+1:]
+		if i := slices.Index(inner, "--setting-sources"); i < 0 || inner[i+1] != "" || !slices.Contains(inner, "--strict-mcp-config") {
+			t.Errorf("the CLI would read settings or MCP servers a command can write: %q", inner)
+		}
 		if !slices.Contains(inner, "--dangerously-skip-permissions") || !slices.Contains(inner, "--verbose") || inner[len(inner)-1] != turn.Prompt {
 			t.Errorf("claude args = %v", inner)
 		}

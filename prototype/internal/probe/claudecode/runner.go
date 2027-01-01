@@ -84,6 +84,27 @@ func (r Runner) Plan(t probe.Task, tier string, w Workdir, sessionID string) ([]
 	return turns, nil
 }
 
+// clearState removes everything an earlier turn left in the state folder but
+// the sessions, which --resume reads. The CLI takes environment variables from
+// files there, the address its requests go to among them, and the agent's
+// commands can write them (TestRealCLIPlantedSettings). os.RemoveAll takes a
+// link itself, never what it points to.
+func clearState(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.Name() == "projects" {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // RunTask runs one task on one tier and returns its records, with the
 // oracle's whole-task verdict on the last one. The CLI acts on its own for a
 // whole turn, so effects are task-level: the fixture is observed before the
@@ -142,6 +163,12 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 	for _, turn := range turns {
 		b := base
 		b.Turn = turn.N
+		if turn.N > 0 {
+			if err := clearState(w.State()); err != nil {
+				turnErr = fmt.Errorf("task %s %s turn %d: clearing the state folder: %w", t.ID, tier, turn.N, err)
+				break
+			}
+		}
 		recs, ok, err := r.runTurn(ctx, turn, b)
 		all = append(all, recs...)
 		if !r.Endpoint.Set() {
