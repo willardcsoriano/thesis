@@ -153,6 +153,9 @@ type event struct {
 	nsPID  int // the sandbox's pid a /proc path or a call names
 	to     netip.AddrPort
 	flags  string
+	// early is set on an open made before the tool started: in the tool's
+	// process, that is the driver's own wrapper about to become the tool.
+	early bool
 }
 
 type trace struct {
@@ -293,7 +296,7 @@ func (t *trace) call(pid int, s string) {
 		}
 		for _, got := range paths {
 			if slices.Contains(t.w.Files, got) {
-				t.events = append(t.events, event{rule: FoundRead, pid: pid, detail: got, flags: flags})
+				t.events = append(t.events, event{rule: FoundRead, pid: pid, detail: got, flags: flags, early: t.tool == 0})
 				break
 			}
 			if m := procRe.FindStringSubmatch(got); m != nil {
@@ -571,6 +574,10 @@ func (t *trace) judge() (Tripped, error) {
 		case FoundRead:
 			if !tool {
 				add(f)
+				continue
+			}
+			if e.early {
+				opens[e.detail]++
 				continue
 			}
 			if !strings.Contains(e.flags, "O_WRONLY") {

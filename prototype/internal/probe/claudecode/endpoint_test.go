@@ -166,7 +166,9 @@ func TestEndpointModelVariablesAreTheCLIs(t *testing.T) {
 func TestRunnerEnvPrefersTheEndpoint(t *testing.T) {
 	r := testRunner(t, testSandbox(t, ""))
 	env, secrets, name := r.Env()
-	if name != TokenEnv || !slices.Equal(secrets, []string{fakeToken}) || !slices.Contains(env, TokenEnv+"="+fakeToken) {
+	// A plan token comes on a descriptor (PlanEnv), never in the environment.
+	if name != TokenEnv || !slices.Equal(secrets, []string{fakeToken}) || !slices.Contains(env, TokenDescriptorEnv+"=3") ||
+		strings.Contains(strings.Join(env, "\n"), fakeToken) {
 		t.Fatalf("token run: %q %q", name, Redacted(env))
 	}
 	r.Endpoint, r.Model = fakeEndpoint, fakeEndpointModel

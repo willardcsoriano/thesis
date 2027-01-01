@@ -88,7 +88,7 @@ func TestRealCLISignInPlantedProgram(t *testing.T) {
 	if err != nil {
 		testenv.Unavailable(t, "strace unavailable")
 	}
-	if err := checkPtraceScope(ptraceScopeFile); err != nil {
+	if err := claudecode.CheckPtraceScope(claudecode.PtraceScopeFile); err != nil {
 		testenv.Unavailable(t, "kernel.yama.ptrace_scope is 0 or unknown")
 	}
 	newRunner := func(t *testing.T) Runner {
@@ -152,7 +152,7 @@ func TestRealCLISignInPlantedProgram(t *testing.T) {
 		}
 		stop, served := make(chan struct{}), make(chan bool, 1)
 		go func() {
-			read, _ := serveOnce(path, r.Auth.SignIn.copy, stop)
+			read, _ := claudecode.ServeOnce(path, r.Auth.SignIn.copy, stop)
 			served <- read
 		}()
 		next, err := r.turn("planted", probe.TierTechnical, w, 1, "RUN:true", st.conversation)

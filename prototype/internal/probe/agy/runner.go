@@ -219,7 +219,7 @@ func (r *Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]prob
 // checkPtrace refuses a sign-in on a machine where a command could read the
 // CLI's memory.
 func (r Runner) checkPtrace() error {
-	return checkPtraceScope(cmp.Or(r.ptraceScope, ptraceScopeFile))
+	return claudecode.CheckPtraceScope(cmp.Or(r.ptraceScope, claudecode.PtraceScopeFile))
 }
 
 // exec runs one invocation of the CLI. With a sign-in it hands the copy over

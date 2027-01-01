@@ -376,8 +376,21 @@ func underHidden(p string) bool {
 // Exe is the CLI's path inside the sandbox.
 func (s Sandbox) Exe() string { return filepath.Join(toolPkg, s.Install.Exe) }
 
-// Env is the CLI's whole environment: nothing from the operator's shell
-// except the token. bwrap passes it through unchanged.
+// TokenDescriptorEnv names the descriptor the CLI reads its plan token from,
+// in place of TokenEnv. Seen to be honoured by 2.1.358
+// (TestRealCLITokenStaysFromCommands); a CLI that stops honouring it has no
+// token and fails to sign in.
+const TokenDescriptorEnv = "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR"
+
+// PlanEnv is the environment of a run on a plan token, which comes on
+// descriptor 3 (fromPipe) and not here.
+func (s Sandbox) PlanEnv() []string {
+	return append(s.baseEnv(), TokenDescriptorEnv+"=3")
+}
+
+// Env is the CLI's whole environment with the token in it: nothing from the
+// operator's shell except that. bwrap passes it through unchanged. The
+// credential check uses it, where the CLI runs no command.
 func (s Sandbox) Env(token string) []string {
 	return append(s.baseEnv(), TokenEnv+"="+token)
 }

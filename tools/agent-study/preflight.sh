@@ -85,7 +85,7 @@ driver() { # NAME: prints why NAME is not ready, or nothing
 	fi
 	# Its sign-in run refuses a machine where a command could read the CLI's
 	# memory (AGENT_STUDY_ROOT stands in for / in the tests).
-	if [ "$name" = agy ]; then
+	if [ "$name" = agy ] || [ "$name" = claude ]; then
 		local scope
 		scope=$(cat "${AGENT_STUDY_ROOT:-}/proc/sys/kernel/yama/ptrace_scope" 2>/dev/null) || scope=unreadable
 		case "$scope" in

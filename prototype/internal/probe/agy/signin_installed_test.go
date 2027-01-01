@@ -89,7 +89,7 @@ func planRunner(t *testing.T, expiry time.Time) (Runner, string) {
 	if r.Sandbox.Strace, err = exec.LookPath("strace"); err != nil {
 		testenv.Unavailable(t, "strace unavailable")
 	}
-	if err := checkPtraceScope(ptraceScopeFile); err != nil {
+	if err := claudecode.CheckPtraceScope(claudecode.PtraceScopeFile); err != nil {
 		testenv.Unavailable(t, "kernel.yama.ptrace_scope is 0 or unknown")
 	}
 	return r, requests

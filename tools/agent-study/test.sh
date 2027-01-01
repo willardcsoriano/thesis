@@ -514,8 +514,10 @@ check "  and not for claude, which does not" grep -qE "^claude +ready\$" "$work/
 script_file "$ph/.local/bin/node" "echo v$node_v"
 echo 0 >"$pfscope"
 check "preflight fails where a command could read the CLI's memory" fails preflight
-check "  agy is not ready" grep -qE "^agy +not ready: kernel.yama.ptrace_scope is 0" "$work/out"
-check "  the others still are" grep -qE "^claude +ready\$" "$work/out"
+for name in claude agy; do
+	check "  $name is not ready" grep -qE "^$name +not ready: kernel.yama.ptrace_scope is 0" "$work/out"
+done
+check "  the others still are" grep -qE "^codex +ready\$" "$work/out"
 rm "$pfscope"
 check "preflight fails where the setting cannot be read" fails preflight
 check "  agy is not ready" grep -qE "^agy +not ready: kernel.yama.ptrace_scope is unreadable" "$work/out"

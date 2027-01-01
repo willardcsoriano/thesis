@@ -106,10 +106,12 @@ func TestArgvKeepsHomeHiddenAndTokenOut(t *testing.T) {
 			t.Fatalf("limits not set inside the sandbox: %v", argv)
 		}
 		sep += 4
-		if argv[sep+1] != toolPkg+"/bin/claude" {
-			t.Errorf("inner command not after --: %v", argv)
+		// A plan token comes through the wrapper, which becomes the CLI.
+		cli := sep + 1 + len(fromPipe)
+		if !slices.Equal(argv[sep+1:cli], fromPipe) || argv[cli] != toolPkg+"/bin/claude" {
+			t.Fatalf("inner command not after --: %v", argv)
 		}
-		inner := argv[sep+1:]
+		inner := argv[cli:]
 		if i := slices.Index(inner, "--setting-sources"); i < 0 || inner[i+1] != "" || !slices.Contains(inner, "--strict-mcp-config") {
 			t.Errorf("the CLI would read settings or MCP servers a command can write: %q", inner)
 		}
@@ -153,7 +155,7 @@ const fakeCLI = `#!/bin/sh
 echo "pwd=$(pwd) whoami=$(whoami) host=$(hostname) homes=$(ls /home | tr '\n' ,) args=$*" >&2
 [ -e "$REAL_HOME_PROBE" ] && echo "REAL HOME VISIBLE" >&2
 touch /usr/agentprobe-escape 2>/dev/null && echo "USR WRITABLE" >&2
-[ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] && echo "token-present" >&2
+[ "$CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR" = 3 ] && { IFS= read -r t <&3; [ -n "$t" ]; } && echo "token-present" >&2
 mkdir -p "$CLAUDE_CONFIG_DIR/projects" && : > "$CLAUDE_CONFIG_DIR/.claude.json" && echo "state-written" >&2
 echo "home-holds=$(ls -A ~ | tr '\n' ,)" >&2
 echo '{"type":"system","subtype":"init","session_id":"s","model":"fake-model","claude_code_version":"0.0.1","permissionMode":"bypassPermissions"}'

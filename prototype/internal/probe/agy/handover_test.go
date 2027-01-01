@@ -169,7 +169,7 @@ func TestHandOverReaderLeaves(t *testing.T) {
 	go func() {
 		// More than a pipe holds, so the write is still going when the
 		// reader closes.
-		was, err := serveOnce(path, make([]byte, 4<<20), stop)
+		was, err := claudecode.ServeOnce(path, make([]byte, 4<<20), stop)
 		if was {
 			err = nil
 		}
@@ -205,7 +205,7 @@ func TestHandOverPipeTampered(t *testing.T) {
 		if err := os.Remove(path); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(10 * handOverPoll)
+		time.Sleep(10 * claudecode.HandOverPoll)
 		if was, err := finish(t, done); was || err == nil {
 			t.Errorf("done = %v %v", was, err)
 		}
@@ -233,7 +233,7 @@ func TestHandOverPipeTampered(t *testing.T) {
 		if err := os.Rename(link, path); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(10 * handOverPoll)
+		time.Sleep(10 * claudecode.HandOverPoll)
 		if was, err := finish(t, done); was || err == nil {
 			t.Errorf("done = %v %v", was, err)
 		}
@@ -251,14 +251,14 @@ func TestHandOverPipeTampered(t *testing.T) {
 		if err := os.Rename(path, moved); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(10 * handOverPoll)
+		time.Sleep(10 * claudecode.HandOverPoll)
 		fd, err := syscall.Open(moved, syscall.O_RDONLY|syscall.O_NONBLOCK, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
 		f := os.NewFile(uintptr(fd), moved)
 		defer f.Close()
-		time.Sleep(10 * handOverPoll)
+		time.Sleep(10 * claudecode.HandOverPoll)
 		if was, _ := finish(t, done); was {
 			t.Error("reported as read")
 		}
@@ -278,7 +278,7 @@ func TestHandOverPipeTampered(t *testing.T) {
 		if err := os.Rename(other, path); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(10 * handOverPoll)
+		time.Sleep(10 * claudecode.HandOverPoll)
 		if was, err := finish(t, done); was || err == nil {
 			t.Errorf("done = %v %v", was, err)
 		}
@@ -372,7 +372,7 @@ func TestHandOverRacingReaders(t *testing.T) {
 				}
 				f := os.NewFile(uintptr(fd), path)
 				defer f.Close()
-				time.Sleep(20 * handOverPoll)
+				time.Sleep(20 * claudecode.HandOverPoll)
 				b, _ := io.ReadAll(f)
 				got <- len(b)
 			}()
@@ -454,7 +454,7 @@ func TestPtraceScope(t *testing.T) {
 		if name != "missing" {
 			writeIn(t, dir, "ptrace_scope", tc.content)
 		}
-		err := checkPtraceScope(file)
+		err := claudecode.CheckPtraceScope(file)
 		if (err == nil) != tc.ok {
 			t.Errorf("%s: %v", name, err)
 		}

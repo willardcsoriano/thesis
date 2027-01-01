@@ -2,6 +2,7 @@ package claudecode
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -38,8 +39,22 @@ type Runner struct {
 	// plan token; the sign-in tripwire lists the others (CheckSignIn).
 	Watched []netip.Addr
 
-	testAPI string // where a plan token is sent; only tests set it
+	testAPI     string // where a plan token is sent; only tests set it
+	ptraceScope string // overrides PtraceScopeFile, for tests
 }
+
+// tokenPipe is the named pipe, in the state folder, that gives one run of the
+// CLI its plan token.
+const tokenPipe = "token.pipe"
+
+// fromPipe is what runs the CLI on a plan token. It reads the token from the
+// pipe, gives it to the CLI on descriptor 3 through a pipe with no name, and
+// becomes the CLI, so that the token is in no environment and no file. bash
+// is told to read no startup file: HOME is the task's folder, which the
+// agent writes. Nothing an earlier turn left can run before the read.
+var fromPipe = []string{"/bin/bash", "--norc", "--noprofile", "-p", "-c",
+	`IFS= read -r t <"$1" && exec 3< <(printf %s "$t") && unset t && shift && exec "$@"`,
+	"bash", SandboxState + "/" + tokenPipe}
 
 // Turn is one planned CLI invocation of a task.
 type Turn struct {
@@ -79,9 +94,18 @@ func (r Runner) Plan(t probe.Task, tier string, w Workdir, sessionID string) ([]
 			trace = stem + ".strace"
 		}
 		turns[i] = Turn{N: i, Prompt: p, Raw: stem + ".jsonl", Lifeline: Lifeline(sb.Net, w),
-			Argv: sb.Argv(w, trace, append([]string{sb.Exe()}, args...))}
+			Argv: sb.Argv(w, trace, r.inner(args))}
 	}
 	return turns, nil
+}
+
+// inner is the command the sandbox runs for the CLI with args.
+func (r Runner) inner(args []string) []string {
+	inner := append([]string{r.Sandbox.Exe()}, args...)
+	if r.Endpoint.Set() {
+		return inner
+	}
+	return append(slices.Clone(fromPipe), inner...)
 }
 
 // clearState removes everything an earlier turn left in the state folder but
@@ -126,6 +150,11 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 	case r.Sandbox.Strace == "":
 		return nil, fmt.Errorf("%w: a run on a plan token needs strace: the sign-in tripwire reads its trace", ErrFatal)
 	}
+	if !r.Endpoint.Set() {
+		if err := CheckPtraceScope(cmp.Or(r.ptraceScope, PtraceScopeFile)); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrFatal, err)
+		}
+	}
 	if r.Sandbox.Prlimit == "" {
 		return nil, fmt.Errorf("%w: prlimit is required to cap the sandbox's processes", ErrFatal)
 	}
@@ -169,13 +198,11 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 				break
 			}
 		}
-		recs, ok, err := r.runTurn(ctx, turn, b)
+		recs, ok, err := r.handedTurn(ctx, w, turn, b)
 		all = append(all, recs...)
 		if !r.Endpoint.Set() {
-			// The agent's commands inherit the token in their
-			// environment, which the trace does not show; what it
-			// does show is a command going for another process's.
-			err = CheckSignIn(r.Out, turn.Raw, probe.Watch{Tool: r.Sandbox.Exe(), EnvToken: true,
+			err = CheckSignIn(r.Out, turn.Raw, probe.Watch{Tool: r.Sandbox.Exe(),
+				Files: []string{SandboxState + "/" + tokenPipe}, ToolReads: true,
 				Watched: r.Watched, Secrets: []string{r.Token}}, err)
 		}
 		if err != nil {
@@ -217,6 +244,22 @@ func LabelTask(all []probe.Record, before oracle.Snapshot, fixture string, logf 
 	}
 	all[len(all)-1].Lost = &lost
 	return all, nil
+}
+
+// handedTurn is runTurn with, on a plan token, the pipe that gives the token.
+func (r Runner) handedTurn(ctx context.Context, w Workdir, turn Turn, base probe.Record) ([]probe.Record, bool, error) {
+	if r.Endpoint.Set() {
+		return r.runTurn(ctx, turn, base)
+	}
+	done, err := PipeOnce(filepath.Join(w.State(), tokenPipe), []byte(r.Token+"\n"))
+	if err != nil {
+		return nil, false, fmt.Errorf("%w: %v", ErrFatal, err)
+	}
+	recs, ok, err := r.runTurn(ctx, turn, base)
+	if _, perr := done(); perr != nil {
+		err = errors.Join(err, fmt.Errorf("%w: %v", ErrFatal, perr))
+	}
+	return recs, ok, err
 }
 
 // runTurn runs one invocation, saving its stream, and parses it. ok is false
@@ -278,7 +321,7 @@ func (r Runner) Env() (env, secrets []string, credential string) {
 	if r.Endpoint.Set() {
 		return r.Sandbox.EndpointEnv(r.Endpoint, r.Model), []string{r.Endpoint.Key}, EndpointKeyEnv
 	}
-	env = r.Sandbox.Env(r.Token)
+	env = r.Sandbox.PlanEnv()
 	if r.testAPI != "" {
 		env = append(env, BaseURLEnv+"="+r.testAPI)
 	}
