@@ -27,6 +27,7 @@ This is how to run the pilots of the agent command study (`agent-command-study.m
 - [Arm 1: Claude Code with Claude Sonnet](#arm-1-claude-code-with-claude-sonnet)
 - [The crossing arm (optional)](#the-crossing-arm-optional)
 - [After each run: did it finish?](#after-each-run-did-it-finish)
+- [The freeze](#the-freeze)
 - [When you are done](#when-you-are-done)
 - [What is deleted with the machine](#what-is-deleted-with-the-machine)
 - [What the agent under test can read](#what-the-agent-under-test-can-read)
@@ -637,6 +638,22 @@ The example is arm 4. Change `arm4` to the arm's name, and use that arm's own co
    ```
 
 A task with one unfinished wording is run again in all of them.
+
+## The freeze
+
+The repository's session does this, not you, once every arm's pilot is done and their fixes are merged.
+
+1. Check that every tool is pinned at the newest version its vendor publishes that day. From the repository's root, on the development machine:
+
+   ```bash
+   cd prototype && PATH="$HOME/.local/go/bin:$PATH" GOTOOLCHAIN=local go run ./cmd/agentprobe pins -latest
+   ```
+
+   It asks the npm registry about Claude Code, Codex CLI and Pi, and GitHub's release list about Antigravity CLI, and prints one line a tool: its name, the pinned version, the newest one published, and `newest`, `differs` or why the lookup failed. It ends with status 0 only when every line says `newest` (all four did on 2027-01-01). A tool that differs is moved to the newer version and its driver tested again, and then the check is repeated. A failed lookup is run again, never taken as newest.
+
+2. Make the freeze commit, as [`agent-command-study.md`](agent-command-study.md), "Pilot, then freeze, then one scoring", lists it.
+
+3. Set the rented machine up at that commit ([Bring a held machine to newer code](#bring-a-held-machine-to-newer-code)), which installs the pinned versions.
 
 ## When you are done
 
