@@ -314,7 +314,7 @@ check "  the pinned program" pinned_agy "$h"
 check "a second set-up leaves the pinned version in place" setup "$h" -- user "$commit1"
 check "  the same program" pinned_agy "$h"
 check "  downloading nothing" agy_downloads 0
-chmod -x "$h/.local/bin/agy"
+chmod a-x "$h/.local/bin/agy"
 check "a program that cannot be run is installed again" setup "$h" -- user "$commit1"
 check "  and can be" pinned_agy "$h"
 
