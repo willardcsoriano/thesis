@@ -37,6 +37,7 @@ type Entry struct {
 	Type      string `json:"type"` // PLANNER_RESPONSE (the model), GENERIC (a tool's result), USER_INPUT, SYSTEM_MESSAGE
 	Status    string `json:"status"`
 	Content   string `json:"content"`
+	ExitCode  *int   `json:"exit_code"` // of a shell command that finished
 	ToolCalls []Call `json:"tool_calls"`
 }
 

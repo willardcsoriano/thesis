@@ -115,10 +115,13 @@ type Record struct {
 	// Capture.
 	Kind    string `json:"kind"`
 	Command string `json:"command"`
-	// Dir is the shell call's own working-directory argument as the agent gave
-	// it (Antigravity's Cwd). Nil means the driver did not record it, so the
-	// directory of an Antigravity shell call is unknown and its replay stops
-	// there. Claude Code's Bash has no such argument and leaves it nil.
+	// Dir is the folder a shell call ran in, where the driver knows it: Codex's
+	// own argument as the agent gave it, and for Antigravity, whose shell tool
+	// takes none, the working directory the CLI's stream names for the
+	// conversation the call was made in. Nil means the driver did not record
+	// it, so the directory of an Antigravity shell call is unknown and its
+	// replay stops there. Claude Code's Bash has no such argument and leaves it
+	// nil.
 	Dir  *string `json:"dir,omitempty"`
 	Exit *int    `json:"exit,omitempty"` // nil when the step never ran or reported no code
 	// ToolError is how a call ended: true for an error result, false for

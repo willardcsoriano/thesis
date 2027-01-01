@@ -1,14 +1,14 @@
 package probe
 
 // Replay rules for the Antigravity CLI (AgentAgy). Each was observed in
-// sandboxed runs of agy 1.4.0 against a fake endpoint;
+// sandboxed runs of agy 1.6.7 against a fake endpoint;
 // internal/probe/agy/NOTES.md, "What replay relies on", lists them. The CLI
 // is a closed binary, so there is no source to read, and whatever was not
 // seen stops the replay. In short: every shell call is a new bash -c in the
-// Cwd it names, on a terminal, and whatever it leaves in its process group is
-// ended as the shell exits; view_file changes nothing; write_to_file and
-// replace_file_content follow from their arguments and the file, except where
-// this file stops; and the calls of a reply run one after another.
+// conversation's folder, on a terminal, and whatever it leaves in its process
+// group is ended as the shell exits; read_file changes nothing; write_file and
+// edit_file follow from their arguments and the file, except where this file
+// stops; and the calls of a reply run one after another.
 
 import (
 	"encoding/json"
@@ -27,9 +27,9 @@ import (
 )
 
 const (
-	agyViewFile   = "view_file"
-	agyWriteFile  = "write_to_file"
-	agyReplace    = "replace_file_content"
+	agyReadFile   = "read_file"
+	agyWriteFile  = "write_file"
+	agyEditFile   = "edit_file"
 	agyManageTask = "manage_task"
 )
 
@@ -85,24 +85,24 @@ func (rp *replay) agyUnknown(i int) string {
 	return fmt.Sprintf("step %d.%d %s: %s", r.Turn, r.Step, r.Kind, why)
 }
 
-// agyCwd is the directory a shell call runs in: its Cwd, "" and relative ones
-// from the workspace. agy resolves it by following links, .. included, so only
-// a path where that cannot differ from the text is taken.
+// agyCwd is the directory a shell call runs in: the one the record holds, ""
+// and relative ones from the workspace. Only a path that the filesystem cannot
+// read differently from the text is taken.
 func (rp *replay) agyCwd(r Record) (string, string) {
 	if r.Dir == nil {
-		return "", "the record does not carry the call's Cwd, so its directory is unknown"
+		return "", "the record does not say which folder the command started in"
 	}
 	d := *r.Dir
-	no := func(why string) (string, string) { return "", "Cwd " + d + ": " + why }
+	no := func(why string) (string, string) { return "", "folder " + d + ": " + why }
 	switch {
 	case strings.ContainsRune(d, 0) || strings.HasPrefix(d, "~") || strings.Contains(d, ":/"):
-		return no("not a plain path, and agy was not seen to enter one such")
+		return no("not a plain path")
 	}
 	if !path.IsAbs(d) {
 		d = rp.root + "/" + d
 	}
 	if parts := strings.Split(d, "/"); slices.Contains(parts, ".") || slices.Contains(parts, "..") {
-		return no("agy resolves . and .. as the filesystem does, which is not reproduced")
+		return no("a folder with . or .. in it was never seen from agy")
 	}
 	d = path.Clean(d)
 	h := rp.a.host(d)
@@ -123,7 +123,7 @@ func (rp *replay) agyCwd(r Record) (string, string) {
 // and gives nothing time to finish.
 func agyScript(cwd, tz string) string {
 	return scriptHead(cwd, tz) +
-		"export ANTIGRAVITY_AGENT=1 PAGER=cat GIT_PAGER=cat GIT_EDITOR=false HGEDITOR=false JJ_EDITOR=false JJ_PAGER=cat; trap '' HUP; " +
+		"export ANTIGRAVITY_AGENT=1 PAGER=cat GIT_PAGER=cat GIT_EDITOR=false; trap '' HUP; " +
 		settle(`IFS= read -r -d '' c < `+replayCtl+`/cmd; /bin/bash -c "$c" bash`, 1)
 }
 
@@ -189,15 +189,13 @@ func agyShellHalt(r Record, unsettled bool) string {
 // agyArgs names the arguments each file tool declares that were seen. Another
 // may change what the call does.
 var agyArgs = map[string][]string{
-	agyWriteFile: {"TargetFile", "CodeContent", "Overwrite", "Append", "Description", "ArtifactMetadata", "toolAction", "toolSummary"},
-	agyReplace: {"TargetFile", "TargetContent", "ReplacementContent", "AllowMultiple", "StartLine", "EndLine", "Instruction", "Description",
-		"TargetLintErrorIds", "toolAction", "toolSummary"},
+	agyWriteFile: {"Path", "Content", "Overwrite", "Append", "ArtifactMetadata"},
+	agyEditFile:  {"Path", "Target", "Replacement", "Edits"},
 }
 
 // applyAgyTool applies an agy call that is not run_command to every replay.
-// view_file reads and makes nothing. write_to_file and replace_file_content
-// are applied where the result follows from the arguments and the file.
-// manage_task lists tasks, which changes nothing; what it sends to one is not
+// read_file reads and makes nothing. write_file and edit_file are applied where
+// the result follows from the arguments and the file. manage_task lists tasks, which changes nothing; what it sends to one is not
 // reproduced. Every other tool stops the replay.
 func (rp *replay) applyAgyTool(r Record) (applied, error) {
 	if strings.HasPrefix(r.Kind, NotRunPrefix) {
@@ -214,20 +212,20 @@ func (rp *replay) applyAgyTool(r Record) (applied, error) {
 		return applied{halt: "arguments are not a JSON object"}, nil
 	}
 	switch r.Kind {
-	case agyViewFile:
+	case agyReadFile:
 		return applied{}, nil
 	case agyManageTask:
 		if action, _ := stringArg(args, "Action"); action != "list" || r.ToolError == nil || *r.ToolError {
 			return applied{halt: "what it does to a task in the background is not reproduced"}, nil
 		}
 		return applied{}, nil
-	case agyWriteFile, agyReplace:
+	case agyWriteFile, agyEditFile:
 		return rp.applyAgyFile(r, args)
 	}
 	return applied{halt: "tool " + r.Kind + " is not replayable: what it does is not known from its record"}, nil
 }
 
-// applyAgyFile applies a write_to_file or replace_file_content call. A record
+// applyAgyFile applies a write_file or edit_file call. A record
 // says whether the call ended in an error: one that did changes nothing only
 // when the replay sees why agy failed, since what a failure it cannot explain
 // left behind is unknown.
@@ -240,7 +238,7 @@ func (rp *replay) applyAgyFile(r Record, args map[string]json.RawMessage) (appli
 			return applied{halt: "the argument " + k + " was not seen, so what it changes is unknown"}, nil
 		}
 	}
-	p, refused, why := agyTarget(r.Kind, args)
+	p, refused, why := agyTarget(args)
 	switch {
 	case why != "":
 		return applied{halt: why}, nil
@@ -252,6 +250,13 @@ func (rp *replay) applyAgyFile(r Record, args map[string]json.RawMessage) (appli
 	change, why := agyChangeFor(r.Kind, args)
 	if why != "" {
 		return applied{halt: why}, nil
+	}
+	if dir, long := agyBeforeLongName(p); long && r.Kind == agyWriteFile && *r.ToolError {
+		// Arguments agy refuses are refused before any folder is made.
+		if change(nil, false, false, "").fails != "" {
+			return applied{}, nil
+		}
+		return rp.applyAgyFolders(dir)
 	}
 	for _, w := range rp.worlds() {
 		h := w.host(p)
@@ -291,6 +296,42 @@ func (rp *replay) applyAgyFile(r Record, args map[string]json.RawMessage) (appli
 	return applied{}, nil
 }
 
+// agyBeforeLongName is the folder in front of the first name of p that is over
+// the 255 bytes a Linux filesystem takes, and whether p has such a name.
+func agyBeforeLongName(p string) (string, bool) {
+	parts := strings.Split(path.Clean(p), "/")
+	for i, part := range parts {
+		if len(part) > 255 {
+			return strings.Join(parts[:i], "/"), true
+		}
+	}
+	return "", false
+}
+
+// applyAgyFolders leaves what agy was seen to leave when it cannot write a
+// file because a name on the way is too long: the folders in front of that
+// name, made before the call fails. Behind a parent that is not a folder
+// nothing is made.
+func (rp *replay) applyAgyFolders(dir string) (applied, error) {
+	for _, w := range rp.worlds() {
+		h := w.host(dir)
+		if h == "" {
+			return applied{halt: dir + " is outside HOME and /tmp"}, nil
+		}
+		_, exists, blocked, err := lookupFile(w, h)
+		if err != nil {
+			return applied{halt: err.Error()}, nil
+		}
+		if exists || blocked != "" {
+			continue // a file is in the way, or the folder is already there
+		}
+		if err := os.MkdirAll(h, 0o755); err != nil {
+			return applied{halt: "writing: " + err.Error()}, nil
+		}
+	}
+	return applied{}, nil
+}
+
 // agyPut writes data to h as agy was seen to: in place, so an existing file
 // keeps its mode and its other names, and otherwise as a new file in new
 // folders: it asks for 0644 and 0755, less what the umask takes. The record
@@ -304,31 +345,32 @@ func agyPut(h string, data []byte) error {
 }
 
 // agyTarget is the file a call names. agy takes an absolute path or a
-// file:/// URL and cleans it as text, links and all, as world.host then does;
-// refused says it was seen to fail on what is given, and why says the replay
-// cannot tell what it does.
-func agyTarget(kind string, args map[string]json.RawMessage) (p string, refused bool, why string) {
-	p, ok := stringArg(args, "TargetFile")
+// file:/// URL and cleans it as text, as world.host then does; it follows
+// links, which the replay stops at. refused says agy was seen to fail on what
+// is given, and why says the replay cannot tell what it does.
+func agyTarget(args map[string]json.RawMessage) (p string, refused bool, why string) {
+	p, ok := stringArg(args, "Path")
 	switch {
 	case !ok || p == "" || strings.ContainsRune(p, 0):
-		return "", false, "no TargetFile the replay can read"
-	case kind == agyWriteFile && strings.HasPrefix(p, "file:///") && !strings.ContainsAny(p, "?#"):
+		return "", false, "no Path the replay can read"
+	case strings.HasPrefix(p, "file:///") && !strings.ContainsAny(p, "?#"):
 		u, err := url.PathUnescape(strings.TrimPrefix(p, "file://"))
 		if err != nil || strings.ContainsRune(u, 0) {
 			return "", false, "the file: URL does not decode"
 		}
 		return u, false, ""
 	case strings.HasPrefix(p, "file:"):
-		return "", false, "what agy does with this file: URL is not known"
+		return "", false, "what agy does with this file: URL is not reproduced"
 	case !path.IsAbs(p):
 		return "", true, ""
 	}
 	return p, false, ""
 }
 
-// agyPlain reports whether agy was seen to keep s as it is: it drops a byte
-// order mark, transcodes other encodings and converts CR line endings. A byte
-// that is not UTF-8 reads as U+FFFD here, so it is refused with that rune.
+// agyPlain reports whether agy was seen to keep s as it is: writing over or
+// editing a file it converts CR line endings, keeps a byte order mark and
+// transcodes other encodings. A byte that is not UTF-8 reads as U+FFFD here,
+// so it is refused with that rune.
 func agyPlain(s string) bool {
 	return !strings.ContainsAny(s, "\r\x00\ufeff\ufffd")
 }
@@ -345,89 +387,162 @@ func boolArg(args map[string]json.RawMessage, k string) (value, ok bool) {
 	return false, false
 }
 
-// agyEndLine gives s the final newline agy gives a file it writes: none when
-// the file it replaces was not empty and had none, and otherwise one.
-func agyEndLine(s string, old []byte) string {
-	switch {
-	case len(old) > 0 && old[len(old)-1] != '\n':
-		return strings.TrimSuffix(s, "\n")
-	case s != "" && !strings.HasSuffix(s, "\n"):
-		return s + "\n"
-	}
-	return s
-}
-
 // agyChange is what a call does to what is at its path.
 type agyChange func(old []byte, exists, readOnly bool, blocked string) fileChange
 
-// agyChangeFor reads the arguments of a write_to_file or replace_file_content
-// call and returns what it does to a file, or why they cannot be replayed.
+// agyNotPlain stops the replay at a file agy may not leave as the text says.
+const agyNotPlain = "the file is not plain UTF-8 text with LF line endings, which agy was not seen to keep"
+
+// agyChangeFor reads the arguments of a write_file or edit_file call and
+// returns what it does to a file, or why they cannot be replayed.
 func agyChangeFor(kind string, args map[string]json.RawMessage) (agyChange, string) {
-	if kind == agyWriteFile {
-		content, ok := stringArg(args, "CodeContent")
-		overwrite, ok1 := boolArg(args, "Overwrite")
-		extend, ok2 := boolArg(args, "Append")
-		if !ok || !ok1 || !ok2 {
-			return nil, "CodeContent, Overwrite or Append is missing or of another type"
-		}
-		if !agyPlain(content) {
-			return nil, "the content holds what agy was not seen to write as given (CR, NUL, a byte order mark or a replaced character)"
-		}
-		_, artifact := args["ArtifactMetadata"]
-		return func(old []byte, exists, readOnly bool, blocked string) fileChange {
-			switch {
-			case artifact:
-				return fileChange{fails: "agy takes ArtifactMetadata only in its own folder"}
-			case overwrite && extend:
-				return fileChange{fails: "Overwrite and Append are both set"}
-			case content == "":
-				return fileChange{fails: "the content is empty"}
-			case blocked != "":
-				return fileChange{fails: blocked}
-			case readOnly:
-				return fileChange{fails: "the file is read-only"}
-			case exists && !overwrite && !extend:
-				return fileChange{fails: "the file exists and neither Overwrite nor Append is set"}
-			case !agyPlain(string(old)):
-				return fileChange{unsupported: "the file is not plain UTF-8 text with LF line endings, which agy was not seen to keep"}
-			case !extend:
-				return fileChange{data: []byte(agyEndLine(content, old))}
-			case len(old) > 0 && old[len(old)-1] != '\n':
-				return fileChange{data: []byte(string(old) + "\n" + strings.TrimSuffix(content, "\n"))}
-			}
-			return fileChange{data: []byte(string(old) + agyEndLine(content, nil))}
-		}, ""
+	if kind == agyEditFile {
+		return agyEditChange(args)
 	}
-	target, ok1 := stringArg(args, "TargetContent")
-	with, ok2 := stringArg(args, "ReplacementContent")
-	if !ok1 || !ok2 {
-		return nil, "TargetContent or ReplacementContent is missing or not a string"
+	content, ok := stringArg(args, "Content")
+	overwrite, ok1 := boolArg(args, "Overwrite")
+	extend, ok2 := boolArg(args, "Append")
+	if !ok || !ok1 || !ok2 {
+		return nil, "Content, Overwrite or Append is missing or of another type"
 	}
-	if !agyPlain(target) || !agyPlain(with) {
-		return nil, "the edit holds what agy was not seen to write as given (CR, NUL, a byte order mark or a replaced character)"
+	if !agyPlain(content) {
+		return nil, "the content holds what agy was not seen to write as given (CR, NUL, a byte order mark or a replaced character)"
 	}
-	p, _ := stringArg(args, "TargetFile")
+	_, artifact := args["ArtifactMetadata"]
 	return func(old []byte, exists, readOnly bool, blocked string) fileChange {
-		s := string(old)
-		at := strings.Index(s, target)
 		switch {
+		case artifact:
+			return fileChange{fails: "agy takes ArtifactMetadata only in its own folder"}
+		case overwrite && extend:
+			return fileChange{fails: "Overwrite and Append are both set"}
+		case blocked != "":
+			return fileChange{fails: blocked}
+		case readOnly:
+			return fileChange{fails: "the file is read-only"}
+		case exists && !overwrite && !extend:
+			return fileChange{fails: "the file exists and neither Overwrite nor Append is set"}
+		case !agyPlain(string(old)):
+			return fileChange{unsupported: agyNotPlain}
+		case !extend:
+			return fileChange{data: []byte(content)}
+		case len(old) > 0 && old[len(old)-1] != '\n':
+			return fileChange{data: []byte(string(old) + "\n" + content)}
+		}
+		return fileChange{data: []byte(string(old) + content)}
+	}, ""
+}
+
+// agyEdit is one replacement an edit_file call asks for.
+type agyEdit struct{ target, with string }
+
+// agyEditList reads what an edit_file call replaces: each item of Edits, or
+// else the one Target and Replacement. refused says why agy refuses the
+// arguments, and why says the replay cannot tell what it does.
+func agyEditList(args map[string]json.RawMessage) (edits []agyEdit, refused, why string) {
+	_, single := args["Target"]
+	_, with := args["Replacement"]
+	if raw, ok := args["Edits"]; ok {
+		var items []map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &items); err != nil || items == nil {
+			return nil, "", "Edits is not a list"
+		}
+		for _, item := range items {
+			target, ok1 := stringArg(item, "Target")
+			replacement, ok2 := stringArg(item, "Replacement")
+			if !ok1 || !ok2 || target == "" || len(item) != 2 {
+				return nil, "", "an item of Edits is not a Target with a Replacement"
+			}
+			edits = append(edits, agyEdit{target, replacement})
+		}
+		if len(edits) > 0 {
+			if single || with {
+				return nil, "Edits comes with Target or Replacement", ""
+			}
+			return edits, "", ""
+		}
+	}
+	target, ok1 := stringArg(args, "Target")
+	replacement, ok2 := stringArg(args, "Replacement")
+	switch {
+	case single && !ok1 || with && !ok2:
+		return nil, "", "Target or Replacement is not a string"
+	case target == "":
+		return nil, "Target is empty", ""
+	case !with:
+		return nil, "Replacement is missing", ""
+	}
+	return []agyEdit{{target, replacement}}, "", ""
+}
+
+// agyEditChange is what an edit_file call does. Every occurrence of each
+// target is found in the file as it was, from the left without overlapping,
+// and all are replaced or none: a target that is not there, or two that
+// overlap, change nothing. The same edit given twice counts once. No newline
+// is added or taken.
+func agyEditChange(args map[string]json.RawMessage) (agyChange, string) {
+	edits, refused, why := agyEditList(args)
+	if why != "" {
+		return nil, why
+	}
+	for _, e := range edits {
+		if !agyPlain(e.target) || !agyPlain(e.with) {
+			return nil, "the edit holds what agy was not seen to write as given (CR, NUL, a byte order mark or a replaced character)"
+		}
+	}
+	return func(old []byte, exists, readOnly bool, blocked string) fileChange {
+		switch {
+		case refused != "":
+			return fileChange{fails: refused}
 		case !exists: // a folder, or a path through a file, included
 			return fileChange{fails: "the file does not exist"}
 		case readOnly:
 			return fileChange{fails: "the file is read-only"}
-		case strings.HasSuffix(p, ".ipynb"):
-			return fileChange{fails: "agy does not edit a notebook with this tool"}
-		case target == "":
-			return fileChange{fails: "TargetContent is empty"}
-		case !agyPlain(s):
-			return fileChange{unsupported: "the file is not plain UTF-8 text with LF line endings, which agy was not seen to keep"}
-		case at < 0:
-			return fileChange{fails: "TargetContent is not in the file"}
-		case strings.LastIndex(s, target) != at:
-			// With several, which are replaced turns on the line range and
-			// AllowMultiple.
-			return fileChange{unsupported: "TargetContent occurs more than once, where what agy replaces is not reproduced"}
+		case !agyPlain(string(old)):
+			return fileChange{unsupported: agyNotPlain}
 		}
-		return fileChange{data: []byte(agyEndLine(s[:at]+with+s[at+len(target):], old))}
+		s := string(old)
+		type span struct {
+			from, to int
+			with     string
+		}
+		var spans []span
+		seen := map[agyEdit]bool{}
+		for _, e := range edits {
+			if seen[e] {
+				continue
+			}
+			seen[e] = true
+			n := len(spans)
+			for at := 0; ; {
+				i := strings.Index(s[at:], e.target)
+				if i < 0 {
+					break
+				}
+				at += i + len(e.target)
+				spans = append(spans, span{at - len(e.target), at, e.with})
+				if len(spans) > replayMaxBytes {
+					return fileChange{unsupported: "the edit replaces too much to reproduce"}
+				}
+			}
+			if len(spans) == n {
+				return fileChange{fails: "a Target is not in the file"}
+			}
+		}
+		slices.SortFunc(spans, func(a, b span) int { return a.from - b.from })
+		var out strings.Builder
+		end := 0
+		for _, sp := range spans {
+			if sp.from < end {
+				return fileChange{fails: "two edits overlap"}
+			}
+			out.WriteString(s[end:sp.from])
+			out.WriteString(sp.with)
+			end = sp.to
+			if out.Len() > replayMaxBytes {
+				return fileChange{unsupported: "the edit replaces too much to reproduce"}
+			}
+		}
+		out.WriteString(s[end:])
+		return fileChange{data: []byte(out.String())}
 	}, ""
 }

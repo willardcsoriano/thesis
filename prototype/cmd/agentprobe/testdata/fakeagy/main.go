@@ -55,7 +55,7 @@ func main() {
 		b, _ := json.Marshal(v)
 		fmt.Printf("%s\n", b)
 	}
-	emit(object{"event": "init", "conversation_id": conversation})
+	emit(object{"event": "init", "conversation_id": conversation, "init": object{"cwd": "/home/agent"}})
 	if flags["--model"] == "refused-model" {
 		emit(object{"event": "result", "result": object{"status": "ERROR", "error": "no"}})
 		fmt.Fprintln(os.Stderr, `AGY_ERROR: {"error_code":401}`)
@@ -83,8 +83,8 @@ func main() {
 	}
 	var lines bytes.Buffer
 	for _, v := range []object{
-		{"step_index": step, "type": "PLANNER_RESPONSE", "status": "DONE", "tool_calls": []object{{"name": "run_command", "args": object{"CommandLine": command, "Cwd": "/home/agent"}}}},
-		{"step_index": step + 1, "type": "GENERIC", "status": "DONE", "content": "Created At: a\nCompleted At: b\n\nThe command exited with code 0.\n"},
+		{"step_index": step, "type": "PLANNER_RESPONSE", "status": "DONE", "tool_calls": []object{{"name": "run_command", "args": object{"CommandLine": command, "WaitMsBeforeAsync": 8000, "toolSummary": "run"}}}},
+		{"step_index": step + 1, "type": "GENERIC", "status": "DONE", "exit_code": 0, "content": "Created At: a\nCompleted At: b\nCommand exited with code 0.\n\nNo output from the command."},
 	} {
 		b, _ := json.Marshal(v)
 		lines.Write(append(b, '\n'))

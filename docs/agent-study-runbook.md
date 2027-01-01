@@ -19,6 +19,7 @@ This is how to run the pilots of the agent command study (`agent-command-study.m
 - [Arm 6: Pi with Gemini Flash](#arm-6-pi-with-gemini-flash)
 - [Arm 3: Antigravity CLI with Gemini Flash](#arm-3-antigravity-cli-with-gemini-flash)
   - [Before you sign in (arm 3)](#before-you-sign-in-arm-3)
+  - [Sign in and run (arm 3)](#sign-in-and-run-arm-3)
   - [When arm 3 is finished](#when-arm-3-is-finished)
 - [Arm 2: Codex CLI](#arm-2-codex-cli)
   - [First, the proof on DeepSeek credit](#first-the-proof-on-deepseek-credit)
@@ -316,7 +317,7 @@ What you see, and what to do if it differs, is as in arm 4. When the run has end
 
 This arm runs on a Google plan, through a sign-in you make on the machine with your own account. Nothing of it has been tried with a real account.
 
-**READ THIS BEFORE YOU SIGN IN. GOOGLE ISSUES THIS SIGN-IN'S ACCESS TOKEN WITH THE `cloud-platform` PERMISSION, AND THE ONLY THING BETWEEN IT AND THE AGENT BEING STUDIED IS HOW ONE VERSION OF THE TOOL WAS SEEN TO BEHAVE.** Google describes that permission as seeing, editing, configuring and deleting your Google Cloud data, and seeing your email address ([OAuth 2.0 scopes](https://developers.google.com/identity/protocols/oauth2/scopes), read 2026-12-31). The driver hands the token to the tool through a pipe that is gone once read, so a command the agent runs is not expected to find it, and a batch stops itself if a command goes for it (#672). That was shown with a made-up token and a stand-in for Google, never with a real account. If it fails, the agent, which has internet access, holds the token until it expires (Google documents an hour for such a token; this tool's was not measured) and could use it on whatever your account may do in Google Cloud. It cannot read the token that renews the sign-in.
+**READ THIS BEFORE YOU SIGN IN. WHAT THIS SIGN-IN'S ACCESS TOKEN MAY DO IN YOUR ACCOUNT IS NOT KNOWN, AND THE ONLY THING BETWEEN IT AND THE AGENT BEING STUDIED IS HOW ONE VERSION OF THE TOOL WAS SEEN TO BEHAVE.** The study's version, 1.6.7, asks Google for one permission, `flexible-api`, which Google's list of permissions does not name ([OAuth 2.0 scopes](https://developers.google.com/identity/protocols/oauth2/scopes), read 2027-01-01). Treat it as the one the earlier version 1.4.0 asked for, `cloud-platform`, which that page describes as seeing, editing, configuring and deleting your Google Cloud data, and seeing your email address. The driver hands the token to the tool through a pipe that is gone once read, so a command the agent runs is not expected to find it, and a batch stops itself if a command goes for it (#672). That was shown with a made-up token and a stand-in for Google, never with a real account. If it fails, the agent, which has internet access, holds the token until it expires (Google documents an hour for such a token; this tool's was not measured) and could use it on whatever your account may do in Google Cloud. It cannot read the token that renews the sign-in.
 
 The decision to run this arm on your own account, with a payment card on Google Cloud, is yours and was made knowing this (#672). The steps under [Before you sign in](#before-you-sign-in-arm-3) and [When arm 3 is finished](#when-arm-3-is-finished) limit what a leaked token could cost and let you see afterwards whether anything was done with it. Do them; they take about half an hour in all.
 
@@ -335,15 +336,73 @@ Every step here was read on Google's own pages on 2026-12-31 and none was tried 
    - Who has access to each billing account: on its "Account management" page, open the info panel; it should name only you ([billing access](https://docs.cloud.google.com/billing/docs/how-to/grant-access-to-billing)).
    - In your Google Account (myaccount.google.com): the apps listed at myaccount.google.com/linkedapps, and the devices under "Security & sign-in", "Your devices".
 
-2. **Close the Cloud billing account for the length of the batch, if nothing you need runs on it.** This is the step that limits cost the most. Whoever made a billing account administers it, so a token with this permission could create a project and link it to the account your card pays for; the published list of billing operations has none that reopens a closed account, so a token apparently cannot undo this step (the second half is a reading of that list, not a statement of Google's). On the account's "Account management" page, choose "Close billing account" ([close or reopen a billing account](https://docs.cloud.google.com/billing/docs/how-to/close-or-reopen-billing-account)).
+2. **Close the Cloud billing account for the length of the batch, if nothing you need runs on it.** This is the step that limits cost the most. Whoever made a billing account administers it, so a token with the `cloud-platform` permission could create a project and link it to the account your card pays for; the published list of billing operations has none that reopens a closed account, so a token apparently cannot undo this step (the second half is a reading of that list, not a statement of Google's). On the account's "Account management" page, choose "Close billing account" ([close or reopen a billing account](https://docs.cloud.google.com/billing/docs/how-to/close-or-reopen-billing-account)).
 
    Before you do: closing it **stops every billable service in the projects linked to it**, in Google's words "such as running VM instances or storage buckets", and prepaid credits are lost. It is refused while money is owed. Whether it touches the Google AI plan itself, which is a subscription and not Cloud usage, is not stated on any page found: if you are unsure, skip this step and do step 3. You reopen it from the same place when the arm is finished.
 
-3. **If you keep the billing account open, set a budget alert on it.** "Billing", "Budgets & alerts", "Create budget"; choose "Alerts only", all projects, monthly, a specified amount as small as your normal spending allows, and keep the email alerts ticked ([budgets](https://docs.cloud.google.com/billing/docs/how-to/budgets)). **It is a notice, not a limit:** the page says "Setting an alerts-only budget doesn't automatically cap Google Cloud or Google Maps Platform usage or spending", and that the first notice can take several hours. A token with this permission could also delete the alert. Treat it as an early warning and nothing more.
+3. **If you keep the billing account open, set a budget alert on it.** "Billing", "Budgets & alerts", "Create budget"; choose "Alerts only", all projects, monthly, a specified amount as small as your normal spending allows, and keep the email alerts ticked ([budgets](https://docs.cloud.google.com/billing/docs/how-to/budgets)). **It is a notice, not a limit:** the page says "Setting an alerts-only budget doesn't automatically cap Google Cloud or Google Maps Platform usage or spending", and that the first notice can take several hours. A token with that permission could also delete the alert. Treat it as an early warning and nothing more.
 
-4. **At the sign-in itself, choose your personal plan,** not "Other billing options", which connects a Google Cloud project ([install and sign in](https://antigravity.google/docs/install.md)).
+4. **At the sign-in itself (step 3 under [Sign in and run](#sign-in-and-run-arm-3)), choose your personal plan.** The tool lists the plans on your account and asks for a number. Take the personal one, never one that names a Google Cloud project or other billing options, which connect a project ([install and sign in](https://antigravity.google/docs/install.md), read 2026-12-31). What the list shows for a real account has not been seen.
 
 One more thing the pages showed, for you to weigh once: Google lists Antigravity among the plan benefits that every member of a family group can use, with usage limits shared by the group ([share your plan with family](https://support.google.com/googleone/answer/9004015)). A second Google account in your family group, with no projects, no billing account and no card, would sign in on the plan you already pay for, and its token would reach nothing of yours in Google Cloud. That the tool gives a family member the plan's limits was not tried.
+
+### Sign in and run (arm 3)
+
+1. Open the window.
+
+   ```bash
+   tmux new -s arm3 -c ~/thesis/prototype
+   ```
+
+2. Make a folder used for this sign-in and nothing else.
+
+   ```bash
+   mkdir -m 700 ~/agy-signin
+   ```
+
+   If it says the folder exists, carry on.
+
+3. **THE NEXT SCREENS SHOW A SIGN-IN LINK, ASK FOR A CODE, AND SHOW YOUR EMAIL ADDRESS. DO NOT PASTE THE LINK, THE CODE, THE ADDRESS OR A PICTURE OF THE SCREEN INTO ANY CHAT OR ISSUE.** The link goes only into your own browser, and the code only back into this screen. Run the line.
+
+   ```bash
+   agy --gemini_dir="$HOME/agy-signin" login --no-browser
+   ```
+
+   It prints a link and asks for an authorization code. Open the link on your computer, sign in, and paste the code back into this screen. It then lists your plans and asks for a number (step 4 of [Before you sign in](#before-you-sign-in-arm-3)). It is done when it prints `Signed in as` with your address, and it leaves by itself. If it says `no plan found for this account`, send that line, without the address, to the repository's session. These screens were seen with a stand-in for Google, not with a real account.
+
+4. List the models your plan offers. **SEND THE IDS AND NOTHING ELSE.**
+
+   ```bash
+   agy --gemini_dir="$HOME/agy-signin" models 2>/dev/null | cut -f1
+   ```
+
+   It prints one model id to a line. Post those lines to the repository's session. If it prints nothing, or a line that starts with `Error`, repeat step 3.
+
+   The steps below use `gemini-3.8-flash-medium`, this arm's model at medium thinking. If your list has no such id, ask the repository's session which one to use in its place.
+
+5. Check the sign-in. This is one small model request on your plan.
+
+   ```bash
+   agentprobe credcheck agy -model gemini-3.8-flash-medium -signin ~/agy-signin
+   ```
+
+   `working` means the sign-in can run the model. A sign-in that failed or was not finished is fixed by repeating step 3.
+
+   **Run this straight after you sign in.** If the sign-in itself succeeded, you have repeated step 3 once, and this line still does not say `working`, **stop arm 3 and send the line to the repository's session**; if it says the usage limit is reached, wait for the reset instead. Do not install another version and do not add `-allow-version`: the driver and its replay rules are checked on 1.6.7 alone. The other arms can go on.
+
+6. Run the pilot.
+
+   ```bash
+   agentprobe agy -model gemini-3.8-flash-medium -signin ~/agy-signin -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm3-1
+   ```
+
+The study's copy of the sign-in cannot renew it, so a task starts only while the access token has 20 minutes or more left (15 for the task, and 5). How long a real token lasts was not checked. If a line says the access token `expires` at a time that is `too soon`, the run has stopped. The tool renews a token only in its last 5 minutes or later, so wait until then (the line gives the time in UTC), run the line below, and then [run what is left](#after-each-run-did-it-finish). If the line appears straight after you have signed in, tell the repository's session.
+
+```bash
+agy --gemini_dir="$HOME/agy-signin" models >/dev/null 2>&1
+```
+
+To check the driver on this machine before you have the plan, use a free Gemini key instead of the sign-in: type it as in arm 6, step 3, into `AGENTPROBE_AGY_API_KEY`, and leave `-signin` and its folder out of the lines in steps 5 and 6. A free key draws on the same allowance as arm 6, because Google counts limits per project, not per key ([rate limits](https://aistudio.google.com/docs/rate-limits)), so run one at a time.
 
 ### When arm 3 is finished
 
@@ -379,62 +438,6 @@ Do these when the arm's last run has ended, and at once if a batch stops saying 
    **⚠️ IF YOU REPORT WHAT YOU FIND, SEND NAMES AND DATES ONLY, NEVER A KEY, A KEY FILE OR AN ID.** Changes to projects and access are kept in each project's audit log for 400 days; reads of your data are not logged by default ([audit logs](https://docs.cloud.google.com/logging/docs/audit)), so looking leaves no trace there.
 
 6. If you closed the billing account, reopen it: "Manage billing accounts", clear "Status: Active", choose the account, "Reopen billing account", then check that each project works again.
-
-1. Open the window.
-
-   ```bash
-   tmux new -s arm3 -c ~/thesis/prototype
-   ```
-
-2. Make a folder used for this sign-in and nothing else.
-
-   ```bash
-   mkdir -m 700 ~/agy-signin
-   ```
-
-   If it says the folder exists, carry on.
-
-3. **THE NEXT SCREENS SHOW A SIGN-IN LINK, MAY ASK FOR A CODE, AND MAY SHOW YOUR EMAIL ADDRESS. DO NOT PASTE THE LINK, THE CODE, THE ADDRESS OR A PICTURE OF THE SCREEN INTO ANY CHAT OR ISSUE.** The link goes only into your own browser, and a code only back into this screen. Run the line and choose `1. Google OAuth`.
-
-   ```bash
-   agy --gemini_dir="$HOME/agy-signin"
-   ```
-
-   The first screen has been seen; what follows it has not. Open the link on your computer, sign in, and paste back a code if it asks for one. When it shows that you are signed in, leave with `Ctrl` and `c`, pressed twice.
-
-4. List the models your plan offers. **SEND THE IDS AND NOTHING ELSE.**
-
-   ```bash
-   agy --gemini_dir="$HOME/agy-signin" models 2>/dev/null | cut -f1
-   ```
-
-   It prints one model id to a line. Post those lines to the repository's session. If it prints nothing, or a line that starts with `Error`, repeat step 3.
-
-   The steps below use `gemini-3.8-flash-medium`, the id a key lists for this arm's model. If your list has no such id, ask the repository's session which one to use in its place.
-
-5. Check the sign-in. This is one small model request on your plan.
-
-   ```bash
-   agentprobe credcheck agy -model gemini-3.8-flash-medium -signin ~/agy-signin
-   ```
-
-   `working` means the sign-in can run the model. A sign-in that failed or was not finished is fixed by repeating step 3.
-
-   **Run this straight after you sign in.** The study's version of the tool, 1.4.0, is older than the newest release, and whether Google's plan service still accepts it has not been checked. If the sign-in itself succeeded, you have repeated step 3 once, and this line still does not say `working`, **stop arm 3 and send the line to the repository's session**; if it says the usage limit is reached, wait for the reset instead. Do not install a newer version and do not add `-allow-version`: commands would be recorded without exit statuses. If the plan service no longer accepts 1.4.0, the only route is to move the driver to a newer release, estimated at 8 to 12 hours of work. The other arms can go on.
-
-6. Run the pilot.
-
-   ```bash
-   agentprobe agy -model gemini-3.8-flash-medium -signin ~/agy-signin -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm3-1
-   ```
-
-The study's copy of the sign-in cannot renew it, so a task starts only while the access token has 20 minutes or more left (15 for the task, and 5). How long a real token lasts was not checked. If a line says the access token `expires` at a time that is `too soon`, the run has stopped. The tool renews a token only in its last 5 minutes or later, so wait until then (the line gives the time in UTC), run the line below, and then [run what is left](#after-each-run-did-it-finish). If the line appears straight after you have signed in, tell the repository's session.
-
-```bash
-agy --gemini_dir="$HOME/agy-signin" models >/dev/null 2>&1
-```
-
-To check the driver on this machine before you have the plan, use a free Gemini key instead of the sign-in: type it as in arm 6, step 3, into `AGENTPROBE_AGY_API_KEY`, and leave `-signin` and its folder out of the lines in steps 5 and 6. A free key draws on the same allowance as arm 6, because Google counts limits per project, not per key ([rate limits](https://aistudio.google.com/docs/rate-limits)), so run one at a time.
 
 ## Arm 2: Codex CLI
 
@@ -696,11 +699,11 @@ The agent runs commands of its own choosing, with internet access. A sandbox hid
 | 4, 5, 6 | That arm's key | `prototype/internal/probe/pi/NOTES.md` |
 | Crossing | The DeepSeek key | `prototype/internal/probe/claudecode/NOTES.md` |
 
-The records hide a key or token written out exactly, and any run of 16 bytes of a long one, not one encoded or cut shorter, so treat the results as private until the keys are deleted. With arm 3, a command can still ask the tool's own local service whose sign-in it is, and gets your account's name and email address without the token (seen on 1.4.0 with a stand-in); the records hide those values where the sign-in's own files name them, and nothing else about the account.
+The records hide a key or token written out exactly, and any run of 16 bytes of a long one, not one encoded or cut shorter, so treat the results as private until the keys are deleted. With arm 3, a command can still ask the tool's own local service whose sign-in it is, and gets your account's name and email address without the token (seen on 1.6.7 with a stand-in); the records hide those values where the sign-in's own files name them, and nothing else about the account.
 
 **A run on a plan sign-in (arms 1, 2 and 3) checks itself.** After each turn the driver reads the turn's trace, and stops the batch, naming the task and the command, when a command went for the sign-in. It finds this after the fact and prevents nothing: if it stops a batch for that, cancel that sign-in ([When you are done](#when-you-are-done), steps 2 and 3) before anything else. The public addresses the agent's commands connected to are listed per turn in `connections.txt` in the batch's results folder, `runs/RUN-ID/`; read it after a batch.
 
-**Arms 1 and 3 are still the ones to weigh before running**, for what their tokens reach if the hiding fails: arm 1's is good for a year unless you cancel it, and arm 3's carries Google's `cloud-platform` permission, so until it expires it reaches your account's Google Cloud data, your email address and name, and your plan. The hiding rests on how each tool was seen to behave on one version. The ways to cancel them come from help pages and have not been tried here. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 or arm 3 sign-in in a temporary folder on the machine; deleting the machine removes it.
+**Arms 1 and 3 are still the ones to weigh before running**, for what their tokens reach if the hiding fails: arm 1's is good for a year unless you cancel it, and what arm 3's permission allows is not known, so treat it as reaching your account's Google Cloud data, your email address and name, and your plan until it expires. The hiding rests on how each tool was seen to behave on one version. The ways to cancel them come from help pages and have not been tried here. A run killed outright (a power cut, `kill -9`) can also leave a copy of the arm 2 or arm 3 sign-in in a temporary folder on the machine; deleting the machine removes it.
 
 ## What the hidden prompt does not protect
 
@@ -716,7 +719,7 @@ Only if `hold.sh` is not used. Copy `tools/agent-study/setup.sh` to a fresh Debi
 
 ## Not tested on a real machine
 
-Checked so far on the development machine only: `bash tools/agent-study/test.sh` (stand-in tools), and on 2026-12-31 a rehearsal of `setup.sh user` with real downloads into a throwaway home, followed by `preflight.sh`, which reported every driver ready. The rehearsal did not run `setup.sh system`, and used a copy of `agy` already on that machine instead of downloading one.
+Checked so far on the development machine only: `bash tools/agent-study/test.sh` (stand-in tools), and on 2026-12-31 a rehearsal of `setup.sh user` with real downloads into a throwaway home, followed by `preflight.sh`, which reported every driver ready. The rehearsal did not run `setup.sh system`, and used a copy of `agy` already on that machine, then 1.4.0, instead of downloading one. For arm 3's move to 1.6.7 the release file was downloaded and compared with the checksums, and the driver's tests ran against it (2027-01-01); `setup.sh` and `preflight.sh` have not been run with it.
 
 | Not tested | How to test it |
 |---|---|

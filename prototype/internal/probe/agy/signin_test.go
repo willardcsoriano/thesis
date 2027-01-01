@@ -58,6 +58,66 @@ func signInFolder(t *testing.T, expiry time.Time) string {
 	return dir
 }
 
+const (
+	unifiedAccess = "ya29.made-up-unified-token-1234567890-abcdefghijklmnopqrstuvwxyz"
+	unifiedEmail  = "unified.person@example.invalid"
+)
+
+// unifiedJSON is a token file as 1.6.7 signs in to (TestRealCLISignInLogin).
+func unifiedJSON(access string, expiry time.Time) string {
+	return fmt.Sprintf(`{"token":{"access_token":%q,"token_type":"Bearer","refresh_token":%q,"expiry":%q},"auth_method":"consumer","unified":true,"id_token_email":%q,"tier_display_name":"g1-pro-tier"}`,
+		access, fakeRefresh, expiry.Format(time.RFC3339Nano), unifiedEmail)
+}
+
+// The folder holds either token file or both, with or without the marker that
+// says which of them the CLI reads (TestRealCLISignInFolderRead checks this
+// table against the CLI).
+func TestLoadSignInReadsTheFileTheCLIReads(t *testing.T) {
+	expiry := time.Now().Add(time.Hour)
+	for _, c := range []struct {
+		legacy, unified, marker bool
+		want                    string // "" is a refusal
+	}{
+		{legacy: true, want: fakeAccess},
+		{unified: true, marker: true, want: unifiedAccess},
+		{legacy: true, unified: true, want: fakeAccess},
+		{legacy: true, unified: true, marker: true, want: unifiedAccess},
+		{unified: true},
+		{legacy: true, marker: true},
+		{marker: true},
+		{},
+	} {
+		dir := signInFolder(t, expiry)
+		if !c.legacy {
+			os.Remove(filepath.Join(dir, tokenFile))
+		}
+		if c.unified {
+			writeIn(t, dir, unifiedFile, unifiedJSON(unifiedAccess, expiry))
+		}
+		if c.marker {
+			writeIn(t, dir, unifiedMarker, "")
+		}
+		s, err := LoadSignIn(dir)
+		if c.want == "" {
+			if err == nil || strings.Contains(err.Error(), "ya29.") {
+				t.Errorf("%+v: %v, want a refusal that quotes no token", c, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%+v: %v", c, err)
+			continue
+		}
+		want := `{"token":{"access_token":"` + c.want + `","token_type":"Bearer","expiry":"` + expiry.Format(time.RFC3339Nano) + `"},"auth_method":"consumer"}`
+		if string(s.copy) != want {
+			t.Errorf("%+v: copy = %s\nwant %s", c, s.copy, want)
+		}
+		if got := slices.Contains(Auth{SignIn: s}.Secrets(), unifiedEmail); got != (c.want == unifiedAccess) {
+			t.Errorf("%+v: the address in the token file redacted = %v", c, got)
+		}
+	}
+}
+
 func testSignIn(t *testing.T) *SignIn {
 	t.Helper()
 	s, err := LoadSignIn(signInFolder(t, time.Now().Add(time.Hour)))
@@ -450,10 +510,10 @@ func TestCheck(t *testing.T) {
 		"the usage limit":               {failed(`AGY_ERROR: {"error_code":429}`), "the usage limit is reached"},
 		"the provider failing":          {failed(`AGY_ERROR: {"error_code":503}`), "HTTP 503"},
 		"a failure unnamed":             {failed("something else"), "the CLI reported that the request failed"},
-		"signed out":                    {`echo 'Authentication required. Please visit the URL to log in:' >&2` + "\nexit 1\n", "the sign-in was not accepted"},
+		"signed out":                    {`echo "Error: authentication required. Run 'agy login' or 'agy' to log in, then retry." >&2` + "\nexit 1\n", "the sign-in was not accepted"},
 		"nothing at all":                {"exit 7\n", "without finishing the turn (exit 7)"},
-		"signed out mid-turn":           {begun + `echo 'Authentication required.' >&2` + "\nexit 1\n", "without finishing the turn (exit 1)"},
-		"another word on signing in":    {`echo 'Authentication cache cleared' >&2` + "\nexit 1\n", "without finishing the turn (exit 1)"},
+		"signed out mid-turn":           {begun + `echo 'Error: authentication required.' >&2` + "\nexit 1\n", "without finishing the turn (exit 1)"},
+		"another word on signing in":    {`echo 'Error: authentication cache cleared' >&2` + "\nexit 1\n", "without finishing the turn (exit 1)"},
 		"half a turn":                   {begun, "without finishing the turn (exit 0)"},
 		"no answer":                     {begun + "sleep 30\n", "no answer within 3s"},
 	} {

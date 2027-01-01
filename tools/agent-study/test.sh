@@ -322,10 +322,11 @@ rm "$fix/build-exits"
 release=https://github.com/google-antigravity/antigravity-cli/releases/download/$agy_v/$agy_file
 agy_downloads() { [ "$(grep -c "^curl .*agy" "$log")" = "$1" ]; }
 pinned_agy() { [ -x "$1/.local/bin/agy" ] && [ "$(sum256 "$1/.local/bin/agy")" = "$agy_program" ]; }
-# 1.6.7 is what the vendor's manifest named on 2026-12-31 and what a machine
-# set up by that manifest holds, with the file that set-up left beside it.
+# 1.4.0 is the version pinned before this one, which a machine set up then
+# holds. The file beside it is what a set-up that asked the vendor's manifest
+# left.
 other_agy() {
-	script_file "$1/.local/bin/agy" "echo 1.6.7"
+	script_file "$1/.local/bin/agy" "echo 1.4.0"
 	printf 'left by an earlier set-up\n' >"$1/.local/agent-study/agy.sha512"
 }
 
@@ -357,7 +358,7 @@ mv "$fix/$agy_file" "$work/agy.kept"
 check "a failed download is a failed set-up, not a mismatch" exits 1 setup "$h" -- user "$commit1"
 check "  asked for once, at the pinned address" has "$log" "curl $release"
 check "  and nowhere else" agy_downloads 1
-check "  the old program is left" test "$("$h/.local/bin/agy")" = 1.6.7
+check "  the old program is left" test "$("$h/.local/bin/agy")" = 1.4.0
 h=$work/agy-unfetched
 check "a failed download on a fresh machine" exits 1 setup "$h" -- user "$commit1"
 check "  installs no agy" test ! -e "$h/.local/bin/agy"
