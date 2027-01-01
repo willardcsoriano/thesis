@@ -324,3 +324,36 @@ func TestFatalError(t *testing.T) {
 		}
 	}
 }
+
+// On the OpenAI-style protocol a 429 is final only under one of the GLM
+// provider's codes; any other is limited, whatever its body, and no other
+// status is.
+func TestRefusal(t *testing.T) {
+	for msg, want := range map[string]struct {
+		final, limited bool
+	}{
+		`429: {"code":"1113","message":"m"}`:              {true, false},
+		`429: {"code":1316}`:                              {true, false},
+		`401: {"code":"1000"}`:                            {true, false},
+		`404: page not found`:                             {true, false},
+		`429: {"code":"1302","message":"rate limit"}`:     {false, true},
+		`429: {"code":"1305"}`:                            {false, true},
+		`429: {"error":{"message":"Rate limit reached"}}`: {false, true},
+		`429: not json`:                                   {false, true},
+		`429: {}`:                                         {false, true},
+		`429: `:                                           {false, true},
+		`429`:                                             {false, true},
+		`500: {"code":"1113"}`:                            {false, false},
+		`503: try again, the last status was 429`:         {false, false},
+		`4290: {}`:                                        {false, false},
+		` 429: {}`:                                        {false, false},
+		`Connection error.: 429`:                          {false, false},
+		`Connection error.: fetch failed`:                 {false, false},
+		`terminated`:                                      {false, false},
+		``:                                                {false, false},
+	} {
+		if why, limited := refusal(DefaultAPI, msg); (why != "") != want.final || limited != want.limited {
+			t.Errorf("%q: %q, limited %v; want final %v, limited %v", msg, why, limited, want.final, want.limited)
+		}
+	}
+}

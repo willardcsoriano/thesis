@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -210,24 +211,28 @@ func TestRealCLIGoogleKeepsNoKey(t *testing.T) {
 }
 
 // What the installed Pi does with each modelled refusal, and what the runner
-// makes of it. The fake's request count is what Pi's retries show as: none
-// but for a refusal whose text names neither a quota nor billing, and for a
-// server error, which it asks four times over about 14 s.
+// makes of it: a final one stops the run, and a 429 that is not known to be
+// final fails its turn and is counted (TestRealCLIQuotaStop). The fake's
+// request count is what Pi's retries show as: none but for a refusal whose
+// text names neither a quota nor billing, and for a server error, which it
+// asks four times over about 14 s.
 func TestRealCLIGoogleRefusals(t *testing.T) {
 	sb := installedSandbox(t)
 	const never, after = "the run never started (no model output)", "the run failed after it started"
 	for name, tc := range map[string]struct {
 		prompt, followUp string
 		why, when        string // empty why: not a stop
+		counted          bool   // a refused turn, the first of the three that stop a run
 		requests         int
 		records          int
 	}{
 		"refused key":           {prompt: "ERR:key", why: "the API key was refused", when: never, requests: 1},
 		"permission denied":     {prompt: "ERR:denied", why: "access refused", when: never, requests: 1},
 		"unknown model":         {prompt: "ERR:model", why: "no such endpoint or model", when: never, requests: 1},
-		"per-minute limit":      {prompt: "ERR:minute", why: "a per-minute limit was hit", when: never, requests: 1},
+		"per-minute limit":      {prompt: "ERR:minute", counted: true, when: never, requests: 1},
 		"daily quota":           {prompt: "ERR:day", why: "the daily quota is spent", when: never, requests: 1},
-		"unnamed quota":         {prompt: "ERR:bare", why: "the refusal does not say which", when: never, requests: 4},
+		"unnamed quota":         {prompt: "ERR:bare", counted: true, when: never, requests: 4},
+		"limit inside a stream": {prompt: "MID:minute", counted: true, when: after, requests: 1},
 		"quota inside a stream": {prompt: "MID:day", why: "the daily quota is spent", when: after, requests: 1},
 		"key inside a stream":   {prompt: "MID:key", why: "the API key was refused", when: after, requests: 1},
 		"quota on a follow-up": {prompt: "RUN:echo hi", followUp: "ERR:day", why: "the daily quota is spent", when: after,
@@ -250,6 +255,11 @@ func TestRealCLIGoogleRefusals(t *testing.T) {
 				if errors.Is(err, ErrFatal) || !errors.Is(err, probe.ErrIncomplete) {
 					t.Errorf("err = %v, want an unfinished task and no stop", err)
 				}
+				want := "status 429 (refused turn 1 in a row; the batch stops at 3); " + tc.when
+				if said := err != nil && strings.Contains(err.Error(), "a quota or rate limit"); said != tc.counted ||
+					tc.counted && !strings.HasSuffix(err.Error(), want) {
+					t.Errorf("err = %v, counted %v; want: %s", err, tc.counted, want)
+				}
 			case !errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), tc.why) || !strings.Contains(err.Error(), tc.when):
 				t.Errorf("err = %v, want a stop: %s; %s", err, tc.why, tc.when)
 			}
@@ -265,4 +275,80 @@ func TestRealCLIGoogleRefusals(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The installed Pi on both protocols the study uses, against the fakes: one
+// refused turn that an answered one follows ends nothing, and the third turn
+// in a row that Pi gives up on with status 429 ends the run, whether Pi
+// retried the refusal (the OpenAI-style one, four requests a turn) or not
+// (the per-minute one, which asks for a wait Pi does not make).
+func TestRealCLIQuotaStop(t *testing.T) {
+	sb := installedSandbox(t) // skips here, under the listed name, where the CLI is absent
+	const never = "the run never started (no model output)"
+	for name, tc := range map[string]struct {
+		api, refuse string
+		each        int // requests Pi makes of a refused turn
+	}{
+		"openai-style": {DefaultAPI, "ERR:429 1302", 4},
+		"google":       {GoogleAPI, "ERR:minute", 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var base, log string
+			model := "fake-model"
+			if tc.api == GoogleAPI {
+				base, log = fakeGoogle(t)
+				model = fakeGoogleModel
+			} else {
+				base, log = fakeEndpoint(t)
+			}
+			r := installedRunner(t, sb, Provider{BaseURL: base, Model: model, API: tc.api})
+			var said bytes.Buffer
+			r.Log = &said
+			requests := 0
+			for i, step := range []struct {
+				prompt string
+				row    int // the refused turns in a row it is; 0: answered
+			}{
+				{tc.refuse, 1}, {"say ok", 0}, {tc.refuse, 1}, {tc.refuse, 2}, {tc.refuse, 3},
+			} {
+				task := oneTurnTask
+				task.ID = fmt.Sprintf("quota-%d", i)
+				task.Prompts = map[string]string{probe.TierTechnical: step.prompt}
+				_, err := r.RunTask(context.Background(), task, probe.TierTechnical)
+				switch {
+				case step.row == 0:
+					requests++
+					if err != nil {
+						t.Fatalf("task %d: err = %v\n%s", i, err, said.String())
+					}
+				case step.row < probe.RefusedTurnsStop:
+					requests += tc.each
+					want := fmt.Sprintf("status 429 (refused turn %d in a row; the batch stops at %d); %s", step.row, probe.RefusedTurnsStop, never)
+					if errors.Is(err, ErrFatal) || !errors.Is(err, probe.ErrIncomplete) || !strings.HasSuffix(err.Error(), want) {
+						t.Fatalf("task %d: err = %v, want: %s\n%s", i, err, want, said.String())
+					}
+				default:
+					requests += tc.each
+					want := fmt.Sprintf("%d turns in a row were refused with status 429 and no model reply between them; %s (", step.row, never)
+					if !errors.Is(err, ErrFatal) || !strings.Contains(err.Error(), want) {
+						t.Fatalf("task %d: err = %v, want a stop: %s\n%s", i, err, want, said.String())
+					}
+				}
+			}
+			if got := requestCount(t, log); got != requests {
+				t.Errorf("%d requests, want %d: %s", got, requests, said.String())
+			}
+			assertNoSecret(t, r.Out, fakeKey)
+		})
+	}
+}
+
+// requestCount is how many requests a fake endpoint logged.
+func requestCount(t *testing.T, log string) int {
+	t.Helper()
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Count(b, []byte("\n"))
 }
