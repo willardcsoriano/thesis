@@ -94,7 +94,9 @@ type Session struct {
 	Completed bool   // turn.completed
 	Failed    bool   // turn.failed
 	Error     string // the failure's text, else the last error line's
-	Items     []StreamItem
+	// Replied: an item of the model's. An "error" item is the CLI's warning.
+	Replied bool
+	Items   []StreamItem
 	// Concurrent: two commands or patches were in progress at once.
 	Concurrent bool
 	Warnings   []string
@@ -201,6 +203,7 @@ func ParseStream(stream io.Reader) (Session, error) {
 				s.Warnings = append(s.Warnings, it.Message)
 				return nil
 			}
+			s.Replied = true
 			if it.Type != "command_execution" && it.Type != "file_change" {
 				return nil
 			}

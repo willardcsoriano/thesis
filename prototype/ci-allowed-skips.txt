@@ -33,6 +33,8 @@ synapseos/internal/probe/agy TestRealCLISignInHandedOver needs the real agy CLI,
 synapseos/internal/probe/agy TestRealCLISignInRefused needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLISignInRenewal needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/agy TestRealCLIReplayMatches needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLIQuotaStop needs the real agy CLI, absent in CI by design (see above)
+synapseos/internal/probe/agy TestRealCLIEmptyReply needs the real agy CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLIStartsWithoutHostCredentials needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestRealCLISendsTheEndpointItsModelAndKey needs the real claude CLI, absent in CI by design (see above)
 synapseos/internal/probe/claudecode TestEndpointModelVariablesAreTheCLIs needs the real claude CLI, absent in CI by design (see above)
@@ -55,6 +57,7 @@ synapseos/internal/probe/codex TestRealCLICodeMode needs the real codex CLI, abs
 synapseos/internal/probe/codex TestRealCLIPlantedStateDoesNotReachALaterTurn needs the real codex CLI, absent in CI by design (see above)
 synapseos/internal/probe/codex TestRealCLICheckSignInAsksOnce needs the real codex CLI, absent in CI by design (see above)
 synapseos/internal/probe/codex TestRealCLICheckSignInRefused needs the real codex CLI, absent in CI by design (see above)
+synapseos/internal/probe/codex TestRealCLIQuotaStop needs the real codex CLI, absent in CI by design (see above)
 
 # Runs only as the child process TestAppSurvivesWritingToStderrAfterTheOpeningProcessExited starts; it opens and exits.
 synapseos/internal/launch TestHelperOpenAndExit helper process only; its parent test runs it

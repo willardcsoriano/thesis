@@ -72,11 +72,16 @@ The rule, so that anyone can repeat it: the ids are sorted by the SHA-256 of the
 
 The study uses one rented machine, a Hetzner `cpx32`, held with `tools/rent/hold.sh`.
 
-The `hold.sh` commands in this document are all typed **on your own computer**, never on the rented machine. `tools/rent/hold.sh` has been tested only against stand-ins, never on a real server (`docs/testing-environment.md`, "Holding a machine"), so the first use is also its first real test: do steps 2 to 5 with the repository's session at hand.
+The `hold.sh` commands in this document are all typed **on the development machine**, the one that is always on and has the sweeper installed, in the repository's main folder. They are never typed on the rented machine, and not on a laptop: only the computer the sweeper runs on deletes a held machine at its deadline, and a laptop that is closed deletes nothing. Where a step below says "your own computer" for a `hold.sh` command, it means the development machine. `tools/rent/hold.sh` had been tested only against stand-ins before its first real use on 2026-12-31 (`docs/testing-environment.md`, "Holding a machine"), so do steps 2 to 5 with the repository's session at hand.
 
-Two things on your computer make the deletion at the deadline work:
+A `hold.sh` command needs two settings, and on the development machine neither has to be typed:
 
-- **The sweeper,** a timer on your computer that deletes machines past their time, every 30 minutes. `create` refuses unless it is installed and current. Install it, or update it, from the repository's folder, replacing `CONTEXT` with the name of the `hcloud` context that holds the rental token (this repository's records call it `synapse-rent`):
+- **The rental context** is read from the installed sweeper. `HCLOUD_CONTEXT=synapse-rent` in front of a command does no harm; any other name is refused.
+- **The SSH key** is found by itself when the machine holds exactly one key the provider knows, whatever its name. If a command stops with `RENT_SSH_KEY is needed`, it lists the keys held; put `RENT_SSH_KEY=NAME` in front with one of them. The development machine's rental key is `synapse-rent-dev`; `synapse-rent` is the laptop's.
+
+Two things on that computer make the deletion at the deadline work:
+
+- **The sweeper,** a timer on that computer that deletes machines past their time, every 30 minutes. `create` refuses unless it is installed and current. Install it, or update it, from the repository's folder, replacing `CONTEXT` with the name of the `hcloud` context that holds the rental token (this repository's records call it `synapse-rent`):
 
   ```bash
   HCLOUD_CONTEXT=CONTEXT bash tools/rent/install-sweeper.sh
@@ -99,7 +104,7 @@ Two things on your computer make the deletion at the deadline work:
    bash tools/rent/hold.sh --check --days N COMMIT
    ```
 
-   You will see the server type, the price per hour and the cost up to the deadline.
+   You will see the server type, the price per hour and the cost up to the deadline, and last a line that begins `hold: check only: nothing created`. If the last line is about an SSH key or the sweeper instead, the check failed and `create` would fail the same way: fix what it names before going on.
 
 3. Create it. Replace `AMOUNT` with the cost the line above printed: typing it back is your yes to spending it.
 
@@ -497,6 +502,15 @@ The study decides whether to run this **after** the pilots, on what credit is le
 ## After each run: did it finish?
 
 A run cannot be continued. When a usage limit, a lost balance or anything else stops it, you start a new run of the tasks that are not finished. **Check every run, even one that ended normally:** Claude Code records a task refused for lack of quota as complete, and this step catches it.
+
+**When the Antigravity or Codex CLI's quota stops a run**, it ends after the third turn in a row refused with status 429 and no model reply between them, with these two lines (a task's id and wording, the turn and the path differ, and the CLI's own error follows in brackets at the end of the first):
+
+```text
+agentprobe: task <id> <tier> turn 0: fatal: a quota or rate limit was hit: 3 turns in a row were refused with status 429 and no model reply between them; the run never started (no model output) (...)
+agentprobe: stopping the run; records so far in <path>
+```
+
+`turn 1` and `the run failed after it started` mean the third refusal came on a task's follow-up. The two refused task runs before it each printed `a quota or rate limit was hit: status 429 (refused turn 1 in a row; the batch stops at 3)`, or `2`, and are in `status.jsonl` as `incomplete`; the third is `fatal`, and the rest have no line. Do the steps below: all of them are listed as left. A run whose tasks end before a third refusal ends without that stop, so check every run. When the Codex CLI itself says the allowance is spent (`You’ve hit your usage limit`, `Quota exceeded`), the run stops at the first such turn, and the first line reads `fatal: the provider reports no quota or plan allowance for this (...)`. The Pi driver differs: with Google's protocol and for the GLM provider's spent-quota codes it stops at the first such refusal, and any other 429 there fails only its task while the run goes on.
 
 The example is arm 4. Change `arm4` to the arm's name, and use that arm's own command from above, with all its flags.
 

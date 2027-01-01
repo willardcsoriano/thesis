@@ -13,34 +13,69 @@ lookup_type() { # type location
   cores=$(hcloud server-type describe "$1" -o json | jq -r .cores)
 }
 
+# Prints the private key in ~/.ssh whose public half has a fingerprint, or
+# nothing.
+key_file_for() { # md5 fingerprint
+  local f fp found=""
+  for f in ~/.ssh/*.pub; do
+    [ -f "${f%.pub}" ] || continue
+    fp=$(ssh-keygen -l -E md5 -f "$f" 2>/dev/null | awk '{sub("MD5:", "", $2); print $2}')
+    [ "$fp" != "$1" ] || found=${f%.pub}
+  done
+  printf '%s' "$found"
+}
+
+# Prints the Hetzner names of the keys this machine holds the private half of,
+# one a line.
+held_keys() {
+  local f fps
+  fps=$(for f in ~/.ssh/*.pub; do
+    [ -f "${f%.pub}" ] || continue
+    ssh-keygen -l -E md5 -f "$f" 2>/dev/null | awk '{sub("MD5:", "", $2); print $2}'
+  done)
+  hcloud ssh-key list -o json | jq -r --arg fps "$fps" '($fps | split("\n")) as $f | .[] | select(.fingerprint as $x | $f | index($x)) | .name'
+}
+
 # Sets key (its Hetzner name) and key_file (the private key), or says why not
 # and returns 1.
 #
-# The key the box is created with: RENT_SSH_KEY, by its Hetzner name, when that
-# key exists there (the default, synapse-rent, is a key made only for these
-# boxes, without a passphrase, so a run never waits on one). Otherwise the key
+# The key the box is created with: RENT_SSH_KEY, by its Hetzner name. Without
+# it, synapse-rent (a key made only for these boxes, without a passphrase, so a
+# run never waits on one) when this machine holds it, and otherwise the key
 # Hetzner knows that this machine holds, matched by fingerprint: exactly one,
-# or stop, since guessing would create a box nobody can reach.
+# or stop, since guessing would create a box nobody can reach. A machine other
+# than the one synapse-rent was made on has its own key under another name
+# (2026-12-31: the first hold stopped on that), so the default name alone is
+# never a reason to stop. A key named in RENT_SSH_KEY that Hetzner has and this
+# machine does not is: it was asked for by name.
 find_ssh_key() {
-  local local_fps hetzner_fp f fp key_sha
-  key=${RENT_SSH_KEY:-synapse-rent}
-  if ! hcloud ssh-key describe "$key" >/dev/null 2>&1; then
-    local_fps=$(for f in ~/.ssh/*.pub; do ssh-keygen -l -E md5 -f "$f" 2>/dev/null | awk '{sub("MD5:", "", $2); print $2}'; done)
-    key=$(hcloud ssh-key list -o json | jq -r --arg fps "$local_fps" '($fps | split("\n")) as $f | .[] | select(.fingerprint as $x | $f | index($x)) | .name')
-    [ "$(printf '%s\n' "$key" | grep -c .)" -eq 1 ] || { say "need RENT_SSH_KEY, or exactly one Hetzner SSH key matching a key in ~/.ssh, found: ${key:-none}"; return 1; }
-  fi
-  # The private key itself, passed to every ssh: a fresh box is reached by its
-  # bare address, which no ~/.ssh/config Host block names, so without -i ssh
-  # offers only the default key names and whatever the agent holds. The run of
-  # 2026-10-27 failed with "Permission denied (publickey)" because the agent
-  # was empty after a fresh login.
-  hetzner_fp=$(hcloud ssh-key describe "$key" -o json | jq -r .fingerprint)
+  local held fp key_sha named=${RENT_SSH_KEY:-}
+  key=${named:-synapse-rent}
   key_file=""
-  for f in ~/.ssh/*.pub; do
-    fp=$(ssh-keygen -l -E md5 -f "$f" 2>/dev/null | awk '{sub("MD5:", "", $2); print $2}')
-    [ "$fp" = "$hetzner_fp" ] && [ -f "${f%.pub}" ] && key_file=${f%.pub}
-  done
-  [ -n "$key_file" ] || { say "no private key in ~/.ssh matches Hetzner key $key"; return 1; }
+  if fp=$(hcloud ssh-key describe "$key" -o json 2>/dev/null | jq -er .fingerprint); then
+    # The private key itself, passed to every ssh: a fresh box is reached by its
+    # bare address, which no ~/.ssh/config Host block names, so without -i ssh
+    # offers only the default key names and whatever the agent holds. The run of
+    # 2026-10-27 failed with "Permission denied (publickey)" because the agent
+    # was empty after a fresh login.
+    key_file=$(key_file_for "$fp")
+    if [ -z "$key_file" ] && [ -n "$named" ]; then
+      held=$(held_keys | paste -sd, - | sed 's/,/, /g')
+      say "no private key in ~/.ssh matches Hetzner key $key; of the keys Hetzner knows, this machine holds: ${held:-none}"
+      return 1
+    fi
+  fi
+  if [ -z "$key_file" ]; then
+    held=$(held_keys)
+    if [ "$(printf '%s\n' "$held" | grep -c .)" -ne 1 ]; then
+      held=$(printf '%s\n' "$held" | paste -sd, - | sed 's/,/, /g')
+      say "no private key in ~/.ssh matches Hetzner key $key, and RENT_SSH_KEY is needed unless exactly one key Hetzner knows is held here; held here: ${held:-none}"
+      return 1
+    fi
+    key=$held
+    key_file=$(key_file_for "$(hcloud ssh-key describe "$key" -o json | jq -r .fingerprint)")
+    [ -n "$key_file" ] || { say "no private key in ~/.ssh matches Hetzner key $key"; return 1; }
+  fi
   # A passphrase-protected key works only through the agent, since every ssh here
   # runs in batch mode. Checked before anything is rented: a box nobody can
   # reach costs a billed hour and teaches nothing.

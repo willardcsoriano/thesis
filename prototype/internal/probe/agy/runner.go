@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,7 +24,8 @@ import (
 // sign-in was refused, the model does not exist); the caller should stop.
 var ErrFatal = claudecode.ErrFatal
 
-// Runner runs study tasks through the sandboxed Antigravity CLI.
+// Runner runs study tasks through the sandboxed Antigravity CLI. One Runner
+// serves one batch: it counts the turns refused for quota across the tasks.
 type Runner struct {
 	Sandbox     Sandbox
 	Auth        Auth
@@ -32,6 +34,8 @@ type Runner struct {
 	RunID       string
 	Out         string    // run output folder; raw streams go in Out/raw
 	Log         io.Writer // progress and warnings; may be nil
+
+	refusals probe.Refusals
 }
 
 // Turn is one planned CLI invocation of a task.
@@ -107,6 +111,7 @@ type state struct {
 	w            claudecode.Workdir
 	conversation string // the first turn's conversation id; empty until it has run
 	history      History
+	errored      bool // a turn of the conversation showed a failed request
 }
 
 // RunTask runs one task on one tier and returns its records, with the
@@ -118,7 +123,7 @@ type state struct {
 // verdict is taken whenever the task started. An error wrapping ErrFatal means
 // the run should stop; probe.ErrInterrupted and probe.ErrIncomplete say the
 // task did not finish.
-func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe.Record, error) {
+func (r *Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe.Record, error) {
 	if err := errors.Join(r.Auth.Validate(), r.Provider.Validate(r.Auth)); err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrFatal, err)
 	}
@@ -192,11 +197,13 @@ func (r Runner) RunTask(ctx context.Context, t probe.Task, tier string) ([]probe
 // runTurn runs one invocation, saves its stream and the transcripts, and
 // builds its records. ok is false when the turn timed out, was interrupted,
 // did not succeed, was never answered, or left records that may be missing
-// something. The records come back with any error. The key is redacted from everything saved, and
-// the pieces a reply is streamed in, across which it could be split, are
-// removed from the stream (Sanitize). With a sign-in, a turn whose access
-// token would not last it is not started.
-func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *state) ([]probe.Record, bool, error) {
+// something. A turn the CLI gave up on with status 429 is an error that says
+// so, probe.ErrIncomplete until it is the one that ends the batch
+// (probe.Refusals). The records come back with any error. The key is redacted
+// from everything saved, and the pieces a reply is streamed in, across which
+// it could be split, are removed from the stream (Sanitize). With a sign-in, a
+// turn whose access token would not last it is not started.
+func (r *Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *state) ([]probe.Record, bool, error) {
 	if s := r.Auth.SignIn; s != nil {
 		if err := s.Fresh(time.Now(), r.TurnTimeout); err != nil {
 			return nil, false, fmt.Errorf("%w: %v", ErrFatal, err)
@@ -244,6 +251,9 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *s
 		// find the one asked for.
 		warnings, whole = append(warnings, "the CLI did not resume the first turn's conversation: this follow-up was answered without its history"), false
 	}
+	code, reported := errorStatus(stderrPath)
+	recovered := recoveredTurn(s, res.Code, reported, st.errored)
+	st.errored = st.errored || s.Errored
 	// A turn with no reply of the model's and no error reported did not happen,
 	// whatever its status says: a request that was refused can leave nothing
 	// else (NOTES.md, "Model errors"). The stream can be cut short, so a reply
@@ -251,7 +261,7 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *s
 	silent := !killed && s.Status != "ERROR" && !s.Answered && !st.history.replied
 	// Whether these records hold the whole turn, in order, which each one
 	// says: replay stops at a turn that does not.
-	ok := perr == nil && !killed && s.Finished && s.Status == "SUCCESS" && whole
+	ok := perr == nil && !killed && s.Finished && (s.Status == "SUCCESS" || recovered) && whole
 	inOrder := ok && !st.history.aside
 	for i := range records {
 		records[i].TurnWhole = &inOrder
@@ -271,11 +281,21 @@ func (r Runner) runTurn(ctx context.Context, turn Turn, base probe.Record, st *s
 	if perr != nil {
 		return records, false, perr
 	}
-	if s.Status == "ERROR" {
+	switch {
+	case recovered:
+		r.logf("turn %s: the CLI retried a failed model request and went on: %s\n", name, probe.OneLine(s.Error, 300))
+	case s.Status == "ERROR":
 		r.logf("turn %s: the CLI reports an error: %s\n", name, probe.OneLine(s.Error, 300))
-		if why := fatal(stderrPath, turn.N == 0 && !s.Answered); why != "" {
+		if why := fatal(code, turn.N == 0 && !s.Answered); why != "" {
 			return records, false, fmt.Errorf("%w: %s (%s)", ErrFatal, why, probe.OneLine(s.Error, 300))
 		}
+	}
+	refused := !killed && s.Status == "ERROR" && code == http.StatusTooManyRequests
+	switch why, stop := r.refusals.Turn(turn.N == 0, s.Answered || len(records) > 0, refused); {
+	case stop:
+		return records, false, fmt.Errorf("%w: %s (%s)", ErrFatal, why, probe.OneLine(s.Error, 300))
+	case why != "":
+		return records, false, fmt.Errorf("%w: %s", probe.ErrIncomplete, why)
 	}
 	if silent {
 		why := fmt.Sprintf("the model never answered and the CLI reports no error (exit %d, status %q); see %s", res.Code, s.Status, stderrPath)
@@ -338,13 +358,24 @@ var fatalStatus = map[int]string{
 	404: "no such endpoint or model (check -base-url and -model)",
 }
 
-// fatal says why a failed turn means the run should stop, or "". It reads the
-// line the CLI writes to stderr for a failed request, "AGY_ERROR: " followed
-// by a JSON object with the HTTP status (NOTES.md, "Model errors"). Before the
-// model has answered a first turn at all, any 4xx but 429 is the setup's
-// fault: Google answers 400 to a bad key.
-func fatal(stderrPath string, setup bool) string {
-	code := errorStatus(stderrPath)
+// recoveredTurn reports whether a turn's status is ERROR only because of a
+// failed request the CLI retried and got through (agy 1.4.0, NOTES.md, "Model
+// errors"): it names the failure, with exit 0, no AGY_ERROR line and a reply
+// after it. Every later turn of that conversation ends the same way, showing no
+// failed request of its own; earlier says an earlier turn showed one. Such a
+// turn ran to its end.
+func recoveredTurn(s Session, exit int, reported, earlier bool) bool {
+	if s.Status != "ERROR" || exit != 0 || reported || !strings.HasPrefix(s.Error, "API error (attempt ") {
+		return false
+	}
+	return s.Resumed || earlier && !s.Errored && s.Answered
+}
+
+// fatal says why a turn that failed with this status means the run should
+// stop, or "". Before the model has answered a first turn at all, any 4xx but
+// 429 is the setup's fault: Google answers 400 to a bad key. A 429 is counted
+// instead (probe.Refusals).
+func fatal(code int, setup bool) string {
 	if why, ok := fatalStatus[code]; ok {
 		return why
 	}
@@ -354,23 +385,25 @@ func fatal(stderrPath string, setup bool) string {
 	return ""
 }
 
-// errorStatus is the HTTP status of the last failed request the CLI names on
-// stderr, or 0.
-func errorStatus(stderrPath string) int {
+// errorStatus reads the line the CLI writes to stderr for a failed request,
+// "AGY_ERROR: " followed by a JSON object with the HTTP status (NOTES.md,
+// "Model errors"). code is the last such line's status, or 0; reported says
+// there was one.
+func errorStatus(stderrPath string) (code int, reported bool) {
 	b, err := os.ReadFile(stderrPath)
 	if err != nil {
-		return 0
+		return 0, false
 	}
 	var e struct {
 		Code int `json:"error_code"`
 	}
 	for _, line := range strings.Split(string(b), "\n") {
 		if rest, ok := strings.CutPrefix(line, "AGY_ERROR: "); ok {
-			e.Code = 0
+			e.Code, reported = 0, true
 			_ = json.Unmarshal([]byte(rest), &e)
 		}
 	}
-	return e.Code
+	return e.Code, reported
 }
 
 // replaceFile swaps path for a mode 0600 file holding b. path is in the run's

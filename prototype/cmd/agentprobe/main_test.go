@@ -3,10 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,6 +53,51 @@ func fakeInstalls(t *testing.T) (claudePkg string) {
 		t.Fatalf("the fake claude did not resolve: %+v %v", in, err)
 	}
 	return claudePkg
+}
+
+// quotaBatch runs a batch of five tasks whose every turn the provider refuses
+// with 429, and checks that it ends at the RefusedTurnsStop'th of them: the
+// status file names those as unfinished and the rest not at all, so that
+// "tasks.py remaining" lists all five again. args is the driver's command line
+// without -tasks, -out, -run-id or -tiers.
+func quotaBatch(t *testing.T, getenv func(string) string, args ...string) {
+	t.Helper()
+	one, err := os.ReadFile(suite)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var task map[string]any
+	if err := json.Unmarshal(one, &task); err != nil {
+		t.Fatal(err)
+	}
+	var tasks bytes.Buffer
+	for i := 1; i <= 5; i++ {
+		task["id"] = fmt.Sprintf("quota-%d", i)
+		if err := json.NewEncoder(&tasks).Encode(task); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := t.TempDir()
+	file := filepath.Join(dir, "tasks.jsonl")
+	if err := os.WriteFile(file, tasks.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errb bytes.Buffer
+	code := run(context.Background(), append(args, "-tasks", file, "-tiers", "technical", "-out", dir, "-run-id", "quota"), getenv, &out, &errb)
+	stop := "a quota or rate limit was hit: 3 turns in a row were refused with status 429 and no model reply between them; the run never started (no model output)"
+	if code != 1 || !strings.Contains(errb.String(), stop) || !strings.Contains(errb.String(), "agentprobe: stopping the run; records so far in ") {
+		t.Errorf("exit %d: %s", code, errb.String())
+	}
+	var got []string
+	for _, line := range readStatus(t, filepath.Join(dir, "quota")) {
+		got = append(got, fmt.Sprintf("%s %s %d", line.Task, line.Status, line.Records))
+	}
+	if want := []string{"quota-1 incomplete 0", "quota-2 incomplete 0", "quota-3 fatal 0"}; !slices.Equal(got, want) {
+		t.Errorf("status = %q, want %q", got, want)
+	}
+	if events, err := os.ReadFile(filepath.Join(dir, "quota", "events.jsonl")); err != nil || len(events) != 0 {
+		t.Errorf("events = %q, %v", events, err)
+	}
 }
 
 func TestRefusesWithoutToken(t *testing.T) {

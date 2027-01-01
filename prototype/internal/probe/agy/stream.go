@@ -31,12 +31,15 @@ type Session struct {
 	ConversationID string // from the init event, which every turn has
 	Started        bool   // an init event was seen
 	Answered       bool   // the model replied: a reply or a tool call
-	Finished       bool   // a result event was seen
-	Status         string // the result's status, "SUCCESS" or "ERROR"
-	Error          string // the result's error text
-	Denied         int    // actions the CLI refused (result.denied_actions)
-	Steps          []Step
-	Subagents      []string // conversation ids of the subagents announced, in order
+	// Errored: the CLI showed a failed model request (an error_message step).
+	// Resumed: the model replied after the last of them.
+	Errored, Resumed bool
+	Finished         bool   // a result event was seen
+	Status           string // the result's status, "SUCCESS" or "ERROR"
+	Error            string // the result's error text
+	Denied           int    // actions the CLI refused (result.denied_actions)
+	Steps            []Step
+	Subagents        []string // conversation ids of the subagents announced, in order
 }
 
 // event is the subset of a stream line this package reads. Unknown fields and
@@ -117,8 +120,11 @@ func (s *Session) consume(raw []byte, at map[stepKey]int) error {
 			return errors.New("step_update without its body")
 		}
 		tool := u.StepType == "tool" || u.StepType == "subagent" || u.ToolName != ""
-		if tool || u.StepType == "agent_response" {
-			s.Answered = true
+		switch {
+		case u.StepType == "error_message":
+			s.Errored, s.Resumed = true, false
+		case tool || u.StepType == "agent_response":
+			s.Answered, s.Resumed = true, s.Errored
 		}
 		if u.SubagentInfo != nil {
 			for _, a := range u.SubagentInfo.Subagents {

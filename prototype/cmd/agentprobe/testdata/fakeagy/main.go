@@ -62,6 +62,15 @@ func main() {
 		os.Exit(3)
 	}
 
+	if flags["--model"] == "quota-model" {
+		const refusal = "agent executor error: generating and executing: Error 429, Status: RESOURCE_EXHAUSTED"
+		emit(object{"event": "step_update", "step_update": object{"conversation_id": conversation, "step_index": 1,
+			"state": "DONE", "step_type": "error_message"}})
+		emit(object{"event": "result", "result": object{"status": "ERROR", "error": refusal}})
+		fmt.Fprintln(os.Stderr, `AGY_ERROR: {"error_code":429,"code_kind":"http"}`)
+		os.Exit(3)
+	}
+
 	transcript := filepath.Join(state, "brain", conversation, ".system_generated", "logs", "transcript_full.jsonl")
 	check(os.MkdirAll(filepath.Dir(transcript), 0o700))
 	old, _ := os.ReadFile(transcript)

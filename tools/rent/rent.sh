@@ -14,7 +14,7 @@
 #   RENT_MAX_HOURS  the job is stopped, and the server deleted, after this (default 4)
 #   RENT_FETCH      paths under the box user's home to bring back (default "layer-box")
 #   RENT_SSH_KEY    Hetzner name of the key the box is created with (default synapse-rent,
-#                   if Hetzner has it; else the one key there matching ~/.ssh)
+#                   if this machine holds it; else the one key Hetzner knows that it holds)
 #   HCLOUD_CONTEXT  the hcloud context to rent in (default: the one the sweeper's
 #                   timer is pinned to; context.sh)
 #
