@@ -49,8 +49,11 @@ describe("resolve", () => {
     expect(resolve(["docs/a.md", "docs/a.md#two"], chunks)).toEqual({ present: ["docs/a.md", "docs/a.md#two"], stale: [] });
   });
 
-  it("drops an entry whose file is not in the corpus", () => {
-    expect(resolve(["docs/gone.md", "docs/gone.md#one"], chunks)).toEqual({ present: [], stale: [] });
+  it("reports an entry whose file is not in the corpus, and does not drop it", () => {
+    expect(resolve(["docs/gone.md", "docs/gone.md#one", "docs/a.md"], chunks)).toEqual({
+      present: ["docs/a.md"],
+      stale: ["docs/gone.md", "docs/gone.md#one"],
+    });
   });
 
   it("reports a section its file no longer has, and does not drop it", () => {
@@ -59,6 +62,6 @@ describe("resolve", () => {
 
   it("returns nothing for an empty list or an empty corpus", () => {
     expect(resolve([], chunks)).toEqual({ present: [], stale: [] });
-    expect(resolve(["docs/a.md#one"], [])).toEqual({ present: [], stale: [] });
+    expect(resolve(["docs/a.md#one"], [])).toEqual({ present: [], stale: ["docs/a.md#one"] });
   });
 });

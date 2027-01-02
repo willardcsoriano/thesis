@@ -24,22 +24,21 @@ export function matches(entry: string, chunkId: string): boolean {
 export interface Expectation {
   /** Entries that at least one chunk of the corpus satisfies. */
   present: string[];
-  /** Entries naming a section its file no longer has: a stale expectation. */
+  /** Entries naming a file the corpus does not read, or a section its file no longer has: stale expectations. */
   stale: string[];
 }
 
 /**
- * Sorts a question's entries against the corpus. An entry whose file is not
- * in the corpus is dropped, since branches differ in which files exist; one
- * whose file is there but whose section is not is reported, never dropped,
- * so a renamed heading cannot quietly empty a question's list.
+ * Sorts a question's entries against the corpus. An entry that no chunk
+ * satisfies is reported, never dropped: its file was taken out of
+ * sources.txt, or its heading was renamed, and either way the question no
+ * longer checks what it says. The corpus is built from a fixed list of
+ * tracked files, so it does not differ from one branch to the next.
  */
 export function resolve(entries: readonly string[], chunks: readonly Chunk[]): Expectation {
-  const paths = new Set(chunks.map((c) => c.path));
   const present: string[] = [];
   const stale: string[] = [];
   for (const entry of entries) {
-    if (!paths.has(entryPath(entry))) continue;
     if (chunks.some((c) => matches(entry, c.id))) present.push(entry);
     else stale.push(entry);
   }
