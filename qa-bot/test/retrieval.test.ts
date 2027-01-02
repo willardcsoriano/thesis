@@ -17,11 +17,10 @@ const index = new SearchIndex(corpus.chunks);
 describe("retrieval", () => {
   it.each(questions)("$question", ({ question, expect: entries }) => {
     const { present, stale } = resolve(entries, corpus.chunks);
-    // A section that is gone from a file still in the corpus is a stale
-    // expectation, and says so; it is never skipped.
-    expect(stale, "sections named in eval/questions.json that the corpus no longer has").toEqual([]);
-    // A file missing on this branch can't be retrieved; skip rather than fail.
-    if (present.length === 0) return;
+    // A file or a section the corpus no longer has is a stale expectation,
+    // and says so; a question is never skipped.
+    expect(stale, "files or sections named in eval/questions.json that the corpus does not have").toEqual([]);
+    expect(present.length, "a question must expect something").toBeGreaterThan(0);
     const got = retrieve(index, corpus, { question, history: [], mode: "quick" }).map((c) => c.id);
     expect(got.some((id) => present.some((entry) => matches(entry, id))), `retrieved: ${got.join(", ")}`).toBe(true);
   });

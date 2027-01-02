@@ -9,8 +9,13 @@ import type { AskRequest } from "./request.js";
 import type { SearchIndex } from "./search.js";
 import { SectionSplitter } from "./sections.js";
 
-/** Sent with every answered question so broad questions get the project summary. First match wins. */
-export const ORIENTATION_IDS = ["docs/vision.md#overview", "README.md#overview"];
+/**
+ * Sent with every answered question so broad questions get the project
+ * summary: the overview of the team's question sheet, which is kept in step
+ * with the paper. test/sources.test.ts fails when the corpus has no such
+ * section, so the bot never answers without it unnoticed.
+ */
+export const ORIENTATION_ID = "docs/notes/groupmate-faq.md#overview";
 
 export type StreamParams = Parameters<Anthropic["beta"]["messages"]["stream"]>[0];
 export interface AnswerStream extends AsyncIterable<Anthropic.Beta.BetaRawMessageStreamEvent> {
@@ -59,7 +64,7 @@ export function retrieve(index: SearchIndex, corpus: Corpus, request: AskRequest
 
   const chunks: Chunk[] = [];
   let budget = resultCharBudget;
-  const orientation = ORIENTATION_IDS.map((id) => corpus.chunks.find((c) => c.id === id)).find(Boolean);
+  const orientation = corpus.chunks.find((c) => c.id === ORIENTATION_ID);
   for (const chunk of [orientation, ...hits.map((h) => h.chunk)]) {
     if (!chunk || chunks.includes(chunk)) continue;
     const size = chunk.paragraphs.join("").length;

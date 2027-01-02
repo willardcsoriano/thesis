@@ -62,7 +62,13 @@ describe("follow-up context", () => {
     expect(index.search("what are its inputs", 2, "", "the round 7 pilot corpus")[0]!.chunk.id).toBe("b");
   });
 
-  it("maps everyday names for slides and charts", () => {
-    expect(tokenizeQuery("first graph in the ppt")).toEqual(["first", "graph", "chart", "ppt", "slide", "defense"]);
+  it("maps everyday names for charts", () => {
+    expect(tokenizeQuery("first graph in the paper")).toEqual(["first", "graph", "chart", "paper"]);
+  });
+
+  it("adds nothing to a word for slides: no slide deck is a source", () => {
+    for (const word of ["ppt", "pptx", "powerpoint", "deck", "presentation"]) {
+      expect(tokenizeQuery(word)).toEqual(tokenize(word));
+    }
   });
 });
