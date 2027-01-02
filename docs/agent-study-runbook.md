@@ -133,7 +133,7 @@ Two things on that computer make the deletion at the deadline work:
 
    It must show the machine with a `deadline:` line that gives a time and the hours left. If it says `deadline: unreadable` or `NO SWEEPER GUARDS THIS SERVER`, stop and give the output to the repository's session at once: the machine would be deleted at the next sweep, or never.
 
-5. Log in with the `ssh` line it printed. At every login as `study` the machine prints when it will be deleted. Check who you are:
+5. Log in with the `sign in:` line that `create` printed, typed whole. Its `-o UserKnownHostsFile=` part names the file in which the tool recorded this machine's host key when it made it, so your log-in checks the machine against that and leaves your own known-hosts file alone. The provider gives a new machine an address an earlier one had, and without that part `ssh` then stops with `REMOTE HOST IDENTIFICATION HAS CHANGED`: if you see that, you typed the line without it. Do not delete anything from your own known-hosts file to get past it. At every login as `study` the machine prints when it will be deleted. Check who you are:
 
    ```bash
    whoami
@@ -148,18 +148,18 @@ Other things you can do from your own computer:
 
 ## Bring a held machine to newer code
 
-When a fix is merged after the machine was created, set the same machine up again. It keeps the run records, the sign-in folders and its deadline, and no key is typed. A run that is going keeps its own copy of its tool. You need the machine's key file and address, which are on the `sign in:` line that `create` printed (`ssh -i KEY study@BOX`), and a checkout on your own computer at the new code. Below, `COMMIT` is that code.
+When a fix is merged after the machine was created, set the same machine up again. It keeps the run records, the sign-in folders and its deadline, and no key is typed. A run that is going keeps its own copy of its tool. You need the machine's key file, its known-hosts file and its address, which are on the `sign in:` line that `create` printed (`ssh -i KEY -o UserKnownHostsFile=HOSTS study@BOX`, also kept in `tools/rent/out/NAME/hold.log`), and a checkout on your own computer at the new code. Below, `COMMIT` is that code.
 
 1. On your own computer, in that checkout, copy the set-up script.
 
    ```bash
-   scp -i KEY tools/agent-study/setup.sh study@BOX:setup.sh
+   scp -i KEY -o UserKnownHostsFile=HOSTS tools/agent-study/setup.sh study@BOX:setup.sh
    ```
 
 2. Run it.
 
    ```bash
-   ssh -i KEY study@BOX "bash setup.sh user 'COMMIT'"
+   ssh -i KEY -o UserKnownHostsFile=HOSTS study@BOX "bash setup.sh user 'COMMIT'"
    ```
 
    It ends like the set-up of `create` above. It refuses if the machine's checkout has local changes: give the line to the repository's session. If `ssh` refuses or hangs, run `bash tools/rent/hold.sh admit NAME` first.
@@ -171,7 +171,7 @@ If you had signed in to Antigravity there under another version than the one now
 **Once, on a machine created before the set-up restricted `ptrace`.** A run on a plan sign-in (arms 1 and 3) needs `kernel.yama.ptrace_scope` of 1 or more, and `preflight.sh` says `not ready` where it is 0. Only the set-up that runs as root changes it. On your own computer, in the same checkout, with the same key:
 
 ```bash
-scp -i KEY tools/agent-study/setup.sh root@BOX:setup.sh && ssh -i KEY root@BOX "bash setup.sh system"
+scp -i KEY -o UserKnownHostsFile=HOSTS tools/agent-study/setup.sh root@BOX:setup.sh && ssh -i KEY -o UserKnownHostsFile=HOSTS root@BOX "bash setup.sh system"
 ```
 
 It sets the value at once and keeps it across a reboot, in `/etc/sysctl.d/90-agent-study-ptrace.conf`. Then check the machine again.
