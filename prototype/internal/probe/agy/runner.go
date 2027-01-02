@@ -222,8 +222,9 @@ func (r Runner) checkPtrace() error {
 }
 
 // exec runs one invocation of the CLI. With a sign-in it hands the copy over
-// (HandOver); a pipe that something else was put in place of, or read only in
-// part, is ErrFatal: someone else may have the token.
+// (HandOver); a pipe that something else was put in place of, or whose opener
+// left before the copy was written, is ErrFatal: the hand-over did not go as
+// the CLI does it.
 func (r Runner) exec(ctx context.Context, w claudecode.Workdir, turn Turn, env []string) (claudecode.Ran, error) {
 	var done func() (bool, error)
 	if s := r.Auth.SignIn; s != nil {
