@@ -87,7 +87,7 @@ These remember things. They are append-mostly and they grow.
 | `notes/future-features.md` | Deferred ideas, explicitly out of thesis scope |
 | `notes/wordbank.md` | Terminology for the paper. Dormant, but live: `scope.md` has an open deliverable to re-verify these terms at final compilation |
 | `notes/brainstorm.md` | Unresolved ideas. Dormant, but live: D8 references it for an open reconsideration |
-| `notes/groupmate-faq.md` | The team's question-and-answer sheet for the defense, in plain words: what changed since the adviser's review of 2026-12-17, round 8, each objective's verdict, the limitations and likely panel questions, and the standing questions about the platform. Its figures are the paper's and it is brought up to date when the paper is; SynapseBot reads it |
+| `notes/groupmate-faq.md` | The team's question-and-answer sheet for the defense, in plain words: what changed since the adviser's review of 2026-12-17, round 8, each objective's verdict, the limitations and likely panel questions, and the standing questions about the platform. Its figures are the paper's and it is brought up to date when the paper is; the Q&A bot (`qa-bot/`) reads it |
 
 ## The thesis itself
 

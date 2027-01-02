@@ -4,7 +4,7 @@
 // saved choice the page follows the system setting through CSS.
 (function () {
   try {
-    var theme = localStorage.getItem("synapsebot.theme");
+    var theme = localStorage.getItem("qa-bot.theme");
     if (theme === "light" || theme === "dark") {
       document.documentElement.dataset.theme = theme;
       document.documentElement.style.colorScheme = theme;

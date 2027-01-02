@@ -1,4 +1,4 @@
-# The files SynapseBot may read and quote, one glob per line, relative to the
+# The files the Q&A bot may read and quote, one glob per line, relative to the
 # repository root. Anything not matched here is invisible to the bot. A line
 # starting with "!" removes files an earlier line matched.
 #
