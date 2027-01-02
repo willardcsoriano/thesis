@@ -3,11 +3,11 @@
 // classes fails here rather than in production. app.test.ts fakes the stream
 // object itself and cannot see any of that.
 
-import Anthropic from "@anthropic-ai/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnswerEvent, OpenStream } from "../src/answer.js";
 import { createApp, type Env } from "../src/app.js";
 import { NAME } from "../src/brand.js";
+import { createClient } from "../src/client.js";
 import type { Corpus } from "../src/corpus.js";
 
 const corpus: Corpus = {
@@ -60,7 +60,7 @@ const answerEvents = (stopReason: string) => [
 ];
 
 /**
- * The production wiring (src/server.ts) with the network replaced by `respond`,
+ * The production client (src/client.ts) with the network replaced by `respond`,
  * and with retries off so each test sees exactly one request; production keeps
  * the SDK's default retries, which this does not exercise.
  */
@@ -74,7 +74,7 @@ function wire(respond: () => Response): { open: OpenStream; calls: Captured[] } 
     });
     return respond();
   };
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, fetch, maxRetries: 0 });
+  const client = createClient(env.ANTHROPIC_API_KEY, { fetch, maxRetries: 0 });
   return { open: (params) => client.beta.messages.stream(params), calls };
 }
 

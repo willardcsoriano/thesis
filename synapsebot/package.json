@@ -14,17 +14,13 @@
     "deploy": "npm run ci && npm run deploy:vercel",
     "deploy:vercel": "npm exec --yes --package=vercel@68.5.0 -- sh -c 'vercel pull --yes --environment=production && vercel build --prod && vercel deploy --prebuilt --prod'"
   },
-  "overrides": {
-    "standardwebhooks": {
-      "@stablelib/ed25519": "^2.1.1"
-    }
-  },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.129.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "@hono/node-server": "^2.2.0",
     "hono": "^4.13.23"
   },
   "devDependencies": {
+    "@opentelemetry/api": "^1.10.0",
     "@types/node": "^26.6.12",
     "fflate": "^0.8.4",
     "node-html-parser": "^9.0.24",
