@@ -22,3 +22,15 @@ export type ClientOverrides = Pick<ClientOptions, "fetch" | "maxRetries">;
 export function createClient(apiKey: string | undefined, overrides: ClientOverrides = {}): Anthropic {
   return new Anthropic({ ...overrides, apiKey, openTelemetry: false });
 }
+
+/** How long the key check waits for the provider: the function it runs in has a minute in all. */
+const KEY_CHECK_TIMEOUT_MS = 15_000;
+
+/**
+ * Asks the provider for one entry of its list of models, with the key the
+ * answers use. The request costs nothing, and a key the provider refuses is
+ * refused here as it would be on a question. Throws what the client throws.
+ */
+export async function checkKey(apiKey: string | undefined, overrides: ClientOverrides = {}): Promise<void> {
+  await createClient(apiKey, overrides).models.list({ limit: 1 }, { timeout: KEY_CHECK_TIMEOUT_MS });
+}

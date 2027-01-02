@@ -86,3 +86,11 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      # The deploy command succeeds with a key the provider refuses, and with
+      # a build the host has not given the address to. This asks the deployed
+      # bot for both and fails the job on either (dev/check-deployed.ts). The
+      # access code comes from the settings the step above pulled, or from
+      # this secret where the host stores the code as unreadable.
+      - run: npm run check:deployed
+        env:
+          ACCESS_CODE: ${{ secrets.ACCESS_CODE }}

@@ -7,6 +7,7 @@ Recoverability Analysis Q&A is an internal web page the thesis team uses during 
 - [Overview](#overview)
 - [Layout](#layout)
 - [How an answer is made](#how-an-answer-is-made)
+- [When an answer fails](#when-an-answer-fails)
 - [Running it](#running-it)
   - [Why Vercel, and why it builds here](#why-vercel-and-why-it-builds-here)
   - [First deployment](#first-deployment)
@@ -45,6 +46,28 @@ If nothing in the corpus matches, the bot answers with a fixed message and makes
 
 **Copy Q&A.** Each finished answer has a Copy Q&A button that puts the question, the answer and its sources on the clipboard in two forms at once. Plain text, for chat apps, has source numbers as `[1]` and the source links listed at the end. HTML, for Docs or Word, has a bold question and real links. Both end with a line naming the tool, the mode and the thesis commit the answer came from. Copying is client-side only (`public/share.js`), so nothing is stored or sent anywhere. Shareable links are deliberately not offered, because they would require storing questions server-side.
 
+## When an answer fails
+
+A failed call to the provider is sorted into a class (`src/failure.ts`) from the provider's HTTP status and error type and the SDK's error class, never from the wording of a message. The class decides what the visitor is told, and the log line of that answer carries it as `failure`, with the provider's `status`, its error `type` and its `requestId`, which finds the request in the Claude Console. For a refused key or permission the line also has `says`, the first 80 characters of the provider's own message, because that is where the reason is (a revoked key and a malformed one are both `authentication_error`). The line never holds the key, a header, or the question.
+
+| Class | When | The visitor is told | What to do |
+|---|---|---|---|
+| `key_refused` | 401 | Out of service, retrying will not help, tell the author | Read `says`; replace `ANTHROPIC_API_KEY` on the host and redeploy |
+| `no_permission` | 403 | The same | Read `says`; the key's workspace may not use the model or the feature |
+| `no_credit` | 402, or a 429 whose code is the monthly spend cap | The same | Add credit, or raise or wait out the spend limit |
+| `model_unavailable` | 404 | The same | The model id in `src/prompt.ts` is retired or not open to the key |
+| `rate_limited` | another 429 | Busy, try again in a minute | Nothing, unless it lasts: then the workspace's rate limit is too low |
+| `overloaded` | 529 | Temporarily unavailable, try again shortly | Nothing |
+| `provider_error` | another 5xx | The same | Nothing, unless it lasts |
+| `timed_out` | no answer in time, 408 or 504 | The same | Nothing, unless it lasts |
+| `network` | no connection to the provider | The same | Nothing, unless it lasts |
+| `request_rejected` | another 4xx | The question could not be answered as sent; try a shorter one | The request the bot builds is wrong, or too large: look the `requestId` up |
+| `unknown` | anything else, a fault in the bot's own code included | Something went wrong; try again, then tell the author | Read `name` and the function's log |
+
+The answer is a stream whose HTTP status is sent before the provider is asked, so a failure arrives in the stream as an `error` event: its `text` is the message above and its `kind` is `down`, `retry`, `rejected` or `unknown`. No message names the provider or repeats its words.
+
+`GET /api/health` asks the provider for one entry of its list of models, with the key the answers use. That request costs nothing, and a key the provider refuses is refused there too. It answers 200 `{"ok":true}`, or 503 with the class and the provider's status. It sits behind the access code and the rate limit exactly as `/api/ask` does, and without the code it answers what `/api/ask` answers, so it tells a stranger nothing about the bot's state.
+
 ## Running it
 
 Everything runs from this directory with Node 24.
@@ -56,8 +79,9 @@ Everything runs from this directory with Node 24.
 | `npm run ci` | Index, typecheck, run tests plus the retrieval eval, and check that the Vercel entry loads as plain Node ESM. No API calls |
 | `npm run dev` | Local server at http://localhost:8787. Needs `.env.local` (below) |
 | `npm run eval -- --yes` | Paid answer eval, about $0.02–0.03 per question; answers go to `eval/results/` |
-| `npm run deploy` | `npm run ci`, then `npm run deploy:vercel` |
+| `npm run deploy` | `npm run ci`, then `npm run deploy:vercel`, then `npm run check:deployed` |
 | `npm run deploy:vercel` | Build here and publish the result to Vercel, with the pinned CLI |
+| `npm run check:deployed` | Ask the deployed bot whether it is this commit and whether the provider accepts its key (Automatic deploys) |
 
 For local development, create `.env.local`, which is git-ignored, holding `ANTHROPIC_API_KEY=...` and `ACCESS_CODE=...`. Never commit it.
 
@@ -86,6 +110,13 @@ The `production` environment accepts deploys from `main` only and holds:
 | `VERCEL_TOKEN` | secret | a Vercel access token scoped to the bot's team, with an expiry |
 | `VERCEL_ORG_ID` | variable | `orgId` from `qa-bot/.vercel/project.json` |
 | `VERCEL_PROJECT_ID` | variable | `projectId` from the same file |
+| `ACCESS_CODE` | secret | the team passphrase, only where the host stores it as sensitive (below) |
+
+**The check after a deploy.** The deploy command succeeds with a key the provider refuses, and with a build the host has not given the bot's address to. So the job then runs `npm run check:deployed` (`dev/check-deployed.ts`). It waits up to a minute for the address in the page's canonical link to serve the commit that was deployed, then asks that deployment's `/api/health` (When an answer fails). The job fails, naming the class, when the provider does not accept the key's request, and it asks again for up to a minute before failing on a fault that passes. It asks the deployed function and not the provider because the key is stored on the host as a value nothing can read back: a check from CI would need a second copy of the key, and would test the copy. The check prints neither the key nor the passphrase.
+
+The check needs the passphrase. It takes `ACCESS_CODE` from the job's environment, and otherwise from `.vercel/.env.production.local`, which the deploy step's `vercel pull` writes. If the host stores `ACCESS_CODE` as sensitive, the pull gets a placeholder in place of the value and the check fails with `not run: no access code`: store the passphrase for the job with `gh secret set ACCESS_CODE --env production`, which prompts for it. When the passphrase changes, change it in both places.
+
+When the check says the address serves another commit, the new deployment did not get the address. After a rollback the host gives the address to no new deployment until one is promoted ([Instant Rollback](https://vercel.com/docs/instant-rollback)): run `npx vercel@68.5.0 promote` with the new deployment's URL, which the deploy step printed, then run the job again. A failed check leaves the new deployment in place; it does not roll back.
 
 When the token expires, the `deploy` job fails at `vercel pull`. Create a new token in the Vercel dashboard (Account Settings, Tokens) and store it with `gh secret set VERCEL_TOKEN --env production`, which prompts for the value. Then retry from the Actions tab (qa-bot, Run workflow, on `main`). A manual `npm run deploy` still works as a fallback.
 
@@ -99,7 +130,7 @@ When the bot misses a question it should answer, add the question to `eval/quest
 
 ## Privacy and cost
 
-- **Visitor data.** No accounts. Questions are sent to the Anthropic API to be answered and are not stored by this tool. Anthropic retains API data under its commercial terms, so the page footer tells visitors their questions go to Anthropic. The visitor's IP is used only as the rate-limit key, held in memory for at most a minute. The one log line per answer holds counts and cited section ids, never question text. The Anthropic SDK can trace each call (OpenTelemetry) whenever something in the process registers a tracer; the bot builds its client with that switched off (`src/client.ts`), so no span is made and no trace header goes out whatever the host registers, and `test/client.test.ts` fails if that changes.
+- **Visitor data.** No accounts. Questions are sent to the Anthropic API to be answered and are not stored by this tool. Anthropic retains API data under its commercial terms, so the page footer tells visitors their questions go to an external AI service; it does not name the provider. The visitor's IP is used only as the rate-limit key, held in memory for at most a minute. The one log line per answer holds counts and cited section ids, never question text. The Anthropic SDK can trace each call (OpenTelemetry) whenever something in the process registers a tracer; the bot builds its client with that switched off (`src/client.ts`), so no span is made and no trace header goes out whatever the host registers, and `test/client.test.ts` fails if that changes.
 - **The page.** No analytics or third-party requests. It downloads no font: text is set in faces the visitor's system already has, and loading a hosted font such as Google Fonts would send every visitor's IP to its host, which is a GDPR problem. A strict Content-Security-Policy is set in `vercel.json`, and it allows no font source at all.
 - **What is published.** Only allowlisted files. Kept out on purpose: the GPL-3.0 NL2Bash data, other authors' papers under `research-methods/*/references`, `docs/notes`, `docs/retrospective.md`, and anything with study-participant data. Keep participant data out of `sources.txt` for good: it falls under the study's ethics approval and data-protection law.
 - **Cost.** A typical question sends about 8–10k input tokens and gets a few hundred output tokens: roughly $0.02–0.03 on Sonnet 5.5. The rate limit is 8 questions per minute per visitor. It is counted per function instance, so it's a brake rather than a guarantee, and the Anthropic spend limit is the hard cap.

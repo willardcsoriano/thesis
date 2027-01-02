@@ -4,7 +4,7 @@
 
 import corpusJson from "./generated/corpus.json" with { type: "json" };
 import { createApp } from "./app.js";
-import { createClient } from "./client.js";
+import { checkKey, createClient } from "./client.js";
 import type { Corpus } from "./corpus.js";
 import { MemoryRateLimiter } from "./rate-limit.js";
 
@@ -17,5 +17,6 @@ export const app = createApp({
     const client = createClient(env.ANTHROPIC_API_KEY);
     return (params) => client.beta.messages.stream(params);
   },
+  checkProvider: (env) => checkKey(env.ANTHROPIC_API_KEY),
   rateLimiter: new MemoryRateLimiter(QUESTIONS_PER_MINUTE, 60_000),
 });
