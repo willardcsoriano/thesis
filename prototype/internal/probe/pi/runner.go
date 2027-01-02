@@ -271,13 +271,13 @@ var fatalStatus = map[int]string{
 	404: "no such endpoint or model (check -base-url and -model)",
 }
 
-// fatalCodes are the GLM provider's error codes under status 429 for an empty
-// balance, a spent quota or a lapsed plan (docs.z.ai/api-reference/api-code,
-// read 2026-12-31). Its rate-limit codes, 1302 and 1305, are not here.
-var fatalCodes = map[string]bool{
-	"1113": true, "1308": true, "1309": true, "1310": true, "1311": true, "1313": true, "1314": true,
-	"1315": true, "1316": true, "1317": true, "1318": true, "1319": true, "1320": true, "1321": true,
-}
+// spentType is the error type Kimi's API (Moonshot AI) gives under status 429
+// when the account's balance or token quota is spent or the account is
+// disabled (platform.kimi.ai/docs/api/errors, read 2027-01-02). Its other 429
+// types, rate_limit_reached_error and engine_overloaded_error, pass with
+// time, so they are counted and not final. DeepSeek answers a spent balance
+// with status 402, which fatalStatus has.
+const spentType = "exceeded_current_quota_error"
 
 // fatalError says why Pi's error text means the run should stop, or "". The
 // text is "<status>: <the provider's error object as JSON>" (observed at
@@ -291,11 +291,16 @@ func fatalError(msg string) string {
 	if why, ok := fatalStatus[status]; ok {
 		return why
 	}
+	// The type is read where Pi puts the provider's error object, and inside
+	// an "error" member for a body it passed on whole.
 	var e struct {
-		Code any `json:"code"`
+		Type  string `json:"type"`
+		Error struct {
+			Type string `json:"type"`
+		} `json:"error"`
 	}
-	if status == 429 && json.Unmarshal([]byte(body), &e) == nil && fatalCodes[fmt.Sprint(e.Code)] {
-		return "the provider reports no balance, quota or plan"
+	if status == 429 && json.Unmarshal([]byte(body), &e) == nil && (e.Type == spentType || e.Error.Type == spentType) {
+		return "the provider reports no balance or quota"
 	}
 	return ""
 }

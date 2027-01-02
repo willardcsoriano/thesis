@@ -6,7 +6,9 @@ usage: python3 -I fake_endpoint.py PORT REQUEST_LOG
 The last user message scripts one reply. Each line "RUN:<command>" is a bash
 tool call and each "CALL:<tool> <JSON arguments>" a call of that tool; all go
 in one assistant message. A line "ERR:<status> <code>" refuses the request
-with that HTTP status and error code. A request whose last message is a tool
+with that HTTP status and error code, and "ERR:<status> type=<type>" with that
+error type and no code, the envelope Kimi's API documents
+(platform.kimi.ai/docs/api/errors). A request whose last message is a tool
 result, or one with no such line, is answered with the text "done".
 """
 import http.server
@@ -36,7 +38,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def refuse(self, status, code):
-        body = json.dumps({"error": {"code": code, "message": "made-up provider refusal"}}).encode()
+        error = {"message": "made-up provider refusal"}
+        if code.startswith("type="):
+            error["type"] = code[5:]
+        else:
+            error["code"] = code
+        body = json.dumps({"error": error}).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))

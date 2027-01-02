@@ -15,7 +15,7 @@ This is how to run the pilots of the agent command study (`agent-command-study.m
 - [Check the machine](#check-the-machine)
 - [How a run keeps going, and how a key is typed](#how-a-run-keeps-going-and-how-a-key-is-typed)
 - [Arm 4: Pi with DeepSeek](#arm-4-pi-with-deepseek)
-- [Arm 5: Pi with GLM](#arm-5-pi-with-glm)
+- [Arm 5: Pi with Kimi](#arm-5-pi-with-kimi)
 - [Arm 6: Pi with Gemini Flash](#arm-6-pi-with-gemini-flash)
 - [Arm 3: Antigravity CLI with Gemini Flash](#arm-3-antigravity-cli-with-gemini-flash)
   - [Before you sign in (arm 3)](#before-you-sign-in-arm-3)
@@ -48,7 +48,7 @@ This is how to run the pilots of the agent command study (`agent-command-study.m
 | Arm | What runs | What you must have | Where it is made (read 2026-12-31, not tested here) | What a study run spends |
 |---|---|---|---|---|
 | 4 | Pi with DeepSeek | A DeepSeek API key, and credit on that account | https://platform.deepseek.com/api_keys | DeepSeek credit |
-| 5 | Pi with GLM | A z.ai API key, and credit on that account. A z.ai "Coding Plan" uses another address and is not what this arm uses | https://z.ai/manage-apikey/apikey-list | z.ai credit |
+| 5 | Pi with Kimi | A Kimi (Moonshot AI) API key made on the international platform, and credit on that account. A key made on the provider's mainland platform does not work there, and its coding plan uses another address and is not what this arm uses | https://platform.kimi.ai/console/api-keys | Kimi credit |
 | 6 | Pi with Gemini Flash | A Gemini API key on the free tier | https://aistudio.google.com/apikey | Nothing. Google may use what a free-tier key sends to improve its products ([pricing page](https://aistudio.google.com/docs/pricing)); the study's tasks and files are invented |
 | 3 | Antigravity CLI with Gemini Flash | A Google plan that includes the Antigravity CLI, on your own account. **[Read the warning](#arm-3-antigravity-cli-with-gemini-flash) before you sign in** | Which plans include the CLI, and what they allow, were not checked | The plan's limits |
 | 2 | Codex CLI with a GPT model | First a proof on DeepSeek credit (a DeepSeek key), then a ChatGPT plan with Codex, such as Plus ([what each plan holds](https://learn.chatgpt.com/docs/pricing)) | DeepSeek as arm 4; the plan at https://chatgpt.com | Credit for the proof, then the plan's limits |
@@ -246,11 +246,11 @@ This arm uses a key from DeepSeek itself, on the credit you hold there. Arms 4 a
 
    It prints one line per task and wording, and ends with `records in runs/pilot-arm4-1/events.jsonl`. Leave with `Ctrl-b` then `d`. When it has ended, go to [After each run](#after-each-run-did-it-finish).
 
-## Arm 5: Pi with GLM
+## Arm 5: Pi with Kimi
 
 What you see, and what to do if it differs, is as in arm 4. When the run has ended, go to [After each run](#after-each-run-did-it-finish).
 
-This arm uses a key from z.ai itself, on the credit you hold there. That key has not been used before, so step 4 is its first real test: if it says `not working:`, read the reason before you look anywhere else.
+This arm uses a key from Kimi (Moonshot AI) itself, on the credit you hold there (changed from GLM on 2027-01-02: the credit is at Kimi). The provider runs two separate platforms, an international one and a mainland one, and a key works only on the one it was made on (`platform.kimi.ai/docs/guide/troubleshooting`, read 2027-01-02); the provider's page on listing models names the two consoles: keys from `platform.kimi.ai` and from `platform.kimi.com` are not interchangeable. The steps below use the international one, `https://api.moonshot.ai/v1`, so make the key at https://platform.kimi.ai/console/api-keys. That key has not been used before, so step 4 is its first real test: if it says `not working: the credential was refused (HTTP 401)` and the key was pasted whole, the key is from the other platform's console, and a new one made on the page above is the fix. Do not change the address to match the key.
 
 1. Open the window.
 
@@ -264,22 +264,34 @@ This arm uses a key from z.ai itself, on the credit you hold there. That key has
    unset HISTFILE
    ```
 
-3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the z.ai key and press Enter.
+3. **DO NOT PASTE THE KEY ANYWHERE BUT THE HIDDEN PROMPT.** Run the line, then paste the Kimi key and press Enter.
 
    ```bash
    read -rs AGENTPROBE_PI_API_KEY && export AGENTPROBE_PI_API_KEY
    ```
 
-4. Check the key. z.ai publishes no list of models, so this asks for a reply of one token, which costs a very small amount of credit.
+4. Check the key. It asks the provider for its list of models; no model runs. The model id is not looked at here, so any word does for it.
 
    ```bash
-   agentprobe credcheck pi -model glm-5.3-flash
+   agentprobe credcheck pi -model any -base-url https://api.moonshot.ai/v1
    ```
 
-5. Run the pilot.
+   `working` means the provider accepts the key. It does not show that there is credit.
+
+5. Read the provider's models. The study uses its newest, and no id is written in this document because the list changes. This prints one line for each model, oldest first, as a date and an id; the key goes to `curl` through a pipe, so it is in no command line.
 
    ```bash
-   agentprobe pi -model glm-5.3-flash -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm5-1
+   printf 'header = "Authorization: Bearer %s"\n' "$AGENTPROBE_PI_API_KEY" | curl -sS --config - https://api.moonshot.ai/v1/models | python3 -c 'import json, sys, time
+   for m in sorted(json.load(sys.stdin)["data"], key=lambda m: m.get("created", 0)):
+       print(time.strftime("%Y-%m-%d", time.gmtime(m.get("created", 0))), m["id"])'
+   ```
+
+   The newest is the last line. Where two look equally new, or the last is a variant of another (a faster or a coding one), the choice is yours; note which id you used. If it prints an error and no list, the provider did not answer with one: repeat step 4.
+
+6. Run the pilot, with the id from step 5 in place of `MODEL`.
+
+   ```bash
+   agentprobe pi -model MODEL -base-url https://api.moonshot.ai/v1 -tasks runs/pilot-tasks.jsonl -out runs -run-id pilot-arm5-1
    ```
 
 ## Arm 6: Pi with Gemini Flash
@@ -613,7 +625,7 @@ agentprobe: stopping the run; records so far in <path>
 
 `turn 1` and `the run failed after it started` mean the third refusal came on a task's follow-up. The two refused task runs before it each printed `a quota or rate limit was hit: status 429 (refused turn 1 in a row; the batch stops at 3)`, or `2`, and are in `status.jsonl` as `incomplete`; the third is `fatal`, and the rest have no line. Do the steps below: all of them are listed as left. A run whose tasks end before a third refusal ends without that stop, so check every run. When the Codex CLI itself says the allowance is spent (`You’ve hit your usage limit`, `Quota exceeded`), the run stops at the first such turn, and the first line reads `fatal: the provider reports no quota or plan allowance for this (...)`. 
 
-**A Pi arm (4, 5 or 6) stops the same way**, with the same lines. One refused turn of Pi's is a request it gave up on, after asking up to four times over about 14 seconds, or at once when the refusal names a wait; a refused turn that an answered one follows stops nothing. Pi stops at the first such turn, instead of the third, only when the refusal is final, and the first line then names it: `fatal: the daily quota is spent; the run never started (no model output) (...)` on arm 6, where the free tier's daily limit resets at midnight Pacific time by Google's page, or `fatal: the provider reports no balance, quota or plan; ...` on arm 5. Arm 6 is the arm most likely to meet this: on a per-minute limit it stops after three task runs, within seconds of each other, and the steps below start it again.
+**A Pi arm (4, 5 or 6) stops the same way**, with the same lines. One refused turn of Pi's is a request it gave up on, after asking up to four times over about 14 seconds, or at once when the refusal names a wait; a refused turn that an answered one follows stops nothing. Pi stops at the first such turn, instead of the third, only when the refusal is final, and the first line then names it: `fatal: the daily quota is spent; the run never started (no model output) (...)` on arm 6, where the free tier's daily limit resets at midnight Pacific time by Google's page, or `fatal: the provider reports no balance or quota; ...` on arm 5, which Kimi answers for a spent balance or a disabled account and which comes after Pi has asked four times. Arm 6 is the arm most likely to meet this: on a per-minute limit it stops after three task runs, within seconds of each other, and the steps below start it again.
 
 The example is arm 4. Change `arm4` to the arm's name, and use that arm's own command from above, with all its flags.
 
