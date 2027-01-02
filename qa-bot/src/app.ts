@@ -13,7 +13,6 @@
 import { answer, type AnswerEvent, type AnswerLog, type OpenStream } from "./answer.js";
 import { NAME } from "./brand.js";
 import type { Corpus } from "./corpus.js";
-import { MODEL } from "./prompt.js";
 import type { RateLimiter } from "./rate-limit.js";
 import { MAX_BODY_BYTES, parseAskRequest } from "./request.js";
 import { SearchIndex } from "./search.js";
@@ -79,7 +78,6 @@ export function createApp({ corpus, openStream, rateLimiter }: Deps) {
           dirty: corpus.dirty,
           builtAt: corpus.builtAt,
           repoUrl: corpus.repoUrl,
-          model: MODEL,
         });
       }
       if (pathname === "/api/ask") {
