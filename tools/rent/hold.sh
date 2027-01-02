@@ -339,7 +339,7 @@ if [ "$cmd" = release ]; then
     255) kept "lost the connection to $name; release again." ;;
     *)
       say "the server has no rsync, which the fetch needs. Install it, then release again:"
-      say "  ssh -i $key_file -o UserKnownHostsFile=$out/known_hosts root@$box 'apt-get update && apt-get install -y rsync'"
+      say "  ssh $(ssh_line_opts "$key_file" "$out/known_hosts") root@$box 'apt-get update && apt-get install -y rsync'"
       kept "rsync is missing on $name."
       ;;
   esac
@@ -487,7 +487,7 @@ if [ "$mismatch" = 0 ]; then
 else
   say "$name is LEFT RUNNING and billed until it is deleted, but it is not ready."
 fi
-say "sign in:  ssh -i $key_file study@$box"
+say "sign in:  ssh $(ssh_line_opts "$key_file" "$out/known_hosts") study@$box"
 say "deadline: $(hold_when "$until_new"), when it is deleted with everything on it"
 say "fetch the results and delete it: bash tools/rent/hold.sh release $name"
 [ "$mismatch" = 0 ] || {
