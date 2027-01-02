@@ -79,8 +79,9 @@ Everything runs from this directory with Node 24.
 | `npm run ci` | Index, typecheck, run tests plus the retrieval eval, and check that the Vercel entry loads as plain Node ESM. No API calls |
 | `npm run dev` | Local server at http://localhost:8787. Needs `.env.local` (below) |
 | `npm run eval -- --yes` | Paid answer eval, about $0.02–0.03 per question; answers go to `eval/results/` |
-| `npm run deploy` | `npm run ci`, then `npm run deploy:vercel` |
+| `npm run deploy` | `npm run ci`, then `npm run deploy:vercel`, then `npm run check:deployed` |
 | `npm run deploy:vercel` | Build here and publish the result to Vercel, with the pinned CLI |
+| `npm run check:deployed` | Ask the deployed bot whether it is this commit and whether the provider accepts its key (Automatic deploys) |
 
 For local development, create `.env.local`, which is git-ignored, holding `ANTHROPIC_API_KEY=...` and `ACCESS_CODE=...`. Never commit it.
 
@@ -109,6 +110,13 @@ The `production` environment accepts deploys from `main` only and holds:
 | `VERCEL_TOKEN` | secret | a Vercel access token scoped to the bot's team, with an expiry |
 | `VERCEL_ORG_ID` | variable | `orgId` from `qa-bot/.vercel/project.json` |
 | `VERCEL_PROJECT_ID` | variable | `projectId` from the same file |
+| `ACCESS_CODE` | secret | the team passphrase, only where the host stores it as sensitive (below) |
+
+**The check after a deploy.** The deploy command succeeds with a key the provider refuses, and with a build the host has not given the bot's address to. So the job then runs `npm run check:deployed` (`dev/check-deployed.ts`). It waits up to a minute for the address in the page's canonical link to serve the commit that was deployed, then asks that deployment's `/api/health` (When an answer fails). The job fails, naming the class, when the provider does not accept the key's request, and it asks again for up to a minute before failing on a fault that passes. It asks the deployed function and not the provider because the key is stored on the host as a value nothing can read back: a check from CI would need a second copy of the key, and would test the copy. The check prints neither the key nor the passphrase.
+
+The check needs the passphrase. It takes `ACCESS_CODE` from the job's environment, and otherwise from `.vercel/.env.production.local`, which the deploy step's `vercel pull` writes. If the host stores `ACCESS_CODE` as sensitive, the pull gets a placeholder in place of the value and the check fails with `not run: no access code`: store the passphrase for the job with `gh secret set ACCESS_CODE --env production`, which prompts for it. When the passphrase changes, change it in both places.
+
+When the check says the address serves another commit, the new deployment did not get the address. After a rollback the host gives the address to no new deployment until one is promoted ([Instant Rollback](https://vercel.com/docs/instant-rollback)): run `npx vercel@68.5.0 promote` with the new deployment's URL, which the deploy step printed, then run the job again. A failed check leaves the new deployment in place; it does not roll back.
 
 When the token expires, the `deploy` job fails at `vercel pull`. Create a new token in the Vercel dashboard (Account Settings, Tokens) and store it with `gh secret set VERCEL_TOKEN --env production`, which prompts for the value. Then retry from the Actions tab (qa-bot, Run workflow, on `main`). A manual `npm run deploy` still works as a fallback.
 
