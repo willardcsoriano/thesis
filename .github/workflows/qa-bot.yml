@@ -2,7 +2,7 @@ name: qa-bot
 # The paths cover everything qa-bot/sources.txt reads (and a little more),
 # so a change to any of them reaches the deployed bot. The two lists are the
 # same, and qa-bot/test/workflow-paths.test.ts fails when a file the corpus
-# is built from is matched by neither.
+# is built from is matched by neither, or when a path matches no file.
 on:
   push:
     paths:
@@ -10,10 +10,7 @@ on:
       - "docs/**"
       - "prototype/*.md"
       - "distro/README.md"
-      - "README.md"
       - "thesis 2/consolidated/**"
-      - "thesis 1/consolidated/**"
-      - "thesis 1/defense/**"
       - "prototype/pilot/stats_round*.txt"
       - ".github/workflows/qa-bot.yml"
   pull_request:
@@ -22,10 +19,7 @@ on:
       - "docs/**"
       - "prototype/*.md"
       - "distro/README.md"
-      - "README.md"
       - "thesis 2/consolidated/**"
-      - "thesis 1/consolidated/**"
-      - "thesis 1/defense/**"
       - "prototype/pilot/stats_round*.txt"
       - ".github/workflows/qa-bot.yml"
   # Retries a failed deploy from the Actions tab without a new commit.

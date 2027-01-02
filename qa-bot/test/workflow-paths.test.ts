@@ -1,11 +1,13 @@
 // The workflow that tests and deploys the bot runs only when a path in its two
 // `paths` lists changes. A file sources.txt reads that neither list matches
 // could change without the deployed bot ever being rebuilt, so every file the
-// corpus was built from must be matched by both lists.
+// corpus was built from must be matched by both lists. A path that matches no
+// tracked file is dead and misleads the next reader, so that fails too.
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { trackedFiles } from "../ingest/build-index.js";
 import type { Corpus } from "../src/corpus.js";
 import corpusJson from "../src/generated/corpus.json" with { type: "json" };
 
@@ -47,6 +49,7 @@ export function filterToRegExp(filter: string): RegExp {
 
 const files = [...new Set((corpusJson as Corpus).chunks.map((chunk) => chunk.path))].sort();
 const lists = pathLists(workflow);
+const tracked = [...trackedFiles(fileURLToPath(new URL("../..", import.meta.url)))];
 
 describe("workflow paths", () => {
   it("reads a filter as GitHub does", () => {
@@ -70,5 +73,16 @@ describe("workflow paths", () => {
       const missed = files.filter((file) => !filters.some((filter) => filter.test(file)));
       expect(missed, "files in the corpus that no workflow path matches").toEqual([]);
     }
+  });
+
+  it("names no path that matches nothing in the repository", () => {
+    for (const list of lists) {
+      const dead = list.filter((filter) => !tracked.some((file) => filterToRegExp(filter).test(file)));
+      expect(dead, "workflow paths that match no tracked file").toEqual([]);
+    }
+  });
+
+  it("names no path under the closed Thesis 1 folders, which are not sources", () => {
+    expect(lists.flat().filter((filter) => filter.startsWith("thesis 1/"))).toEqual([]);
   });
 });

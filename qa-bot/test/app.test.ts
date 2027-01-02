@@ -12,7 +12,7 @@ const corpus: Corpus = {
   builtAt: "2026-09-29T00:00:00.000Z",
   repoUrl: "https://github.com/example/thesis",
   chunks: [
-    { id: "README.md#overview", path: "README.md", title: "Readme › Overview", anchor: "overview", paragraphs: ["SynapseOS turns requests into commands."] },
+    { id: "docs/notes/groupmate-faq.md#overview", path: "docs/notes/groupmate-faq.md", title: "Groupmate faq › Overview", anchor: "overview", paragraphs: ["SynapseOS turns requests into commands."] },
     { id: "docs/safety-model.md#undo", path: "docs/safety-model.md", title: "Safety › Undo", anchor: "undo", paragraphs: ["Every mutating command records an undo path."] },
   ],
 };
@@ -92,7 +92,7 @@ describe("POST /api/ask", () => {
     const blocks = last.content as Anthropic.Beta.BetaContentBlockParam[];
     // The orientation section rides along with the hit.
     expect(blocks.filter((b) => b.type === "search_result").map((b) => b.source)).toEqual([
-      "README.md",
+      "docs/notes/groupmate-faq.md",
       "docs/safety-model.md",
     ]);
   });

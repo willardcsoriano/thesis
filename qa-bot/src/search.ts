@@ -53,11 +53,6 @@ const QUERY_EXPANSIONS: Record<string, string[]> = {
   distribution: ["distro"],
   graph: ["chart"],
   plot: ["chart"],
-  ppt: ["slide", "defense"],
-  pptx: ["slide", "defense"],
-  powerpoint: ["slide", "defense"],
-  deck: ["slide", "defense"],
-  presentation: ["slide", "defense"],
   experiment: ["pilot", "corpu"], // "corpus" stems to "corpu"
 };
 

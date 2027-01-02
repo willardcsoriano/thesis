@@ -1,28 +1,52 @@
-# The files the Q&A bot may read and quote, one glob per line, relative to the
-# repository root. Anything not matched here is invisible to the bot. A line
-# starting with "!" removes files an earlier line matched.
+# The files the Q&A bot may read and quote, one path per line, relative to the
+# repository root. Anything not named here is invisible to the bot, and a
+# pattern is refused: a new document is read only once it is added below.
+# Every line must name a file git tracks, or the build stops.
 #
-# "a | b" uses the first alternative that exists, for a file that has moved.
+# "a | b" uses the first alternative that git tracks, for a file that has moved.
 #
-# Kept out on purpose: prototype/pilot/nl2bash_all.* (GPL-3.0, git-ignored) and
-# the per-command pilot listings,
-# research-methods/*/references (other authors' papers), the rest of
-# docs/notes (private brainstorming), docs/retrospective.md (session process
-# log), "thesis 1/archive" (frozen past rounds, superseded), .claude/, and
-# anything holding study-participant data.
+# Kept out on purpose:
+# - superseded material: "thesis 1/archive" and "thesis 1/defense" (the
+#   Thesis 1 proposal, its slides and outline, which describe research
+#   questions and a user study the thesis no longer has), and
+#   prototype/build-order.md and prototype/README.md (their status tables say
+#   the held-out evaluation does not exist);
+# - the root README.md (a team list and a directory tree);
+# - prototype/pilot/nl2bash_all.* (GPL-3.0, git-ignored) and the per-command
+#   pilot listings;
+# - research-methods/*/references (other authors' papers);
+# - the rest of docs/notes (private brainstorming), docs/retrospective.md
+#   (session process log), docs/session.md (a git-ignored handoff note),
+#   .claude/, and anything holding study-participant data.
+# qa-bot/test/sources.test.ts fails when one of these comes back.
 
-README.md
-docs/*.md
-!docs/retrospective.md
-prototype/README.md
-prototype/build-order.md
+docs/README.md
+docs/agent-command-study.md
+docs/agent-study-runbook.md
+docs/algorithms.md
+docs/analyzer-defects.md
+docs/candidate-algorithms.md
+docs/cli-breaking.md
+docs/cli.md
+docs/decisions.md
+docs/drift.md
+docs/experiments.md
+docs/external-baselines.md
+docs/interface-modes.md
+docs/layers.md
+docs/prior-art.md
+docs/recoverability-analysis.md
+docs/safety-model.md
+docs/scope.md
+docs/shell-fundamentals.md
+docs/stack.md
+docs/testing-environment.md
+docs/vision.md
+docs/notes/groupmate-faq.md
 prototype/setup.md
 prototype/testing-plan.md
-docs/notes/groupmate-faq.md
 distro/README.md
 thesis 2/consolidated/Recoverability_Analysis_Paper.html
-thesis 1/defense/*.pptx
-thesis 1/defense/outline.md
 # Headline numbers of the two evaluations the paper reports (round 7, and
 # round 8 with its secondary and failure-oriented partitions). The matching
 # results_round*.txt files are left out: they list individual commands,
