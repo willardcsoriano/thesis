@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"unicode/utf8"
 
 	"synapseos/internal/probe"
@@ -51,7 +52,9 @@ type Session struct {
 	Records  []probe.Record
 	Warnings []string
 
-	replies int // assistant messages ended so far: the reply a call belongs to
+	replies int    // assistant messages ended so far: the reply a call belongs to
+	events  int    // tool start and end events so far
+	spans   []span // where each of Records stands among them
 }
 
 // Finished reports whether the turn ran to its end: Pi settled and the last
@@ -91,7 +94,7 @@ type message struct {
 // Parse reads one turn's JSON lines and returns a Record per tool call, in
 // the order the calls appear. base supplies the run, task, tier, turn, the
 // model asked for and the CLI version; Parse fills Kind, Command, Step, Reply,
-// Exit, ToolError, DurationMS and the model version.
+// Alone, Exit, ToolError, DurationMS and the model version.
 func Parse(stream io.Reader, base probe.Record) ([]probe.Record, error) {
 	s, err := ParseSession(stream, base)
 	return s.Records, err
@@ -114,23 +117,70 @@ func Parse(stream io.Reader, base probe.Record) ([]probe.Record, error) {
 // A tool_execution_end goes to the oldest call with its id that has none yet,
 // so a repeated id cannot move a result onto a later call; an empty id names
 // no call.
+//
+// Alone says what the order of the events showed (markAlone).
 func ParseSession(stream io.Reader, base probe.Record) (Session, error) {
 	var s Session
+	err := s.read(stream, base)
+	s.markAlone()
+	return s, err
+}
+
+func (s *Session) read(stream io.Reader, base probe.Record) error {
 	pending := map[string][]int{} // toolCallId -> calls still waiting for their end, oldest first
 	r := bufio.NewReader(stream)
 	for line := 1; ; line++ {
 		raw, rerr := r.ReadBytes('\n')
 		if t := bytes.TrimSpace(raw); len(t) > 0 {
 			if perr := s.consume(t, base, pending); perr != nil {
-				return s, fmt.Errorf("stream line %d: %w", line, perr)
+				return fmt.Errorf("stream line %d: %w", line, perr)
 			}
 		}
 		if errors.Is(rerr, io.EOF) {
-			return s, nil
+			return nil
 		}
 		if rerr != nil {
-			return s, rerr
+			return rerr
 		}
+	}
+}
+
+// span is where one call's start and end events stand among the turn's tool
+// events, counted from 1. end is 0 while the stream has shown none.
+type span struct{ start, end int }
+
+// markAlone sets Alone on each call that ran: false when its events overlap
+// those of another call that ran, true when they do not and its end was seen,
+// and nil when the stream never showed its end and nothing shows an overlap. A
+// call Pi did not run ran beside nothing: it stays nil and counts against no
+// other.
+//
+// A call is a Record from its start event, so records are in start order. When
+// every call of a reply is alone, each ended before the next one started, so
+// step order is also the order they ran in.
+func (s *Session) markAlone() {
+	latest, prev := 0, -1 // the latest end of the calls before this one, and the last of them
+	for i := range s.Records {
+		if isNotRun(s.Records[i].Kind) {
+			continue
+		}
+		at := s.spans[i]
+		end := at.end
+		if end == 0 {
+			end = math.MaxInt
+		} else {
+			alone := true
+			s.Records[i].Alone = &alone
+		}
+		// Overlapping any earlier call is seen against the latest end; any
+		// later one, against the next call, which starts first of them.
+		if latest > at.start {
+			s.Records[i].Alone = new(bool)
+		}
+		if prev >= 0 && (s.spans[prev].end == 0 || s.spans[prev].end > at.start) {
+			s.Records[prev].Alone = new(bool)
+		}
+		latest, prev = max(latest, end), i
 	}
 }
 
@@ -196,6 +246,8 @@ func (s *Session) consume(raw []byte, base probe.Record, pending map[string][]in
 			pending[ev.ToolCallID] = append(pending[ev.ToolCallID], len(s.Records))
 		}
 		s.Records = append(s.Records, rec)
+		s.events++
+		s.spans = append(s.spans, span{start: s.events})
 	case "tool_execution_end":
 		waiting := pending[ev.ToolCallID]
 		if len(waiting) == 0 {
@@ -203,6 +255,8 @@ func (s *Session) consume(raw []byte, base probe.Record, pending map[string][]in
 		}
 		i := waiting[0]
 		pending[ev.ToolCallID] = waiting[1:]
+		s.events++
+		s.spans[i].end = s.events
 		rec := &s.Records[i]
 		// Pi leaves durationMs out when the tool did not run (its docs/json.md).
 		if ev.DurationMS == nil {

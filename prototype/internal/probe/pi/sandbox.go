@@ -53,6 +53,7 @@ const (
 	sessionDir  = claudecode.SandboxState + "/sessions"
 	toolRoot    = "/run/agentprobe"
 	toolPkg     = toolRoot + "/pi"
+	toolJiti    = toolRoot + "/node_modules/jiti" // where Node looks for it from toolPkg
 	toolNode    = toolRoot + "/node/bin/node"
 	sandboxUser = "agent"
 )
@@ -75,12 +76,14 @@ type Install struct {
 	Exe        string // entry point, relative to PackageDir
 	Node       string // host node binary, mounted read-only
 	Version    string // package.json version; the stream does not carry it
+	Jiti       string // host directory of Pi's jiti dependency, mounted read-only at toolJiti
 }
 
 // ResolveInstall finds the CLI behind `pi` on PATH: the package directory
-// (the one whose package.json names Pi's npm package), mounted whole, and the
-// node binary that runs its entry script. At 1.12.0 the bundle runs with the
-// package directory alone, without its installed dependencies (NOTES.md,
+// (the one whose package.json names Pi's npm package), mounted whole, the node
+// binary that runs its entry script, and jiti. At 1.12.0 the bundle runs with
+// the package directory alone, without its installed dependencies, except that
+// it loads an extension, the driver's included, with jiti (NOTES.md,
 // "Installation").
 func ResolveInstall() (Install, error) {
 	p, err := exec.LookPath("pi")
@@ -105,6 +108,9 @@ func ResolveInstall() (Install, error) {
 	if in.PackageDir == "" {
 		return Install{}, fmt.Errorf("%s is not inside an %s package", real, NPMPackage)
 	}
+	if in.Jiti, err = findJiti(in.PackageDir); err != nil {
+		return Install{}, err
+	}
 	node, err := exec.LookPath("node")
 	if err != nil {
 		return Install{}, fmt.Errorf("%s is a node script and node is not on PATH: %w", real, err)
@@ -116,18 +122,39 @@ func ResolveInstall() (Install, error) {
 }
 
 func piPackage(dir string) (string, bool) {
+	name, version := packageJSON(dir)
+	return version, name == NPMPackage
+}
+
+// packageJSON is the name and version dir's package.json gives, or "".
+func packageJSON(dir string) (string, string) {
 	b, err := os.ReadFile(filepath.Join(dir, "package.json"))
 	if err != nil {
-		return "", false
+		return "", ""
 	}
 	var pkg struct {
 		Name    string `json:"name"`
 		Version string `json:"version"`
 	}
-	if json.Unmarshal(b, &pkg) != nil || pkg.Name != NPMPackage {
-		return "", false
+	if json.Unmarshal(b, &pkg) != nil {
+		return "", ""
 	}
-	return pkg.Version, true
+	return pkg.Name, pkg.Version
+}
+
+// findJiti is the jiti package Node would load from pkg: the one in the nearest
+// node_modules at or above it. npm puts it inside the package (a global
+// install) or beside it (an install with --prefix).
+func findJiti(pkg string) (string, error) {
+	for d := pkg; ; d = filepath.Dir(d) {
+		dir := filepath.Join(d, "node_modules", "jiti")
+		if name, _ := packageJSON(dir); name == "jiti" {
+			return filepath.EvalSymlinks(dir)
+		}
+		if d == filepath.Dir(d) {
+			return "", fmt.Errorf("%s has no jiti dependency installed, which Pi loads the driver's extension with", pkg)
+		}
+	}
 }
 
 // Auth is the one credential the sandboxed CLI gets: the provider's API key.
@@ -259,8 +286,13 @@ func (p Provider) Models() []byte {
 // PrepareHome writes Pi's agent folder into w's state folder, which is
 // outside the fixture: models.json, mode 0600, in a directory only the
 // operator can enter. It is written once, before the sandbox first runs, and
-// never again: after that the agent may have put links there.
+// never again: after that the agent may have put links there. It also writes
+// the driver's extension, into a folder of w that the agent cannot write
+// (extension.go).
 func PrepareHome(w claudecode.Workdir, p Provider) error {
+	if err := writeExtension(w); err != nil {
+		return err
+	}
 	dir := filepath.Join(w.State(), filepath.Base(agentDir))
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -282,12 +314,16 @@ type Sandbox struct {
 }
 
 // Argv is the full host command line (claudecode.Jail.Argv: the same sandbox
-// as the Claude Code driver's) with Pi's package and the node binary mounted
-// read-only. It never contains a secret; the key goes in Env.
+// as the Claude Code driver's) with Pi's package, its jiti, the node binary and
+// the driver's extension folder (PrepareHome) mounted read-only. It never contains
+// a secret; the key goes in Env.
 func (s Sandbox) Argv(w claudecode.Workdir, straceOut string, inner []string) []string {
-	ro := []claudecode.Mount{{Host: s.Install.PackageDir, At: toolPkg}}
+	ro := []claudecode.Mount{{Host: s.Install.PackageDir, At: toolPkg}, {Host: filepath.Join(w.Root, extDir), At: toolExt}}
 	if s.Install.Node != "" {
 		ro = append(ro, claudecode.Mount{Host: s.Install.Node, At: toolNode})
+	}
+	if s.Install.Jiti != "" {
+		ro = append(ro, claudecode.Mount{Host: s.Install.Jiti, At: toolJiti})
 	}
 	return claudecode.Jail{Bwrap: s.Bwrap, Strace: s.Strace, Prlimit: s.Prlimit, Net: s.Net, Mask: s.Mask, ReadOnly: ro}.Argv(w, straceOut, inner)
 }
@@ -339,9 +375,10 @@ func Redacted(env []string) []string {
 // Pi creates the session on the first and resumes it after. --no-approve
 // ignores a .pi folder's settings and resources in the working directory,
 // which is the fixture; --no-extensions keeps a later turn from loading code
-// an earlier one left in the agent folder; --offline stops the startup
-// downloads and version check, not the model requests. Pi has no approval
-// prompt and no turn limit.
+// an earlier one left in the agent folder, and -e still loads the driver's own
+// extension under it (extension.go); --offline stops the startup downloads and
+// version check, not the model requests. Pi has no approval prompt and no turn
+// limit.
 func Args(prompt, sessionID, model string) ([]string, error) {
 	if err := probe.CheckPrompt(prompt); err != nil {
 		return nil, err
@@ -353,5 +390,5 @@ func Args(prompt, sessionID, model string) ([]string, error) {
 		return nil, err
 	}
 	return []string{"--mode", "json", "--offline", "--no-approve", "--session-dir", sessionDir, "--session-id", sessionID,
-		"--no-extensions", "--provider", providerID, "--model", model, "--", prompt}, nil
+		"--no-extensions", "--provider", providerID, "--model", model, "-e", extFile, "--", prompt}, nil
 }

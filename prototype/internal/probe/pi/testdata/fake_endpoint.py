@@ -3,6 +3,9 @@ no credential and no internet (NOTES.md, "The test capture").
 
 usage: python3 -I fake_endpoint.py PORT REQUEST_LOG
 
+REQUEST_LOG gets one line per request (path, model, roles) and
+REQUEST_LOG.bodies the whole request body.
+
 The last user message scripts one reply. Each line "RUN:<command>" is a bash
 tool call and each "CALL:<tool> <JSON arguments>" a call of that tool; all go
 in one assistant message. A line "ERR:<status> <code>" refuses the request
@@ -58,6 +61,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             entry["provider"] = request["provider"]
         with open(sys.argv[2], "a") as log:
             log.write(json.dumps(entry) + "\n")
+        with open(sys.argv[2] + ".bodies", "a") as bodies:  # the whole request
+            bodies.write(json.dumps(request) + "\n")
         last = text_of(messages[-1]) if messages[-1]["role"] == "user" else ""
         for line in last.splitlines():
             if line.startswith("ERR:"):
