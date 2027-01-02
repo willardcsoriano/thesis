@@ -15,21 +15,6 @@ import corpusJson from "../src/generated/corpus.json" with { type: "json" };
 
 const OLD_NAME = /synapse[\s_-]*bot/i;
 
-/**
- * The one thing that still says it: the page's address, in the four tags a
- * link preview reads. The new address does not exist until the host's owner
- * adds it, and a name there cannot be reserved ahead
- * (https://vercel.com/docs/domains/working-with-domains), so pointing these at
- * it first could leave every preview dead. The change that moves them deletes
- * this list; each tag must be there exactly once, so it cannot be left behind.
- */
-const OLD_ADDRESS_TAGS = [
-  '<link rel="canonical" href="https://synapsebot-thesis.vercel.app/">',
-  '<meta property="og:url" content="https://synapsebot-thesis.vercel.app/">',
-  '<meta property="og:image" content="https://synapsebot-thesis.vercel.app/og-image.png">',
-  '<meta name="twitter:image" content="https://synapsebot-thesis.vercel.app/og-image.png">',
-];
-
 const botDir = fileURLToPath(new URL("..", import.meta.url));
 
 function filesUnder(folder: string): string[] {
@@ -42,14 +27,6 @@ function filesUnder(folder: string): string[] {
 
 // latin1 maps each byte to one character, so pictures are searched as they are.
 const read = (file: string) => readFileSync(join(botDir, file), "latin1");
-
-function withoutOldAddress(page: string): string {
-  return OLD_ADDRESS_TAGS.reduce((text, tag) => {
-    const parts = text.split(tag);
-    expect(parts.length - 1, `times in the page: ${tag}`).toBe(1);
-    return parts.join("");
-  }, page);
-}
 
 /** The old name with a little of what surrounds it, or null. */
 function found(text: string): string | null {
@@ -78,14 +55,13 @@ describe("the old name reaches no visitor", () => {
 
   it.each(shipped)("%s", (file) => {
     expect(found(file), "in the file's name").toBeNull();
-    const text = read(file);
-    expect(found(file === "public/index.html" ? withoutOldAddress(text) : text)).toBeNull();
+    expect(found(read(file))).toBeNull();
   });
 
   it.each(STAMPED.map(([file]) => file))("%s as `npm run brand` would write it", (file) => {
     const stamp = STAMPED.find(([f]) => f === file)![1];
     const written = stamp(readFileSync(join(botDir, file), "utf8"));
-    expect(found(file === "public/index.html" ? withoutOldAddress(written) : written)).toBeNull();
+    expect(found(written)).toBeNull();
   });
 
   it("the text the bot can quote", () => {

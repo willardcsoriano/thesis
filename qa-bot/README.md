@@ -112,7 +112,7 @@ The tool's name and the thesis's title are written once, in `src/brand.ts`. The 
 
 The tool was first named SynapseBot, after the platform. The folder, the workflow, the package and the browser storage keys (`qa-bot.*`) were renamed on 2027-01-01 (#681). `test/old-name.test.ts` fails if anything a visitor can receive says the old name.
 
-The address has not moved yet. The page's canonical and preview-image links in `public/index.html` name `https://synapsebot-thesis.vercel.app/`, and `synapsebot-two.vercel.app` serves the same deployment. The proposed address, `recoverability-analysis-qa.vercel.app`, answered 404 (`curl -sI`, 2027-01-01) and [cannot be reserved ahead](https://vercel.com/docs/domains/working-with-domains), so the links move only once the project's owner has added it and it answers; the team is then given that link. Until then the test allows those four tags and nothing else, and it fails when one of them changes, so the change that moves them also deletes the allowance.
+The address is `https://recoverability-analysis-qa-bot.vercel.app/`, which the project's owner added on the host (#681); this is the link to give out. The page's canonical and preview-image links in `public/index.html` name it, and `test/address.test.ts` fails when the four tags do not agree. A name on the host [cannot be reserved ahead](https://vercel.com/docs/domains/working-with-domains), so the tags were moved only after the address answered. The two earlier addresses, `synapsebot-thesis.vercel.app` and `synapsebot-two.vercel.app`, are names the host gave the same project; whether they stay is set on the host, not in this repository.
 
 ## Design direction
 
