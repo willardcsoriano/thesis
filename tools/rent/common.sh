@@ -117,6 +117,14 @@ admit() { # address
 ssh_setup() { # key_file known_hosts
   ssh_opts=(-i "$1" -o IdentitiesOnly=yes -o UserKnownHostsFile="$2" -o StrictHostKeyChecking=accept-new -o ControlPath=none -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30)
 }
+# The options of an ssh or scp line a person types to reach a server these
+# scripts created: the key, and the file that holds the host key recorded at
+# creation. Without the file ssh checks the person's own known hosts, and the
+# provider gives a new server an address an earlier one had, so the line would
+# stop on a changed host key (#685).
+ssh_line_opts() { # key_file known_hosts
+  printf -- '-i %q -o UserKnownHostsFile=%q' "$1" "$2"
+}
 # Runs a command on $box as a user.
 on() { local who=$1; shift; ssh -n "${ssh_opts[@]}" "$who@$box" "$@"; }
 

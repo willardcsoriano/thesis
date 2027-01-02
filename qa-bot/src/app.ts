@@ -2,8 +2,11 @@
 // host: api/[[...path]].ts serves it on Vercel and dev/server.ts serves it
 // locally.
 //
-//   GET  /api/meta  what the corpus was built from (no auth; nothing private)
-//   POST /api/ask   { question, history } -> text/event-stream of AnswerEvents
+//   GET  /api/meta    what the corpus was built from (no auth; nothing private)
+//   POST /api/ask     { question, history } -> text/event-stream of AnswerEvents
+//   GET  /api/health  whether the provider accepts the key, by a request that
+//                     spends nothing; behind the access code like /api/ask, so
+//                     that no one without it learns the bot's state
 //
 // Privacy: questions are sent to the Anthropic API to be answered and are not
 // stored here. The log line per answer holds counts and cited section ids
@@ -12,8 +15,8 @@
 
 import { answer, type AnswerEvent, type AnswerLog, type OpenStream } from "./answer.js";
 import { NAME } from "./brand.js";
+import { classify } from "./failure.js";
 import type { Corpus } from "./corpus.js";
-import { MODEL } from "./prompt.js";
 import type { RateLimiter } from "./rate-limit.js";
 import { MAX_BODY_BYTES, parseAskRequest } from "./request.js";
 import { SearchIndex } from "./search.js";
@@ -27,6 +30,12 @@ export interface Env {
 export interface Deps {
   corpus: Corpus;
   openStream: (env: Env) => OpenStream;
+  /**
+   * Asks the provider something that costs nothing, with the key the answers
+   * use, and throws what the provider's client throws when it is refused.
+   * Without it /api/health is not served.
+   */
+  checkProvider?: (env: Env) => Promise<unknown>;
   rateLimiter?: RateLimiter;
 }
 
@@ -40,10 +49,11 @@ export function clientIp(headers: Headers): string {
   return forwarded?.split(",")[0]?.trim() || "unknown";
 }
 
-export function createApp({ corpus, openStream, rateLimiter }: Deps) {
+export function createApp({ corpus, openStream, checkProvider, rateLimiter }: Deps) {
   const index = new SearchIndex(corpus.chunks);
 
-  async function ask(request: Request, env: Env): Promise<Response> {
+  /** The refusal for a request that may not go on, or null: configured, the right code, within the limit. */
+  async function refusal(request: Request, env: Env): Promise<Response | null> {
     if (!env.ACCESS_CODE || !env.ANTHROPIC_API_KEY) {
       return json({ error: `${NAME} is not configured yet.` }, 503);
     }
@@ -53,6 +63,28 @@ export function createApp({ corpus, openStream, rateLimiter }: Deps) {
     if (rateLimiter && !rateLimiter.allow(clientIp(request.headers))) {
       return json({ error: "Too many questions at once. Please wait a minute." }, 429);
     }
+    return null;
+  }
+
+  async function health(request: Request, env: Env, check: (env: Env) => Promise<unknown>): Promise<Response> {
+    const refused = await refusal(request, env);
+    if (refused) return refused;
+    try {
+      await check(env);
+    } catch (err) {
+      const failure = classify(err);
+      console.log(JSON.stringify({ event: "health", ok: false, failure }));
+      // The class and the status, for whoever holds the code; the provider's
+      // own words and its request id stay in the log.
+      return json({ ok: false, commit: corpus.commit, failure: failure.class, status: failure.status }, 503);
+    }
+    console.log(JSON.stringify({ event: "health", ok: true }));
+    return json({ ok: true, commit: corpus.commit });
+  }
+
+  async function ask(request: Request, env: Env): Promise<Response> {
+    const refused = await refusal(request, env);
+    if (refused) return refused;
 
     const raw = await request.text();
     if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) return json({ error: "Request too large." }, 413);
@@ -79,8 +111,11 @@ export function createApp({ corpus, openStream, rateLimiter }: Deps) {
           dirty: corpus.dirty,
           builtAt: corpus.builtAt,
           repoUrl: corpus.repoUrl,
-          model: MODEL,
         });
+      }
+      if (pathname === "/api/health" && checkProvider) {
+        if (request.method !== "GET") return json({ error: "Use GET." }, 405);
+        return health(request, env, checkProvider);
       }
       if (pathname === "/api/ask") {
         if (request.method !== "POST") return json({ error: "Use POST." }, 405);

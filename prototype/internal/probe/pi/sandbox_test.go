@@ -190,7 +190,7 @@ func TestAuthValidate(t *testing.T) {
 
 func TestProviderValidate(t *testing.T) {
 	ok := testProvider()
-	for _, p := range []Provider{ok, {BaseURL: DefaultBaseURL, Model: "vendor/m-1.2:high", API: DefaultAPI},
+	for _, p := range []Provider{ok, {BaseURL: "https://api.moonshot.ai/v1", Model: "vendor/m-1.2:high", API: DefaultAPI},
 		{BaseURL: "http://127.0.0.1:8765/v1", Model: "m", API: DefaultAPI}, {BaseURL: "http://[::1]:1/v1", Model: "m", API: DefaultAPI},
 		{BaseURL: "http://localhost:1/v1", Model: "m", API: DefaultAPI},
 		{BaseURL: "https://openrouter.ai/api/v1", Model: "z-ai/m", API: DefaultAPI, Upstream: "z-ai"},

@@ -90,7 +90,6 @@ func check(t *testing.T, getenv func(string) string, rt http.RoundTripper, args 
 const (
 	openAIList = `{"object":"list","data":[{"id":"m","object":"model"}]}`
 	geminiList = `{"models":[{"name":"models/m"}]}`
-	oneChoice  = `{"choices":[{"message":{"content":""}}]}`
 	oneMessage = `{"type":"message","content":[]}`
 	// OpenRouter's record of a key, as its reference shapes it.
 	keyRecord = `{"data":{"label":"made-up","limit":null,"limit_remaining":null,"usage":0}}`
@@ -114,9 +113,10 @@ func TestCredcheckAsksOnceWithTheKeyInAHeader(t *testing.T) {
 			answer: openAIList, method: "GET", path: "/models", header: "Authorization", value: "Bearer " + madeUpKey},
 		{name: "pi Google protocol", args: []string{"pi", "-model", "m", "-api", "google-generative-ai", "-base-url", "{URL}/v1beta/"},
 			answer: geminiList, method: "GET", path: "/v1beta/models", header: "X-Goog-Api-Key", value: madeUpKey},
-		{name: "pi default provider", args: []string{"pi", "-model", "m"},
-			answer: oneChoice, method: "POST", path: "/api/paas/v4/chat/completions", header: "Authorization", value: "Bearer " + madeUpKey,
-			wire: "https://api.z.ai/api/paas/v4/chat/completions", body: map[string]any{"model": "m", "max_tokens": 1.0}},
+		// Kimi's documented list of models (platform.kimi.ai/docs/api/list-models).
+		{name: "pi on Kimi", args: []string{"pi", "-model", "m", "-base-url", "https://api.moonshot.ai/v1"},
+			answer: openAIList, method: "GET", path: "/v1/models", header: "Authorization", value: "Bearer " + madeUpKey,
+			wire: "https://api.moonshot.ai/v1/models"},
 		{name: "pi on OpenRouter", args: []string{"pi", "-model", "maker/m", "-base-url", "https://openrouter.ai/api/v1/"},
 			answer: keyRecord, method: "GET", path: "/api/v1/key", header: "Authorization", value: "Bearer " + madeUpKey,
 			wire: "https://openrouter.ai/api/v1/key"},
@@ -362,7 +362,9 @@ func TestCredcheckRefusesBeforeSending(t *testing.T) {
 		{"token as the model", madeUpKey, []string{"claude", "-model", madeUpKey}, "not a model id"},
 		{"no plan model", madeUpKey, []string{"claude"}, "-model is required"},
 		{"a flag for a model", madeUpKey, []string{"claude", "-model", "--bare"}, "not a model id"},
-		{"no model", madeUpKey, []string{"pi"}, "-model is required"},
+		{"no model", madeUpKey, []string{"pi", "-base-url", "https://example.invalid/v1"}, "-model is required"},
+		{"no address", madeUpKey, []string{"pi", "-model", "m"}, "-base-url is required"},
+		{"no address, Google protocol", madeUpKey, []string{"pi", "-model", "m", "-api", "google-generative-ai"}, "-base-url is required"},
 		{"key with a newline", madeUpKey + "\n", []string{"pi", "-model", "m"}, "a pasted newline?"},
 		{"short key", "abc", []string{"agy", "-model", "m"}, "shorter than"},
 		{"key in the address", madeUpKey, []string{"pi", "-model", "m", "-base-url", "https://example.invalid/" + madeUpKey}, "goes in the environment only"},
@@ -370,7 +372,7 @@ func TestCredcheckRefusesBeforeSending(t *testing.T) {
 		{"query", madeUpKey, []string{"codex", "-model", "m", "-base-url", "https://example.invalid?x=1"}, "a key never goes in a URL"},
 		{"plain http", madeUpKey, []string{"codex", "-model", "m", "-base-url", "http://example.invalid"}, "must be https"},
 		{"plain http endpoint", madeUpKey, []string{"claude", "-model", "m", "-endpoint", "http://127.0.0.1:1"}, "only https"},
-		{"unknown protocol", madeUpKey, []string{"pi", "-model", "m", "-api", "anthropic-messages"}, "no check is known"},
+		{"unknown protocol", madeUpKey, []string{"pi", "-model", "m", "-api", "anthropic-messages", "-base-url", "https://example.invalid/v1"}, "no check is known"},
 		{"no sign-in there", "", []string{"codex", "-model", "m", "-signin", t.TempDir()}, "no sign-in in"},
 	} {
 		out, _, code := check(t, vars(map[string]string{claudecode.TokenEnv: c.key, claudecode.EndpointKeyEnv: c.key,

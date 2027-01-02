@@ -5,7 +5,7 @@ the page numbers the writing guidelines require, and writes the per-chapter plai
 
 The source of truth is the ordered parts in `thesis 2/consolidated/src/` (front matter, Chapters
 1 to 5, references, appendices); `Recoverability_Analysis_Paper.html` is generated from them by plain
-concatenation and committed because the synapsebot corpus reads it. With no HTML argument, or the
+concatenation and committed because the Q&A bot's corpus reads it. With no HTML argument, or the
 consolidated path itself, the settled table-of-contents page numbers are written back into the
 front-matter part, so the parts stay the source. An HTML path elsewhere (an adviser copy built
 from a modified temporary file) is built as given and never touches the parts.

@@ -10,7 +10,7 @@ import type { Corpus } from "../src/corpus.js";
 import corpusJson from "../src/generated/corpus.json" with { type: "json" };
 
 const workflow = readFileSync(
-  fileURLToPath(new URL("../../.github/workflows/synapsebot.yml", import.meta.url)),
+  fileURLToPath(new URL("../../.github/workflows/qa-bot.yml", import.meta.url)),
   "utf8",
 );
 

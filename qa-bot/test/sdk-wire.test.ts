@@ -1,12 +1,11 @@
 // Drives the real Anthropic client through a stubbed fetch, so an SDK upgrade
-// that changes the request on the wire, the stream parsing, or the error
-// classes fails here rather than in production. app.test.ts fakes the stream
-// object itself and cannot see any of that.
+// that changes the request on the wire or the stream parsing fails here rather
+// than in production. app.test.ts fakes the stream object itself and cannot see
+// any of that. The error classes are driven the same way in failure.test.ts.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnswerEvent, OpenStream } from "../src/answer.js";
 import { createApp, type Env } from "../src/app.js";
-import { NAME } from "../src/brand.js";
 import { createClient } from "../src/client.js";
 import type { Corpus } from "../src/corpus.js";
 
@@ -97,12 +96,6 @@ async function ask(open: OpenStream): Promise<AnswerEvent[]> {
 const sseResponse = (stopReason: string) =>
   new Response(sse(answerEvents(stopReason)), { status: 200, headers: { "content-type": "text/event-stream" } });
 
-const errorResponse = (status: number, type: string) =>
-  new Response(JSON.stringify({ type: "error", error: { type, message: "upstream detail" } }), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-
 afterEach(() => vi.restoreAllMocks());
 
 describe("the real SDK client, on the wire", () => {
@@ -140,21 +133,5 @@ describe("the real SDK client, on the wire", () => {
   it("withdraws the answer when the parsed stop reason is a refusal", async () => {
     const { open } = wire(() => sseResponse("refusal"));
     expect((await ask(open)).map((e) => e.type)).toEqual(["text", "source", "cite", "reset", "notice", "done"]);
-  });
-
-  it.each([
-    [429, "rate_limit_error", `${NAME} is busy right now. Please try again in a minute.`],
-    [529, "overloaded_error", "The model service is temporarily unavailable. Please try again shortly."],
-    [500, "api_error", "The model service is temporarily unavailable. Please try again shortly."],
-    [400, "invalid_request_error", "Something went wrong while answering. Please try again; if it keeps happening, tell the author."],
-  ])("maps an HTTP %i from the API to the visitor message", async (status, type, text) => {
-    const logged = vi.spyOn(console, "log").mockImplementation(() => {});
-    const { open, calls } = wire(() => errorResponse(status, type));
-    expect(await ask(open)).toEqual([{ type: "error", text }, { type: "done" }]);
-    // The catch-all message would also come from a request that never left, so
-    // check the request went out and the SDK raised an APIError with this status.
-    expect(calls).toHaveLength(1);
-    const answerLog = logged.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>).find((l) => l.event === "answer");
-    expect(answerLog?.error).toBe(`api ${status}`);
   });
 });

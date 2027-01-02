@@ -143,8 +143,18 @@ esac
 EOF
 
 fake ssh <<'EOF'
+known=$HOME/.ssh/known_hosts
+strict=ask
 while [ $# -gt 0 ]; do
-  case $1 in -n) shift ;; -i) echo "$2" >> "$FAKE/identities"; shift 2 ;; -o) shift 2 ;; -*) unexpected "$*" ;; *) break ;; esac
+  case $1 in
+    -n) shift ;;
+    -i) echo "$2" >> "$FAKE/identities"; shift 2 ;;
+    -o)
+      case $2 in UserKnownHostsFile=*) known=${2#*=} ;; StrictHostKeyChecking=*) strict=${2#*=} ;; esac
+      shift 2 ;;
+    -*) unexpected "$*" ;;
+    *) break ;;
+  esac
 done
 who=${1%@*}
 [ "${1#*@}" = "$BOX_ADDR" ] || unexpected "to $1"
@@ -152,6 +162,21 @@ shift
 cmd=$*
 echo "ssh $who: $cmd" >> "$FAKE/remote"
 [ ! -e "$FAKE/fail/unreachable" ] || { echo "ssh: connect to host: Connection timed out" >&2; exit 255; }
+# The host-key check, as ssh(1) and ssh_config(5) give it: the server's key is
+# looked up in the file the option names, or else in the home's own; another
+# key for the address stops the connection, and an address the file lacks is
+# recorded only under accept-new. Not compared with a real ssh.
+hostkey=host-key-1
+[ ! -e "$FAKE/hostkey" ] || hostkey=$(cat "$FAKE/hostkey")
+have=$(awk -v a="$BOX_ADDR" '$1 == a { print $2 }' "$known" 2>/dev/null)
+if [ -z "$have" ]; then
+  [ "$strict" = accept-new ] || { echo "Host key verification failed." >&2; exit 255; }
+  echo "$BOX_ADDR $hostkey" >> "$known" 2>/dev/null || true
+elif [ "$have" != "$hostkey" ]; then
+  echo "@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @" >&2
+  echo "Host key verification failed." >&2
+  exit 255
+fi
 case $cmd in
   true) ;;
   "command -v rsync >/dev/null")
@@ -1136,7 +1161,7 @@ scp root: study-hold.sh -> /etc/profile.d/study-hold.sh"
 same "firewall rules" "$(cat "$FAKE/firewall-study-hold-ssh")" \
   "[{\"direction\":\"in\",\"protocol\":\"tcp\",\"port\":\"22\",\"source_ips\":[\"$MY_ADDR/32\"]}]"
 gone "$FAKE/firewall-verify-ssh-only"
-says "hold: sign in:  ssh -i $keyfile study@$BOX_ADDR"
+says "hold: sign in:  ssh -i $keyfile -o UserKnownHostsFile=$rent/out/$name/known_hosts study@$BOX_ADDR"
 says "hold: deadline: $(local_time "$until")"
 says "LEFT RUNNING on purpose"
 says "bash tools/rent/hold.sh release $name"
@@ -1203,6 +1228,35 @@ setup_dies "copying the script" scp "could not copy setup.sh"
 setup_dies "installing the notice" notice "could not install the login notice"
 setup_dies "ssh never answers" unreachable "the server never accepted SSH"
 
+fresh "an address an earlier server had: the tool and the printed line reach the new one"
+# The person signed in to the earlier server, so their own known hosts holds
+# its key for the address, and the new server has another.
+echo "$BOX_ADDR host-key-0" > "$T/home/.ssh/known_hosts"
+create
+exits 0
+name=$(new_name)
+same "the key the tool recorded" "$(cat "$rent/out/$name/known_hosts")" "$BOX_ADDR host-key-1"
+line=$(sed -n 's/^hold: sign in:  //p' <<<"$output")
+same "the printed line" "$line" "ssh -i $keyfile -o UserKnownHostsFile=$rent/out/$name/known_hosts study@$BOX_ADDR"
+# The run's log keeps the line, for a person who no longer has the screen.
+same "the line in the log" "$(grep -cF -- "sign in:  $line" "$rent/out/$name/hold.log")" 1
+typed() { # a command line, as a person types it
+  output=$(env -i HOME="$T/home" PATH="$PATH" FAKE="$FAKE" BOX_ADDR="$BOX_ADDR" bash -c "$1" 2>&1 </dev/null)
+  code=$?
+}
+typed "$line true"
+exits 0
+# The line as it was printed before: ssh checks the person's own file.
+typed "ssh -i $keyfile study@$BOX_ADDR true"
+exits 255
+says "REMOTE HOST IDENTIFICATION HAS CHANGED"
+# A server with another key at the address is refused by the tool too.
+echo host-key-2 > "$FAKE/hostkey"
+typed "$line true"
+exits 255
+same "the person's own known hosts" "$(cat "$T/home/.ssh/known_hosts")" "$BOX_ADDR host-key-0"
+rm "$T/home/.ssh/known_hosts"
+
 fresh "a tool's version differs from its pin: the server is kept"
 touch "$FAKE/fail/mismatch"
 create
@@ -1213,7 +1267,7 @@ deleted ""
 same "servers left" "$(names_left)" "$name"
 same "the deadline on the server" "$(cat "$FAKE/fs/etc/study-hold-deadline")" "$until"
 says "agy 1.0.0 9.9.9 MISMATCH"
-says "hold: sign in:  ssh -i $keyfile study@$BOX_ADDR"
+says "hold: sign in:  ssh -i $keyfile -o UserKnownHostsFile=$rent/out/$name/known_hosts study@$BOX_ADDR"
 says "hold: deadline: $(local_time "$until")"
 says "bash tools/rent/hold.sh release $name"
 silent_on "deleting the server"

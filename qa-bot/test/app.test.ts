@@ -142,7 +142,7 @@ describe("POST /api/ask", () => {
     });
     const got = await events(await app.fetch(ask({ question: "undo command" }), env));
     expect(got).toEqual([
-      { type: "error", text: "The model service is temporarily unavailable. Please try again shortly." },
+      { type: "error", text: "The model service is temporarily unavailable. Please try again shortly.", kind: "retry" },
       { type: "done" },
     ]);
   });
@@ -176,7 +176,13 @@ describe("other routes", () => {
   it("serves build metadata and 404s the rest", async () => {
     const { app } = setup(() => fakeStream([]));
     const meta = await app.fetch(new Request("https://bot.test/api/meta"), env);
-    expect(await meta.json()).toMatchObject({ commit: corpus.commit, model: "claude-sonnet-5-5" });
+    // Which model answers is not the visitor's to be told (#688).
+    expect(await meta.json()).toEqual({
+      commit: corpus.commit,
+      dirty: corpus.dirty,
+      builtAt: corpus.builtAt,
+      repoUrl: corpus.repoUrl,
+    });
     expect((await app.fetch(new Request("https://bot.test/api/nope"), env)).status).toBe(404);
     expect((await app.fetch(new Request("https://bot.test/api/ask"), env)).status).toBe(405);
   });

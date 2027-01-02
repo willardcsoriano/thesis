@@ -4,7 +4,7 @@
 //
 //	agentprobe claude -tasks FILE [-tiers technical,novice] [-limit N] [-model M] [-out runs/] [-net isolated|host] [-dry-run]
 //	agentprobe claude -tasks FILE -endpoint URL -model ID [-endpoint-small-model ID] [same flags]
-//	agentprobe pi -tasks FILE -model ID [-base-url URL] [-api NAME] [same flags]
+//	agentprobe pi -tasks FILE -model ID -base-url URL [-api NAME] [same flags]
 //	agentprobe agy -tasks FILE -model ID [-base-url URL | -signin DIR] [same flags]
 //	agentprobe codex -tasks FILE -model ID (-base-url URL | -signin DIR) [same flags]
 //	agentprobe score -run runs/<run-id> [-tasks FILE]
