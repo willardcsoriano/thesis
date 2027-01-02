@@ -17,7 +17,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
     "@hono/node-server": "^2.2.0",
-    "hono": "^4.13.23"
+    "hono": "^5.0.6"
   },
   "devDependencies": {
     "@opentelemetry/api": "^1.10.0",
