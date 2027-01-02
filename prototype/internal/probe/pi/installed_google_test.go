@@ -289,7 +289,7 @@ func TestRealCLIQuotaStop(t *testing.T) {
 		api, refuse string
 		each        int // requests Pi makes of a refused turn
 	}{
-		"openai-style": {DefaultAPI, "ERR:429 1302", 4},
+		"openai-style": {DefaultAPI, "ERR:429 type=rate_limit_reached_error", 4},
 		"google":       {GoogleAPI, "ERR:minute", 1},
 	} {
 		t.Run(name, func(t *testing.T) {

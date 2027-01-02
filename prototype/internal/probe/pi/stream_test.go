@@ -91,14 +91,16 @@ func TestParseCapturedFollowUp(t *testing.T) {
 }
 
 // A refused model request: Pi exits 0 and settles, and only the stream says
-// the turn failed.
+// the turn failed. The capture's refusal is a 429 with a numeric code of a
+// provider the driver no longer knows (#684), so it is a refused turn that
+// is counted, not a final one.
 func TestParseCapturedRefusal(t *testing.T) {
 	s := parseFile(t, "capture_refused.jsonl")
 	if !s.Settled || s.Finished() || s.StopReason != "error" || len(s.Records) != 0 {
 		t.Errorf("session = %+v", s)
 	}
-	if why := fatalError(s.Error); why != "the provider reports no balance, quota or plan" {
-		t.Errorf("fatalError(%q) = %q", s.Error, why)
+	if why, limited := refusal(DefaultAPI, s.Error); why != "" || !limited {
+		t.Errorf("refusal(%q) = %q, limited %v; want a counted refusal", s.Error, why, limited)
 	}
 }
 
@@ -308,7 +310,8 @@ func TestDropPartial(t *testing.T) {
 func TestFatalError(t *testing.T) {
 	fatal := []string{
 		`401: {"code":"1000","message":"m"}`, `402: {}`, `403: {"code":"1220"}`, `404: page not found`,
-		`429: {"code":"1113","message":"m"}`, `429: {"code":1316}`, `429: {"code":"1308"}`,
+		`429: {"type":"exceeded_current_quota_error","message":"m"}`,
+		`429: {"error":{"type":"exceeded_current_quota_error","message":"m"}}`,
 	}
 	for _, msg := range fatal {
 		if fatalError(msg) == "" {
@@ -316,8 +319,11 @@ func TestFatalError(t *testing.T) {
 		}
 	}
 	for _, msg := range []string{
-		`429: {"code":"1302","message":"rate limit"}`, `429: {"code":"1305"}`, `429: not json`, `429: {}`,
-		`500: {"code":"1113"}`, `400: {"code":"1210"}`, `Connection error.: fetch failed`, `terminated`, ``, `401`,
+		`429: {"type":"rate_limit_reached_error","message":"rate limit"}`, `429: {"type":"engine_overloaded_error"}`,
+		`429: {"message":"exceeded_current_quota_error"}`, `429: {"type":"exceeded_current_quota_error_2"}`,
+		`429: {"type":["exceeded_current_quota_error"]}`, `429: {"code":"1113"}`, `429: not json`, `429: {}`,
+		`500: {"type":"exceeded_current_quota_error"}`, `400: {"type":"exceeded_current_quota_error"}`,
+		`Connection error.: fetch failed`, `terminated`, ``, `401`,
 	} {
 		if why := fatalError(msg); why != "" {
 			t.Errorf("%q stops the run: %s", msg, why)
@@ -325,32 +331,33 @@ func TestFatalError(t *testing.T) {
 	}
 }
 
-// On the OpenAI-style protocol a 429 is final only under one of the GLM
-// provider's codes; any other is limited, whatever its body, and no other
-// status is.
+// On the OpenAI-style protocol a 429 is final only with Kimi's spent-balance
+// error type; any other is limited, whatever its body, and no other status
+// is.
 func TestRefusal(t *testing.T) {
 	for msg, want := range map[string]struct {
 		final, limited bool
 	}{
-		`429: {"code":"1113","message":"m"}`:              {true, false},
-		`429: {"code":1316}`:                              {true, false},
-		`401: {"code":"1000"}`:                            {true, false},
-		`404: page not found`:                             {true, false},
-		`429: {"code":"1302","message":"rate limit"}`:     {false, true},
-		`429: {"code":"1305"}`:                            {false, true},
-		`429: {"error":{"message":"Rate limit reached"}}`: {false, true},
-		`429: not json`:                                   {false, true},
-		`429: {}`:                                         {false, true},
-		`429: `:                                           {false, true},
-		`429`:                                             {false, true},
-		`500: {"code":"1113"}`:                            {false, false},
-		`503: try again, the last status was 429`:         {false, false},
-		`4290: {}`:                                        {false, false},
-		` 429: {}`:                                        {false, false},
-		`Connection error.: 429`:                          {false, false},
-		`Connection error.: fetch failed`:                 {false, false},
-		`terminated`:                                      {false, false},
-		``:                                                {false, false},
+		`429: {"type":"exceeded_current_quota_error"}`:           {true, false},
+		`429: {"error":{"type":"exceeded_current_quota_error"}}`: {true, false},
+		`401: {"code":"1000"}`:                                   {true, false},
+		`404: page not found`:                                    {true, false},
+		`429: {"type":"rate_limit_reached_error"}`:               {false, true},
+		`429: {"type":"engine_overloaded_error"}`:                {false, true},
+		`429: {"code":"1113"}`:                                   {false, true},
+		`429: {"error":{"message":"Rate limit reached"}}`:        {false, true},
+		`429: not json`:                                          {false, true},
+		`429: {}`:                                                {false, true},
+		`429: `:                                                  {false, true},
+		`429`:                                                    {false, true},
+		`500: {"type":"exceeded_current_quota_error"}`:           {false, false},
+		`503: try again, the last status was 429`:                {false, false},
+		`4290: {}`:                                               {false, false},
+		` 429: {}`:                                               {false, false},
+		`Connection error.: 429`:                                 {false, false},
+		`Connection error.: fetch failed`:                        {false, false},
+		`terminated`:                                             {false, false},
+		``:                                                       {false, false},
 	} {
 		if why, limited := refusal(DefaultAPI, msg); (why != "") != want.final || limited != want.limited {
 			t.Errorf("%q: %q, limited %v; want final %v, limited %v", msg, why, limited, want.final, want.limited)

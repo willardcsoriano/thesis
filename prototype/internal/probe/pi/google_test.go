@@ -55,7 +55,7 @@ func TestGoogleRefusal(t *testing.T) {
 		"no body after the status": {"got status: RESOURCE_EXHAUSTED", "", false},
 		"cut JSON":                 {gDay[:60], "", false},
 		"error is not an object":   {`{"error":"429"}`, "", false},
-		"another protocol's text":  {`429: {"code":"1113"}`, "", false},
+		"another protocol's text":  {`429: {"type":"exceeded_current_quota_error"}`, "", false},
 		"empty":                    {"", "", false},
 	} {
 		if got, limited := googleRefusal(tc.msg); got != tc.want || limited != tc.limited {

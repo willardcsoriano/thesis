@@ -25,7 +25,7 @@ import (
 const credUsage = `usage: agentprobe credcheck claude -model ID [-endpoint URL] [-net isolated|host]
        agentprobe credcheck codex -model ID (-base-url URL | -signin DIR [-timeout D] [-net isolated|host])
        agentprobe credcheck agy -model ID [-base-url URL | -signin DIR [-timeout D] [-net isolated|host]]
-       agentprobe credcheck pi -model ID [-base-url URL] [-api NAME]
+       agentprobe credcheck pi -model ID -base-url URL [-api NAME]
 
 Makes one small request with the key or sign-in the batch would use and prints
 "working" or "not working: <reason>". The key is read from the environment
@@ -83,7 +83,7 @@ func credcheck(ctx context.Context, args []string, getenv func(string) string, s
 		fs.StringVar(&netMode, "net", string(claudecode.NetIsolated), "")
 		fs.DurationVar(&timeout, "timeout", 15*time.Minute, "")
 	case "pi":
-		fs.StringVar(&baseURL, "base-url", pi.DefaultBaseURL, "")
+		fs.StringVar(&baseURL, "base-url", "", "")
 		fs.StringVar(&api, "api", pi.DefaultAPI, "")
 	default:
 		return usageError()
@@ -162,21 +162,7 @@ func checkPi(ctx context.Context, rt http.RoundTripper, auth pi.Auth, p pi.Provi
 	case "google-generative-ai":
 		return modelsList(p.BaseURL, "x-goog-api-key", auth.Key, "models").send(ctx, rt)
 	case pi.DefaultAPI:
-		u, _ := url.Parse(p.BaseURL) // Validate parsed it
-		def, _ := url.Parse(pi.DefaultBaseURL)
-		if u.Host != def.Host {
-			return keyCheck(p.BaseURL, auth.Key).send(ctx, rt)
-		}
-		// z.ai documents no list of models, so this is one completion of one
-		// token.
-		body, err := json.Marshal(map[string]any{"model": p.Model, "max_tokens": 1,
-			"messages": []any{map[string]string{"role": "user", "content": "ok?"}}})
-		if err != nil {
-			return errors.New("the request could not be written")
-		}
-		return ask{method: http.MethodPost, url: strings.TrimRight(p.BaseURL, "/") + "/chat/completions",
-			header: "Authorization", value: "Bearer " + auth.Key,
-			extra: map[string]string{"Content-Type": "application/json"}, body: string(body), want: "choices"}.send(ctx, rt)
+		return keyCheck(p.BaseURL, auth.Key).send(ctx, rt)
 	}
 	return errors.New("no check is known for this -api")
 }

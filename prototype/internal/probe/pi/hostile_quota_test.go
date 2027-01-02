@@ -19,9 +19,9 @@ import (
 func TestHostileQuotaStop(t *testing.T) {
 	text := map[string]any{"type": "text", "text": "partial"}
 	for api, msgs := range map[string]struct{ limit, other, down string }{
-		// DeepSeek and the GLM provider's rate-limit code; neither is a code
-		// the driver knows as a spent balance.
-		DefaultAPI: {`429: {"error":{"message":"Rate limit reached","type":"rate_limit_error"}}`, `429: {"code":"1302"}`, `500: {"code":"1113"}`},
+		// A rate limit as DeepSeek and as Kimi word it; neither is the type
+		// the driver knows as a spent balance, which is not one under 500.
+		DefaultAPI: {`429: {"error":{"message":"Rate limit reached","type":"rate_limit_error"}}`, `429: {"type":"rate_limit_reached_error"}`, `500: {"type":"exceeded_current_quota_error"}`},
 		GoogleAPI:  {gMinute, "got status: RESOURCE_EXHAUSTED. " + gBare, gDown},
 	} {
 		t.Run(api, func(t *testing.T) {
@@ -121,8 +121,8 @@ func TestHostileFinalRefusalStopsAtOnce(t *testing.T) {
 		content  []any
 		want     string
 	}{
-		"no balance":          {DefaultAPI, `429: {"code":"1113"}`, nil, "the provider reports no balance, quota or plan; the run never started (no model output)"},
-		"no balance, later":   {DefaultAPI, `429: {"code":"1113"}`, []any{text}, "the provider reports no balance, quota or plan; the run failed after it started"},
+		"no balance":          {DefaultAPI, `429: {"type":"exceeded_current_quota_error"}`, nil, "the provider reports no balance or quota; the run never started (no model output)"},
+		"no balance, later":   {DefaultAPI, `429: {"type":"exceeded_current_quota_error"}`, []any{text}, "the provider reports no balance or quota; the run failed after it started"},
 		"bad key":             {DefaultAPI, `401: {"code":"1000"}`, nil, "authentication failed; the run never started (no model output)"},
 		"daily quota":         {GoogleAPI, gDay, nil, "the daily quota is spent; the run never started (no model output)"},
 		"daily quota, later":  {GoogleAPI, gDay, []any{text}, "the daily quota is spent; the run failed after it started"},
