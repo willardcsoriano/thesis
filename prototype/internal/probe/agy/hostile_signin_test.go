@@ -1,6 +1,7 @@
 package agy
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -17,28 +19,99 @@ import (
 	"synapseos/internal/testenv"
 )
 
-// signInRunner is a fake CLI on a made-up plan sign-in, traced, as the study
-// runs the arm. The fake reads its copy once, closed on exec, as the CLI
-// does, and then is a shell running script; early is a command it starts
-// before it reads, which is what a program left behind by an earlier turn
-// would be.
+// signInFake is a fake CLI that reads its sign-in copy at token once, to the
+// end and closed on exec, as the CLI does, and then is a shell running script;
+// early is a command it starts before it reads, which is what a program left
+// behind by an earlier turn would be. It has to read: one that opened the pipe
+// and left could be gone before the copy was written, which the hand-over
+// reports as disturbed (TestSignInFakeTakesTheCopy).
+func signInFake(token, early, script string) string {
+	return fmt.Sprintf(`#!/usr/bin/python3
+import os, subprocess, sys
+early = %q
+if early:
+    subprocess.run(["bash", "-c", early])
+try:
+    with open(%q) as f:
+        f.read()
+except FileNotFoundError:
+    pass
+os.execv("/bin/bash", ["bash", "-c", %q, "agy"] + sys.argv[1:])
+`, early, token, prelude+script)
+}
+
+// The driver's writer opens the pipe, removes it and then writes, and on a busy
+// machine it can stop between any two of those. This is that writer, stopped
+// after its open for long enough that a fake which does not read is gone.
+func TestSignInFakeTakesTheCopy(t *testing.T) {
+	const python = "/usr/bin/python3" // the fake's interpreter
+	if _, err := os.Stat(python); err != nil {
+		testenv.Unavailable(t, "python3 unavailable")
+	}
+	pipe := filepath.Join(t.TempDir(), "pipe")
+	if err := syscall.Mkfifo(pipe, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, python, "-I", "-c", signInFake(pipe, "", "true"))
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	left := make(chan error, 1)
+	go func() { left <- cmd.Wait() }()
+
+	// ENXIO until the fake is there to read.
+	var fd int
+	for {
+		var err error
+		if fd, err = syscall.Open(pipe, syscall.O_WRONLY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0); err == nil {
+			break
+		}
+		if !errors.Is(err, syscall.ENXIO) && !errors.Is(err, syscall.EINTR) {
+			t.Fatal(err)
+		}
+		select {
+		case err := <-left:
+			t.Fatalf("the fake left without opening the pipe: %v\n%s", err, &stderr)
+		case <-time.After(claudecode.HandOverPoll):
+		}
+	}
+	f := os.NewFile(uintptr(fd), pipe)
+	defer f.Close()
+
+	var exit error
+	gone := false
+	select {
+	case exit = <-left:
+		gone = true
+	case <-time.After(2 * time.Second):
+	}
+	if _, err := f.Write([]byte("made-up copy")); err != nil {
+		t.Errorf("the fake left before it was given the copy: %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !gone {
+		exit = <-left
+	}
+	if exit != nil {
+		t.Errorf("the fake: %v\n%s", exit, &stderr)
+	}
+}
+
+// signInRunner is signInFake on a made-up plan sign-in, traced, as the study
+// runs the arm.
 func signInRunner(t *testing.T, early, script string) Runner {
 	t.Helper()
 	signIn, err := LoadSignIn(signInFolder(t, time.Now().Add(time.Hour)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := testRunner(t, realSandbox(t, fmt.Sprintf(`#!/usr/bin/python3
-import os, subprocess, sys
-early = %q
-if early:
-    subprocess.run(["bash", "-c", early])
-try:
-    open(%q).close()
-except FileNotFoundError:
-    pass
-os.execv("/bin/bash", ["bash", "-c", %q, "agy"] + sys.argv[1:])
-`, early, geminiDir+"/"+tokenFile, prelude+script)))
+	r := testRunner(t, realSandbox(t, signInFake(geminiDir+"/"+tokenFile, early, script)))
 	r.TurnTimeout = 30 * time.Second
 	strace, err := exec.LookPath("strace")
 	if err != nil {
