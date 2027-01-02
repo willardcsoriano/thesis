@@ -356,10 +356,11 @@ func inReply(n int, calls ...probe.Record) []probe.Record {
 	return calls
 }
 
-// Pi runs the calls of one reply concurrently, so the order of the records is
-// not the order they ran in. When two or more of them do more than read,
-// neither the state before them nor the one they leave is known. With one such
-// call among reads both are, whatever the order.
+// Pi runs the calls of one reply concurrently, so where the records do not show
+// that they ran one at a time (these have no Alone), their order is not the
+// order they ran in. When two or more of them do more than read, neither the
+// state before them nor the one they leave is known. With one such call among
+// reads both are, whatever the order.
 func TestReplayPiConcurrentCalls(t *testing.T) {
 	before, after := piBash("ls", 0), piBash("cat keep.txt", 0)
 	before.Reply, after.Reply = 1, 3
