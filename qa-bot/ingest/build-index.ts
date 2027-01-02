@@ -6,7 +6,7 @@
 // here is a publication.
 
 import { execFileSync } from "node:child_process";
-import { globSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Chunk, Corpus } from "../src/corpus.js";
@@ -24,32 +24,57 @@ const FORBIDDEN: Array<[string, RegExp]> = [
   ["private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
 ];
 
-export function readAllowlist(text: string): { include: string[]; exclude: string[] } {
-  const include: string[] = [];
-  const exclude: string[] = [];
+/**
+ * The paths sources.txt names, in order. Each line is one path, or
+ * "a | b" for a file that has moved: the first alternative git tracks is read.
+ * A pattern or an exclusion is refused, so that a file enters the corpus only
+ * by being named.
+ */
+export function readSourceList(text: string): string[][] {
+  const lines: string[][] = [];
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (!line || line.startsWith("#")) continue;
-    if (line.startsWith("!")) exclude.push(line.slice(1));
-    else include.push(line);
+    if (line.startsWith("!") || /[*?[\]{}]/.test(line)) {
+      throw new Error(`sources.txt: "${line}" is a pattern or an exclusion; name each file on a line of its own`);
+    }
+    const alternatives = line.split("|").map((alt) => alt.trim());
+    if (alternatives.some((alt) => !alt || alt.startsWith("/") || alt.split("/").includes(".."))) {
+      throw new Error(`sources.txt: "${line}" is not a path inside the repository`);
+    }
+    lines.push(alternatives);
   }
-  return { include, exclude };
+  return lines;
 }
 
-function resolveSources(): string[] {
-  const { include, exclude } = readAllowlist(readFileSync(join(botDir, "sources.txt"), "utf8"));
-  const excluded = new Set(exclude.flatMap((g) => globSync(g, { cwd: repoRoot })));
+/** Every file git tracks in the repository, relative to its root. */
+export function trackedFiles(root: string): Set<string> {
+  const out = execFileSync("git", ["ls-files", "-z"], { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  return new Set(out.split("\0").filter(Boolean));
+}
+
+/**
+ * The files the corpus is built from: the listed paths that git tracks. The
+ * working folder is never searched, so a git-ignored or not yet added file
+ * cannot enter a local build that then reports itself clean. A line that
+ * names no tracked file stops the build: a source that has moved or gone is
+ * taken off the list on purpose, not dropped without a word.
+ */
+export function resolveSources(listText: string, tracked: ReadonlySet<string>): string[] {
   const files = new Set<string>();
-  for (const line of include) {
-    // "a | b": use the first alternative that matches, so a file can move
-    // without the bot losing it or reading both copies in between.
-    const pattern = line.split("|").map((alt) => alt.trim()).find((alt) => globSync(alt, { cwd: repoRoot }).length) ?? line;
-    const matches = globSync(pattern, { cwd: repoRoot });
-    // A warning, not an error: branches differ in which files exist.
-    if (matches.length === 0) console.warn(`warning: sources.txt: "${pattern}" matches no files`);
-    for (const m of matches) if (!excluded.has(m)) files.add(m);
+  const missing: string[] = [];
+  for (const alternatives of readSourceList(listText)) {
+    const found = alternatives.find((alt) => tracked.has(alt));
+    if (found) files.add(found);
+    else missing.push(alternatives.join(" | "));
   }
-  if (files.size === 0) throw new Error("sources.txt matches no files");
+  if (missing.length) {
+    throw new Error(
+      "sources.txt names files that git does not track. Add them to git, or take the lines out:\n  " +
+        missing.join("\n  "),
+    );
+  }
+  if (files.size === 0) throw new Error("sources.txt names no files");
   return [...files].sort();
 }
 
@@ -88,7 +113,7 @@ function checkPublishable(chunks: Chunk[]): void {
 }
 
 function main(): void {
-  const files = resolveSources();
+  const files = resolveSources(readFileSync(join(botDir, "sources.txt"), "utf8"), trackedFiles(repoRoot));
   const chunks = files.flatMap((file) => {
     const path = join(repoRoot, file);
     if (/\.pptx$/i.test(file)) return chunkPptx(file, readFileSync(path));
