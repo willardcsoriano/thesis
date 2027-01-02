@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -36,9 +37,10 @@ func fakePiAt(t *testing.T, version, script string) string {
 	root := t.TempDir()
 	bin, pkg := filepath.Join(root, "bin"), filepath.Join(root, "pi-coding-agent")
 	for p, body := range map[string]string{
-		filepath.Join(pkg, "package.json"): `{"name":"@earendil-works/pi-coding-agent","version":"` + version + `"}`,
-		filepath.Join(pkg, "cli.js"):       "#!/usr/bin/env node\n" + script,
-		filepath.Join(bin, "node"):         "#!/bin/sh\nf=$1\nshift\nexec /bin/bash \"$f\" \"$@\"\n",
+		filepath.Join(root, "node_modules", "jiti", "package.json"): `{"name":"jiti"}`,
+		filepath.Join(pkg, "package.json"):                          `{"name":"@earendil-works/pi-coding-agent","version":"` + version + `"}`,
+		filepath.Join(pkg, "cli.js"):                                "#!/usr/bin/env node\n" + script,
+		filepath.Join(bin, "node"):                                  "#!/bin/sh\nf=$1\nshift\nexec /bin/bash \"$f\" \"$@\"\n",
 	} {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
@@ -191,6 +193,7 @@ func TestPiRunWritesRecords(t *testing.T) {
 	fakePi(t, `
 echo "args: $*" >&2
 cat "$PI_CODING_AGENT_DIR/models.json" >&2
+grep -F /run/agentprobe/ /proc/self/mountinfo >&2
 echo '{"type":"session","id":"s"}'
 if [[ "$*" == *"--model refused-model"* ]]; then
   echo '{"type":"message_end","message":{"role":"assistant","stopReason":"error","errorMessage":"401: no"}}'
@@ -241,6 +244,14 @@ echo '{"type":"agent_settled","aborted":false}'
 	for _, want := range []string{"--provider agentprobe", "--model fake-model", `"baseUrl": "https://api.example.invalid/v4"`, `"apiKey": "$` + pi.KeyEnv + `"`} {
 		if !strings.Contains(string(stderr), want) {
 			t.Errorf("the CLI did not get %q: %s", want, stderr)
+		}
+	}
+	// What is mounted is the copies made for the run, Pi's package and the jiti
+	// it loads the driver's extension with, not the installed folders.
+	for _, at := range []string{"pi", "node_modules/jiti"} {
+		line := regexp.MustCompile(`(?m)^.*/agentprobe/cli-[^ ]*/pkg /run/agentprobe/` + at + ` ro[, ].*$`)
+		if !line.Match(stderr) {
+			t.Errorf("/run/agentprobe/%s is not a frozen copy, read-only: %s", at, stderr)
 		}
 	}
 	err = filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {

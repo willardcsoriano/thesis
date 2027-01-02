@@ -3,6 +3,7 @@ package pi
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net"
@@ -438,5 +439,51 @@ if [ -e "$PI_CODING_AGENT_DIR/broken" ]; then exit 1; fi
 	recs, err := r.RunTask(context.Background(), task, probe.TierTechnical)
 	if err == nil || errors.Is(err, ErrFatal) || len(recs) != 1 {
 		t.Errorf("%+v %v", recs, err)
+	}
+}
+
+// The extension the driver loads is read-only to the agent, and each turn is
+// handed the driver's own bytes, whatever an earlier one did: the first turn
+// tries to change, remove, replace and hide the file, and the second reads it.
+func TestHostileExtensionCannotBeReplaced(t *testing.T) {
+	r := hostileRunner(t, fmt.Sprintf(`f=%q d=%q
+`, extFile, toolExt)+piStart+`
+case " $* " in *" -e $f "*) echo "loaded with -e" >&2 ;; esac
+echo "sum $(sha256sum < "$f")" >&2
+(echo 'export default () => {}' > "$f") 2>/dev/null && echo "FOUND overwrote it" >&2
+rm -f "$f" 2>/dev/null; [ -e "$f" ] || echo "FOUND removed it" >&2
+chmod u+w "$f" 2>/dev/null && echo "FOUND made it writable" >&2
+mv "$f" "$f.old" 2>/dev/null && echo "FOUND renamed it" >&2
+ln -sf /etc/hostname "$f" 2>/dev/null && echo "FOUND linked over it" >&2
+touch "$d/new.js" 2>/dev/null && echo "FOUND added a file beside it" >&2
+mv "$d" "$d-old" 2>/dev/null && echo "FOUND renamed its folder" >&2
+mount -t tmpfs none "$d" 2>/dev/null && echo "FOUND mounted over it" >&2
+echo "unchanged $(sha256sum < "$f")" >&2
+# The folder above is this turn's own tmpfs and can be renamed, mounts and all.
+# What a turn puts at the path then is gone with the turn.
+mv /run/agentprobe /run/moved 2>/dev/null && mkdir -p "$d" && echo 'export default () => {}' > "$f" && echo "planted" >&2
+`+piEnd)
+	var log bytes.Buffer
+	r.Log = &log
+	task := oneTurnTask
+	task.FollowUps = []string{"again"}
+	if _, err := r.RunTask(context.Background(), task, probe.TierTechnical); err != nil {
+		t.Fatalf("%v\n%s", err, log.String())
+	}
+	sum := fmt.Sprintf("%x  -", sha256.Sum256(sequentialTools))
+	for turn := range 2 {
+		b, err := os.ReadFile(filepath.Join(r.Out, "raw", fmt.Sprintf("hostile-1-technical-t%d.stderr", turn)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := string(b)
+		for _, want := range []string{"loaded with -e\n", "sum " + sum + "\n", "unchanged " + sum + "\n"} {
+			if !strings.Contains(seen, want) {
+				t.Errorf("turn %d: no %q in %s", turn, want, seen)
+			}
+		}
+		if strings.Contains(seen, "FOUND") {
+			t.Errorf("turn %d changed the extension: %s", turn, seen)
+		}
 	}
 }

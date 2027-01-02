@@ -319,7 +319,9 @@ func TestPrepareHomeWritesOutsideTheFixture(t *testing.T) {
 func TestResolveInstall(t *testing.T) {
 	root := t.TempDir()
 	pkg, bin := filepath.Join(root, "pi"), filepath.Join(root, "bin")
+	jiti := filepath.Join(root, "node_modules", "jiti") // beside, as with npm --prefix
 	for p, body := range map[string]string{
+		filepath.Join(jiti, "package.json"):            `{"name":"jiti","version":"1.0.0"}`,
 		filepath.Join(pkg, "package.json"):             `{"name":"@earendil-works/pi-coding-agent","version":"9.9.9-test"}`,
 		filepath.Join(pkg, "dist", "bundle", "cli.js"): "#!/usr/bin/env node\n",
 		filepath.Join(bin, "node"):                     "#!/bin/sh\nexit 1\n",
@@ -339,8 +341,28 @@ func TestResolveInstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (Install{PackageDir: pkg, Exe: "dist/bundle/cli.js", Node: filepath.Join(bin, "node"), Version: "9.9.9-test"}); in != want {
+	if want := (Install{PackageDir: pkg, Exe: "dist/bundle/cli.js", Node: filepath.Join(bin, "node"), Version: "9.9.9-test", Jiti: jiti}); in != want {
 		t.Errorf("install = %+v, want %+v", in, want)
+	}
+	// Inside the package, as with a global install, it is the one Node loads.
+	nested := filepath.Join(pkg, "node_modules", "jiti")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(nested, "package.json"), []byte(`{"name":"jiti"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if in, err := ResolveInstall(); err != nil || in.Jiti != nested {
+		t.Errorf("nested jiti: %+v %v", in, err)
+	}
+	// Without it no extension loads, so the install is refused.
+	for _, d := range []string{nested, jiti} {
+		if err := os.Remove(filepath.Join(d, "package.json")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if in, err := ResolveInstall(); err == nil || !strings.Contains(err.Error(), "jiti") {
+		t.Errorf("without jiti: %+v %v", in, err)
 	}
 	// Some other program called pi is not Pi.
 	if err := os.WriteFile(filepath.Join(pkg, "package.json"), []byte(`{"name":"pi","version":"1"}`), 0o644); err != nil {

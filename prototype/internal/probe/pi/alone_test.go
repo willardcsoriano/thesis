@@ -113,6 +113,26 @@ func TestParseCapturedAlone(t *testing.T) {
 	}
 }
 
+// The runner says when a reply that calls a tool the extension registers ran
+// calls at the same time anyway.
+func TestOverlappedReplies(t *testing.T) {
+	yes, no := true, false
+	r := func(kind string, reply int, alone *bool) probe.Record {
+		return probe.Record{Kind: kind, Reply: reply, Alone: alone}
+	}
+	recs := []probe.Record{
+		r("read", 1, &no), r("read", 1, &no), // reads only: not overridden
+		r("bash", 2, &yes), r("write", 2, &yes), // as asked
+		r("bash", 3, &no), r("bash", 3, &no),
+		r("read", 4, &no), r("edit", 4, &no),
+		r(NotRun+"write", 5, nil), r("read", 5, &no), r("read", 5, &no),
+		r("bash", 6, nil), // cut off: nothing shows an overlap
+	}
+	if got := overlappedReplies(recs); got != 3 {
+		t.Errorf("overlappedReplies = %d, want 3 (replies 3, 4 and 5)", got)
+	}
+}
+
 // shown is calls with what the stream showed of each.
 func shown(alone *bool, calls ...probe.Record) []probe.Record {
 	for i := range calls {

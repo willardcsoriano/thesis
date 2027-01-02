@@ -54,6 +54,8 @@ synapseos/internal/probe/pi TestRealCLIGoogleRefusals needs the real pi CLI, abs
 synapseos/internal/probe/pi TestRealCLIQuotaStop needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIOpenAIRefusals needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/pi TestRealCLIUpstreamPin needs the real pi CLI, absent in CI by design (see above)
+synapseos/internal/probe/pi TestRealCLIRunsAReplysCallsOneByOne needs the real pi CLI, absent in CI by design (see above)
+synapseos/internal/probe/pi TestRealCLIExtensionKeepsPisTools needs the real pi CLI, absent in CI by design (see above)
 synapseos/internal/probe/codex TestRealCLIRecordsAndReplay needs the real codex CLI, absent in CI by design (see above)
 synapseos/internal/probe/codex TestRealCLIKeyReachesCommandsButNoKeptFile needs the real codex CLI, absent in CI by design (see above)
 synapseos/internal/probe/codex TestRealCLISignIn needs the real codex CLI, absent in CI by design (see above)
