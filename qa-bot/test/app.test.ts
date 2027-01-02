@@ -142,7 +142,7 @@ describe("POST /api/ask", () => {
     });
     const got = await events(await app.fetch(ask({ question: "undo command" }), env));
     expect(got).toEqual([
-      { type: "error", text: "The model service is temporarily unavailable. Please try again shortly." },
+      { type: "error", text: "The model service is temporarily unavailable. Please try again shortly.", kind: "retry" },
       { type: "done" },
     ]);
   });

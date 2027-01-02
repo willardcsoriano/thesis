@@ -11,7 +11,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AnswerStream, OpenStream } from "../src/answer.js";
 import { createApp, type Env } from "../src/app.js";
 import type { Corpus } from "../src/corpus.js";
@@ -77,7 +77,7 @@ describe("the strings in the server's code", () => {
 
   it("are read from the server's files", () => {
     expect(code).toEqual(expect.arrayContaining(["src/app.ts", "src/answer.ts", "src/prompt.ts", "api/[[...path]].ts"]));
-    expect(strings("src/answer.ts")).toContain('"The model service is temporarily unavailable. Please try again shortly."');
+    expect(strings("src/failure.ts")).toContain('"The model service is temporarily unavailable. Please try again shortly."');
   });
 
   it("name the provider only in the model's id", () => {
@@ -87,6 +87,8 @@ describe("the strings in the server's code", () => {
 });
 
 describe("what the server sends back", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   const corpus: Corpus = {
     commit: "abcdef1234567890",
     dirty: false,
@@ -117,6 +119,9 @@ describe("what the server sends back", () => {
   const fails = (err: unknown): OpenStream => () => {
     throw err;
   };
+  const refused = (err: unknown) => (): never => {
+    throw err;
+  };
 
   function post(body: string, code = "open sesame"): Request {
     return new Request("https://bot.test/api/ask", {
@@ -127,7 +132,9 @@ describe("what the server sends back", () => {
   }
   const question = JSON.stringify({ question: "how does undo work?" });
 
-  const cases: Record<string, { open?: OpenStream; request?: Request; env?: Env; full?: boolean; status: number; has?: string }> = {
+  const health = (code = "open sesame") => new Request("https://bot.test/api/health", { headers: { "x-access-code": code } });
+
+  const cases: Record<string, { open?: OpenStream; check?: () => never; request?: Request; env?: Env; full?: boolean; status: number; has?: string }> = {
     "the build's details": { request: new Request("https://bot.test/api/meta"), status: 200, has: corpus.commit },
     "an unknown path": { request: new Request("https://bot.test/api/nope"), status: 404 },
     "the wrong method": { request: new Request("https://bot.test/api/ask"), status: 405 },
@@ -141,6 +148,13 @@ describe("what the server sends back", () => {
     "nothing found": { request: post(JSON.stringify({ question: "zzzz qqqq" })), status: 200, has: '"text"' },
     "a refusal": { open: () => stream("refusal"), status: 200, has: '"notice"' },
     "an answer cut off": { open: () => stream("max_tokens"), status: 200, has: '"notice"' },
+    "the provider refusing the key": { open: fails(new Anthropic.AuthenticationError(401, { error: { type: "authentication_error", message: upstream } }, upstream, new Headers())), status: 200, has: "out of service" },
+    "the provider refusing permission": { open: fails(new Anthropic.PermissionDeniedError(403, { error: { type: "permission_error", message: upstream } }, upstream, new Headers())), status: 200, has: "out of service" },
+    "the provider out of credit": { open: fails(new Anthropic.PaymentRequiredError(402, { error: upstream }, upstream, new Headers())), status: 200, has: "out of service" },
+    "the health check, accepted": { request: health(), status: 200, has: '"ok":true' },
+    "the health check, key refused": { request: health(), check: refused(new Anthropic.AuthenticationError(401, { error: { type: "authentication_error", message: upstream } }, upstream, new Headers({ "request-id": "req_claude_1" }))), status: 503, has: "key_refused" },
+    "the health check, any other failure": { request: health(), check: refused(new Error(upstream)), status: 503, has: "unknown" },
+    "the health check, a wrong access code": { request: health("guess"), status: 401 },
     "the provider's rate limit": { open: fails(new Anthropic.RateLimitError(429, { error: upstream }, upstream, new Headers())), status: 200, has: '"error"' },
     "the provider overloaded": { open: fails(new Anthropic.APIError(529, { error: upstream }, upstream, new Headers())), status: 200, has: '"error"' },
     "the provider failing": { open: fails(new Anthropic.InternalServerError(500, { error: upstream }, upstream, new Headers())), status: 200, has: '"error"' },
@@ -154,8 +168,10 @@ describe("what the server sends back", () => {
     const app = createApp({
       corpus,
       openStream: () => tc.open ?? (() => stream("end_turn")),
+      checkProvider: async () => (tc.check ?? (() => undefined))(),
       rateLimiter: tc.full ? { allow: () => false } : undefined,
     });
+    vi.spyOn(console, "log").mockImplementation(() => {});
     const res = await app.fetch(tc.request ?? post(question), tc.env ?? env);
     const body = await res.text();
     // The case is the one it says it is, or it shows nothing.

@@ -7,6 +7,7 @@ Recoverability Analysis Q&A is an internal web page the thesis team uses during 
 - [Overview](#overview)
 - [Layout](#layout)
 - [How an answer is made](#how-an-answer-is-made)
+- [When an answer fails](#when-an-answer-fails)
 - [Running it](#running-it)
   - [Why Vercel, and why it builds here](#why-vercel-and-why-it-builds-here)
   - [First deployment](#first-deployment)
@@ -44,6 +45,28 @@ If nothing in the corpus matches, the bot answers with a fixed message and makes
 **Brief and Detailed modes.** A switch by the question box picks the answer style, remembered per browser. The page labels the two **Brief** and **Detailed**; the code, the request and the prompts call them `quick` and `study`. **Brief** (the default) is for the live defense: two plain sentences, then a folded two-to-four-sentence Details part, at low effort with up to 2,000 output tokens. **Detailed** is for teammates learning the work, often the algorithm, and is free form: no two-part split and no fixed sections. It opens with a plain sentence or two, then goes as deep as the question asks, usually 80–250 words, on the principle that less is more. It uses a numbered list, a small table, a heading, or a text diagram in a code block only when that explains better than prose, or when the reader asks for a visual. It runs at medium effort, with up to 6,000 output tokens and more retrieved context (12 sections, about 40,000 characters). Both prompts share the voice and accuracy rules in `src/prompt.ts`, so the modes can't drift apart on what they're allowed to claim. Both ask for plain, direct academic prose with no figures of speech.
 
 **Copy Q&A.** Each finished answer has a Copy Q&A button that puts the question, the answer and its sources on the clipboard in two forms at once. Plain text, for chat apps, has source numbers as `[1]` and the source links listed at the end. HTML, for Docs or Word, has a bold question and real links. Both end with a line naming the tool, the mode and the thesis commit the answer came from. Copying is client-side only (`public/share.js`), so nothing is stored or sent anywhere. Shareable links are deliberately not offered, because they would require storing questions server-side.
+
+## When an answer fails
+
+A failed call to the provider is sorted into a class (`src/failure.ts`) from the provider's HTTP status and error type and the SDK's error class, never from the wording of a message. The class decides what the visitor is told, and the log line of that answer carries it as `failure`, with the provider's `status`, its error `type` and its `requestId`, which finds the request in the Claude Console. For a refused key or permission the line also has `says`, the first 80 characters of the provider's own message, because that is where the reason is (a revoked key and a malformed one are both `authentication_error`). The line never holds the key, a header, or the question.
+
+| Class | When | The visitor is told | What to do |
+|---|---|---|---|
+| `key_refused` | 401 | Out of service, retrying will not help, tell the author | Read `says`; replace `ANTHROPIC_API_KEY` on the host and redeploy |
+| `no_permission` | 403 | The same | Read `says`; the key's workspace may not use the model or the feature |
+| `no_credit` | 402, or a 429 whose code is the monthly spend cap | The same | Add credit, or raise or wait out the spend limit |
+| `model_unavailable` | 404 | The same | The model id in `src/prompt.ts` is retired or not open to the key |
+| `rate_limited` | another 429 | Busy, try again in a minute | Nothing, unless it lasts: then the workspace's rate limit is too low |
+| `overloaded` | 529 | Temporarily unavailable, try again shortly | Nothing |
+| `provider_error` | another 5xx | The same | Nothing, unless it lasts |
+| `timed_out` | no answer in time, 408 or 504 | The same | Nothing, unless it lasts |
+| `network` | no connection to the provider | The same | Nothing, unless it lasts |
+| `request_rejected` | another 4xx | The question could not be answered as sent; try a shorter one | The request the bot builds is wrong, or too large: look the `requestId` up |
+| `unknown` | anything else, a fault in the bot's own code included | Something went wrong; try again, then tell the author | Read `name` and the function's log |
+
+The answer is a stream whose HTTP status is sent before the provider is asked, so a failure arrives in the stream as an `error` event: its `text` is the message above and its `kind` is `down`, `retry`, `rejected` or `unknown`. No message names the provider or repeats its words.
+
+`GET /api/health` asks the provider for one entry of its list of models, with the key the answers use. That request costs nothing, and a key the provider refuses is refused there too. It answers 200 `{"ok":true}`, or 503 with the class and the provider's status. It sits behind the access code and the rate limit exactly as `/api/ask` does, and without the code it answers what `/api/ask` answers, so it tells a stranger nothing about the bot's state.
 
 ## Running it
 

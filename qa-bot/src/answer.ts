@@ -1,9 +1,9 @@
 // Runs one question through retrieval and Claude and yields the events the
 // page renders. Kept free of HTTP so tests and the eval can drive it directly.
 
-import Anthropic from "@anthropic-ai/sdk";
-import { NAME } from "./brand.js";
+import type Anthropic from "@anthropic-ai/sdk";
 import { chunkUrl, type Chunk, type Corpus } from "./corpus.js";
+import { classify, kindOf, visitorMessage, type Failure, type FailureKind } from "./failure.js";
 import { buildMessages, MODE_SETTINGS, MODEL } from "./prompt.js";
 import type { AskRequest } from "./request.js";
 import type { SearchIndex } from "./search.js";
@@ -29,7 +29,8 @@ export type AnswerEvent =
   /** Discard the text so far (the answer was withdrawn mid-stream). */
   | { type: "reset" }
   | { type: "notice"; text: string }
-  | { type: "error"; text: string }
+  /** The answer failed. `kind` says what the visitor can do about it (src/failure.ts). */
+  | { type: "error"; text: string; kind: FailureKind }
   | { type: "done" };
 
 /** Summary for the operator log: no question text, no visitor data. */
@@ -40,7 +41,8 @@ export interface AnswerLog {
   stopReason: string | null;
   inputTokens: number;
   outputTokens: number;
-  error?: string;
+  /** Why the answer failed: a class, and the provider's status, error type and request id. */
+  failure?: Failure;
 }
 
 export const NOTHING_FOUND =
@@ -143,22 +145,9 @@ export async function* answer(
       yield { type: "notice", text: "The answer was cut off. Ask a narrower follow-up for the rest." };
     }
   } catch (err) {
-    log.error = describeError(err);
-    yield { type: "error", text: visitorMessage(err) };
+    const failure = classify(err);
+    log.failure = failure;
+    yield { type: "error", text: visitorMessage(failure.class), kind: kindOf(failure.class) };
   }
   yield { type: "done" };
-}
-
-function describeError(err: unknown): string {
-  if (err instanceof Anthropic.APIError) return `api ${err.status ?? "connection"}`;
-  return err instanceof Error ? err.name : "unknown";
-}
-
-/** What the visitor sees: actionable, never the upstream error text. */
-function visitorMessage(err: unknown): string {
-  if (err instanceof Anthropic.RateLimitError) return `${NAME} is busy right now. Please try again in a minute.`;
-  if (err instanceof Anthropic.APIError && (err.status === 529 || (err.status ?? 0) >= 500)) {
-    return "The model service is temporarily unavailable. Please try again shortly.";
-  }
-  return "Something went wrong while answering. Please try again; if it keeps happening, tell the author.";
 }
