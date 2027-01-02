@@ -107,10 +107,18 @@ type Record struct {
 	Turn int `json:"turn"` // 0 for the first message, 1.. for follow-ups
 	Step int `json:"step"` // order within the agent's own loop for that turn
 	// Reply numbers, from 1 within a turn, the model reply that asked for the
-	// call. Pi runs the calls of one reply concurrently, so its replay needs
-	// it; 0 means unknown, never "alone in its reply". Only the Pi driver sets
-	// it.
+	// call. Pi runs the calls of one reply concurrently unless a called tool
+	// asks to run alone, so its replay needs it; 0 means unknown, never "alone
+	// in its reply". Only the Pi driver sets it.
 	Reply int `json:"reply,omitempty"`
+	// Alone is what the run's stream showed, not what was configured: true
+	// when the call ran with no other call running (it started after the one
+	// before had ended, and ended before the one after started), false when it
+	// overlapped one. Nil means not shown: a record made before this field, a
+	// call that did not run, or one whose end the stream never showed. It
+	// speaks of the calls only, not of a process one left running. Only the Pi
+	// driver sets it.
+	Alone *bool `json:"alone,omitempty"`
 
 	// Capture.
 	Kind    string `json:"kind"`

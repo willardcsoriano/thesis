@@ -7,7 +7,8 @@ package probe
 // started in, so nothing a call does to its shell reaches the next one, but the
 // processes it leaves behind live on; read changes nothing; write and edit
 // follow from their arguments and the files, except where this file stops; and
-// the calls of one model reply run concurrently.
+// the calls of one model reply run concurrently unless a called tool asks to
+// run alone, which the driver's extension makes bash, write and edit do.
 
 import (
 	"encoding/json"
@@ -39,15 +40,19 @@ const (
 )
 
 // piUnordered is why the state before record i, or what it leaves, is not
-// determined by the records: Pi runs the calls of one model reply concurrently
-// (pi-agent-core, agent-loop.js, executeToolCallsParallel), and the records
-// hold the order asked, not the order run. A reply is replayed only when at
-// most one of the calls that ran can change anything: the others are reads,
-// which change nothing whenever they run, so the state before that one call and
-// the state it leaves are the same in every order. With two or more such calls
-// the replay stops; replaying every order instead would still miss how two
-// processes' writes interleave, so it is not attempted. A record that does not
-// say which reply it came from is not taken to be alone in one.
+// determined by the records. Pi runs the calls of one model reply concurrently
+// (pi-agent-core, agent-loop.js, executeToolCallsParallel) unless a called
+// tool asks to run alone (executeToolCallsSequential); then the records, which
+// are in start order, are in the order run. Which it was is each record's
+// Alone, read from the stream: a reply whose calls that ran were all alone is
+// replayed in record order. Otherwise the records may hold only the order
+// asked, and a reply is replayed only when at most one of the calls that ran
+// can change anything: the others are reads, which change nothing whenever they
+// run, so the state before that one call and the state it leaves are the same
+// in every order. With two or more such calls the replay stops; replaying every
+// order instead would still miss how two processes' writes interleave, so it
+// is not attempted. A record that does not say which reply it came from is not
+// taken to be alone in one.
 func piUnordered(recs []Record, i int) string {
 	r := recs[i]
 	if strings.HasPrefix(r.Kind, NotRunPrefix) {
@@ -57,17 +62,18 @@ func piUnordered(recs []Record, i int) string {
 	if r.Reply < 1 {
 		why = "the record does not say which model reply asked for the call, so whether another ran beside it is unknown"
 	} else {
-		calls, others := 0, 0
+		calls, others, inOrder := 0, 0, true
 		for _, o := range recs {
 			if o.Turn != r.Turn || o.Reply != r.Reply || strings.HasPrefix(o.Kind, NotRunPrefix) {
 				continue
 			}
 			calls++
+			inOrder = inOrder && o.Alone != nil && *o.Alone
 			if o.Kind != piRead {
 				others++
 			}
 		}
-		if others > 1 {
+		if others > 1 && !inOrder {
 			why = fmt.Sprintf("its model reply asked for %d calls, which Pi runs concurrently, and %d of them do more than read: the order they ran in is not recorded", calls, others)
 		}
 	}

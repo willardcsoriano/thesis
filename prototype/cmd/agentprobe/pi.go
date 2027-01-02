@@ -78,6 +78,14 @@ func runPi(ctx context.Context, args []string, getenv func(string) string, stdou
 		}
 		defer unfreeze()
 		install.PackageDir = frozen
+		// Pi loads the driver's extension with jiti, which is its own package.
+		jiti, unfreezeJiti, err := claudecode.Freeze(install.Jiti, "", stderr)
+		if err != nil {
+			fmt.Fprintln(stderr, "agentprobe:", err)
+			return 1
+		}
+		defer unfreezeJiti()
+		install.Jiti = jiti
 	}
 	sb := pi.Sandbox{Bwrap: s.bwrap, Strace: s.strace, Prlimit: s.prlimit, Net: s.net, Install: install}
 	r := pi.Runner{Sandbox: sb, Auth: auth, Provider: provider, TurnTimeout: c.timeout, RunID: s.runID, Out: s.out, Log: stderr}

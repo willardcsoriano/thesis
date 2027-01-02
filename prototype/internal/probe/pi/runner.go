@@ -209,6 +209,9 @@ func (r *Runner) runTurn(ctx context.Context, turn Turn, base probe.Record) ([]p
 	for _, w := range s.Warnings {
 		r.logf("turn %s: %s\n", name, w)
 	}
+	if n := overlappedReplies(s.Records); n > 0 {
+		r.logf("turn %s: the extension that runs a reply's calls one at a time did not take effect: %d reply(ies) calling bash, write or edit ran calls at the same time, and their order is not recorded\n", name, n)
+	}
 	if refused {
 		return s.Records, false, fmt.Errorf("%w: the CLI exited %d before starting; see %s", ErrFatal, res.Code, stderrPath)
 	}
